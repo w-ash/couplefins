@@ -1,5 +1,5 @@
 ---
-name: ship
+name: release
 description: Ship a completed backlog version — reconcile work against stories, update backlog & roadmap, bump version, run quality gate, and commit.
 argument-hint: version (e.g., "v1.2.2") — omit to auto-detect next Planned version
 user_invocable: true
@@ -7,7 +7,7 @@ disable-model-invocation: true
 allowed-tools: Bash Read Edit Grep Glob
 ---
 
-# Ship $ARGUMENTS
+# Release $ARGUMENTS
 
 Post-implementation release workflow for a completed backlog version.
 
@@ -73,7 +73,7 @@ Also update `src/config/constants.py`:
 
 ## Step 5b: Write the changelog entry
 
-`CHANGELOG.md` is in `release-per-ship` mode: the ship session writes the dated
+`CHANGELOG.md` is in `release-per-ship` mode: the release session writes the dated
 entry, never a later reconstruction from git history. `release.yml` refuses to
 publish a tag whose version has no section, so a missing entry fails the deploy.
 
