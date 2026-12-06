@@ -13,12 +13,11 @@ These two fields are orthogonal — a transaction can be household without being
 
 The Monarch CSV `shared` tag maps to `household=true` with a default 50/50 split on import. "Shared" is a tag name, not a domain concept — the domain concept is "household."
 
-Domain details: @docs/domain.md
-
 Read these on demand — they are not preloaded:
 
+- `docs/domain.md` — tags, splits, settlement math, spending lenses, joint accounts, loans. Read before changing domain, import, settlement, or budget logic.
 - `docs/user-flows.md` — user stories, acceptance criteria, the monthly ritual. Read before planning or implementing any feature.
-- `docs/backlog/README.md` — version matrix, roadmap, setup instructions. Read when shipping a version or checking what landed when.
+- `docs/backlog/README.md` — version matrix, roadmap, setup instructions. Read when releasing a version or checking what landed when.
 - `docs/deployment.md` — hosting on Fly.io, the deploy flow, configuration and secrets. Read when touching the Dockerfile, fly.toml, CI workflows, or anything about how the app runs in production.
 
 ## Core Principles (YOU MUST FOLLOW)

@@ -24,17 +24,8 @@ Recent commits:
   Keep `APP_VERSION` in `src/config/constants.py` equal to it and `SCHEMA_VERSION` equal to the
   Alembic head (`ls alembic/versions/`). Run `uv sync` when `pyproject.toml` changed.
   `release.yml` refuses a tag with no `CHANGELOG.md` section.
-- Gate, every line clean, with zero errors and zero warnings:
-  ```bash
-  uv run ruff check . --fix && uv run ruff format .
-  uv run basedpyright src/
-  uv run vulture
-  uv run pytest
-  pnpm --prefix web generate   # Orval codegen, when backend schemas changed
-  pnpm --prefix web check      # Biome + tsc + build
-  pnpm --prefix web test
-  ```
-  A vulture hit is dead code to delete, or a false positive (framework-consumed field, Pydantic
+- Gate: the CLAUDE.md quality gate, then `pnpm generate` (when backend schemas changed),
+  `pnpm check` and `pnpm test`. A vulture hit is dead code to delete, or a false positive (framework-consumed field, Pydantic
   serialization) to add to `vulture_whitelist.py` with a reason. A fix that touches 5+ files or a
   public API goes to the user as options.
 - Commit: `type(scope): summary (vX.Y.Z)`. Fix a failing pre-commit hook; never `--no-verify`.
