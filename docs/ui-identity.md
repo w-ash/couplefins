@@ -1,6 +1,6 @@
 # UI Identity
 
-Why this app looks and feels the way it does. For enforcement rules (the *what*), see [`.claude/rules/web-design-system.md`](../.claude/rules/web-design-system.md). For generic design methodology, see [`dev-setup-guide/react-design-identity.md`](dev-setup-guide/react-design-identity.md). For user personas and journeys, see [`user-flows.md`](user-flows.md).
+Why this app looks and feels the way it does. For enforcement rules (the *what*), see [`.claude/rules/web-design-system.md`](../.claude/rules/web-design-system.md). For user personas and journeys, see [`user-flows.md`](user-flows.md).
 
 ---
 
