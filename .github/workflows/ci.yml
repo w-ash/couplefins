@@ -169,6 +169,12 @@ jobs:
       # test suite, and is removed by neon-cleanup.yml at PR close or by the
       # expiry below. Secrets are unavailable to fork PRs, so an outside pull
       # request fails here rather than reaching any data.
+      # Neon refuses an expiry in the past, so it is computed at run time.
+      - name: Branch expiry
+        id: expiry
+        if: steps.migration-check.outputs.changed != ''
+        run: echo "at=$(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Create Neon branch
         id: neon-branch
         if: steps.migration-check.outputs.changed != ''
@@ -178,7 +184,7 @@ jobs:
           branch_name: ci/pr-${{ github.event.number }}
           api_key: ${{ secrets.NEON_API_KEY }}
           database: neondb
-          expires_at: ${{ github.event.pull_request.updated_at }}
+          expires_at: ${{ steps.expiry.outputs.at }}
 
       - uses: astral-sh/setup-uv@v10.4.2
         if: steps.migration-check.outputs.changed != ''
