@@ -2,7 +2,7 @@ from collections.abc import Callable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from src.application.runner import execute_use_case
 from src.application.use_cases.auth.change_password import (
@@ -26,6 +26,7 @@ from src.infrastructure.auth.tokens import create_access_token
 from src.interface.api.dependencies import get_current_user
 from src.interface.api.schemas.auth import (
     AuthPersonResponse,
+    AuthProvidersResponse,
     ChangePasswordRequest,
     LoginRequest,
     ResetPartnerPasswordRequest,
@@ -36,7 +37,7 @@ from src.interface.api.schemas.persons import PersonResponse
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _make_token_factory(auth: AuthConfig) -> Callable[[UUID], str]:
+def make_token_factory(auth: AuthConfig) -> Callable[[UUID], str]:
     def _create(person_id: UUID) -> str:
         return create_access_token(
             person_id, auth.jwt_secret, auth.token_expiry_minutes
@@ -45,7 +46,7 @@ def _make_token_factory(auth: AuthConfig) -> Callable[[UUID], str]:
     return _create
 
 
-def _set_session_cookie(response: JSONResponse, token: str, auth: AuthConfig) -> None:
+def set_session_cookie(response: Response, token: str, auth: AuthConfig) -> None:
     response.set_cookie(
         key=auth.cookie_name,
         value=token,
@@ -66,6 +67,11 @@ async def list_auth_persons() -> list[AuthPersonResponse]:
     ]
 
 
+@router.get("/providers")
+async def list_auth_providers() -> AuthProvidersResponse:
+    return AuthProvidersResponse(apple=get_settings().apple.configured)
+
+
 @router.post("/login")
 async def login(body: LoginRequest) -> JSONResponse:
     auth = get_settings().auth
@@ -73,12 +79,12 @@ async def login(body: LoginRequest) -> JSONResponse:
     result = await execute_use_case(
         lambda uow: LoginUseCase(
             verify_password=verify_password,
-            create_token=_make_token_factory(auth),
+            create_token=make_token_factory(auth),
         ).execute(command, uow)
     )
     data = PersonResponse.from_domain(result.person)
     response = JSONResponse(content=data.model_dump(mode="json"))
-    _set_session_cookie(response, result.token, auth)
+    set_session_cookie(response, result.token, auth)
     return response
 
 
@@ -97,12 +103,12 @@ async def set_initial_password(body: SetInitialPasswordRequest) -> JSONResponse:
     result = await execute_use_case(
         lambda uow: SetInitialPasswordUseCase(
             hash_password=hash_password,
-            create_token=_make_token_factory(auth),
+            create_token=make_token_factory(auth),
         ).execute(command, uow)
     )
     data = PersonResponse.from_domain(result.person)
     response = JSONResponse(content=data.model_dump(mode="json"))
-    _set_session_cookie(response, result.token, auth)
+    set_session_cookie(response, result.token, auth)
     return response
 
 

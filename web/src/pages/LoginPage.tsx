@@ -1,6 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { useLogin } from "@/api/generated/auth/auth";
+import { getStartAppleLoginUrl, useLogin } from "@/api/generated/auth/auth";
 import type { AuthPersonResponse } from "@/api/generated/model";
+import {
+  AppleButton,
+  type AppleOutcome,
+  useAppleEnabled,
+  useAppleOutcome,
+} from "@/components/AppleSignIn";
 import { Button } from "@/components/Button";
 import { CoupleFinsLogo } from "@/components/CoupleFinsLogo";
 import { InlineError } from "@/components/InlineError";
@@ -8,6 +14,12 @@ import { PasswordInput } from "@/components/PasswordInput";
 import { PersonPicker, SelectedPersonBadge } from "@/components/PersonPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useIdentityStore } from "@/lib/identity";
+
+const APPLE_MESSAGES: Partial<Record<AppleOutcome, string>> = {
+  not_linked:
+    "That Apple ID isn't linked yet. Log in with your password, then link it on the Account page.",
+  failed: "Apple sign-in didn't work. Try again.",
+};
 
 export function LoginPage({
   persons,
@@ -19,6 +31,8 @@ export function LoginPage({
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const passwordRef = useRef<HTMLInputElement>(null);
+  const appleEnabled = useAppleEnabled();
+  const appleOutcome = useAppleOutcome();
 
   const loginMutation = useLogin({
     mutation: {
@@ -71,7 +85,26 @@ export function LoginPage({
         </div>
 
         {!selectedName ? (
-          <PersonPicker persons={persons} onSelect={setSelectedName} />
+          <div className="space-y-6">
+            <PersonPicker persons={persons} onSelect={setSelectedName} />
+            {appleOutcome && APPLE_MESSAGES[appleOutcome] && (
+              <div aria-live="polite">
+                <InlineError>{APPLE_MESSAGES[appleOutcome]}</InlineError>
+              </div>
+            )}
+            {appleEnabled && (
+              <>
+                <div className="flex items-center gap-3 text-muted-foreground text-xs">
+                  <hr className="flex-1 border-border" />
+                  or
+                  <hr className="flex-1 border-border" />
+                </div>
+                <AppleButton href={getStartAppleLoginUrl()}>
+                  Sign in with Apple
+                </AppleButton>
+              </>
+            )}
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="step-enter space-y-5">
             <SelectedPersonBadge name={selectedName} index={selectedIndex} />

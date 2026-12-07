@@ -24,7 +24,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AppleCallbackParams,
   AuthPersonResponse,
+  AuthProvidersResponse,
   ChangePasswordRequest,
   HTTPValidationError,
   LoginRequest,
@@ -176,6 +178,118 @@ export function useListAuthPersons<TData = Awaited<ReturnType<typeof listAuthPer
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListAuthPersonsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type listAuthProvidersResponse200 = {
+  data: AuthProvidersResponse
+  status: 200
+}
+
+export type listAuthProvidersResponseSuccess = (listAuthProvidersResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listAuthProvidersResponse = (listAuthProvidersResponseSuccess)
+
+export const getListAuthProvidersUrl = () => {
+
+
+
+
+  return `/api/v1/auth/providers`
+}
+
+/**
+ * @summary List Auth Providers
+ */
+export const listAuthProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAuthProvidersResponse> => {
+
+  return customFetch<listAuthProvidersResponse>(getListAuthProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAuthProvidersQueryKey = () => {
+    return [
+    `/api/v1/auth/providers`
+    ] as const;
+    }
+
+
+export const getListAuthProvidersQueryOptions = <TData = Awaited<ReturnType<typeof listAuthProviders>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAuthProvidersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAuthProviders>>> = ({ signal }) => listAuthProviders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAuthProviders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAuthProvidersQueryResult = NonNullable<Awaited<ReturnType<typeof listAuthProviders>>>
+export type ListAuthProvidersQueryError = unknown
+
+
+/** @summary List Auth Providers */
+export function useListAuthProviders<TData = Awaited<ReturnType<typeof listAuthProviders>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuthProviders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAuthProviders>>,
+          TError,
+          Awaited<ReturnType<typeof listAuthProviders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Auth Providers */
+export function useListAuthProviders<TData = Awaited<ReturnType<typeof listAuthProviders>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuthProviders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAuthProviders>>,
+          TError,
+          Awaited<ReturnType<typeof listAuthProviders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Auth Providers */
+export function useListAuthProviders<TData = Awaited<ReturnType<typeof listAuthProviders>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Auth Providers */
+export function useListAuthProviders<TData = Awaited<ReturnType<typeof listAuthProviders>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuthProviders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAuthProvidersQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -741,4 +855,437 @@ export const useResetPartnerPassword = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getResetPartnerPasswordMutationOptions(options), queryClient);
+    }
+    export type startAppleLoginResponse200 = {
+  data: unknown
+  status: 200
+}
+
+export type startAppleLoginResponseSuccess = (startAppleLoginResponse200) & {
+  headers: Headers;
+};
+;
+
+export type startAppleLoginResponse = (startAppleLoginResponseSuccess)
+
+export const getStartAppleLoginUrl = () => {
+
+
+
+
+  return `/api/v1/auth/apple/login`
+}
+
+/**
+ * @summary Start Apple Login
+ */
+export const startAppleLogin = async ( options?: Parameters<typeof customFetch>[1]): Promise<startAppleLoginResponse> => {
+
+  return customFetch<startAppleLoginResponse>(getStartAppleLoginUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartAppleLoginQueryKey = () => {
+    return [
+    `/api/v1/auth/apple/login`
+    ] as const;
+    }
+
+
+export const getStartAppleLoginQueryOptions = <TData = Awaited<ReturnType<typeof startAppleLogin>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLogin>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStartAppleLoginQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof startAppleLogin>>> = ({ signal }) => startAppleLogin({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startAppleLogin>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StartAppleLoginQueryResult = NonNullable<Awaited<ReturnType<typeof startAppleLogin>>>
+export type StartAppleLoginQueryError = unknown
+
+
+/** @summary Start Apple Login */
+export function useStartAppleLogin<TData = Awaited<ReturnType<typeof startAppleLogin>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLogin>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startAppleLogin>>,
+          TError,
+          Awaited<ReturnType<typeof startAppleLogin>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Start Apple Login */
+export function useStartAppleLogin<TData = Awaited<ReturnType<typeof startAppleLogin>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLogin>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startAppleLogin>>,
+          TError,
+          Awaited<ReturnType<typeof startAppleLogin>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Start Apple Login */
+export function useStartAppleLogin<TData = Awaited<ReturnType<typeof startAppleLogin>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLogin>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Start Apple Login */
+export function useStartAppleLogin<TData = Awaited<ReturnType<typeof startAppleLogin>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLogin>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStartAppleLoginQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type startAppleLinkResponse200 = {
+  data: unknown
+  status: 200
+}
+
+export type startAppleLinkResponseSuccess = (startAppleLinkResponse200) & {
+  headers: Headers;
+};
+;
+
+export type startAppleLinkResponse = (startAppleLinkResponseSuccess)
+
+export const getStartAppleLinkUrl = () => {
+
+
+
+
+  return `/api/v1/auth/apple/link`
+}
+
+/**
+ * @summary Start Apple Link
+ */
+export const startAppleLink = async ( options?: Parameters<typeof customFetch>[1]): Promise<startAppleLinkResponse> => {
+
+  return customFetch<startAppleLinkResponse>(getStartAppleLinkUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartAppleLinkQueryKey = () => {
+    return [
+    `/api/v1/auth/apple/link`
+    ] as const;
+    }
+
+
+export const getStartAppleLinkQueryOptions = <TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStartAppleLinkQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof startAppleLink>>> = ({ signal }) => startAppleLink({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StartAppleLinkQueryResult = NonNullable<Awaited<ReturnType<typeof startAppleLink>>>
+export type StartAppleLinkQueryError = unknown
+
+
+/** @summary Start Apple Link */
+export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startAppleLink>>,
+          TError,
+          Awaited<ReturnType<typeof startAppleLink>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Start Apple Link */
+export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startAppleLink>>,
+          TError,
+          Awaited<ReturnType<typeof startAppleLink>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Start Apple Link */
+export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Start Apple Link */
+export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStartAppleLinkQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type appleCallbackResponse200 = {
+  data: unknown
+  status: 200
+}
+
+export type appleCallbackResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type appleCallbackResponseSuccess = (appleCallbackResponse200) & {
+  headers: Headers;
+};
+export type appleCallbackResponseError = (appleCallbackResponse422) & {
+  headers: Headers;
+};
+
+export type appleCallbackResponse = (appleCallbackResponseSuccess | appleCallbackResponseError)
+
+export const getAppleCallbackUrl = (params?: AppleCallbackParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/auth/apple/callback?${stringifiedParams}` : `/api/v1/auth/apple/callback`
+}
+
+/**
+ * @summary Apple Callback
+ */
+export const appleCallback = async (params?: AppleCallbackParams, options?: Parameters<typeof customFetch>[1]): Promise<appleCallbackResponse> => {
+
+  return customFetch<appleCallbackResponse>(getAppleCallbackUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAppleCallbackQueryKey = (params?: AppleCallbackParams,) => {
+    return [
+    `/api/v1/auth/apple/callback`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAppleCallbackQueryOptions = <TData = Awaited<ReturnType<typeof appleCallback>>, TError = HTTPValidationError>(params?: AppleCallbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof appleCallback>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAppleCallbackQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof appleCallback>>> = ({ signal }) => appleCallback(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof appleCallback>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AppleCallbackQueryResult = NonNullable<Awaited<ReturnType<typeof appleCallback>>>
+export type AppleCallbackQueryError = HTTPValidationError
+
+
+/** @summary Apple Callback */
+export function useAppleCallback<TData = Awaited<ReturnType<typeof appleCallback>>, TError = HTTPValidationError>(
+ params: undefined |  AppleCallbackParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof appleCallback>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof appleCallback>>,
+          TError,
+          Awaited<ReturnType<typeof appleCallback>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Apple Callback */
+export function useAppleCallback<TData = Awaited<ReturnType<typeof appleCallback>>, TError = HTTPValidationError>(
+ params?: AppleCallbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof appleCallback>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof appleCallback>>,
+          TError,
+          Awaited<ReturnType<typeof appleCallback>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Apple Callback */
+export function useAppleCallback<TData = Awaited<ReturnType<typeof appleCallback>>, TError = HTTPValidationError>(
+ params?: AppleCallbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof appleCallback>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Apple Callback */
+export function useAppleCallback<TData = Awaited<ReturnType<typeof appleCallback>>, TError = HTTPValidationError>(
+ params?: AppleCallbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof appleCallback>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAppleCallbackQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type unlinkAppleIdResponse200 = {
+  data: PersonResponse
+  status: 200
+}
+
+export type unlinkAppleIdResponseSuccess = (unlinkAppleIdResponse200) & {
+  headers: Headers;
+};
+;
+
+export type unlinkAppleIdResponse = (unlinkAppleIdResponseSuccess)
+
+export const getUnlinkAppleIdUrl = () => {
+
+
+
+
+  return `/api/v1/auth/apple`
+}
+
+/**
+ * @summary Unlink Apple Id
+ */
+export const unlinkAppleId = async ( options?: Parameters<typeof customFetch>[1]): Promise<unlinkAppleIdResponse> => {
+
+  return customFetch<unlinkAppleIdResponse>(getUnlinkAppleIdUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnlinkAppleIdMutationKey = () => ['unlinkAppleId'] as const;
+
+export const getUnlinkAppleIdMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkAppleId>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unlinkAppleId>>, TError,void, TContext> => {
+
+const mutationKey = getUnlinkAppleIdMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkAppleId>>, void> = () => {
+
+
+          return  unlinkAppleId(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnlinkAppleIdMutationResult = NonNullable<Awaited<ReturnType<typeof unlinkAppleId>>>
+
+    export type UnlinkAppleIdMutationError = unknown
+
+
+    /** @summary Unlink Apple Id */
+export const useUnlinkAppleId = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkAppleId>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unlinkAppleId>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getUnlinkAppleIdMutationOptions(options), queryClient);
     }

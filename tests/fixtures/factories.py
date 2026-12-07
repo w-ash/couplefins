@@ -47,6 +47,7 @@ def make_person(
     password_hash: str = "",
     theme_preference: str = "system",
     chat_voice: str = "fiona",
+    apple_sub: str | None = None,
 ) -> Person:
     return Person(
         id=id or uuid.uuid4(),
@@ -55,6 +56,7 @@ def make_person(
         password_hash=password_hash,
         theme_preference=theme_preference,
         chat_voice=chat_voice,
+        apple_sub=apple_sub,
     )
 
 

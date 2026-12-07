@@ -28,6 +28,7 @@ from src.interface.api.dependencies import is_chat_available, set_llm_client
 from src.interface.api.error_handling import register_error_handlers
 from src.interface.api.request_logging import RequestLoggingMiddleware
 from src.interface.api.routes.auth import router as auth_router
+from src.interface.api.routes.auth_apple import router as auth_apple_router
 from src.interface.api.routes.budgets import router as budgets_router
 from src.interface.api.routes.category_groups import router as category_groups_router
 from src.interface.api.routes.chat import router as chat_router
@@ -141,6 +142,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLoggingMiddleware)
     register_error_handlers(app)
     app.include_router(auth_router, prefix=AppConfig.API_V1_PREFIX)
+    app.include_router(auth_apple_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(health_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(persons_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(uploads_router, prefix=AppConfig.API_V1_PREFIX)

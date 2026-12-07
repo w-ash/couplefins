@@ -8,6 +8,7 @@ import { useGetPersons } from "@/api/generated/persons/persons";
 import { useIdentityStore } from "@/lib/identity";
 import { baseInputClass, inputErrorClass } from "@/lib/input-styles";
 import { getPasswordErrors, MIN_PASSWORD_LENGTH } from "@/lib/password";
+import { AppleIdSettings, useAppleEnabled } from "./AppleSignIn";
 import { Button } from "./Button";
 import { InlineError } from "./InlineError";
 import { InlineSuccess } from "./InlineSuccess";
@@ -232,6 +233,21 @@ function ResetPartnerPassword() {
   );
 }
 
+function AppleIdSection() {
+  if (!useAppleEnabled()) return null;
+  return (
+    <>
+      <hr className="border-border" />
+      <div>
+        <h3 className="mb-3 font-medium text-sm text-foreground">
+          Sign in with Apple
+        </h3>
+        <AppleIdSettings />
+      </div>
+    </>
+  );
+}
+
 export function AccountSettings() {
   return (
     <div className="space-y-6">
@@ -250,6 +266,8 @@ export function AccountSettings() {
         </h3>
         <ResetPartnerPassword />
       </div>
+
+      <AppleIdSection />
     </div>
   );
 }

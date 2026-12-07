@@ -56,6 +56,10 @@ if TYPE_CHECKING:
 
     AuthPersonResponse.has_password  # serialized to JSON in GET /auth/persons
 
+    from src.interface.api.schemas.persons import PersonResponse
+
+    PersonResponse.apple_linked  # serialized to JSON in GET /auth/me
+
     from src.interface.api.routes.health import HealthResponse
 
     HealthResponse.version  # serialized to JSON in GET /health

@@ -4,8 +4,13 @@ from src.application.chat.protocols import LLMClientProtocol
 from src.application.runner import execute_use_case
 from src.config.settings import get_settings
 from src.domain.entities.person import Person
-from src.domain.exceptions import AuthenticationError, ChatUnavailableError
+from src.domain.exceptions import (
+    AuthenticationError,
+    ChatUnavailableError,
+    NotFoundError,
+)
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.infrastructure.auth.apple import AppleSignIn
 from src.infrastructure.auth.tokens import decode_access_token
 
 _llm_client: LLMClientProtocol | None = None
@@ -45,3 +50,10 @@ def get_llm_client() -> LLMClientProtocol:
             "Chat is not available — no ANTHROPIC_API_KEY configured"
         )
     return _llm_client
+
+
+def get_apple_sign_in() -> AppleSignIn:
+    apple = get_settings().apple
+    if not apple.configured:
+        raise NotFoundError("Sign in with Apple is not configured")
+    return AppleSignIn(apple)

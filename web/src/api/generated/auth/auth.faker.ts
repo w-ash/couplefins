@@ -10,11 +10,16 @@ import {
 
 import type {
   AuthPersonResponse,
+  AuthProvidersResponse,
   PersonResponse
 } from '../model';
 
 
 export const getListAuthPersonsResponseMock = (overrideResponse?: AuthPersonResponse[]): AuthPersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), has_password: faker.datatype.boolean()})))
 
-export const getGetMeResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.string.alpha({length: {min: 10, max: 20}}), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getListAuthProvidersResponseMock = (overrideResponse: Partial<Extract<AuthProvidersResponse, object>> = {}): AuthProvidersResponse => ({apple: faker.datatype.boolean(), ...overrideResponse})
+
+export const getGetMeResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.string.alpha({length: {min: 10, max: 20}}), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
+
+export const getUnlinkAppleIdResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.string.alpha({length: {min: 10, max: 20}}), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
 

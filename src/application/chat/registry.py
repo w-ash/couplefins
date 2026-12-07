@@ -679,6 +679,7 @@ async def execute_confirmed_action(
 # person preferences are never chatbot-operable.
 BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "LoginUseCase",
+    "AppleLoginUseCase",
     "SetInitialPasswordUseCase",
     "ChangePasswordUseCase",
     "ResetPartnerPasswordUseCase",

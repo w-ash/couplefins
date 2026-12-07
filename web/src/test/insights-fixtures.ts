@@ -15,6 +15,7 @@ export const PERSONS: SpendingTrendsResponse["persons"] = [
     adjustment_account: "",
     theme_preference: "system",
     chat_voice: "fiona",
+    apple_linked: false,
   },
   {
     id: BOB.id,
@@ -22,6 +23,7 @@ export const PERSONS: SpendingTrendsResponse["persons"] = [
     adjustment_account: "",
     theme_preference: "system",
     chat_voice: "fiona",
+    apple_linked: false,
   },
 ];
 
