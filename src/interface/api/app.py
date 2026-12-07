@@ -23,6 +23,7 @@ from src.infrastructure.persistence.database.db_connection import (
     dispose_engine,
     init_db,
 )
+from src.interface.api.canonical_host import CanonicalHostMiddleware
 from src.interface.api.dependencies import is_chat_available, set_llm_client
 from src.interface.api.error_handling import register_error_handlers
 from src.interface.api.request_logging import RequestLoggingMiddleware
@@ -135,6 +136,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    if settings.canonical_host:
+        app.add_middleware(CanonicalHostMiddleware, host=settings.canonical_host)
     app.add_middleware(RequestLoggingMiddleware)
     register_error_handlers(app)
     app.include_router(auth_router, prefix=AppConfig.API_V1_PREFIX)

@@ -3,7 +3,11 @@
 The app is one container: FastAPI serves both the API and the built frontend
 from the same origin, backed by Neon PostgreSQL.
 
-- **Production**: <https://couplefins.fly.dev>
+- **Production**: <https://couplefins.com>. `www.couplefins.com` and
+  `couplefins.fly.dev` redirect there.
+- **Domain**: registered and DNS hosted at Squarespace. `@` has A/AAAA records
+  for the app's Fly IPs, `www` is a CNAME to `couplefins.fly.dev`, and Fly
+  holds a certificate for each name (`fly certs list`).
 - **Platform**: Fly.io, one machine in `sjc`
 - **Database**: Neon, `us-west-2` (unchanged by hosting — the same database the
   laptops already used)
@@ -125,7 +129,12 @@ would restart the machine into a startup path that needs that same database.
 
 Non-secret values live in `fly.toml`'s `[env]` and are versioned with the code:
 `LOGGING__OUTPUT=json`, `LOGGING__LEVEL=INFO`, `AUTH__COOKIE_SECURE=true`,
-`AUTH__COOKIE_SAMESITE=lax`, `CORS_ORIGINS=[]`.
+`AUTH__COOKIE_SAMESITE=lax`, `CORS_ORIGINS=[]`, `CANONICAL_HOST=couplefins.com`.
+
+`CANONICAL_HOST` redirects (308) a request for any other hostname to
+`couplefins.com`. The session cookie is host-only, so each hostname would
+otherwise hold its own login. `/api/v1/health` is exempt, because Fly's health
+checks reach the machine by its own address.
 
 `CORS_ORIGINS` is empty because the frontend is served from the API's own
 origin, so CORS never comes into play — and an empty list also stops the
