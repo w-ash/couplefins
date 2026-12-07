@@ -39,6 +39,33 @@ fly secrets set \
 fly secrets set CHAT__ANTHROPIC_API_KEY='sk-ant-...'
 ```
 
+### Sign in with Apple (optional)
+
+Without these five secrets the login page offers passwords only. With them it
+also offers "Sign in with Apple", and each person can link their Apple ID on the
+Account page. An Apple ID that nobody has linked cannot log in.
+
+In the Apple Developer portal (Certificates, Identifiers & Profiles):
+
+- an App ID with Sign in with Apple enabled as a primary App ID;
+- a Services ID (the client ID) grouped under it, with domain `couplefins.com`
+  and return URL `https://couplefins.com/api/v1/auth/apple/callback`;
+- a key with Sign in with Apple enabled. Apple lets you download the `.p8` once:
+  keep a copy in the password manager, then delete the download.
+
+```bash
+fly secrets set \
+  APPLE__TEAM_ID='<Team ID>' \
+  APPLE__CLIENT_ID='<Services ID>' \
+  APPLE__KEY_ID='<Key ID>' \
+  APPLE__REDIRECT_URI='https://couplefins.com/api/v1/auth/apple/callback' \
+  APPLE__PRIVATE_KEY="$(cat AuthKey_<Key ID>.p8)"
+```
+
+The app signs a fresh five-minute client secret from the key for each sign-in,
+so nothing needs rotating. Apple will not redirect to `localhost`, so the flow
+works only on the deployed app.
+
 Two details in that database URL matter:
 
 - **`+asyncpg`** — the app derives its migration URL by swapping this for

@@ -16,6 +16,7 @@ import type {
 
 import type {
   AuthPersonResponse,
+  AuthProvidersResponse,
   ChangePasswordRequest,
   LoginRequest,
   PersonResponse,
@@ -25,10 +26,12 @@ import type {
 
 import {
   getGetMeResponseMock,
-  getListAuthPersonsResponseMock
+  getListAuthPersonsResponseMock,
+  getListAuthProvidersResponseMock,
+  getUnlinkAppleIdResponseMock
 } from './auth.faker.ts';
 
-export { getListAuthPersonsResponseMock, getGetMeResponseMock } from './auth.faker.ts';
+export { getListAuthPersonsResponseMock, getListAuthProvidersResponseMock, getGetMeResponseMock, getUnlinkAppleIdResponseMock } from './auth.faker.ts';
 
 
 export const getListAuthPersonsMockHandler = (overrideResponse?: AuthPersonResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuthPersonResponse[]> | AuthPersonResponse[]), options?: RequestHandlerOptions) => {
@@ -38,6 +41,18 @@ export const getListAuthPersonsMockHandler = (overrideResponse?: AuthPersonRespo
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getListAuthPersonsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListAuthProvidersMockHandler = (overrideResponse?: AuthProvidersResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuthProvidersResponse> | AuthProvidersResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/auth/providers', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListAuthProvidersResponseMock(),
       { status: 200
       })
   }, options)
@@ -104,12 +119,59 @@ export const getResetPartnerPasswordMockHandler = (overrideResponse?: unknown | 
       })
   }, options)
 }
+
+export const getStartAppleLoginMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/auth/apple/login', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 200
+      })
+  }, options)
+}
+
+export const getStartAppleLinkMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/auth/apple/link', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAppleCallbackMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/auth/apple/callback', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUnlinkAppleIdMockHandler = (overrideResponse?: PersonResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PersonResponse> | PersonResponse), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v1/auth/apple', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUnlinkAppleIdResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getAuthMock = () => [
   getListAuthPersonsMockHandler(),
+  getListAuthProvidersMockHandler(),
   getLoginMockHandler(),
   getLogoutMockHandler(),
   getSetInitialPasswordMockHandler(),
   getGetMeMockHandler(),
   getChangePasswordMockHandler(),
-  getResetPartnerPasswordMockHandler()
+  getResetPartnerPasswordMockHandler(),
+  getStartAppleLoginMockHandler(),
+  getStartAppleLinkMockHandler(),
+  getAppleCallbackMockHandler(),
+  getUnlinkAppleIdMockHandler()
 ]

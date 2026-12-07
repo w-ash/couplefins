@@ -23,3 +23,7 @@ class SetInitialPasswordRequest(BaseModel):
 class AuthPersonResponse(BaseModel):
     name: str
     has_password: bool
+
+
+class AuthProvidersResponse(BaseModel):
+    apple: bool

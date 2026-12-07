@@ -59,6 +59,7 @@ class PersonResponse(BaseModel):
     adjustment_account: str
     theme_preference: str
     chat_voice: str
+    apple_linked: bool
 
     @classmethod
     def from_domain(cls, person: Person) -> PersonResponse:
@@ -68,6 +69,7 @@ class PersonResponse(BaseModel):
             adjustment_account=person.adjustment_account,
             theme_preference=person.theme_preference,
             chat_voice=person.chat_voice,
+            apple_linked=person.apple_sub is not None,
         )
 
 

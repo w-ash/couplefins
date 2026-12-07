@@ -11,4 +11,5 @@ export interface PersonResponse {
   adjustment_account: string;
   theme_preference: string;
   chat_voice: string;
+  apple_linked: boolean;
 }

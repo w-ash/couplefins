@@ -21,3 +21,4 @@ class PersonModel(Base):
     chat_voice: Mapped[str] = mapped_column(
         String, nullable=False, server_default="fiona"
     )
+    apple_sub: Mapped[str | None] = mapped_column(String, nullable=True, unique=True)

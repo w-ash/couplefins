@@ -88,6 +88,26 @@ class AuthConfig(BaseModel):
         return v
 
 
+class AppleConfig(BaseModel):
+    """Sign in with Apple credentials. Sign in with Apple is off until all are set."""
+
+    team_id: str = ""
+    client_id: str = ""  # the Services ID
+    key_id: str = ""
+    private_key: str = ""  # the .p8 file's PEM text
+    redirect_uri: str = ""
+
+    @property
+    def configured(self) -> bool:
+        return all((
+            self.team_id,
+            self.client_id,
+            self.key_id,
+            self.private_key,
+            self.redirect_uri,
+        ))
+
+
 # Mirrors the Anthropic SDK's OutputConfigParam.effort literal — a typo'd
 # CHAT__EFFORT env value fails at startup instead of 400ing every chat request.
 type EffortLevel = Literal["low", "medium", "high", "xhigh", "max"]
@@ -115,6 +135,7 @@ class Settings(BaseSettings):
     logging: LoggingConfig = LoggingConfig()
     database: DatabaseConfig = DatabaseConfig()
     auth: AuthConfig = AuthConfig()
+    apple: AppleConfig = AppleConfig()
     chat: ChatConfig = ChatConfig()
     cors_origins: list[str] = ["http://localhost:5174"]
     # Hostname every request is redirected to. Unset serves any host.
