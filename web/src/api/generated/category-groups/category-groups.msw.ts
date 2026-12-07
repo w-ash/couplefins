@@ -9,13 +9,19 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
+  BulkUpdateMappingsRequest,
   CategoryGroupResponse,
   CategoryResponse,
-  PutCategoryMappings200
+  CreateCategoryGroupRequest,
+  PutCategoryMappings200,
+  UpdateCategoryGroupRequest,
+  UpdateCategoryRequest
 } from '../model';
 
 import {
@@ -30,8 +36,8 @@ import {
 export { getGetCategoryGroupsResponseMock, getPostCategoryGroupResponseMock, getPutCategoryGroupResponseMock, getPutCategoryMappingsResponseMock, getGetUnmappedCategoriesResponseMock, getPatchCategoryResponseMock } from './category-groups.faker.ts';
 
 
-export const getGetCategoryGroupsMockHandler = (overrideResponse?: CategoryGroupResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<CategoryGroupResponse[]> | CategoryGroupResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/category-groups', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetCategoryGroupsMockHandler = (overrideResponse?: CategoryGroupResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CategoryGroupResponse[]> | CategoryGroupResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/category-groups', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -42,8 +48,8 @@ export const getGetCategoryGroupsMockHandler = (overrideResponse?: CategoryGroup
   }, options)
 }
 
-export const getPostCategoryGroupMockHandler = (overrideResponse?: CategoryGroupResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<CategoryGroupResponse> | CategoryGroupResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/category-groups', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getPostCategoryGroupMockHandler = (overrideResponse?: CategoryGroupResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreateCategoryGroupRequest>>[0]) => Promise<CategoryGroupResponse> | CategoryGroupResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateCategoryGroupRequest>('*/api/v1/category-groups', async (info: Parameters<HttpResponseResolver<PathParams, CreateCategoryGroupRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -54,8 +60,8 @@ export const getPostCategoryGroupMockHandler = (overrideResponse?: CategoryGroup
   }, options)
 }
 
-export const getPutCategoryGroupMockHandler = (overrideResponse?: CategoryGroupResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<CategoryGroupResponse> | CategoryGroupResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/v1/category-groups/:groupId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getPutCategoryGroupMockHandler = (overrideResponse?: CategoryGroupResponse | ((info: Parameters<HttpResponseResolver<{ groupId: string }, UpdateCategoryGroupRequest>>[0]) => Promise<CategoryGroupResponse> | CategoryGroupResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ groupId: string }, UpdateCategoryGroupRequest>('*/api/v1/category-groups/:groupId', async (info: Parameters<HttpResponseResolver<{ groupId: string }, UpdateCategoryGroupRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -66,8 +72,8 @@ export const getPutCategoryGroupMockHandler = (overrideResponse?: CategoryGroupR
   }, options)
 }
 
-export const getDeleteCategoryGroupMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/category-groups/:groupId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getDeleteCategoryGroupMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ groupId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ groupId: string }>('*/api/v1/category-groups/:groupId', async (info: Parameters<HttpResponseResolver<{ groupId: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -76,8 +82,8 @@ export const getDeleteCategoryGroupMockHandler = (overrideResponse?: void | ((in
   }, options)
 }
 
-export const getPutCategoryMappingsMockHandler = (overrideResponse?: PutCategoryMappings200 | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<PutCategoryMappings200> | PutCategoryMappings200), options?: RequestHandlerOptions) => {
-  return http.put('*/api/v1/category-mappings', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getPutCategoryMappingsMockHandler = (overrideResponse?: PutCategoryMappings200 | ((info: Parameters<HttpResponseResolver<PathParams, BulkUpdateMappingsRequest>>[0]) => Promise<PutCategoryMappings200> | PutCategoryMappings200), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, BulkUpdateMappingsRequest>('*/api/v1/category-mappings', async (info: Parameters<HttpResponseResolver<PathParams, BulkUpdateMappingsRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -88,8 +94,8 @@ export const getPutCategoryMappingsMockHandler = (overrideResponse?: PutCategory
   }, options)
 }
 
-export const getGetUnmappedCategoriesMockHandler = (overrideResponse?: string[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<string[]> | string[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/category-mappings/unmapped', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetUnmappedCategoriesMockHandler = (overrideResponse?: string[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<string[]> | string[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/category-mappings/unmapped', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -100,8 +106,8 @@ export const getGetUnmappedCategoriesMockHandler = (overrideResponse?: string[] 
   }, options)
 }
 
-export const getPatchCategoryMockHandler = (overrideResponse?: CategoryResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<CategoryResponse> | CategoryResponse), options?: RequestHandlerOptions) => {
-  return http.patch('*/api/v1/categories/:categoryName', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+export const getPatchCategoryMockHandler = (overrideResponse?: CategoryResponse | ((info: Parameters<HttpResponseResolver<{ categoryName: string }, UpdateCategoryRequest>>[0]) => Promise<CategoryResponse> | CategoryResponse), options?: RequestHandlerOptions) => {
+  return http.patch<{ categoryName: string }, UpdateCategoryRequest>('*/api/v1/categories/:categoryName', async (info: Parameters<HttpResponseResolver<{ categoryName: string }, UpdateCategoryRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

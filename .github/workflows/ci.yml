@@ -59,7 +59,7 @@ jobs:
       # Full version, not `@v10` — setup-uv stopped publishing major/minor tags
       # at v8.0.0, deliberately, as a supply-chain measure after the tj-actions
       # compromise. A shortened tag fails at "Unable to resolve action".
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
 
       # --locked, not --frozen: assert uv.lock is current for pyproject.toml.
       # --frozen installs a stale lock happily, deferring the failure to the
@@ -180,7 +180,7 @@ jobs:
           database: neondb
           expires_at: ${{ github.event.pull_request.updated_at }}
 
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
         if: steps.migration-check.outputs.changed != ''
 
       - name: Apply the PR's migrations to the branch

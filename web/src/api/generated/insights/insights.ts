@@ -128,6 +128,7 @@ export type GetSpendingTrendsQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type GetSpendingTrendsQueryError = HTTPValidationError
 
 
+/** @summary Get Spending Trends */
 export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendingTrends>>, TError = HTTPValidationError>(
  params: undefined |  GetSpendingTrendsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -138,6 +139,7 @@ export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendi
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Spending Trends */
 export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendingTrends>>, TError = HTTPValidationError>(
  params?: GetSpendingTrendsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -148,14 +150,12 @@ export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendi
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Spending Trends */
 export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendingTrends>>, TError = HTTPValidationError>(
  params?: GetSpendingTrendsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Spending Trends
- */
-
+/** @summary Get Spending Trends */
 export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendingTrends>>, TError = HTTPValidationError>(
  params?: GetSpendingTrendsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient

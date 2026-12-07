@@ -7,7 +7,7 @@
 import type { GetDashboardScope } from './getDashboardScope.ts';
 
 export type GetDashboardParams = {
-year?: number | null;
-month?: number | null;
-scope?: GetDashboardScope;
+  year?: number | null;
+  month?: number | null;
+  scope?: GetDashboardScope;
 };

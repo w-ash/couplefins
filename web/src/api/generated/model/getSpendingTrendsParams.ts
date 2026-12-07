@@ -7,8 +7,8 @@
 import type { GetSpendingTrendsScope } from './getSpendingTrendsScope.ts';
 
 export type GetSpendingTrendsParams = {
-year?: number | null;
-month?: number | null;
-comparison_year?: number | null;
-scope?: GetSpendingTrendsScope;
+  year?: number | null;
+  month?: number | null;
+  comparison_year?: number | null;
+  scope?: GetSpendingTrendsScope;
 };

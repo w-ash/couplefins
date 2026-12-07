@@ -9,6 +9,7 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
   RequestHandlerOptions
 } from 'msw';
 
@@ -23,8 +24,8 @@ import {
 export { getGetDashboardResponseMock } from './dashboard.faker.ts';
 
 
-export const getGetDashboardMockHandler = (overrideResponse?: DashboardResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<DashboardResponse> | DashboardResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/dashboard', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetDashboardMockHandler = (overrideResponse?: DashboardResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<DashboardResponse> | DashboardResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/dashboard', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

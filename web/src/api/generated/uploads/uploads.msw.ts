@@ -9,10 +9,14 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
+  BodyPostUpload,
+  BodyPostUploadPreview,
   PreviewUploadResponse,
   UploadHistoryResponse,
   UploadSummaryResponse
@@ -27,8 +31,8 @@ import {
 export { getUploadHistoryResponseMock, getPostUploadPreviewResponseMock, getPostUploadResponseMock } from './uploads.faker.ts';
 
 
-export const getUploadHistoryMockHandler = (overrideResponse?: UploadHistoryResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<UploadHistoryResponse> | UploadHistoryResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/uploads/history', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getUploadHistoryMockHandler = (overrideResponse?: UploadHistoryResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<UploadHistoryResponse> | UploadHistoryResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/uploads/history', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -39,8 +43,8 @@ export const getUploadHistoryMockHandler = (overrideResponse?: UploadHistoryResp
   }, options)
 }
 
-export const getPostUploadPreviewMockHandler = (overrideResponse?: PreviewUploadResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<PreviewUploadResponse> | PreviewUploadResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/uploads/preview', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getPostUploadPreviewMockHandler = (overrideResponse?: PreviewUploadResponse | ((info: Parameters<HttpResponseResolver<PathParams, BodyPostUploadPreview>>[0]) => Promise<PreviewUploadResponse> | PreviewUploadResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, BodyPostUploadPreview>('*/api/v1/uploads/preview', async (info: Parameters<HttpResponseResolver<PathParams, BodyPostUploadPreview>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -51,8 +55,8 @@ export const getPostUploadPreviewMockHandler = (overrideResponse?: PreviewUpload
   }, options)
 }
 
-export const getPostUploadMockHandler = (overrideResponse?: UploadSummaryResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<UploadSummaryResponse> | UploadSummaryResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/uploads/', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getPostUploadMockHandler = (overrideResponse?: UploadSummaryResponse | ((info: Parameters<HttpResponseResolver<PathParams, BodyPostUpload>>[0]) => Promise<UploadSummaryResponse> | UploadSummaryResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, BodyPostUpload>('*/api/v1/uploads/', async (info: Parameters<HttpResponseResolver<PathParams, BodyPostUpload>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

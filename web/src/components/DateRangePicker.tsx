@@ -1,6 +1,6 @@
 import { Calendar, ChevronLeft, ChevronRight, Grid3X3, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DateRange as RdpDateRange } from "react-day-picker";
+import type { ChevronProps, DateRange as RdpDateRange } from "react-day-picker";
 import { DayPicker } from "react-day-picker";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MonthGrid } from "@/components/MonthGrid";
@@ -149,14 +149,17 @@ function CalendarRange({
         root: "relative",
       }}
       components={{
-        Chevron: ({ orientation }) =>
-          orientation === "left" ? (
-            <ChevronLeft className="size-4" />
-          ) : (
-            <ChevronRight className="size-4" />
-          ),
+        Chevron: DayPickerChevron,
       }}
     />
+  );
+}
+
+function DayPickerChevron({ orientation }: ChevronProps) {
+  return orientation === "left" ? (
+    <ChevronLeft className="size-4" />
+  ) : (
+    <ChevronRight className="size-4" />
   );
 }
 

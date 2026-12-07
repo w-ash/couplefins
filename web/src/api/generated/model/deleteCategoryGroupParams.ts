@@ -6,5 +6,5 @@
  */
 
 export type DeleteCategoryGroupParams = {
-move_categories_to?: string | null;
+  move_categories_to?: string | null;
 };

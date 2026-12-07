@@ -7,12 +7,13 @@ repos:
     -   id: end-of-file-fixer
         exclude: ^web/src/api/generated/  # Orval output; fixes would churn on every `pnpm generate`
     -   id: check-yaml
+        args: [--allow-multiple-documents]  # pnpm's lockfile leads with a document that pins pnpm itself
     -   id: check-toml
     -   id: check-json
     -   id: debug-statements
     -   id: check-added-large-files
 -   repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.0
+    rev: v0.17.6
     hooks:
     -   id: ruff
         args: [--fix]

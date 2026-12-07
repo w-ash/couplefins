@@ -9,13 +9,18 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
   DeleteSettlementResponse,
+  MarkTransactionRequest,
   MarkTransactionResponse,
+  RecordSettlementRequest,
   RecordSettlementResponse,
+  RecordWaivedSettlementRequest,
   SettleUpDataResponse,
   SettlementCandidateResponse,
   UnlinkSettlementTransaction200
@@ -34,8 +39,8 @@ import {
 export { getRecordSettlementResponseMock, getWaiveSettlementResponseMock, getGetSettleUpDataResponseMock, getDeleteSettlementResponseMock, getMarkTransactionAsSettlementResponseMock, getGetSettlementCandidatesResponseMock, getUnlinkSettlementTransactionResponseMock } from './settlements.faker.ts';
 
 
-export const getRecordSettlementMockHandler = (overrideResponse?: RecordSettlementResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<RecordSettlementResponse> | RecordSettlementResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/settlements', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getRecordSettlementMockHandler = (overrideResponse?: RecordSettlementResponse | ((info: Parameters<HttpResponseResolver<PathParams, RecordSettlementRequest>>[0]) => Promise<RecordSettlementResponse> | RecordSettlementResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, RecordSettlementRequest>('*/api/v1/settlements', async (info: Parameters<HttpResponseResolver<PathParams, RecordSettlementRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -46,8 +51,8 @@ export const getRecordSettlementMockHandler = (overrideResponse?: RecordSettleme
   }, options)
 }
 
-export const getWaiveSettlementMockHandler = (overrideResponse?: RecordSettlementResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<RecordSettlementResponse> | RecordSettlementResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/settlements/waive', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getWaiveSettlementMockHandler = (overrideResponse?: RecordSettlementResponse | ((info: Parameters<HttpResponseResolver<PathParams, RecordWaivedSettlementRequest>>[0]) => Promise<RecordSettlementResponse> | RecordSettlementResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, RecordWaivedSettlementRequest>('*/api/v1/settlements/waive', async (info: Parameters<HttpResponseResolver<PathParams, RecordWaivedSettlementRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -58,8 +63,8 @@ export const getWaiveSettlementMockHandler = (overrideResponse?: RecordSettlemen
   }, options)
 }
 
-export const getGetSettleUpDataMockHandler = (overrideResponse?: SettleUpDataResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SettleUpDataResponse> | SettleUpDataResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/settle-up', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetSettleUpDataMockHandler = (overrideResponse?: SettleUpDataResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SettleUpDataResponse> | SettleUpDataResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/settle-up', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -70,8 +75,8 @@ export const getGetSettleUpDataMockHandler = (overrideResponse?: SettleUpDataRes
   }, options)
 }
 
-export const getDeleteSettlementMockHandler = (overrideResponse?: DeleteSettlementResponse | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<DeleteSettlementResponse> | DeleteSettlementResponse), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/settlements/:settlementId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getDeleteSettlementMockHandler = (overrideResponse?: DeleteSettlementResponse | ((info: Parameters<HttpResponseResolver<{ settlementId: string }>>[0]) => Promise<DeleteSettlementResponse> | DeleteSettlementResponse), options?: RequestHandlerOptions) => {
+  return http.delete<{ settlementId: string }>('*/api/v1/settlements/:settlementId', async (info: Parameters<HttpResponseResolver<{ settlementId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -82,8 +87,8 @@ export const getDeleteSettlementMockHandler = (overrideResponse?: DeleteSettleme
   }, options)
 }
 
-export const getMarkTransactionAsSettlementMockHandler = (overrideResponse?: MarkTransactionResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<MarkTransactionResponse> | MarkTransactionResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/settlements/mark-transaction', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getMarkTransactionAsSettlementMockHandler = (overrideResponse?: MarkTransactionResponse | ((info: Parameters<HttpResponseResolver<PathParams, MarkTransactionRequest>>[0]) => Promise<MarkTransactionResponse> | MarkTransactionResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, MarkTransactionRequest>('*/api/v1/settlements/mark-transaction', async (info: Parameters<HttpResponseResolver<PathParams, MarkTransactionRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -94,8 +99,8 @@ export const getMarkTransactionAsSettlementMockHandler = (overrideResponse?: Mar
   }, options)
 }
 
-export const getGetSettlementCandidatesMockHandler = (overrideResponse?: SettlementCandidateResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SettlementCandidateResponse[]> | SettlementCandidateResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/settlements/candidates', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetSettlementCandidatesMockHandler = (overrideResponse?: SettlementCandidateResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SettlementCandidateResponse[]> | SettlementCandidateResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/settlements/candidates', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -106,8 +111,8 @@ export const getGetSettlementCandidatesMockHandler = (overrideResponse?: Settlem
   }, options)
 }
 
-export const getUnlinkSettlementTransactionMockHandler = (overrideResponse?: UnlinkSettlementTransaction200 | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<UnlinkSettlementTransaction200> | UnlinkSettlementTransaction200), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/settlements/:settlementId/links/:transactionId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getUnlinkSettlementTransactionMockHandler = (overrideResponse?: UnlinkSettlementTransaction200 | ((info: Parameters<HttpResponseResolver<{ settlementId: string; transactionId: string }>>[0]) => Promise<UnlinkSettlementTransaction200> | UnlinkSettlementTransaction200), options?: RequestHandlerOptions) => {
+  return http.delete<{ settlementId: string; transactionId: string }>('*/api/v1/settlements/:settlementId/links/:transactionId', async (info: Parameters<HttpResponseResolver<{ settlementId: string; transactionId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

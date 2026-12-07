@@ -17,7 +17,7 @@ import type {
 } from '../model';
 
 
-export const getGetSettlementMerchantsResponseMock = (): SettlementMerchantResponse[] => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), merchant_pattern: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getGetSettlementMerchantsResponseMock = (overrideResponse?: SettlementMerchantResponse[]): SettlementMerchantResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), merchant_pattern: faker.string.alpha({length: {min: 10, max: 20}})})))
 
 export const getPostSettlementMerchantResponseMock = (overrideResponse: Partial<Extract<SettlementMerchantResponse, object>> = {}): SettlementMerchantResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), merchant_pattern: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 

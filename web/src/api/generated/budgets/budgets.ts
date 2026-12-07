@@ -40,6 +40,26 @@ import { customFetch } from '../../client.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -137,6 +157,7 @@ export type GetBudgetOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type GetBudgetOverviewQueryError = HTTPValidationError
 
 
+/** @summary Get Budget Overview */
 export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudgetOverview>>, TError = HTTPValidationError>(
  params: undefined |  GetBudgetOverviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -147,6 +168,7 @@ export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudget
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Budget Overview */
 export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudgetOverview>>, TError = HTTPValidationError>(
  params?: GetBudgetOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -157,14 +179,12 @@ export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudget
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Budget Overview */
 export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudgetOverview>>, TError = HTTPValidationError>(
  params?: GetBudgetOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Budget Overview
- */
-
+/** @summary Get Budget Overview */
 export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudgetOverview>>, TError = HTTPValidationError>(
  params?: GetBudgetOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -249,6 +269,7 @@ export type GetBudgetsQueryResult = NonNullable<Awaited<ReturnType<typeof getBud
 export type GetBudgetsQueryError = unknown
 
 
+/** @summary Get Budgets */
 export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -259,6 +280,7 @@ export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Budgets */
 export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -269,14 +291,12 @@ export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Budgets */
 export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Budgets
- */
-
+/** @summary Get Budgets */
 export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -326,25 +346,11 @@ export const getPostBudgetUrl = () => {
  */
 export const postBudget = async (saveBudgetRequest: SaveBudgetRequest, options?: Parameters<typeof customFetch>[1]): Promise<postBudgetResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<postBudgetResponse>(getPostBudgetUrl(),
+  return customFetch<postBudgetResponse>(getPostBudgetUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(saveBudgetRequest)
   }
 );}
@@ -387,9 +393,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PostBudgetMutationError = HTTPValidationError
     export type PostBudgetMutationVariables = {data: SaveBudgetRequest}
 
-    /**
- * @summary Post Budget
- */
+    /** @summary Post Budget */
 export const usePostBudget = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postBudget>>, TError,PostBudgetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -432,25 +436,11 @@ export const getCopyBudgetsUrl = () => {
  */
 export const copyBudgets = async (copyBudgetsRequest: CopyBudgetsRequest, options?: Parameters<typeof customFetch>[1]): Promise<copyBudgetsResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<copyBudgetsResponse>(getCopyBudgetsUrl(),
+  return customFetch<copyBudgetsResponse>(getCopyBudgetsUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(copyBudgetsRequest)
   }
 );}
@@ -493,9 +483,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CopyBudgetsMutationError = HTTPValidationError
     export type CopyBudgetsMutationVariables = {data: CopyBudgetsRequest}
 
-    /**
- * @summary Copy Budgets
- */
+    /** @summary Copy Budgets */
 export const useCopyBudgets = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyBudgets>>, TError,CopyBudgetsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -539,25 +527,11 @@ export const getPutBudgetUrl = (budgetId: string,) => {
 export const putBudget = async (budgetId: string,
     updateBudgetRequest: UpdateBudgetRequest, options?: Parameters<typeof customFetch>[1]): Promise<putBudgetResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<putBudgetResponse>(getPutBudgetUrl(budgetId),
+  return customFetch<putBudgetResponse>(getPutBudgetUrl(budgetId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateBudgetRequest)
   }
 );}
@@ -600,9 +574,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PutBudgetMutationError = HTTPValidationError
     export type PutBudgetMutationVariables = {budgetId: string;data: UpdateBudgetRequest}
 
-    /**
- * @summary Put Budget
- */
+    /** @summary Put Budget */
 export const usePutBudget = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putBudget>>, TError,PutBudgetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -692,9 +664,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteBudgetMutationError = HTTPValidationError
     export type DeleteBudgetMutationVariables = {budgetId: string}
 
-    /**
- * @summary Delete Budget
- */
+    /** @summary Delete Budget */
 export const useDeleteBudget = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBudget>>, TError,DeleteBudgetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<

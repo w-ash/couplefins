@@ -53,6 +53,26 @@ import { customFetch } from '../../client.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -136,6 +156,7 @@ export type GetHouseQueryResult = NonNullable<Awaited<ReturnType<typeof getHouse
 export type GetHouseQueryError = unknown
 
 
+/** @summary Get House */
 export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -146,6 +167,7 @@ export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get House */
 export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -156,14 +178,12 @@ export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get House */
 export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get House
- */
-
+/** @summary Get House */
 export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -248,6 +268,7 @@ export type GetCoOwnedAssetQueryResult = NonNullable<Awaited<ReturnType<typeof g
 export type GetCoOwnedAssetQueryError = unknown
 
 
+/** @summary Get Co Owned Asset */
 export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedAsset>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -258,6 +279,7 @@ export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedA
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Co Owned Asset */
 export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedAsset>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -268,14 +290,12 @@ export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedA
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Co Owned Asset */
 export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedAsset>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Co Owned Asset
- */
-
+/** @summary Get Co Owned Asset */
 export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedAsset>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -325,25 +345,11 @@ export const getSaveCoOwnedAssetUrl = () => {
  */
 export const saveCoOwnedAsset = async (saveCoOwnedAssetRequest: SaveCoOwnedAssetRequest, options?: Parameters<typeof customFetch>[1]): Promise<saveCoOwnedAssetResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<saveCoOwnedAssetResponse>(getSaveCoOwnedAssetUrl(),
+  return customFetch<saveCoOwnedAssetResponse>(getSaveCoOwnedAssetUrl(),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(saveCoOwnedAssetRequest)
   }
 );}
@@ -386,9 +392,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SaveCoOwnedAssetMutationError = HTTPValidationError
     export type SaveCoOwnedAssetMutationVariables = {data: SaveCoOwnedAssetRequest}
 
-    /**
- * @summary Save Co Owned Asset
- */
+    /** @summary Save Co Owned Asset */
 export const useSaveCoOwnedAsset = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveCoOwnedAsset>>, TError,SaveCoOwnedAssetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -466,6 +470,7 @@ export type ListManualEntriesQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type ListManualEntriesQueryError = unknown
 
 
+/** @summary List Manual Entries */
 export function useListManualEntries<TData = Awaited<ReturnType<typeof listManualEntries>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -476,6 +481,7 @@ export function useListManualEntries<TData = Awaited<ReturnType<typeof listManua
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Manual Entries */
 export function useListManualEntries<TData = Awaited<ReturnType<typeof listManualEntries>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -486,14 +492,12 @@ export function useListManualEntries<TData = Awaited<ReturnType<typeof listManua
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Manual Entries */
 export function useListManualEntries<TData = Awaited<ReturnType<typeof listManualEntries>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List Manual Entries
- */
-
+/** @summary List Manual Entries */
 export function useListManualEntries<TData = Awaited<ReturnType<typeof listManualEntries>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -543,25 +547,11 @@ export const getRecordManualEntryUrl = () => {
  */
 export const recordManualEntry = async (recordManualTransactionRequest: RecordManualTransactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<recordManualEntryResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<recordManualEntryResponse>(getRecordManualEntryUrl(),
+  return customFetch<recordManualEntryResponse>(getRecordManualEntryUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(recordManualTransactionRequest)
   }
 );}
@@ -604,9 +594,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RecordManualEntryMutationError = HTTPValidationError
     export type RecordManualEntryMutationVariables = {data: RecordManualTransactionRequest}
 
-    /**
- * @summary Record Manual Entry
- */
+    /** @summary Record Manual Entry */
 export const useRecordManualEntry = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordManualEntry>>, TError,RecordManualEntryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -696,9 +684,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteManualEntryMutationError = HTTPValidationError
     export type DeleteManualEntryMutationVariables = {transactionId: string}
 
-    /**
- * @summary Delete Manual Entry
- */
+    /** @summary Delete Manual Entry */
 export const useDeleteManualEntry = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteManualEntry>>, TError,DeleteManualEntryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -776,6 +762,7 @@ export type ListLoansQueryResult = NonNullable<Awaited<ReturnType<typeof listLoa
 export type ListLoansQueryError = unknown
 
 
+/** @summary List Loans */
 export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -786,6 +773,7 @@ export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TErr
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Loans */
 export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -796,14 +784,12 @@ export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TErr
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Loans */
 export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List Loans
- */
-
+/** @summary List Loans */
 export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -853,25 +839,11 @@ export const getCreateLoanUrl = () => {
  */
 export const createLoan = async (createLoanRequest: CreateLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<createLoanResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createLoanResponse>(getCreateLoanUrl(),
+  return customFetch<createLoanResponse>(getCreateLoanUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(createLoanRequest)
   }
 );}
@@ -914,9 +886,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateLoanMutationError = HTTPValidationError
     export type CreateLoanMutationVariables = {data: CreateLoanRequest}
 
-    /**
- * @summary Create Loan
- */
+    /** @summary Create Loan */
 export const useCreateLoan = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLoan>>, TError,CreateLoanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -960,25 +930,11 @@ export const getReplaceLoanUrl = (loanId: string,) => {
 export const replaceLoan = async (loanId: string,
     replaceLoanRequest: ReplaceLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<replaceLoanResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<replaceLoanResponse>(getReplaceLoanUrl(loanId),
+  return customFetch<replaceLoanResponse>(getReplaceLoanUrl(loanId),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(replaceLoanRequest)
   }
 );}
@@ -1021,9 +977,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ReplaceLoanMutationError = HTTPValidationError
     export type ReplaceLoanMutationVariables = {loanId: string;data: ReplaceLoanRequest}
 
-    /**
- * @summary Replace Loan
- */
+    /** @summary Replace Loan */
 export const useReplaceLoan = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceLoan>>, TError,ReplaceLoanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1067,25 +1021,11 @@ export const getCloseLoanUrl = (loanId: string,) => {
 export const closeLoan = async (loanId: string,
     closeLoanRequest: CloseLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<closeLoanResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<closeLoanResponse>(getCloseLoanUrl(loanId),
+  return customFetch<closeLoanResponse>(getCloseLoanUrl(loanId),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(closeLoanRequest)
   }
 );}
@@ -1128,9 +1068,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CloseLoanMutationError = HTTPValidationError
     export type CloseLoanMutationVariables = {loanId: string;data: CloseLoanRequest}
 
-    /**
- * @summary Close Loan
- */
+    /** @summary Close Loan */
 export const useCloseLoan = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeLoan>>, TError,CloseLoanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1174,25 +1112,11 @@ export const getUpdateLoanStatementUrl = (loanId: string,) => {
 export const updateLoanStatement = async (loanId: string,
     loanStatementRequest: LoanStatementRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateLoanStatementResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateLoanStatementResponse>(getUpdateLoanStatementUrl(loanId),
+  return customFetch<updateLoanStatementResponse>(getUpdateLoanStatementUrl(loanId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loanStatementRequest)
   }
 );}
@@ -1235,9 +1159,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateLoanStatementMutationError = HTTPValidationError
     export type UpdateLoanStatementMutationVariables = {loanId: string;data: LoanStatementRequest}
 
-    /**
- * @summary Update Loan Statement
- */
+    /** @summary Update Loan Statement */
 export const useUpdateLoanStatement = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLoanStatement>>, TError,UpdateLoanStatementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1327,9 +1249,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteLoanMutationError = HTTPValidationError
     export type DeleteLoanMutationVariables = {loanId: string}
 
-    /**
- * @summary Delete Loan
- */
+    /** @summary Delete Loan */
 export const useDeleteLoan = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLoan>>, TError,DeleteLoanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1373,25 +1293,11 @@ export const getAddLoanPaymentObligationsUrl = (loanId: string,) => {
 export const addLoanPaymentObligations = async (loanId: string,
     loanPaymentObligationsRequest: LoanPaymentObligationsRequest, options?: Parameters<typeof customFetch>[1]): Promise<addLoanPaymentObligationsResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<addLoanPaymentObligationsResponse>(getAddLoanPaymentObligationsUrl(loanId),
+  return customFetch<addLoanPaymentObligationsResponse>(getAddLoanPaymentObligationsUrl(loanId),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loanPaymentObligationsRequest)
   }
 );}
@@ -1434,9 +1340,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AddLoanPaymentObligationsMutationError = HTTPValidationError
     export type AddLoanPaymentObligationsMutationVariables = {loanId: string;data: LoanPaymentObligationsRequest}
 
-    /**
- * @summary Add Loan Payment Obligations
- */
+    /** @summary Add Loan Payment Obligations */
 export const useAddLoanPaymentObligations = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addLoanPaymentObligations>>, TError,AddLoanPaymentObligationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1514,6 +1418,7 @@ export type ListObligationsQueryResult = NonNullable<Awaited<ReturnType<typeof l
 export type ListObligationsQueryError = unknown
 
 
+/** @summary List Obligations */
 export function useListObligations<TData = Awaited<ReturnType<typeof listObligations>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1524,6 +1429,7 @@ export function useListObligations<TData = Awaited<ReturnType<typeof listObligat
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Obligations */
 export function useListObligations<TData = Awaited<ReturnType<typeof listObligations>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1534,14 +1440,12 @@ export function useListObligations<TData = Awaited<ReturnType<typeof listObligat
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Obligations */
 export function useListObligations<TData = Awaited<ReturnType<typeof listObligations>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List Obligations
- */
-
+/** @summary List Obligations */
 export function useListObligations<TData = Awaited<ReturnType<typeof listObligations>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -1591,25 +1495,11 @@ export const getCreateObligationUrl = () => {
  */
 export const createObligation = async (createObligationRequest: CreateObligationRequest, options?: Parameters<typeof customFetch>[1]): Promise<createObligationResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<createObligationResponse>(getCreateObligationUrl(),
+  return customFetch<createObligationResponse>(getCreateObligationUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(createObligationRequest)
   }
 );}
@@ -1652,9 +1542,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateObligationMutationError = HTTPValidationError
     export type CreateObligationMutationVariables = {data: CreateObligationRequest}
 
-    /**
- * @summary Create Obligation
- */
+    /** @summary Create Obligation */
 export const useCreateObligation = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createObligation>>, TError,CreateObligationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1698,25 +1586,11 @@ export const getUpdateObligationUrl = (obligationId: string,) => {
 export const updateObligation = async (obligationId: string,
     updateObligationRequest: UpdateObligationRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateObligationResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateObligationResponse>(getUpdateObligationUrl(obligationId),
+  return customFetch<updateObligationResponse>(getUpdateObligationUrl(obligationId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateObligationRequest)
   }
 );}
@@ -1759,9 +1633,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateObligationMutationError = HTTPValidationError
     export type UpdateObligationMutationVariables = {obligationId: string;data: UpdateObligationRequest}
 
-    /**
- * @summary Update Obligation
- */
+    /** @summary Update Obligation */
 export const useUpdateObligation = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateObligation>>, TError,UpdateObligationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1851,9 +1723,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteObligationMutationError = HTTPValidationError
     export type DeleteObligationMutationVariables = {obligationId: string}
 
-    /**
- * @summary Delete Obligation
- */
+    /** @summary Delete Obligation */
 export const useDeleteObligation = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteObligation>>, TError,DeleteObligationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1897,25 +1767,11 @@ export const getMarkObligationPaidUrl = (obligationId: string,) => {
 export const markObligationPaid = async (obligationId: string,
     obligationPaymentRequest: ObligationPaymentRequest, options?: Parameters<typeof customFetch>[1]): Promise<markObligationPaidResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<markObligationPaidResponse>(getMarkObligationPaidUrl(obligationId),
+  return customFetch<markObligationPaidResponse>(getMarkObligationPaidUrl(obligationId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(obligationPaymentRequest)
   }
 );}
@@ -1958,9 +1814,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MarkObligationPaidMutationError = HTTPValidationError
     export type MarkObligationPaidMutationVariables = {obligationId: string;data: ObligationPaymentRequest}
 
-    /**
- * @summary Mark Obligation Paid
- */
+    /** @summary Mark Obligation Paid */
 export const useMarkObligationPaid = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markObligationPaid>>, TError,MarkObligationPaidMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2045,6 +1899,7 @@ export type FindObligationPaymentCandidatesQueryResult = NonNullable<Awaited<Ret
 export type FindObligationPaymentCandidatesQueryError = HTTPValidationError
 
 
+/** @summary Find Obligation Payment Candidates */
 export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError = HTTPValidationError>(
  obligationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2055,6 +1910,7 @@ export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Find Obligation Payment Candidates */
 export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError = HTTPValidationError>(
  obligationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2065,14 +1921,12 @@ export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Find Obligation Payment Candidates */
 export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError = HTTPValidationError>(
  obligationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Find Obligation Payment Candidates
- */
-
+/** @summary Find Obligation Payment Candidates */
 export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError = HTTPValidationError>(
  obligationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient

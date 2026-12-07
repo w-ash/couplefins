@@ -39,6 +39,26 @@ import { customFetch } from '../../client.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -144,6 +164,7 @@ export type GetReconciliationQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type GetReconciliationQueryError = HTTPValidationError
 
 
+/** @summary Get Reconciliation */
 export function useGetReconciliation<TData = Awaited<ReturnType<typeof getReconciliation>>, TError = HTTPValidationError>(
  params: undefined |  GetReconciliationParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReconciliation>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -154,6 +175,7 @@ export function useGetReconciliation<TData = Awaited<ReturnType<typeof getReconc
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Reconciliation */
 export function useGetReconciliation<TData = Awaited<ReturnType<typeof getReconciliation>>, TError = HTTPValidationError>(
  params?: GetReconciliationParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReconciliation>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -164,14 +186,12 @@ export function useGetReconciliation<TData = Awaited<ReturnType<typeof getReconc
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Reconciliation */
 export function useGetReconciliation<TData = Awaited<ReturnType<typeof getReconciliation>>, TError = HTTPValidationError>(
  params?: GetReconciliationParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReconciliation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Reconciliation
- */
-
+/** @summary Get Reconciliation */
 export function useGetReconciliation<TData = Awaited<ReturnType<typeof getReconciliation>>, TError = HTTPValidationError>(
  params?: GetReconciliationParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReconciliation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -221,25 +241,11 @@ export const getFinalizePeriodUrl = () => {
  */
 export const finalizePeriod = async (finalizePeriodRequest: FinalizePeriodRequest, options?: Parameters<typeof customFetch>[1]): Promise<finalizePeriodResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<finalizePeriodResponse>(getFinalizePeriodUrl(),
+  return customFetch<finalizePeriodResponse>(getFinalizePeriodUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(finalizePeriodRequest)
   }
 );}
@@ -282,9 +288,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type FinalizePeriodMutationError = HTTPValidationError
     export type FinalizePeriodMutationVariables = {data: FinalizePeriodRequest}
 
-    /**
- * @summary Finalize Period
- */
+    /** @summary Finalize Period */
 export const useFinalizePeriod = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finalizePeriod>>, TError,FinalizePeriodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -327,25 +331,11 @@ export const getUnfinalizePeriodUrl = () => {
  */
 export const unfinalizePeriod = async (unfinalizePeriodRequest: UnfinalizePeriodRequest, options?: Parameters<typeof customFetch>[1]): Promise<unfinalizePeriodResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<unfinalizePeriodResponse>(getUnfinalizePeriodUrl(),
+  return customFetch<unfinalizePeriodResponse>(getUnfinalizePeriodUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(unfinalizePeriodRequest)
   }
 );}
@@ -388,9 +378,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UnfinalizePeriodMutationError = HTTPValidationError
     export type UnfinalizePeriodMutationVariables = {data: UnfinalizePeriodRequest}
 
-    /**
- * @summary Unfinalize Period
- */
+    /** @summary Unfinalize Period */
 export const useUnfinalizePeriod = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unfinalizePeriod>>, TError,UnfinalizePeriodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -482,6 +470,7 @@ export type GetPeriodStatusQueryResult = NonNullable<Awaited<ReturnType<typeof g
 export type GetPeriodStatusQueryError = HTTPValidationError
 
 
+/** @summary Get Period Status */
 export function useGetPeriodStatus<TData = Awaited<ReturnType<typeof getPeriodStatus>>, TError = HTTPValidationError>(
  params: GetPeriodStatusParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodStatus>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -492,6 +481,7 @@ export function useGetPeriodStatus<TData = Awaited<ReturnType<typeof getPeriodSt
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Period Status */
 export function useGetPeriodStatus<TData = Awaited<ReturnType<typeof getPeriodStatus>>, TError = HTTPValidationError>(
  params: GetPeriodStatusParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodStatus>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -502,14 +492,12 @@ export function useGetPeriodStatus<TData = Awaited<ReturnType<typeof getPeriodSt
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Period Status */
 export function useGetPeriodStatus<TData = Awaited<ReturnType<typeof getPeriodStatus>>, TError = HTTPValidationError>(
  params: GetPeriodStatusParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Period Status
- */
-
+/** @summary Get Period Status */
 export function useGetPeriodStatus<TData = Awaited<ReturnType<typeof getPeriodStatus>>, TError = HTTPValidationError>(
  params: GetPeriodStatusParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeriodStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient

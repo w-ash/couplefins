@@ -15,7 +15,7 @@ import type {
 } from '../model';
 
 
-export const getGetCategoryGroupsResponseMock = (): CategoryGroupResponse[] => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), icon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), kind: faker.helpers.arrayElement(['expense','transfer','income'] as const), categories: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), include_personal: faker.datatype.boolean()}))})))
+export const getGetCategoryGroupsResponseMock = (overrideResponse?: CategoryGroupResponse[]): CategoryGroupResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), icon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), kind: faker.helpers.arrayElement(['expense','transfer','income'] as const), categories: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), include_personal: faker.datatype.boolean()}))})))
 
 export const getPostCategoryGroupResponseMock = (overrideResponse: Partial<Extract<CategoryGroupResponse, object>> = {}): CategoryGroupResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), icon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), kind: faker.helpers.arrayElement(['expense','transfer','income'] as const), categories: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), include_personal: faker.datatype.boolean()})), ...overrideResponse})
 
@@ -25,7 +25,7 @@ export const getPutCategoryMappingsResponseMock = (): PutCategoryMappings200 => 
         [faker.string.alphanumeric(5)]: faker.number.int()
       })
 
-export const getGetUnmappedCategoriesResponseMock = (): string[] => (Array.from({length: faker.number.int({min: 1, max: 10})}, () => faker.word.sample()))
+export const getGetUnmappedCategoriesResponseMock = (overrideResponse?: string[]): string[] => (overrideResponse ?? Array.from({length: faker.number.int({min: 1, max: 10})}, () => faker.word.sample()))
 
 export const getPatchCategoryResponseMock = (overrideResponse: Partial<Extract<CategoryResponse, object>> = {}): CategoryResponse => ({name: faker.string.alpha({length: {min: 10, max: 20}}), include_personal: faker.datatype.boolean(), ...overrideResponse})
 
