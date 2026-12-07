@@ -1,5 +1,5 @@
-# fly.toml — couplefins, served at https://couplefins.fly.dev
-# No custom domain; Fly's proxy terminates TLS and the app speaks plain HTTP.
+# fly.toml — couplefins, served at https://couplefins.com
+# Fly's proxy terminates TLS and the app speaks plain HTTP.
 
 app = 'couplefins'
 
@@ -41,6 +41,9 @@ kill_timeout = '60s'
   # Same-origin means CORS never comes into play. An empty list also stops the
   # dev default (http://localhost:5174) being a credentialed origin here.
   CORS_ORIGINS = '[]'
+  # The session cookie is host-only, so www.couplefins.com and
+  # couplefins.fly.dev redirect here to keep one login.
+  CANONICAL_HOST = 'couplefins.com'
 
 [http_service]
   internal_port = 8000

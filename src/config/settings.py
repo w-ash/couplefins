@@ -117,6 +117,8 @@ class Settings(BaseSettings):
     auth: AuthConfig = AuthConfig()
     chat: ChatConfig = ChatConfig()
     cors_origins: list[str] = ["http://localhost:5174"]
+    # Hostname every request is redirected to. Unset serves any host.
+    canonical_host: str | None = None
 
 
 def get_settings() -> Settings:
