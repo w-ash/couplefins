@@ -7,7 +7,7 @@
 import type { GetBudgetOverviewScope } from './getBudgetOverviewScope.ts';
 
 export type GetBudgetOverviewParams = {
-year?: number | null;
-month?: number | null;
-scope?: GetBudgetOverviewScope;
+  year?: number | null;
+  month?: number | null;
+  scope?: GetBudgetOverviewScope;
 };

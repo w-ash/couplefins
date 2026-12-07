@@ -6,6 +6,6 @@
  */
 
 export type GetSettleUpDataParams = {
-year: number;
-month: number;
+  year: number;
+  month: number;
 };

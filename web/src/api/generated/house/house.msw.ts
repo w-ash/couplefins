@@ -9,20 +9,32 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
+  CloseLoanRequest,
   CoOwnedAssetResponse,
+  CreateLoanRequest,
+  CreateObligationRequest,
   DeleteLoan200,
   DeleteManualEntry200,
   DeleteObligation200,
   HouseResponse,
+  LoanPaymentObligationsRequest,
   LoanRecordResponse,
+  LoanStatementRequest,
   ManualEntryResponse,
   ObligationCandidateResponse,
+  ObligationPaymentRequest,
   ObligationRecordResponse,
-  ReplaceLoanResponse
+  RecordManualTransactionRequest,
+  ReplaceLoanRequest,
+  ReplaceLoanResponse,
+  SaveCoOwnedAssetRequest,
+  UpdateObligationRequest
 } from '../model';
 
 import {
@@ -50,8 +62,8 @@ import {
 export { getGetHouseResponseMock, getGetCoOwnedAssetResponseMock, getSaveCoOwnedAssetResponseMock, getListManualEntriesResponseMock, getRecordManualEntryResponseMock, getDeleteManualEntryResponseMock, getListLoansResponseMock, getCreateLoanResponseMock, getReplaceLoanResponseMock, getCloseLoanResponseMock, getUpdateLoanStatementResponseMock, getDeleteLoanResponseMock, getAddLoanPaymentObligationsResponseMock, getListObligationsResponseMock, getCreateObligationResponseMock, getUpdateObligationResponseMock, getDeleteObligationResponseMock, getMarkObligationPaidResponseMock, getFindObligationPaymentCandidatesResponseMock } from './house.faker.ts';
 
 
-export const getGetHouseMockHandler = (overrideResponse?: HouseResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<HouseResponse> | HouseResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/house', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetHouseMockHandler = (overrideResponse?: HouseResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<HouseResponse> | HouseResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/house', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -62,8 +74,8 @@ export const getGetHouseMockHandler = (overrideResponse?: HouseResponse | ((info
   }, options)
 }
 
-export const getGetCoOwnedAssetMockHandler = (overrideResponse?: CoOwnedAssetResponse | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<CoOwnedAssetResponse | null> | CoOwnedAssetResponse | null), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/house/asset', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetCoOwnedAssetMockHandler = (overrideResponse?: CoOwnedAssetResponse | null | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CoOwnedAssetResponse | null> | CoOwnedAssetResponse | null), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/house/asset', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -74,8 +86,8 @@ export const getGetCoOwnedAssetMockHandler = (overrideResponse?: CoOwnedAssetRes
   }, options)
 }
 
-export const getSaveCoOwnedAssetMockHandler = (overrideResponse?: CoOwnedAssetResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<CoOwnedAssetResponse> | CoOwnedAssetResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/v1/house/asset', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getSaveCoOwnedAssetMockHandler = (overrideResponse?: CoOwnedAssetResponse | ((info: Parameters<HttpResponseResolver<PathParams, SaveCoOwnedAssetRequest>>[0]) => Promise<CoOwnedAssetResponse> | CoOwnedAssetResponse), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, SaveCoOwnedAssetRequest>('*/api/v1/house/asset', async (info: Parameters<HttpResponseResolver<PathParams, SaveCoOwnedAssetRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -86,8 +98,8 @@ export const getSaveCoOwnedAssetMockHandler = (overrideResponse?: CoOwnedAssetRe
   }, options)
 }
 
-export const getListManualEntriesMockHandler = (overrideResponse?: ManualEntryResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ManualEntryResponse[]> | ManualEntryResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/house/manual-entries', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getListManualEntriesMockHandler = (overrideResponse?: ManualEntryResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ManualEntryResponse[]> | ManualEntryResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/house/manual-entries', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -98,8 +110,8 @@ export const getListManualEntriesMockHandler = (overrideResponse?: ManualEntryRe
   }, options)
 }
 
-export const getRecordManualEntryMockHandler = (overrideResponse?: ManualEntryResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<ManualEntryResponse> | ManualEntryResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/house/manual-entries', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getRecordManualEntryMockHandler = (overrideResponse?: ManualEntryResponse | ((info: Parameters<HttpResponseResolver<PathParams, RecordManualTransactionRequest>>[0]) => Promise<ManualEntryResponse> | ManualEntryResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, RecordManualTransactionRequest>('*/api/v1/house/manual-entries', async (info: Parameters<HttpResponseResolver<PathParams, RecordManualTransactionRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -110,8 +122,8 @@ export const getRecordManualEntryMockHandler = (overrideResponse?: ManualEntryRe
   }, options)
 }
 
-export const getDeleteManualEntryMockHandler = (overrideResponse?: DeleteManualEntry200 | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<DeleteManualEntry200> | DeleteManualEntry200), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/house/manual-entries/:transactionId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getDeleteManualEntryMockHandler = (overrideResponse?: DeleteManualEntry200 | ((info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0]) => Promise<DeleteManualEntry200> | DeleteManualEntry200), options?: RequestHandlerOptions) => {
+  return http.delete<{ transactionId: string }>('*/api/v1/house/manual-entries/:transactionId', async (info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -122,8 +134,8 @@ export const getDeleteManualEntryMockHandler = (overrideResponse?: DeleteManualE
   }, options)
 }
 
-export const getListLoansMockHandler = (overrideResponse?: LoanRecordResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<LoanRecordResponse[]> | LoanRecordResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/house/loans', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getListLoansMockHandler = (overrideResponse?: LoanRecordResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoanRecordResponse[]> | LoanRecordResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/house/loans', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -134,8 +146,8 @@ export const getListLoansMockHandler = (overrideResponse?: LoanRecordResponse[] 
   }, options)
 }
 
-export const getCreateLoanMockHandler = (overrideResponse?: LoanRecordResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<LoanRecordResponse> | LoanRecordResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/house/loans', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getCreateLoanMockHandler = (overrideResponse?: LoanRecordResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreateLoanRequest>>[0]) => Promise<LoanRecordResponse> | LoanRecordResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateLoanRequest>('*/api/v1/house/loans', async (info: Parameters<HttpResponseResolver<PathParams, CreateLoanRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -146,8 +158,8 @@ export const getCreateLoanMockHandler = (overrideResponse?: LoanRecordResponse |
   }, options)
 }
 
-export const getReplaceLoanMockHandler = (overrideResponse?: ReplaceLoanResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<ReplaceLoanResponse> | ReplaceLoanResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/house/loans/:loanId/replace', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getReplaceLoanMockHandler = (overrideResponse?: ReplaceLoanResponse | ((info: Parameters<HttpResponseResolver<{ loanId: string }, ReplaceLoanRequest>>[0]) => Promise<ReplaceLoanResponse> | ReplaceLoanResponse), options?: RequestHandlerOptions) => {
+  return http.post<{ loanId: string }, ReplaceLoanRequest>('*/api/v1/house/loans/:loanId/replace', async (info: Parameters<HttpResponseResolver<{ loanId: string }, ReplaceLoanRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -158,8 +170,8 @@ export const getReplaceLoanMockHandler = (overrideResponse?: ReplaceLoanResponse
   }, options)
 }
 
-export const getCloseLoanMockHandler = (overrideResponse?: LoanRecordResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<LoanRecordResponse> | LoanRecordResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/house/loans/:loanId/close', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getCloseLoanMockHandler = (overrideResponse?: LoanRecordResponse | ((info: Parameters<HttpResponseResolver<{ loanId: string }, CloseLoanRequest>>[0]) => Promise<LoanRecordResponse> | LoanRecordResponse), options?: RequestHandlerOptions) => {
+  return http.post<{ loanId: string }, CloseLoanRequest>('*/api/v1/house/loans/:loanId/close', async (info: Parameters<HttpResponseResolver<{ loanId: string }, CloseLoanRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -170,8 +182,8 @@ export const getCloseLoanMockHandler = (overrideResponse?: LoanRecordResponse | 
   }, options)
 }
 
-export const getUpdateLoanStatementMockHandler = (overrideResponse?: LoanRecordResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<LoanRecordResponse> | LoanRecordResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/v1/house/loans/:loanId/statement', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getUpdateLoanStatementMockHandler = (overrideResponse?: LoanRecordResponse | ((info: Parameters<HttpResponseResolver<{ loanId: string }, LoanStatementRequest>>[0]) => Promise<LoanRecordResponse> | LoanRecordResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ loanId: string }, LoanStatementRequest>('*/api/v1/house/loans/:loanId/statement', async (info: Parameters<HttpResponseResolver<{ loanId: string }, LoanStatementRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -182,8 +194,8 @@ export const getUpdateLoanStatementMockHandler = (overrideResponse?: LoanRecordR
   }, options)
 }
 
-export const getDeleteLoanMockHandler = (overrideResponse?: DeleteLoan200 | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<DeleteLoan200> | DeleteLoan200), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/house/loans/:loanId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getDeleteLoanMockHandler = (overrideResponse?: DeleteLoan200 | ((info: Parameters<HttpResponseResolver<{ loanId: string }>>[0]) => Promise<DeleteLoan200> | DeleteLoan200), options?: RequestHandlerOptions) => {
+  return http.delete<{ loanId: string }>('*/api/v1/house/loans/:loanId', async (info: Parameters<HttpResponseResolver<{ loanId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -194,8 +206,8 @@ export const getDeleteLoanMockHandler = (overrideResponse?: DeleteLoan200 | ((in
   }, options)
 }
 
-export const getAddLoanPaymentObligationsMockHandler = (overrideResponse?: ObligationRecordResponse[] | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<ObligationRecordResponse[]> | ObligationRecordResponse[]), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/house/loans/:loanId/payment-obligations', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getAddLoanPaymentObligationsMockHandler = (overrideResponse?: ObligationRecordResponse[] | ((info: Parameters<HttpResponseResolver<{ loanId: string }, LoanPaymentObligationsRequest>>[0]) => Promise<ObligationRecordResponse[]> | ObligationRecordResponse[]), options?: RequestHandlerOptions) => {
+  return http.post<{ loanId: string }, LoanPaymentObligationsRequest>('*/api/v1/house/loans/:loanId/payment-obligations', async (info: Parameters<HttpResponseResolver<{ loanId: string }, LoanPaymentObligationsRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -206,8 +218,8 @@ export const getAddLoanPaymentObligationsMockHandler = (overrideResponse?: Oblig
   }, options)
 }
 
-export const getListObligationsMockHandler = (overrideResponse?: ObligationRecordResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ObligationRecordResponse[]> | ObligationRecordResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/house/obligations', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getListObligationsMockHandler = (overrideResponse?: ObligationRecordResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ObligationRecordResponse[]> | ObligationRecordResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/house/obligations', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -218,8 +230,8 @@ export const getListObligationsMockHandler = (overrideResponse?: ObligationRecor
   }, options)
 }
 
-export const getCreateObligationMockHandler = (overrideResponse?: ObligationRecordResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<ObligationRecordResponse> | ObligationRecordResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/house/obligations', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getCreateObligationMockHandler = (overrideResponse?: ObligationRecordResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreateObligationRequest>>[0]) => Promise<ObligationRecordResponse> | ObligationRecordResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateObligationRequest>('*/api/v1/house/obligations', async (info: Parameters<HttpResponseResolver<PathParams, CreateObligationRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -230,8 +242,8 @@ export const getCreateObligationMockHandler = (overrideResponse?: ObligationReco
   }, options)
 }
 
-export const getUpdateObligationMockHandler = (overrideResponse?: ObligationRecordResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<ObligationRecordResponse> | ObligationRecordResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/v1/house/obligations/:obligationId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getUpdateObligationMockHandler = (overrideResponse?: ObligationRecordResponse | ((info: Parameters<HttpResponseResolver<{ obligationId: string }, UpdateObligationRequest>>[0]) => Promise<ObligationRecordResponse> | ObligationRecordResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ obligationId: string }, UpdateObligationRequest>('*/api/v1/house/obligations/:obligationId', async (info: Parameters<HttpResponseResolver<{ obligationId: string }, UpdateObligationRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -242,8 +254,8 @@ export const getUpdateObligationMockHandler = (overrideResponse?: ObligationReco
   }, options)
 }
 
-export const getDeleteObligationMockHandler = (overrideResponse?: DeleteObligation200 | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<DeleteObligation200> | DeleteObligation200), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/house/obligations/:obligationId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getDeleteObligationMockHandler = (overrideResponse?: DeleteObligation200 | ((info: Parameters<HttpResponseResolver<{ obligationId: string }>>[0]) => Promise<DeleteObligation200> | DeleteObligation200), options?: RequestHandlerOptions) => {
+  return http.delete<{ obligationId: string }>('*/api/v1/house/obligations/:obligationId', async (info: Parameters<HttpResponseResolver<{ obligationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -254,8 +266,8 @@ export const getDeleteObligationMockHandler = (overrideResponse?: DeleteObligati
   }, options)
 }
 
-export const getMarkObligationPaidMockHandler = (overrideResponse?: ObligationRecordResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<ObligationRecordResponse> | ObligationRecordResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/v1/house/obligations/:obligationId/payment', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getMarkObligationPaidMockHandler = (overrideResponse?: ObligationRecordResponse | ((info: Parameters<HttpResponseResolver<{ obligationId: string }, ObligationPaymentRequest>>[0]) => Promise<ObligationRecordResponse> | ObligationRecordResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ obligationId: string }, ObligationPaymentRequest>('*/api/v1/house/obligations/:obligationId/payment', async (info: Parameters<HttpResponseResolver<{ obligationId: string }, ObligationPaymentRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -266,8 +278,8 @@ export const getMarkObligationPaidMockHandler = (overrideResponse?: ObligationRe
   }, options)
 }
 
-export const getFindObligationPaymentCandidatesMockHandler = (overrideResponse?: ObligationCandidateResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ObligationCandidateResponse[]> | ObligationCandidateResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/house/obligations/:obligationId/candidates', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getFindObligationPaymentCandidatesMockHandler = (overrideResponse?: ObligationCandidateResponse[] | ((info: Parameters<HttpResponseResolver<{ obligationId: string }>>[0]) => Promise<ObligationCandidateResponse[]> | ObligationCandidateResponse[]), options?: RequestHandlerOptions) => {
+  return http.get<{ obligationId: string }>('*/api/v1/house/obligations/:obligationId/candidates', async (info: Parameters<HttpResponseResolver<{ obligationId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

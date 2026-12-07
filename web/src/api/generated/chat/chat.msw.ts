@@ -9,13 +9,19 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
+import type {
+  ChatRequest
+} from '../model';
 
 
-export const getPostChatMockHandler = (overrideResponse?: unknown | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/chat', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+export const getPostChatMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver<PathParams, ChatRequest>>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ChatRequest>('*/api/v1/chat', async (info: Parameters<HttpResponseResolver<PathParams, ChatRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

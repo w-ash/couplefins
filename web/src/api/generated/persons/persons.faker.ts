@@ -14,9 +14,9 @@ import type {
 } from '../model';
 
 
-export const getGetPersonsResponseMock = (): PersonResponse[] => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.string.alpha({length: {min: 10, max: 20}}), chat_voice: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getGetPersonsResponseMock = (overrideResponse?: PersonResponse[]): PersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.string.alpha({length: {min: 10, max: 20}}), chat_voice: faker.string.alpha({length: {min: 10, max: 20}})})))
 
-export const getSetupCoupleResponseMock = (): PersonResponse[] => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.string.alpha({length: {min: 10, max: 20}}), chat_voice: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getSetupCoupleResponseMock = (overrideResponse?: PersonResponse[]): PersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.string.alpha({length: {min: 10, max: 20}}), chat_voice: faker.string.alpha({length: {min: 10, max: 20}})})))
 
 export const getUpdatePersonResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.string.alpha({length: {min: 10, max: 20}}), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 

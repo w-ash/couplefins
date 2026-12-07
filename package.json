@@ -7,6 +7,6 @@
     "generate": "pnpm --prefix web generate"
   },
   "devDependencies": {
-    "concurrently": "^10.0.6"
+    "concurrently": "^10.1.0"
   }
 }

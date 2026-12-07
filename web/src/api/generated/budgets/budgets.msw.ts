@@ -9,13 +9,18 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
   BudgetOverviewResponse,
   BudgetResponse,
-  CopyBudgetsResponse
+  CopyBudgetsRequest,
+  CopyBudgetsResponse,
+  SaveBudgetRequest,
+  UpdateBudgetRequest
 } from '../model';
 
 import {
@@ -29,8 +34,8 @@ import {
 export { getGetBudgetOverviewResponseMock, getGetBudgetsResponseMock, getPostBudgetResponseMock, getCopyBudgetsResponseMock, getPutBudgetResponseMock } from './budgets.faker.ts';
 
 
-export const getGetBudgetOverviewMockHandler = (overrideResponse?: BudgetOverviewResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<BudgetOverviewResponse> | BudgetOverviewResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/budgets/overview', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetBudgetOverviewMockHandler = (overrideResponse?: BudgetOverviewResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<BudgetOverviewResponse> | BudgetOverviewResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/budgets/overview', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -41,8 +46,8 @@ export const getGetBudgetOverviewMockHandler = (overrideResponse?: BudgetOvervie
   }, options)
 }
 
-export const getGetBudgetsMockHandler = (overrideResponse?: BudgetResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<BudgetResponse[]> | BudgetResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/budgets', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetBudgetsMockHandler = (overrideResponse?: BudgetResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<BudgetResponse[]> | BudgetResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/budgets', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -53,8 +58,8 @@ export const getGetBudgetsMockHandler = (overrideResponse?: BudgetResponse[] | (
   }, options)
 }
 
-export const getPostBudgetMockHandler = (overrideResponse?: BudgetResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<BudgetResponse> | BudgetResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/budgets', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getPostBudgetMockHandler = (overrideResponse?: BudgetResponse | ((info: Parameters<HttpResponseResolver<PathParams, SaveBudgetRequest>>[0]) => Promise<BudgetResponse> | BudgetResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, SaveBudgetRequest>('*/api/v1/budgets', async (info: Parameters<HttpResponseResolver<PathParams, SaveBudgetRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -65,8 +70,8 @@ export const getPostBudgetMockHandler = (overrideResponse?: BudgetResponse | ((i
   }, options)
 }
 
-export const getCopyBudgetsMockHandler = (overrideResponse?: CopyBudgetsResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<CopyBudgetsResponse> | CopyBudgetsResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/budgets/copy', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getCopyBudgetsMockHandler = (overrideResponse?: CopyBudgetsResponse | ((info: Parameters<HttpResponseResolver<PathParams, CopyBudgetsRequest>>[0]) => Promise<CopyBudgetsResponse> | CopyBudgetsResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CopyBudgetsRequest>('*/api/v1/budgets/copy', async (info: Parameters<HttpResponseResolver<PathParams, CopyBudgetsRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -77,8 +82,8 @@ export const getCopyBudgetsMockHandler = (overrideResponse?: CopyBudgetsResponse
   }, options)
 }
 
-export const getPutBudgetMockHandler = (overrideResponse?: BudgetResponse | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<BudgetResponse> | BudgetResponse), options?: RequestHandlerOptions) => {
-  return http.put('*/api/v1/budgets/:budgetId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+export const getPutBudgetMockHandler = (overrideResponse?: BudgetResponse | ((info: Parameters<HttpResponseResolver<{ budgetId: string }, UpdateBudgetRequest>>[0]) => Promise<BudgetResponse> | BudgetResponse), options?: RequestHandlerOptions) => {
+  return http.put<{ budgetId: string }, UpdateBudgetRequest>('*/api/v1/budgets/:budgetId', async (info: Parameters<HttpResponseResolver<{ budgetId: string }, UpdateBudgetRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -89,8 +94,8 @@ export const getPutBudgetMockHandler = (overrideResponse?: BudgetResponse | ((in
   }, options)
 }
 
-export const getDeleteBudgetMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/budgets/:budgetId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getDeleteBudgetMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ budgetId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ budgetId: string }>('*/api/v1/budgets/:budgetId', async (info: Parameters<HttpResponseResolver<{ budgetId: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,

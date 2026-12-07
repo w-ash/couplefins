@@ -9,12 +9,16 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
   AccountsResponse,
+  CreateSettlementMerchantRequest,
   DeleteSettlementMerchant200,
+  MarkAccountJointRequest,
   MarkAccountJointResponse,
   SettlementMerchantResponse,
   UnmarkAccountJointResponse
@@ -32,8 +36,8 @@ import {
 export { getGetSettlementMerchantsResponseMock, getPostSettlementMerchantResponseMock, getDeleteSettlementMerchantResponseMock, getGetAccountsResponseMock, getMarkAccountJointResponseMock, getUnmarkAccountJointResponseMock } from './settings.faker.ts';
 
 
-export const getGetSettlementMerchantsMockHandler = (overrideResponse?: SettlementMerchantResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SettlementMerchantResponse[]> | SettlementMerchantResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/settings/settlement-merchants', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetSettlementMerchantsMockHandler = (overrideResponse?: SettlementMerchantResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SettlementMerchantResponse[]> | SettlementMerchantResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/settings/settlement-merchants', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -44,8 +48,8 @@ export const getGetSettlementMerchantsMockHandler = (overrideResponse?: Settleme
   }, options)
 }
 
-export const getPostSettlementMerchantMockHandler = (overrideResponse?: SettlementMerchantResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SettlementMerchantResponse> | SettlementMerchantResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/settings/settlement-merchants', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getPostSettlementMerchantMockHandler = (overrideResponse?: SettlementMerchantResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreateSettlementMerchantRequest>>[0]) => Promise<SettlementMerchantResponse> | SettlementMerchantResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateSettlementMerchantRequest>('*/api/v1/settings/settlement-merchants', async (info: Parameters<HttpResponseResolver<PathParams, CreateSettlementMerchantRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -56,8 +60,8 @@ export const getPostSettlementMerchantMockHandler = (overrideResponse?: Settleme
   }, options)
 }
 
-export const getDeleteSettlementMerchantMockHandler = (overrideResponse?: DeleteSettlementMerchant200 | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<DeleteSettlementMerchant200> | DeleteSettlementMerchant200), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/settings/settlement-merchants/:merchantId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getDeleteSettlementMerchantMockHandler = (overrideResponse?: DeleteSettlementMerchant200 | ((info: Parameters<HttpResponseResolver<{ merchantId: string }>>[0]) => Promise<DeleteSettlementMerchant200> | DeleteSettlementMerchant200), options?: RequestHandlerOptions) => {
+  return http.delete<{ merchantId: string }>('*/api/v1/settings/settlement-merchants/:merchantId', async (info: Parameters<HttpResponseResolver<{ merchantId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -68,8 +72,8 @@ export const getDeleteSettlementMerchantMockHandler = (overrideResponse?: Delete
   }, options)
 }
 
-export const getGetAccountsMockHandler = (overrideResponse?: AccountsResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AccountsResponse> | AccountsResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/settings/accounts', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetAccountsMockHandler = (overrideResponse?: AccountsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AccountsResponse> | AccountsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/settings/accounts', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -80,8 +84,8 @@ export const getGetAccountsMockHandler = (overrideResponse?: AccountsResponse | 
   }, options)
 }
 
-export const getMarkAccountJointMockHandler = (overrideResponse?: MarkAccountJointResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<MarkAccountJointResponse> | MarkAccountJointResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/settings/accounts/joint', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getMarkAccountJointMockHandler = (overrideResponse?: MarkAccountJointResponse | ((info: Parameters<HttpResponseResolver<PathParams, MarkAccountJointRequest>>[0]) => Promise<MarkAccountJointResponse> | MarkAccountJointResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, MarkAccountJointRequest>('*/api/v1/settings/accounts/joint', async (info: Parameters<HttpResponseResolver<PathParams, MarkAccountJointRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -92,8 +96,8 @@ export const getMarkAccountJointMockHandler = (overrideResponse?: MarkAccountJoi
   }, options)
 }
 
-export const getUnmarkAccountJointMockHandler = (overrideResponse?: UnmarkAccountJointResponse | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<UnmarkAccountJointResponse> | UnmarkAccountJointResponse), options?: RequestHandlerOptions) => {
-  return http.delete('*/api/v1/settings/accounts/joint/:label', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+export const getUnmarkAccountJointMockHandler = (overrideResponse?: UnmarkAccountJointResponse | ((info: Parameters<HttpResponseResolver<{ label: string }>>[0]) => Promise<UnmarkAccountJointResponse> | UnmarkAccountJointResponse), options?: RequestHandlerOptions) => {
+  return http.delete<{ label: string }>('*/api/v1/settings/accounts/joint/:label', async (info: Parameters<HttpResponseResolver<{ label: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

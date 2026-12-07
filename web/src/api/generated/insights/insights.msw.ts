@@ -9,6 +9,7 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
   RequestHandlerOptions
 } from 'msw';
 
@@ -23,8 +24,8 @@ import {
 export { getGetSpendingTrendsResponseMock } from './insights.faker.ts';
 
 
-export const getGetSpendingTrendsMockHandler = (overrideResponse?: SpendingTrendsResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SpendingTrendsResponse> | SpendingTrendsResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/insights/spending-trends', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetSpendingTrendsMockHandler = (overrideResponse?: SpendingTrendsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SpendingTrendsResponse> | SpendingTrendsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/insights/spending-trends', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

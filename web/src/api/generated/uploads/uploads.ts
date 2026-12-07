@@ -121,6 +121,7 @@ export type UploadHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof upl
 export type UploadHistoryQueryError = unknown
 
 
+/** @summary Upload History */
 export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -131,6 +132,7 @@ export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Upload History */
 export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -141,14 +143,12 @@ export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Upload History */
 export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Upload History
- */
-
+/** @summary Upload History */
 export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -247,9 +247,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PostUploadPreviewMutationError = HTTPValidationError
     export type PostUploadPreviewMutationVariables = {data: BodyPostUploadPreview}
 
-    /**
- * @summary Post Upload Preview
- */
+    /** @summary Post Upload Preview */
 export const usePostUploadPreview = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postUploadPreview>>, TError,PostUploadPreviewMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -344,9 +342,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PostUploadMutationError = HTTPValidationError
     export type PostUploadMutationVariables = {data: BodyPostUpload}
 
-    /**
- * @summary Post Upload
- */
+    /** @summary Post Upload */
 export const usePostUpload = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postUpload>>, TError,PostUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<

@@ -128,6 +128,7 @@ export type GetDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getD
 export type GetDashboardQueryError = HTTPValidationError
 
 
+/** @summary Get Dashboard */
 export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = HTTPValidationError>(
  params: undefined |  GetDashboardParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -138,6 +139,7 @@ export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Dashboard */
 export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = HTTPValidationError>(
  params?: GetDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -148,14 +150,12 @@ export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Dashboard */
 export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = HTTPValidationError>(
  params?: GetDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Dashboard
- */
-
+/** @summary Get Dashboard */
 export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = HTTPValidationError>(
  params?: GetDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient

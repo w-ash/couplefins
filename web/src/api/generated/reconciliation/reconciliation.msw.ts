@@ -9,12 +9,16 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
+  FinalizePeriodRequest,
   PeriodStatusResponse,
-  ReconciliationResponse
+  ReconciliationResponse,
+  UnfinalizePeriodRequest
 } from '../model';
 
 import {
@@ -27,8 +31,8 @@ import {
 export { getGetReconciliationResponseMock, getFinalizePeriodResponseMock, getUnfinalizePeriodResponseMock, getGetPeriodStatusResponseMock } from './reconciliation.faker.ts';
 
 
-export const getGetReconciliationMockHandler = (overrideResponse?: ReconciliationResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ReconciliationResponse> | ReconciliationResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/reconciliation', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetReconciliationMockHandler = (overrideResponse?: ReconciliationResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReconciliationResponse> | ReconciliationResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reconciliation', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -39,8 +43,8 @@ export const getGetReconciliationMockHandler = (overrideResponse?: Reconciliatio
   }, options)
 }
 
-export const getFinalizePeriodMockHandler = (overrideResponse?: PeriodStatusResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<PeriodStatusResponse> | PeriodStatusResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/reconciliation/finalize', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getFinalizePeriodMockHandler = (overrideResponse?: PeriodStatusResponse | ((info: Parameters<HttpResponseResolver<PathParams, FinalizePeriodRequest>>[0]) => Promise<PeriodStatusResponse> | PeriodStatusResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, FinalizePeriodRequest>('*/api/v1/reconciliation/finalize', async (info: Parameters<HttpResponseResolver<PathParams, FinalizePeriodRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -51,8 +55,8 @@ export const getFinalizePeriodMockHandler = (overrideResponse?: PeriodStatusResp
   }, options)
 }
 
-export const getUnfinalizePeriodMockHandler = (overrideResponse?: PeriodStatusResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<PeriodStatusResponse> | PeriodStatusResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/reconciliation/unfinalize', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getUnfinalizePeriodMockHandler = (overrideResponse?: PeriodStatusResponse | ((info: Parameters<HttpResponseResolver<PathParams, UnfinalizePeriodRequest>>[0]) => Promise<PeriodStatusResponse> | PeriodStatusResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, UnfinalizePeriodRequest>('*/api/v1/reconciliation/unfinalize', async (info: Parameters<HttpResponseResolver<PathParams, UnfinalizePeriodRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -63,8 +67,8 @@ export const getUnfinalizePeriodMockHandler = (overrideResponse?: PeriodStatusRe
   }, options)
 }
 
-export const getGetPeriodStatusMockHandler = (overrideResponse?: PeriodStatusResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<PeriodStatusResponse> | PeriodStatusResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/reconciliation/period-status', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetPeriodStatusMockHandler = (overrideResponse?: PeriodStatusResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PeriodStatusResponse> | PeriodStatusResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reconciliation/period-status', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

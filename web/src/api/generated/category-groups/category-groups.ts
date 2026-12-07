@@ -41,6 +41,26 @@ import { customFetch } from '../../client.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -124,6 +144,7 @@ export type GetCategoryGroupsQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type GetCategoryGroupsQueryError = unknown
 
 
+/** @summary Get Category Groups */
 export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCategoryGroups>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -134,6 +155,7 @@ export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCatego
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Category Groups */
 export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCategoryGroups>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -144,14 +166,12 @@ export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCatego
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Category Groups */
 export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCategoryGroups>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Category Groups
- */
-
+/** @summary Get Category Groups */
 export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCategoryGroups>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -201,25 +221,11 @@ export const getPostCategoryGroupUrl = () => {
  */
 export const postCategoryGroup = async (createCategoryGroupRequest: CreateCategoryGroupRequest, options?: Parameters<typeof customFetch>[1]): Promise<postCategoryGroupResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<postCategoryGroupResponse>(getPostCategoryGroupUrl(),
+  return customFetch<postCategoryGroupResponse>(getPostCategoryGroupUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(createCategoryGroupRequest)
   }
 );}
@@ -262,9 +268,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PostCategoryGroupMutationError = HTTPValidationError
     export type PostCategoryGroupMutationVariables = {data: CreateCategoryGroupRequest}
 
-    /**
- * @summary Post Category Group
- */
+    /** @summary Post Category Group */
 export const usePostCategoryGroup = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postCategoryGroup>>, TError,PostCategoryGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -308,25 +312,11 @@ export const getPutCategoryGroupUrl = (groupId: string,) => {
 export const putCategoryGroup = async (groupId: string,
     updateCategoryGroupRequest: UpdateCategoryGroupRequest, options?: Parameters<typeof customFetch>[1]): Promise<putCategoryGroupResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<putCategoryGroupResponse>(getPutCategoryGroupUrl(groupId),
+  return customFetch<putCategoryGroupResponse>(getPutCategoryGroupUrl(groupId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateCategoryGroupRequest)
   }
 );}
@@ -369,9 +359,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PutCategoryGroupMutationError = HTTPValidationError
     export type PutCategoryGroupMutationVariables = {groupId: string;data: UpdateCategoryGroupRequest}
 
-    /**
- * @summary Put Category Group
- */
+    /** @summary Put Category Group */
 export const usePutCategoryGroup = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putCategoryGroup>>, TError,PutCategoryGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -470,9 +458,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteCategoryGroupMutationError = HTTPValidationError
     export type DeleteCategoryGroupMutationVariables = {groupId: string;params?: DeleteCategoryGroupParams}
 
-    /**
- * @summary Delete Category Group
- */
+    /** @summary Delete Category Group */
 export const useDeleteCategoryGroup = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCategoryGroup>>, TError,DeleteCategoryGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -515,25 +501,11 @@ export const getPutCategoryMappingsUrl = () => {
  */
 export const putCategoryMappings = async (bulkUpdateMappingsRequest: BulkUpdateMappingsRequest, options?: Parameters<typeof customFetch>[1]): Promise<putCategoryMappingsResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<putCategoryMappingsResponse>(getPutCategoryMappingsUrl(),
+  return customFetch<putCategoryMappingsResponse>(getPutCategoryMappingsUrl(),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(bulkUpdateMappingsRequest)
   }
 );}
@@ -576,9 +548,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PutCategoryMappingsMutationError = HTTPValidationError
     export type PutCategoryMappingsMutationVariables = {data: BulkUpdateMappingsRequest}
 
-    /**
- * @summary Put Category Mappings
- */
+    /** @summary Put Category Mappings */
 export const usePutCategoryMappings = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putCategoryMappings>>, TError,PutCategoryMappingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -656,6 +626,7 @@ export type GetUnmappedCategoriesQueryResult = NonNullable<Awaited<ReturnType<ty
 export type GetUnmappedCategoriesQueryError = unknown
 
 
+/** @summary Get Unmapped Categories */
 export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUnmappedCategories>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -666,6 +637,7 @@ export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUn
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Unmapped Categories */
 export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUnmappedCategories>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -676,14 +648,12 @@ export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUn
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Unmapped Categories */
 export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUnmappedCategories>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Unmapped Categories
- */
-
+/** @summary Get Unmapped Categories */
 export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUnmappedCategories>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -734,25 +704,11 @@ export const getPatchCategoryUrl = (categoryName: string,) => {
 export const patchCategory = async (categoryName: string,
     updateCategoryRequest: UpdateCategoryRequest, options?: Parameters<typeof customFetch>[1]): Promise<patchCategoryResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<patchCategoryResponse>(getPatchCategoryUrl(categoryName),
+  return customFetch<patchCategoryResponse>(getPatchCategoryUrl(categoryName),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateCategoryRequest)
   }
 );}
@@ -795,9 +751,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PatchCategoryMutationError = HTTPValidationError
     export type PatchCategoryMutationVariables = {categoryName: string;data: UpdateCategoryRequest}
 
-    /**
- * @summary Patch Category
- */
+    /** @summary Patch Category */
 export const usePatchCategory = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchCategory>>, TError,PatchCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<

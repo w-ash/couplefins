@@ -9,14 +9,20 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
+  BulkModifyTagsRequest,
   BulkModifyTagsResponse,
+  BulkUpdateRequest,
   BulkUpdateResponse,
   TransactionEditHistoryResponse,
+  UpdateSplitsRequest,
   UpdateSplitsResponse,
+  UpdateTransactionRequest,
   UpdateTransactionResponse
 } from '../model';
 
@@ -32,8 +38,8 @@ import {
 export { getGetTagsResponseMock, getUpdateSplitsResponseMock, getBulkUpdateTransactionsResponseMock, getBulkModifyTagsResponseMock, getUpdateTransactionResponseMock, getGetTransactionEditsResponseMock } from './transactions.faker.ts';
 
 
-export const getGetTagsMockHandler = (overrideResponse?: string[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<string[]> | string[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/tags', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetTagsMockHandler = (overrideResponse?: string[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<string[]> | string[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/tags', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -44,8 +50,8 @@ export const getGetTagsMockHandler = (overrideResponse?: string[] | ((info: Para
   }, options)
 }
 
-export const getUpdateSplitsMockHandler = (overrideResponse?: UpdateSplitsResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<UpdateSplitsResponse> | UpdateSplitsResponse), options?: RequestHandlerOptions) => {
-  return http.patch('*/api/v1/transactions/splits', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+export const getUpdateSplitsMockHandler = (overrideResponse?: UpdateSplitsResponse | ((info: Parameters<HttpResponseResolver<PathParams, UpdateSplitsRequest>>[0]) => Promise<UpdateSplitsResponse> | UpdateSplitsResponse), options?: RequestHandlerOptions) => {
+  return http.patch<PathParams, UpdateSplitsRequest>('*/api/v1/transactions/splits', async (info: Parameters<HttpResponseResolver<PathParams, UpdateSplitsRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -56,8 +62,8 @@ export const getUpdateSplitsMockHandler = (overrideResponse?: UpdateSplitsRespon
   }, options)
 }
 
-export const getBulkUpdateTransactionsMockHandler = (overrideResponse?: BulkUpdateResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<BulkUpdateResponse> | BulkUpdateResponse), options?: RequestHandlerOptions) => {
-  return http.patch('*/api/v1/transactions/bulk-update', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+export const getBulkUpdateTransactionsMockHandler = (overrideResponse?: BulkUpdateResponse | ((info: Parameters<HttpResponseResolver<PathParams, BulkUpdateRequest>>[0]) => Promise<BulkUpdateResponse> | BulkUpdateResponse), options?: RequestHandlerOptions) => {
+  return http.patch<PathParams, BulkUpdateRequest>('*/api/v1/transactions/bulk-update', async (info: Parameters<HttpResponseResolver<PathParams, BulkUpdateRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -68,8 +74,8 @@ export const getBulkUpdateTransactionsMockHandler = (overrideResponse?: BulkUpda
   }, options)
 }
 
-export const getBulkModifyTagsMockHandler = (overrideResponse?: BulkModifyTagsResponse | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<BulkModifyTagsResponse> | BulkModifyTagsResponse), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/transactions/bulk-tags', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getBulkModifyTagsMockHandler = (overrideResponse?: BulkModifyTagsResponse | ((info: Parameters<HttpResponseResolver<PathParams, BulkModifyTagsRequest>>[0]) => Promise<BulkModifyTagsResponse> | BulkModifyTagsResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, BulkModifyTagsRequest>('*/api/v1/transactions/bulk-tags', async (info: Parameters<HttpResponseResolver<PathParams, BulkModifyTagsRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -80,8 +86,8 @@ export const getBulkModifyTagsMockHandler = (overrideResponse?: BulkModifyTagsRe
   }, options)
 }
 
-export const getUpdateTransactionMockHandler = (overrideResponse?: UpdateTransactionResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<UpdateTransactionResponse> | UpdateTransactionResponse), options?: RequestHandlerOptions) => {
-  return http.patch('*/api/v1/transactions/:transactionId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+export const getUpdateTransactionMockHandler = (overrideResponse?: UpdateTransactionResponse | ((info: Parameters<HttpResponseResolver<{ transactionId: string }, UpdateTransactionRequest>>[0]) => Promise<UpdateTransactionResponse> | UpdateTransactionResponse), options?: RequestHandlerOptions) => {
+  return http.patch<{ transactionId: string }, UpdateTransactionRequest>('*/api/v1/transactions/:transactionId', async (info: Parameters<HttpResponseResolver<{ transactionId: string }, UpdateTransactionRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -92,8 +98,8 @@ export const getUpdateTransactionMockHandler = (overrideResponse?: UpdateTransac
   }, options)
 }
 
-export const getGetTransactionEditsMockHandler = (overrideResponse?: TransactionEditHistoryResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<TransactionEditHistoryResponse> | TransactionEditHistoryResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/transactions/:transactionId/edits', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetTransactionEditsMockHandler = (overrideResponse?: TransactionEditHistoryResponse | ((info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0]) => Promise<TransactionEditHistoryResponse> | TransactionEditHistoryResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ transactionId: string }>('*/api/v1/transactions/:transactionId/edits', async (info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

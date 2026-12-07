@@ -40,6 +40,26 @@ import { customFetch } from '../../client.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -123,6 +143,7 @@ export type GetSettlementMerchantsQueryResult = NonNullable<Awaited<ReturnType<t
 export type GetSettlementMerchantsQueryError = unknown
 
 
+/** @summary Get Settlement Merchants */
 export function useGetSettlementMerchants<TData = Awaited<ReturnType<typeof getSettlementMerchants>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlementMerchants>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -133,6 +154,7 @@ export function useGetSettlementMerchants<TData = Awaited<ReturnType<typeof getS
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Settlement Merchants */
 export function useGetSettlementMerchants<TData = Awaited<ReturnType<typeof getSettlementMerchants>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlementMerchants>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -143,14 +165,12 @@ export function useGetSettlementMerchants<TData = Awaited<ReturnType<typeof getS
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Settlement Merchants */
 export function useGetSettlementMerchants<TData = Awaited<ReturnType<typeof getSettlementMerchants>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlementMerchants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Settlement Merchants
- */
-
+/** @summary Get Settlement Merchants */
 export function useGetSettlementMerchants<TData = Awaited<ReturnType<typeof getSettlementMerchants>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlementMerchants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -200,25 +220,11 @@ export const getPostSettlementMerchantUrl = () => {
  */
 export const postSettlementMerchant = async (createSettlementMerchantRequest: CreateSettlementMerchantRequest, options?: Parameters<typeof customFetch>[1]): Promise<postSettlementMerchantResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<postSettlementMerchantResponse>(getPostSettlementMerchantUrl(),
+  return customFetch<postSettlementMerchantResponse>(getPostSettlementMerchantUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(createSettlementMerchantRequest)
   }
 );}
@@ -261,9 +267,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PostSettlementMerchantMutationError = HTTPValidationError
     export type PostSettlementMerchantMutationVariables = {data: CreateSettlementMerchantRequest}
 
-    /**
- * @summary Post Settlement Merchant
- */
+    /** @summary Post Settlement Merchant */
 export const usePostSettlementMerchant = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postSettlementMerchant>>, TError,PostSettlementMerchantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -353,9 +357,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteSettlementMerchantMutationError = HTTPValidationError
     export type DeleteSettlementMerchantMutationVariables = {merchantId: string}
 
-    /**
- * @summary Delete Settlement Merchant
- */
+    /** @summary Delete Settlement Merchant */
 export const useDeleteSettlementMerchant = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSettlementMerchant>>, TError,DeleteSettlementMerchantMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -433,6 +435,7 @@ export type GetAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof getAc
 export type GetAccountsQueryError = unknown
 
 
+/** @summary Get Accounts */
 export function useGetAccounts<TData = Awaited<ReturnType<typeof getAccounts>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccounts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -443,6 +446,7 @@ export function useGetAccounts<TData = Awaited<ReturnType<typeof getAccounts>>, 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Accounts */
 export function useGetAccounts<TData = Awaited<ReturnType<typeof getAccounts>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccounts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -453,14 +457,12 @@ export function useGetAccounts<TData = Awaited<ReturnType<typeof getAccounts>>, 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Accounts */
 export function useGetAccounts<TData = Awaited<ReturnType<typeof getAccounts>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Accounts
- */
-
+/** @summary Get Accounts */
 export function useGetAccounts<TData = Awaited<ReturnType<typeof getAccounts>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -510,25 +512,11 @@ export const getMarkAccountJointUrl = () => {
  */
 export const markAccountJoint = async (markAccountJointRequest: MarkAccountJointRequest, options?: Parameters<typeof customFetch>[1]): Promise<markAccountJointResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<markAccountJointResponse>(getMarkAccountJointUrl(),
+  return customFetch<markAccountJointResponse>(getMarkAccountJointUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(markAccountJointRequest)
   }
 );}
@@ -571,9 +559,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MarkAccountJointMutationError = HTTPValidationError
     export type MarkAccountJointMutationVariables = {data: MarkAccountJointRequest}
 
-    /**
- * @summary Mark Account Joint
- */
+    /** @summary Mark Account Joint */
 export const useMarkAccountJoint = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountJoint>>, TError,MarkAccountJointMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -663,9 +649,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UnmarkAccountJointMutationError = HTTPValidationError
     export type UnmarkAccountJointMutationVariables = {label: string}
 
-    /**
- * @summary Unmark Account Joint
- */
+    /** @summary Unmark Account Joint */
 export const useUnmarkAccountJoint = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unmarkAccountJoint>>, TError,UnmarkAccountJointMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<

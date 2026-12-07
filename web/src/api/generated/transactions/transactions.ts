@@ -42,6 +42,26 @@ import { customFetch } from '../../client.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -125,6 +145,7 @@ export type GetTagsQueryResult = NonNullable<Awaited<ReturnType<typeof getTags>>
 export type GetTagsQueryError = unknown
 
 
+/** @summary Get Tags */
 export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -135,6 +156,7 @@ export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError =
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Tags */
 export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -145,14 +167,12 @@ export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError =
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Tags */
 export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Tags
- */
-
+/** @summary Get Tags */
 export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -202,25 +222,11 @@ export const getUpdateSplitsUrl = () => {
  */
 export const updateSplits = async (updateSplitsRequest: UpdateSplitsRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateSplitsResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateSplitsResponse>(getUpdateSplitsUrl(),
+  return customFetch<updateSplitsResponse>(getUpdateSplitsUrl(),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateSplitsRequest)
   }
 );}
@@ -263,9 +269,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateSplitsMutationError = HTTPValidationError
     export type UpdateSplitsMutationVariables = {data: UpdateSplitsRequest}
 
-    /**
- * @summary Update Splits
- */
+    /** @summary Update Splits */
 export const useUpdateSplits = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSplits>>, TError,UpdateSplitsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -308,25 +312,11 @@ export const getBulkUpdateTransactionsUrl = () => {
  */
 export const bulkUpdateTransactions = async (bulkUpdateRequest: BulkUpdateRequest, options?: Parameters<typeof customFetch>[1]): Promise<bulkUpdateTransactionsResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<bulkUpdateTransactionsResponse>(getBulkUpdateTransactionsUrl(),
+  return customFetch<bulkUpdateTransactionsResponse>(getBulkUpdateTransactionsUrl(),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(bulkUpdateRequest)
   }
 );}
@@ -369,9 +359,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type BulkUpdateTransactionsMutationError = HTTPValidationError
     export type BulkUpdateTransactionsMutationVariables = {data: BulkUpdateRequest}
 
-    /**
- * @summary Bulk Update Transactions
- */
+    /** @summary Bulk Update Transactions */
 export const useBulkUpdateTransactions = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateTransactions>>, TError,BulkUpdateTransactionsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -414,25 +402,11 @@ export const getBulkModifyTagsUrl = () => {
  */
 export const bulkModifyTags = async (bulkModifyTagsRequest: BulkModifyTagsRequest, options?: Parameters<typeof customFetch>[1]): Promise<bulkModifyTagsResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<bulkModifyTagsResponse>(getBulkModifyTagsUrl(),
+  return customFetch<bulkModifyTagsResponse>(getBulkModifyTagsUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(bulkModifyTagsRequest)
   }
 );}
@@ -475,9 +449,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type BulkModifyTagsMutationError = HTTPValidationError
     export type BulkModifyTagsMutationVariables = {data: BulkModifyTagsRequest}
 
-    /**
- * @summary Bulk Modify Tags
- */
+    /** @summary Bulk Modify Tags */
 export const useBulkModifyTags = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkModifyTags>>, TError,BulkModifyTagsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -521,25 +493,11 @@ export const getUpdateTransactionUrl = (transactionId: string,) => {
 export const updateTransaction = async (transactionId: string,
     updateTransactionRequest: UpdateTransactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateTransactionResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<updateTransactionResponse>(getUpdateTransactionUrl(transactionId),
+  return customFetch<updateTransactionResponse>(getUpdateTransactionUrl(transactionId),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateTransactionRequest)
   }
 );}
@@ -582,9 +540,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateTransactionMutationError = HTTPValidationError
     export type UpdateTransactionMutationVariables = {transactionId: string;data: UpdateTransactionRequest}
 
-    /**
- * @summary Update Transaction
- */
+    /** @summary Update Transaction */
 export const useUpdateTransaction = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTransaction>>, TError,UpdateTransactionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -669,6 +625,7 @@ export type GetTransactionEditsQueryResult = NonNullable<Awaited<ReturnType<type
 export type GetTransactionEditsQueryError = HTTPValidationError
 
 
+/** @summary Get Transaction Edits */
 export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTransactionEdits>>, TError = HTTPValidationError>(
  transactionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -679,6 +636,7 @@ export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTran
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Transaction Edits */
 export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTransactionEdits>>, TError = HTTPValidationError>(
  transactionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -689,14 +647,12 @@ export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTran
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Transaction Edits */
 export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTransactionEdits>>, TError = HTTPValidationError>(
  transactionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Transaction Edits
- */
-
+/** @summary Get Transaction Edits */
 export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTransactionEdits>>, TError = HTTPValidationError>(
  transactionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient

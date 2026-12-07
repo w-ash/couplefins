@@ -67,7 +67,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 import { server } from "./server";
 
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: "warn" });
+  server.listen({ onUnhandledFrame: "warn" });
 });
 afterEach(() => {
   server.resetHandlers();

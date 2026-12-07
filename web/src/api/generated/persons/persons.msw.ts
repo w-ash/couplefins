@@ -9,12 +9,16 @@ import {
   http
 } from 'msw';
 import type {
+  HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
   AdjustmentPreviewResponse,
-  PersonResponse
+  PersonResponse,
+  SetupCoupleRequest,
+  UpdatePersonRequest
 } from '../model';
 
 import {
@@ -27,8 +31,8 @@ import {
 export { getGetPersonsResponseMock, getSetupCoupleResponseMock, getUpdatePersonResponseMock, getPreviewAdjustmentsResponseMock } from './persons.faker.ts';
 
 
-export const getGetPersonsMockHandler = (overrideResponse?: PersonResponse[] | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<PersonResponse[]> | PersonResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/persons/', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getGetPersonsMockHandler = (overrideResponse?: PersonResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PersonResponse[]> | PersonResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/persons/', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -39,8 +43,8 @@ export const getGetPersonsMockHandler = (overrideResponse?: PersonResponse[] | (
   }, options)
 }
 
-export const getSetupCoupleMockHandler = (overrideResponse?: PersonResponse[] | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<PersonResponse[]> | PersonResponse[]), options?: RequestHandlerOptions) => {
-  return http.post('*/api/v1/persons/setup', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+export const getSetupCoupleMockHandler = (overrideResponse?: PersonResponse[] | ((info: Parameters<HttpResponseResolver<PathParams, SetupCoupleRequest>>[0]) => Promise<PersonResponse[]> | PersonResponse[]), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, SetupCoupleRequest>('*/api/v1/persons/setup', async (info: Parameters<HttpResponseResolver<PathParams, SetupCoupleRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -51,8 +55,8 @@ export const getSetupCoupleMockHandler = (overrideResponse?: PersonResponse[] | 
   }, options)
 }
 
-export const getUpdatePersonMockHandler = (overrideResponse?: PersonResponse | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<PersonResponse> | PersonResponse), options?: RequestHandlerOptions) => {
-  return http.patch('*/api/v1/persons/:personId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+export const getUpdatePersonMockHandler = (overrideResponse?: PersonResponse | ((info: Parameters<HttpResponseResolver<{ personId: string }, UpdatePersonRequest>>[0]) => Promise<PersonResponse> | PersonResponse), options?: RequestHandlerOptions) => {
+  return http.patch<{ personId: string }, UpdatePersonRequest>('*/api/v1/persons/:personId', async (info: Parameters<HttpResponseResolver<{ personId: string }, UpdatePersonRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -63,8 +67,8 @@ export const getUpdatePersonMockHandler = (overrideResponse?: PersonResponse | (
   }, options)
 }
 
-export const getPreviewAdjustmentsMockHandler = (overrideResponse?: AdjustmentPreviewResponse | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AdjustmentPreviewResponse> | AdjustmentPreviewResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/persons/:personId/adjustments/:year/:month', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getPreviewAdjustmentsMockHandler = (overrideResponse?: AdjustmentPreviewResponse | ((info: Parameters<HttpResponseResolver<{ personId: string; year: string; month: string }>>[0]) => Promise<AdjustmentPreviewResponse> | AdjustmentPreviewResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ personId: string; year: string; month: string }>('*/api/v1/persons/:personId/adjustments/:year/:month', async (info: Parameters<HttpResponseResolver<{ personId: string; year: string; month: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -75,8 +79,8 @@ export const getPreviewAdjustmentsMockHandler = (overrideResponse?: AdjustmentPr
   }, options)
 }
 
-export const getExportAdjustmentsMockHandler = (overrideResponse?: unknown | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/persons/:personId/export/:year/:month', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+export const getExportAdjustmentsMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver<{ personId: string; year: string; month: string }>>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+  return http.get<{ personId: string; year: string; month: string }>('*/api/v1/persons/:personId/export/:year/:month', async (info: Parameters<HttpResponseResolver<{ personId: string; year: string; month: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
