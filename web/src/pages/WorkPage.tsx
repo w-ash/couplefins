@@ -1,4 +1,4 @@
-import { Inbox, ListChecks, Plus } from "lucide-react";
+import { Inbox, ListChecks, Network, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { FirstViewResponse } from "@/api/generated/model";
@@ -89,6 +89,10 @@ export function WorkPage() {
             detailLabel="Set by"
           />
           <nav aria-label="More work" className="flex flex-wrap gap-2">
+            <Link to="/work/map" className={actionLinkClass}>
+              <Network className="size-4" />
+              Map, timeline, areas, places
+            </Link>
             <Link to="/work/review" className={actionLinkClass}>
               <Inbox className="size-4" />
               Review agent changes

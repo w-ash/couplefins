@@ -51,8 +51,19 @@ const WorkRecordsPage = lazy(() =>
     default: m.WorkRecordsPage,
   })),
 );
+const WorkMapPage = lazy(() =>
+  import("./pages/WorkMapPage").then((m) => ({ default: m.WorkMapPage })),
+);
+const WorkTimelinePage = lazy(() =>
+  import("./pages/WorkTimelinePage").then((m) => ({
+    default: m.WorkTimelinePage,
+  })),
+);
 const WorkAreasPage = lazy(() =>
   import("./pages/WorkAreasPage").then((m) => ({ default: m.WorkAreasPage })),
+);
+const WorkPlacesPage = lazy(() =>
+  import("./pages/WorkPlacesPage").then((m) => ({ default: m.WorkPlacesPage })),
 );
 const AskPage = lazy(() =>
   import("./pages/AskPage").then((m) => ({ default: m.AskPage })),
@@ -104,7 +115,10 @@ const router = createBrowserRouter([
           ["work/decisions/:id", WorkDecisionPage],
           ["work/review", WorkReviewPage],
           ["work/records", WorkRecordsPage],
+          ["work/map", WorkMapPage],
+          ["work/timeline", WorkTimelinePage],
           ["work/areas", WorkAreasPage],
+          ["work/places", WorkPlacesPage],
         ] as const
       ).map(([path, Page]) => ({
         path,
