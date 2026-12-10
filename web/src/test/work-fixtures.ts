@@ -150,6 +150,8 @@ export function makeItem(
     undated: 0,
     decide_by: null,
     starts_after: null,
+    baseline_start: null,
+    baseline_finish: null,
     owner_person_id: null,
     doer_party_id: null,
     waiting_on_party_id: null,
