@@ -1,6 +1,6 @@
 """``/api/ext/v1/tracker``: the import batch and the cutover checks."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -160,7 +160,7 @@ class ImportBatchRequest(BaseModel):
             changes=tuple(
                 ImportChange(
                     item=c.item,
-                    at=c.at if isinstance(c.at, datetime) else at_start_of(c.at),
+                    at=_aware(c.at),
                     field=c.field,
                     old_value=c.old_value,
                     new_value=c.new_value,
@@ -171,6 +171,14 @@ class ImportBatchRequest(BaseModel):
                 for c in self.changes
             ),
         )
+
+
+def _aware(at: datetime | date) -> datetime:
+    """A change's time with its offset: a bare date (which parses as a naive midnight)
+    or a time without an offset is taken as UTC, so every stored time compares."""
+    if not isinstance(at, datetime):
+        return at_start_of(at)
+    return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
 
 
 def _item(i: ImportItemIn) -> ImportItem:

@@ -128,3 +128,52 @@ async def test_a_later_batch_names_records_from_an_earlier_one(
     later = await client.post("/api/ext/v1/tracker/import", json=second, auth=bearer)
     assert later.status_code == 200, later.text
     assert later.json()["added"]["items"] == 1
+
+
+async def test_a_change_dated_by_day_reads_back_on_the_first_view(
+    client: AsyncClient,
+) -> None:
+    persons, auth = await setup_and_login(client)
+    batch = {
+        "items": [
+            {
+                "key": "J7",
+                "type": "project",
+                "title": "Gate",
+                "status": "open",
+                "owner_person_id": persons[0]["id"],
+            },
+        ],
+        "changes": [
+            {
+                "item": "J7",
+                "at": "2026-03-01",
+                "field": "status",
+                "old_value": None,
+                "new_value": "open",
+                "why": "Opened then",
+            },
+            {
+                "item": "J7",
+                "at": "2026-03-02T09:00:00",
+                "field": "title",
+                "old_value": None,
+                "new_value": "Gate",
+                "why": "Named then",
+            },
+        ],
+    }
+    _, bearer = await create_token(
+        client, auth, name="importer", role="importer", expires="7d"
+    )
+    imported = await client.post("/api/ext/v1/tracker/import", json=batch, auth=bearer)
+    assert imported.status_code == 200, imported.text
+    history = (
+        await client.get(
+            f"/api/v1/work/records/{(await client.get('/api/v1/work/tracker', auth=auth)).json()['items'][0]['id']}/history",
+            auth=auth,
+        )
+    ).json()
+    assert {h["at"][:10] for h in history} >= {"2026-03-01", "2026-03-02"}
+    assert all(h["at"].endswith("+00:00") or h["at"].endswith("Z") for h in history)
+    assert (await client.get("/api/v1/work/tracker", auth=auth)).status_code == 200

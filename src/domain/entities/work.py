@@ -301,6 +301,8 @@ class TrackerChange:
     reverses_change_id: UUID | None = None
 
     def __attrs_post_init__(self) -> None:
+        if self.at.tzinfo is None:
+            raise ValueError("A change's time names its offset")
         if not self.why.strip():
             raise ValueError("Every change says why")
         if self.actor_kind == "agent" and not (self.source or "").strip():
