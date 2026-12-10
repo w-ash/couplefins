@@ -77,74 +77,140 @@ could reach it.
 
 Importers behind one interface and Namespaced tags for consumer labels moved to
 [v1.15.x](v1.15.x.md), which needs them first.
+The service-token story (now v1.17.1, Service tokens) and Read API v1 (v1.17.6) moved to
+[v1.17.x](v1.17.x.md), whose work tracker needs them first.
 
-- [ ] **Service tokens for non-browser consumers**
+## Work tracker: after the cutover
+
+Epic. What the first cut of the work tracker ([v1.17.x](v1.17.x.md)) leaves out, in the order to
+build it. Each story follows that series' shared rules and model.
+
+- [ ] **Repeating tasks**
     - Effort: S
-    - What: Named, revocable bearer tokens with scopes (`read` only for now), checked by a new
-      `get_service_principal` dependency that only `/api/ext/*` routes use.
-    - Why: The only auth today is the JWT cookie from a person's name and password
-      (`get_current_user` in `src/interface/api/dependencies.py`). A launchd job cannot log in,
-      and should not hold a person's password.
-    - Dependencies: None
+    - What: A task may repeat at an interval; marking it Done creates the next one, linked to the
+      last.
+    - Why: Upkeep that comes back stays on the list without anyone entering it again.
+    - Dependencies: Cutover run (v1.17.10)
     - Status: Not Started
     - Notes:
-        - Table `service_tokens (id, name, scopes, token_hash, created_at, last_used_at,
-          revoked_at)`; Alembic migration plus `SCHEMA_VERSION` bump. Store a SHA-256 of the
-          token (it is high-entropy), never the token.
-        - Create and revoke from a CLI run with `DATABASE__URL`:
-          ```sh
-          uv run python -m src.interface.cli tokens create sync-tool --scope read   # prints the token once
-          uv run python -m src.interface.cli tokens revoke sync-tool
-          uv run python -m src.interface.cli tokens list
-          ```
-        - Header `Authorization: Bearer cf_<token>`. A token never authenticates `/api/v1`, and a
-          session cookie never authenticates `/api/ext`.
-        - Acceptance: a created token reads `/api/ext/v1/meta`; a revoked or unknown token gets
-          401; a `read` token on a future write route gets 403; `/api/v1/*` with a bearer token
-          and no cookie gets 401; `last_used_at` moves on use.
+        - `work_items` gains `repeat_interval`. The next task's dates count from the Done date, and
+          each occurrence keeps its own history.
+        - Acceptance: Done on a repeating task creates the next with the same owner, doer, and
+          places, linked to the last; dropping one ends the series.
 
-- [ ] **Read API v1**
-    - Effort: M
-    - What: Read-only endpoints for accounts, transactions (with split, payer, and per-person
-      shares), settlements with their portions, and per-person balances, over a date range.
-    - Why: One stable contract that a sync tool, an agent session, or any later tool reads, so none of
-      them reaches into the database or the web UI's routes.
-    - Dependencies: Service tokens for non-browser consumers; Jointly owned accounts (v1.15.2)
+- [ ] **Windows and doors as places**
+    - Effort: S
+    - What: Windows and doors become places, each part of the room it sits in, so items name them
+      as they name rooms.
+    - Why: Work on one window or door is found by its place, not by searching text.
+    - Dependencies: Cutover run (v1.17.10)
     - Status: Not Started
     - Notes:
-        - Owner shares (v1.15.4) reach the API as an additive v1 change.
-        - Endpoints:
-          ```
-          GET /api/ext/v1/meta
-              -> {api_version, app_version, persons: [{id, name}],
-                  accounts: [{id, name, kind, owner_person_id}]}
-          GET /api/ext/v1/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD[&account_id=][&tag=][&tag_prefix=]
-          GET /api/ext/v1/settlements?year=YYYY
-          GET /api/ext/v1/balances?year=YYYY
-          ```
-        - Transaction fields: `id`, `account_id`, `date`, `amount`, `merchant`, `category`,
-          `category_group`, `group_kind`, `original_statement`, `notes`, `tags`,
-          `payer_person_id` (null on a joint row), `payer_percentage`,
-          `shares: [{person_id, percentage, amount}]`, `depositor_person_id`, `household`,
-          `is_settlement`, `is_excluded`, `month_finalized`, `import_id`.
-        - `id` is the `Transaction.id` UUID. It survives a re-import while the row's natural key
-          matches (`natural_key` in `src/domain/dedup.py`); a row a re-import removes and a
-          later one brings back gets a new id. The v1 contract says so: consumers key on `id`
-          and treat a vanished id as removed.
-        - Range cap 366 days, no pagination (about 200 rows a month). Transaction lists are read
-          only through `src/application/use_cases/_shared/transaction_reads.py` (grep gate); add a
-          date-range, account, and tag-prefix read there. `SearchTransactionsCommand` is
-          month-scoped with a limit, so it does not fit as is.
-        - Balances come from `GetSettleUpData` (year and month balances, direction-resolved);
-          settlements carry their portions (v1.11.0). No arithmetic in the route.
-        - Contract test: export the `/api/ext/v1` subset of the OpenAPI schema
-          (`scripts/export_openapi.py`) to a committed snapshot, and fail CI on a non-additive
-          diff.
+        - `places` gains a `kind` (room, opening, other) and an optional `model_ref`, entered by
+          hand, for the mark in a drawing.
+        - Acceptance: an item at a window shows under its room in the places grid; a window's
+          area is its room's.
+
+- [ ] **Share principal for outside viewers**
+    - Effort: M
+    - What: A share principal, valid only on `/api/share/v1`, lets someone outside the household
+      read, and later comment on, the items shared with them, and never serves money or
+      owners-only items.
+    - Why: Rule 10. The people who do the work need its schedule, and the app assumes exactly two
+      people in login, partner reset, and the finance math, so an outside login must never reach
+      a finance route.
+    - Dependencies: Cutover run (v1.17.10)
+    - Status: Not Started
+    - Notes:
+        - Until this ships, viewers get a one-way file made outside this repo from the local copy:
+          each job's doer, dates, and order six weeks out, with no money and no owners-only items.
+        - `shared_with` on an item defaults by type.
+        - Acceptance: a test over the app's route table shows every route outside `/api/share/v1`
+          refuses the principal; no shared read has a money field or an owners-only item.
+
+- [ ] **Findings**
+    - Effort: M
+    - What: A finding records something found (the text as found, its source, its date, and its
+      places) and stays flagged until items address it or a person closes it with a reason.
+    - Why: Rule 11: what an inspection turns up is kept until work is planned for it or it is
+      ruled out.
+    - Dependencies: Cutover run (v1.17.10)
+    - Status: Not Started
+    - Notes:
+        - Tables `findings (id, text, source, found_on, closed_reason, closed_change_id)`,
+          `finding_places`, `finding_items`. Agents record and link findings in the at-once tier;
+          a person closes one. The open flag is computed in `src/domain/work_status.py`.
+        - Acceptance: an open finding with no addressing item is on the exceptions list; closing
+          needs a reason; no finding is deleted.
+
+- [ ] **Payments by area**
+    - Effort: S
+    - What: Joint payments carry an `area:` tag, the outside plan model reads them through Read API
+      v1 and sends spent per area and paid per cost line in its snapshots, and the area view and
+      cost lines show them.
+    - Why: Spent comes from couplefins' own rows, and the plan model uses paid in each line's
+      forecast; the app shows only what the plan model sends, so each figure has one home.
+    - Dependencies: Read API v1 (v1.17.6); Area tags on payments (v1.17.7); Snapshot tables and the
+      push route (v1.17.7); Cutover run (v1.17.10)
+    - Status: Not Started
+    - Notes:
+        - The snapshot columns `spent` and `paid` exist from v1.17.7; this story fills and shows
+          them. The plan model reads with `tag_prefix=area:`; this story adds `finance:read` to the
+          `money-push` role's allowed list, and the plan model rotates its token to gain it.
+        - The area view lists joint payments with no `area:` tag, for tagging; an excluded row
+          counts nowhere, as in `src/domain/pots.py`.
+        - Acceptance: an area's spent equals the sum of its tagged rows that the Read API returns;
+          a row with no area tag counts in no area and shows on the untagged list; the area view
+          still shows no capital-account figure.
+        - Outside this repo: depends on work in the private money model.
+
+- [ ] **OAuth sign-in for a person's own Claude**
+    - Effort: L
+    - What: A person connects their own Claude (a custom connector, or Claude Code in a session)
+      to the MCP endpoint by signing in to couplefins with OAuth, and both owners see and revoke
+      each connection on the Settings page.
+    - Why: A shared key cannot tell who is acting, so a client that acts as one person needs that
+      person's own sign-in (Claude's connector documentation); the MCP specification says an HTTP
+      server SHOULD follow its OAuth flow.
+    - Dependencies: Cutover run (v1.17.10); Service tokens and scope checks (v1.17.1); Remote MCP
+      endpoint with static bearer tokens (v1.17.3)
+    - Status: Not Started
+    - Notes:
+        - The specification and the clients disagree: Claude, Claude Code, and Linear accept
+          static keys, Atlassian keeps API tokens for machine use and OAuth for people, and the
+          specification prefers OAuth. Unattended agents keep static tokens on the MCP endpoint
+          (v1.17.3), and the sync job keeps its token on the ext API; a person at a client uses
+          this.
+        - Follow the MCP authorization specification, revision 2026-07-28:
+            - The endpoint publishes OAuth protected resource metadata (RFC 9728) naming its
+              authorization server and `scopes_supported`, and its 401 links to it.
+            - It accepts only access tokens issued for its own URL as audience (RFC 8707
+              `resource`), and passes none through.
+            - Access tokens are short-lived; a public client's refresh token rotates on each use.
+            - The consent screen shows the client's name, its redirect host, and the scopes asked
+              for, with a read-only choice (as Linear's consent screen offers).
+            - Clients register with a client ID metadata document; dynamic client registration is
+              deprecated in this revision.
+        - Claude's documentation names the 2025-03-26 to 2025-11-25 authorization revisions, not
+          2026-07-28, and Claude's connector form still offers dynamic registration; check Claude's
+          client against this server before building, and record what differs.
+        - couplefins acts as its own authorization server: the consent screen uses the existing
+          session, from a password or Sign in with Apple. Authorization codes use PKCE, as the
+          OAuth 2.1 draft requires.
+        - Each connection is recorded as the person, channel `mcp`, with the client's name. Tokens
+          use the v1.17.1 format with their own types (access and refresh), stored as hashes.
+        - The Settings page gains Connected apps beside Tokens: each connection's person, client,
+          redirect host, scopes, created, and last used, and Revoke, which ends its refresh and
+          access tokens at once. Removing a server in Claude Code does not revoke its tokens, so
+          the list is where a connection ends.
+        - Built earlier so this fits: v1.17.1's `resource:action` scopes and single principal
+          resolver; v1.17.3's fixed endpoint URL, its `WWW-Authenticate` 401, and scope-filtered
+          tool lists.
         - Acceptance:
-            - With a `read` token, each endpoint returns the documented fields; the transaction
-              figures for a month equal what Transactions and Settle Up show for it.
-            - `shares` percentages sum to 100 and amounts sum to `amount` on every row.
-            - Re-importing an unchanged file is refused and changes no `id`.
-            - A range over 366 days, or `from` after `to`, gets 422.
-            - Removing a field from a v1 schema fails the contract test.
-            - Full quality gate green.
+            - A client with no token gets 401 with the metadata link, and the metadata names the
+              authorization server and scopes.
+            - A token issued for another audience gets 401.
+            - A person connects their own Claude, sees the redirect host and scopes at consent,
+              and their writes are recorded as them with channel `mcp`.
+            - Revoking the connection on Settings makes its next call get 401.
+            - A read-only connection lists only read tools.
