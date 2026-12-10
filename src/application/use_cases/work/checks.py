@@ -63,3 +63,38 @@ async def run_checks(uow: UnitOfWorkProtocol) -> TrackerChecks:
         ),
         former_ids={f: ref[item_id] for item_id, fs in formers.items() for f in fs},
     )
+
+
+@define(frozen=True, slots=True)
+class Manifest:
+    """What the importer says it sent: counts by type then status, links, former IDs."""
+
+    counts: Mapping[str, Mapping[str, int]]
+    links: int
+    former_ids: int
+
+
+def compare_with_manifest(checks: TrackerChecks, manifest: Manifest) -> list[str]:
+    """Every way the tracker differs from the manifest, in plain words; empty when none."""
+    problems: list[str] = []
+    for kind in sorted(set(checks.counts) | set(manifest.counts)):
+        have, want = checks.counts.get(kind, {}), manifest.counts.get(kind, {})
+        problems.extend(
+            f"{kind} {status}: {have.get(status, 0)} in the tracker, "
+            f"{want.get(status, 0)} in the manifest"
+            for status in sorted(set(have) | set(want))
+            if have.get(status, 0) != want.get(status, 0)
+        )
+    if len(checks.links) != manifest.links:
+        problems.append(
+            f"links: {len(checks.links)} in the tracker, {manifest.links} in the manifest"
+        )
+    if len(checks.former_ids) != manifest.former_ids:
+        problems.append(
+            f"former IDs: {len(checks.former_ids)} in the tracker, "
+            f"{manifest.former_ids} in the manifest"
+        )
+    problems.extend(f"loop: {' -> '.join(loop)}" for loop in checks.loops)
+    problems.extend(f"not under a project: {ref}" for ref in checks.unplaced)
+    problems.extend(f"no owner: {ref}" for ref in checks.unowned)
+    return problems

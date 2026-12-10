@@ -232,6 +232,35 @@ the maintainer uses; production keeps one record throughout. Each rehearsal star
 5. Check each Work page at phone and laptop width.
 6. Drop the scratch database (`dropdb`, or `neonctl branches delete`) when done, after a
    pass and after a failure.
+## The work tracker's cutover
+
+The tracker is closed in production (`TRACKER__OPEN` unset, so false) until this run.
+Every step changes production, so the maintainer runs it. In order:
+
+1. **Back up and prove it.** `scripts/backup-neon.sh`, then `scripts/restore-test.sh
+   --target neon` against that dump; both must pass. Back up the old tracker's own
+   stores too (outside this repo).
+2. **Freeze the old tracker** (outside this repo: pause the sync job, stop the agents
+   that write the old tables).
+3. **Make the importer's token** for the run only:
+   `uv run python -m src.cli tokens create importer --role importer --expires 7d`
+   against production's direct `DATABASE__URL`; keep it in the Keychain.
+4. **Import** with the private importer (outside this repo), which posts to
+   `POST /api/ext/v1/tracker/import` and writes its manifest: counts by type then status,
+   the number of links, and the number of former IDs, as JSON
+   (`{"counts": {"task": {"open": 61}}, "links": 140, "former_ids": 300}`).
+5. **Check:** `uv run python -m src.cli tracker checks --expect manifest.json`. It prints
+   the counts and exits non-zero on any count, link, or former-ID difference, any loop,
+   and any open task or decision outside a project or without an owner. Trace a sample of
+   rows by former ID in `GET /api/ext/v1/tracker/checks` (`former_ids`).
+6. **Open the tracker:** `fly secrets set TRACKER__OPEN=true` (the machine restarts; Work
+   appears in the navigation). Check that the first view shows the imported records, and
+   that your own tick (through the sync job), notice, and page edit each reach the app.
+7. **Revoke the importer:** `uv run python -m src.cli tokens revoke importer`.
+8. **Set the old tracker read-only** (outside this repo; nothing is deleted).
+
+To back out before step 6, leave the tracker closed: nothing has shown, and a fresh
+restore of step 1's dump returns the tables to empty.
 
 ## Configuration reference
 
