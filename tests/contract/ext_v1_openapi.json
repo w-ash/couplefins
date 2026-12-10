@@ -1,6 +1,72 @@
 {
   "components": {
     "schemas": {
+      "AreaSnapshotIn": {
+        "properties": {
+          "area_key": {
+            "minLength": 1,
+            "title": "Area Key",
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/Money-Input"
+          },
+          "committed": {
+            "$ref": "#/components/schemas/Money-Input"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Money-Input"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/Money-Input"
+          }
+        },
+        "required": [
+          "area_key",
+          "name"
+        ],
+        "title": "AreaSnapshotIn",
+        "type": "object"
+      },
+      "AreaSnapshotOut": {
+        "properties": {
+          "area_key": {
+            "title": "Area Key",
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/Money-Output"
+          },
+          "committed": {
+            "$ref": "#/components/schemas/Money-Output"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Money-Output"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/Money-Output"
+          }
+        },
+        "required": [
+          "area_key",
+          "name",
+          "budget",
+          "committed",
+          "forecast",
+          "spent"
+        ],
+        "title": "AreaSnapshotOut",
+        "type": "object"
+      },
       "ChecksResponse": {
         "description": "``counts`` by type, then status. ``unplaced``: open tasks and decisions not under\na project; ``unowned``: those with no owner (Proposed aside). ``former_ids`` maps every\nformer ID to its item's ref.",
         "properties": {
@@ -67,6 +133,158 @@
           "former_ids"
         ],
         "title": "ChecksResponse",
+        "type": "object"
+      },
+      "CostLineIn": {
+        "properties": {
+          "area_key": {
+            "title": "Area Key",
+            "type": "string"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "committed": {
+            "$ref": "#/components/schemas/Money-Input"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Money-Input"
+          },
+          "high": {
+            "$ref": "#/components/schemas/Money-Input"
+          },
+          "item_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Ref"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "line_key": {
+            "minLength": 1,
+            "title": "Line Key",
+            "type": "string"
+          },
+          "low": {
+            "$ref": "#/components/schemas/Money-Input"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/Money-Input"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee"
+          }
+        },
+        "required": [
+          "line_key",
+          "area_key",
+          "label"
+        ],
+        "title": "CostLineIn",
+        "type": "object"
+      },
+      "CostLineOut": {
+        "properties": {
+          "area_key": {
+            "title": "Area Key",
+            "type": "string"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "committed": {
+            "$ref": "#/components/schemas/Money-Output"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Money-Output"
+          },
+          "high": {
+            "$ref": "#/components/schemas/Money-Output"
+          },
+          "item_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Ref"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line_key": {
+            "title": "Line Key",
+            "type": "string"
+          },
+          "low": {
+            "$ref": "#/components/schemas/Money-Output"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/Money-Output"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee"
+          }
+        },
+        "required": [
+          "line_key",
+          "area_key",
+          "item_ref",
+          "label",
+          "low",
+          "high",
+          "basis",
+          "committed",
+          "paid",
+          "forecast",
+          "payee"
+        ],
+        "title": "CostLineOut",
         "type": "object"
       },
       "DateKind": {
@@ -1774,6 +1992,29 @@
         "title": "LinkRefs",
         "type": "object"
       },
+      "Money-Input": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "Money-Output": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "MonthSettlementStatus": {
         "enum": [
           "settled",
@@ -2447,6 +2688,81 @@
         ],
         "type": "string"
       },
+      "SnapshotPushRequest": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaSnapshotIn"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "lines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CostLineIn"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "areas"
+        ],
+        "title": "SnapshotPushRequest",
+        "type": "object"
+      },
+      "SnapshotPushResponse": {
+        "description": "The stored push, and the keys of lines whose item_ref names no item (yet).",
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaSnapshotOut"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CostLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "unmatched": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "received_at",
+          "areas",
+          "lines",
+          "unmatched"
+        ],
+        "title": "SnapshotPushResponse",
+        "type": "object"
+      },
       "StatusIn": {
         "$ref": "#/components/schemas/ItemStatus"
       },
@@ -2609,6 +2925,48 @@
           }
         },
         "summary": "Get Meta",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/money/snapshots": {
+      "put": {
+        "description": "One push of the plan model's figures, stored whole under its as_of.",
+        "operationId": "put_money_snapshots",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotPushRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotPushResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Money Snapshots",
         "tags": [
           "ext"
         ]

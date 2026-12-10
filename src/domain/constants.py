@@ -43,6 +43,8 @@ SOURCE_GIFT: Final = "gift"
 SHARE_TAG_PREFIX: Final = "share:"
 # The loan a payment row pays (src/domain/loans.py): `loan:<slug>`.
 LOAN_TAG_PREFIX: Final = "loan:"
+# The plan model's area a payment pays toward (rule 4: one area per payment).
+AREA_TAG_PREFIX: Final = "area:"
 # A hand-entered contribution (one that passed through no imported account):
 # the account it lands in unless the owners name another, and its category.
 DEFAULT_MANUAL_ACCOUNT: Final = "Escrow"

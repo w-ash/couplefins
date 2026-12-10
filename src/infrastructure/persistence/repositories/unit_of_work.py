@@ -21,6 +21,9 @@ from src.infrastructure.persistence.repositories.co_owned_asset_repository impor
 from src.infrastructure.persistence.repositories.loan_repository import (
     LoanRepository,
 )
+from src.infrastructure.persistence.repositories.money_snapshot_repository import (
+    MoneySnapshotRepository,
+)
 from src.infrastructure.persistence.repositories.obligation_repository import (
     ObligationRepository,
 )
@@ -88,6 +91,7 @@ class UnitOfWork:
         self.loans = LoanRepository(session)
         self.obligations = ObligationRepository(session)
         self.service_tokens = ServiceTokenRepository(session)
+        self.money_snapshots = MoneySnapshotRepository(session)
         self.work_items = WorkItemRepository(session)
         self.work_dates = ItemDateRepository(session)
         self.work_links = WorkLinkRepository(session)

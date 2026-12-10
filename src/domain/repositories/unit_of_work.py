@@ -14,6 +14,9 @@ from src.domain.repositories.co_owned_asset_repository import (
     CoOwnedAssetRepositoryProtocol,
 )
 from src.domain.repositories.loan_repository import LoanRepositoryProtocol
+from src.domain.repositories.money_snapshot_repository import (
+    MoneySnapshotRepositoryProtocol,
+)
 from src.domain.repositories.obligation_repository import (
     ObligationRepositoryProtocol,
 )
@@ -108,6 +111,9 @@ class UnitOfWorkProtocol(Protocol):  # ruff: ignore[too-many-public-methods] (on
 
     @property
     def service_tokens(self) -> ServiceTokenRepositoryProtocol: ...
+
+    @property
+    def money_snapshots(self) -> MoneySnapshotRepositoryProtocol: ...
 
     @property
     def work_items(self) -> WorkItemRepositoryProtocol: ...

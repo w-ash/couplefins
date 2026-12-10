@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases.money.snapshots import area_view, cost_lines_for
 from src.application.use_cases.work.decisions import (
     ChooseOptionsCommand,
     ChooseOptionsUseCase,
@@ -68,6 +69,7 @@ from src.domain.entities.work import DateKind
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import get_current_user
+from src.interface.api.schemas.money import AreaViewResponse, CostLinesResponse
 from src.interface.api.schemas.work import (
     AddLinkRequest,
     ChangeResponse,
@@ -370,3 +372,16 @@ async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
         current_value=result.current_value,
         restored_value=result.restored_value,
     )
+
+
+@router.get("/work/areas")
+async def get_areas(_user: CurrentUser) -> AreaViewResponse:
+    """Each area's figures from the plan model's newest snapshot, as of its date."""
+    return AreaViewResponse.from_domain(await execute_use_case(area_view))
+
+
+@router.get("/work/items/{item_id}/cost-lines")
+async def get_cost_lines(item_id: UUID, _user: CurrentUser) -> CostLinesResponse:
+    """An item's cost lines from the newest snapshot, with their sums."""
+    view = await execute_use_case(lambda uow: cost_lines_for(uow, item_id))
+    return CostLinesResponse.from_domain(view)

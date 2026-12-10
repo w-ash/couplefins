@@ -1,0 +1,178 @@
+"""v1.17.7: the plan model's push, the area view, cost lines on items, area tags."""
+
+from pathlib import Path
+from typing import Any
+
+from httpx import AsyncClient
+
+from tests.integration.api._joint import january
+from tests.integration.api._tokens import Bearer, create_token
+from tests.integration.api.test_uploads import VALID_CSV, _upload
+from tests.integration.work._work import WorkApi
+
+PUSH = "/api/ext/v1/money/snapshots"
+
+
+def _push(as_of: str = "2026-12-01", **lines: Any) -> dict[str, Any]:
+    return {
+        "as_of": as_of,
+        "areas": [
+            {"area_key": "yard", "name": "Yard", "budget": "10000.00", "committed": "2500.50",
+             "forecast": "10700.00", "spent": None},
+            {"area_key": "kitchen", "name": "Kitchen", "budget": "50000", "committed": "0",
+             "forecast": "48000", "spent": None},
+        ],
+        "lines": lines.get("lines", []),
+    }  # fmt: skip
+
+
+async def _pusher(work: WorkApi) -> Bearer:
+    _, bearer = await create_token(
+        work.client, work.auth, name="money", role="money-push", expires="365d"
+    )
+    return bearer
+
+
+async def test_push_is_stored_and_echoed(work: WorkApi) -> None:
+    bearer = await _pusher(work)
+    work.client.cookies.clear()
+    reply = await work.client.put(PUSH, json=_push(), auth=bearer)
+    assert reply.status_code == 200, reply.text
+    body = reply.json()
+    assert body["as_of"] == "2026-12-01"
+    assert body["areas"][0] == {
+        "area_key": "yard", "name": "Yard", "budget": "10000.00", "committed": "2500.50",
+        "forecast": "10700.00", "spent": None,
+    }  # fmt: skip
+    assert body["unmatched"] == []
+
+
+async def test_money_push_token_reaches_only_the_push(work: WorkApi) -> None:
+    bearer = await _pusher(work)
+    work.client.cookies.clear()
+    for path in ("/api/ext/v1/tracker/export", "/api/ext/v1/tracker/checks"):
+        assert (await work.client.get(path, auth=bearer)).status_code == 403, path
+    assert (
+        await work.client.post("/api/ext/v1/tracker/import", json={}, auth=bearer)
+    ).status_code == 403
+    assert (await work.client.get("/api/v1/work/areas", auth=bearer)).status_code == 401
+
+
+async def test_other_tokens_and_a_session_are_refused_on_the_push(
+    work: WorkApi,
+) -> None:
+    _, sync = await create_token(work.client, work.auth, name="sync", role="sync")
+    _, importer = await create_token(
+        work.client, work.auth, name="imp", role="importer"
+    )
+    assert (
+        await work.client.put(PUSH, json=_push(), auth=work.auth)
+    ).status_code == 401
+    work.client.cookies.clear()
+    for bearer in (sync, importer):
+        assert (
+            await work.client.put(PUSH, json=_push(), auth=bearer)
+        ).status_code == 403
+
+
+async def test_each_dates_snapshot_is_kept_and_the_newest_is_shown(
+    work: WorkApi,
+) -> None:
+    bearer = await _pusher(work)
+    await work.client.put(PUSH, json=_push("2026-11-01"), auth=bearer)
+    later = _push("2026-12-01")
+    later["areas"][0]["forecast"] = "11500.00"
+    await work.client.put(PUSH, json=later, auth=bearer)
+    view = await work.get("/areas")
+    assert view["as_of"] == "2026-12-01"
+    yard = next(a for a in view["areas"] if a["area_key"] == "yard")
+    assert (yard["budget"], yard["committed"], yard["forecast"]) == (
+        "10000.00",
+        "2500.50",
+        "11500.00",
+    )
+    assert not any("capital" in k for a in view["areas"] for k in a)
+    from src.application.runner import execute_use_case
+
+    async def count(uow: Any) -> int:
+        from sqlalchemy import text
+
+        async with uow:
+            rows = await uow._session.execute(
+                text("SELECT count(DISTINCT as_of) FROM area_snapshots")
+            )
+            return int(rows.scalar_one())
+
+    assert await execute_use_case(count) == 2
+
+
+async def test_a_line_with_no_area_or_two_is_refused(work: WorkApi) -> None:
+    bearer = await _pusher(work)
+    no_area = _push(lines=[{"line_key": "L1", "area_key": "", "label": "Shed"}])
+    two = _push(
+        lines=[{"line_key": "L1", "area_key": ["yard", "kitchen"], "label": "Shed"}]
+    )
+    unknown = _push(lines=[{"line_key": "L1", "area_key": "attic", "label": "Shed"}])
+    for body in (no_area, two, unknown):
+        assert (await work.client.put(PUSH, json=body, auth=bearer)).status_code == 422
+
+
+async def test_lines_resolve_by_ref_or_former_id_and_sum_per_option(
+    work: WorkApi,
+) -> None:
+    project = await work.create("project", "Shed")
+    decision = await work.create("decision", "Which base", project)
+    gravel = await work.create("option", "Gravel", decision)
+    slab = await work.create("option", "Slab", decision)
+    gravel_ref = await work.ref(gravel)
+    bearer = await _pusher(work)
+    lines = [
+        {"line_key": "L1", "area_key": "yard", "label": "Gravel", "item_ref": gravel_ref,
+         "low": "500", "high": "1000", "forecast": "800"},
+        {"line_key": "L2", "area_key": "yard", "label": "Edging", "item_ref": gravel_ref,
+         "low": "100", "high": "200", "forecast": "150"},
+        {"line_key": "L3", "area_key": "yard", "label": "Slab", "item_ref": "OLD-9",
+         "low": "1500", "high": "3000"},
+    ]  # fmt: skip
+    reply = await work.client.put(PUSH, json=_push(lines=lines), auth=bearer)
+    assert reply.json()["unmatched"] == ["L3"]
+    view = await work.get(f"/items/{decision}/cost-lines")
+    assert view["as_of"] == "2026-12-01"
+    [group] = view["groups"]
+    assert group["title"] == "Gravel"
+    assert [x["line_key"] for x in group["lines"]] == ["L1", "L2"]
+    assert (group["low"], group["high"], group["forecast"]) == ("600", "1200", "950")
+    # Dropping the option keeps its lines, marked.
+    await work.choose(decision, slab)
+    after = await work.get(f"/items/{decision}/cost-lines")
+    assert after["groups"][0]["dropped"] is True
+
+
+def test_the_area_view_reads_no_capital_accounts() -> None:
+    from src.application.use_cases.money import snapshots
+
+    source = Path(snapshots.__file__).read_text(encoding="utf-8")
+    assert "capital" not in source.lower()
+
+
+async def test_one_area_tag_per_row(client: AsyncClient) -> None:
+    from tests.integration.conftest import setup_and_login
+
+    _, auth = await setup_and_login(client)
+    await _upload(client, VALID_CSV, auth)
+    [grocery] = (await january(client, auth))["transactions"]
+
+    def tag(*tags: str) -> dict[str, Any]:
+        return {"transaction_ids": [grocery["id"]], "action": "add", "tags": list(tags)}
+
+    ok = await client.post(
+        "/api/v1/transactions/bulk-tags", json=tag("area:yard"), auth=auth
+    )
+    assert ok.status_code == 200, ok.text
+    second = await client.post(
+        "/api/v1/transactions/bulk-tags", json=tag("area:kitchen"), auth=auth
+    )
+    assert second.status_code == 422
+    await _upload(client, VALID_CSV, auth)
+    [grocery] = (await january(client, auth))["transactions"]
+    assert "area:yard" in grocery["tags"]

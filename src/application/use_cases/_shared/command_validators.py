@@ -1,13 +1,15 @@
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from uuid import UUID
 
 from attrs import Attribute
 
+from src.domain.constants import AREA_TAG_PREFIX
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
 from src.domain.month_key import MAX_MONTH, assert_month_key
+from src.domain.tags import check_one_in_namespace
 
 Scope = Literal["household", "personal", "all"]
 # Pages with no "all" view: a person-scoped variant of the household page.
@@ -125,3 +127,8 @@ def month_keys(
             assert_month_key(year, month)
         except ValueError as e:
             raise ValueError(f"{attribute.name}: {e}") from e
+
+
+def check_area_tags(tags: Iterable[str]) -> None:
+    """Raise ValidationError when a row would carry two `area:` tags (rule 4)."""
+    as_validation_error(check_one_in_namespace, tags, AREA_TAG_PREFIX)

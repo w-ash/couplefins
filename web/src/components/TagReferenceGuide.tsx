@@ -65,6 +65,12 @@ const LABELS = [
     what: "Loan",
     detail: "Reserved for v1.15.5: the loan a payment pays",
   },
+  {
+    tag: "area:<key>",
+    what: "Plan area",
+    detail:
+      "The plan model's area a payment pays toward. One per row: a second area tag is refused.",
+  },
 ] as const;
 
 type GuideRow = {

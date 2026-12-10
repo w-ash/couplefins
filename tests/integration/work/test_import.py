@@ -306,6 +306,8 @@ def test_ext_routes_are_the_token_import_and_checks() -> None:
         ("/api/ext/v1/transactions", "GET"),
         ("/api/ext/v1/settlements", "GET"),
         ("/api/ext/v1/balances", "GET"),
+        # The plan model's push, on its own role (test_money.py).
+        ("/api/ext/v1/money/snapshots", "PUT"),
     }
 
 

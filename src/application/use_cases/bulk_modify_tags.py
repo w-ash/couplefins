@@ -5,6 +5,7 @@ from uuid import UUID
 
 from attrs import define, evolve
 
+from src.application.use_cases._shared.command_validators import check_area_tags
 from src.domain.entities.transaction_edit import TransactionEdit
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -74,6 +75,7 @@ async def apply_bulk_tag_changes(
             new_tags = _add_tags(tx.tags, normalized_tags)
         else:
             new_tags = _remove_tags(tx.tags, remove_set)
+        check_area_tags(new_tags)
 
         edit = compute_edit(
             tx,

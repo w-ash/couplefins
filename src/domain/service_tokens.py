@@ -106,6 +106,15 @@ ROLES: dict[str, RoleSpec] = {
         allowed=("tracker:read",),
         preselected=("tracker:read",),
     ),
+    "money-push": RoleSpec(
+        name="money-push",
+        description=(
+            "The outside plan model's push of area and cost-line figures. It runs "
+            "unattended: choose the long-lived expiry and keep it in the Keychain."
+        ),
+        allowed=("snapshots:write",),
+        preselected=("snapshots:write",),
+    ),
     "agent": RoleSpec(
         name="agent",
         description=(

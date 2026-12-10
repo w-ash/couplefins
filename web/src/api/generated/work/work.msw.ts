@@ -16,8 +16,10 @@ import type {
 
 import type {
   AddLinkRequest,
+  AreaViewResponse,
   ChangeResponse,
   ChooseRequest,
+  CostLinesResponse,
   CreateItemRequest,
   CreatePartyRequest,
   CreatePlaceRequest,
@@ -50,6 +52,8 @@ import {
   getCreatePriorityListResponseMock,
   getEndLinkResponseMock,
   getGetAgentChangesResponseMock,
+  getGetAreasResponseMock,
+  getGetCostLinesResponseMock,
   getGetFirstViewResponseMock,
   getGetHeldResponseMock,
   getGetHistoryResponseMock,
@@ -66,7 +70,7 @@ import {
   getUpdatePlaceResponseMock
 } from './work.faker.ts';
 
-export { getGetPriorityListsResponseMock, getCreatePriorityListResponseMock, getGetFirstViewResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetHeldResponseMock, getSettleChangeResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock } from './work.faker.ts';
+export { getGetPriorityListsResponseMock, getCreatePriorityListResponseMock, getGetFirstViewResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetHeldResponseMock, getSettleChangeResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getGetAreasResponseMock, getGetCostLinesResponseMock } from './work.faker.ts';
 
 
 export const getGetPriorityListsMockHandler = (overrideResponse?: PriorityListResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PriorityListResponse[]> | PriorityListResponse[]), options?: RequestHandlerOptions) => {
@@ -366,6 +370,30 @@ export const getUndoChangeMockHandler = (overrideResponse?: UndoResponse | ((inf
       })
   }, options)
 }
+
+export const getGetAreasMockHandler = (overrideResponse?: AreaViewResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AreaViewResponse> | AreaViewResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/work/areas', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAreasResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetCostLinesMockHandler = (overrideResponse?: CostLinesResponse | ((info: Parameters<HttpResponseResolver<{ itemId: string }>>[0]) => Promise<CostLinesResponse> | CostLinesResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ itemId: string }>('*/api/v1/work/items/:itemId/cost-lines', async (info: Parameters<HttpResponseResolver<{ itemId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetCostLinesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getWorkMock = () => [
   getGetPriorityListsMockHandler(),
   getCreatePriorityListMockHandler(),
@@ -391,5 +419,7 @@ export const getWorkMock = () => [
   getGetHeldMockHandler(),
   getSettleChangeMockHandler(),
   getGetAgentChangesMockHandler(),
-  getUndoChangeMockHandler()
+  getUndoChangeMockHandler(),
+  getGetAreasMockHandler(),
+  getGetCostLinesMockHandler()
 ]

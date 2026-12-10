@@ -10,6 +10,10 @@ from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases.money.snapshots import (
+    PushSnapshotsCommand,
+    PushSnapshotsUseCase,
+)
 from src.application.use_cases.read_api import (
     ReadLedgerYearCommand,
     ReadLedgerYearUseCase,
@@ -32,6 +36,7 @@ from src.interface.api.dependencies import (
     require_scope,
 )
 from src.interface.api.schemas.ext import TokenSelfResponse
+from src.interface.api.schemas.money import SnapshotPushRequest, SnapshotPushResponse
 from src.interface.api.schemas.read_api import (
     ReadBalancesResponse,
     ReadMetaResponse,
@@ -145,3 +150,19 @@ async def get_balances(year: Year) -> ReadBalancesResponse:
         lambda uow: ReadLedgerYearUseCase().execute(command, uow)
     )
     return ReadBalancesResponse.from_result(result)
+
+
+@router.put("/money/snapshots")
+async def put_money_snapshots(
+    body: SnapshotPushRequest,
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("snapshots:write"))],
+) -> SnapshotPushResponse:
+    """One push of the plan model's figures, stored whole under its as_of."""
+    command = PushSnapshotsCommand(
+        as_of=body.as_of, areas=body.area_inputs(), lines=body.line_inputs()
+    )
+    result = await execute_use_case(
+        lambda uow: PushSnapshotsUseCase().execute(command, uow)
+    )
+    event_bus.broadcast("work")
+    return SnapshotPushResponse.from_domain(result)

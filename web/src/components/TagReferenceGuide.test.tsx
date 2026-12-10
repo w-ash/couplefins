@@ -9,7 +9,12 @@ describe("TagReferenceGuide", () => {
     await userEvent.click(screen.getByRole("button"));
 
     expect(screen.getByRole("heading", { name: "Labels" })).toBeInTheDocument();
-    for (const tag of ["line:mortgage", "pot:renovation", "loan:<slug>"]) {
+    for (const tag of [
+      "line:mortgage",
+      "pot:renovation",
+      "loan:<slug>",
+      "area:<key>",
+    ]) {
       expect(screen.getByText(tag)).toBeInTheDocument();
     }
     expect(screen.getByText(/Labels never change a split/)).toHaveTextContent(

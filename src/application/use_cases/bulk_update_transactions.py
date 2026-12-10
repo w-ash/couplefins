@@ -7,6 +7,7 @@ from uuid import UUID
 
 from attrs import define, evolve, field
 
+from src.application.use_cases._shared.command_validators import check_area_tags
 from src.domain.entities.transaction_edit import TransactionEdit
 from src.domain.exceptions import ValidationError
 from src.domain.filters import is_joint_row
@@ -69,6 +70,7 @@ def _collect_updates(
         updates["notes"] = command.notes
     if command.tags is not None:
         updates["tags"] = tuple(t.lower() for t in command.tags)
+        check_area_tags(updates["tags"])
     if not isinstance(command.payer_percentage, Unset):
         updates["payer_percentage"] = command.payer_percentage
     if not isinstance(command.household, Unset):

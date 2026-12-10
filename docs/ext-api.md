@@ -313,3 +313,30 @@ method, parameter, response, or field from it, makes a field optional, changes a
 (nullability included), or adds a required parameter; added paths, fields, and optional
 parameters pass. After an additive change, refresh the snapshot with
 `uv run python -m tests.contract.ext_contract`.
+
+## The plan model's push (v1.17.7)
+
+### `PUT /api/ext/v1/money/snapshots` (scope `snapshots:write`, role `money-push`)
+
+```json
+{"as_of": "2026-12-01",
+ "areas": [{"area_key": "yard", "name": "Yard", "budget": "10000.00", "committed": "2500.50",
+            "forecast": "10700.00", "spent": null}],
+ "lines": [{"line_key": "L1", "area_key": "yard", "label": "Gravel base",
+            "item_ref": "W-12", "low": "500", "high": "1000", "basis": "quote",
+            "committed": null, "paid": null, "forecast": "800", "payee": null}]}
+```
+
+One push is one `as_of` for both kinds, stored whole in one transaction; every push is
+kept, and a later push for the same date wins on read. Money is a decimal string or
+null. A line names exactly one area, which must be one of the push's areas (a missing,
+empty, list-valued, or unknown `area_key` gets 422). `item_ref` is a ref (`W-12`), a
+former ID, or null; one that names no item is kept and listed in `unmatched`. The push
+is outside the "tracker closed" switch.
+
+Reply: the stored push.
+
+```json
+{"as_of": "2026-12-01", "received_at": "...", "areas": [...], "lines": [...],
+ "unmatched": ["L3"]}
+```

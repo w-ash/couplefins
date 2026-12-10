@@ -25,8 +25,10 @@ import type {
 
 import type {
   AddLinkRequest,
+  AreaViewResponse,
   ChangeResponse,
   ChooseRequest,
+  CostLinesResponse,
   CreateItemRequest,
   CreatePartyRequest,
   CreatePlaceRequest,
@@ -2561,3 +2563,260 @@ export const useUndoChange = <TError = HTTPValidationError,
       > => {
       return useMutation(getUndoChangeMutationOptions(options), queryClient);
     }
+    export type getAreasResponse200 = {
+  data: AreaViewResponse
+  status: 200
+}
+
+export type getAreasResponseSuccess = (getAreasResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getAreasResponse = (getAreasResponseSuccess)
+
+export const getGetAreasUrl = () => {
+
+
+
+
+  return `/api/v1/work/areas`
+}
+
+/**
+ * Each area's figures from the plan model's newest snapshot, as of its date.
+ * @summary Get Areas
+ */
+export const getAreas = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAreasResponse> => {
+
+  return customFetch<getAreasResponse>(getGetAreasUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAreasQueryKey = () => {
+    return [
+    `/api/v1/work/areas`
+    ] as const;
+    }
+
+
+export const getGetAreasQueryOptions = <TData = Awaited<ReturnType<typeof getAreas>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAreasQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAreas>>> = ({ signal }) => getAreas({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAreasQueryResult = NonNullable<Awaited<ReturnType<typeof getAreas>>>
+export type GetAreasQueryError = unknown
+
+
+/**
+ * Each area's figures from the plan model's newest snapshot, as of its date.
+ * @summary Get Areas
+ */
+export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAreas>>,
+          TError,
+          Awaited<ReturnType<typeof getAreas>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each area's figures from the plan model's newest snapshot, as of its date.
+ * @summary Get Areas
+ */
+export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAreas>>,
+          TError,
+          Awaited<ReturnType<typeof getAreas>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each area's figures from the plan model's newest snapshot, as of its date.
+ * @summary Get Areas
+ */
+export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each area's figures from the plan model's newest snapshot, as of its date.
+ * @summary Get Areas
+ */
+export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAreasQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getCostLinesResponse200 = {
+  data: CostLinesResponse
+  status: 200
+}
+
+export type getCostLinesResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getCostLinesResponseSuccess = (getCostLinesResponse200) & {
+  headers: Headers;
+};
+export type getCostLinesResponseError = (getCostLinesResponse422) & {
+  headers: Headers;
+};
+
+export type getCostLinesResponse = (getCostLinesResponseSuccess | getCostLinesResponseError)
+
+export const getGetCostLinesUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/v1/work/items/${itemId}/cost-lines`
+}
+
+/**
+ * An item's cost lines from the newest snapshot, with their sums.
+ * @summary Get Cost Lines
+ */
+export const getCostLines = async (itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<getCostLinesResponse> => {
+
+  return customFetch<getCostLinesResponse>(getGetCostLinesUrl(itemId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCostLinesQueryKey = (itemId: string,) => {
+    return [
+    `/api/v1/work/items/${itemId}/cost-lines`
+    ] as const;
+    }
+
+
+export const getGetCostLinesQueryOptions = <TData = Awaited<ReturnType<typeof getCostLines>>, TError = HTTPValidationError>(itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCostLinesQueryKey(itemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCostLines>>> = ({ signal }) => getCostLines(itemId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCostLinesQueryResult = NonNullable<Awaited<ReturnType<typeof getCostLines>>>
+export type GetCostLinesQueryError = HTTPValidationError
+
+
+/**
+ * An item's cost lines from the newest snapshot, with their sums.
+ * @summary Get Cost Lines
+ */
+export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>, TError = HTTPValidationError>(
+ itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCostLines>>,
+          TError,
+          Awaited<ReturnType<typeof getCostLines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * An item's cost lines from the newest snapshot, with their sums.
+ * @summary Get Cost Lines
+ */
+export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>, TError = HTTPValidationError>(
+ itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCostLines>>,
+          TError,
+          Awaited<ReturnType<typeof getCostLines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * An item's cost lines from the newest snapshot, with their sums.
+ * @summary Get Cost Lines
+ */
+export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>, TError = HTTPValidationError>(
+ itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * An item's cost lines from the newest snapshot, with their sums.
+ * @summary Get Cost Lines
+ */
+export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>, TError = HTTPValidationError>(
+ itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCostLinesQueryOptions(itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

@@ -70,3 +70,15 @@ def tag_value(tags: Iterable[str], prefix: str) -> str | None:
     `prefix` must be a namespace (`is_tag_namespace`).
     """
     return next(_values_in(tags, prefix), None)
+
+
+def check_one_in_namespace(tags: Iterable[str], prefix: str) -> None:
+    """Raise ValueError when `tags` hold two values in the `prefix` namespace.
+
+    A payment has one area (rule 4), so a row carries at most one `area:` tag.
+    """
+    values = set(_values_in(tags, prefix))
+    if len(values) > 1:
+        raise ValueError(
+            f"A row takes one {prefix} tag; it has {', '.join(sorted(prefix + v for v in values))}"
+        )

@@ -811,6 +811,8 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     # The read-only copy's version and export, on sync and importer tokens.
     "export_tracker",
     "newest_change_id",
+    # The outside plan model's push, on its money-push token only.
+    "PushSnapshotsUseCase",
     # Agents' tiered writes, on the remote MCP endpoint only (agent tokens).
     "AgentUpdateItemUseCase",
     "AgentCreateItemUseCase",

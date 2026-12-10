@@ -13,6 +13,10 @@ from src.infrastructure.persistence.models.co_owned_asset_model import (
     CoOwnedAssetModel,
 )
 from src.infrastructure.persistence.models.loan_model import LoanModel
+from src.infrastructure.persistence.models.money_snapshot_models import (
+    AreaSnapshotModel,
+    CostLineSnapshotModel,
+)
 from src.infrastructure.persistence.models.obligation_model import ObligationModel
 from src.infrastructure.persistence.models.person_model import PersonModel
 from src.infrastructure.persistence.models.reconciliation_period_model import (
@@ -51,11 +55,13 @@ from src.infrastructure.persistence.models.work_models import (
 
 __all__ = [
     "AccountModel",
+    "AreaSnapshotModel",
     "Base",
     "CategoryGroupBudgetModel",
     "CategoryGroupModel",
     "CategoryModel",
     "CoOwnedAssetModel",
+    "CostLineSnapshotModel",
     "LoanModel",
     "ObligationModel",
     "PartyModel",
