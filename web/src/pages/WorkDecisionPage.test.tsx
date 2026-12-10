@@ -19,14 +19,15 @@ import {
   makeTracker,
   serveWork,
 } from "@/test/work-fixtures";
+import { makeVisualTracker, V } from "@/test/work-visual-fixtures";
 import { WorkDecisionPage } from "./WorkDecisionPage";
 
-function renderDecision() {
+function renderDecision(id: string = IDS.roof) {
   return renderWithProviders(
     <Routes>
       <Route path="/work/decisions/:id" element={<WorkDecisionPage />} />
     </Routes>,
-    { routerProps: { initialEntries: [`/work/decisions/${IDS.roof}`] } },
+    { routerProps: { initialEntries: [`/work/decisions/${id}`] } },
   );
 }
 
@@ -212,5 +213,37 @@ describe("WorkDecisionPage", () => {
     const costs = await screen.findByRole("region", { name: "Costs" });
     expect(costs).toHaveTextContent("No figures from the plan model yet.");
     expect(costs).not.toHaveTextContent("as of");
+  });
+
+  it("draws a pick-any decision as a tree: each option with its work and state", async () => {
+    serveWork({ tracker: makeVisualTracker() });
+    renderDecision(V.beds);
+    const tree = await screen.findByRole("img", {
+      name: "Tree of Garden beds",
+    });
+    for (const [title, type, state] of [
+      ["Garden beds", "Decision", "Open"],
+      ["Raised beds", "Option", "Decided"],
+      ["Herb spiral", "Option", "Waits on a choice"],
+      ["Small pond", "Option", "Dropped"],
+      ["Build the beds", "Task", "Ready"],
+      ["Gather stones", "Task", "Waits on a choice"],
+      ["Dig the pond", "Task", "Dropped"],
+    ]) {
+      expect(
+        within(tree).getByRole("link", { name: `${title}, ${type}, ${state}` }),
+      ).toBeInTheDocument();
+    }
+    const edge = (from: string, to: string) =>
+      tree.querySelector(`[data-edge][data-from="${from}"][data-to="${to}"]`);
+    for (const [option, work] of [
+      [V.raised, V.build],
+      [V.spiral, V.stones],
+      [V.pond, V.dig],
+    ]) {
+      expect(edge(V.beds, option)).toHaveAttribute("data-kind", "option");
+      expect(edge(option, work)).toHaveAttribute("data-kind", "parent");
+      expect(edge(option, work)).toHaveAttribute("data-broken", "false");
+    }
   });
 });

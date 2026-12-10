@@ -9,6 +9,7 @@ import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { ChooseForm, DecisionActions } from "@/components/work/DecisionForms";
+import { DecisionTree } from "@/components/work/DecisionTree";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { CostLines } from "@/components/work/PlanFigures";
@@ -148,6 +149,14 @@ export function WorkDecisionPage() {
               itemId={decision.id}
               empty="The plan model has no cost lines for these options."
             />
+
+            {options.length > 0 && (
+              <DecisionTree
+                decisionId={decision.id}
+                title={decision.title}
+                index={index}
+              />
+            )}
 
             {choosing && (
               <Card as="section" aria-labelledby="work-choose">
