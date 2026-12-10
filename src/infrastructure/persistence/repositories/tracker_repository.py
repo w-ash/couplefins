@@ -531,7 +531,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
     async def newest_id(self) -> str | None:
         stmt = (
             select(TrackerChangeModel.id)
-            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.id.desc())
+            .order_by(TrackerChangeModel.seq.desc())
             .limit(1)
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
