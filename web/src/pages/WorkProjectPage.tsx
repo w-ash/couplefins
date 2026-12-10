@@ -182,7 +182,6 @@ export function WorkProjectPage() {
             <CostLines
               itemId={project.id}
               empty="The plan model has no cost lines for this project."
-              showTotal
             />
 
             <HistoryList recordId={project.id} names={index.names} />

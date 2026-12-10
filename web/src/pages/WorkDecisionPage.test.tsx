@@ -190,10 +190,6 @@ describe("WorkDecisionPage", () => {
       "$1,700.00",
     ]);
     expect(within(metal).queryByText("Dropped")).not.toBeInTheDocument();
-    // A decision's options are alternatives: no total across them.
-    expect(
-      within(costs).queryByRole("table", { name: "Total" }),
-    ).not.toBeInTheDocument();
   });
 
   it("keeps a dropped option's lines, marked", async () => {

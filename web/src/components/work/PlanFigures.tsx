@@ -33,7 +33,7 @@ export function AreaFigures({ view }: { view: AreaViewResponse }) {
   return (
     <Card as="section" aria-labelledby="work-areas" className="space-y-2">
       <div>
-        <SectionHead id="work-areas" title="Areas" />
+        <SectionHead id="work-areas" title="Plan figures" />
         {view.as_of && <AsOf asOf={view.as_of} />}
       </div>
       {!view.as_of ? (
@@ -66,12 +66,7 @@ function AreaRow({ area }: { area: AreaLineResponse }) {
           {plural("open item", area.open_items)}
         </span>
       </div>
-      <dl
-        className={cn(
-          "grid gap-x-3 gap-y-1",
-          figures.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3",
-        )}
-      >
+      <dl className="grid grid-cols-3 gap-x-3 gap-y-1 sm:grid-cols-4">
         {figures.map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -100,7 +95,7 @@ const LABEL = "col-span-4 text-left text-sm sm:col-span-1";
 
 function FigureCells({ figures }: { figures: Figures }) {
   return COLUMNS.map(([key]) => (
-    <td key={key} className="text-right text-sm tabular-nums">
+    <td key={key} className="text-right text-xs tabular-nums sm:text-sm">
       {formatMoney(figures[key])}
     </td>
   ));
@@ -113,11 +108,9 @@ function FigureCells({ figures }: { figures: Figures }) {
 export function CostLines({
   itemId,
   empty,
-  showTotal = false,
 }: {
   itemId: string;
   empty: string;
-  showTotal?: boolean;
 }) {
   const { data } = useGetCostLines(itemId);
   const view = data?.status === 200 ? data.data : undefined;
@@ -133,23 +126,9 @@ export function CostLines({
           {view.as_of ? empty : NO_SNAPSHOT}
         </p>
       ) : (
-        <>
-          {view.groups.map((group) => (
-            <LineGroup key={group.item_id} group={group} />
-          ))}
-          {showTotal && (
-            <table aria-label="Total" className="block w-full">
-              <tbody className="block border-t border-border pt-2">
-                <tr className={cn(ROW, "font-medium")}>
-                  <th scope="row" className={LABEL}>
-                    Total
-                  </th>
-                  <FigureCells figures={view} />
-                </tr>
-              </tbody>
-            </table>
-          )}
-        </>
+        view.groups.map((group) => (
+          <LineGroup key={group.item_id} group={group} />
+        ))
       )}
     </Card>
   );

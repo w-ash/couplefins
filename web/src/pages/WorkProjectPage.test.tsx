@@ -229,7 +229,7 @@ describe("WorkProjectPage", () => {
     );
   });
 
-  it("shows its items' cost lines and the project's total, labeled with the snapshot's date", async () => {
+  it("shows its items' cost lines, labeled with the snapshot's date", async () => {
     const roof = makeRoofCosts();
     serveWork({
       costs: {
@@ -276,8 +276,9 @@ describe("WorkProjectPage", () => {
     expect(
       within(costs).getByRole("table", { name: "Cost lines for Shingle roof" }),
     ).toHaveTextContent("Dropped");
+    // No total: a decision's options are alternatives, so a sum across them misleads.
     expect(
-      within(costs).getByRole("table", { name: "Total" }),
-    ).toHaveTextContent("Total$2,850.00$3,950.00$880.00$2,400.00");
+      within(costs).queryByRole("table", { name: "Total" }),
+    ).not.toBeInTheDocument();
   });
 });
