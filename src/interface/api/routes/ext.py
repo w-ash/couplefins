@@ -12,18 +12,21 @@ from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
 from src.application.use_cases.work.checks import run_checks
+from src.application.use_cases.work.export import export_tracker, newest_change_id
 from src.application.use_cases.work.import_batch import (
     IMPORTED,
     ImportBatchCommand,
     ImportBatchUseCase,
 )
 from src.infrastructure.events.event_bus import event_bus
+from src.infrastructure.events.tracker_version import tracker_version
 from src.interface.api.dependencies import (
     SELF_SCOPE,
     refuse_undeclared_scope,
     require_scope,
 )
 from src.interface.api.schemas.ext import TokenSelfResponse
+from src.interface.api.schemas.tracker_export import ExportResponse, VersionResponse
 from src.interface.api.schemas.tracker_ext import (
     ChecksResponse,
     ImportBatchRequest,
@@ -68,3 +71,21 @@ async def get_tracker_checks(
     """Counts, every link, loops, open work not under a project or unowned, former IDs."""
     checks = await execute_use_case(run_checks)
     return ChecksResponse.from_domain(checks)
+
+
+@router.get("/tracker/version")
+async def get_tracker_version(
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("tracker:read"))],
+) -> VersionResponse:
+    """The newest change's id, from memory: no database query once loaded."""
+    if not tracker_version.loaded:
+        tracker_version.set(await execute_use_case(newest_change_id))
+    return VersionResponse(version=tracker_version.value)
+
+
+@router.get("/tracker/export")
+async def get_tracker_export(
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("tracker:read"))],
+) -> ExportResponse:
+    """Every current record, each item with its dates, and the changes apart."""
+    return ExportResponse.build(await execute_use_case(export_tracker))

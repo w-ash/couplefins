@@ -2,6 +2,7 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.infrastructure.events.tracker_version import tracker_version
 from src.infrastructure.persistence.repositories.account_repository import (
     AccountRepository,
 )
@@ -112,6 +113,11 @@ class UnitOfWork:
 
     async def commit(self) -> None:
         await self._session.commit()
+        written = self.tracker_changes.last_written
+        if written is not None:
+            # After the commit, so a version never names a change an export cannot see.
+            tracker_version.set(written)
+            self.tracker_changes.last_written = None
 
     async def rollback(self) -> None:
         await self._session.rollback()

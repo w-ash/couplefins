@@ -25,10 +25,12 @@ import type {
 
 import type {
   ChecksResponse,
+  ExportResponse,
   HTTPValidationError,
   ImportBatchRequest,
   ImportResponse,
-  TokenSelfResponse
+  TokenSelfResponse,
+  VersionResponse
 } from '../model';
 
 import { customFetch } from '../../client.ts';
@@ -406,6 +408,256 @@ export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTracker
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTrackerChecksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getTrackerVersionResponse200 = {
+  data: VersionResponse
+  status: 200
+}
+
+export type getTrackerVersionResponseSuccess = (getTrackerVersionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getTrackerVersionResponse = (getTrackerVersionResponseSuccess)
+
+export const getGetTrackerVersionUrl = () => {
+
+
+
+
+  return `/api/ext/v1/tracker/version`
+}
+
+/**
+ * The newest change's id, from memory: no database query once loaded.
+ * @summary Get Tracker Version
+ */
+export const getTrackerVersion = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTrackerVersionResponse> => {
+
+  return customFetch<getTrackerVersionResponse>(getGetTrackerVersionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTrackerVersionQueryKey = () => {
+    return [
+    `/api/ext/v1/tracker/version`
+    ] as const;
+    }
+
+
+export const getGetTrackerVersionQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTrackerVersionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrackerVersion>>> = ({ signal }) => getTrackerVersion({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTrackerVersionQueryResult = NonNullable<Awaited<ReturnType<typeof getTrackerVersion>>>
+export type GetTrackerVersionQueryError = unknown
+
+
+/**
+ * The newest change's id, from memory: no database query once loaded.
+ * @summary Get Tracker Version
+ */
+export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrackerVersion>>,
+          TError,
+          Awaited<ReturnType<typeof getTrackerVersion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The newest change's id, from memory: no database query once loaded.
+ * @summary Get Tracker Version
+ */
+export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrackerVersion>>,
+          TError,
+          Awaited<ReturnType<typeof getTrackerVersion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The newest change's id, from memory: no database query once loaded.
+ * @summary Get Tracker Version
+ */
+export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The newest change's id, from memory: no database query once loaded.
+ * @summary Get Tracker Version
+ */
+export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTrackerVersionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getTrackerExportResponse200 = {
+  data: ExportResponse
+  status: 200
+}
+
+export type getTrackerExportResponseSuccess = (getTrackerExportResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getTrackerExportResponse = (getTrackerExportResponseSuccess)
+
+export const getGetTrackerExportUrl = () => {
+
+
+
+
+  return `/api/ext/v1/tracker/export`
+}
+
+/**
+ * Every current record, each item with its dates, and the changes apart.
+ * @summary Get Tracker Export
+ */
+export const getTrackerExport = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTrackerExportResponse> => {
+
+  return customFetch<getTrackerExportResponse>(getGetTrackerExportUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTrackerExportQueryKey = () => {
+    return [
+    `/api/ext/v1/tracker/export`
+    ] as const;
+    }
+
+
+export const getGetTrackerExportQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTrackerExportQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrackerExport>>> = ({ signal }) => getTrackerExport({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTrackerExportQueryResult = NonNullable<Awaited<ReturnType<typeof getTrackerExport>>>
+export type GetTrackerExportQueryError = unknown
+
+
+/**
+ * Every current record, each item with its dates, and the changes apart.
+ * @summary Get Tracker Export
+ */
+export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrackerExport>>,
+          TError,
+          Awaited<ReturnType<typeof getTrackerExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every current record, each item with its dates, and the changes apart.
+ * @summary Get Tracker Export
+ */
+export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrackerExport>>,
+          TError,
+          Awaited<ReturnType<typeof getTrackerExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every current record, each item with its dates, and the changes apart.
+ * @summary Get Tracker Export
+ */
+export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every current record, each item with its dates, and the changes apart.
+ * @summary Get Tracker Export
+ */
+export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTrackerExportQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

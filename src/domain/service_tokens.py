@@ -97,6 +97,15 @@ ROLES: dict[str, RoleSpec] = {
         allowed=("import:write", "tracker:read"),
         preselected=("import:write", "tracker:read"),
     ),
+    "sync": RoleSpec(
+        name="sync",
+        description=(
+            "The sync job that keeps the read-only copy on the Mac. It runs unattended: "
+            "choose the long-lived expiry and keep it in the Keychain."
+        ),
+        allowed=("tracker:read",),
+        preselected=("tracker:read",),
+    ),
     "agent": RoleSpec(
         name="agent",
         description=(

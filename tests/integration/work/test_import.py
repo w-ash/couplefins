@@ -298,6 +298,9 @@ def test_ext_routes_are_the_token_import_and_checks() -> None:
         ("/api/ext/v1/token", "GET"),
         (IMPORT, "POST"),
         (CHECKS, "GET"),
+        # tracker:read, which the importer holds, also reaches the copy's routes.
+        ("/api/ext/v1/tracker/version", "GET"),
+        ("/api/ext/v1/tracker/export", "GET"),
     }
 
 

@@ -806,6 +806,9 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     # The importer's batch and its checks, on the importer's token only.
     "ImportBatchUseCase",
     "run_checks",
+    # The read-only copy's version and export, on sync and importer tokens.
+    "export_tracker",
+    "newest_change_id",
     # Agents' tiered writes, on the remote MCP endpoint only (agent tokens).
     "AgentUpdateItemUseCase",
     "AgentCreateItemUseCase",

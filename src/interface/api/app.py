@@ -15,11 +15,13 @@ from src.application.use_cases.seed_category_groups import seed_category_groups
 from src.application.use_cases.seed_settlement_merchants import (
     seed_settlement_merchants,
 )
+from src.application.use_cases.work.export import newest_change_id
 from src.config.constants import AppConfig
 from src.config.logging import setup_logging
 from src.config.settings import get_settings
 from src.domain.exceptions import NotFoundError
 from src.infrastructure.chat.anthropic_adapter import AnthropicAdapter
+from src.infrastructure.events.tracker_version import tracker_version
 from src.infrastructure.persistence.database.db_connection import (
     dispose_engine,
     init_db,
@@ -62,6 +64,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     await init_db()
     await execute_use_case(seed_category_groups)
     await execute_use_case(seed_settlement_merchants)
+    tracker_version.set(await execute_use_case(newest_change_id))
     settings = get_settings()
     set_llm_client(
         AnthropicAdapter(AsyncAnthropic(api_key=settings.chat.anthropic_api_key))

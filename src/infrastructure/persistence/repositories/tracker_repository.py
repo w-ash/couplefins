@@ -458,6 +458,11 @@ class PriorityListRepository:
 class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeModel]):
     _model_class = TrackerChangeModel
 
+    def __init__(self, session: AsyncSession) -> None:
+        super().__init__(session)
+        # The newest change this unit of work wrote, so its commit can move the version.
+        self.last_written: str | None = None
+
     @staticmethod
     def _to_domain(model: TrackerChangeModel) -> TrackerChange:
         return TrackerChange(
@@ -515,6 +520,21 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
     async def add_batch(self, changes: list[TrackerChange]) -> None:
         self._session.add_all([self._to_model(c) for c in changes])
         await self._session.flush()
+        if changes:
+            self.last_written = str(changes[-1].id)
+
+    async def save(self, entity: TrackerChange) -> TrackerChange:
+        saved = await super().save(entity)
+        self.last_written = str(entity.id)
+        return saved
+
+    async def newest_id(self) -> str | None:
+        stmt = (
+            select(TrackerChangeModel.id)
+            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.id.desc())
+            .limit(1)
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_records(self, record_ids: list[UUID]) -> list[TrackerChange]:
         if not record_ids:

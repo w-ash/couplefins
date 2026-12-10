@@ -135,3 +135,56 @@ Tiers: at once, `status` (`open`, `on_hold`, `done`), `doer_party_id`,
 `pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, and any field
 whose `expect` no longer matches. Refused: `notes`, and `status` `decided`, `final`, or
 `merged` (an agent never chooses).
+
+## The read-only copy (v1.17.4)
+
+### `GET /api/ext/v1/tracker/version` (scope `tracker:read`)
+
+`{"version": "<id of the newest change>"}`, or `null` before the first change. Answered
+from the app's memory: no database query once loaded at boot. Compare as text; fetch the
+export only when it differs.
+
+### `GET /api/ext/v1/tracker/export` (scope `tracker:read`)
+
+```json
+{"version": "...", "exported_at": "...",
+ "items": [...], "parties": [...], "places": [...], "priority_lists": [...],
+ "captures": [], "changes": [...]}
+```
+
+Items are sorted by ref, the rest by id. Every key is always present, `null` when unset.
+An item record, in this key order:
+
+`ref` (`W-n`), `former_ids`, `title`, `type`, `status` (stored form: `on_hold`, not "On
+hold"), `state` (computed: `inactive`, `blocked`, `waiting`, `ready`, `underway`, `late`,
+or for projects `not_started`, `underway`, and for any item its status when that decides),
+`flags`, `owner` (`{person_id, name}`, inherited from the item's project or decision),
+`parent` (`{ref, name}`), `blocked_by` (`[{ref, name}]`), `places` (`[{id, name}]`),
+`doer` and `waiting_on` (`{id, name, person_ids}`), `asked_on`, `expect_by`, `target`,
+`firm_due`, `firm_due_set_by` (`{id, name, person_ids}`), `miss_cost`, `lead_time_days`,
+`start`, `finish`, `booked`, `started` (each `{value, source, confirmed_on}`),
+`starts_after`, `forecast`, `health`, `undated`, `decide_by`, `area` (inherited),
+`area_key` (its own), `shared_with`, `pick`, `decided_by`, `outcome`, `merged_into`
+(`{ref, name}`), `notes`, `created_at`.
+
+`person_ids` names the household people a party stands for: a party with a `person_id`
+names that person; a group names its members that are people (Alice and Bob for a group
+of both); a firm names none.
+
+A party: `id`, `name`, `kind`, `other_names`, `member_of`, `reach_by`, `referred_by`
+(each `{id, name}`), `trade`, `license`, `person_ids`. A place: `id`, `name`,
+`other_names`, `part_of` (`{id, name}`), `area_key`. A priority list: `id`, `writer`
+(`{person_id, name}`), `written_at`, `steps` (`[{position, text, items: [{ref, name}]}]`).
+A change: `id`, `at`, `actor_kind`, `person_id`, `for_person_id`, `token_name`, `role`,
+`channel`, `record_table`, `record_id`, `ref` (when the record is an item), `field`,
+`value_read`, `old_value`, `new_value`, `why`, `source`, `state`, `reverses_change_id`.
+
+Differences from the sync client's assumed shapes:
+
+- `status` comes in the stored form (`on_hold`, `open`, ...), as every other route sends
+  it, not capitalized words. The import accepts either.
+- A party reference is `{id, name, person_ids}`: parties have ids, not refs.
+- Extra keys beyond the assumed ones: `flags`, `blocked_by`, `places`, `firm_due_set_by`,
+  `miss_cost`, `lead_time_days`, `starts_after`, `forecast`, `health`, `undated`,
+  `decide_by`, `area`, `area_key`, `pick`, `decided_by`, `outcome`, `merged_into`, `notes`,
+  `created_at`.

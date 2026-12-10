@@ -171,3 +171,19 @@ if TYPE_CHECKING:
     HealthResponse.tracker_open
     WorkItemResponse.blocker_ids
     WorkItemResponse.area
+
+    # --- Tracker export fields: serialized by FastAPI for the read-only copy ---
+
+    from src.interface.api.schemas.tracker_export import (
+        ExportCapture,
+        ExportItem,
+        ExportResponse,
+    )
+
+    ExportItem.blocked_by
+    ExportItem.booked
+    ExportCapture.captured_at
+    ExportCapture.filed_as
+    ExportCapture.dismissed_reason
+    ExportResponse.exported_at
+    ExportResponse.captures
