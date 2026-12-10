@@ -19,6 +19,8 @@ import {
   ALICE_ID,
   IDS,
   makeChange,
+  makeCostLine,
+  makeRoofCosts,
   refusal,
   serveWork,
 } from "@/test/work-fixtures";
@@ -225,5 +227,57 @@ describe("WorkProjectPage", () => {
         why: "Added a task on the Work page",
       }),
     );
+  });
+
+  it("shows its items' cost lines and the project's total, labeled with the snapshot's date", async () => {
+    const roof = makeRoofCosts();
+    serveWork({
+      costs: {
+        ...roof,
+        groups: [
+          {
+            item_id: IDS.pad,
+            title: "Pour the pad",
+            status: "open",
+            dropped: false,
+            lines: [
+              makeCostLine({
+                line_key: "L4",
+                label: "Concrete",
+                low: "600.00",
+                high: "800.00",
+                committed: "700.00",
+                forecast: "700.00",
+              }),
+            ],
+            low: "600.00",
+            high: "800.00",
+            committed: "700.00",
+            forecast: "700.00",
+          },
+          ...roof.groups,
+        ],
+        low: "2850.00",
+        high: "3950.00",
+        committed: "880.00",
+        forecast: "2400.00",
+      },
+    });
+    renderProject();
+
+    const costs = await screen.findByRole("region", { name: "Costs" });
+    expect(costs).toHaveTextContent("From the plan model, as of Dec 1, 2026");
+    const pad = within(costs).getByRole("table", {
+      name: "Cost lines for Pour the pad",
+    });
+    expect(
+      within(pad).getByRole("row", { name: /Concrete/ }),
+    ).toHaveTextContent("$600.00$800.00$700.00$700.00");
+    expect(
+      within(costs).getByRole("table", { name: "Cost lines for Shingle roof" }),
+    ).toHaveTextContent("Dropped");
+    expect(
+      within(costs).getByRole("table", { name: "Total" }),
+    ).toHaveTextContent("Total$2,850.00$3,950.00$880.00$2,400.00");
   });
 });

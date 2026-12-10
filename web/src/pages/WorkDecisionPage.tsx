@@ -11,6 +11,7 @@ import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { ChooseForm, DecisionActions } from "@/components/work/DecisionForms";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
+import { CostLines } from "@/components/work/PlanFigures";
 import { StatePill } from "@/components/work/StatePill";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
@@ -142,6 +143,11 @@ export function WorkDecisionPage() {
                 </ul>
               )}
             </Card>
+
+            <CostLines
+              itemId={decision.id}
+              empty="The plan model has no cost lines for these options."
+            />
 
             {choosing && (
               <Card as="section" aria-labelledby="work-choose">

@@ -12,6 +12,7 @@ import { DateForm } from "@/components/work/DateForm";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { LinksForm } from "@/components/work/LinksForm";
+import { CostLines } from "@/components/work/PlanFigures";
 import { StatePill } from "@/components/work/StatePill";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
@@ -177,6 +178,12 @@ export function WorkProjectPage() {
                 onEdit={setEditing}
               />
             </Card>
+
+            <CostLines
+              itemId={project.id}
+              empty="The plan model has no cost lines for this project."
+              showTotal
+            />
 
             <HistoryList recordId={project.id} names={index.names} />
           </div>

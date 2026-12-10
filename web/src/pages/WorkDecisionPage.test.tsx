@@ -15,6 +15,7 @@ import {
   ALICE_ID,
   IDS,
   makeChange,
+  makeRoofCosts,
   makeTracker,
   serveWork,
 } from "@/test/work-fixtures";
@@ -27,6 +28,13 @@ function renderDecision() {
     </Routes>,
     { routerProps: { initialEntries: [`/work/decisions/${IDS.roof}`] } },
   );
+}
+
+/** Each cell of a table row, as shown. */
+function cells(row: HTMLElement): string[] {
+  return within(row)
+    .getAllByRole("cell")
+    .map((c) => c.textContent ?? "");
 }
 
 /** The tracker after Metal roof was chosen: its work is on, the rest dropped. */
@@ -147,5 +155,66 @@ describe("WorkDecisionPage", () => {
     await user.type(within(settle).getByLabelText(/^Why/), "Agreed at dinner");
     await user.click(confirm);
     await waitFor(() => expect(confirmed).toBe(true));
+  });
+
+  it("shows each option's cost lines and their sum, labeled with the snapshot's date", async () => {
+    serveWork({ costs: makeRoofCosts() });
+    renderDecision();
+
+    const costs = await screen.findByRole("region", { name: "Costs" });
+    expect(
+      within(costs).getByText("From the plan model, as of Dec 1, 2026"),
+    ).toBeInTheDocument();
+    const metal = within(costs).getByRole("table", {
+      name: "Cost lines for Metal roof",
+    });
+    expect(
+      within(metal)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Metal roof", "Low", "High", "Committed", "Forecast"]);
+    const sheets = within(metal).getByRole("row", { name: /Metal sheets/ });
+    expect(cells(sheets)).toEqual(["$1,200.00", "$1,800.00", "—", "$1,500.00"]);
+    const flashing = within(metal).getByRole("row", { name: /Flashing kit/ });
+    expect(cells(flashing)).toEqual([
+      "$150.00",
+      "$250.00",
+      "$180.00",
+      "$200.00",
+    ]);
+    const sum = within(metal).getByRole("row", { name: /Sum/ });
+    expect(cells(sum)).toEqual([
+      "$1,350.00",
+      "$2,050.00",
+      "$180.00",
+      "$1,700.00",
+    ]);
+    expect(within(metal).queryByText("Dropped")).not.toBeInTheDocument();
+    // A decision's options are alternatives: no total across them.
+    expect(
+      within(costs).queryByRole("table", { name: "Total" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a dropped option's lines, marked", async () => {
+    serveWork({ tracker: chosenTracker(), costs: makeRoofCosts() });
+    renderDecision();
+
+    const shingle = await screen.findByRole("table", {
+      name: "Cost lines for Shingle roof",
+    });
+    expect(within(shingle).getByText("Dropped")).toBeInTheDocument();
+    expect(
+      cells(within(shingle).getByRole("row", { name: /Shingle bundles/ })),
+    ).toEqual(["$900.00", "$1,100.00", "—", "—"]);
+  });
+
+  it("says so when the plan model has sent no figures yet", async () => {
+    serveWork();
+    renderDecision();
+
+    const costs = await screen.findByRole("region", { name: "Costs" });
+    expect(costs).toHaveTextContent("No figures from the plan model yet.");
+    expect(costs).not.toHaveTextContent("as of");
   });
 });
