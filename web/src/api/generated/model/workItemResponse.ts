@@ -26,6 +26,8 @@ export interface WorkItemResponse {
   undated: number;
   decide_by: string | null;
   starts_after: string | null;
+  baseline_start: string | null;
+  baseline_finish: string | null;
   owner_person_id: string | null;
   doer_party_id: string | null;
   waiting_on_party_id: string | null;

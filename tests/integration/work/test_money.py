@@ -176,3 +176,28 @@ async def test_one_area_tag_per_row(client: AsyncClient) -> None:
     await _upload(client, VALID_CSV, auth)
     [grocery] = (await january(client, auth))["transactions"]
     assert "area:yard" in grocery["tags"]
+
+
+async def test_trend_points_equal_the_dated_snapshots(work: WorkApi) -> None:
+    bearer = await _pusher(work)
+    await work.client.put(PUSH, json=_push("2026-11-01"), auth=bearer)
+    later = _push("2026-12-01")
+    later["areas"][0]["forecast"] = "10700.00"
+    await work.client.put(PUSH, json=later, auth=bearer)
+    trends = {t["area_key"]: t for t in await work.get("/areas/trends")}
+    yard = trends["yard"]["points"]
+    assert [p["as_of"] for p in yard] == ["2026-11-01", "2026-12-01"]
+    assert yard[1]["forecast"] == "10700.00"
+    assert yard[1]["band"] == "over"
+
+
+async def test_items_carry_their_first_dates_as_baseline(work: WorkApi) -> None:
+    project = await work.create("project", "Shed")
+    task = await work.create("task", "Pour the slab", project)
+    await work.set_date(task, "finish", "2027-01-10")
+    await work.set_date(task, "finish", "2027-01-24")
+    item = (await work.items())[task]
+    assert item["baseline_finish"] == "2027-01-10"
+    assert [d["value"] for d in item["dates"] if d["kind"] == "finish"] == [
+        "2027-01-24"
+    ]

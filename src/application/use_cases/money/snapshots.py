@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 from attrs import define
 
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
+from src.domain.area_trends import Band, band
 from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
 from src.domain.entities.work import WorkItem, parse_ref
 from src.domain.exceptions import NotFoundError, ValidationError
@@ -219,3 +220,45 @@ async def cost_lines_for(uow: UnitOfWorkProtocol, item_id: UUID) -> CostLinesVie
         committed=_total(every, "committed"),
         forecast=_total(every, "forecast"),
     )
+
+
+@define(frozen=True, slots=True)
+class TrendPoint:
+    as_of: date
+    budget: Decimal | None
+    committed: Decimal | None
+    forecast: Decimal | None
+    band: Band
+
+
+@define(frozen=True, slots=True)
+class AreaTrend:
+    area_key: str
+    name: str
+    points: tuple[TrendPoint, ...]
+
+
+async def area_trends(uow: UnitOfWorkProtocol) -> list[AreaTrend]:
+    """Each area's figures at every snapshot date, oldest first, with its band."""
+    async with uow:
+        history = await uow.money_snapshots.area_history()
+    by_area: dict[str, list[AreaSnapshot]] = {}
+    for a in history:
+        by_area.setdefault(a.area_key, []).append(a)
+    return [
+        AreaTrend(
+            area_key=key,
+            name=rows[-1].name,
+            points=tuple(
+                TrendPoint(
+                    r.as_of,
+                    r.budget,
+                    r.committed,
+                    r.forecast,
+                    band(r.budget, r.forecast),
+                )
+                for r in rows
+            ),
+        )
+        for key, rows in sorted(by_area.items())
+    ]

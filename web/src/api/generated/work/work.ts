@@ -25,6 +25,7 @@ import type {
 
 import type {
   AddLinkRequest,
+  AreaTrendResponse,
   AreaViewResponse,
   ChangeResponse,
   ChooseRequest,
@@ -3008,3 +3009,128 @@ export const useDismissCapture = <TError = HTTPValidationError,
       > => {
       return useMutation(getDismissCaptureMutationOptions(options), queryClient);
     }
+    export type getAreaTrendsResponse200 = {
+  data: AreaTrendResponse[]
+  status: 200
+}
+
+export type getAreaTrendsResponseSuccess = (getAreaTrendsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getAreaTrendsResponse = (getAreaTrendsResponseSuccess)
+
+export const getGetAreaTrendsUrl = () => {
+
+
+
+
+  return `/api/v1/work/areas/trends`
+}
+
+/**
+ * Each area's budget, committed, and forecast over the snapshot dates, with bands.
+ * @summary Get Area Trends
+ */
+export const getAreaTrends = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAreaTrendsResponse> => {
+
+  return customFetch<getAreaTrendsResponse>(getGetAreaTrendsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAreaTrendsQueryKey = () => {
+    return [
+    `/api/v1/work/areas/trends`
+    ] as const;
+    }
+
+
+export const getGetAreaTrendsQueryOptions = <TData = Awaited<ReturnType<typeof getAreaTrends>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAreaTrendsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAreaTrends>>> = ({ signal }) => getAreaTrends({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAreaTrendsQueryResult = NonNullable<Awaited<ReturnType<typeof getAreaTrends>>>
+export type GetAreaTrendsQueryError = unknown
+
+
+/**
+ * Each area's budget, committed, and forecast over the snapshot dates, with bands.
+ * @summary Get Area Trends
+ */
+export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAreaTrends>>,
+          TError,
+          Awaited<ReturnType<typeof getAreaTrends>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each area's budget, committed, and forecast over the snapshot dates, with bands.
+ * @summary Get Area Trends
+ */
+export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAreaTrends>>,
+          TError,
+          Awaited<ReturnType<typeof getAreaTrends>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each area's budget, committed, and forecast over the snapshot dates, with bands.
+ * @summary Get Area Trends
+ */
+export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each area's budget, committed, and forecast over the snapshot dates, with bands.
+ * @summary Get Area Trends
+ */
+export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAreaTrendsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

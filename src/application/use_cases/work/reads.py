@@ -1,12 +1,12 @@
 """Reads of the tracker: every record with its computed state, and one record's history."""
 
-from collections.abc import Mapping
-from datetime import UTC, datetime
+from collections.abc import Iterable, Mapping
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 from attrs import define
 
-from src.application.use_cases._shared.tracker_writes import require_item
+from src.application.use_cases._shared.tracker_writes import DATES, require_item
 from src.domain.entities.work import (
     ItemDate,
     ItemPlace,
@@ -45,6 +45,9 @@ class TrackerRead:
     priority_lists: tuple[PriorityList, ...]
     # Each item's area: its own, its places', or its parent's.
     areas: Mapping[UUID, str | None]
+    # Each item's first recorded start and finish: the fixed baseline a timeline shows
+    # a moved date against.
+    baselines: Mapping[UUID, Mapping[str, date]] = {}
 
     @property
     def items(self) -> Mapping[UUID, WorkItem]:
@@ -79,7 +82,19 @@ async def read_tracker(
             former_ids=await uow.former_ids.list_all(),
             priority_lists=tuple(await uow.priority_lists.list_all()),
             areas=areas(tracker, place_areas),
+            baselines=baselines(await uow.tracker_changes.list_all()),
         )
+
+
+def baselines(changes: Iterable[TrackerChange]) -> dict[UUID, dict[str, date]]:
+    """The first value each item's start and finish were set to, from the change log."""
+    found: dict[UUID, dict[str, date]] = {}
+    for c in changes:
+        if c.record_table == DATES and c.field in {"start", "finish"} and c.new_value:
+            found.setdefault(c.record_id, {}).setdefault(
+                c.field, date.fromisoformat(c.new_value)
+            )
+    return found
 
 
 async def find_item(uow: UnitOfWorkProtocol, key: str) -> WorkItem:

@@ -171,6 +171,8 @@ if TYPE_CHECKING:
     HealthResponse.tracker_open
     WorkItemResponse.blocker_ids
     WorkItemResponse.area
+    WorkItemResponse.baseline_start
+    WorkItemResponse.baseline_finish
 
     # --- Tracker export fields: serialized by FastAPI for the read-only copy ---
 

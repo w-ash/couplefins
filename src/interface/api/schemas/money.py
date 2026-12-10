@@ -9,11 +9,13 @@ from pydantic import BaseModel, Field
 
 from src.application.use_cases.money.snapshots import (
     AreaIn,
+    AreaTrend,
     AreaView,
     CostLinesView,
     LineIn,
     PushResult,
 )
+from src.domain.area_trends import Band
 from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
 
 type Money = Decimal | None
@@ -227,4 +229,35 @@ class CostLinesResponse(BaseModel):
             high=view.high,
             committed=view.committed,
             forecast=view.forecast,
+        )
+
+
+class TrendPointResponse(BaseModel):
+    as_of: date
+    budget: Money
+    committed: Money
+    forecast: Money
+    band: Band
+
+
+class AreaTrendResponse(BaseModel):
+    area_key: str
+    name: str
+    points: list[TrendPointResponse]
+
+    @classmethod
+    def from_domain(cls, trend: AreaTrend) -> AreaTrendResponse:
+        return cls(
+            area_key=trend.area_key,
+            name=trend.name,
+            points=[
+                TrendPointResponse(
+                    as_of=p.as_of,
+                    budget=p.budget,
+                    committed=p.committed,
+                    forecast=p.forecast,
+                    band=p.band,
+                )
+                for p in trend.points
+            ],
         )

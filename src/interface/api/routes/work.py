@@ -9,7 +9,11 @@ from pydantic import BaseModel
 
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
-from src.application.use_cases.money.snapshots import area_view, cost_lines_for
+from src.application.use_cases.money.snapshots import (
+    area_trends,
+    area_view,
+    cost_lines_for,
+)
 from src.application.use_cases.work.decisions import (
     ChooseOptionsCommand,
     ChooseOptionsUseCase,
@@ -75,7 +79,11 @@ from src.domain.entities.work import DateKind
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import get_current_user
-from src.interface.api.schemas.money import AreaViewResponse, CostLinesResponse
+from src.interface.api.schemas.money import (
+    AreaTrendResponse,
+    AreaViewResponse,
+    CostLinesResponse,
+)
 from src.interface.api.schemas.work import (
     AddLinkRequest,
     ChangeResponse,
@@ -418,3 +426,10 @@ async def dismiss_capture(
         capture_id=capture_id, reason=body.reason, ctx=_ctx(user, "Dismissed a capture")
     )
     return (await _run(lambda uow: DismissCaptureUseCase().execute(command, uow))).id
+
+
+@router.get("/work/areas/trends")
+async def get_area_trends(_user: CurrentUser) -> list[AreaTrendResponse]:
+    """Each area's budget, committed, and forecast over the snapshot dates, with bands."""
+    trends = await execute_use_case(area_trends)
+    return [AreaTrendResponse.from_domain(t) for t in trends]

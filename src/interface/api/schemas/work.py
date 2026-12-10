@@ -87,6 +87,9 @@ class WorkItemResponse(BaseModel):
     undated: int
     decide_by: date | None
     starts_after: date | None
+    # The first recorded start and finish, to show a moved date against.
+    baseline_start: date | None
+    baseline_finish: date | None
     owner_person_id: UUID | None
     doer_party_id: UUID | None
     waiting_on_party_id: UUID | None
@@ -128,6 +131,8 @@ class WorkItemResponse(BaseModel):
             undated=view.undated,
             decide_by=view.decide_by,
             starts_after=view.starts_after,
+            baseline_start=read.baselines.get(item.id, {}).get("start"),
+            baseline_finish=read.baselines.get(item.id, {}).get("finish"),
             owner_person_id=item.owner_person_id,
             doer_party_id=item.doer_party_id,
             waiting_on_party_id=item.waiting_on_party_id,

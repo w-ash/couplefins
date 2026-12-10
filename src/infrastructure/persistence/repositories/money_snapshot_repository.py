@@ -126,3 +126,19 @@ class MoneySnapshotRepository:
             .order_by(CostLineSnapshotModel.line_key)
         )
         return [_area(m) for m in areas.scalars()], [_line(m) for m in lines.scalars()]
+
+    async def area_history(self) -> list[AreaSnapshot]:
+        rows = [
+            _area(m)
+            for m in (
+                await self._session.execute(
+                    select(AreaSnapshotModel).order_by(
+                        AreaSnapshotModel.as_of, AreaSnapshotModel.received_at
+                    )
+                )
+            ).scalars()
+        ]
+        newest_push: dict[date, UUID] = {}
+        for a in rows:
+            newest_push[a.as_of] = a.push_id
+        return [a for a in rows if newest_push[a.as_of] == a.push_id]
