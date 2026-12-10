@@ -129,6 +129,7 @@ export function makeFirstView(
     firm_dues: { lines: [], more: 0 },
     held: 1,
     agent_changes: 2,
+    captures: [],
     ...overrides,
   };
 }
