@@ -170,3 +170,4 @@ if TYPE_CHECKING:
 
     HealthResponse.tracker_open
     WorkItemResponse.blocker_ids
+    WorkItemResponse.area
