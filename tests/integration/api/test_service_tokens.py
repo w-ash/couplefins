@@ -47,6 +47,9 @@ def _add_demo_routes(app: FastAPI) -> None:
     guard = [Depends(refuse_undeclared_scope)]
     app.add_api_route(DEMO, demo, methods=["GET"], dependencies=guard)
     app.add_api_route(DEMO + "/open", undeclared, methods=["GET"], dependencies=guard)
+    # Ahead of the built frontend's catch-all, which matches every path.
+    routes = app.router.routes
+    routes[:0] = [routes.pop(), routes.pop()]
 
 
 @pytest.fixture
