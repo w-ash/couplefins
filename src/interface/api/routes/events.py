@@ -14,6 +14,7 @@ async def sse_events() -> AsyncIterable[ServerSentEvent]:
     queue = event_bus.subscribe()
     try:
         async for message in event_bus.stream(queue):
-            yield ServerSentEvent(data=message)
+            # The message is JSON already; `data=` would encode it again as a string.
+            yield ServerSentEvent(raw_data=message)
     finally:
         event_bus.unsubscribe(queue)
