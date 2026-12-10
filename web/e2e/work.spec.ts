@@ -136,8 +136,9 @@ test.beforeAll(async () => {
   }[];
   const aliceId = persons.find((p) => p.name === "Alice")?.id as string;
   const bobId = persons.find((p) => p.name === "Bob")?.id as string;
+  // A name per setup: each worker (and a rerun) makes its own token.
   const issued = await post<{ secret: string }>(alice, "/tokens", {
-    name: "checker",
+    name: `checker-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
     role: "agent:checker",
     scopes: ["tracker:read", "tracker:write"],
     for_person_id: aliceId,
