@@ -113,6 +113,16 @@ fixable = ["ALL"]
                 # as plain strings and str-typed interfaces accept the marker
                 # transparently — collections.UserString would break both
 ]
+"src/ops/*.py" = [
+    "suspicious-subprocess-import",           # Runs fixed PostgreSQL, age, neonctl, and uv
+    "subprocess-without-shell-equals-true",   # commands with argument lists, never a shell;
+    "start-process-with-partial-path",        # neonctl and uv are found on the operator's PATH
+]
+"tests/**/test_ops_*.py" = [
+    "suspicious-subprocess-import",
+    "subprocess-without-shell-equals-true",
+    "start-process-with-partial-path",
+]
 "vulture_whitelist.py" = [
     "useless-expression",    # Useless expressions — intentional, Vulture whitelist convention
     "module-import-not-at-top-of-file",    # Import order — imports grouped by category for readability
