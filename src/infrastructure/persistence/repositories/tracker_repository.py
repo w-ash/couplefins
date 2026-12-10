@@ -26,6 +26,7 @@ from src.domain.entities.work import (
     WorkItem,
     WorkLink,
 )
+from src.domain.exceptions import NotFoundError
 from src.domain.literals import parse_literal
 from src.infrastructure.persistence.models.work_models import (
     WORK_ITEM_REF_SEQ,
@@ -276,6 +277,13 @@ class FormerIdRepository:
         self._session.add(
             WorkItemFormerIdModel(former_id=former_id, item_id=str(item_id))
         )
+        await self._session.flush()
+
+    async def move(self, former_id: str, item_id: UUID) -> None:
+        model = await self._session.get(WorkItemFormerIdModel, former_id)
+        if model is None:
+            raise NotFoundError(f"Former ID {former_id} not found")
+        model.item_id = str(item_id)
         await self._session.flush()
 
 

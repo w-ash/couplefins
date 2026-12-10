@@ -268,10 +268,12 @@ class MergeItemsUseCase:
             if open_kids:
                 raise ValidationError("Move or close the items under it before merging")
             formers = (await uow.former_ids.list_all()).get(absorbed.id, [])
-            moved_ids = [format_ref(absorbed.ref), *formers]
-            for former in moved_ids:
-                if await uow.former_ids.item_for(former) is None:
-                    await uow.former_ids.add(former, survivor.id)
+            ref = format_ref(absorbed.ref)
+            if await uow.former_ids.item_for(ref) is None:
+                await uow.former_ids.add(ref, survivor.id)
+            for former in formers:
+                await uow.former_ids.move(former, survivor.id)
+            moved_ids = [ref, *formers]
             merged = evolve(absorbed, status="merged", merged_into_id=survivor.id)
             await uow.work_items.save(merged)
             recorder.record(ITEMS, absorbed.id, "status", absorbed.status, "merged")
