@@ -202,8 +202,10 @@ project's setting here when it changes: _not recorded yet_.
 **Restore test.** Monthly, and before each version with a tracker migration ships:
 
 ```bash
-scripts/restore-test.sh                   # into a new database on RESTORE__LOCAL_ADMIN_URL
+scripts/restore-test.sh                   # Neon if NEON_API_KEY is set, else local
+scripts/restore-test.sh --target local    # into a new database on RESTORE__LOCAL_ADMIN_URL
 scripts/restore-test.sh --target neon     # into a scratch branch (RESTORE__NEON_PROJECT_ID, NEON_API_KEY)
+scripts/restore-test.sh backups/couplefins-<timestamp>.dump   # a given dump
 scripts/restore-test.sh --keep            # leave it for a rehearsal import, then drop it yourself
 ```
 

@@ -332,12 +332,17 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="restore-test.sh", description="Prove a backup by restoring it."
     )
-    parser.add_argument("--target", choices=["local", "neon"], default="local")
+    # Neon when its API key is in the environment, as for the nightly job's caller.
+    default_target = "neon" if os.environ.get("NEON_API_KEY") else "local"
+    parser.add_argument("--target", choices=["local", "neon"], default=default_target)
     parser.add_argument(
         "--keep", action="store_true", help="leave the scratch database for a rehearsal"
     )
     parser.add_argument(
-        "--dump", type=Path, help="a dump to restore (default: the newest good dump)"
+        "dump",
+        nargs="?",
+        type=Path,
+        help="a dump to restore (default: the newest good dump)",
     )
     args = parser.parse_args(list(argv) if argv is not None else None)
     try:
