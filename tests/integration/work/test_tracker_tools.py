@@ -3,14 +3,11 @@ server lists no tracker tool."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from uuid import UUID
 
 import anyio
 from mcp import ClientSession
 from mcp.shared.memory import create_client_server_memory_streams
 
-from src.application.chat.pending_actions import PendingAction, pending_action_store
-from src.application.chat.protocols import ToolContext
 from src.application.chat.registry import REGISTRY
 from src.application.chat.tracker_tools import (
     exec_add_work_item,
@@ -19,40 +16,18 @@ from src.application.chat.tracker_tools import (
     handle_get_work_item,
     handle_update_work_item,
 )
-from src.application.runner import execute_use_case
-from src.domain.entities.person import Person
-from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.interface.mcp import server
-from tests.fixtures.fake_llm_client import make_tool_context
-from tests.integration.work._work import WorkApi
-
-
-async def _chat_as_alice() -> ToolContext:
-    async def persons(uow: UnitOfWorkProtocol) -> list[Person]:
-        async with uow:
-            return await uow.persons.get_all()
-
-    everyone = await execute_use_case(persons)
-    alice = next(p for p in everyone if p.name == "Alice")
-    return make_tool_context(alice, everyone)
-
-
-def _confirm(proposal: dict[str, object], ctx: ToolContext) -> PendingAction:
-    """The person confirms the card: claim the pending action as the executor would."""
-    assert proposal["status"] == "pending_confirmation"
-    return pending_action_store.claim(
-        UUID(str(proposal["action_id"])), ctx.current_user.id
-    )
+from tests.integration.work._work import WorkApi, chat_as_alice, confirm
 
 
 async def test_chat_reads_and_changes_an_item_with_confirmation(
     work: WorkApi,
 ) -> None:
-    ctx = await _chat_as_alice()
+    ctx = await chat_as_alice()
     proposal = await handle_add_work_item(
         {"type": "project", "title": "Fence", "owner": "Alice", "why": "Asked"}, ctx
     )
-    created = await exec_add_work_item(_confirm(proposal, ctx), ctx.current_user)
+    created = await exec_add_work_item(confirm(proposal, ctx), ctx.current_user)
     ref = str(created["ref"])
 
     read = await handle_get_work_item({"item": ref}, ctx)
@@ -66,7 +41,7 @@ async def test_chat_reads_and_changes_an_item_with_confirmation(
     unchanged = await handle_get_work_item({"item": ref}, ctx)
     assert unchanged["title"] == "Fence"
 
-    done = await exec_update_work_item(_confirm(proposal, ctx), ctx.current_user)
+    done = await exec_update_work_item(confirm(proposal, ctx), ctx.current_user)
 
     assert done["status"] == "confirmed"
     after = await handle_get_work_item({"item": ref}, ctx)

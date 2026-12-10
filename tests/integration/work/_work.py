@@ -1,9 +1,16 @@
 """Helpers for work tracker integration tests: the Work API as Alice, and the importer."""
 
 from typing import Any
+from uuid import UUID
 
 from httpx import AsyncClient, Response
 
+from src.application.chat.pending_actions import PendingAction, pending_action_store
+from src.application.chat.protocols import ToolContext
+from src.application.runner import execute_use_case
+from src.domain.entities.person import Person
+from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from tests.fixtures.fake_llm_client import make_tool_context
 from tests.integration.api._tokens import Bearer, create_token
 from tests.integration.conftest import CookieAuth
 
@@ -120,3 +127,23 @@ async def read_checks(client: AsyncClient, bearer: Bearer) -> dict[str, Any]:
     response = await client.get("/api/ext/v1/tracker/checks", auth=bearer)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+async def chat_as_alice() -> ToolContext:
+    """A chat tool context for Alice, with both people."""
+
+    async def persons(uow: UnitOfWorkProtocol) -> list[Person]:
+        async with uow:
+            return await uow.persons.get_all()
+
+    everyone = await execute_use_case(persons)
+    alice = next(p for p in everyone if p.name == "Alice")
+    return make_tool_context(alice, everyone)
+
+
+def confirm(proposal: dict[str, object], ctx: ToolContext) -> PendingAction:
+    """The person confirms the card: claim the pending action as the executor would."""
+    assert proposal["status"] == "pending_confirmation"
+    return pending_action_store.claim(
+        UUID(str(proposal["action_id"])), ctx.current_user.id
+    )
