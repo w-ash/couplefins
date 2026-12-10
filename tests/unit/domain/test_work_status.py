@@ -243,3 +243,10 @@ class TestAreas:
         assert found[placed.id] == "kitchen"
         assert found[inherited.id] == "yard"
         assert found[two_places.id] == "yard"
+
+
+def test_a_project_with_only_undated_decisions_is_not_known() -> None:
+    p = item("project")
+    d = item("decision", parent=p.id)
+    v = views([p, d])(p)
+    assert (v.health, v.undated) == ("not_known", 0)

@@ -219,6 +219,13 @@ def decide_by(tracker: Tracker, decision: WorkItem) -> date | None:
     return min(candidates) if candidates else None
 
 
+def _has_open_work(tracker: Tracker, project: WorkItem) -> bool:
+    return any(
+        not i.is_closed and i.status != "proposed"
+        for i in tracker.descendants(project.id)
+    )
+
+
 def project_view(tracker: Tracker, project: WorkItem, today: date) -> ItemStatusView:
     under = [i for i in tracker.descendants(project.id) if i.type == "task"]
     open_tasks = [
@@ -242,7 +249,8 @@ def project_view(tracker: Tracker, project: WorkItem, today: date) -> ItemStatus
         _is_late(tracker, t, today) for t in open_tasks
     ):
         health = "late"
-    elif undated:
+    elif undated or (forecast is None and _has_open_work(tracker, project)):
+        # Open work with no finish date anywhere under it: no forecast to judge by.
         health = "not_known"
     elif (
         project.target is not None
