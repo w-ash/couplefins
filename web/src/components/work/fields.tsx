@@ -1,0 +1,99 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
+import {
+  baseInputClass,
+  fieldLabelClass,
+  selectInputClass,
+} from "@/lib/input-styles";
+
+export function Group({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className="space-y-2 rounded-lg border border-border-muted p-3">
+      <legend className="px-1 text-xs font-medium text-muted-foreground">
+        {title}
+      </legend>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+export function TextField({
+  label,
+  value,
+  onChange,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: "text" | "number";
+}) {
+  return (
+    <label className={fieldLabelClass}>
+      {label}
+      <input
+        type={type}
+        min={type === "number" ? 0 : undefined}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn("w-full", baseInputClass)}
+      />
+    </label>
+  );
+}
+
+export function DateInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className={fieldLabelClass}>
+      {label}
+      <input
+        type="date"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn("w-full", baseInputClass)}
+      />
+    </label>
+  );
+}
+
+export function Select({
+  label,
+  value,
+  onChange,
+  disabled,
+  children,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className={fieldLabelClass}>
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        className={cn("w-full", selectInputClass)}
+      >
+        {children}
+      </select>
+    </label>
+  );
+}

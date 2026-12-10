@@ -30,6 +30,27 @@ const InsightsPage = lazy(() =>
 const HousePage = lazy(() =>
   import("./pages/HousePage").then((m) => ({ default: m.HousePage })),
 );
+const WorkPage = lazy(() =>
+  import("./pages/WorkPage").then((m) => ({ default: m.WorkPage })),
+);
+const WorkProjectPage = lazy(() =>
+  import("./pages/WorkProjectPage").then((m) => ({
+    default: m.WorkProjectPage,
+  })),
+);
+const WorkDecisionPage = lazy(() =>
+  import("./pages/WorkDecisionPage").then((m) => ({
+    default: m.WorkDecisionPage,
+  })),
+);
+const WorkReviewPage = lazy(() =>
+  import("./pages/WorkReviewPage").then((m) => ({ default: m.WorkReviewPage })),
+);
+const WorkRecordsPage = lazy(() =>
+  import("./pages/WorkRecordsPage").then((m) => ({
+    default: m.WorkRecordsPage,
+  })),
+);
 const AskPage = lazy(() =>
   import("./pages/AskPage").then((m) => ({ default: m.AskPage })),
 );
@@ -73,6 +94,22 @@ const router = createBrowserRouter([
           </Suspense>
         ),
       },
+      ...(
+        [
+          ["work", WorkPage],
+          ["work/projects/:id", WorkProjectPage],
+          ["work/decisions/:id", WorkDecisionPage],
+          ["work/review", WorkReviewPage],
+          ["work/records", WorkRecordsPage],
+        ] as const
+      ).map(([path, Page]) => ({
+        path,
+        element: (
+          <Suspense fallback={<RouteLoading />}>
+            <Page />
+          </Suspense>
+        ),
+      })),
       { path: "upload", element: <UploadPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "account", element: <AccountPage /> },

@@ -1,9 +1,11 @@
-import { PRIMARY_ROUTES, SECONDARY_ROUTES } from "@/lib/navigation";
+import { useSecondaryRoutes } from "@/hooks/useSecondaryRoutes";
+import { PRIMARY_ROUTES } from "@/lib/navigation";
 import { CoupleFinsLogo } from "./CoupleFinsLogo";
 import { LoggedInUser } from "./LoggedInUser";
 import { NavItem } from "./NavItem";
 
 export function Sidebar() {
+  const secondaryRoutes = useSecondaryRoutes();
   return (
     <aside
       aria-label="Main navigation"
@@ -27,7 +29,7 @@ export function Sidebar() {
             icon={route.icon}
           />
         ))}
-        {SECONDARY_ROUTES.map((route) => (
+        {secondaryRoutes.map((route) => (
           <NavItem
             key={route.to}
             to={route.to}

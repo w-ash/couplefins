@@ -22,6 +22,7 @@ import {
 } from "@/api/generated/tokens/tokens";
 import { getGetTagsQueryKey } from "@/api/generated/transactions/transactions";
 import { subscribe } from "@/lib/event-source";
+import { isWorkQuery } from "@/lib/work";
 
 const TRANSACTION_QUERY_KEYS = [
   getGetReconciliationQueryKey(),
@@ -104,6 +105,11 @@ export function useRealtimeSync(): void {
     return subscribe((data) => {
       const entity = data.entity as string | undefined;
       if (!entity) return;
+      // Every tracker write broadcasts `work`; record histories have one key each.
+      if (entity === "work") {
+        queryClient.invalidateQueries({ predicate: isWorkQuery });
+        return;
+      }
       const queryKeys = ENTITY_QUERY_KEYS[entity];
       if (queryKeys) {
         for (const queryKey of queryKeys) {

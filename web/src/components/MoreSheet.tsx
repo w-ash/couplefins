@@ -1,6 +1,7 @@
 import { User } from "lucide-react";
 import { NavLink } from "react-router";
-import { CHAT_ROUTE, SECONDARY_ROUTES } from "@/lib/navigation";
+import { useSecondaryRoutes } from "@/hooks/useSecondaryRoutes";
+import { CHAT_ROUTE } from "@/lib/navigation";
 import { BottomSheet } from "./BottomSheet";
 import { LoggedInUser } from "./LoggedInUser";
 
@@ -20,10 +21,11 @@ export function MoreSheet({
   onClose: () => void;
   chatAvailable?: boolean;
 }) {
+  const secondaryRoutes = useSecondaryRoutes();
   return (
     <BottomSheet open={open} onClose={onClose}>
       <div className="space-y-0.5">
-        {SECONDARY_ROUTES.map(({ to, label, icon: Icon }) => (
+        {secondaryRoutes.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
