@@ -169,7 +169,11 @@ class ChangeRecorder:
     def record_entity(
         self, table: str, before: object | None, after: object, record_id: UUID
     ) -> None:
-        """One change per field that differs between two records of the same class."""
+        """One change per field that differs between two records of the same class.
+
+        The id, the creation time, and the ref are left out: a new item's ref is
+        recorded once, as ``W-<n>``, by its caller.
+        """
         new_values = cast(dict[str, object], asdict(after, recurse=False))  # pyright: ignore[reportArgumentType]
         old_values = (
             cast(dict[str, object], asdict(before, recurse=False))  # pyright: ignore[reportArgumentType]
@@ -177,7 +181,7 @@ class ChangeRecorder:
             else {}
         )
         for name, new in new_values.items():
-            if name not in {"id", "created_at"}:
+            if name not in {"id", "created_at", "ref"}:
                 self.record(table, record_id, name, old_values.get(name), new)
 
     async def save(self, uow: UnitOfWorkProtocol) -> None:
