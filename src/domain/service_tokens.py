@@ -117,6 +117,15 @@ ROLES: dict[str, RoleSpec] = {
         for_person=True,
         named=True,
     ),
+    "reader": RoleSpec(
+        name="reader",
+        description=(
+            "A tool that reads the finance record through the Read API: the morning "
+            "check's ledger read and the outside account log each hold one."
+        ),
+        allowed=("finance:read",),
+        preselected=("finance:read",),
+    ),
 }
 
 AGENT_PREFIX: Final = "agent:"
