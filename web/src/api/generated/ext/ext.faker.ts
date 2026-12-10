@@ -9,9 +9,27 @@ import {
 } from '@faker-js/faker';
 
 import type {
+  ChecksResponse,
+  ImportResponse,
   TokenSelfResponse
 } from '../model';
 
 
 export const getGetOwnTokenResponseMock = (overrideResponse: Partial<Extract<TokenSelfResponse, object>> = {}): TokenSelfResponse => ({name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.string.alpha({length: {min: 10, max: 20}}), scopes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), expires_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getImportTrackerBatchResponseMock = (overrideResponse: Partial<Extract<ImportResponse, object>> = {}): ImportResponse => ({added: {
+        [faker.string.alphanumeric(5)]: faker.number.int()
+      }, unchanged: {
+        [faker.string.alphanumeric(5)]: faker.number.int()
+      }, refs: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, ...overrideResponse})
+
+export const getGetTrackerChecksResponseMock = (overrideResponse: Partial<Extract<ChecksResponse, object>> = {}): ChecksResponse => ({passed: faker.datatype.boolean(), counts: {
+        [faker.string.alphanumeric(5)]: {
+        [faker.string.alphanumeric(5)]: faker.number.int()
+      }
+      }, links: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({item: faker.string.alpha({length: {min: 10, max: 20}}), blocker: faker.string.alpha({length: {min: 10, max: 20}})})), loops: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))))), unplaced: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), unowned: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), former_ids: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, ...overrideResponse})
 

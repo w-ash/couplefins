@@ -226,3 +226,20 @@ class TestStartsAfter:
         finish = TODAY + timedelta(days=12)
         v = views([p1, p2, later, t], [link(t, p2)], [dated(later, "finish", finish)])
         assert v(t).starts_after == finish
+
+
+class TestAreas:
+    def test_own_then_places_then_parent(self) -> None:
+        from src.domain.work_status import areas
+
+        p = item("project", area_key="yard")
+        own = item(parent=p.id, area_key="studio")
+        placed = item(parent=p.id)
+        inherited = item(parent=p.id)
+        two_places = item(parent=p.id)
+        tracker = build_tracker([p, own, placed, inherited, two_places], [], [], {})
+        found = areas(tracker, {placed.id: ["kitchen"], two_places.id: ["a", "b"]})
+        assert found[own.id] == "studio"
+        assert found[placed.id] == "kitchen"
+        assert found[inherited.id] == "yard"
+        assert found[two_places.id] == "yard"

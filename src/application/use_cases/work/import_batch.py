@@ -210,6 +210,35 @@ class _Ids:
         return found
 
 
+def _party_refs(batch: ImportBatch) -> set[str]:
+    named = [
+        *(k for p in batch.parties for k in (p.member_of, p.reach_by, p.referred_by)),
+        *(k for i in batch.items for k in (i.doer, i.waiting_on, i.firm_due_set_by)),
+    ]
+    return {k for k in named if k}
+
+
+def _place_refs(batch: ImportBatch) -> set[str]:
+    named = [
+        *(p.part_of for p in batch.places),
+        *(k for i in batch.items for k in i.places),
+    ]
+    return {k for k in named if k}
+
+
+def _item_refs(batch: ImportBatch) -> set[str]:
+    named = [
+        *(
+            k
+            for i in batch.items
+            for k in (i.parent, i.fallback, i.replaces, i.merged_into)
+        ),
+        *(k for x in batch.links for k in (x.item, x.blocker)),
+        *(c.item for c in batch.changes),
+    ]
+    return {k for k in named if k}
+
+
 @define(frozen=True, slots=True)
 class ImportBatchCommand:
     batch: ImportBatch
@@ -347,14 +376,20 @@ class ImportBatchUseCase:
         now = ctx.when
         async with uow:
             imports = uow.tracker_imports
+            # Keys this batch sends or names; a key from an earlier batch resolves too.
+            party_keys = {*parties, *_party_refs(batch)}
+            place_keys = {*places, *_place_refs(batch)}
+            item_keys = {*items, *_item_refs(batch)}
             party_ids = _Ids(
-                await imports.find("parties", list(parties)), list(parties), "party"
+                await imports.find("parties", sorted(party_keys)),
+                list(parties),
+                "party",
             )
             place_ids = _Ids(
-                await imports.find("places", list(places)), list(places), "place"
+                await imports.find("places", sorted(place_keys)), list(places), "place"
             )
             item_ids = _Ids(
-                await imports.find("items", list(items)), list(items), "item"
+                await imports.find("items", sorted(item_keys)), list(items), "item"
             )
             new_items = {k: v for k, v in items.items() if k in item_ids.new}
             formers = [f for i in new_items.values() for f in i.former_ids]

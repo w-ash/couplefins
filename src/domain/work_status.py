@@ -324,3 +324,30 @@ def build_tracker(
         dates=by_item,
         last_changed=last_changed,
     )
+
+
+def areas(
+    tracker: Tracker, item_places: Mapping[UUID, Iterable[str | None]]
+) -> dict[UUID, str | None]:
+    """Each item's area: its own; else the one area its places lie in; else its parent's.
+
+    ``item_places`` gives, per item, the area keys of the places it is at.
+    """
+    found: dict[UUID, str | None] = {}
+
+    def area_of(item: WorkItem, seen: frozenset[UUID]) -> str | None:
+        if item.id in found:
+            return found[item.id]
+        if item.area_key is not None:
+            return item.area_key
+        place_areas = {a for a in item_places.get(item.id, ()) if a}
+        if len(place_areas) == 1:
+            return next(iter(place_areas))
+        parent = tracker.items.get(item.parent_id) if item.parent_id else None
+        if parent is None or parent.id in seen:
+            return None
+        return area_of(parent, seen | {item.id})
+
+    for item in tracker.items.values():
+        found[item.id] = area_of(item, frozenset())
+    return found

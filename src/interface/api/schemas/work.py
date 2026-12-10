@@ -96,6 +96,8 @@ class WorkItemResponse(BaseModel):
     miss_cost: str | None
     lead_time_days: int | None
     area_key: str | None
+    # The area it falls in: its own, its places', or its parent's.
+    area: str | None
     shared_with: SharedWith | None
     notes: str
     pick: Pick | None
@@ -135,6 +137,7 @@ class WorkItemResponse(BaseModel):
             miss_cost=item.miss_cost,
             lead_time_days=item.lead_time_days,
             area_key=item.area_key,
+            area=read.areas.get(item.id),
             shared_with=item.shared_with,
             notes=item.notes,
             pick=item.pick,

@@ -10,18 +10,24 @@ import {
 } from 'msw';
 import type {
   HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
+  ChecksResponse,
+  ImportBatchRequest,
+  ImportResponse,
   TokenSelfResponse
 } from '../model';
 
 import {
-  getGetOwnTokenResponseMock
+  getGetOwnTokenResponseMock,
+  getGetTrackerChecksResponseMock,
+  getImportTrackerBatchResponseMock
 } from './ext.faker.ts';
 
-export { getGetOwnTokenResponseMock } from './ext.faker.ts';
+export { getGetOwnTokenResponseMock, getImportTrackerBatchResponseMock, getGetTrackerChecksResponseMock } from './ext.faker.ts';
 
 
 export const getGetOwnTokenMockHandler = (overrideResponse?: TokenSelfResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TokenSelfResponse> | TokenSelfResponse), options?: RequestHandlerOptions) => {
@@ -35,6 +41,32 @@ export const getGetOwnTokenMockHandler = (overrideResponse?: TokenSelfResponse |
       })
   }, options)
 }
+
+export const getImportTrackerBatchMockHandler = (overrideResponse?: ImportResponse | ((info: Parameters<HttpResponseResolver<PathParams, ImportBatchRequest>>[0]) => Promise<ImportResponse> | ImportResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ImportBatchRequest>('*/api/ext/v1/tracker/import', async (info: Parameters<HttpResponseResolver<PathParams, ImportBatchRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportTrackerBatchResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetTrackerChecksMockHandler = (overrideResponse?: ChecksResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ChecksResponse> | ChecksResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/tracker/checks', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetTrackerChecksResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getExtMock = () => [
-  getGetOwnTokenMockHandler()
+  getGetOwnTokenMockHandler(),
+  getImportTrackerBatchMockHandler(),
+  getGetTrackerChecksMockHandler()
 ]

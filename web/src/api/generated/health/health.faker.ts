@@ -13,5 +13,5 @@ import type {
 } from '../model';
 
 
-export const getHealthCheckResponseMock = (overrideResponse: Partial<Extract<HealthResponse, object>> = {}): HealthResponse => ({status: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.string.alpha({length: {min: 10, max: 20}}), schema_version: faker.string.alpha({length: {min: 10, max: 20}}), schema_current: faker.string.alpha({length: {min: 10, max: 20}}), schema_ok: faker.datatype.boolean(), database_host: faker.string.alpha({length: {min: 10, max: 20}}), database_mode: faker.string.alpha({length: {min: 10, max: 20}}), chat_available: faker.datatype.boolean(), ...overrideResponse})
+export const getHealthCheckResponseMock = (overrideResponse: Partial<Extract<HealthResponse, object>> = {}): HealthResponse => ({status: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.string.alpha({length: {min: 10, max: 20}}), schema_version: faker.string.alpha({length: {min: 10, max: 20}}), schema_current: faker.string.alpha({length: {min: 10, max: 20}}), schema_ok: faker.datatype.boolean(), database_host: faker.string.alpha({length: {min: 10, max: 20}}), database_mode: faker.string.alpha({length: {min: 10, max: 20}}), chat_available: faker.datatype.boolean(), tracker_open: faker.datatype.boolean(), ...overrideResponse})
 

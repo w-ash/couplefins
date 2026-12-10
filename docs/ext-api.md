@@ -1,0 +1,106 @@
+# The ext API: the contract for jobs and agents
+
+Routes under `/api/ext/v1` take a service token only (`Authorization: Bearer cfns_...`);
+a session cookie never authenticates here, and a token never authenticates `/api/v1`.
+Each route declares the scope it needs; a route that declares none refuses every token.
+Within v1 changes are additive. Money is a decimal string. Dates are `YYYY-MM-DD`, times
+ISO 8601 with an offset. Errors are `{"error": {"code", "message"}}`: 401 for a missing,
+unknown, expired, revoked, or rotated-away token; 403 for a token without the route's
+scope; 409 `TRACKER_CLOSED` for a tracker write before the cutover; 422 for a refused
+row, with `code` `VALIDATION_ERROR`, `LOOP`, or `CONSTRAINT` and a plain message.
+
+Clients call the canonical host, `https://couplefins.com`; any other host answers 308,
+and a client may drop the header when it follows a redirect to another host.
+
+A token within 14 days of expiry gets `Couplefins-Token-Expires: YYYY-MM-DD` on each
+response; the header is absent otherwise. The OpenAPI document (`/api/openapi.json`) is
+the final word on each shape.
+
+## Any live token
+
+### `GET /api/ext/v1/token` (scope: any live token)
+
+```json
+{"name": "frigg-sync", "role": "sync", "scopes": ["tracker:read"], "expires_at": "2027-03-10T07:42:34Z"}
+```
+
+## Import and cutover checks (v1.17.2)
+
+### `POST /api/ext/v1/tracker/import` (scope `import:write`)
+
+One batch, applied whole or not at all. Every record carries a `key` the importer keeps
+stable (an old row ID). Records name each other by key, never by app id, and a key from
+an earlier batch resolves. A record whose key the app already holds counts as unchanged
+and adds nothing, so a batch sent twice adds nothing the second time.
+
+```json
+{
+  "parties": [{"key": "CT-1", "name": "A roofer", "kind": "firm",
+               "other_names": [], "member_of": null, "reach_by": null, "referred_by": null,
+               "trade": null, "license": null, "person_id": null}],
+  "places":  [{"key": "room:kitchen", "name": "Kitchen", "other_names": [],
+               "part_of": null, "area_key": null}],
+  "items": [{"key": "DC-12", "type": "decision", "title": "...", "status": "On hold",
+             "parent": "job:roof", "former_ids": ["DC-12", "DC-15"],
+             "owner_person_id": "<uuid>", "doer": "CT-1", "waiting_on": null,
+             "asked_on": null, "expect_by": null, "target": null, "firm_due": null,
+             "firm_due_set_by": null, "miss_cost": null, "lead_time_days": null,
+             "area_key": null, "shared_with": null, "notes": "", "pick": "one",
+             "decided_by": null, "outcome": null, "fallback": null, "replaces": null,
+             "merged_into": null, "places": ["room:kitchen"],
+             "dates": [{"kind": "start", "value": "2027-01-05", "source": "...",
+                        "confirmed_on": null}]}],
+  "links":   [{"item": "AC-104", "blocker": "DC-12", "key": null}],
+  "changes": [{"item": "DC-12", "at": "2026-11-01", "field": "outcome",
+               "old_value": null, "new_value": "...", "why": "...", "source": "...",
+               "key": null, "actor_kind": "import", "channel": "import"}]
+}
+```
+
+- Every list is optional. Only `key`, and for items `type`, `title`, `status`, are
+  required; other fields default as shown.
+- `type`: `project`, `task`, `decision`, `option`. `status`: `proposed`, `open`,
+  `on_hold`, `done`, `dropped`, `decided`, `final`, `merged`, written either way ("On
+  hold" or `on_hold`). Party `kind`: `person`, `firm`, `agency`, `group`, `agent`,
+  `other`. Date `kind`: `start`, `finish`, `booked`, `started`.
+- A decision's `pick` defaults to `one`. Owners go on projects and decisions only.
+- A link's key defaults to `<item>><blocker>`; a change's to a digest of its content.
+  A change's `at` is a date (midnight UTC) or a time; it keeps that date in the log.
+  `actor_kind` and `channel` are accepted and ignored: every imported change is
+  recorded as the import's.
+- Refused: a new item's former ID already in use, two records with one key, a key that
+  names nothing, an option not under a decision, a decided decision with no chosen
+  option or outcome, and a batch that would close a loop.
+
+Reply:
+
+```json
+{"added":     {"items": 4, "links": 1, "parties": 1, "places": 1, "changes": 1},
+ "unchanged": {"items": 0, "links": 0, "parties": 0, "places": 0, "changes": 0},
+ "refs": {"DC-12": "W-3", "AC-104": "W-2"}}
+```
+
+`refs` names every item in the batch, new or not.
+
+### `GET /api/ext/v1/tracker/checks` (scope `tracker:read`)
+
+```json
+{"passed": true,
+ "counts": {"task": {"open": 61, "on_hold": 3}, "decision": {"open": 17}},
+ "links": [{"item": "W-2", "blocker": "W-3"}],
+ "loops": [],
+ "unplaced": [],
+ "unowned": [],
+ "former_ids": {"AC-104": "W-2", "DC-12": "W-3", "DC-15": "W-3"}}
+```
+
+`unplaced`: open tasks and decisions not under a project. `unowned`: those with no owner
+up their chain (Proposed aside). `passed` is true when `loops`, `unplaced`, and `unowned`
+are empty.
+
+## Where this differs from the sync client's assumed shapes
+
+- Import: as assumed, with these additions: `key` on links and changes is optional (the
+  app derives one); a key from an earlier batch resolves; party kinds also include
+  `agency`, `group`, and `agent`.
+- Checks: as assumed, plus `passed`.

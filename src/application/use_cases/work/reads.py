@@ -20,7 +20,13 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import NotFoundError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_status import ItemStatusView, Tracker, all_views, build_tracker
+from src.domain.work_status import (
+    ItemStatusView,
+    Tracker,
+    all_views,
+    areas,
+    build_tracker,
+)
 
 
 @define(frozen=True, slots=True)
@@ -37,6 +43,8 @@ class TrackerRead:
     places: Mapping[UUID, Place]
     former_ids: Mapping[UUID, list[str]]
     priority_lists: tuple[PriorityList, ...]
+    # Each item's area: its own, its places', or its parent's.
+    areas: Mapping[UUID, str | None]
 
     @property
     def items(self) -> Mapping[UUID, WorkItem]:
@@ -54,17 +62,23 @@ async def read_tracker(
         tracker = build_tracker(
             items, links, dates, await uow.tracker_changes.last_change_times()
         )
+        item_places = await uow.work_item_places.list_active()
+        places = {p.id: p for p in await uow.places.list_all()}
+        place_areas: dict[UUID, list[str | None]] = {}
+        for ip in item_places:
+            place_areas.setdefault(ip.item_id, []).append(places[ip.place_id].area_key)
         return TrackerRead(
             now=now,
             tracker=tracker,
             views=all_views(tracker, now),
             links=tuple(links),
             dates=tuple(dates),
-            item_places=tuple(await uow.work_item_places.list_active()),
+            item_places=tuple(item_places),
             parties={p.id: p for p in await uow.parties.list_all()},
-            places={p.id: p for p in await uow.places.list_all()},
+            places=places,
             former_ids=await uow.former_ids.list_all(),
             priority_lists=tuple(await uow.priority_lists.list_all()),
+            areas=areas(tracker, place_areas),
         )
 
 

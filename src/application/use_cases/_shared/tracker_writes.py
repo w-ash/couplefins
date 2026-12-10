@@ -12,7 +12,7 @@ from itertools import starmap
 from typing import Final, cast
 from uuid import UUID, uuid4
 
-from attrs import asdict, define, evolve
+from attrs import asdict, define, evolve, field
 
 from src.config.settings import get_settings
 from src.domain.entities.work import (
@@ -67,7 +67,8 @@ class WriteContext:
     actor: Actor
     why: str
     source: str | None = None
-    at: datetime | None = None
+    # One time for every change of one write.
+    at: datetime = field(factory=lambda: datetime.now(UTC))
 
     def __attrs_post_init__(self) -> None:
         if not self.why.strip():
@@ -77,7 +78,7 @@ class WriteContext:
 
     @property
     def when(self) -> datetime:
-        return self.at or datetime.now(UTC)
+        return self.at
 
 
 def tracker_is_open() -> bool:

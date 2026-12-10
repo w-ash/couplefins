@@ -14,3 +14,4 @@ export * from './settlements/settlements.ts';
 export * from './tokens/tokens.ts';
 export * from './transactions/transactions.ts';
 export * from './uploads/uploads.ts';
+export * from './work/work.ts';

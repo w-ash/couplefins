@@ -5,21 +5,29 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  ChecksResponse,
+  HTTPValidationError,
+  ImportBatchRequest,
+  ImportResponse,
   TokenSelfResponse
 } from '../model';
 
@@ -28,6 +36,26 @@ import { customFetch } from '../../client.ts';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -159,6 +187,225 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetOwnTokenQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type importTrackerBatchResponse200 = {
+  data: ImportResponse
+  status: 200
+}
+
+export type importTrackerBatchResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type importTrackerBatchResponseSuccess = (importTrackerBatchResponse200) & {
+  headers: Headers;
+};
+export type importTrackerBatchResponseError = (importTrackerBatchResponse422) & {
+  headers: Headers;
+};
+
+export type importTrackerBatchResponse = (importTrackerBatchResponseSuccess | importTrackerBatchResponseError)
+
+export const getImportTrackerBatchUrl = () => {
+
+
+
+
+  return `/api/ext/v1/tracker/import`
+}
+
+/**
+ * Apply one import batch whole or not at all; the same batch again adds nothing.
+ * @summary Import Tracker Batch
+ */
+export const importTrackerBatch = async (importBatchRequest: ImportBatchRequest, options?: Parameters<typeof customFetch>[1]): Promise<importTrackerBatchResponse> => {
+
+  return customFetch<importTrackerBatchResponse>(getImportTrackerBatchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(importBatchRequest)
+  }
+);}
+
+
+
+
+
+export const getImportTrackerBatchMutationKey = () => ['importTrackerBatch'] as const;
+
+export const getImportTrackerBatchMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importTrackerBatch>>, TError,ImportTrackerBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importTrackerBatch>>, TError,ImportTrackerBatchMutationVariables, TContext> => {
+
+const mutationKey = getImportTrackerBatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importTrackerBatch>>, ImportTrackerBatchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importTrackerBatch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportTrackerBatchMutationResult = NonNullable<Awaited<ReturnType<typeof importTrackerBatch>>>
+    export type ImportTrackerBatchMutationBody = ImportBatchRequest
+    export type ImportTrackerBatchMutationError = HTTPValidationError
+    export type ImportTrackerBatchMutationVariables = {data: ImportBatchRequest}
+
+    /**
+ * Apply one import batch whole or not at all; the same batch again adds nothing.
+ * @summary Import Tracker Batch
+ */
+export const useImportTrackerBatch = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importTrackerBatch>>, TError,ImportTrackerBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importTrackerBatch>>,
+        TError,
+        ImportTrackerBatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportTrackerBatchMutationOptions(options), queryClient);
+    }
+    export type getTrackerChecksResponse200 = {
+  data: ChecksResponse
+  status: 200
+}
+
+export type getTrackerChecksResponseSuccess = (getTrackerChecksResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getTrackerChecksResponse = (getTrackerChecksResponseSuccess)
+
+export const getGetTrackerChecksUrl = () => {
+
+
+
+
+  return `/api/ext/v1/tracker/checks`
+}
+
+/**
+ * Counts, every link, loops, open work not under a project or unowned, former IDs.
+ * @summary Get Tracker Checks
+ */
+export const getTrackerChecks = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTrackerChecksResponse> => {
+
+  return customFetch<getTrackerChecksResponse>(getGetTrackerChecksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTrackerChecksQueryKey = () => {
+    return [
+    `/api/ext/v1/tracker/checks`
+    ] as const;
+    }
+
+
+export const getGetTrackerChecksQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTrackerChecksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrackerChecks>>> = ({ signal }) => getTrackerChecks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTrackerChecksQueryResult = NonNullable<Awaited<ReturnType<typeof getTrackerChecks>>>
+export type GetTrackerChecksQueryError = unknown
+
+
+/**
+ * Counts, every link, loops, open work not under a project or unowned, former IDs.
+ * @summary Get Tracker Checks
+ */
+export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrackerChecks>>,
+          TError,
+          Awaited<ReturnType<typeof getTrackerChecks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Counts, every link, loops, open work not under a project or unowned, former IDs.
+ * @summary Get Tracker Checks
+ */
+export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrackerChecks>>,
+          TError,
+          Awaited<ReturnType<typeof getTrackerChecks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Counts, every link, loops, open work not under a project or unowned, former IDs.
+ * @summary Get Tracker Checks
+ */
+export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Counts, every link, loops, open work not under a project or unowned, former IDs.
+ * @summary Get Tracker Checks
+ */
+export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTrackerChecksQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

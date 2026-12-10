@@ -88,3 +88,43 @@ async def test_import_then_again_adds_nothing(client: AsyncClient) -> None:
     assert checks["links"] == [
         {"item": body["refs"]["D1"], "blocker": body["refs"]["T1"]}
     ]
+
+
+async def test_a_later_batch_names_records_from_an_earlier_one(
+    client: AsyncClient,
+) -> None:
+    persons, auth = await setup_and_login(client)
+    first = {
+        "items": [
+            {
+                "key": "J9",
+                "type": "project",
+                "title": "Fence",
+                "status": "open",
+                "owner_person_id": persons[0]["id"],
+            },
+        ],
+        "parties": [{"key": "P9", "name": "A fencer", "kind": "firm"}],
+    }
+    second = {
+        "items": [
+            {
+                "key": "T9",
+                "type": "task",
+                "title": "Set posts",
+                "status": "open",
+                "parent": "J9",
+                "doer": "P9",
+            },
+        ],
+    }
+    _, bearer = await create_token(
+        client, auth, name="importer", role="importer", expires="7d"
+    )
+    client.cookies.clear()
+    assert (
+        await client.post("/api/ext/v1/tracker/import", json=first, auth=bearer)
+    ).status_code == 200
+    later = await client.post("/api/ext/v1/tracker/import", json=second, auth=bearer)
+    assert later.status_code == 200, later.text
+    assert later.json()["added"]["items"] == 1
