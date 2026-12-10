@@ -1,0 +1,318 @@
+"""The import through the ext API, its importer role, and the cutover checks."""
+
+from typing import Any
+
+from src.domain.service_tokens import RoleSpec
+from src.interface.api.app import create_app
+from tests.integration.api._tokens import (
+    create_token,
+    effective_routes,
+    test_role,  # ruff: ignore[unused-import] (fixture)
+)
+from tests.integration.work._work import (
+    WorkApi,
+    error_code,
+    importer_token,
+    read_checks,
+    send_import,
+)
+
+IMPORT = "/api/ext/v1/tracker/import"
+CHECKS = "/api/ext/v1/tracker/checks"
+
+
+def _batch(alice_id: str) -> dict[str, Any]:
+    """A clean batch: two projects, tasks, a decision with options, links, history."""
+    return {
+        "parties": [
+            {"key": "P1", "name": "Bob's Fencing", "kind": "firm"},
+            {"key": "P2", "name": "Fence Co office", "kind": "group"},
+        ],
+        "places": [
+            {"key": "L1", "name": "Garden", "area_key": "garden"},
+            {"key": "L2", "name": "Back fence", "part_of": "L1"},
+        ],
+        "items": [
+            {
+                "key": "J1",
+                "type": "project",
+                "title": "Fence",
+                "status": "Open",
+                "owner_person_id": alice_id,
+                "former_ids": ["OLD-1"],
+            },
+            {
+                "key": "T1",
+                "type": "task",
+                "title": "Set posts",
+                "status": "open",
+                "parent": "J1",
+                "doer": "P1",
+                "places": ["L2"],
+                "former_ids": ["OLD-2", "OLD-2b"],
+            },
+            {
+                "key": "T2",
+                "type": "task",
+                "title": "Hang rails",
+                "status": "done",
+                "parent": "J1",
+            },
+            {
+                "key": "D1",
+                "type": "decision",
+                "title": "Which wood",
+                "status": "On hold",
+                "parent": "J1",
+                "owner_person_id": alice_id,
+            },
+            {
+                "key": "O1",
+                "type": "option",
+                "title": "Oak",
+                "status": "open",
+                "parent": "D1",
+            },
+            {
+                "key": "J2",
+                "type": "project",
+                "title": "Shed",
+                "status": "proposed",
+            },
+        ],
+        "links": [
+            {"item": "T1", "blocker": "D1"},
+            {"item": "J2", "blocker": "J1"},
+        ],
+        "changes": [
+            {
+                "item": "T2",
+                "at": "2026-10-03",
+                "field": "status",
+                "old_value": "open",
+                "new_value": "done",
+                "why": "Finished",
+                "source": "old record",
+            }
+        ],
+    }
+
+
+async def test_same_batch_twice_adds_nothing_the_second_time(work: WorkApi) -> None:
+    bearer = await importer_token(work)
+    batch = _batch(work.alice_id)
+
+    first = await send_import(work.client, bearer, batch)
+    assert first.status_code == 200, first.text
+    checks_after_first = await read_checks(work.client, bearer)
+    second = await send_import(work.client, bearer, batch)
+
+    assert second.status_code == 200, second.text
+    assert first.json()["added"] == {
+        "items": 6,
+        "links": 2,
+        "parties": 2,
+        "places": 2,
+        "changes": 1,
+    }
+    assert second.json()["added"] == dict.fromkeys(first.json()["added"], 0)
+    assert second.json()["unchanged"] == first.json()["added"]
+    assert second.json()["refs"] == first.json()["refs"]
+    assert await read_checks(work.client, bearer) == checks_after_first
+
+
+async def test_new_item_with_a_used_former_id_is_refused(work: WorkApi) -> None:
+    bearer = await importer_token(work)
+    assert (await send_import(work.client, bearer, _batch(work.alice_id))).is_success
+    before = await read_checks(work.client, bearer)
+
+    response = await send_import(
+        work.client,
+        bearer,
+        {
+            "parties": [{"key": "P9", "name": "Alice's Joiner", "kind": "person"}],
+            "items": [
+                {
+                    "key": "T9",
+                    "type": "task",
+                    "title": "Paint the fence",
+                    "status": "open",
+                    "parent": "J1",
+                    "former_ids": ["OLD-2"],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422, response.text
+    assert "OLD-2" in response.json()["error"]["message"]
+    assert await read_checks(work.client, bearer) == before
+    parties = (await work.tracker())["parties"]
+    assert "Alice's Joiner" not in {p["name"] for p in parties}
+
+
+async def test_batch_that_would_close_a_loop_is_refused_whole(work: WorkApi) -> None:
+    bearer = await importer_token(work)
+    batch = _batch(work.alice_id)
+    batch["links"].append({"item": "J1", "blocker": "J2"})
+
+    response = await send_import(work.client, bearer, batch)
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "LOOP"
+    checks = await read_checks(work.client, bearer)
+    assert (checks["counts"], checks["links"], checks["former_ids"]) == ({}, [], {})
+    read = await work.tracker()
+    assert (read["items"], read["parties"], read["places"]) == ([], [], [])
+
+
+async def test_batch_closing_a_loop_with_held_records_is_refused_whole(
+    work: WorkApi,
+) -> None:
+    """The importer sends its whole set each time; this time with one task more,
+    whose link closes a loop through the records already held."""
+    bearer = await importer_token(work)
+    batch = _batch(work.alice_id)
+    assert (await send_import(work.client, bearer, batch)).is_success
+    before = await read_checks(work.client, bearer)
+    batch["items"].append({
+        "key": "T5",
+        "type": "task",
+        "title": "Clear the shed base",
+        "status": "open",
+        "parent": "J2",
+    })
+    batch["links"].append({"item": "T1", "blocker": "T5"})
+
+    response = await send_import(work.client, bearer, batch)
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "LOOP"
+    assert await read_checks(work.client, bearer) == before
+
+
+async def test_imported_history_keeps_its_date_and_is_the_imports(
+    work: WorkApi,
+) -> None:
+    bearer = await importer_token(work)
+    assert (await send_import(work.client, bearer, _batch(work.alice_id))).is_success
+    hung = next(i for i in (await work.items()).values() if i["title"] == "Hang rails")
+
+    history = await work.history(hung["id"])
+
+    old = next(c for c in history if c["why"] == "Finished")
+    assert old["at"].startswith("2026-10-03")
+    assert (old["actor_kind"], old["channel"], old["token_name"]) == (
+        "import",
+        "import",
+        "importer",
+    )
+    assert old["source"] == "old record"
+    assert {c["channel"] for c in history} == {"import"}
+
+
+async def test_cutover_checks_match_a_clean_import(work: WorkApi) -> None:
+    bearer = await importer_token(work)
+    imported = await send_import(work.client, bearer, _batch(work.alice_id))
+    refs = imported.json()["refs"]
+
+    checks = await read_checks(work.client, bearer)
+
+    assert checks["counts"] == {
+        "project": {"open": 1, "proposed": 1},
+        "task": {"open": 1, "done": 1},
+        "decision": {"on_hold": 1},
+        "option": {"open": 1},
+    }
+    assert checks["links"] == sorted(
+        [
+            {"item": refs["T1"], "blocker": refs["D1"]},
+            {"item": refs["J2"], "blocker": refs["J1"]},
+        ],
+        key=lambda link: (link["item"], link["blocker"]),  # ruff: ignore[reimplemented-operator]
+    )
+    assert checks["loops"] == []
+    assert checks["unplaced"] == []
+    assert checks["unowned"] == []
+    assert checks["passed"] is True
+    assert checks["former_ids"] == {
+        "OLD-1": refs["J1"],
+        "OLD-2": refs["T1"],
+        "OLD-2b": refs["T1"],
+    }
+
+
+async def test_cutover_checks_list_open_work_under_a_proposed_project(
+    work: WorkApi,
+) -> None:
+    bearer = await importer_token(work)
+    batch = _batch(work.alice_id)
+    batch["items"].append({
+        "key": "T7",
+        "type": "task",
+        "title": "Level the shed base",
+        "status": "open",
+        "parent": "J2",
+    })
+    imported = await send_import(work.client, bearer, batch)
+    assert imported.status_code == 200, imported.text
+
+    checks = await read_checks(work.client, bearer)
+
+    assert checks["unowned"] == [imported.json()["refs"]["T7"]]
+    assert checks["unplaced"] == []
+    assert checks["passed"] is False
+
+
+async def test_importer_token_imports_and_reads_checks_only(work: WorkApi) -> None:
+    session = work.auth
+    bearer = await importer_token(work)
+
+    assert (await send_import(work.client, bearer, {"items": []})).status_code == 200
+    assert (await work.client.get(CHECKS, auth=bearer)).status_code == 200
+    own = await work.client.get("/api/ext/v1/token", auth=bearer)
+    assert (own.status_code, own.json()["role"]) == (200, "importer")
+    for method, path in (
+        ("GET", "/api/v1/work/tracker"),
+        ("POST", "/api/v1/work/items"),
+        ("GET", "/api/v1/persons/"),
+        ("GET", "/api/v1/tokens"),
+    ):
+        response = await work.client.request(method, path, json={}, auth=bearer)
+        assert response.status_code == 401, (path, response.text)
+    # The session still works; only the bearer is refused.
+    assert (
+        await work.client.get("/api/v1/work/tracker", auth=session)
+    ).status_code == 200
+
+
+def test_ext_routes_are_the_token_import_and_checks() -> None:
+    """Every ext route is tested here for the importer; a new one must be added."""
+    ext = {
+        (path, method)
+        for path, methods, _ in effective_routes(create_app())
+        if path.startswith("/api/ext/")
+        for method in methods
+    }
+    assert ext == {
+        ("/api/ext/v1/token", "GET"),
+        (IMPORT, "POST"),
+        (CHECKS, "GET"),
+    }
+
+
+async def test_other_roles_get_403_on_the_import_and_checks(
+    work: WorkApi,
+    test_role: RoleSpec,  # ruff: ignore[redefined-while-unused]
+) -> None:
+    _, bearer = await create_token(
+        work.client, work.auth, name="job", role="test", scopes=["demo:read"]
+    )
+    work.client.cookies.clear()
+
+    imported = await send_import(work.client, bearer, _batch(work.alice_id))
+    checks = await work.client.get(CHECKS, auth=bearer)
+
+    assert imported.status_code == 403, imported.text
+    assert checks.status_code == 403, checks.text
+    assert (await work.items()) == {}
