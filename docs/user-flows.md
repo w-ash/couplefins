@@ -62,6 +62,7 @@ Eight top-level pages in the sidebar, ordered by workflow, plus a chat assistant
 | **Budget** | Category group budgets, monthly + YTD views, progress indicators, spending charts | v0.4.0 |
 | **Insights** | Where the money went (Sankey / donut / bars with drill-down), spending over time (stacked months + group table with YoY), what moved this month; every figure links to its transactions (v1.13.2). Household / My Spending scope toggle (v1.12.0) | v0.7.0 |
 | **House** | The co-owned home: what each owner has put in, shares now and over time, loans, upcoming obligations, set-aside buckets, recent joint-account activity. Example figures until the data behind each section is built (v1.15.2–v1.15.7) | v1.15.1 |
+| **Work** *(proposed)* | Shared household work: the first view (priorities, decisions due, what is mine, what waits, firm dues), project and decision pages, forms, and the review of agent changes. In the navigation only while the tracker is open | v1.17.5 |
 | **Upload** | CSV import: preview, confirm, re-upload. Drag-and-drop in v0.8.x | v0.1.1 |
 | **Settings** | Person config, category-to-group mappings, adjustment accounts, theme | v0.1.3 |
 | **Ask** *(panel)* | Chat assistant — natural language queries about spending, budgets, settlements. Right-edge panel on desktop, full-screen page on mobile. Optional (requires API key). | v1.5.0 |
@@ -683,6 +684,63 @@ The co-owned home on its own page. Every figure is computed in Python and served
 - Given a pot that cannot cover an obligation once the earlier obligations it pays are taken out, in due order, then the obligation shows the shortfall
 - Given a loan, when I choose "Add the next N payments", then its monthly payments are generated from its terms as obligations, from the first day of this month and after its latest payment obligation, skipping months that already have one
 - Given an obligation linked to its payment this month, then it leaves Upcoming
+
+### The Work Tracker (v1.17.5, proposed)
+
+Shared household work on its own pages: projects, the tasks under them, decisions with options, what blocks what, who does each job, where it happens, and what matters most right now. Both partners change it on the Work pages and agents change it through their own endpoint; every change records who, why, and from what source. **Proposed, pending the maintainer's confirmation**: each criterion is checked by `web/e2e/work.spec.ts` at phone width (390x844) and laptop width (1280x800), or by a component test where marked.
+
+**US-WORK-1** (v1.17.5, proposed): As a partner, I want a Work page with the first view, so that I see on one screen what to do next, what to decide, and what waits on someone.
+
+- Given the tracker is open, then Work appears in the sidebar and in the phone's More sheet; given it is closed, then Work is absent from both (closed: component test)
+- Given I open `/work`, then it shows my newest priority list with each step's projects, then Decisions due, Yours to do, Waiting on someone, and Firm dues, each a few lines with how many more there are
+- Given any line, then its status shows who set it, from what source, and when ("Alice · email · Dec 3"); given a stale status, then the line says so in words ("May be out of date: waiting longer than expected")
+- Given any Work page, then no item ref appears on it
+- Given changes held for me or agent changes on my items, then the page counts them and links to the review page
+
+**US-WORK-2** (v1.17.5, proposed): As a partner, I want to write a priority list in my own words, so that the first view follows what matters to me now.
+
+- Given the first view, when I choose "Write a new list", then the form starts from the shown steps; each step is my own words and may name projects
+- Given I save a new list, then it replaces the shown one at once, with my name and the date
+
+**US-WORK-3** (v1.17.5, proposed): As a partner, I want a page for each project, so that I can follow it without asking the other what it stands at.
+
+- Given `/work/projects/:id`, then it shows the project's state, health, owner, target, and forecast, and lists every item under it with its state, blockers, places, and dates with their sources
+- Given a decision in the list, then it links to its decision page
+- Given the page, then it shows the project's history from the change log, newest first, with who made each change and why
+
+**US-WORK-4** (v1.17.5, proposed): As a partner, I want a page for each decision, so that I can see the options and record a choice.
+
+- Given `/work/decisions/:id`, then it shows each option with its state and the work it turns on, the decide-by date, who decides, and the fallback
+- Given I pick an option (one, or any for a pick-any decision) and write a why, when I record the choice, then the chosen option's work turns on and the other options and their work drop, in one write
+- Given a choice is recorded, then the decision's history shows the chooser and the why
+- Given the choice cannot be recorded without a why, then "Record the choice" stays disabled until one is written
+- Given a decided decision, then the other partner can confirm it, and either can reopen it, each with a why (component test)
+
+**US-WORK-5** (v1.17.5, proposed): As a partner, I want forms to add and change items, so that a change lands on the page, final at once.
+
+- Given a project page, when I add a task or a decision, or change an item's title, status, owner or doer, waits, target, firm due, lead time, or notes, then the change saves at once; a form is a dialog on a laptop and a bottom sheet on a phone
+- Given I move a date (a dated field, or a start, finish, booked, or started date with its source), then the form asks why and cannot be saved without one
+- Given a change the rules refuse, such as a firm due without who set it and what a miss costs, then the form shows the reason in plain words; a loop through blockers names no refs (loop: component test)
+- Given an item, when I add or end a blocker or a place, then the project page shows it
+
+**US-WORK-6** (v1.17.5, proposed): As a partner, I want to add and change parties and places, so that work names who does it and where.
+
+- Given `/work/records`, then it lists the parties with their kind and the places with what they are part of
+- Given I add a place, then it appears in the list, and an item can be put at it
+- Given I change a party or a place, then only the fields I changed are saved (component test)
+
+**US-WORK-7** (v1.17.5, proposed): As a partner, I want to settle changes held for me and undo agents' changes on my items, so that agents never change what matters without me.
+
+- Given `/work/review`, then Held for you lists each change an agent asked for, with the record, the change, the agent, its source, the date, and its why
+- Given a held change that was stale when the agent wrote it, then it shows both values: what the agent read and what the field holds now
+- Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
+- Given an agent change on my items, when I undo it and the agent's value is still there, then the value it replaced comes back
+- Given someone changed the field since, when I undo, then nothing is written and the page shows both values: the agent's and the current one
+
+**US-WORK-8** (v1.17.5, proposed): As a partner, I want the Work pages to refresh when anyone changes the tracker, so that we never work from a stale page.
+
+- Given Alice has the Work page open, when Bob changes an item on his own page, then Alice's page shows the change without a reload
+- Given Alice has the Work page open, when an agent changes an item, then Alice's page shows the change, with the agent and its source, without a reload
 
 ### Asking Questions (v1.5.x)
 
