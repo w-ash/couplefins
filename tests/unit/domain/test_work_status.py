@@ -1,0 +1,228 @@
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
+
+from attrs import evolve
+import pytest
+
+from src.domain.entities.work import ItemDate, WorkItem, WorkLink
+from src.domain.work_status import build_tracker, decide_by, item_view
+
+NOW = datetime(2026, 12, 10, 9, tzinfo=UTC)
+TODAY = NOW.date()
+ALICE = uuid4()
+
+
+def item(type_: str = "task", parent: UUID | None = None, **kw: object) -> WorkItem:
+    fields: dict[str, object] = {
+        "id": uuid4(),
+        "ref": 1,
+        "type": type_,
+        "title": f"A {type_}",
+        "parent_id": parent,
+        "status": "open",
+        "created_at": NOW - timedelta(days=30),
+    }
+    if type_ in {"project", "decision"}:
+        fields["owner_person_id"] = ALICE
+    if type_ == "decision":
+        fields["pick"] = "one"
+    fields.update(kw)
+    return WorkItem(**fields)  # type: ignore[arg-type]
+
+
+def dated(
+    i: WorkItem, kind: str, value: date | None, confirmed: date | None = None
+) -> ItemDate:
+    return ItemDate(
+        id=uuid4(),
+        item_id=i.id,
+        kind=kind,
+        value=value,
+        source="mail",
+        confirmed_on=confirmed,  # type: ignore[arg-type]
+    )
+
+
+def link(i: WorkItem, blocker: WorkItem) -> WorkLink:
+    return WorkLink(
+        id=uuid4(),
+        item_id=i.id,
+        blocker_id=blocker.id,
+        added_change_id=None,
+        ended_change_id=None,
+    )
+
+
+def views(items: list[WorkItem], links=(), dates=(), changed=None):
+    tracker = build_tracker(items, links, dates, changed or {i.id: NOW for i in items})
+    return lambda i: item_view(tracker, i, NOW)
+
+
+class TestTaskState:
+    def test_ready(self) -> None:
+        p = item("project")
+        t = item(parent=p.id)
+        assert views([p, t])(t).state == "ready"
+
+    @pytest.mark.parametrize("status", ["done", "dropped", "proposed", "on_hold"])
+    def test_status_wins(self, status: str) -> None:
+        p = item("project")
+        t = item(parent=p.id, status=status)
+        assert views([p, t])(t).state == status
+
+    def test_blocked_until_blocker_done(self) -> None:
+        p = item("project")
+        a, b = item(parent=p.id), item(parent=p.id)
+        assert views([p, a, b], [link(a, b)])(a).state == "blocked"
+        assert views([p, a, evolve(b, status="done")], [link(a, b)])(a).state == "ready"
+
+    def test_blocker_on_parent_blocks_children(self) -> None:
+        p, other = item("project"), item("project")
+        parent = item(parent=p.id)
+        child = item(parent=parent.id)
+        blocker = item(parent=other.id)
+        assert (
+            views([p, other, parent, child, blocker], [link(parent, blocker)])(
+                child
+            ).state
+            == "blocked"
+        )
+
+    def test_inactive_under_a_pending_option(self) -> None:
+        p = item("project")
+        d = item("decision", parent=p.id)
+        o = item("option", parent=d.id)
+        work = item(parent=o.id)
+        assert views([p, d, o, work])(work).state == "inactive"
+
+    def test_active_under_a_chosen_option(self) -> None:
+        p = item("project")
+        d = item("decision", parent=p.id, status="final")
+        o = item("option", parent=d.id, status="decided")
+        work = item(parent=o.id)
+        assert views([p, d, o, work])(work).state == "ready"
+
+    def test_waiting(self) -> None:
+        p = item("project")
+        t = item(parent=p.id, waiting_on_party_id=uuid4(), asked_on=TODAY)
+        assert views([p, t])(t).state == "waiting"
+
+    def test_underway_then_late(self) -> None:
+        p = item("project")
+        t = item(parent=p.id)
+        v = views([p, t], dates=[dated(t, "started", TODAY - timedelta(days=2))])
+        assert v(t).state == "underway"
+        late = views(
+            [p, t],
+            dates=[
+                dated(t, "started", TODAY - timedelta(days=2)),
+                dated(t, "finish", TODAY - timedelta(days=1)),
+            ],
+        )
+        assert late(t).state == "late"
+
+    def test_firm_due_passed_is_late(self) -> None:
+        p = item("project")
+        t = item(
+            parent=p.id,
+            firm_due=TODAY - timedelta(days=1),
+            firm_due_set_by_party_id=uuid4(),
+            miss_cost="a fee",
+        )
+        assert views([p, t])(t).state == "late"
+
+
+class TestFlags:
+    def test_no_news_after_14_days_underway(self) -> None:
+        p = item("project")
+        t = item(parent=p.id)
+        started = [dated(t, "started", TODAY - timedelta(days=20))]
+        old = {t.id: NOW - timedelta(days=14), p.id: NOW}
+        assert "no_news" in views([p, t], dates=started, changed=old)(t).flags
+        fresh = {t.id: NOW - timedelta(days=13), p.id: NOW}
+        assert "no_news" not in views([p, t], dates=started, changed=fresh)(t).flags
+
+    def test_date_passed_not_confirmed(self) -> None:
+        p = item("project")
+        t = item(parent=p.id)
+        booked = dated(
+            t, "booked", TODAY - timedelta(days=1), confirmed=TODAY - timedelta(days=5)
+        )
+        assert "not_confirmed" in views([p, t], dates=[booked])(t).flags
+        confirmed = dated(t, "booked", TODAY - timedelta(days=1), confirmed=TODAY)
+        assert "not_confirmed" not in views([p, t], dates=[confirmed])(t).flags
+
+    def test_waiting_resurfaces_after_14_days(self) -> None:
+        p = item("project")
+        t = item(
+            parent=p.id,
+            waiting_on_party_id=uuid4(),
+            asked_on=TODAY - timedelta(days=14),
+        )
+        assert "waiting_overdue" in views([p, t])(t).flags
+        t2 = item(
+            parent=p.id,
+            waiting_on_party_id=uuid4(),
+            asked_on=TODAY - timedelta(days=13),
+        )
+        assert "waiting_overdue" not in views([p, t2])(t2).flags
+
+
+class TestProject:
+    def test_not_known_with_undated_count(self) -> None:
+        p = item("project", target=TODAY + timedelta(days=30))
+        a, b, c = item(parent=p.id), item(parent=p.id), item(parent=p.id)
+        v = views([p, a, b, c], dates=[dated(a, "finish", TODAY + timedelta(days=5))])(
+            p
+        )
+        assert v.health == "not_known"
+        assert v.undated == 2
+        assert v.state == "not_started"
+
+    def test_at_risk_when_forecast_past_target(self) -> None:
+        p = item("project", target=TODAY + timedelta(days=3))
+        a = item(parent=p.id)
+        v = views([p, a], dates=[dated(a, "finish", TODAY + timedelta(days=5))])(p)
+        assert v.health == "at_risk"
+        assert v.forecast == TODAY + timedelta(days=5)
+
+    def test_on_track_and_underway(self) -> None:
+        p = item("project", target=TODAY + timedelta(days=30))
+        a = item(parent=p.id)
+        v = views(
+            [p, a],
+            dates=[
+                dated(a, "finish", TODAY + timedelta(days=5)),
+                dated(a, "started", TODAY),
+            ],
+        )(p)
+        assert (v.state, v.health) == ("underway", "on_track")
+
+
+class TestDecideBy:
+    def test_from_blocked_work_start_less_lead_time(self) -> None:
+        p = item("project")
+        d = item("decision", parent=p.id)
+        o = item("option", parent=d.id)
+        order = item(parent=o.id, lead_time_days=10)
+        blocked = item(parent=p.id)
+        tracker = build_tracker(
+            [p, d, o, order, blocked],
+            [link(blocked, d)],
+            [
+                dated(order, "start", TODAY + timedelta(days=30)),
+                dated(blocked, "start", TODAY + timedelta(days=25)),
+            ],
+            {},
+        )
+        assert decide_by(tracker, d) == TODAY + timedelta(days=20)
+
+
+class TestStartsAfter:
+    def test_task_waiting_on_another_projects_finish(self) -> None:
+        p1, p2 = item("project"), item("project")
+        later = item(parent=p2.id)
+        t = item(parent=p1.id)
+        finish = TODAY + timedelta(days=12)
+        v = views([p1, p2, later, t], [link(t, p2)], [dated(later, "finish", finish)])
+        assert v(t).starts_after == finish
