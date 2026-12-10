@@ -1,0 +1,229 @@
+import { HttpResponse, http } from "msw";
+import { Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import type {
+  CreateItemRequest,
+  SetDateRequest,
+  UpdateItemRequest,
+} from "@/api/generated/model";
+import { useIdentityStore } from "@/lib/identity";
+import { server } from "@/test/server";
+import {
+  renderWithProviders,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "@/test/test-utils";
+import {
+  ALICE_ID,
+  IDS,
+  makeChange,
+  refusal,
+  serveWork,
+} from "@/test/work-fixtures";
+import { WorkProjectPage } from "./WorkProjectPage";
+
+function renderProject() {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/work/projects/:id" element={<WorkProjectPage />} />
+    </Routes>,
+    { routerProps: { initialEntries: [`/work/projects/${IDS.shed}`] } },
+  );
+}
+
+describe("WorkProjectPage", () => {
+  beforeEach(() => {
+    useIdentityStore.setState({ currentPersonId: ALICE_ID });
+  });
+
+  it("lists its items with state, blockers, places, and dates with their sources", async () => {
+    serveWork({
+      history: [
+        makeChange({
+          record_id: IDS.shed,
+          field: "ref",
+          old_value: null,
+          new_value: "W-7",
+          why: "Started the shed",
+        }),
+        makeChange({
+          record_id: IDS.shed,
+          field: "title",
+          old_value: null,
+          new_value: "Build the shed",
+          why: "Started the shed",
+        }),
+      ],
+    });
+    const { container } = renderProject();
+
+    const items = await screen.findByRole("region", { name: "Items" });
+    const pad = within(items)
+      .getByText("Pour the pad")
+      .closest("li") as HTMLElement;
+    expect(pad).toHaveTextContent("Ready");
+    expect(pad).toHaveTextContent("Blocked by Shed roof");
+    expect(pad).toHaveTextContent("At Back yard");
+    expect(pad).toHaveTextContent("Finish Dec 20 (the plan)");
+    expect(
+      within(items).getByRole("link", { name: "Shed roof" }),
+    ).toHaveAttribute("href", `/work/decisions/${IDS.roof}`);
+
+    const history = screen.getByRole("region", { name: "History" });
+    await waitFor(() =>
+      expect(history).toHaveTextContent("Title: Build the shed"),
+    );
+    expect(container.textContent).not.toMatch(/\bW-\d+/);
+  });
+
+  it("will not save a date move without a why", async () => {
+    let sent: SetDateRequest | undefined;
+    serveWork();
+    server.use(
+      http.put("/api/v1/work/items/:id/dates/:kind", async ({ request }) => {
+        sent = (await request.json()) as SetDateRequest;
+        return HttpResponse.json({});
+      }),
+    );
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Dates: Pour the pad" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    const date = within(dialog).getByLabelText("Date");
+    await user.clear(date);
+    await user.type(date, "2027-01-05");
+    await user.clear(within(dialog).getByLabelText(/^Source/));
+    await user.type(within(dialog).getByLabelText(/^Source/), "a call");
+    const save = within(dialog).getByRole("button", { name: "Save the date" });
+    expect(save).toBeDisabled();
+    expect(
+      within(dialog).getByLabelText(/^Why \(needed for a date move\)/),
+    ).toBeRequired();
+
+    await user.type(
+      within(dialog).getByLabelText(/^Why/),
+      "The concrete is late",
+    );
+    expect(save).toBeEnabled();
+    await user.click(save);
+    await waitFor(() =>
+      expect(sent).toEqual({
+        value: "2027-01-05",
+        source: "a call",
+        why: "The concrete is late",
+      }),
+    );
+  });
+
+  it("asks a why when the item form moves a date, and sends the value read", async () => {
+    let sent: UpdateItemRequest | undefined;
+    serveWork();
+    server.use(
+      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+        sent = (await request.json()) as UpdateItemRequest;
+        return HttpResponse.json(IDS.pad);
+      }),
+    );
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Change: Pour the pad" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Target"), "2027-02-01");
+    const save = within(dialog).getByRole("button", { name: "Save changes" });
+    expect(save).toBeDisabled();
+    await user.type(
+      within(dialog).getByLabelText(/^Why/),
+      "Waiting on the slab",
+    );
+    await user.click(save);
+    await waitFor(() =>
+      expect(sent).toEqual({
+        changes: { target: "2027-02-01" },
+        expect: { target: null },
+        why: "Waiting on the slab",
+      }),
+    );
+  });
+
+  it("shows a refusal's reason in plain words, and a loop without refs", async () => {
+    serveWork();
+    let calls = 0;
+    server.use(
+      http.patch("/api/v1/work/items/:id", () => {
+        calls += 1;
+        return calls === 1
+          ? refusal(
+              "VALIDATION_ERROR",
+              "A firm due names who set it and what a miss costs",
+            )
+          : refusal("LOOP", "That would make a loop: W-1 -> W-3");
+      }),
+    );
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Change: Pour the pad" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Lead time (days)"), "3");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "A firm due names who set it and what a miss costs",
+    );
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+    await waitFor(() =>
+      expect(within(dialog).getByRole("alert")).toHaveTextContent(
+        "That would make a loop",
+      ),
+    );
+    expect(within(dialog).getByRole("alert").textContent).not.toMatch(/W-\d/);
+  });
+
+  it("adds a task under the project", async () => {
+    let created: CreateItemRequest | undefined;
+    serveWork();
+    server.use(
+      http.post("/api/v1/work/items", async ({ request }) => {
+        created = (await request.json()) as CreateItemRequest;
+        return HttpResponse.json("new-id", { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(await screen.findByRole("button", { name: "Add a task" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Title"), "Frame the walls");
+    await user.selectOptions(
+      within(dialog).getByLabelText("Doer"),
+      "Oak Fence Co",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Add the task" }),
+    );
+    await waitFor(() =>
+      expect(created).toEqual({
+        type: "task",
+        title: "Frame the walls",
+        parent_id: IDS.shed,
+        status: "open",
+        fields: { doer_party_id: IDS.firm },
+        why: "Added a task on the Work page",
+      }),
+    );
+  });
+});

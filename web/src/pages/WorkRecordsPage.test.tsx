@@ -1,0 +1,84 @@
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+import type {
+  CreatePlaceRequest,
+  UpdatePartyRequest,
+} from "@/api/generated/model";
+import { server } from "@/test/server";
+import {
+  renderWithProviders,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "@/test/test-utils";
+import { IDS, serveWork } from "@/test/work-fixtures";
+import { WorkRecordsPage } from "./WorkRecordsPage";
+
+describe("WorkRecordsPage", () => {
+  it("adds a place", async () => {
+    let created: CreatePlaceRequest | undefined;
+    serveWork();
+    server.use(
+      http.post("/api/v1/work/places", async ({ request }) => {
+        created = (await request.json()) as CreatePlaceRequest;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkRecordsPage />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add a place" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Name"), "Front porch");
+    await user.selectOptions(
+      within(dialog).getByLabelText("Part of"),
+      "Back yard",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Add the place" }),
+    );
+    await waitFor(() =>
+      expect(created).toEqual({
+        name: "Front porch",
+        fields: { other_names: [], part_of_id: IDS.yard, area_key: null },
+        why: "Added on the Work page",
+      }),
+    );
+  });
+
+  it("changes a party, sending only what changed", async () => {
+    let changed: UpdatePartyRequest | undefined;
+    serveWork();
+    server.use(
+      http.patch("/api/v1/work/parties/:id", async ({ request }) => {
+        changed = (await request.json()) as UpdatePartyRequest;
+        return HttpResponse.json({});
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkRecordsPage />);
+
+    const parties = await screen.findByRole("region", { name: "Parties" });
+    await user.click(
+      await within(parties).findByRole("button", {
+        name: "Change: Oak Fence Co",
+      }),
+    );
+    const dialog = screen.getByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: "Save changes" });
+    expect(save).toBeDisabled();
+    await user.clear(within(dialog).getByLabelText("Trade"));
+    await user.type(within(dialog).getByLabelText("Trade"), "Fences and gates");
+    await user.type(within(dialog).getByLabelText(/^Why/), "Their new sign");
+    await user.click(save);
+    await waitFor(() =>
+      expect(changed).toEqual({
+        changes: { trade: "Fences and gates" },
+        why: "Their new sign",
+      }),
+    );
+  });
+});

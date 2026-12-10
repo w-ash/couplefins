@@ -5,7 +5,7 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   use: {
-    baseURL: "http://localhost:5174",
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5174",
   },
   projects: [
     {

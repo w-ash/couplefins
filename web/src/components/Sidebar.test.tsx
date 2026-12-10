@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
+import { getHealthCheckMockHandler } from "@/api/generated/health/health.msw";
 import { useIdentityStore } from "@/lib/identity";
 import { server } from "@/test/server";
 import {
@@ -91,5 +92,35 @@ describe("Sidebar", () => {
     expect(
       screen.getByRole("navigation", { name: "App navigation" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows Work while the tracker is open, and not while it is closed", async () => {
+    const { unmount } = renderWithProviders(<Sidebar />);
+    expect(await screen.findByRole("link", { name: "Work" })).toHaveAttribute(
+      "href",
+      "/work",
+    );
+    unmount();
+
+    server.use(
+      getHealthCheckMockHandler({
+        status: "ok",
+        version: "1.1.0",
+        schema_version: "0004",
+        schema_current: "0004",
+        schema_ok: true,
+        database_host: "localhost",
+        database_mode: "Local PostgreSQL",
+        chat_available: false,
+        tracker_open: false,
+      }),
+    );
+    renderWithProviders(<Sidebar />);
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "House" })).toBeInTheDocument(),
+    );
+    // Give the health check time to answer before checking Work stays out.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("link", { name: "Work" })).toBeNull();
   });
 });
