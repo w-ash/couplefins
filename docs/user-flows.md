@@ -61,7 +61,7 @@ Eight top-level pages in the sidebar, ordered by workflow, plus a chat assistant
 | **Settle Up** | Link settlement transactions, waive balances, finalization controls | v0.6.0 |
 | **Budget** | Category group budgets, monthly + YTD views, progress indicators, spending charts | v0.4.0 |
 | **Insights** | Where the money went (Sankey / donut / bars with drill-down), spending over time (stacked months + group table with YoY), what moved this month; every figure links to its transactions (v1.13.2). Household / My Spending scope toggle (v1.12.0) | v0.7.0 |
-| **House** | The co-owned home: what each owner has put in, shares now and over time, loans, upcoming obligations, set-aside buckets, recent joint-account activity. Example figures until the data behind each section is built (v1.15.2–v1.15.6) | v1.15.1 |
+| **House** | The co-owned home: what each owner has put in, shares now and over time, loans, upcoming obligations, set-aside buckets, recent joint-account activity. Example figures until the data behind each section is built (v1.15.2–v1.15.7) | v1.15.1 |
 | **Upload** | CSV import: preview, confirm, re-upload. Drag-and-drop in v0.8.x | v0.1.1 |
 | **Settings** | Person config, category-to-group mappings, adjustment accounts, theme | v0.1.3 |
 | **Ask** *(panel)* | Chat assistant — natural language queries about spending, budgets, settlements. Right-edge panel on desktop, full-screen page on mobile. Optional (requires API key). | v1.5.0 |
@@ -577,7 +577,7 @@ Setup and maintenance tasks that happen occasionally, not monthly.
 
 ### The House
 
-The co-owned home on its own page. Every figure is computed in Python and served by one endpoint; the browser does no arithmetic. Until the data behind each section is built (v1.15.2–v1.15.6), the figures are examples for Alice and Bob.
+The co-owned home on its own page. Every figure is computed in Python and served by one endpoint; the browser does no arithmetic. Until the data behind each section is built (v1.15.2–v1.15.7), the figures are examples for Alice and Bob.
 
 **US-HOUSE-1** (v1.15.1): As a co-owner, I want a House page in the app's navigation, so that I can open the home's finances from anywhere.
 
@@ -628,7 +628,7 @@ The co-owned home on its own page. Every figure is computed in Python and served
 - Given the endpoint reports real data, then the notice is gone
 - Given any figure on the page, then it comes precomputed from the endpoint; nothing is computed in the browser
 - Given the asset exists (v1.15.4), then Put in and Shares are real and no longer marked example; Loans and Upcoming stay examples until v1.15.5
-- Given the asset exists (v1.15.5), then every section is real and the example notice is gone; the example figures remain only for a couple with no asset (removed in v1.15.6)
+- Given the asset exists (v1.15.5), then every section is real and the example notice is gone; the example figures remain only for a couple with no asset (removed in v1.15.7)
 
 **US-HOUSE-9** (v1.15.4): As a co-owner, I want to set up the home in Settings, so that the House page knows what counts toward our shares.
 

@@ -10,6 +10,16 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.15.6] - 2026-12-09
+
+### Added
+
+- Sign in with Apple. Link your Apple ID under Account → Security, then use "Sign in with Apple" on the login page. An Apple ID nobody has linked cannot log in.
+
+### Changed
+
+- The app lives at couplefins.com. `www.couplefins.com` and `couplefins.fly.dev` redirect there, so each person keeps one login.
+
 ## [1.15.5] - 2026-10-17
 
 ### Added
