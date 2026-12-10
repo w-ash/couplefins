@@ -1,0 +1,326 @@
+"""Computed states, never stored: each item's state, each project's health, each
+decision's decide-by, and the self-clearing flags.
+
+Like ``obligation_status``, everything here is computed on each read from the records and
+today's date, so it stays true with no one keeping it.
+
+- A task (or option) is inactive while the option above it is pending or not chosen;
+  blocked while a blocker on it or above it is unresolved; waiting while it waits on a
+  party; underway once it has a started date; late once its firm due or finish date has
+  passed; else ready.
+- A project is not started, underway, or done (done only by its status, which needs
+  nothing open under it). Its health is late, at risk (forecast past target), "not
+  known" (with the count of undated open tasks), or on track.
+- A decision's decide-by is the earliest date something after it needs it: its own firm
+  due, or the start (or firm due) of what it blocks or turns on, less that work's lead
+  time.
+- Flags clear themselves: ``no_news`` (underway, no change for 14 days), ``not_confirmed``
+  (a date passed and not confirmed since), ``waiting_overdue`` (past expect-by, or 14 days
+  since asked with no expect-by), ``started_unchosen`` (work already started or done
+  under an option that is pending or not chosen, as after a decision is reopened).
+"""
+
+from collections.abc import Iterable, Mapping
+from datetime import date, datetime, timedelta
+from typing import Final, Literal
+from uuid import UUID
+
+from attrs import define
+
+from src.domain.entities.work import DateKind, ItemDate, WorkItem, WorkLink
+
+type ItemState = Literal[
+    "proposed",
+    "on_hold",
+    "inactive",
+    "blocked",
+    "waiting",
+    "ready",
+    "underway",
+    "late",
+    "open",
+    "decided",
+    "final",
+    "not_started",
+    "done",
+    "dropped",
+    "merged",
+]
+type Health = Literal["on_track", "at_risk", "late", "not_known"]
+type Flag = Literal["no_news", "not_confirmed", "waiting_overdue", "started_unchosen"]
+
+NO_NEWS_AFTER: Final = timedelta(days=14)
+WAITING_RESURFACES_AFTER: Final = timedelta(days=14)
+_RESOLVED: Final = frozenset({"done", "dropped", "decided", "final"})
+
+
+@define(frozen=True, slots=True)
+class Tracker:
+    """What the computations read: items by id, active links, dates, last change times."""
+
+    items: Mapping[UUID, WorkItem]
+    links: tuple[WorkLink, ...]
+    dates: Mapping[UUID, Mapping[DateKind, ItemDate]]
+    last_changed: Mapping[UUID, datetime]
+
+    def children(self, item_id: UUID) -> list[WorkItem]:
+        return [i for i in self.items.values() if i.parent_id == item_id]
+
+    def descendants(self, item_id: UUID) -> list[WorkItem]:
+        found: list[WorkItem] = []
+        frontier = [item_id]
+        while frontier:
+            kids = [i for p in frontier for i in self.children(p)]
+            found.extend(kids)
+            frontier = [k.id for k in kids]
+        return found
+
+    def ancestors(self, item: WorkItem) -> list[WorkItem]:
+        chain: list[WorkItem] = []
+        parent = item.parent_id
+        while parent is not None and parent in self.items:
+            node = self.items[parent]
+            chain.append(node)
+            parent = node.parent_id
+        return chain
+
+    def date_of(self, item_id: UUID, kind: DateKind) -> date | None:
+        found = self.dates.get(item_id, {}).get(kind)
+        return found.value if found else None
+
+
+@define(frozen=True, slots=True)
+class ItemStatusView:
+    state: ItemState
+    flags: tuple[Flag, ...] = ()
+    health: Health | None = None
+    forecast: date | None = None
+    undated: int = 0
+    decide_by: date | None = None
+    # The earliest the item can start: the latest finish among what blocks it or
+    # anything above it (a blocking project's forecast finish when it has one).
+    starts_after: date | None = None
+
+
+def _resolved(tracker: Tracker, blocker_id: UUID) -> bool:
+    blocker = tracker.items.get(blocker_id)
+    seen: set[UUID] = set()
+    while blocker is not None and blocker.status == "merged" and blocker.id not in seen:
+        seen.add(blocker.id)
+        blocker = (
+            tracker.items.get(blocker.merged_into_id)
+            if blocker.merged_into_id
+            else None
+        )
+    return blocker is None or blocker.status in _RESOLVED
+
+
+def unresolved_blockers(tracker: Tracker, item: WorkItem) -> list[UUID]:
+    """Blockers on the item or on anything above it that still block."""
+    chain = {item.id, *(a.id for a in tracker.ancestors(item))}
+    return [
+        link.blocker_id
+        for link in tracker.links
+        if link.is_active
+        and link.item_id in chain
+        and not _resolved(tracker, link.blocker_id)
+    ]
+
+
+def _inactive(tracker: Tracker, item: WorkItem) -> bool:
+    return any(
+        a.type == "option" and a.status in {"open", "dropped"}
+        for a in tracker.ancestors(item)
+    )
+
+
+def _is_late(tracker: Tracker, item: WorkItem, today: date) -> bool:
+    finish = tracker.date_of(item.id, "finish")
+    return (item.firm_due is not None and item.firm_due < today) or (
+        finish is not None and finish < today
+    )
+
+
+def task_state(  # ruff: ignore[too-many-return-statements] (one per state)
+    tracker: Tracker, item: WorkItem, today: date
+) -> ItemState:
+    if item.status in {"done", "dropped", "merged", "proposed", "on_hold"}:
+        return item.status
+    if item.type == "option" and item.status == "decided":
+        return "decided"
+    if _inactive(tracker, item) or (item.type == "option" and item.status == "open"):
+        return "inactive"
+    if unresolved_blockers(tracker, item):
+        return "blocked"
+    started = tracker.date_of(item.id, "started")
+    if _is_late(tracker, item, today):
+        return "late"
+    if item.waiting_on_party_id is not None:
+        return "waiting"
+    if started is not None and started <= today:
+        return "underway"
+    return "ready"
+
+
+def _flags(
+    tracker: Tracker, item: WorkItem, state: ItemState, now: datetime
+) -> tuple[Flag, ...]:
+    today = now.date()
+    flags: list[Flag] = []
+    if _inactive(tracker, item) and (
+        item.status == "done" or tracker.date_of(item.id, "started") is not None
+    ):
+        flags.append("started_unchosen")
+    if item.is_closed:
+        return tuple(flags)
+    last = tracker.last_changed.get(item.id)
+    if state == "underway" and (last is None or now - last >= NO_NEWS_AFTER):
+        flags.append("no_news")
+    for found in tracker.dates.get(item.id, {}).values():
+        if (
+            found.value is not None
+            and found.value < today
+            and (found.confirmed_on is None or found.confirmed_on < found.value)
+        ):
+            flags.append("not_confirmed")
+            break
+    if item.waiting_on_party_id is not None and item.asked_on is not None:
+        overdue = (
+            item.expect_by < today
+            if item.expect_by is not None
+            else item.asked_on + WAITING_RESURFACES_AFTER <= today
+        )
+        if overdue:
+            flags.append("waiting_overdue")
+    return tuple(flags)
+
+
+def decide_by(tracker: Tracker, decision: WorkItem) -> date | None:
+    """The earliest date something after the decision needs it."""
+    candidates: list[date] = []
+    if decision.firm_due is not None:
+        candidates.append(decision.firm_due)
+    blocked = [
+        tracker.items[link.item_id]
+        for link in tracker.links
+        if link.is_active
+        and link.blocker_id == decision.id
+        and link.item_id in tracker.items
+    ]
+    turned_on = [
+        d
+        for option in tracker.children(decision.id)
+        for d in tracker.descendants(option.id)
+    ]
+    for work in [*blocked, *turned_on]:
+        needed = tracker.date_of(work.id, "start") or work.firm_due
+        if needed is not None:
+            candidates.append(needed - timedelta(days=work.lead_time_days or 0))
+    return min(candidates) if candidates else None
+
+
+def project_view(tracker: Tracker, project: WorkItem, today: date) -> ItemStatusView:
+    under = [i for i in tracker.descendants(project.id) if i.type == "task"]
+    open_tasks = [
+        t
+        for t in under
+        if not t.is_closed and t.status != "proposed" and not _inactive(tracker, t)
+    ]
+    finishes = [tracker.date_of(t.id, "finish") for t in open_tasks]
+    undated = sum(1 for f in finishes if f is None)
+    dated = [f for f in finishes if f is not None]
+    forecast = max(dated) if dated else None
+    if project.status in {"done", "dropped", "merged", "proposed", "on_hold"}:
+        state: ItemState = project.status
+    elif any(t.status == "done" or tracker.date_of(t.id, "started") for t in under):
+        state = "underway"
+    else:
+        state = "not_started"
+    if project.is_closed:
+        health: Health | None = None
+    elif _is_late(tracker, project, today) or any(
+        _is_late(tracker, t, today) for t in open_tasks
+    ):
+        health = "late"
+    elif undated:
+        health = "not_known"
+    elif (
+        project.target is not None
+        and forecast is not None
+        and forecast > project.target
+    ):
+        health = "at_risk"
+    else:
+        health = "on_track"
+    return ItemStatusView(
+        state=state, health=health, forecast=forecast, undated=undated
+    )
+
+
+def _finish_of(tracker: Tracker, blocker: WorkItem, today: date) -> date | None:
+    if blocker.type == "project":
+        return project_view(tracker, blocker, today).forecast
+    return tracker.date_of(blocker.id, "finish")
+
+
+def starts_after(tracker: Tracker, item: WorkItem, today: date) -> date | None:
+    """The latest known finish among the unresolved blockers on the item or above it."""
+    finishes = [
+        f
+        for b in unresolved_blockers(tracker, item)
+        if b in tracker.items
+        and (f := _finish_of(tracker, tracker.items[b], today)) is not None
+    ]
+    return max(finishes) if finishes else None
+
+
+def item_view(tracker: Tracker, item: WorkItem, now: datetime) -> ItemStatusView:
+    today = now.date()
+    if item.type == "project":
+        view = project_view(tracker, item, today)
+        return ItemStatusView(
+            state=view.state,
+            flags=_flags(tracker, item, view.state, now),
+            health=view.health,
+            forecast=view.forecast,
+            undated=view.undated,
+        )
+    if item.type == "decision":
+        state: ItemState = item.status if item.status != "on_hold" else "on_hold"
+        if item.status == "open" and unresolved_blockers(tracker, item):
+            state = "blocked"
+        return ItemStatusView(
+            state=state,
+            flags=_flags(tracker, item, state, now),
+            decide_by=decide_by(tracker, item) if not item.is_closed else None,
+        )
+    state = task_state(tracker, item, today)
+    return ItemStatusView(
+        state=state,
+        flags=_flags(tracker, item, state, now),
+        starts_after=starts_after(tracker, item, today),
+    )
+
+
+def all_views(tracker: Tracker, now: datetime) -> dict[UUID, ItemStatusView]:
+    return {
+        item_id: item_view(tracker, item, now)
+        for item_id, item in tracker.items.items()
+    }
+
+
+def build_tracker(
+    items: Iterable[WorkItem],
+    links: Iterable[WorkLink],
+    dates: Iterable[ItemDate],
+    last_changed: Mapping[UUID, datetime],
+) -> Tracker:
+    by_item: dict[UUID, dict[DateKind, ItemDate]] = {}
+    for d in dates:
+        by_item.setdefault(d.item_id, {})[d.kind] = d
+    return Tracker(
+        items={i.id: i for i in items},
+        links=tuple(link for link in links if link.is_active),
+        dates=by_item,
+        last_changed=last_changed,
+    )

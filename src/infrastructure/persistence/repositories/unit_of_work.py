@@ -44,6 +44,18 @@ from src.infrastructure.persistence.repositories.settlement_repository import (
 from src.infrastructure.persistence.repositories.settlement_transaction_link_repository import (
     SettlementTransactionLinkRepository,
 )
+from src.infrastructure.persistence.repositories.tracker_repository import (
+    FormerIdRepository,
+    ItemDateRepository,
+    ItemPlaceRepository,
+    PartyRepository,
+    PlaceRepository,
+    PriorityListRepository,
+    TrackerChangeRepository,
+    TrackerImportRepository,
+    WorkItemRepository,
+    WorkLinkRepository,
+)
 from src.infrastructure.persistence.repositories.transaction_edit_repository import (
     TransactionEditRepository,
 )
@@ -75,6 +87,16 @@ class UnitOfWork:
         self.loans = LoanRepository(session)
         self.obligations = ObligationRepository(session)
         self.service_tokens = ServiceTokenRepository(session)
+        self.work_items = WorkItemRepository(session)
+        self.work_dates = ItemDateRepository(session)
+        self.work_links = WorkLinkRepository(session)
+        self.work_item_places = ItemPlaceRepository(session)
+        self.former_ids = FormerIdRepository(session)
+        self.parties = PartyRepository(session)
+        self.places = PlaceRepository(session)
+        self.priority_lists = PriorityListRepository(session)
+        self.tracker_changes = TrackerChangeRepository(session)
+        self.tracker_imports = TrackerImportRepository(session)
 
     async def __aenter__(self) -> Self:
         return self

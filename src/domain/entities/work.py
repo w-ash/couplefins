@@ -1,0 +1,307 @@
+"""The work tracker's records: items, their dates and links, parties, places, priority
+lists, and the change log.
+
+An item is one kind with a ``type``: a project (work toward one result), a task (work one
+party does; a milestone is a task with no length), a decision (a question, "pick one" or
+"pick any"), or an option (one answer and the work it turns on). Promoting or demoting an
+item changes its type, never its ref. Nothing is deleted: items end Done, Dropped, or
+Merged; a link, an item's place, or a date ends by a recorded change.
+
+The tracker stores no money figures (rule 9). ``area_key`` names an area of the outside
+plan model.
+"""
+
+from datetime import date, datetime
+from typing import Final, Literal, get_args
+from uuid import UUID
+
+from attrs import define
+
+_ItemTypeValues = Literal["project", "task", "decision", "option"]
+type ItemType = _ItemTypeValues
+ITEM_TYPES: tuple[ItemType, ...] = get_args(_ItemTypeValues)
+
+# People, or agents from a source, set these. Decisions add decided (a decider
+# recorded it) and final (all agree); a chosen option is decided and an option
+# not chosen is dropped. An absorbed item is merged.
+_ItemStatusValues = Literal[
+    "proposed", "open", "on_hold", "done", "dropped", "decided", "final", "merged"
+]
+type ItemStatus = _ItemStatusValues
+ITEM_STATUSES: tuple[ItemStatus, ...] = get_args(_ItemStatusValues)
+CLOSED_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"done", "dropped", "merged"})
+# Open projects and decisions need an owner; these do not.
+OWNERLESS_STATUSES: Final[frozenset[ItemStatus]] = frozenset({
+    "proposed",
+    "done",
+    "dropped",
+    "merged",
+    "final",
+})
+
+_PickValues = Literal["one", "any"]
+type Pick = _PickValues
+PICKS: tuple[Pick, ...] = get_args(_PickValues)
+
+# Who sees an item: the owners only, or outside viewers too (rule 10).
+_SharedWithValues = Literal["owners", "viewers"]
+type SharedWith = _SharedWithValues
+SHARED_WITH: tuple[SharedWith, ...] = get_args(_SharedWithValues)
+
+_DateKindValues = Literal["start", "finish", "booked", "started"]
+type DateKind = _DateKindValues
+DATE_KINDS: tuple[DateKind, ...] = get_args(_DateKindValues)
+
+_PartyKindValues = Literal["person", "firm", "agency", "group", "agent", "other"]
+type PartyKind = _PartyKindValues
+PARTY_KINDS: tuple[PartyKind, ...] = get_args(_PartyKindValues)
+
+_ActorKindValues = Literal["person", "agent", "import", "system"]
+type ActorKind = _ActorKindValues
+ACTOR_KINDS: tuple[ActorKind, ...] = get_args(_ActorKindValues)
+
+_ChannelValues = Literal["web", "chat", "mcp", "notice", "import"]
+type Channel = _ChannelValues
+CHANNELS: tuple[Channel, ...] = get_args(_ChannelValues)
+
+_ChangeStateValues = Literal["applied", "held", "settled", "undone"]
+type ChangeState = _ChangeStateValues
+CHANGE_STATES: tuple[ChangeState, ...] = get_args(_ChangeStateValues)
+
+REF_PREFIX: Final = "W-"
+
+
+def format_ref(ref: int) -> str:
+    """The ref as agents see it, ``W-<n>``. Never shown on a page."""
+    return f"{REF_PREFIX}{ref}"
+
+
+def parse_ref(text: str) -> int | None:
+    """``W-12`` or ``12`` as 12; None for anything else."""
+    body = text.strip().upper().removeprefix(REF_PREFIX)
+    return int(body) if body.isdigit() else None
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class WorkItem:
+    """One item. ``ref`` is permanent and never reused.
+
+    A project has no parent and every other item has one, so every chain ends at a
+    project (rule 3). Only projects and decisions have an owner; tasks and options take
+    their parent's. A firm due names who set it and what a miss costs, and waiting names
+    the date asked (rule 5). A decision with a firm due has a fallback option (rule 6).
+    """
+
+    id: UUID
+    ref: int
+    type: ItemType
+    title: str
+    parent_id: UUID | None
+    status: ItemStatus
+    owner_person_id: UUID | None = None
+    doer_party_id: UUID | None = None
+    waiting_on_party_id: UUID | None = None
+    asked_on: date | None = None
+    expect_by: date | None = None
+    target: date | None = None
+    firm_due: date | None = None
+    firm_due_set_by_party_id: UUID | None = None
+    miss_cost: str | None = None
+    lead_time_days: int | None = None
+    area_key: str | None = None
+    shared_with: SharedWith | None = None
+    notes: str = ""
+    pick: Pick | None = None
+    decided_by: str | None = None
+    outcome: str | None = None
+    fallback_option_id: UUID | None = None
+    replaces_id: UUID | None = None
+    merged_into_id: UUID | None = None
+    created_at: datetime
+
+    def __attrs_post_init__(self) -> None:
+        if not self.title.strip():
+            raise ValueError("An item needs a title")
+        if (self.type == "project") != (self.parent_id is None):
+            raise ValueError("A project has no parent, and every other item has one")
+        if self.owner_person_id is not None and self.type not in {
+            "project",
+            "decision",
+        }:
+            raise ValueError("Only projects and decisions have an owner")
+        if (
+            self.type in {"project", "decision"}
+            and self.status not in OWNERLESS_STATUSES
+            and self.owner_person_id is None
+        ):
+            raise ValueError(f"An open {self.type} needs an owner")
+        firm = (self.firm_due, self.firm_due_set_by_party_id, self.miss_cost)
+        if any(v is not None for v in firm) and not all(v is not None for v in firm):
+            raise ValueError("A firm due names who set it and what a miss costs")
+        if (self.waiting_on_party_id is None) != (self.asked_on is None):
+            raise ValueError("Waiting on someone needs the date they were asked")
+        if (self.type == "decision") != (self.pick is not None):
+            raise ValueError("A decision is pick one or pick any, and only a decision")
+        if (
+            self.type == "decision"
+            and self.firm_due
+            and self.fallback_option_id is None
+        ):
+            raise ValueError("A decision with a firm due needs a fallback option")
+        if self.status == "final" and self.type != "decision":
+            raise ValueError("Only a decision is final")
+        if self.status == "decided" and self.type not in {"decision", "option"}:
+            raise ValueError("Only a decision or option is decided")
+        if (self.status == "merged") != (self.merged_into_id is not None):
+            raise ValueError("A merged item names the item it was merged into")
+        if self.lead_time_days is not None and self.lead_time_days < 0:
+            raise ValueError("Lead time cannot be negative")
+
+    @property
+    def is_closed(self) -> bool:
+        return self.status in CLOSED_STATUSES
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class ItemDate:
+    """One of an item's dates, with its source and when it was last confirmed."""
+
+    id: UUID
+    item_id: UUID
+    kind: DateKind
+    value: date | None
+    source: str
+    confirmed_on: date | None
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class WorkLink:
+    """``blocker_id`` blocks ``item_id`` while ``ended_change_id`` is None."""
+
+    id: UUID
+    item_id: UUID
+    blocker_id: UUID
+    added_change_id: UUID | None
+    ended_change_id: UUID | None
+
+    def __attrs_post_init__(self) -> None:
+        if self.item_id == self.blocker_id:
+            raise ValueError("An item cannot block itself")
+
+    @property
+    def is_active(self) -> bool:
+        return self.ended_change_id is None
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class Party:
+    """A person, firm, agency, group, or agent: one record whatever part it plays.
+
+    ``person_id`` links a party to one of the two people who use the app, so a task
+    whose doer is that party reaches their list.
+    """
+
+    id: UUID
+    name: str
+    kind: PartyKind
+    other_names: tuple[str, ...] = ()
+    member_of_id: UUID | None = None
+    reach_by_id: UUID | None = None
+    trade: str | None = None
+    license: str | None = None
+    referred_by_id: UUID | None = None
+    acts_for_person_id: UUID | None = None
+    person_id: UUID | None = None
+
+    def __attrs_post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("A party needs a name")
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class Place:
+    """A named place, part of another place, in at most one area."""
+
+    id: UUID
+    name: str
+    other_names: tuple[str, ...] = ()
+    part_of_id: UUID | None = None
+    area_key: str | None = None
+
+    def __attrs_post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("A place needs a name")
+        if self.part_of_id == self.id:
+            raise ValueError("A place cannot be part of itself")
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class ItemPlace:
+    """An item at a place, until a change ends it."""
+
+    id: UUID
+    item_id: UUID
+    place_id: UUID
+    ended_change_id: UUID | None = None
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class PriorityStep:
+    """One step of a priority list in the writer's words, and the items it names."""
+
+    id: UUID
+    position: int
+    text: str
+    item_ids: tuple[UUID, ...] = ()
+
+    def __attrs_post_init__(self) -> None:
+        if not self.text.strip():
+            raise ValueError("A step needs words")
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class PriorityList:
+    """A person's dated, ordered steps. Never edited: a new list replaces the shown one."""
+
+    id: UUID
+    writer_person_id: UUID
+    written_at: datetime
+    steps: tuple[PriorityStep, ...]
+
+    def __attrs_post_init__(self) -> None:
+        if not self.steps:
+            raise ValueError("A priority list needs at least one step")
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class TrackerChange:
+    """One field changed on one record (rule 8).
+
+    Values are text: dates ISO, ids as strings, None as null. ``value_read`` is the
+    value the writer saw before writing, when it said so.
+    """
+
+    id: UUID
+    at: datetime
+    actor_kind: ActorKind
+    person_id: UUID | None
+    for_person_id: UUID | None
+    token_name: str | None
+    role: str | None
+    channel: Channel
+    record_table: str
+    record_id: UUID
+    field: str
+    value_read: str | None
+    old_value: str | None
+    new_value: str | None
+    why: str
+    source: str | None
+    state: ChangeState
+    reverses_change_id: UUID | None = None
+
+    def __attrs_post_init__(self) -> None:
+        if not self.why.strip():
+            raise ValueError("Every change says why")
+        if self.actor_kind == "agent" and not (self.source or "").strip():
+            raise ValueError("An agent's change names its source")

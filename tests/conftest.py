@@ -1,6 +1,12 @@
+import os
+
 import pytest
 
 from src.application.use_cases import seed_category_groups
+
+# The work tracker is open in tests, as in development; production keeps it closed
+# until the cutover. A test of the closed tracker sets it off itself.
+os.environ.setdefault("TRACKER__OPEN", "true")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

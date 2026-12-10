@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from structlog.stdlib import get_logger
 
 from src.domain.exceptions import (
@@ -10,11 +11,13 @@ from src.domain.exceptions import (
     DuplicateError,
     ForbiddenError,
     InvariantViolationError,
+    LoopError,
     MaxRoundsExceededError,
     NotFoundError,
     PeriodFinalizedError,
     RateLimitExceededError,
     ToolExecutionError,
+    TrackerClosedError,
     ValidationError,
 )
 
@@ -32,6 +35,8 @@ _DOMAIN_ERROR_MAP: dict[type[DomainError], tuple[int, str]] = {
     ToolExecutionError: (500, "TOOL_EXECUTION_ERROR"),
     MaxRoundsExceededError: (400, "MAX_ROUNDS_EXCEEDED"),
     AnthropicApiError: (502, "ANTHROPIC_API_ERROR"),
+    TrackerClosedError: (409, "TRACKER_CLOSED"),
+    LoopError: (422, "LOOP"),
 }
 
 
@@ -66,8 +71,36 @@ async def _handle_unhandled_error(_: Request, exc: Exception) -> JSONResponse:
     return _error_response(500, "INTERNAL_ERROR", "An internal error occurred")
 
 
+# Plain words for the work tracker's named constraints, so a refused row says why.
+_CONSTRAINT_MESSAGES: dict[str, str] = {
+    "ck_work_items_parent": "A project has no parent, and every other item has one",
+    "ck_work_items_owner": "An open project or decision needs an owner",
+    "ck_work_items_owner_kind": "Only projects and decisions have an owner",
+    "ck_work_items_firm_due": "A firm due names who set it and what a miss costs",
+    "ck_work_items_waiting": "Waiting on someone needs the date they were asked",
+    "ck_work_items_fallback": "A decision with a firm due needs a fallback option",
+    "ck_work_items_pick": "A decision is pick one or pick any, and only a decision",
+    "ck_tracker_changes_why": "Every change says why",
+    "ck_tracker_changes_agent_source": "An agent's change names its source",
+    "uq_work_links_active": "That link already exists",
+    "work_item_former_ids_pkey": "That former ID is already in use",
+}
+
+
+async def _handle_integrity_error(_: Request, exc: IntegrityError) -> JSONResponse:
+    text = str(exc.orig)
+    for name, message in _CONSTRAINT_MESSAGES.items():
+        if name in text:
+            return _error_response(422, "CONSTRAINT", message)
+    logger.error("integrity_error", detail=text)
+    return _error_response(
+        409, "CONFLICT", "That change conflicts with a stored record"
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     for exc_type in _DOMAIN_ERROR_MAP:
         app.exception_handler(exc_type)(_handle_domain_error)
     app.exception_handler(InvariantViolationError)(_handle_invariant_error)
+    app.exception_handler(IntegrityError)(_handle_integrity_error)
     app.exception_handler(Exception)(_handle_unhandled_error)

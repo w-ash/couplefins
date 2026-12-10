@@ -15,9 +15,16 @@ from typing import Literal
 
 from src.application.chat.registry import ToolSpec
 
-type McpExposure = Literal["exposed", "agentic"]
+type McpExposure = Literal["exposed", "agentic", "tracker"]
 
 
 def mcp_exposure(spec: ToolSpec) -> McpExposure:
-    """Classify one registry tool's MCP exposure from its ``kind`` alone."""
+    """Classify one registry tool's MCP exposure.
+
+    Tracker tools never reach the stdio server: it acts as one named person, so an
+    agent there would be recorded as that person, and its writes would miss the web
+    app's event bus. Agents reach the tracker through the app's own endpoint.
+    """
+    if spec.tracker:
+        return "tracker"
     return "agentic" if spec.kind == "agentic" else "exposed"

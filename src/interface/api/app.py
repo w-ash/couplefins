@@ -45,6 +45,7 @@ from src.interface.api.routes.settlements import router as settlements_router
 from src.interface.api.routes.tokens import router as tokens_router
 from src.interface.api.routes.transactions import router as transactions_router
 from src.interface.api.routes.uploads import router as uploads_router
+from src.interface.api.routes.work import router as work_router
 
 logger = get_logger()
 
@@ -160,6 +161,7 @@ def create_app() -> FastAPI:
     app.include_router(events_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(chat_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(tokens_router, prefix=AppConfig.API_V1_PREFIX)
+    app.include_router(work_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(ext_router, prefix=EXT_PREFIX)
 
     # Last: the SPA catch-all matches every path, so any route registered after

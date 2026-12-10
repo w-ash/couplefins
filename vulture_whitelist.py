@@ -162,3 +162,11 @@ if TYPE_CHECKING:
     from src.interface.api.schemas.tokens import TokenResponse
 
     TokenResponse.long_lived
+
+    # --- Work tracker response fields: serialized by FastAPI ---
+
+    from src.interface.api.routes.health import HealthResponse
+    from src.interface.api.schemas.work import WorkItemResponse
+
+    HealthResponse.tracker_open
+    WorkItemResponse.blocker_ids

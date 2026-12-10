@@ -36,6 +36,18 @@ from src.domain.repositories.settlement_repository import (
 from src.domain.repositories.settlement_transaction_link_repository import (
     SettlementTransactionLinkRepositoryProtocol,
 )
+from src.domain.repositories.tracker_repository import (
+    FormerIdRepositoryProtocol,
+    ItemDateRepositoryProtocol,
+    ItemPlaceRepositoryProtocol,
+    PartyRepositoryProtocol,
+    PlaceRepositoryProtocol,
+    PriorityListRepositoryProtocol,
+    TrackerChangeRepositoryProtocol,
+    TrackerImportRepositoryProtocol,
+    WorkItemRepositoryProtocol,
+    WorkLinkRepositoryProtocol,
+)
 from src.domain.repositories.transaction_edit_repository import (
     TransactionEditRepositoryProtocol,
 )
@@ -96,6 +108,36 @@ class UnitOfWorkProtocol(Protocol):  # ruff: ignore[too-many-public-methods] (on
 
     @property
     def service_tokens(self) -> ServiceTokenRepositoryProtocol: ...
+
+    @property
+    def work_items(self) -> WorkItemRepositoryProtocol: ...
+
+    @property
+    def work_dates(self) -> ItemDateRepositoryProtocol: ...
+
+    @property
+    def work_links(self) -> WorkLinkRepositoryProtocol: ...
+
+    @property
+    def work_item_places(self) -> ItemPlaceRepositoryProtocol: ...
+
+    @property
+    def former_ids(self) -> FormerIdRepositoryProtocol: ...
+
+    @property
+    def parties(self) -> PartyRepositoryProtocol: ...
+
+    @property
+    def places(self) -> PlaceRepositoryProtocol: ...
+
+    @property
+    def priority_lists(self) -> PriorityListRepositoryProtocol: ...
+
+    @property
+    def tracker_changes(self) -> TrackerChangeRepositoryProtocol: ...
+
+    @property
+    def tracker_imports(self) -> TrackerImportRepositoryProtocol: ...
 
     async def __aenter__(self) -> Self: ...
 

@@ -34,6 +34,20 @@ from src.infrastructure.persistence.models.transaction_edit_model import (
 )
 from src.infrastructure.persistence.models.transaction_model import TransactionModel
 from src.infrastructure.persistence.models.upload_model import UploadModel
+from src.infrastructure.persistence.models.work_models import (
+    PartyModel,
+    PlaceModel,
+    PriorityListModel,
+    PriorityListStepItemModel,
+    PriorityListStepModel,
+    TrackerChangeModel,
+    TrackerImportKeyModel,
+    WorkItemDateModel,
+    WorkItemFormerIdModel,
+    WorkItemModel,
+    WorkItemPlaceModel,
+    WorkLinkModel,
+)
 
 __all__ = [
     "AccountModel",
@@ -44,14 +58,26 @@ __all__ = [
     "CoOwnedAssetModel",
     "LoanModel",
     "ObligationModel",
+    "PartyModel",
     "PersonModel",
+    "PlaceModel",
+    "PriorityListModel",
+    "PriorityListStepItemModel",
+    "PriorityListStepModel",
     "ReconciliationPeriodModel",
     "ServiceTokenModel",
     "SettlementMerchantModel",
     "SettlementModel",
     "SettlementPortionModel",
     "SettlementTransactionLinkModel",
+    "TrackerChangeModel",
+    "TrackerImportKeyModel",
     "TransactionEditModel",
     "TransactionModel",
     "UploadModel",
+    "WorkItemDateModel",
+    "WorkItemFormerIdModel",
+    "WorkItemModel",
+    "WorkItemPlaceModel",
+    "WorkLinkModel",
 ]

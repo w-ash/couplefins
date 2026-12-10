@@ -36,6 +36,8 @@ class HealthResponse(BaseModel):
     database_host: str
     database_mode: str
     chat_available: bool
+    # The Work page shows in the navigation only when the tracker is open.
+    tracker_open: bool
 
 
 @router.get("/health")
@@ -64,4 +66,5 @@ async def health_check() -> HealthResponse:
         database_host=host,
         database_mode=mode,
         chat_available=is_chat_available(),
+        tracker_open=settings.tracker.open,
     )

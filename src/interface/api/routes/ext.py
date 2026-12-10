@@ -8,13 +8,27 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
+from src.application.runner import execute_use_case
+from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
+from src.application.use_cases.work.checks import run_checks
+from src.application.use_cases.work.import_batch import (
+    IMPORTED,
+    ImportBatchCommand,
+    ImportBatchUseCase,
+)
+from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import (
     SELF_SCOPE,
     refuse_undeclared_scope,
     require_scope,
 )
 from src.interface.api.schemas.ext import TokenSelfResponse
+from src.interface.api.schemas.tracker_ext import (
+    ChecksResponse,
+    ImportBatchRequest,
+    ImportResponse,
+)
 
 EXT_PREFIX = "/api/ext/v1"
 
@@ -27,3 +41,30 @@ async def get_own_token(
 ) -> TokenSelfResponse:
     """The calling token's name, role, scopes, and expiry, so a job can check itself."""
     return TokenSelfResponse.from_principal(principal)
+
+
+@router.post("/tracker/import")
+async def import_tracker_batch(
+    body: ImportBatchRequest,
+    principal: Annotated[ServicePrincipal, Depends(require_scope("import:write"))],
+) -> ImportResponse:
+    """Apply one import batch whole or not at all; the same batch again adds nothing."""
+    ctx = WriteContext(
+        actor=Actor.importer(principal.name, principal.role), why=IMPORTED
+    )
+    command = ImportBatchCommand(batch=body.to_domain(), ctx=ctx)
+    result = await execute_use_case(
+        lambda uow: ImportBatchUseCase().execute(command, uow)
+    )
+    if any(result.added.values()):
+        event_bus.broadcast("work")
+    return ImportResponse.from_domain(result)
+
+
+@router.get("/tracker/checks")
+async def get_tracker_checks(
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("tracker:read"))],
+) -> ChecksResponse:
+    """Counts, every link, loops, open work not under a project or unowned, former IDs."""
+    checks = await execute_use_case(run_checks)
+    return ChecksResponse.from_domain(checks)

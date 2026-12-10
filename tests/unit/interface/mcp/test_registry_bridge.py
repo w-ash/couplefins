@@ -42,13 +42,23 @@ class TestAnnotations:
 class TestExposure:
     def test_every_registry_tool_is_classified(self) -> None:
         for spec in REGISTRY:
-            assert mcp_exposure(spec) in {"exposed", "agentic"}
+            assert mcp_exposure(spec) in {"exposed", "agentic", "tracker"}
 
     def test_reads_and_writes_exposed(self) -> None:
-        read = next(s for s in REGISTRY if s.kind == "read")
-        write = next(s for s in REGISTRY if s.kind == "write")
+        read = next(s for s in REGISTRY if s.kind == "read" and not s.tracker)
+        write = next(s for s in REGISTRY if s.kind == "write" and not s.tracker)
         assert mcp_exposure(read) == "exposed"
         assert mcp_exposure(write) == "exposed"
+
+    def test_tracker_tools_stay_off_the_stdio_server(self) -> None:
+        tracker = {s.name for s in REGISTRY if s.tracker}
+        assert {
+            "search_work",
+            "get_work_item",
+            "update_work_item",
+            "add_work_item",
+        } <= tracker
+        assert not tracker & {s.name for s in exposed_specs()}
 
     def test_exposed_specs_excludes_agentic(self) -> None:
         names = {s.name for s in exposed_specs()}

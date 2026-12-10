@@ -18,7 +18,12 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from src.application.chat import confirmed_actions, tool_executor, tools
+from src.application.chat import (
+    confirmed_actions,
+    tool_executor,
+    tools,
+    tracker_tools,
+)
 from src.application.chat.pending_actions import PendingAction
 from src.application.chat.protocols import ToolContext
 from src.application.chat.subagent import run_subagent
@@ -53,6 +58,9 @@ class ToolSpec:
     kind: ToolKind = "read"
     executor: ConfirmedExecutor | None = None
     broadcast_entity: str | None = None
+    # Tracker tools serve chat and the remote endpoint for agents, never the
+    # stdio MCP server (src/interface/mcp/exposure.py).
+    tracker: bool = False
     # Deferred tools stay out of the prompt until tool search surfaces them.
     # Deferred is the default so new tools stay cheap; only the hot tools
     # (observed traffic) and agentic capabilities load up front.
@@ -104,6 +112,40 @@ async def _handle_delegate_analysis(
 
 
 REGISTRY: tuple[ToolSpec, ...] = (
+    ToolSpec(
+        name="search_work",
+        schema=tracker_tools.SEARCH_WORK_SCHEMA,
+        handler=tracker_tools.handle_search_work,
+        use_cases=("read_tracker",),
+        tracker=True,
+    ),
+    ToolSpec(
+        name="get_work_item",
+        schema=tracker_tools.GET_WORK_ITEM_SCHEMA,
+        handler=tracker_tools.handle_get_work_item,
+        use_cases=("find_item", "read_tracker", "record_history"),
+        tracker=True,
+    ),
+    ToolSpec(
+        name="update_work_item",
+        schema=tracker_tools.UPDATE_WORK_ITEM_SCHEMA,
+        handler=tracker_tools.handle_update_work_item,
+        use_cases=("UpdateItemUseCase",),
+        kind="write",
+        executor=tracker_tools.exec_update_work_item,
+        broadcast_entity="work",
+        tracker=True,
+    ),
+    ToolSpec(
+        name="add_work_item",
+        schema=tracker_tools.ADD_WORK_ITEM_SCHEMA,
+        handler=tracker_tools.handle_add_work_item,
+        use_cases=("CreateItemUseCase",),
+        kind="write",
+        executor=tracker_tools.exec_add_work_item,
+        broadcast_entity="work",
+        tracker=True,
+    ),
     ToolSpec(
         name="get_settlement_balance",
         schema=tools.GET_SETTLEMENT_BALANCE_SCHEMA,
@@ -719,6 +761,26 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "RotateTokenUseCase",
     "RevokeTokenUseCase",
     "EndOverlapUseCase",
+    # 2026-12-10: the tracker's structural writes (links, dates, places, parties,
+    # moves, merges, a decision's choice, priority lists) are made on the Work
+    # pages, where the rules and the history show beside them. Chat reads every
+    # record and changes an item's fields or adds one (update_work_item,
+    # add_work_item); agents write through the app's own endpoint (v1.17.3).
+    "AddLinkUseCase",
+    "EndLinkUseCase",
+    "SetDateUseCase",
+    "AddItemPlaceUseCase",
+    "EndItemPlaceUseCase",
+    "CreatePartyUseCase",
+    "UpdatePartyUseCase",
+    "CreatePlaceUseCase",
+    "UpdatePlaceUseCase",
+    "MoveItemUseCase",
+    "MergeItemsUseCase",
+    "ChooseOptionsUseCase",
+    "ConfirmDecisionUseCase",
+    "ReopenDecisionUseCase",
+    "CreatePriorityListUseCase",
 })
 
 # Excluded because chat has no file input/output channel, not by policy.
@@ -737,6 +799,9 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "ListCategoryGroupsUseCase",
     # Resolves a bearer token on each /api/ext request; no person calls it.
     "AuthenticateTokenUseCase",
+    # The importer's batch and its checks, on the importer's token only.
+    "ImportBatchUseCase",
+    "run_checks",
 })
 
 # Parity is complete as of v1.8.2 — there is no pending bucket. A new use

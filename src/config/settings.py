@@ -124,6 +124,12 @@ class ChatConfig(BaseModel):
     subagent_effort: EffortLevel = "low"
 
 
+class TrackerConfig(BaseModel):
+    # Off in production until the cutover run turns it on; on in development,
+    # tests, and rehearsal databases. While off, only the import writes.
+    open: bool = False
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_nested_delimiter="__",
@@ -137,6 +143,7 @@ class Settings(BaseSettings):
     auth: AuthConfig = AuthConfig()
     apple: AppleConfig = AppleConfig()
     chat: ChatConfig = ChatConfig()
+    tracker: TrackerConfig = TrackerConfig()
     cors_origins: list[str] = ["http://localhost:5174"]
     # Hostname every request is redirected to. Unset serves any host.
     canonical_host: str | None = None

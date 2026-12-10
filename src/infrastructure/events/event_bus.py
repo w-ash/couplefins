@@ -14,6 +14,7 @@ type BroadcastEntity = Literal[
     "accounts",
     "house",
     "tokens",
+    "work",
 ]
 
 

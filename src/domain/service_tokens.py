@@ -84,8 +84,18 @@ class RoleSpec:
     for_person: bool = False
 
 
-# Each later version adds the role it needs here (docs/backlog/v1.17.x.md).
-ROLES: dict[str, RoleSpec] = {}
+# Each version adds the role it needs here (docs/backlog/v1.17.x.md).
+ROLES: dict[str, RoleSpec] = {
+    "importer": RoleSpec(
+        name="importer",
+        description=(
+            "The private importer: rehearsals on scratch databases, then the cutover. "
+            "Make it with a 7-day expiry and revoke it after the checks pass."
+        ),
+        allowed=("import:write", "tracker:read"),
+        preselected=("import:write", "tracker:read"),
+    ),
+}
 
 AGENT_PREFIX: Final = "agent:"
 
