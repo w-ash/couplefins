@@ -1,31 +1,43 @@
-import { ArrowLeft, Landmark } from "lucide-react";
-import { Link } from "react-router";
-import { useGetAreas } from "@/api/generated/work/work";
-import { PageHeader } from "@/components/PageHeader";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { ChartLine } from "lucide-react";
+import { useGetAreas, useGetAreaTrends } from "@/api/generated/work/work";
+import { Card } from "@/components/Card";
+import { AreaTrendCard } from "@/components/work/AreaTrendCard";
 import { AreaFigures } from "@/components/work/PlanFigures";
-import { cn } from "@/lib/cn";
-import { PAGE_PADDING } from "@/lib/layout";
+import { WorkViewShell } from "@/components/work/WorkViewShell";
 
-/** Each area's plan figures beside its open work count. */
+/** Each area's plan figures now, beside its open work, and its trend over the snapshot dates. */
 export function WorkAreasPage() {
-  const { data, isLoading, error, refetch } = useGetAreas();
-  const view = data?.status === 200 ? data.data : undefined;
+  const areas = useGetAreas();
+  const trendsQuery = useGetAreaTrends();
+  const view = areas.data?.status === 200 ? areas.data.data : undefined;
+  const trends =
+    trendsQuery.data?.status === 200 ? trendsQuery.data.data : undefined;
   return (
-    <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
-      <Link
-        to="/work"
-        className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        Work
-      </Link>
-      <PageHeader icon={<Landmark className="size-6" />} title="Areas" />
-      {isLoading && <PageLoading label="Loading the areas..." />}
-      {!isLoading && !view && (
-        <PageError error={error} onRetry={() => refetch()} />
-      )}
+    <WorkViewShell
+      icon={<ChartLine className="size-6" />}
+      title="Areas"
+      isLoading={areas.isLoading || trendsQuery.isLoading}
+      ready={!!view && !!trends}
+      error={areas.error ?? trendsQuery.error}
+      onRetry={() => {
+        void areas.refetch();
+        void trendsQuery.refetch();
+      }}
+    >
       {view && <AreaFigures view={view} />}
-    </div>
+      {trends?.length === 0 ? (
+        <Card>
+          <p className="text-sm text-muted-foreground">
+            No trend yet: it starts with the plan model's first push.
+          </p>
+        </Card>
+      ) : (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          {trends?.map((trend) => (
+            <AreaTrendCard key={trend.area_key} trend={trend} />
+          ))}
+        </div>
+      )}
+    </WorkViewShell>
   );
 }

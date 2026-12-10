@@ -1,8 +1,25 @@
+import { HttpResponse, http } from "msw";
+import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { AreaViewResponse } from "@/api/generated/model";
+import { server } from "@/test/server";
 import { renderWithProviders, screen, within } from "@/test/test-utils";
-import { serveWork } from "@/test/work-fixtures";
+import { NO_AREAS, serveWork } from "@/test/work-fixtures";
+import { makeAreaTrends } from "@/test/work-visual-fixtures";
 import { WorkAreasPage } from "./WorkAreasPage";
+
+function renderAreas(trends = makeAreaTrends()) {
+  server.use(
+    http.get("/api/v1/work/areas/trends", () => HttpResponse.json(trends)),
+    http.get("/api/v1/work/areas", () => HttpResponse.json(NO_AREAS)),
+  );
+  return renderWithProviders(
+    <Routes>
+      <Route path="/work/areas" element={<WorkAreasPage />} />
+    </Routes>,
+    { routerProps: { initialEntries: ["/work/areas"] } },
+  );
+}
 
 const AREAS: AreaViewResponse = {
   as_of: "2026-12-01",
@@ -33,8 +50,43 @@ function figure(area: HTMLElement, label: string): string | null {
 }
 
 describe("WorkAreasPage", () => {
+  it("lists one row per dated snapshot, with its figures", async () => {
+    renderAreas();
+    const yard = await screen.findByRole("region", { name: "Yard" });
+    const rows = within(yard).getAllByRole("row", { hidden: true }).slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "Nov 1$10,000.00$1,000.00$9,800.00Within budget",
+      "Nov 15$10,000.00$2,500.50$10,300.00Up to 5% over",
+      "Dec 1$10,000.00$4,000.00$10,700.005–10% over",
+    ]);
+    expect(yard).toHaveTextContent("From the plan model, as of Dec 1");
+  });
+
+  it("puts a forecast 7% over budget in the 5-10% band", async () => {
+    renderAreas();
+    const yard = await screen.findByRole("region", { name: "Yard" });
+    expect(yard).toHaveTextContent("Forecast 7.0% over budget");
+    expect(within(yard).getAllByText("5–10% over")[0]).toBeInTheDocument();
+    const kitchen = screen.getByRole("region", { name: "Kitchen" });
+    expect(kitchen).toHaveTextContent("Within budget");
+    expect(kitchen).toHaveTextContent("Forecast 4.0% under budget");
+  });
+
+  it("says when the plan model has sent nothing", async () => {
+    renderAreas([]);
+    expect(
+      await screen.findByText(/No figures from the plan model yet/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/No trend yet/)).toBeInTheDocument();
+  });
+});
+
+describe("WorkAreasPage plan figures", () => {
   it("shows each area's figures as the newest snapshot sends them, labeled with its date", async () => {
     serveWork({ areas: AREAS });
+    server.use(
+      http.get("/api/v1/work/areas/trends", () => HttpResponse.json([])),
+    );
     renderWithProviders(<WorkAreasPage />);
 
     const yard = await screen.findByRole("listitem", { name: "Yard" });
@@ -56,12 +108,17 @@ describe("WorkAreasPage", () => {
 
   it("says so when the plan model has sent nothing yet", async () => {
     serveWork();
+    server.use(
+      http.get("/api/v1/work/areas/trends", () => HttpResponse.json([])),
+    );
     renderWithProviders(<WorkAreasPage />);
 
     expect(
       await screen.findByText(/No figures from the plan model yet/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/as of/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("listitem", { name: "Yard" }),
+    ).not.toBeInTheDocument();
   });
 });
