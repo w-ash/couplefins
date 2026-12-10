@@ -1,6 +1,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import cast
 
 from anthropic import AsyncAnthropic
 from fastapi import FastAPI
@@ -46,6 +47,7 @@ from src.interface.api.routes.tokens import router as tokens_router
 from src.interface.api.routes.transactions import router as transactions_router
 from src.interface.api.routes.uploads import router as uploads_router
 from src.interface.api.routes.work import router as work_router
+from src.interface.mcp.remote import MCP_PATH, RemoteMcpApp
 
 logger = get_logger()
 
@@ -70,8 +72,10 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         "application_started",
         chat_available=is_chat_available(),
     )
+    remote_mcp = cast(RemoteMcpApp, _app.state.remote_mcp)
     try:
-        yield
+        async with remote_mcp.lifespan():
+            yield
     finally:
         logger.info("application_shutting_down")
         await dispose_engine()
@@ -163,6 +167,11 @@ def create_app() -> FastAPI:
     app.include_router(tokens_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(work_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(ext_router, prefix=EXT_PREFIX)
+
+    # The agents' MCP endpoint: an ASGI app on one fixed path, before the catch-all.
+    remote_mcp = RemoteMcpApp()
+    app.state.remote_mcp = remote_mcp
+    app.add_route(MCP_PATH, remote_mcp, methods=["GET", "POST", "DELETE"])  # pyright: ignore[reportArgumentType]
 
     # Last: the SPA catch-all matches every path, so any route registered after
     # it would be unreachable.

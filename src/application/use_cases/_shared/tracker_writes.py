@@ -209,6 +209,14 @@ async def require_item(uow: UnitOfWorkProtocol, item_id: UUID) -> WorkItem:
     return item
 
 
+async def require_item_for_update(uow: UnitOfWorkProtocol, item_id: UUID) -> WorkItem:
+    """The item, its row locked until the transaction ends."""
+    item = await uow.work_items.get_for_update(item_id)
+    if item is None:
+        raise NotFoundError(f"Item {item_id} not found")
+    return item
+
+
 async def check_no_loop(
     uow: UnitOfWorkProtocol,
     *,

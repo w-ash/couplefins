@@ -30,7 +30,9 @@ import type {
   PlaceResponse,
   PriorityListResponse,
   SetDateRequest,
+  SettleRequest,
   TrackerResponse,
+  UndoResponse,
   UpdateItemRequest,
   UpdatePartyRequest,
   UpdatePlaceRequest
@@ -46,6 +48,8 @@ import {
   getCreatePlaceResponseMock,
   getCreatePriorityListResponseMock,
   getEndLinkResponseMock,
+  getGetAgentChangesResponseMock,
+  getGetHeldResponseMock,
   getGetHistoryResponseMock,
   getGetPriorityListsResponseMock,
   getGetTrackerResponseMock,
@@ -53,12 +57,14 @@ import {
   getMoveItemResponseMock,
   getReopenDecisionResponseMock,
   getSetDateResponseMock,
+  getSettleChangeResponseMock,
+  getUndoChangeResponseMock,
   getUpdateItemResponseMock,
   getUpdatePartyResponseMock,
   getUpdatePlaceResponseMock
 } from './work.faker.ts';
 
-export { getGetPriorityListsResponseMock, getCreatePriorityListResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock } from './work.faker.ts';
+export { getGetPriorityListsResponseMock, getCreatePriorityListResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetHeldResponseMock, getSettleChangeResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock } from './work.faker.ts';
 
 
 export const getGetPriorityListsMockHandler = (overrideResponse?: PriorityListResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PriorityListResponse[]> | PriorityListResponse[]), options?: RequestHandlerOptions) => {
@@ -298,6 +304,54 @@ export const getUpdatePlaceMockHandler = (overrideResponse?: PlaceResponse | ((i
       })
   }, options)
 }
+
+export const getGetHeldMockHandler = (overrideResponse?: ChangeResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ChangeResponse[]> | ChangeResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/work/held', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetHeldResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getSettleChangeMockHandler = (overrideResponse?: ChangeResponse | ((info: Parameters<HttpResponseResolver<{ changeId: string }, SettleRequest>>[0]) => Promise<ChangeResponse> | ChangeResponse), options?: RequestHandlerOptions) => {
+  return http.post<{ changeId: string }, SettleRequest>('*/api/v1/work/changes/:changeId/settle', async (info: Parameters<HttpResponseResolver<{ changeId: string }, SettleRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSettleChangeResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetAgentChangesMockHandler = (overrideResponse?: ChangeResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ChangeResponse[]> | ChangeResponse[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/work/agent-changes', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAgentChangesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUndoChangeMockHandler = (overrideResponse?: UndoResponse | ((info: Parameters<HttpResponseResolver<{ changeId: string }>>[0]) => Promise<UndoResponse> | UndoResponse), options?: RequestHandlerOptions) => {
+  return http.post<{ changeId: string }>('*/api/v1/work/changes/:changeId/undo', async (info: Parameters<HttpResponseResolver<{ changeId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUndoChangeResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getWorkMock = () => [
   getGetPriorityListsMockHandler(),
   getCreatePriorityListMockHandler(),
@@ -318,5 +372,9 @@ export const getWorkMock = () => [
   getCreatePartyMockHandler(),
   getUpdatePartyMockHandler(),
   getCreatePlaceMockHandler(),
-  getUpdatePlaceMockHandler()
+  getUpdatePlaceMockHandler(),
+  getGetHeldMockHandler(),
+  getSettleChangeMockHandler(),
+  getGetAgentChangesMockHandler(),
+  getUndoChangeMockHandler()
 ]

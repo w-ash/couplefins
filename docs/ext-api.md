@@ -104,3 +104,34 @@ are empty.
   app derives one); a key from an earlier batch resolves; party kinds also include
   `agency`, `group`, and `agent`.
 - Checks: as assumed, plus `passed`.
+
+## The remote MCP endpoint for agents (v1.17.3)
+
+`POST https://couplefins.com/mcp`, Streamable HTTP, stateless (no session id). It serves
+the 2026-07-28 revision (each request carries `MCP-Protocol-Version`, `Mcp-Method`, for a
+tool call `Mcp-Name`, and the `_meta` envelope) and the 2025 handshake revisions
+(`initialize` first). Only an `agent:<name>` token is accepted; any other token, a
+cookie, or no token gets 401 with `WWW-Authenticate: Bearer realm="couplefins",
+error="invalid_token"`. The sync job does not use it.
+
+| Tool | Scope | Does |
+|---|---|---|
+| `search_work` | `tracker:read` | Items with their computed state; filter by text, type, state, open only |
+| `get_work_item` | `tracker:read` | One item in full, with dates, blockers, places, children, history |
+| `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, dry_run}`; each field applied, held, or refused by tier |
+| `add_work_item` | `tracker:write` | `{type, title, parent, fields, why, source, dry_run}`; a task applies, a project, decision, or option lands Proposed |
+| `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, dry_run}`; a stale date is held |
+| `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, dry_run}` |
+
+A token sees only the tools its scopes allow. `dry_run` defaults to true. Every write
+needs `why` and `source`; `item` is a ref (`W-12`) or a former ID. `update_work_item`
+answers `{"ref", "dry_run", "fields": [{"field", "outcome", "old", "new", "reason"}]}`,
+where `outcome` is `applied`, `held`, `refused`, `would apply`, or `would hold`.
+
+Tiers: at once, `status` (`open`, `on_hold`, `done`), `doer_party_id`,
+`waiting_on_party_id`, `asked_on`, `expect_by`, `firm_due` with its setter and
+`miss_cost`, `lead_time_days`, dates, blockers. Held for the person the token acts for:
+`owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `status` `dropped`,
+`pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, and any field
+whose `expect` no longer matches. Refused: `notes`, and `status` `decided`, `final`, or
+`merged` (an agent never chooses).

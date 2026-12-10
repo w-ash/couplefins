@@ -92,7 +92,7 @@ _CONFIRM_PROPERTIES: dict[str, object] = {
 }
 
 
-class _UnavailableLLM:
+class UnavailableLLM:
     """LLMClientProtocol stand-in — agentic tools are not exposed over MCP.
 
     ``ToolContext`` requires an LLM client so chat's delegate_analysis can
@@ -236,7 +236,7 @@ async def _resolve_context(person_name: str) -> ToolContext:
         match = resolve_person(person_name, persons)
     except ToolExecutionError as e:
         raise ToolExecutionError(f"{e} (check {ENV_PERSON})") from e
-    return ToolContext(current_user=match, persons=persons, llm=_UnavailableLLM())
+    return ToolContext(current_user=match, persons=persons, llm=UnavailableLLM())
 
 
 async def _handle_list_tools(

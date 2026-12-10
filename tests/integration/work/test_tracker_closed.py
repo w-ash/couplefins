@@ -3,6 +3,7 @@ TRACKER_CLOSED and a plain message; while on, writes apply."""
 
 from collections.abc import Callable
 from typing import Any
+from uuid import uuid4
 
 from httpx import Response
 import pytest
@@ -118,6 +119,14 @@ WRITES: dict[
         f"/parties/{r['party']}",
         {"changes": {"trade": "fencer"}},
     ),
+    ("POST", "/work/changes/{change_id}/settle"): lambda _: (
+        f"/changes/{uuid4()}/settle",
+        {"apply": True},
+    ),
+    ("POST", "/work/changes/{change_id}/undo"): lambda _: (
+        f"/changes/{uuid4()}/undo",
+        {},
+    ),
     ("POST", "/work/places"): lambda _: ("/places", {"name": "Front garden"}),
     ("PATCH", "/work/places/{place_id}"): lambda r: (
         f"/places/{r['place']}",
@@ -218,6 +227,8 @@ async def test_open_tracker_applies_every_write(
     bob = await login_as_bob(work.client)
 
     for (method, route), build in WRITES.items():
+        if route.startswith("/work/changes/"):
+            continue  # settling and undoing need an agent's change (test_agent_face.py)
         path, body = build(records)
         # Bob confirms the decision Alice chose, as its decider.
         auth = bob if route.endswith("/confirm") else None

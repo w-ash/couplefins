@@ -394,10 +394,12 @@ function CreateTokenForm({
   const role = roles.find((r) => r.name === roleName);
   const [scopes, setScopes] = useState<string[]>(role?.preselected ?? []);
   const [personId, setPersonId] = useState("");
+  const [agentName, setAgentName] = useState("");
   const [expiry, setExpiry] = useState<ExpiryValue>("90d");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const nameId = useId();
+  const agentNameId = useId();
   const roleId = useId();
   const personFieldId = useId();
   const noteId = useId();
@@ -421,6 +423,7 @@ function CreateTokenForm({
     role !== undefined &&
     scopes.length > 0 &&
     (!role.for_person || personId !== "") &&
+    (!role.named || /^[a-z0-9][a-z0-9._-]{0,63}$/.test(agentName.trim())) &&
     (expiry !== "date" || date !== "");
 
   function submit(e: React.FormEvent) {
@@ -429,7 +432,7 @@ function CreateTokenForm({
     mutation.mutate({
       data: {
         name: name.trim(),
-        role: role.name,
+        role: role.named ? `${role.name}:${agentName.trim()}` : role.name,
         scopes,
         expires: expiresField(expiry, date),
         note: note.trim(),
@@ -477,6 +480,26 @@ function CreateTokenForm({
           <p className="text-xs text-muted-foreground">{role.description}</p>
         )}
       </div>
+
+      {role?.named && (
+        <div className="space-y-1">
+          <label htmlFor={agentNameId} className={fieldLabelClass}>
+            Agent name
+          </label>
+          <input
+            id={agentNameId}
+            value={agentName}
+            onChange={(e) => setAgentName(e.target.value)}
+            placeholder="e.g. checker"
+            autoComplete="off"
+            className={cn("w-full font-mono", baseInputClass)}
+          />
+          <p className="text-xs text-muted-foreground">
+            The role becomes {role.name}:{agentName.trim() || "name"}. It starts
+            read-only; tick tracker:write to let it write.
+          </p>
+        </div>
+      )}
 
       {role?.for_person && (
         <div className="space-y-1">

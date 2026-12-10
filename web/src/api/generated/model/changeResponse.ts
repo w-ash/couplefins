@@ -7,9 +7,12 @@
 import type { ActorKind } from './actorKind.ts';
 import type { ChangeState } from './changeState.ts';
 import type { Channel } from './channel.ts';
+import type { SettledOutcome } from './settledOutcome.ts';
 
 export interface ChangeResponse {
   id: string;
+  record_table: string;
+  record_id: string;
   at: string;
   actor_kind: ActorKind;
   person_id: string | null;
@@ -23,4 +26,8 @@ export interface ChangeResponse {
   why: string;
   source: string | null;
   state: ChangeState;
+  reverses_change_id: string | null;
+  settled_by_person_id: string | null;
+  settled_at: string | null;
+  settled_outcome: SettledOutcome | null;
 }

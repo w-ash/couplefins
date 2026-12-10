@@ -68,6 +68,10 @@ _ChangeStateValues = Literal["applied", "held", "settled", "undone"]
 type ChangeState = _ChangeStateValues
 CHANGE_STATES: tuple[ChangeState, ...] = get_args(_ChangeStateValues)
 
+_SettledOutcomeValues = Literal["applied", "refused"]
+type SettledOutcome = _SettledOutcomeValues
+SETTLED_OUTCOMES: tuple[SettledOutcome, ...] = get_args(_SettledOutcomeValues)
+
 REF_PREFIX: Final = "W-"
 
 
@@ -299,6 +303,10 @@ class TrackerChange:
     source: str | None
     state: ChangeState
     reverses_change_id: UUID | None = None
+    # A held change, once settled: who settled it, when, and whether it applied.
+    settled_by_person_id: UUID | None = None
+    settled_at: datetime | None = None
+    settled_outcome: SettledOutcome | None = None
 
     def __attrs_post_init__(self) -> None:
         if self.at.tzinfo is None:

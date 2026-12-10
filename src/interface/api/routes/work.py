@@ -16,6 +16,14 @@ from src.application.use_cases.work.decisions import (
     DecisionActionCommand,
     ReopenDecisionUseCase,
 )
+from src.application.use_cases.work.held import (
+    SettleChangeUseCase,
+    SettleCommand,
+    UndoChangeUseCase,
+    UndoCommand,
+    agent_changes_for,
+    held_for,
+)
 from src.application.use_cases.work.items import (
     CreateItemCommand,
     CreateItemUseCase,
@@ -75,7 +83,9 @@ from src.interface.api.schemas.work import (
     PlaceResponse,
     PriorityListResponse,
     SetDateRequest,
+    SettleRequest,
     TrackerResponse,
+    UndoResponse,
     UpdateItemRequest,
     UpdatePartyRequest,
     UpdatePlaceRequest,
@@ -313,3 +323,41 @@ async def update_place(
     )
     place = await _run(lambda uow: UpdatePlaceUseCase().execute(command, uow))
     return PlaceResponse.from_domain(place)
+
+
+@router.get("/work/held")
+async def get_held(user: CurrentUser) -> list[ChangeResponse]:
+    """Agent changes held for this person, newest first."""
+    changes = await execute_use_case(lambda uow: held_for(uow, user.id))
+    return [ChangeResponse.from_domain(c) for c in changes]
+
+
+@router.post("/work/changes/{change_id}/settle")
+async def settle_change(
+    change_id: UUID, body: SettleRequest, user: CurrentUser
+) -> ChangeResponse:
+    why = "Applied a held change" if body.apply else "Refused a held change"
+    command = SettleCommand(change_id=change_id, apply=body.apply, ctx=_ctx(user, why))
+    settled = await _run(lambda uow: SettleChangeUseCase().execute(command, uow))
+    return ChangeResponse.from_domain(settled)
+
+
+@router.get("/work/agent-changes")
+async def get_agent_changes(user: CurrentUser) -> list[ChangeResponse]:
+    """Agent changes applied to items this person owns, newest first; each can be undone."""
+    changes = await execute_use_case(lambda uow: agent_changes_for(uow, user.id))
+    return [ChangeResponse.from_domain(c) for c in changes]
+
+
+@router.post("/work/changes/{change_id}/undo")
+async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
+    command = UndoCommand(
+        change_id=change_id, ctx=_ctx(user, "Undid an agent's change")
+    )
+    result = await _run(lambda uow: UndoChangeUseCase().execute(command, uow))
+    return UndoResponse(
+        undone=result.undone,
+        agent_value=result.agent_value,
+        current_value=result.current_value,
+        restored_value=result.restored_value,
+    )

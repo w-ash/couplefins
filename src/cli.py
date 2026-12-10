@@ -32,6 +32,7 @@ from src.application.use_cases.service_tokens.manage import (
     list_tokens,
     utc_now,
 )
+from src.application.use_cases.work.held import undo_counts
 from src.config.settings import get_settings
 from src.domain.auth import validate_password_strength
 from src.domain.exceptions import DomainError, ValidationError
@@ -105,12 +106,14 @@ async def _tokens_create(args: argparse.Namespace) -> None:
 
 async def _tokens_list() -> None:
     now = utc_now()
+    undos = await execute_use_case(undo_counts)
     for t in await execute_use_case(list_tokens):
         lived = " long-lived" if is_long_lived(t.created_at, t.expires_at) else ""
         used = f"{t.last_used_at:%Y-%m-%d %H:%M}" if t.last_used_at else "never"
         print(
             f"{t.name}\t{t.role}\t{t.state(now)}{lived}\texpires {t.expires_at:%Y-%m-%d}"
-            f"\tlast used {used}\tfailed {t.failed_uses}\t...{t.last_four}"
+            f"\tlast used {used}\tfailed {t.failed_uses}\tundone {undos.get(t.name, 0)}"
+            f"\t...{t.last_four}"
         )
 
 

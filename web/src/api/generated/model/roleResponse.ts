@@ -11,4 +11,5 @@ export interface RoleResponse {
   allowed: string[];
   preselected: string[];
   for_person: boolean;
+  named: boolean;
 }

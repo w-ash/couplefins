@@ -109,6 +109,9 @@ class TrackerChangeModel(Base):
     reverses_change_id: Mapped[str | None] = mapped_column(
         String, _fk("tracker_changes")
     )
+    settled_by_person_id: Mapped[str | None] = mapped_column(String, _fk("persons"))
+    settled_at: Mapped[str | None] = mapped_column(String)
+    settled_outcome: Mapped[str | None] = mapped_column(String)
 
 
 class WorkItemDateModel(Base):

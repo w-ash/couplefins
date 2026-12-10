@@ -30,7 +30,7 @@ def roles(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(
         ROLES,
         "agent",
-        RoleSpec("agent", "t", ("a:read",), ("a:read",), for_person=True),
+        RoleSpec("agent", "t", ("a:read",), ("a:read",), for_person=True, named=True),
     )
 
 
@@ -65,6 +65,8 @@ class TestRoles:
 
     def test_agent_roles_share_a_spec(self, roles: None) -> None:
         assert role_spec("agent:checker").name == "agent"
+        with pytest.raises(ValidationError, match="agent:<name>"):
+            role_spec("agent")
         with pytest.raises(ValidationError, match="agent:<name>"):
             role_spec("agent:Bad Name")
 

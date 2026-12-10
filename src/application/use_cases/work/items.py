@@ -14,6 +14,7 @@ from src.application.use_cases._shared.tracker_writes import (
     field_value,
     patched,
     require_item,
+    require_item_for_update,
 )
 from src.domain.entities.work import (
     ItemStatus,
@@ -154,35 +155,59 @@ class UpdateItemUseCase:
     async def execute(
         self, command: UpdateItemCommand, uow: UnitOfWorkProtocol
     ) -> WorkItem:
-        """Change an item's fields. Raise ValidationError when a rule refuses it."""
+        """Change an item's fields. Raise ValidationError when a rule refuses it.
+
+        The item's row is locked for the write. A person's write applies even when
+        the value they read has since changed; the change keeps the value it replaced
+        and the value they read.
+        """
         recorder = ChangeRecorder.start(command.ctx)
-        bad = set(command.changes) - UPDATABLE
-        if bad:
-            raise ValidationError(f"Cannot change {', '.join(sorted(bad))} here")
         async with uow:
-            item = await require_item(uow, command.item_id)
-            new_status = command.changes.get("status")
-            if new_status in {"decided", "final"}:
-                raise ValidationError("Record a decision's choice with Choose")
-            if new_status == "merged":
-                raise ValidationError("Merge an item with Merge")
-            updated = patched(item, command.changes)
-            if updated.status == "done" and item.status != "done":
-                await check_done(uow, updated)
-            await check_fallback(uow, updated)
-            saved = await uow.work_items.save(updated)
-            for name in command.changes:
-                recorder.record(
-                    ITEMS,
-                    item.id,
-                    name,
-                    field_value(item, name),
-                    field_value(saved, name),
-                    value_read=command.expect.get(name),
-                )
+            item = await require_item_for_update(uow, command.item_id)
+            saved = await apply_item_changes(
+                uow, recorder, item, command.changes, command.expect
+            )
             await recorder.save(uow)
             await uow.commit()
             return saved
+
+
+async def apply_item_changes(
+    uow: UnitOfWorkProtocol,
+    recorder: ChangeRecorder,
+    item: WorkItem,
+    changes: Mapping[str, object],
+    expect: Mapping[str, str | None],
+    reverses: UUID | None = None,
+) -> WorkItem:
+    """Apply plain field changes to a locked item, under every rule, and record them.
+
+    ``reverses`` names the change these undo.
+    """
+    bad = set(changes) - UPDATABLE
+    if bad:
+        raise ValidationError(f"Cannot change {', '.join(sorted(bad))} here")
+    new_status = changes.get("status")
+    if new_status in {"decided", "final"}:
+        raise ValidationError("Record a decision's choice with Choose")
+    if new_status == "merged":
+        raise ValidationError("Merge an item with Merge")
+    updated = patched(item, changes)
+    if updated.status == "done" and item.status != "done":
+        await check_done(uow, updated)
+    await check_fallback(uow, updated)
+    saved = await uow.work_items.save(updated)
+    for name in changes:
+        recorder.record(
+            ITEMS,
+            item.id,
+            name,
+            field_value(item, name),
+            field_value(saved, name),
+            value_read=expect.get(name),
+            reverses=reverses,
+        )
+    return saved
 
 
 @define(frozen=True, slots=True)

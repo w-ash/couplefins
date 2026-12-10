@@ -116,15 +116,16 @@ async def app_client(
     await execute_use_case(seed_category_groups)
     await execute_use_case(seed_settlement_merchants)
 
-    async with AsyncClient(
-        transport=ASGITransport(app=app),
-        base_url="http://test",
-    ) as ac:
-        yield ac
-
-    await _truncate_all(_get_engine())
-    await dispose_engine()
-    reset_settings()
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+        ) as ac:
+            yield ac
+    finally:
+        await _truncate_all(_get_engine())
+        await dispose_engine()
+        reset_settings()
 
 
 @pytest.fixture

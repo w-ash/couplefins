@@ -82,6 +82,8 @@ class RoleSpec:
     allowed: tuple[str, ...]
     preselected: tuple[str, ...]
     for_person: bool = False
+    # True for roles named per token, as ``agent:<name>``.
+    named: bool = False
 
 
 # Each version adds the role it needs here (docs/backlog/v1.17.x.md).
@@ -94,6 +96,17 @@ ROLES: dict[str, RoleSpec] = {
         ),
         allowed=("import:write", "tracker:read"),
         preselected=("import:write", "tracker:read"),
+    ),
+    "agent": RoleSpec(
+        name="agent",
+        description=(
+            "One agent role acting for one person, named agent:<name>. Read-only "
+            "unless an owner adds tracker:write; its held changes go to that person."
+        ),
+        allowed=("tracker:read", "tracker:write"),
+        preselected=("tracker:read",),
+        for_person=True,
+        named=True,
     ),
 }
 
@@ -109,9 +122,9 @@ def role_spec(role: str) -> RoleSpec:
     spec = ROLES.get(role_family(role))
     if spec is None:
         raise ValidationError(f"Unknown role: {role!r}")
-    if (
-        spec.name == "agent"
-        and _NAME.fullmatch(role.removeprefix(AGENT_PREFIX)) is None
+    if spec.named and (
+        not role.startswith(AGENT_PREFIX)
+        or _NAME.fullmatch(role.removeprefix(AGENT_PREFIX)) is None
     ):
         raise ValidationError(
             "An agent role is agent:<name>, lowercase letters and digits"

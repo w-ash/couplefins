@@ -781,6 +781,10 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "ConfirmDecisionUseCase",
     "ReopenDecisionUseCase",
     "CreatePriorityListUseCase",
+    # 2026-12-10: a person settles an agent's held change, or undoes an agent's
+    # change, on the Work page, where both values show side by side.
+    "SettleChangeUseCase",
+    "UndoChangeUseCase",
 })
 
 # Excluded because chat has no file input/output channel, not by policy.
@@ -802,6 +806,10 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     # The importer's batch and its checks, on the importer's token only.
     "ImportBatchUseCase",
     "run_checks",
+    # Agents' tiered writes, on the remote MCP endpoint only (agent tokens).
+    "AgentUpdateItemUseCase",
+    "AgentCreateItemUseCase",
+    "AgentSetDateUseCase",
 })
 
 # Parity is complete as of v1.8.2 — there is no pending bucket. A new use

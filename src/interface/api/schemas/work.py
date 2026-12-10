@@ -18,6 +18,7 @@ from src.domain.entities.work import (
     Pick,
     Place,
     PriorityList,
+    SettledOutcome,
     SharedWith,
     TrackerChange,
     WorkItem,
@@ -238,6 +239,8 @@ class TrackerResponse(BaseModel):
 
 class ChangeResponse(BaseModel):
     id: UUID
+    record_table: str
+    record_id: UUID
     at: datetime
     actor_kind: ActorKind
     person_id: UUID | None
@@ -251,11 +254,17 @@ class ChangeResponse(BaseModel):
     why: str
     source: str | None
     state: ChangeState
+    reverses_change_id: UUID | None
+    settled_by_person_id: UUID | None
+    settled_at: datetime | None
+    settled_outcome: SettledOutcome | None
 
     @classmethod
     def from_domain(cls, c: TrackerChange) -> ChangeResponse:
         return cls(
             id=c.id,
+            record_table=c.record_table,
+            record_id=c.record_id,
             at=c.at,
             actor_kind=c.actor_kind,
             person_id=c.person_id,
@@ -269,6 +278,10 @@ class ChangeResponse(BaseModel):
             why=c.why,
             source=c.source,
             state=c.state,
+            reverses_change_id=c.reverses_change_id,
+            settled_by_person_id=c.settled_by_person_id,
+            settled_at=c.settled_at,
+            settled_outcome=c.settled_outcome,
         )
 
 
@@ -382,3 +395,16 @@ class CreatePlaceRequest(_Why):
 
 class UpdatePlaceRequest(_Why):
     changes: PlaceFields
+
+
+class SettleRequest(BaseModel):
+    apply: bool
+
+
+class UndoResponse(BaseModel):
+    """``undone`` False: someone changed the field since, so both values are shown."""
+
+    undone: bool
+    agent_value: str | None
+    current_value: str | None
+    restored_value: str | None

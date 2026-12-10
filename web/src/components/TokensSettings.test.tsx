@@ -113,6 +113,7 @@ const roles: RoleResponse[] = [
     allowed: ["tracker:read", "notices:read", "notices:reply"],
     preselected: ["tracker:read"],
     for_person: false,
+    named: false,
   },
   {
     name: "agent",
@@ -120,6 +121,7 @@ const roles: RoleResponse[] = [
     allowed: ["tracker:read", "tracker:write"],
     preselected: ["tracker:read"],
     for_person: true,
+    named: true,
   },
 ];
 
@@ -248,6 +250,47 @@ describe("TokensSettings", () => {
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
+  it("asks an agent role's name and sends agent:<name>", async () => {
+    let sent: unknown;
+    server.use(
+      http.post("*/api/v1/tokens", async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(
+          { token: token({ id: "t-new", name: "helper" }), secret: "cfns_x" },
+          { status: 201 },
+        );
+      }),
+    );
+    renderWithProviders(<TokensSettings />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Create Token" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Name"), "helper");
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText("Role"),
+      "agent",
+    );
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText("Acts for"),
+      "Bob",
+    );
+    const submit = within(dialog).getByRole("button", { name: "Create Token" });
+    expect(submit).toBeDisabled();
+    await userEvent.type(
+      within(dialog).getByLabelText("Agent name"),
+      "checker",
+    );
+    expect(submit).toBeEnabled();
+    await userEvent.click(submit);
+    await waitFor(() =>
+      expect(sent).toMatchObject({
+        role: "agent:checker",
+        scopes: ["tracker:read"],
+      }),
+    );
+  });
+
   it("requires a person for a role that acts for one", async () => {
     renderWithProviders(<TokensSettings />);
     await userEvent.click(
@@ -266,6 +309,7 @@ describe("TokensSettings", () => {
       within(dialog).getByLabelText("Acts for"),
       "Bob",
     );
+    await userEvent.type(within(dialog).getByLabelText("Agent name"), "helper");
     expect(submit).toBeEnabled();
   });
 

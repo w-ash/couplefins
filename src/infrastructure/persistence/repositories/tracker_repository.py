@@ -15,6 +15,7 @@ from src.domain.entities.work import (
     ITEM_TYPES,
     PARTY_KINDS,
     PICKS,
+    SETTLED_OUTCOMES,
     SHARED_WITH,
     ItemDate,
     ItemPlace,
@@ -151,6 +152,16 @@ class WorkItemRepository(NoDeleteRepository[WorkItem, WorkItemModel]):
                 await self._session.execute(select(WORK_ITEM_REF_SEQ.next_value()))
             ).scalar_one()
         )
+
+    async def get_for_update(self, id: UUID) -> WorkItem | None:
+        stmt = (
+            select(WorkItemModel)
+            .where(WorkItemModel.id == str(id))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        model = (await self._session.execute(stmt)).scalar_one_or_none()
+        return self._to_domain(model) if model else None
 
     async def lock_graph(self) -> None:
         await self._session.execute(
@@ -468,6 +479,11 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
             source=model.source,
             state=parse_literal(model.state, CHANGE_STATES, "change state"),
             reverses_change_id=optional_uuid(model.reverses_change_id),
+            settled_by_person_id=optional_uuid(model.settled_by_person_id),
+            settled_at=datetime.fromisoformat(model.settled_at)
+            if model.settled_at
+            else None,
+            settled_outcome=_maybe(model.settled_outcome, SETTLED_OUTCOMES, "outcome"),
         )
 
     @staticmethod
@@ -491,6 +507,9 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
             source=entity.source,
             state=entity.state,
             reverses_change_id=optional_str(entity.reverses_change_id),
+            settled_by_person_id=optional_str(entity.settled_by_person_id),
+            settled_at=entity.settled_at.isoformat() if entity.settled_at else None,
+            settled_outcome=entity.settled_outcome,
         )
 
     async def add_batch(self, changes: list[TrackerChange]) -> None:
@@ -512,6 +531,26 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
     async def list_all(self) -> list[TrackerChange]:
         stmt = select(TrackerChangeModel).order_by(
             TrackerChangeModel.at, TrackerChangeModel.seq
+        )
+        return [
+            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
+        ]
+
+    async def list_by_state(self, state: str) -> list[TrackerChange]:
+        stmt = (
+            select(TrackerChangeModel)
+            .where(TrackerChangeModel.state == state)
+            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.id)
+        )
+        return [
+            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
+        ]
+
+    async def list_by_actor(self, actor_kind: str) -> list[TrackerChange]:
+        stmt = (
+            select(TrackerChangeModel)
+            .where(TrackerChangeModel.actor_kind == actor_kind)
+            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.id)
         )
         return [
             self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
