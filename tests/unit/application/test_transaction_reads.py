@@ -27,6 +27,7 @@ from src.application.use_cases._shared.transaction_reads import (
     fetch_scoped_rows,
     fetch_settlement_rows,
     fetch_year_spending_rows,
+    ledger_shares,
     resolve_period,
     row_shares,
     with_shares,
@@ -169,6 +170,15 @@ async def test_listed_rows_keep_transfers_and_never_touch_categories() -> None:
     assert await fetch_listed_rows(uow, WINDOW) == [dinner, card]
     uow.categories.get_all.assert_not_called()
     uow.category_groups.get_all.assert_not_called()
+
+
+async def test_listed_rows_keep_one_account_when_named() -> None:
+    uow = make_mock_uow()
+    dinner, card, _ = _rows()
+    other = make_transaction(account_id=uuid4(), payer_person_id=ALICE.id)
+    uow.transactions.get_by_date_range.return_value = [dinner, other, card]
+
+    assert await fetch_listed_rows(uow, WINDOW, account_id=other.account_id) == [other]
 
 
 async def test_latest_spending_month_excludes_transfer_categories() -> None:
@@ -432,3 +442,35 @@ async def test_a_row_whose_payer_left_the_couple_has_no_shares() -> None:
 
     assert shares == {stale.id: NO_SHARES}
     assert [log["event"] for log in logs] == ["transaction_shares_unresolved"]
+
+
+async def test_ledger_shares_split_every_row_signed_as_its_amount() -> None:
+    """A transfer keeps its stored split for the Read API; amounts carry the
+    row's sign and sum to it."""
+    ctx = await _couple_ctx()
+    card = make_transaction(
+        category="Credit Card Payment",
+        payer_person_id=ALICE.id,
+        payer_percentage=100,
+        amount=Decimal("-500.00"),
+    )
+    coffee = make_transaction(
+        payer_person_id=ALICE.id, payer_percentage=70, amount=Decimal("-12.35")
+    )
+
+    assert ledger_shares(card, ctx).percentages == {ALICE.id: 100, BOB.id: 0}
+    assert ledger_shares(card, ctx).amounts == {
+        ALICE.id: Decimal("-500.00"),
+        BOB.id: Decimal("0.00"),
+    }
+    amounts = ledger_shares(coffee, ctx).amounts
+    assert amounts == {ALICE.id: Decimal("-8.65"), BOB.id: Decimal("-3.70")}
+    assert sum(amounts.values()) == coffee.amount
+
+
+async def test_ledger_shares_on_stale_data_are_empty() -> None:
+    ctx = await _couple_ctx()
+    stale = make_transaction(payer_person_id=uuid4())
+
+    with capture_logs():
+        assert ledger_shares(stale, ctx) == NO_SHARES

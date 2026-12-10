@@ -21,6 +21,7 @@ from src.domain.filters import depositor_of, is_joint_row, payer_of
 
 _QUANTIZE_EXP = Decimal("0.01")
 _HUNDRED = Decimal(100)
+_ZERO = Decimal(0)
 
 
 def compute_shares(amount: Decimal, payer_percentage: int) -> tuple[Decimal, Decimal]:
@@ -102,6 +103,20 @@ def share_amounts(tx: Transaction, person_ids: Sequence[UUID]) -> dict[UUID, Dec
     lead, other, pct = _lead_share(tx, person_ids)
     lead_amount, other_amount = compute_shares(tx.amount, pct)
     return {lead: lead_amount, other: other_amount}
+
+
+def signed_share_amounts(
+    tx: Transaction, person_ids: Sequence[UUID]
+) -> dict[UUID, Decimal]:
+    """Return each owner's share of the row's amount with the amount's sign.
+
+    The shares are those of `share_amounts`, negated on a row with a negative
+    amount, so they sum to the amount exactly.
+    """
+    amounts = share_amounts(tx, person_ids)
+    if tx.amount >= 0:
+        return amounts
+    return {person_id: _ZERO - amount for person_id, amount in amounts.items()}
 
 
 def person_share(

@@ -24,7 +24,12 @@ from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError, ValidationError
 from src.domain.filters import depositor_of, exclude_non_spending
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.splits import owner_shares, person_share, share_amounts
+from src.domain.splits import (
+    owner_shares,
+    person_share,
+    share_amounts,
+    signed_share_amounts,
+)
 from src.domain.tags import has_tag_prefix, is_tag_namespace
 
 logger = get_logger()
@@ -197,13 +202,19 @@ async def fetch_listed_rows(
     window: DateWindow,
     *,
     tag_filter: TagFilter = ANY_TAGS,
+    account_id: UUID | None = None,
 ) -> list[Transaction]:
-    """Every row in a window, transfers included. For the All list — takes
-    no context so it cannot be "fixed" by accident."""
+    """Every row in a window, transfers included, in one account when
+    `account_id` is given. For the All list and the Read API — takes no
+    context so it cannot be "fixed" by accident. The account is checked in
+    memory, as the tag prefix is: a window holds at most a year of rows."""
     start, end = window
-    return tag_filter.apply_prefix(
+    rows = tag_filter.apply_prefix(
         await uow.transactions.get_by_date_range(start, end, tags=tag_filter.tags)
     )
+    if account_id is None:
+        return rows
+    return [tx for tx in rows if tx.account_id == account_id]
 
 
 async def fetch_payer_rows(
@@ -302,23 +313,43 @@ class TransactionShares:
 NO_SHARES = TransactionShares(percentages={}, amounts={})
 
 
-def row_shares(tx: Transaction, ctx: ReconciliationContext) -> TransactionShares:
-    """The row's split, or NO_SHARES. A row whose payer or owners are not
-    the couple (stale data) logs a warning instead of failing the read."""
-    kind = ctx.category_kinds.get(tx.category)
-    if kind is not None and not is_spending_kind(kind) and depositor_of(tx) is None:
-        return NO_SHARES
+def _resolve_shares(
+    tx: Transaction, ctx: ReconciliationContext, *, signed: bool
+) -> TransactionShares:
+    """The row's split, or NO_SHARES when its payer or owners are not the
+    couple (stale data): that logs a warning instead of failing the read."""
     person_ids = ctx.person_ids
+    amounts_of = signed_share_amounts if signed else share_amounts
     try:
         return TransactionShares(
             percentages=owner_shares(tx, person_ids),
-            amounts=share_amounts(tx, person_ids),
+            amounts=amounts_of(tx, person_ids),
         )
     except InvariantViolationError as e:
         logger.warning(
             "transaction_shares_unresolved", transaction_id=str(tx.id), error=str(e)
         )
         return NO_SHARES
+
+
+def row_shares(tx: Transaction, ctx: ReconciliationContext) -> TransactionShares:
+    """The row's split as the pages list it, or NO_SHARES (see
+    TransactionShares). Amounts are unsigned."""
+    kind = ctx.category_kinds.get(tx.category)
+    if kind is not None and not is_spending_kind(kind) and depositor_of(tx) is None:
+        return NO_SHARES
+    return _resolve_shares(tx, ctx, signed=False)
+
+
+def ledger_shares(tx: Transaction, ctx: ReconciliationContext) -> TransactionShares:
+    """The row's stored split whatever its category kind, for the Read API.
+
+    Each amount has the row's sign, so the amounts sum to the row's amount
+    and the percentages to 100. NO_SHARES only on stale data, as in
+    `row_shares`. A transfer or income row keeps its split here; a reader
+    leaves it out of spending by its group kind.
+    """
+    return _resolve_shares(tx, ctx, signed=True)
 
 
 def with_shares(

@@ -12,6 +12,7 @@ from src.domain.splits import (
     owner_shares,
     person_share,
     share_amounts,
+    signed_share_amounts,
 )
 from tests.fixtures.factories import ALICE, BOB, COUPLE_IDS, make_transaction
 
@@ -224,3 +225,23 @@ def test_check_owner_shares_rejects_bad_shares(
 ) -> None:
     with pytest.raises(ValueError, match=message):
         check_owner_shares(shares)
+
+
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        (Decimal("-33.33"), {ALICE.id: Decimal("-16.67"), BOB.id: Decimal("-16.66")}),
+        (Decimal("33.33"), {ALICE.id: Decimal("16.67"), BOB.id: Decimal("16.66")}),
+        (Decimal("0.00"), {ALICE.id: Decimal("0.00"), BOB.id: Decimal("0.00")}),
+    ],
+)
+def test_signed_share_amounts_carry_the_sign_and_sum_to_the_amount(
+    amount: Decimal, expected: dict[UUID, Decimal]
+) -> None:
+    tx = make_transaction(payer_person_id=ALICE.id, payer_percentage=50, amount=amount)
+
+    shares = signed_share_amounts(tx, COUPLE_IDS)
+
+    assert shares == expected
+    assert sum(shares.values()) == amount
+    assert all(not a.is_signed() for a in shares.values() if a == 0)
