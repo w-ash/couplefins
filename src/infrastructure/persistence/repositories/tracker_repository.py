@@ -540,7 +540,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
         stmt = (
             select(TrackerChangeModel)
             .where(TrackerChangeModel.state == state)
-            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.id)
+            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.seq.desc())
         )
         return [
             self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
@@ -550,7 +550,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
         stmt = (
             select(TrackerChangeModel)
             .where(TrackerChangeModel.actor_kind == actor_kind)
-            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.id)
+            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.seq.desc())
         )
         return [
             self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
