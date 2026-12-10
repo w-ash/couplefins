@@ -1,6 +1,6 @@
 """Tables of the work tracker. Constraints mirror migration 0021, where each is named."""
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, Sequence, String
+from sqlalchemy import BigInteger, ForeignKey, Identity, Integer, Sequence, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.infrastructure.persistence.models.base import Base
@@ -86,6 +86,10 @@ class TrackerChangeModel(Base):
     __tablename__ = "tracker_changes"
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
+    # Insertion order, set by the database; orders the changes of one write.
+    seq: Mapped[int] = mapped_column(
+        BigInteger, Identity(), nullable=False, unique=True
+    )
     at: Mapped[str] = mapped_column(String, nullable=False)
     actor_kind: Mapped[str] = mapped_column(String, nullable=False)
     person_id: Mapped[str | None] = mapped_column(String, _fk("persons"))

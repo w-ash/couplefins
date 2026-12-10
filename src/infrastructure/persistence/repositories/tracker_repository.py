@@ -503,7 +503,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
         stmt = (
             select(TrackerChangeModel)
             .where(TrackerChangeModel.record_id.in_([str(r) for r in record_ids]))
-            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.id)
+            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.seq.desc())
         )
         return [
             self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
@@ -511,7 +511,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
 
     async def list_all(self) -> list[TrackerChange]:
         stmt = select(TrackerChangeModel).order_by(
-            TrackerChangeModel.at, TrackerChangeModel.id
+            TrackerChangeModel.at, TrackerChangeModel.seq
         )
         return [
             self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()

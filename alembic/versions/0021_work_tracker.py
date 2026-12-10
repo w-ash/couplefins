@@ -168,6 +168,8 @@ def upgrade() -> None:
     op.create_table(
         "tracker_changes",
         sa.Column("id", sa.String(), primary_key=True),
+        # Insertion order, which orders the changes of one write (they share a time).
+        sa.Column("seq", sa.BigInteger(), sa.Identity(), nullable=False, unique=True),
         sa.Column("at", sa.String(), nullable=False),
         sa.Column("actor_kind", sa.String(), nullable=False),
         sa.Column("person_id", sa.String(), _fk("persons"), nullable=True),
