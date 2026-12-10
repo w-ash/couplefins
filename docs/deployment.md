@@ -215,6 +215,24 @@ side is named) and the app, booted against the copy, reports `schema_ok: true` o
 real data. The scratch database is deleted after a pass and after a failure; a Neon
 scratch branch also expires after a day.
 
+## Rehearsing the import (before the cutover)
+
+The pages are checked against data shaped like the household's, on a throwaway copy only
+the maintainer uses; production keeps one record throughout. Each rehearsal starts fresh:
+
+1. `scripts/restore-test.sh --keep` restores the newest dump into a scratch database (or
+   `--target neon` into a scratch branch) and prints its name.
+2. Run the app against it with the tracker open:
+   `DATABASE__URL=<scratch URL with +asyncpg> TRACKER__OPEN=true pnpm dev`.
+3. Make the importer's token on the scratch database:
+   `DATABASE__URL=<scratch URL> uv run python -m src.cli tokens create importer --role importer --expires 7d`.
+4. Run the private importer against `http://localhost:8001` with that token, then read
+   `GET /api/ext/v1/tracker/checks` with it: `passed` must be true and the counts must
+   match the importer's manifest.
+5. Check each Work page at phone and laptop width.
+6. Drop the scratch database (`dropdb`, or `neonctl branches delete`) when done, after a
+   pass and after a failure.
+
 ## Configuration reference
 
 Non-secret values live in `fly.toml`'s `[env]` and are versioned with the code:
