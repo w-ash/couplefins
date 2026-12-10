@@ -8,6 +8,11 @@ import { getInsightsMock } from "@/api/generated/insights/insights.msw";
 import { getPersonsMock } from "@/api/generated/persons/persons.msw";
 import { getReconciliationMock } from "@/api/generated/reconciliation/reconciliation.msw";
 import { getSettlementsMock } from "@/api/generated/settlements/settlements.msw";
+import {
+  getGetTokenRolesMockHandler,
+  getGetTokensMockHandler,
+  getGetTokenWarningsMockHandler,
+} from "@/api/generated/tokens/tokens.msw";
 import { getTransactionsMock } from "@/api/generated/transactions/transactions.msw";
 import { getUploadsMock } from "@/api/generated/uploads/uploads.msw";
 
@@ -32,4 +37,8 @@ export const server = setupServer(
   ...getSettlementsMock(),
   ...getInsightsMock(),
   ...getHouseMock(),
+  // No tokens by default, so the expiry banner stays out of unrelated tests.
+  getGetTokensMockHandler([]),
+  getGetTokenWarningsMockHandler([]),
+  getGetTokenRolesMockHandler([]),
 );

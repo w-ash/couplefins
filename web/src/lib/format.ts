@@ -66,6 +66,17 @@ export function formatShortDate(iso: string): string {
   return dateFmt.format(new Date(iso));
 }
 
+const fullDateFmt = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+/** "Dec 9, 2026" for an ISO timestamp. */
+export function formatFullDate(iso: string): string {
+  return fullDateFmt.format(new Date(iso));
+}
+
 export function formatDateTime(isoString: string): string {
   return dateTimeFmt.format(new Date(isoString));
 }

@@ -97,7 +97,7 @@ describe("SettingsPage", () => {
 
     await waitFor(() => {
       const sections = screen.getAllByRole("region");
-      expect(sections).toHaveLength(6);
+      expect(sections).toHaveLength(7);
 
       expect(sections[0]).toHaveAttribute(
         "aria-labelledby",
@@ -113,7 +113,8 @@ describe("SettingsPage", () => {
         "settings-settlement-merchants",
       );
       expect(sections[4]).toHaveAttribute("aria-labelledby", "settings-house");
-      expect(sections[5]).toHaveAttribute("aria-labelledby", "settings-system");
+      expect(sections[5]).toHaveAttribute("aria-labelledby", "settings-tokens");
+      expect(sections[6]).toHaveAttribute("aria-labelledby", "settings-system");
     });
   });
 

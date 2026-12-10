@@ -5,6 +5,7 @@ import { useHealthCheck } from "@/api/generated/health/health";
 import { BottomNav } from "@/components/BottomNav";
 import { ChatEdgeTab } from "@/components/chat/ChatEdgeTab";
 import { Sidebar } from "@/components/Sidebar";
+import { TokenExpiryBanner } from "@/components/TokenExpiryBanner";
 
 const ChatPanel = lazy(() =>
   import("@/components/chat/ChatPanel").then((m) => ({
@@ -47,6 +48,7 @@ export function AppLayout() {
         id="main-content"
         className="flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
       >
+        <TokenExpiryBanner />
         <Outlet />
       </main>
       {chatAvailable &&

@@ -1,5 +1,6 @@
 import { Lock, LockOpen } from "lucide-react";
 import { Button } from "@/components/Button";
+import { formatFullDate } from "@/lib/format";
 
 interface FinalizationBannerProps {
   isFinalized: boolean;
@@ -8,15 +9,6 @@ interface FinalizationBannerProps {
   onUnfinalize: () => void;
   isPending: boolean;
   warnings?: string[];
-}
-
-function formatFinalizedDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
 }
 
 export function FinalizationBanner({
@@ -39,7 +31,7 @@ export function FinalizationBanner({
             Month locked
             {finalizedAt && (
               <span className="ml-1 font-normal text-primary-muted-foreground/70">
-                {formatFinalizedDate(finalizedAt)}
+                {formatFullDate(finalizedAt)}
               </span>
             )}
           </span>

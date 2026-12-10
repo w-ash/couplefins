@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PersonAccountSettings } from "@/components/PersonAccountSettings";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SettlementMerchantsEditor } from "@/components/SettlementMerchantsEditor";
+import { TokensSettings } from "@/components/TokensSettings";
 import { PAGE_PADDING } from "@/lib/layout";
 
 export function SettingsPage() {
@@ -75,6 +76,15 @@ export function SettingsPage() {
             description="The co-owned home: which contributions count toward shares, the repair threshold, and the balance last read from the bank."
           />
           <CoOwnedAssetEditor />
+        </Card>
+
+        <Card as="section" aria-labelledby="settings-tokens">
+          <SectionHeader
+            id="settings-tokens"
+            title="Tokens"
+            description="Each job or agent that calls Couplefins has its own token. Either of you can create, rotate, or revoke any of them."
+          />
+          <TokensSettings />
         </Card>
 
         {/* System */}

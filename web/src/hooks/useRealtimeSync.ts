@@ -16,6 +16,10 @@ import { getGetSpendingTrendsQueryKey } from "@/api/generated/insights/insights"
 import { getGetReconciliationQueryKey } from "@/api/generated/reconciliation/reconciliation";
 import { getGetAccountsQueryKey } from "@/api/generated/settings/settings";
 import { getGetSettleUpDataQueryKey } from "@/api/generated/settlements/settlements";
+import {
+  getGetTokensQueryKey,
+  getGetTokenWarningsQueryKey,
+} from "@/api/generated/tokens/tokens";
 import { getGetTagsQueryKey } from "@/api/generated/transactions/transactions";
 import { subscribe } from "@/lib/event-source";
 
@@ -47,6 +51,12 @@ export const HOUSE_QUERY_KEYS = [
   getGetTagsQueryKey(),
 ] as const;
 
+/** Queries a token change refetches; also served by the SSE `tokens` event. */
+export const TOKEN_QUERY_KEYS = [
+  getGetTokensQueryKey(),
+  getGetTokenWarningsQueryKey(),
+] as const;
+
 export const ENTITY_QUERY_KEYS: Record<
   string,
   readonly (readonly unknown[])[]
@@ -73,6 +83,7 @@ export const ENTITY_QUERY_KEYS: Record<
     getGetDashboardQueryKey(),
   ],
   budgets: [getGetBudgetOverviewQueryKey(), getGetBudgetsQueryKey()],
+  tokens: TOKEN_QUERY_KEYS,
   // A group's kind and a category's group feed the server-side spending and
   // settlement math, so every derived page refetches too. Served twice: by
   // the SSE "category_groups" event a partner's edit broadcasts, and by the
