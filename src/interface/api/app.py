@@ -34,6 +34,7 @@ from src.interface.api.routes.category_groups import router as category_groups_r
 from src.interface.api.routes.chat import router as chat_router
 from src.interface.api.routes.dashboard import router as dashboard_router
 from src.interface.api.routes.events import router as events_router
+from src.interface.api.routes.ext import EXT_PREFIX, router as ext_router
 from src.interface.api.routes.health import router as health_router
 from src.interface.api.routes.house import router as house_router
 from src.interface.api.routes.insights import router as insights_router
@@ -41,6 +42,7 @@ from src.interface.api.routes.persons import router as persons_router
 from src.interface.api.routes.reconciliation import router as reconciliation_router
 from src.interface.api.routes.settings import router as settings_router
 from src.interface.api.routes.settlements import router as settlements_router
+from src.interface.api.routes.tokens import router as tokens_router
 from src.interface.api.routes.transactions import router as transactions_router
 from src.interface.api.routes.uploads import router as uploads_router
 
@@ -157,6 +159,8 @@ def create_app() -> FastAPI:
     app.include_router(house_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(events_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(chat_router, prefix=AppConfig.API_V1_PREFIX)
+    app.include_router(tokens_router, prefix=AppConfig.API_V1_PREFIX)
+    app.include_router(ext_router, prefix=EXT_PREFIX)
 
     # Last: the SPA catch-all matches every path, so any route registered after
     # it would be unreachable.

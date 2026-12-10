@@ -1,17 +1,32 @@
-from fastapi import Request
+from collections.abc import Awaitable, Callable
+
+from fastapi import Request, Response
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
+from structlog.stdlib import get_logger
 
 from src.application.chat.protocols import LLMClientProtocol
 from src.application.runner import execute_use_case
+from src.application.use_cases.service_tokens.authenticate import (
+    AuthenticateTokenCommand,
+    AuthenticateTokenUseCase,
+    ServicePrincipal,
+)
 from src.config.settings import get_settings
 from src.domain.entities.person import Person
 from src.domain.exceptions import (
     AuthenticationError,
     ChatUnavailableError,
+    ForbiddenError,
     NotFoundError,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.service_tokens import EXPIRES_HEADER
 from src.infrastructure.auth.apple import AppleSignIn
 from src.infrastructure.auth.tokens import decode_access_token
+from src.interface.api.request_logging import PRINCIPAL_STATE_KEY
+
+logger = get_logger()
 
 _llm_client: LLMClientProtocol | None = None
 
@@ -57,3 +72,71 @@ def get_apple_sign_in() -> AppleSignIn:
     if not apple.configured:
         raise NotFoundError("Sign in with Apple is not configured")
     return AppleSignIn(apple)
+
+
+def _bearer(request: Request) -> str:
+    header = request.headers.get("authorization", "")
+    scheme, _, credential = header.partition(" ")
+    if scheme.lower() != "bearer" or not credential.strip():
+        raise AuthenticationError("A bearer token is required")
+    return credential.strip()
+
+
+async def get_service_principal(
+    request: Request, response: Response
+) -> ServicePrincipal:
+    """Resolve ``Authorization: Bearer cfns_...`` to its principal, on every request.
+
+    Only the header counts: a session cookie never authenticates here, and a token in
+    the URL is never read. A token inside its warning window gets the
+    ``Couplefins-Token-Expires`` header on the response.
+    """
+    route = request.url.path
+    try:
+        principal = await execute_use_case(
+            lambda uow: AuthenticateTokenUseCase().execute(
+                AuthenticateTokenCommand(secret=_bearer(request), route=route), uow
+            )
+        )
+    except AuthenticationError as e:
+        logger.warning("service_token_refused", route=route, reason=str(e))
+        raise
+    setattr(request.state, PRINCIPAL_STATE_KEY, principal)
+    if principal.expiring_soon:
+        response.headers[EXPIRES_HEADER] = principal.expires_at.date().isoformat()
+    return principal
+
+
+# Declared by the one route every live token may read: the token's own record.
+SELF_SCOPE = "token:self"
+
+type ScopeCheck = Callable[[Request, Response], Awaitable[ServicePrincipal]]
+
+
+def require_scope(scope: str) -> ScopeCheck:
+    """A dependency that admits a token holding ``scope`` and refuses any other (403)."""
+
+    async def check(request: Request, response: Response) -> ServicePrincipal:
+        principal = await get_service_principal(request, response)
+        if scope != SELF_SCOPE and scope not in principal.scopes:
+            raise ForbiddenError(f"This token lacks the {scope} scope")
+        return principal
+
+    _SCOPE_OF[check] = scope
+    return check
+
+
+# Each scope check made by require_scope, and the scope it requires.
+_SCOPE_OF: dict[object, str] = {}
+
+
+def declared_scopes(dependant: Dependant) -> list[str]:
+    """The scopes a route's dependencies require (see ``require_scope``)."""
+    return [_SCOPE_OF[d.call] for d in dependant.dependencies if d.call in _SCOPE_OF]
+
+
+async def refuse_undeclared_scope(request: Request) -> None:
+    """Router guard for ``/api/ext``: a route that declares no scope refuses every token."""
+    route = request.scope.get("route")
+    if not isinstance(route, APIRoute) or not declared_scopes(route.dependant):
+        raise ForbiddenError("This route declares no scope")

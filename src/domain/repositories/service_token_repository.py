@@ -1,0 +1,16 @@
+from typing import Protocol
+from uuid import UUID
+
+from src.domain.entities.service_token import ServiceToken
+
+
+class ServiceTokenRepositoryProtocol(Protocol):
+    """Tokens are never deleted: a revoked or expired token stays on the list."""
+
+    async def get_by_id(self, id: UUID) -> ServiceToken | None: ...
+    async def get_by_hash(self, token_hash: str) -> ServiceToken | None: ...
+    # Tokens not revoked and not rotated away, with this name.
+    async def get_current_by_name(self, name: str) -> list[ServiceToken]: ...
+    # Newest first.
+    async def list_all(self) -> list[ServiceToken]: ...
+    async def save(self, entity: ServiceToken) -> ServiceToken: ...

@@ -1,7 +1,9 @@
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Callable, Generator
+from contextlib import asynccontextmanager
 import os
 
 from dotenv import load_dotenv
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Auth, Request
 import pytest
 from sqlalchemy import create_engine, text
@@ -85,8 +87,11 @@ async def db_session() -> AsyncGenerator[AsyncSession]:
     await engine.dispose()
 
 
-@pytest.fixture
-async def client() -> AsyncGenerator[AsyncClient]:
+@asynccontextmanager
+async def app_client(
+    configure: Callable[[FastAPI], None] | None = None,
+) -> AsyncGenerator[AsyncClient]:
+    """A client for a fresh app on the test database; ``configure`` may add routes."""
     from src.infrastructure.persistence.database.db_connection import (
         _get_engine,
         dispose_engine,
@@ -106,6 +111,8 @@ async def client() -> AsyncGenerator[AsyncClient]:
     )
 
     app = create_app()
+    if configure is not None:
+        configure(app)
     await execute_use_case(seed_category_groups)
     await execute_use_case(seed_settlement_merchants)
 
@@ -118,6 +125,12 @@ async def client() -> AsyncGenerator[AsyncClient]:
     await _truncate_all(_get_engine())
     await dispose_engine()
     reset_settings()
+
+
+@pytest.fixture
+async def client() -> AsyncGenerator[AsyncClient]:
+    async with app_client() as ac:
+        yield ac
 
 
 async def setup_couple(

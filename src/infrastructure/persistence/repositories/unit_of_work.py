@@ -29,6 +29,9 @@ from src.infrastructure.persistence.repositories.person_repository import (
 from src.infrastructure.persistence.repositories.reconciliation_period_repository import (
     ReconciliationPeriodRepository,
 )
+from src.infrastructure.persistence.repositories.service_token_repository import (
+    ServiceTokenRepository,
+)
 from src.infrastructure.persistence.repositories.settlement_merchant_repository import (
     SettlementMerchantRepository,
 )
@@ -71,6 +74,7 @@ class UnitOfWork:
         self.co_owned_assets = CoOwnedAssetRepository(session)
         self.loans = LoanRepository(session)
         self.obligations = ObligationRepository(session)
+        self.service_tokens = ServiceTokenRepository(session)
 
     async def __aenter__(self) -> Self:
         return self

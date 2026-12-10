@@ -26,7 +26,10 @@ def optional_str(value: UUID | None) -> str | None:
     return str(value) if value else None
 
 
-class BaseRepository[TEntity, TModel: Base]:
+class NoDeleteRepository[TEntity, TModel: Base]:
+    """Reads and saves. Records whose history is permanent (service tokens, the
+    tracker) use this base, which has no delete."""
+
     _model_class: type[TModel]
 
     def __init__(self, session: AsyncSession) -> None:
@@ -69,12 +72,6 @@ class BaseRepository[TEntity, TModel: Base]:
         await self._session.flush()
         return [self._to_domain(m) for m in merged]
 
-    async def delete(self, id: UUID) -> bool:
-        stmt = sa_delete(self._model_class).where(self._model_class.id == str(id))  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownArgumentType]
-        result = await self._session.execute(stmt)
-        await self._session.flush()
-        return isinstance(result, CursorResult) and result.rowcount > 0
-
     async def _execute_rowcount(self, stmt: Executable) -> int:
         result = await self._session.execute(stmt)
         await self._session.flush()
@@ -87,3 +84,11 @@ class BaseRepository[TEntity, TModel: Base]:
             select(func.count()).select_from(self._model_class)
         )
         return result.scalar_one()
+
+
+class BaseRepository[TEntity, TModel: Base](NoDeleteRepository[TEntity, TModel]):
+    async def delete(self, id: UUID) -> bool:
+        stmt = sa_delete(self._model_class).where(self._model_class.id == str(id))  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownArgumentType]
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return isinstance(result, CursorResult) and result.rowcount > 0

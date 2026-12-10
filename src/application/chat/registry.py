@@ -713,6 +713,12 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     # joint re-keys both partners' imported rows, a Settings decision.
     "MarkAccountJointUseCase",
     "UnmarkAccountJointUseCase",
+    # 2026-12-10: service tokens are credentials. Owners create, rotate, and
+    # revoke them on the Settings page; a chat must never mint or see one.
+    "CreateTokenUseCase",
+    "RotateTokenUseCase",
+    "RevokeTokenUseCase",
+    "EndOverlapUseCase",
 })
 
 # Excluded because chat has no file input/output channel, not by policy.
@@ -729,6 +735,8 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "SeedSettlementMerchantsUseCase",
     "ListPersonsUseCase",
     "ListCategoryGroupsUseCase",
+    # Resolves a bearer token on each /api/ext request; no person calls it.
+    "AuthenticateTokenUseCase",
 })
 
 # Parity is complete as of v1.8.2 — there is no pending bucket. A new use

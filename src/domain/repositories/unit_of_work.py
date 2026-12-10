@@ -21,6 +21,9 @@ from src.domain.repositories.person_repository import PersonRepositoryProtocol
 from src.domain.repositories.reconciliation_period_repository import (
     ReconciliationPeriodRepositoryProtocol,
 )
+from src.domain.repositories.service_token_repository import (
+    ServiceTokenRepositoryProtocol,
+)
 from src.domain.repositories.settlement_merchant_repository import (
     SettlementMerchantRepositoryProtocol,
 )
@@ -40,7 +43,7 @@ from src.domain.repositories.transaction_repository import TransactionRepository
 from src.domain.repositories.upload_repository import UploadRepositoryProtocol
 
 
-class UnitOfWorkProtocol(Protocol):
+class UnitOfWorkProtocol(Protocol):  # ruff: ignore[too-many-public-methods] (one per repository)
     @property
     def persons(self) -> PersonRepositoryProtocol: ...
 
@@ -90,6 +93,9 @@ class UnitOfWorkProtocol(Protocol):
 
     @property
     def obligations(self) -> ObligationRepositoryProtocol: ...
+
+    @property
+    def service_tokens(self) -> ServiceTokenRepositoryProtocol: ...
 
     async def __aenter__(self) -> Self: ...
 

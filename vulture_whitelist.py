@@ -156,3 +156,9 @@ if TYPE_CHECKING:
 
     LoanBalance.principal_paid
     LoanBalance.interest_paid
+
+    # --- Service token response fields: serialized by FastAPI ---
+
+    from src.interface.api.schemas.tokens import TokenResponse
+
+    TokenResponse.long_lived

@@ -18,6 +18,7 @@ from src.infrastructure.persistence.models.person_model import PersonModel
 from src.infrastructure.persistence.models.reconciliation_period_model import (
     ReconciliationPeriodModel,
 )
+from src.infrastructure.persistence.models.service_token_model import ServiceTokenModel
 from src.infrastructure.persistence.models.settlement_merchant_model import (
     SettlementMerchantModel,
 )
@@ -45,6 +46,7 @@ __all__ = [
     "ObligationModel",
     "PersonModel",
     "ReconciliationPeriodModel",
+    "ServiceTokenModel",
     "SettlementMerchantModel",
     "SettlementModel",
     "SettlementPortionModel",

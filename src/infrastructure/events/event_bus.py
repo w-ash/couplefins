@@ -13,6 +13,7 @@ type BroadcastEntity = Literal[
     "category_groups",
     "accounts",
     "house",
+    "tokens",
 ]
 
 

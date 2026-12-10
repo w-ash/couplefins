@@ -5,7 +5,13 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import structlog
 from structlog.stdlib import get_logger
 
+from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
+
 logger = get_logger()
+
+# The request-state key that holds a service-token principal, set by
+# get_service_principal and read here to log each token use.
+PRINCIPAL_STATE_KEY = "service_principal"
 
 
 class RequestLoggingMiddleware:
@@ -40,3 +46,19 @@ class RequestLoggingMiddleware:
                 status_code=status_code,
                 duration_ms=duration_ms,
             )
+            _log_token_use(scope, path, status_code)
+
+
+def _log_token_use(scope: Scope, path: str, status_code: int) -> None:
+    """Log each service-token request with the token's name and role, never the secret."""
+    state = cast(dict[str, object], scope.get("state") or {})
+    principal = state.get(PRINCIPAL_STATE_KEY)
+    if not isinstance(principal, ServicePrincipal):
+        return
+    logger.info(
+        "service_token_used",
+        token_name=principal.name,
+        role=principal.role,
+        route=path,
+        status_code=status_code,
+    )
