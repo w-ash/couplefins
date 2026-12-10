@@ -154,7 +154,7 @@ async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
     warnings = [
         t.name
         for t in await list_tokens(uow)
-        if t.state(now) == "live" and expiring_soon(t.expires_at, now)
+        if t.state(now) == "live" and expiring_soon(t.expires_at, now, t.created_at)
     ]
     notices: list[Notice] = []
     for person in sorted(persons, key=lambda p: p.name):

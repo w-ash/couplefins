@@ -158,3 +158,11 @@ class TestState:
         failed = _token().failed(NOW, "expired").failed(NOW, "expired")
         assert failed.failed_uses == 2
         assert failed.last_failed_reason == "expired"
+
+
+def test_a_short_lived_token_warns_only_in_its_last_half() -> None:
+    created = NOW - timedelta(days=1)
+    expires = created + timedelta(days=7)
+    assert not expiring_soon(expires, NOW, created)
+    assert expiring_soon(expires, created + timedelta(days=4), created)
+    assert expiring_soon(NOW + timedelta(days=10), NOW, NOW - timedelta(days=80))

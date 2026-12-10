@@ -102,7 +102,7 @@ export function makeFirstView(
           title: "Shed roof",
           state: "open",
           when: "2026-12-15",
-          detail: "4 item(s) follow from it",
+          detail: "4 items follow from it",
         }),
       ],
       more: 0,

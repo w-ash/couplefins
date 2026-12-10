@@ -53,7 +53,8 @@ class TokenResponse(BaseModel):
             expires_at=t.expires_at,
             long_lived=is_long_lived(t.created_at, t.expires_at),
             state=state,
-            expiring_soon=state == "live" and expiring_soon(t.expires_at, now),
+            expiring_soon=state == "live"
+            and expiring_soon(t.expires_at, now, t.created_at),
             last_used_at=t.last_used_at,
             last_used_route=t.last_used_route,
             rotated_from_id=t.rotated_from_id,

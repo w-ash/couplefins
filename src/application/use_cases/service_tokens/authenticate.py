@@ -67,5 +67,6 @@ class AuthenticateTokenUseCase:
                 scopes=token.scopes,
                 for_person_id=token.for_person_id,
                 expires_at=token.expires_at,
-                expiring_soon=state == "live" and expiring_soon(token.expires_at, now),
+                expiring_soon=state == "live"
+                and expiring_soon(token.expires_at, now, token.created_at),
             )

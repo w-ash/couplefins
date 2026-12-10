@@ -112,11 +112,14 @@ class _Lines:
         change = self.last_status.get(item.id)
         by: str | None = None
         if change is not None:
-            by = (
-                (self.names.get(change.person_id) if change.person_id else None)
-                or change.token_name
-                or change.actor_kind
-            )
+            if change.actor_kind == "import":
+                by = "imported"
+            else:
+                by = (
+                    (self.names.get(change.person_id) if change.person_id else None)
+                    or change.token_name
+                    or change.actor_kind
+                )
         return Line(
             item=item,
             state=view.state,
@@ -129,6 +132,12 @@ class _Lines:
             when=when,
             detail=detail,
         )
+
+
+def _follows(count: int) -> str | None:
+    if count == 0:
+        return None
+    return "1 item follows from it" if count == 1 else f"{count} items follow from it"
 
 
 def _party_name(read: TrackerRead, party_id: UUID | None) -> str | None:
@@ -169,7 +178,7 @@ async def first_view(uow: UnitOfWorkProtocol, person_id: UUID) -> FirstView:
             lines.line(
                 d,
                 when=read.views[d.id].decide_by,
-                detail=f"{len(read.tracker.descendants(d.id))} item(s) follow from it",
+                detail=_follows(len(read.tracker.descendants(d.id))),
             )
             for d in items
             if d.type == "decision" and d.status != "decided"
