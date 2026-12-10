@@ -30,7 +30,7 @@ export function Dialog({
       ref={dialogRef}
       onClose={onClose}
       className={cn(
-        "mx-4 max-h-[90dvh] w-full overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg backdrop:bg-black/40",
+        "m-auto max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg backdrop:bg-black/40",
         sizes[size],
       )}
       {...rest}
