@@ -11,6 +11,7 @@ from src.domain.entities.work import (
     Place,
     PriorityList,
     TrackerChange,
+    WorkCapture,
     WorkItem,
     WorkLink,
 )
@@ -95,3 +96,24 @@ class TrackerImportRepositoryProtocol(Protocol):
 
     async def find(self, kind: str, keys: list[str]) -> dict[str, UUID]: ...
     async def add(self, kind: str, key: str, record_id: UUID, at: datetime) -> None: ...
+
+
+class CaptureRepositoryProtocol(Protocol):
+    async def get_by_id(self, id: UUID) -> WorkCapture | None: ...
+    # Oldest first.
+    async def list_all(self) -> list[WorkCapture]: ...
+    async def save(self, entity: WorkCapture) -> WorkCapture: ...
+
+
+class NoticeEventRepositoryProtocol(Protocol):
+    # The stored reply (JSON) for an event already handled, or None.
+    async def reply_for(self, event_id: str) -> str | None: ...
+    async def add(
+        self,
+        event_id: str,
+        kind: str,
+        person_id: UUID,
+        ref: str | None,
+        at: datetime,
+        reply: str,
+    ) -> None: ...

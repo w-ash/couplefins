@@ -308,6 +308,12 @@ def test_ext_routes_are_the_token_import_and_checks() -> None:
         ("/api/ext/v1/balances", "GET"),
         # The plan model's push, on its own role (test_money.py).
         ("/api/ext/v1/money/snapshots", "PUT"),
+        # The daily notice and its replies, on the sync role (test_notices.py).
+        ("/api/ext/v1/tracker/notices", "GET"),
+        ("/api/ext/v1/tracker/items/{ref}/done", "POST"),
+        ("/api/ext/v1/tracker/items/{ref}/undone", "POST"),
+        ("/api/ext/v1/tracker/captures", "POST"),
+        ("/api/ext/v1/tracker/open-items", "GET"),
     }
 
 

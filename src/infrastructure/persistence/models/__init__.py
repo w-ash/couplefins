@@ -39,6 +39,7 @@ from src.infrastructure.persistence.models.transaction_edit_model import (
 from src.infrastructure.persistence.models.transaction_model import TransactionModel
 from src.infrastructure.persistence.models.upload_model import UploadModel
 from src.infrastructure.persistence.models.work_models import (
+    NoticeEventModel,
     PartyModel,
     PlaceModel,
     PriorityListModel,
@@ -46,6 +47,7 @@ from src.infrastructure.persistence.models.work_models import (
     PriorityListStepModel,
     TrackerChangeModel,
     TrackerImportKeyModel,
+    WorkCaptureModel,
     WorkItemDateModel,
     WorkItemFormerIdModel,
     WorkItemModel,
@@ -63,6 +65,7 @@ __all__ = [
     "CoOwnedAssetModel",
     "CostLineSnapshotModel",
     "LoanModel",
+    "NoticeEventModel",
     "ObligationModel",
     "PartyModel",
     "PersonModel",
@@ -81,6 +84,7 @@ __all__ = [
     "TransactionEditModel",
     "TransactionModel",
     "UploadModel",
+    "WorkCaptureModel",
     "WorkItemDateModel",
     "WorkItemFormerIdModel",
     "WorkItemModel",

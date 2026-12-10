@@ -127,6 +127,14 @@ WRITES: dict[
         f"/changes/{uuid4()}/undo",
         {},
     ),
+    ("POST", "/work/captures/{capture_id}/file"): lambda _: (
+        f"/captures/{uuid4()}/file",
+        {"title": "A capture"},
+    ),
+    ("POST", "/work/captures/{capture_id}/dismiss"): lambda _: (
+        f"/captures/{uuid4()}/dismiss",
+        {"reason": "not needed"},
+    ),
     ("POST", "/work/places"): lambda _: ("/places", {"name": "Front garden"}),
     ("PATCH", "/work/places/{place_id}"): lambda r: (
         f"/places/{r['place']}",
@@ -227,8 +235,8 @@ async def test_open_tracker_applies_every_write(
     bob = await login_as_bob(work.client)
 
     for (method, route), build in WRITES.items():
-        if route.startswith("/work/changes/"):
-            continue  # settling and undoing need an agent's change (test_agent_face.py)
+        if route.startswith(("/work/changes/", "/work/captures/")):
+            continue  # these need an agent's change or a capture (test_agent_face, test_notices)
         path, body = build(records)
         # Bob confirms the decision Alice chose, as its decider.
         auth = bob if route.endswith("/confirm") else None

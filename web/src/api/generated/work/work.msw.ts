@@ -24,6 +24,8 @@ import type {
   CreatePartyRequest,
   CreatePlaceRequest,
   CreatePriorityListRequest,
+  DismissCaptureRequest,
+  FileCaptureRequest,
   FirstViewResponse,
   ItemDateResponse,
   ItemPlaceRequest,
@@ -50,7 +52,9 @@ import {
   getCreatePartyResponseMock,
   getCreatePlaceResponseMock,
   getCreatePriorityListResponseMock,
+  getDismissCaptureResponseMock,
   getEndLinkResponseMock,
+  getFileCaptureResponseMock,
   getGetAgentChangesResponseMock,
   getGetAreasResponseMock,
   getGetCostLinesResponseMock,
@@ -70,7 +74,7 @@ import {
   getUpdatePlaceResponseMock
 } from './work.faker.ts';
 
-export { getGetPriorityListsResponseMock, getCreatePriorityListResponseMock, getGetFirstViewResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetHeldResponseMock, getSettleChangeResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getGetAreasResponseMock, getGetCostLinesResponseMock } from './work.faker.ts';
+export { getGetPriorityListsResponseMock, getCreatePriorityListResponseMock, getGetFirstViewResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetHeldResponseMock, getSettleChangeResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getGetAreasResponseMock, getGetCostLinesResponseMock, getFileCaptureResponseMock, getDismissCaptureResponseMock } from './work.faker.ts';
 
 
 export const getGetPriorityListsMockHandler = (overrideResponse?: PriorityListResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PriorityListResponse[]> | PriorityListResponse[]), options?: RequestHandlerOptions) => {
@@ -394,6 +398,30 @@ export const getGetCostLinesMockHandler = (overrideResponse?: CostLinesResponse 
       })
   }, options)
 }
+
+export const getFileCaptureMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<{ captureId: string }, FileCaptureRequest>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
+  return http.post<{ captureId: string }, FileCaptureRequest>('*/api/v1/work/captures/:captureId/file', async (info: Parameters<HttpResponseResolver<{ captureId: string }, FileCaptureRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getFileCaptureResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getDismissCaptureMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<{ captureId: string }, DismissCaptureRequest>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
+  return http.post<{ captureId: string }, DismissCaptureRequest>('*/api/v1/work/captures/:captureId/dismiss', async (info: Parameters<HttpResponseResolver<{ captureId: string }, DismissCaptureRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDismissCaptureResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getWorkMock = () => [
   getGetPriorityListsMockHandler(),
   getCreatePriorityListMockHandler(),
@@ -421,5 +449,7 @@ export const getWorkMock = () => [
   getGetAgentChangesMockHandler(),
   getUndoChangeMockHandler(),
   getGetAreasMockHandler(),
-  getGetCostLinesMockHandler()
+  getGetCostLinesMockHandler(),
+  getFileCaptureMockHandler(),
+  getDismissCaptureMockHandler()
 ]

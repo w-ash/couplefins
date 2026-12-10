@@ -186,3 +186,26 @@ class TrackerImportKeyModel(Base):
     key: Mapped[str] = mapped_column(String, primary_key=True)
     record_id: Mapped[str] = mapped_column(String, nullable=False)
     imported_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class WorkCaptureModel(Base):
+    __tablename__ = "work_captures"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    person_id: Mapped[str] = mapped_column(String, _fk("persons"), nullable=False)
+    text: Mapped[str] = mapped_column(String, nullable=False)
+    captured_at: Mapped[str] = mapped_column(String, nullable=False)
+    event_id: Mapped[str | None] = mapped_column(String, unique=True)
+    filed_item_id: Mapped[str | None] = mapped_column(String, _fk("work_items"))
+    dismissed_reason: Mapped[str | None] = mapped_column(String)
+
+
+class NoticeEventModel(Base):
+    __tablename__ = "notice_events"
+
+    event_id: Mapped[str] = mapped_column(String, primary_key=True)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    person_id: Mapped[str] = mapped_column(String, _fk("persons"), nullable=False)
+    ref: Mapped[str | None] = mapped_column(String)
+    received_at: Mapped[str] = mapped_column(String, nullable=False)
+    reply: Mapped[str] = mapped_column(String, nullable=False)

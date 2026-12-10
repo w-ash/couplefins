@@ -16,7 +16,7 @@ from attrs import define
 
 from src.application.use_cases.work.held import agent_changes_for, held_for
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
-from src.domain.entities.work import PriorityList, TrackerChange, WorkItem
+from src.domain.entities.work import PriorityList, TrackerChange, WorkCapture, WorkItem
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 SECTION_LIMIT: Final = 5
@@ -65,6 +65,8 @@ class FirstView:
     firm_dues: Section
     held: int
     agent_changes: int
+    # The reader's captures from the daily notice, waiting to be filed.
+    captures: tuple[WorkCapture, ...] = ()
 
 
 def _section(lines: Sequence[Line]) -> Section:
@@ -139,6 +141,11 @@ async def first_view(uow: UnitOfWorkProtocol, person_id: UUID) -> FirstView:
     async with uow:
         changes = await uow.tracker_changes.list_all()
         names = {p.id: p.name for p in await uow.persons.get_all()}
+        captures = [
+            c
+            for c in await uow.captures.list_all()
+            if c.person_id == person_id and c.is_open
+        ]
     held = await held_for(uow, person_id)
     agent = await agent_changes_for(uow, person_id)
     lines = _Lines(read, changes, names)
@@ -225,4 +232,5 @@ async def first_view(uow: UnitOfWorkProtocol, person_id: UUID) -> FirstView:
         firm_dues=_section(firm),
         held=len(held),
         agent_changes=len(agent),
+        captures=tuple(captures),
     )

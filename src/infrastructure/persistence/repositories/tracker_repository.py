@@ -24,6 +24,7 @@ from src.domain.entities.work import (
     PriorityList,
     PriorityStep,
     TrackerChange,
+    WorkCapture,
     WorkItem,
     WorkLink,
 )
@@ -31,6 +32,7 @@ from src.domain.exceptions import NotFoundError
 from src.domain.literals import parse_literal
 from src.infrastructure.persistence.models.work_models import (
     WORK_ITEM_REF_SEQ,
+    NoticeEventModel,
     PartyModel,
     PlaceModel,
     PriorityListModel,
@@ -38,6 +40,7 @@ from src.infrastructure.persistence.models.work_models import (
     PriorityListStepModel,
     TrackerChangeModel,
     TrackerImportKeyModel,
+    WorkCaptureModel,
     WorkItemDateModel,
     WorkItemFormerIdModel,
     WorkItemModel,
@@ -603,6 +606,72 @@ class TrackerImportRepository:
         self._session.add(
             TrackerImportKeyModel(
                 kind=kind, key=key, record_id=str(record_id), imported_at=at.isoformat()
+            )
+        )
+        await self._session.flush()
+
+
+class CaptureRepository(NoDeleteRepository[WorkCapture, WorkCaptureModel]):
+    _model_class = WorkCaptureModel
+
+    @staticmethod
+    def _to_domain(model: WorkCaptureModel) -> WorkCapture:
+        return WorkCapture(
+            id=UUID(model.id),
+            person_id=UUID(model.person_id),
+            text=model.text,
+            captured_at=datetime.fromisoformat(model.captured_at),
+            event_id=model.event_id,
+            filed_item_id=optional_uuid(model.filed_item_id),
+            dismissed_reason=model.dismissed_reason,
+        )
+
+    @staticmethod
+    def _to_model(entity: WorkCapture) -> WorkCaptureModel:
+        return WorkCaptureModel(
+            id=str(entity.id),
+            person_id=str(entity.person_id),
+            text=entity.text,
+            captured_at=entity.captured_at.isoformat(),
+            event_id=entity.event_id,
+            filed_item_id=optional_str(entity.filed_item_id),
+            dismissed_reason=entity.dismissed_reason,
+        )
+
+    async def list_all(self) -> list[WorkCapture]:
+        stmt = select(WorkCaptureModel).order_by(
+            WorkCaptureModel.captured_at, WorkCaptureModel.id
+        )
+        return [
+            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
+        ]
+
+
+class NoticeEventRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def reply_for(self, event_id: str) -> str | None:
+        model = await self._session.get(NoticeEventModel, event_id)
+        return model.reply if model else None
+
+    async def add(
+        self,
+        event_id: str,
+        kind: str,
+        person_id: UUID,
+        ref: str | None,
+        at: datetime,
+        reply: str,
+    ) -> None:
+        self._session.add(
+            NoticeEventModel(
+                event_id=event_id,
+                kind=kind,
+                person_id=str(person_id),
+                ref=ref,
+                received_at=at.isoformat(),
+                reply=reply,
             )
         )
         await self._session.flush()

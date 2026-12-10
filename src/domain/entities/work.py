@@ -315,3 +315,27 @@ class TrackerChange:
             raise ValueError("Every change says why")
         if self.actor_kind == "agent" and not (self.source or "").strip():
             raise ValueError("An agent's change names its source")
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class WorkCapture:
+    """A thought a person captured on their phone, waiting to be filed as an item or
+    dismissed with a reason. Nothing is deleted."""
+
+    id: UUID
+    person_id: UUID
+    text: str
+    captured_at: datetime
+    event_id: str | None = None
+    filed_item_id: UUID | None = None
+    dismissed_reason: str | None = None
+
+    def __attrs_post_init__(self) -> None:
+        if not self.text.strip():
+            raise ValueError("A capture needs words")
+        if self.filed_item_id is not None and self.dismissed_reason is not None:
+            raise ValueError("A capture is filed or dismissed, not both")
+
+    @property
+    def is_open(self) -> bool:
+        return self.filed_item_id is None and self.dismissed_reason is None

@@ -49,9 +49,11 @@ from src.infrastructure.persistence.repositories.settlement_transaction_link_rep
     SettlementTransactionLinkRepository,
 )
 from src.infrastructure.persistence.repositories.tracker_repository import (
+    CaptureRepository,
     FormerIdRepository,
     ItemDateRepository,
     ItemPlaceRepository,
+    NoticeEventRepository,
     PartyRepository,
     PlaceRepository,
     PriorityListRepository,
@@ -92,6 +94,8 @@ class UnitOfWork:
         self.obligations = ObligationRepository(session)
         self.service_tokens = ServiceTokenRepository(session)
         self.money_snapshots = MoneySnapshotRepository(session)
+        self.captures = CaptureRepository(session)
+        self.notice_events = NoticeEventRepository(session)
         self.work_items = WorkItemRepository(session)
         self.work_dates = ItemDateRepository(session)
         self.work_links = WorkLinkRepository(session)

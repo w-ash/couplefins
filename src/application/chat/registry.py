@@ -785,6 +785,9 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     # change, on the Work page, where both values show side by side.
     "SettleChangeUseCase",
     "UndoChangeUseCase",
+    # 2026-12-10: a capture from the daily notice is filed or dismissed on the Work page.
+    "FileCaptureUseCase",
+    "DismissCaptureUseCase",
     # The Work page's first view; chat answers the same questions with search_work.
     "first_view",
 })
@@ -813,6 +816,9 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "newest_change_id",
     # The outside plan model's push, on its money-push token only.
     "PushSnapshotsUseCase",
+    # The daily notice and what the sync job sends back from it (notices scopes).
+    "TickUseCase",
+    "CaptureUseCase",
     # Agents' tiered writes, on the remote MCP endpoint only (agent tokens).
     "AgentUpdateItemUseCase",
     "AgentCreateItemUseCase",

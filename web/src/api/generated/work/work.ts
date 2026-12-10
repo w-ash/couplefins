@@ -33,6 +33,8 @@ import type {
   CreatePartyRequest,
   CreatePlaceRequest,
   CreatePriorityListRequest,
+  DismissCaptureRequest,
+  FileCaptureRequest,
   FirstViewResponse,
   HTTPValidationError,
   ItemDateResponse,
@@ -2820,3 +2822,189 @@ export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>
 
 
 
+export type fileCaptureResponse201 = {
+  data: string
+  status: 201
+}
+
+export type fileCaptureResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type fileCaptureResponseSuccess = (fileCaptureResponse201) & {
+  headers: Headers;
+};
+export type fileCaptureResponseError = (fileCaptureResponse422) & {
+  headers: Headers;
+};
+
+export type fileCaptureResponse = (fileCaptureResponseSuccess | fileCaptureResponseError)
+
+export const getFileCaptureUrl = (captureId: string,) => {
+
+
+
+
+  return `/api/v1/work/captures/${captureId}/file`
+}
+
+/**
+ * File a capture as a new item, open at once.
+ * @summary File Capture
+ */
+export const fileCapture = async (captureId: string,
+    fileCaptureRequest: FileCaptureRequest, options?: Parameters<typeof customFetch>[1]): Promise<fileCaptureResponse> => {
+
+  return customFetch<fileCaptureResponse>(getFileCaptureUrl(captureId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(fileCaptureRequest)
+  }
+);}
+
+
+
+
+
+export const getFileCaptureMutationKey = () => ['fileCapture'] as const;
+
+export const getFileCaptureMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fileCapture>>, TError,FileCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof fileCapture>>, TError,FileCaptureMutationVariables, TContext> => {
+
+const mutationKey = getFileCaptureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof fileCapture>>, FileCaptureMutationVariables> = (props) => {
+          const {captureId,data} = props ?? {};
+
+          return  fileCapture(captureId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FileCaptureMutationResult = NonNullable<Awaited<ReturnType<typeof fileCapture>>>
+    export type FileCaptureMutationBody = FileCaptureRequest
+    export type FileCaptureMutationError = HTTPValidationError
+    export type FileCaptureMutationVariables = {captureId: string;data: FileCaptureRequest}
+
+    /**
+ * File a capture as a new item, open at once.
+ * @summary File Capture
+ */
+export const useFileCapture = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fileCapture>>, TError,FileCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof fileCapture>>,
+        TError,
+        FileCaptureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFileCaptureMutationOptions(options), queryClient);
+    }
+    export type dismissCaptureResponse200 = {
+  data: string
+  status: 200
+}
+
+export type dismissCaptureResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type dismissCaptureResponseSuccess = (dismissCaptureResponse200) & {
+  headers: Headers;
+};
+export type dismissCaptureResponseError = (dismissCaptureResponse422) & {
+  headers: Headers;
+};
+
+export type dismissCaptureResponse = (dismissCaptureResponseSuccess | dismissCaptureResponseError)
+
+export const getDismissCaptureUrl = (captureId: string,) => {
+
+
+
+
+  return `/api/v1/work/captures/${captureId}/dismiss`
+}
+
+/**
+ * @summary Dismiss Capture
+ */
+export const dismissCapture = async (captureId: string,
+    dismissCaptureRequest: DismissCaptureRequest, options?: Parameters<typeof customFetch>[1]): Promise<dismissCaptureResponse> => {
+
+  return customFetch<dismissCaptureResponse>(getDismissCaptureUrl(captureId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dismissCaptureRequest)
+  }
+);}
+
+
+
+
+
+export const getDismissCaptureMutationKey = () => ['dismissCapture'] as const;
+
+export const getDismissCaptureMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissCapture>>, TError,DismissCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissCapture>>, TError,DismissCaptureMutationVariables, TContext> => {
+
+const mutationKey = getDismissCaptureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissCapture>>, DismissCaptureMutationVariables> = (props) => {
+          const {captureId,data} = props ?? {};
+
+          return  dismissCapture(captureId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissCaptureMutationResult = NonNullable<Awaited<ReturnType<typeof dismissCapture>>>
+    export type DismissCaptureMutationBody = DismissCaptureRequest
+    export type DismissCaptureMutationError = HTTPValidationError
+    export type DismissCaptureMutationVariables = {captureId: string;data: DismissCaptureRequest}
+
+    /** @summary Dismiss Capture */
+export const useDismissCapture = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissCapture>>, TError,DismissCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissCapture>>,
+        TError,
+        DismissCaptureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDismissCaptureMutationOptions(options), queryClient);
+    }

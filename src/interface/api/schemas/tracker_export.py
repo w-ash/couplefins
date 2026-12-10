@@ -192,6 +192,10 @@ class _Builder:
         item = self.read.items.get(item_id) if item_id else None
         return ItemRef(ref=format_ref(item.ref), name=item.title) if item else None
 
+    def ref_of(self, item_id: UUID | None) -> str | None:
+        found = self.item_ref(item_id)
+        return found.ref if found else None
+
     def person(self, person_id: UUID | None) -> PersonRef | None:
         p = self.persons.get(person_id) if person_id else None
         return PersonRef(person_id=p.id, name=p.name) if p else None
@@ -342,7 +346,17 @@ class _Builder:
                 )
                 for lst in sorted(read.priority_lists, key=lambda lst: str(lst.id))
             ],
-            captures=[],
+            captures=[
+                ExportCapture(
+                    id=c.id,
+                    person_id=c.person_id,
+                    text=c.text,
+                    captured_at=c.captured_at,
+                    filed_as=self.ref_of(c.filed_item_id),
+                    dismissed_reason=c.dismissed_reason,
+                )
+                for c in sorted(self.export.captures, key=lambda c: str(c.id))
+            ],
             changes=[
                 _change(c, refs.get(c.record_id))
                 for c in sorted(self.export.changes, key=lambda c: str(c.id))
@@ -378,3 +392,50 @@ def _change(c: TrackerChange, ref: str | None) -> ExportChange:
         state=c.state,
         reverses_change_id=c.reverses_change_id,
     )
+
+
+class OpenItemsResponse(BaseModel):
+    """Open items (open, on hold, or decided), each as the export records it, with what
+    would show progress: doer, waiting on, asked on, the booked date, the firm due, and
+    the ``no_news`` flag on underway work with no change for 14 days."""
+
+    items: list[ExportItem]
+
+
+class NoticeSectionOut(BaseModel):
+    heading: str
+    lines: list[str]
+
+
+class NoticeOut(BaseModel):
+    person_id: UUID
+    name: str
+    sections: list[NoticeSectionOut]
+
+
+class NoticesResponse(BaseModel):
+    date: date
+    notices: list[NoticeOut]
+
+
+class TickRequest(BaseModel):
+    person_id: UUID
+    event_id: str
+    at: datetime
+
+
+class TickResponse(BaseModel):
+    ref: str
+    status: str
+    state: str
+
+
+class CaptureRequest(BaseModel):
+    person_id: UUID
+    event_id: str
+    text: str
+    at: datetime
+
+
+class CaptureResponse(BaseModel):
+    id: UUID

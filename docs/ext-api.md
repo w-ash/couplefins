@@ -340,3 +340,45 @@ Reply: the stored push.
 {"as_of": "2026-12-01", "received_at": "...", "areas": [...], "lines": [...],
  "unmatched": ["L3"]}
 ```
+
+## The daily notice and the morning check (v1.17.8)
+
+The `sync` role's allowed scopes gain `notices:read` and `notices:reply`; a live token
+gains them only by rotating with them.
+
+### `GET /api/ext/v1/tracker/notices?date=YYYY-MM-DD` (scope `notices:read`)
+
+```json
+{"date": "2026-12-10",
+ "notices": [{"person_id": "<uuid>", "name": "Alice",
+              "sections": [{"heading": "Firm dues", "lines": ["File the permit · 2027-01-15 · A city office · a fine"]}]}]}
+```
+
+One notice per person, sections in this order, empty ones left out: Firm dues, To
+decide, Yours to do or mark done, Proposed: yes or no, Captured, to file, Held for you,
+Waiting on others, Tokens expiring. Lines are plain words with no ref; each lists the
+same items as that person's first view. `date` defaults to today (UTC).
+
+### `POST /api/ext/v1/tracker/items/{ref}/done` and `/undone` (scope `notices:reply`)
+
+Body `{"person_id", "event_id", "at"}`. Reply `{"ref", "status", "state"}` with `state`
+`applied` or `held`. Idempotent on `event_id`: a retried send gets the same reply and
+lands once. A tick marks the item done as that person with channel `notice`; an untick
+reverses that person's own tick when nothing changed the item since, else it is held
+for that person with both values. A person who neither owns nor does the item gets 403;
+an unknown ref 404; a rule refusal (open work under it) 422. Changes are stamped when
+they land; `at` (the phone's time) is kept with the event.
+
+### `POST /api/ext/v1/tracker/captures` (scope `notices:reply`)
+
+Body `{"person_id", "event_id", "text", "at"}`. Reply `{"id"}`. Idempotent on
+`event_id`. The capture waits on that person's first view until it is filed as an item
+or dismissed with a reason; it is in the export's `captures`, with `filed_as` (a ref)
+once filed.
+
+### `GET /api/ext/v1/tracker/open-items` (scope `tracker:read`)
+
+`{"items": [...]}`: every item that is open, on hold, or decided, each as the export
+records it (doer, waiting on, asked on, booked date, firm due, and `flags`, where
+`no_news` marks underway work with no change for 14 days). An agent token with
+`tracker:read` reads it, and writes what it finds through the MCP endpoint.

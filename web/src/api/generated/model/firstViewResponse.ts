@@ -4,6 +4,7 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { CaptureOut } from './captureOut.ts';
 import type { FirstViewSection } from './firstViewSection.ts';
 import type { FirstViewStep } from './firstViewStep.ts';
 
@@ -19,4 +20,5 @@ export interface FirstViewResponse {
   firm_dues: FirstViewSection;
   held: number;
   agent_changes: number;
+  captures: CaptureOut[];
 }

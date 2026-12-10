@@ -47,6 +47,12 @@ from src.application.use_cases.work.links import (
     SetDateCommand,
     SetDateUseCase,
 )
+from src.application.use_cases.work.notices import (
+    DismissCaptureCommand,
+    DismissCaptureUseCase,
+    FileCaptureCommand,
+    FileCaptureUseCase,
+)
 from src.application.use_cases.work.priority_lists import (
     CreatePriorityListCommand,
     CreatePriorityListUseCase,
@@ -78,6 +84,8 @@ from src.interface.api.schemas.work import (
     CreatePartyRequest,
     CreatePlaceRequest,
     CreatePriorityListRequest,
+    DismissCaptureRequest,
+    FileCaptureRequest,
     FirstViewResponse,
     ItemDateResponse,
     ItemPlaceRequest,
@@ -385,3 +393,28 @@ async def get_cost_lines(item_id: UUID, _user: CurrentUser) -> CostLinesResponse
     """An item's cost lines from the newest snapshot, with their sums."""
     view = await execute_use_case(lambda uow: cost_lines_for(uow, item_id))
     return CostLinesResponse.from_domain(view)
+
+
+@router.post("/work/captures/{capture_id}/file", status_code=201)
+async def file_capture(
+    capture_id: UUID, body: FileCaptureRequest, user: CurrentUser
+) -> UUID:
+    """File a capture as a new item, open at once."""
+    command = FileCaptureCommand(
+        capture_id=capture_id,
+        type=body.type,
+        title=body.title,
+        parent_id=body.parent_id,
+        ctx=_ctx(user, body.why),
+    )
+    return (await _run(lambda uow: FileCaptureUseCase().execute(command, uow))).id
+
+
+@router.post("/work/captures/{capture_id}/dismiss")
+async def dismiss_capture(
+    capture_id: UUID, body: DismissCaptureRequest, user: CurrentUser
+) -> UUID:
+    command = DismissCaptureCommand(
+        capture_id=capture_id, reason=body.reason, ctx=_ctx(user, "Dismissed a capture")
+    )
+    return (await _run(lambda uow: DismissCaptureUseCase().execute(command, uow))).id

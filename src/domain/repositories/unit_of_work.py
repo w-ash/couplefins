@@ -40,9 +40,11 @@ from src.domain.repositories.settlement_transaction_link_repository import (
     SettlementTransactionLinkRepositoryProtocol,
 )
 from src.domain.repositories.tracker_repository import (
+    CaptureRepositoryProtocol,
     FormerIdRepositoryProtocol,
     ItemDateRepositoryProtocol,
     ItemPlaceRepositoryProtocol,
+    NoticeEventRepositoryProtocol,
     PartyRepositoryProtocol,
     PlaceRepositoryProtocol,
     PriorityListRepositoryProtocol,
@@ -114,6 +116,12 @@ class UnitOfWorkProtocol(Protocol):  # ruff: ignore[too-many-public-methods] (on
 
     @property
     def money_snapshots(self) -> MoneySnapshotRepositoryProtocol: ...
+
+    @property
+    def captures(self) -> CaptureRepositoryProtocol: ...
+
+    @property
+    def notice_events(self) -> NoticeEventRepositoryProtocol: ...
 
     @property
     def work_items(self) -> WorkItemRepositoryProtocol: ...

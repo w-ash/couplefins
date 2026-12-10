@@ -103,8 +103,8 @@ ROLES: dict[str, RoleSpec] = {
             "The sync job that keeps the read-only copy on the Mac. It runs unattended: "
             "choose the long-lived expiry and keep it in the Keychain."
         ),
-        allowed=("tracker:read",),
-        preselected=("tracker:read",),
+        allowed=("tracker:read", "notices:read", "notices:reply"),
+        preselected=("tracker:read", "notices:read", "notices:reply"),
     ),
     "money-push": RoleSpec(
         name="money-push",

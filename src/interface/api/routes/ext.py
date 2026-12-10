@@ -4,6 +4,7 @@ A session cookie never authenticates here. A route that declares no scope refuse
 every token (``refuse_undeclared_scope``).
 """
 
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -28,6 +29,14 @@ from src.application.use_cases.work.import_batch import (
     ImportBatchCommand,
     ImportBatchUseCase,
 )
+from src.application.use_cases.work.notices import (
+    CaptureCommand,
+    CaptureUseCase,
+    TickCommand,
+    TickKind,
+    TickUseCase,
+    compose_notices,
+)
 from src.infrastructure.events.event_bus import event_bus
 from src.infrastructure.events.tracker_version import tracker_version
 from src.interface.api.dependencies import (
@@ -44,7 +53,18 @@ from src.interface.api.schemas.read_api import (
     ReadTransactionsQuery,
     ReadTransactionsResponse,
 )
-from src.interface.api.schemas.tracker_export import ExportResponse, VersionResponse
+from src.interface.api.schemas.tracker_export import (
+    CaptureRequest,
+    CaptureResponse,
+    ExportResponse,
+    NoticeOut,
+    NoticeSectionOut,
+    NoticesResponse,
+    OpenItemsResponse,
+    TickRequest,
+    TickResponse,
+    VersionResponse,
+)
 from src.interface.api.schemas.tracker_ext import (
     ChecksResponse,
     ImportBatchRequest,
@@ -166,3 +186,81 @@ async def put_money_snapshots(
     )
     event_bus.broadcast("work")
     return SnapshotPushResponse.from_domain(result)
+
+
+@router.get("/tracker/notices")
+async def get_tracker_notices(
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("notices:read"))],
+    day: Annotated[date | None, Query(alias="date")] = None,
+) -> NoticesResponse:
+    """One notice per person for the day: firm dues first, then what only they can do."""
+    when = day or datetime.now(UTC).date()
+    notices = await execute_use_case(lambda uow: compose_notices(uow, when))
+    return NoticesResponse(
+        date=when,
+        notices=[
+            NoticeOut(
+                person_id=n.person_id,
+                name=n.name,
+                sections=[
+                    NoticeSectionOut(heading=s.heading, lines=list(s.lines))
+                    for s in n.sections
+                ],
+            )
+            for n in notices
+        ],
+    )
+
+
+async def _tick(ref: str, body: TickRequest, kind: TickKind) -> TickResponse:
+    command = TickCommand(
+        event_id=body.event_id, person_id=body.person_id, ref=ref, kind=kind, at=body.at
+    )
+    reply = await execute_use_case(lambda uow: TickUseCase().execute(command, uow))
+    event_bus.broadcast("work")
+    return TickResponse(ref=reply.ref, status=reply.status, state=reply.state)
+
+
+@router.post("/tracker/items/{ref}/done")
+async def tick_item(
+    ref: str,
+    body: TickRequest,
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("notices:reply"))],
+) -> TickResponse:
+    """A tick on a person's phone: the item is done, as that person."""
+    return await _tick(ref, body, "done")
+
+
+@router.post("/tracker/items/{ref}/undone")
+async def untick_item(
+    ref: str,
+    body: TickRequest,
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("notices:reply"))],
+) -> TickResponse:
+    """An untick: reverses that person's own tick, or is held when the item moved since."""
+    return await _tick(ref, body, "undone")
+
+
+@router.post("/tracker/captures")
+async def capture(
+    body: CaptureRequest,
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("notices:reply"))],
+) -> CaptureResponse:
+    """A thought captured on a phone, to file later."""
+    command = CaptureCommand(
+        event_id=body.event_id, person_id=body.person_id, text=body.text, at=body.at
+    )
+    saved = await execute_use_case(lambda uow: CaptureUseCase().execute(command, uow))
+    event_bus.broadcast("work")
+    return CaptureResponse(id=saved.id)
+
+
+@router.get("/tracker/open-items")
+async def get_open_items(
+    _principal: Annotated[ServicePrincipal, Depends(require_scope("tracker:read"))],
+) -> OpenItemsResponse:
+    """Open items with what would show progress, for the morning check."""
+    export = ExportResponse.build(await execute_use_case(export_tracker))
+    return OpenItemsResponse(
+        items=[i for i in export.items if i.status in {"open", "on_hold", "decided"}]
+    )

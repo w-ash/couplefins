@@ -472,6 +472,23 @@ class FirstViewStep(BaseModel):
     projects: list[FirstViewLine]
 
 
+class CaptureOut(BaseModel):
+    id: UUID
+    text: str
+    captured_at: datetime
+
+
+class FileCaptureRequest(BaseModel):
+    type: ItemType = "task"
+    title: str = Field(min_length=1, max_length=300)
+    parent_id: UUID | None = None
+    why: str = Field(default="Filed a capture", min_length=1)
+
+
+class DismissCaptureRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
 class FirstViewResponse(BaseModel):
     as_of: datetime
     priority_list_id: UUID | None
@@ -484,6 +501,7 @@ class FirstViewResponse(BaseModel):
     firm_dues: FirstViewSection
     held: int
     agent_changes: int
+    captures: list[CaptureOut]
 
     @classmethod
     def from_domain(cls, view: FirstView) -> FirstViewResponse:
@@ -507,4 +525,8 @@ class FirstViewResponse(BaseModel):
             firm_dues=FirstViewSection.from_domain(view.firm_dues),
             held=view.held,
             agent_changes=view.agent_changes,
+            captures=[
+                CaptureOut(id=c.id, text=c.text, captured_at=c.captured_at)
+                for c in view.captures
+            ],
         )
