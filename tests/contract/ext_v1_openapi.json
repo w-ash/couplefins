@@ -67,6 +67,50 @@
         "title": "AreaSnapshotOut",
         "type": "object"
       },
+      "CaptureRequest": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "event_id",
+          "text",
+          "at"
+        ],
+        "title": "CaptureRequest",
+        "type": "object"
+      },
+      "CaptureResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "CaptureResponse",
+        "type": "object"
+      },
       "ChecksResponse": {
         "description": "``counts`` by type, then status. ``unplaced``: open tasks and decisions not under\na project; ``unowned``: those with no owner (Proposed aside). ``former_ids`` maps every\nformer ID to its item's ref.",
         "properties": {
@@ -2024,6 +2068,93 @@
         "title": "MonthSettlementStatus",
         "type": "string"
       },
+      "NoticeOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeSectionOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person_id",
+          "name",
+          "sections"
+        ],
+        "title": "NoticeOut",
+        "type": "object"
+      },
+      "NoticeSectionOut": {
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "heading",
+          "lines"
+        ],
+        "title": "NoticeSectionOut",
+        "type": "object"
+      },
+      "NoticesResponse": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeOut"
+            },
+            "title": "Notices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "notices"
+        ],
+        "title": "NoticesResponse",
+        "type": "object"
+      },
+      "OpenItemsResponse": {
+        "description": "Open items (open, on hold, or decided), each as the export records it, with what\nwould show progress: doer, waiting on, asked on, the booked date, the firm due, and\nthe ``no_news`` flag on underway work with no change for 14 days.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OpenItemsResponse",
+        "type": "object"
+      },
       "PartyKind": {
         "enum": [
           "person",
@@ -2766,6 +2897,54 @@
       "StatusIn": {
         "$ref": "#/components/schemas/ItemStatus"
       },
+      "TickRequest": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "event_id",
+          "at"
+        ],
+        "title": "TickRequest",
+        "type": "object"
+      },
+      "TickResponse": {
+        "properties": {
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "state"
+        ],
+        "title": "TickResponse",
+        "type": "object"
+      },
       "TokenSelfResponse": {
         "properties": {
           "expires_at": {
@@ -3039,6 +3218,48 @@
         ]
       }
     },
+    "/api/ext/v1/tracker/captures": {
+      "post": {
+        "description": "A thought captured on a phone, to file later.",
+        "operationId": "capture",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
     "/api/ext/v1/tracker/checks": {
       "get": {
         "description": "Counts, every link, loops, open work not under a project or unowned, former IDs.",
@@ -3120,6 +3341,185 @@
           }
         },
         "summary": "Import Tracker Batch",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/tracker/items/{ref}/done": {
+      "post": {
+        "description": "A tick on a person's phone: the item is done, as that person.",
+        "operationId": "tick_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tick Item",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/tracker/items/{ref}/undone": {
+      "post": {
+        "description": "An untick: reverses that person's own tick, or is held when the item moved since.",
+        "operationId": "untick_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Untick Item",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/tracker/notices": {
+      "get": {
+        "description": "One notice per person for the day: firm dues first, then what only they can do.",
+        "operationId": "get_tracker_notices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tracker Notices",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/tracker/open-items": {
+      "get": {
+        "description": "Open items with what would show progress, for the morning check.",
+        "operationId": "get_open_items",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenItemsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Open Items",
         "tags": [
           "ext"
         ]
