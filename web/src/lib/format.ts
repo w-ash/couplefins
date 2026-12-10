@@ -85,6 +85,11 @@ export function formatCurrency(amount: number): string {
   return currencyFmt.format(amount);
 }
 
+/** A decimal string from the API as currency, or an em dash when absent. */
+export function formatMoney(value: string | null): string {
+  return value === null ? "—" : formatCurrency(Number(value));
+}
+
 /** A percent with a fixed number of decimals, e.g. "6.00%" for (6, 2). */
 export function formatPercent(value: number, digits = 1): string {
   return `${value.toFixed(digits)}%`;

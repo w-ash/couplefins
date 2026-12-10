@@ -96,6 +96,9 @@ export function WorkPage() {
             <Link to="/work/records" className={actionLinkClass}>
               Parties and places
             </Link>
+            <Link to="/work/areas" className={actionLinkClass}>
+              Areas
+            </Link>
           </nav>
         </div>
       )}

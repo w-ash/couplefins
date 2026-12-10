@@ -1,6 +1,9 @@
 import { HttpResponse, http } from "msw";
 import type {
+  AreaViewResponse,
   ChangeResponse,
+  CostLineOut,
+  CostLinesResponse,
   FirstViewLine,
   FirstViewResponse,
   PersonResponse,
@@ -302,12 +305,105 @@ export function makeChange(
 }
 
 /** Serve the Work reads: the first view, the tracker, the people, and empty lists. */
+/** A cost line from the plan model, with no figures unless given. */
+export function makeCostLine(
+  overrides: Partial<CostLineOut> = {},
+): CostLineOut {
+  return {
+    line_key: "L1",
+    area_key: "yard",
+    item_ref: null,
+    label: "Metal sheets",
+    low: null,
+    high: null,
+    basis: null,
+    committed: null,
+    paid: null,
+    forecast: null,
+    payee: null,
+    ...overrides,
+  };
+}
+
+/** The roof decision's cost lines: Metal roof has two, Shingle roof one. */
+export function makeRoofCosts(): CostLinesResponse {
+  return {
+    as_of: "2026-12-01",
+    groups: [
+      {
+        item_id: IDS.metal,
+        title: "Metal roof",
+        status: "open",
+        dropped: false,
+        lines: [
+          makeCostLine({
+            line_key: "L1",
+            label: "Metal sheets",
+            low: "1200.00",
+            high: "1800.00",
+            basis: "quote",
+            forecast: "1500.00",
+          }),
+          makeCostLine({
+            line_key: "L2",
+            label: "Flashing kit",
+            low: "150.00",
+            high: "250.00",
+            committed: "180.00",
+            forecast: "200.00",
+          }),
+        ],
+        low: "1350.00",
+        high: "2050.00",
+        committed: "180.00",
+        forecast: "1700.00",
+      },
+      {
+        item_id: IDS.shingle,
+        title: "Shingle roof",
+        status: "dropped",
+        dropped: true,
+        lines: [
+          makeCostLine({
+            line_key: "L3",
+            label: "Shingle bundles",
+            low: "900.00",
+            high: "1100.00",
+          }),
+        ],
+        low: "900.00",
+        high: "1100.00",
+        committed: "0",
+        forecast: "0",
+      },
+    ],
+    low: "2250.00",
+    high: "3150.00",
+    committed: "180.00",
+    forecast: "1700.00",
+  };
+}
+
+/** No snapshot from the plan model yet. */
+export const NO_COSTS: CostLinesResponse = {
+  as_of: null,
+  groups: [],
+  low: "0",
+  high: "0",
+  committed: "0",
+  forecast: "0",
+};
+
+export const NO_AREAS: AreaViewResponse = { as_of: null, areas: [] };
+
 export function serveWork({
   firstView = makeFirstView(),
   tracker = makeTracker(),
   history = [] as ChangeResponse[],
   held = [] as ChangeResponse[],
   agent = [] as ChangeResponse[],
+  areas = NO_AREAS,
+  costs = NO_COSTS,
 } = {}) {
   server.use(
     http.get("/api/v1/work", () => HttpResponse.json(firstView)),
@@ -318,6 +414,10 @@ export function serveWork({
     ),
     http.get("/api/v1/work/held", () => HttpResponse.json(held)),
     http.get("/api/v1/work/agent-changes", () => HttpResponse.json(agent)),
+    http.get("/api/v1/work/areas", () => HttpResponse.json(areas)),
+    http.get("/api/v1/work/items/:id/cost-lines", () =>
+      HttpResponse.json(costs),
+    ),
   );
 }
 

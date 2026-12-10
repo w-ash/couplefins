@@ -43,6 +43,10 @@ describe("WorkPage", () => {
     expect(
       within(region("Decisions due")).getByRole("link", { name: "Shed roof" }),
     ).toHaveAttribute("href", `/work/decisions/${IDS.roof}`);
+    expect(screen.getByRole("link", { name: "Areas" })).toHaveAttribute(
+      "href",
+      "/work/areas",
+    );
   });
 
   it("shows each status's source and date, says a stale one is so, and shows no ref", async () => {

@@ -51,6 +51,9 @@ const WorkRecordsPage = lazy(() =>
     default: m.WorkRecordsPage,
   })),
 );
+const WorkAreasPage = lazy(() =>
+  import("./pages/WorkAreasPage").then((m) => ({ default: m.WorkAreasPage })),
+);
 const AskPage = lazy(() =>
   import("./pages/AskPage").then((m) => ({ default: m.AskPage })),
 );
@@ -101,6 +104,7 @@ const router = createBrowserRouter([
           ["work/decisions/:id", WorkDecisionPage],
           ["work/review", WorkReviewPage],
           ["work/records", WorkRecordsPage],
+          ["work/areas", WorkAreasPage],
         ] as const
       ).map(([path, Page]) => ({
         path,
