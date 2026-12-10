@@ -65,3 +65,6 @@ web/openapi.json
 *.swp
 *.swo
 *~
+
+# Private word list for the pre-commit check: it belongs outside the repo
+private-words.txt

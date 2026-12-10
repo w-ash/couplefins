@@ -1,3 +1,5 @@
+# Both hook types: `pre-commit install` installs them.
+default_install_hook_types: [pre-commit, commit-msg]
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -18,3 +20,19 @@ repos:
     -   id: ruff
         args: [--fix]
     -   id: ruff-format
+-   repo: local
+    hooks:
+    # The repo is public: refuse private words in added lines and commit messages.
+    # The list lives outside the repo (src/ops/word_list.py says where).
+    -   id: word-list
+        name: word list (added lines)
+        entry: uv run --quiet python -m src.ops.word_list --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+    -   id: word-list-message
+        name: word list (commit message)
+        entry: uv run --quiet python -m src.ops.word_list --message
+        language: system
+        stages: [commit-msg]
