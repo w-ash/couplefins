@@ -72,7 +72,7 @@ function Backdrop({ today }: { today: number }) {
       {inside(today) && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 w-px bg-primary/60"
+          className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-primary"
           style={{ left: `${((today + 0.5) / TIMELINE_DAYS) * 100}%` }}
         />
       )}
@@ -193,12 +193,12 @@ export function WorkTimeline({
           Baseline: the first dates recorded
         </li>
         <li className="flex items-center gap-1.5">
-          <span aria-hidden className="h-3 w-px bg-primary/60" />
+          <span aria-hidden className="h-3 w-0.5 bg-primary" />
           Today
         </li>
       </ul>
 
-      <div className="sm:grid sm:grid-cols-[14rem_1fr] sm:gap-x-4">
+      <div className="sm:grid sm:grid-cols-[14rem_1fr] lg:grid-cols-[19rem_1fr] sm:gap-x-4">
         <div className="hidden sm:block" />
         <WeekHeader timeline={timeline} />
       </div>
@@ -218,7 +218,7 @@ export function WorkTimeline({
               <li
                 key={item.id}
                 data-milestone={row.milestone ? "true" : undefined}
-                className="py-2 sm:grid sm:grid-cols-[14rem_1fr] sm:items-center sm:gap-x-4"
+                className="py-2 sm:grid sm:grid-cols-[14rem_1fr] lg:grid-cols-[19rem_1fr] sm:items-center sm:gap-x-4"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-start justify-between gap-2">

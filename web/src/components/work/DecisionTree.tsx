@@ -27,7 +27,12 @@ export function DecisionTree({
       <h2 id="work-tree" className="font-medium text-foreground">
         Tree
       </h2>
-      <WorkGraph graph={graph} index={index} label={`Tree of ${title}`} />
+      <WorkGraph
+        graph={graph}
+        index={index}
+        label={`Tree of ${title}`}
+        direction="TB"
+      />
     </Card>
   );
 }

@@ -214,10 +214,23 @@ export interface GraphLayout {
   edges: PlacedEdge[];
 }
 
-/** Lay the graph out top to bottom: parents above their work, blockers above what waits. */
-export function layoutGraph(graph: MapGraph): GraphLayout {
+/**
+ * Lay the graph out in ranks: a parent before its work, a blocker before what waits on it.
+ * Left to right ("LR") turns a project's many tasks into a column, which a phone scrolls
+ * down; top to bottom ("TB") suits a small tree.
+ */
+export function layoutGraph(
+  graph: MapGraph,
+  direction: "LR" | "TB" = "LR",
+): GraphLayout {
   const g = new dagre.graphlib.Graph({ multigraph: true });
-  g.setGraph({ rankdir: "TB", nodesep: 16, ranksep: 40, marginx: 4 });
+  g.setGraph({
+    rankdir: direction,
+    nodesep: direction === "LR" ? 10 : 16,
+    ranksep: direction === "LR" ? 36 : 40,
+    marginx: 4,
+    marginy: 4,
+  });
   g.setDefaultEdgeLabel(() => ({}));
   const lines = new Map(graph.items.map((i) => [i.id, wrapTitle(i.title)]));
   for (const item of graph.items) {
@@ -490,6 +503,15 @@ export interface TrendRow {
 export interface TrendChart {
   rows: TrendRow[];
   domain: [number, number];
+  /** Round values for the axis, from the domain's bottom to its top. */
+  ticks: number[];
+}
+
+/** A round step near `raw`: 1, 2, 2.5, or 5 times a power of ten. */
+function niceStep(raw: number): number {
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].find((m) => m * power >= raw) ?? 10;
+  return step * power;
 }
 
 /** One chart row per snapshot date, with the two bands over the budget. */
@@ -500,10 +522,17 @@ export function trendChart(points: TrendPointResponse[]): TrendChart {
   const budgets = points
     .map((p) => money(p.budget))
     .filter((v): v is number => v !== null);
-  const hi = Math.max(1, ...values, ...budgets.map((b) => b * 1.12)) * 1.04;
-  const lo = Math.max(0, Math.min(hi, ...values) * 0.9);
+  const top = Math.max(1, ...values, ...budgets.map((b) => b * 1.12));
+  const bottom = Math.max(0, Math.min(top, ...values) * 0.9);
+  const step = niceStep((top - bottom) / 5);
+  const lo = Math.floor(bottom / step) * step;
+  const hi = Math.ceil(top / step) * step;
   return {
-    domain: [Math.floor(lo), Math.ceil(hi)],
+    domain: [lo, hi],
+    ticks: Array.from(
+      { length: Math.round((hi - lo) / step) + 1 },
+      (_, i) => lo + i * step,
+    ),
     rows: points.map((p) => {
       const budget = money(p.budget);
       return {

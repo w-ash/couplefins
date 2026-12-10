@@ -46,7 +46,7 @@ export function AppLayout() {
       </div>
       <main
         id="main-content"
-        className="flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
+        className="min-w-0 flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
       >
         <TokenExpiryBanner />
         <Outlet />

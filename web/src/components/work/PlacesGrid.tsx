@@ -16,7 +16,7 @@ export function PlacesGrid({
   return (
     <ul
       aria-label="Places"
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"
     >
       {cards.map(({ place, partOf, groups }) => {
         const open = groups.reduce((n, g) => n + g.items.length, 0);
@@ -25,7 +25,7 @@ export function PlacesGrid({
           <li key={place.id}>
             <section
               aria-labelledby={headingId}
-              className="h-full rounded-xl border border-border bg-card p-4 shadow-sm"
+              className="rounded-xl border border-border bg-card p-4 shadow-sm"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">

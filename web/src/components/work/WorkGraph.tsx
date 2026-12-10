@@ -259,22 +259,27 @@ function Legend({ kinds, broken }: { kinds: Set<EdgeKind>; broken: boolean }) {
 }
 
 /**
- * Items and their links, laid out top to bottom: what an item is part of sits above it,
- * and what it waits on sits above it with an arrow. A broken link is red, marked with a
+ * Items and their links, laid out by dagre: what an item is part of comes before it, and
+ * what it waits on comes before it with an arrow. A broken link is red, marked with a
  * cross, and named in the list of links below the drawing.
  */
 export function WorkGraph({
   graph,
   label,
   index,
+  direction = "LR",
 }: {
   graph: MapGraph;
   label: string;
   index: TrackerIndex;
+  direction?: "LR" | "TB";
 }) {
   const navigate = useNavigate();
   const arrow = useId().replaceAll(":", "");
-  const layout: GraphLayout = useMemo(() => layoutGraph(graph), [graph]);
+  const layout: GraphLayout = useMemo(
+    () => layoutGraph(graph, direction),
+    [graph, direction],
+  );
   const items = useMemo(
     () => new Map(graph.items.map((i) => [i.id, i])),
     [graph],

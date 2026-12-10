@@ -64,15 +64,17 @@ describe("the dependency map", () => {
     expect(ids).not.toContain(V.paint);
   });
 
-  it("lays blockers and parents out above what waits on them", () => {
+  it("lays blockers and parents out before what waits on them", () => {
     const { index } = indexOf();
-    const layout = layoutGraph(graphOf(mapItems(index), index));
-    const y = (id: string) =>
-      layout.nodes.find((n) => n.item.id === id)?.y ?? Number.NaN;
-    expect(y(V.fence)).toBeLessThan(y(V.pad));
-    expect(y(V.shed)).toBeLessThan(y(V.pad));
-    expect(layout.width).toBeGreaterThan(0);
-    for (const e of layout.edges) expect(e.points.length).toBeGreaterThan(1);
+    const graph = graphOf(mapItems(index), index);
+    const at = (layout: ReturnType<typeof layoutGraph>, id: string) =>
+      layout.nodes.find((n) => n.item.id === id) ?? { x: Number.NaN, y: 0 };
+    const across = layoutGraph(graph);
+    expect(at(across, V.fence).x).toBeLessThan(at(across, V.pad).x);
+    expect(at(across, V.shed).x).toBeLessThan(at(across, V.pad).x);
+    const down = layoutGraph(graph, "TB");
+    expect(at(down, V.fence).y).toBeLessThan(at(down, V.pad).y);
+    for (const e of across.edges) expect(e.points.length).toBeGreaterThan(1);
   });
 
   it("wraps a long title and cuts what does not fit", () => {
@@ -164,7 +166,7 @@ describe("the places grid", () => {
 describe("area trends", () => {
   it("has one row per snapshot, and 7% over sits in the 5-10% band", () => {
     const yard = makeAreaTrends()[1];
-    const { rows, domain } = trendChart(yard.points);
+    const { rows, domain, ticks } = trendChart(yard.points);
     expect(
       rows.map((r) => [r.asOf, r.budget, r.committed, r.forecast]),
     ).toEqual([
@@ -177,6 +179,7 @@ describe("area trends", () => {
     expect(hi).toBeCloseTo(11000);
     expect(rows[2].forecast).toBeGreaterThan(lo);
     expect(rows[2].forecast).toBeLessThan(hi);
-    expect(domain[1]).toBeGreaterThan(11000);
+    expect(domain).toEqual([0, 12500]);
+    expect(ticks).toEqual([0, 2500, 5000, 7500, 10000, 12500]);
   });
 });

@@ -137,14 +137,11 @@ function Legend() {
         Budget
       </li>
       <li className="flex items-center gap-1.5">
-        <span aria-hidden className="size-2.5 rounded-sm bg-warning-muted" />
+        <span aria-hidden className="size-2.5 rounded-sm bg-warning/20" />
         5–10% over
       </li>
       <li className="flex items-center gap-1.5">
-        <span
-          aria-hidden
-          className="size-2.5 rounded-sm bg-destructive-muted"
-        />
+        <span aria-hidden className="size-2.5 rounded-sm bg-destructive/35" />
         Over 10%
       </li>
     </ul>
@@ -203,7 +200,7 @@ export function AreaTrendCard({ trend }: { trend: AreaTrendResponse }) {
         role="img"
         aria-label={`${trend.name}: budget, committed, and forecast at ${trend.points.length} snapshot dates`}
       >
-        <ResponsiveContainer width="100%" height={180}>
+        <ResponsiveContainer width="100%" height={200}>
           <ComposedChart
             data={chart.rows}
             margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
@@ -218,27 +215,27 @@ export function AreaTrendCard({ trend }: { trend: AreaTrendResponse }) {
             />
             <YAxis
               domain={chart.domain}
+              ticks={chart.ticks}
               width={48}
               tickFormatter={(v: number) => compact.format(v)}
               tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
               tickLine={false}
               axisLine={false}
-              tickCount={4}
             />
             <Tooltip content={<TrendTooltip />} />
             <Area
               dataKey="over"
               stroke="none"
-              fill="var(--color-warning-muted)"
-              fillOpacity={1}
+              fill="var(--color-warning)"
+              fillOpacity={0.16}
               isAnimationActive={false}
               activeDot={false}
             />
             <Area
               dataKey="wellOver"
               stroke="none"
-              fill="var(--color-destructive-muted)"
-              fillOpacity={1}
+              fill="var(--color-destructive)"
+              fillOpacity={0.34}
               isAnimationActive={false}
               activeDot={false}
             />
