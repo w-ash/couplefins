@@ -232,6 +232,7 @@ the maintainer uses; production keeps one record throughout. Each rehearsal star
 5. Check each Work page at phone and laptop width.
 6. Drop the scratch database (`dropdb`, or `neonctl branches delete`) when done, after a
    pass and after a failure.
+
 ## The work tracker's cutover
 
 The tracker is closed in production (`TRACKER__OPEN` unset, so false) until this run.
