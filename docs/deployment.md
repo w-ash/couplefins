@@ -152,6 +152,67 @@ would restart the machine into a startup path that needs that same database.
 - **Logs are stdout only** (`fly logs`). `LOGGING__FILE_PATH` is unset in
   production on purpose — a rotating file on an ephemeral disk is write-only.
 
+## Backups
+
+Three scripts, all reading `BACKUP__*` and `RESTORE__*` from the environment or `.env`
+(`.env.example` lists them). The logic is in `src/ops/backup.py` and
+`src/ops/restore_check.py`.
+
+| Script | Does |
+|---|---|
+| `scripts/backup-neon.sh` | Dumps the database (custom format) to `backups/`, with row counts per table from the same snapshot in `couplefins-<timestamp>.counts.tsv`, then prunes |
+| `scripts/backup-nightly.sh` | The launchd job: the above plus `--off-machine`, and a macOS notification on failure |
+| `scripts/restore-test.sh` | Restores the newest good dump into a scratch database, compares counts, boots the app against it, and deletes it |
+
+A dump is kept only if `pg_dump` exits 0, the file is at least `BACKUP__MIN_BYTES`
+(64 KiB; an empty schema is about 40 KiB), `pg_restore --list` reads it, and the
+database had an `alembic_version` row. Otherwise the script exits non-zero, leaves no
+new file, and says why. A good dump is one with its counts file beside it. The prune
+removes good dumps older than `BACKUP__RETENTION_DAYS` (7) but never the newest
+`BACKUP__KEEP` (7), whatever their age. Older `couplefins-*.sql.gz` files from the
+previous script are left alone.
+
+**What it needs.** `pg_dump`, `pg_restore`, and a major version at least the server's
+(`brew install libpq`; it is keg-only, so the install step puts
+`/opt/homebrew/opt/libpq/bin` on the job's PATH, or set `BACKUP__PG_BIN_DIR`).
+`BACKUP__DATABASE_URL` is the **direct** endpoint: `pg_dump` does not work through the
+pooler, and the script refuses a `-pooler` host. The password goes to `pg_dump` in
+`PGPASSWORD`, never on its command line.
+
+**Nightly, off the machine.** Set `BACKUP__COPY_DIR` to a folder that is not on this
+machine's disk (a mounted drive or a synced cloud folder), then:
+
+```bash
+scripts/install-backup-job.sh 3     # daily at 03:15 local; launchd runs a missed night on wake
+launchctl kickstart gui/$(id -u)/com.couplefins.backup   # run once now
+```
+
+The job logs to `~/Library/Logs/couplefins-backup.log`. Each copy is checked to have the
+local file's name and size, and the copy folder keeps the newest `BACKUP__COPY_KEEP`
+(30). With `BACKUP__AGE_RECIPIENTS_FILE` set, the dump is encrypted with
+[age](https://age-encryption.org) before it leaves the machine (`<name>.dump.age`); keep
+the identity file in the password manager, since a lost key loses every copy.
+
+**Neon's own restore window.** Neon keeps change history for instant restore: by its
+plans page (read 2026-12-09), 6 hours on Free, default 1 day on paid plans, up to 7 days
+on Launch and 30 days on Scale, set per project in the console under Settings, Postgres,
+History window. The nightly dumps cover what falls outside that window. Record the
+project's setting here when it changes: _not recorded yet_.
+
+**Restore test.** Monthly, and before each version with a tracker migration ships:
+
+```bash
+scripts/restore-test.sh                   # into a new database on RESTORE__LOCAL_ADMIN_URL
+scripts/restore-test.sh --target neon     # into a scratch branch (RESTORE__NEON_PROJECT_ID, NEON_API_KEY)
+scripts/restore-test.sh --keep            # leave it for a rehearsal import, then drop it yourself
+```
+
+It passes when every table's count equals the counts file (a table missing on either
+side is named) and the app, booted against the copy, reports `schema_ok: true` on
+`/api/v1/health`. Booting applies newer migrations, so the test also rehearses them on
+real data. The scratch database is deleted after a pass and after a failure; a Neon
+scratch branch also expires after a day.
+
 ## Configuration reference
 
 Non-secret values live in `fly.toml`'s `[env]` and are versioned with the code:
