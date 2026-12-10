@@ -1,0 +1,2903 @@
+{
+  "components": {
+    "schemas": {
+      "ChecksResponse": {
+        "description": "``counts`` by type, then status. ``unplaced``: open tasks and decisions not under\na project; ``unowned``: those with no owner (Proposed aside). ``former_ids`` maps every\nformer ID to its item's ref.",
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "former_ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Former Ids",
+            "type": "object"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LinkRefs"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "loops": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Loops",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "unowned": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unowned",
+            "type": "array"
+          },
+          "unplaced": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unplaced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passed",
+          "counts",
+          "links",
+          "loops",
+          "unplaced",
+          "unowned",
+          "former_ids"
+        ],
+        "title": "ChecksResponse",
+        "type": "object"
+      },
+      "DateKind": {
+        "enum": [
+          "start",
+          "finish",
+          "booked",
+          "started"
+        ],
+        "type": "string"
+      },
+      "ExportCapture": {
+        "description": "Filled from v1.17.8: a thought captured on a notice, until filed or dismissed.",
+        "properties": {
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "dismissed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed Reason"
+          },
+          "filed_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filed As"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "person_id",
+          "text",
+          "captured_at",
+          "filed_as",
+          "dismissed_reason"
+        ],
+        "title": "ExportCapture",
+        "type": "object"
+      },
+      "ExportChange": {
+        "properties": {
+          "actor_kind": {
+            "title": "Actor Kind",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "for_person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For Person Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "record_table": {
+            "title": "Record Table",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "reverses_change_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reverses Change Id"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "token_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Name"
+          },
+          "value_read": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Read"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor_kind",
+          "person_id",
+          "for_person_id",
+          "token_name",
+          "role",
+          "channel",
+          "record_table",
+          "record_id",
+          "ref",
+          "field",
+          "value_read",
+          "old_value",
+          "new_value",
+          "why",
+          "source",
+          "state",
+          "reverses_change_id"
+        ],
+        "title": "ExportChange",
+        "type": "object"
+      },
+      "ExportDate": {
+        "properties": {
+          "confirmed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed On"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source",
+          "confirmed_on"
+        ],
+        "title": "ExportDate",
+        "type": "object"
+      },
+      "ExportItem": {
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "area_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Key"
+          },
+          "asked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked On"
+          },
+          "blocked_by": {
+            "items": {
+              "$ref": "#/components/schemas/ItemRef"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "booked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decide_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decide By"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "doer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expect_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expect By"
+          },
+          "finish": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firm_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firm Due"
+          },
+          "firm_due_set_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast"
+          },
+          "former_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Former Ids",
+            "type": "array"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health"
+          },
+          "lead_time_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Days"
+          },
+          "merged_into": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "miss_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Miss Cost"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pick": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceRef"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "shared_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared With"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starts_after": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts After"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "undated": {
+            "title": "Undated",
+            "type": "integer"
+          },
+          "waiting_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "former_ids",
+          "title",
+          "type",
+          "status",
+          "state",
+          "flags",
+          "owner",
+          "parent",
+          "blocked_by",
+          "places",
+          "doer",
+          "waiting_on",
+          "asked_on",
+          "expect_by",
+          "target",
+          "firm_due",
+          "firm_due_set_by",
+          "miss_cost",
+          "lead_time_days",
+          "start",
+          "finish",
+          "booked",
+          "started",
+          "starts_after",
+          "forecast",
+          "health",
+          "undated",
+          "decide_by",
+          "area",
+          "area_key",
+          "shared_with",
+          "pick",
+          "decided_by",
+          "outcome",
+          "merged_into",
+          "notes",
+          "created_at"
+        ],
+        "title": "ExportItem",
+        "type": "object"
+      },
+      "ExportParty": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "member_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "other_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Other Names",
+            "type": "array"
+          },
+          "person_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Person Ids",
+            "type": "array"
+          },
+          "reach_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referred_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trade"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "other_names",
+          "member_of",
+          "reach_by",
+          "referred_by",
+          "trade",
+          "license",
+          "person_ids"
+        ],
+        "title": "ExportParty",
+        "type": "object"
+      },
+      "ExportPlace": {
+        "properties": {
+          "area_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Key"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "other_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Other Names",
+            "type": "array"
+          },
+          "part_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "other_names",
+          "part_of",
+          "area_key"
+        ],
+        "title": "ExportPlace",
+        "type": "object"
+      },
+      "ExportPriorityList": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ExportStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "written_at": {
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "writer",
+          "written_at",
+          "steps"
+        ],
+        "title": "ExportPriorityList",
+        "type": "object"
+      },
+      "ExportResponse": {
+        "properties": {
+          "captures": {
+            "items": {
+              "$ref": "#/components/schemas/ExportCapture"
+            },
+            "title": "Captures",
+            "type": "array"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ExportChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/ExportParty"
+            },
+            "title": "Parties",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/ExportPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "priority_lists": {
+            "items": {
+              "$ref": "#/components/schemas/ExportPriorityList"
+            },
+            "title": "Priority Lists",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "version",
+          "exported_at",
+          "items",
+          "parties",
+          "places",
+          "priority_lists",
+          "captures",
+          "changes"
+        ],
+        "title": "ExportResponse",
+        "type": "object"
+      },
+      "ExportStep": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemRef"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "text",
+          "items"
+        ],
+        "title": "ExportStep",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ImportBatchRequest": {
+        "properties": {
+          "changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportChangeIn"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportItemIn"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "links": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportLinkIn"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "parties": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportPartyIn"
+            },
+            "title": "Parties",
+            "type": "array"
+          },
+          "places": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportPlaceIn"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "title": "ImportBatchRequest",
+        "type": "object"
+      },
+      "ImportChangeIn": {
+        "description": "A dated change from the old tracker. ``at`` is a date or a time.",
+        "properties": {
+          "actor_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Kind"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "title": "At"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "field": {
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "item": {
+            "title": "Item",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "why": {
+            "minLength": 1,
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "at",
+          "field",
+          "why"
+        ],
+        "title": "ImportChangeIn",
+        "type": "object"
+      },
+      "ImportDateIn": {
+        "properties": {
+          "confirmed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed On"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DateKind"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "ImportDateIn",
+        "type": "object"
+      },
+      "ImportItemIn": {
+        "properties": {
+          "area_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Key"
+          },
+          "asked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked On"
+          },
+          "dates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportDateIn"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "doer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doer"
+          },
+          "expect_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expect By"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback"
+          },
+          "firm_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firm Due"
+          },
+          "firm_due_set_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firm Due Set By"
+          },
+          "former_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Former Ids",
+            "type": "array"
+          },
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "lead_time_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Days"
+          },
+          "merged_into": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged Into"
+          },
+          "miss_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Miss Cost"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "owner_person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Person Id"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "pick": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pick"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "places": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          },
+          "shared_with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedWith"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusIn"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ItemType"
+          },
+          "waiting_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting On"
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "title",
+          "status"
+        ],
+        "title": "ImportItemIn",
+        "type": "object"
+      },
+      "ImportLinkIn": {
+        "properties": {
+          "blocker": {
+            "title": "Blocker",
+            "type": "string"
+          },
+          "item": {
+            "title": "Item",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "required": [
+          "item",
+          "blocker"
+        ],
+        "title": "ImportLinkIn",
+        "type": "object"
+      },
+      "ImportPartyIn": {
+        "properties": {
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PartyKind"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "member_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Of"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "other_names": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Other Names",
+            "type": "array"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
+          },
+          "reach_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reach By"
+          },
+          "referred_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referred By"
+          },
+          "trade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trade"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "kind"
+        ],
+        "title": "ImportPartyIn",
+        "type": "object"
+      },
+      "ImportPlaceIn": {
+        "properties": {
+          "area_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Key"
+          },
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "other_names": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Other Names",
+            "type": "array"
+          },
+          "part_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Of"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "ImportPlaceIn",
+        "type": "object"
+      },
+      "ImportResponse": {
+        "description": "Per kind (items, links, parties, places, changes): what was added and what the\napp already held; and the ref of every item in the batch, new or not.",
+        "properties": {
+          "added": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Added",
+            "type": "object"
+          },
+          "refs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Refs",
+            "type": "object"
+          },
+          "unchanged": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unchanged",
+            "type": "object"
+          }
+        },
+        "required": [
+          "added",
+          "unchanged",
+          "refs"
+        ],
+        "title": "ImportResponse",
+        "type": "object"
+      },
+      "ItemRef": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "name"
+        ],
+        "title": "ItemRef",
+        "type": "object"
+      },
+      "ItemStatus": {
+        "enum": [
+          "proposed",
+          "open",
+          "on_hold",
+          "done",
+          "dropped",
+          "decided",
+          "final",
+          "merged"
+        ],
+        "type": "string"
+      },
+      "ItemType": {
+        "enum": [
+          "project",
+          "task",
+          "decision",
+          "option"
+        ],
+        "type": "string"
+      },
+      "LinkRefs": {
+        "properties": {
+          "blocker": {
+            "title": "Blocker",
+            "type": "string"
+          },
+          "item": {
+            "title": "Item",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "blocker"
+        ],
+        "title": "LinkRefs",
+        "type": "object"
+      },
+      "MonthSettlementStatus": {
+        "enum": [
+          "settled",
+          "partially_settled",
+          "carried_forward"
+        ],
+        "title": "MonthSettlementStatus",
+        "type": "string"
+      },
+      "PartyKind": {
+        "enum": [
+          "person",
+          "firm",
+          "agency",
+          "group",
+          "agent",
+          "other"
+        ],
+        "type": "string"
+      },
+      "PartyRef": {
+        "description": "A party, and the household people it stands for: one for a person, both for the\ntwo together, none for a firm.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Person Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "person_ids"
+        ],
+        "title": "PartyRef",
+        "type": "object"
+      },
+      "PersonRef": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "name"
+        ],
+        "title": "PersonRef",
+        "type": "object"
+      },
+      "Pick": {
+        "enum": [
+          "one",
+          "any"
+        ],
+        "type": "string"
+      },
+      "PlaceRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PlaceRef",
+        "type": "object"
+      },
+      "ReadAccount": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "personal",
+              "joint"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Person Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "owner_person_id"
+        ],
+        "title": "ReadAccount",
+        "type": "object"
+      },
+      "ReadBalanceMonth": {
+        "description": "One month as Settle Up shows it; null means zero.",
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadOwed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "charged": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadOwed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadOwed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MonthSettlementStatus"
+          }
+        },
+        "required": [
+          "month",
+          "charged",
+          "paid",
+          "balance",
+          "status"
+        ],
+        "title": "ReadBalanceMonth",
+        "type": "object"
+      },
+      "ReadBalanceTotal": {
+        "description": "The year: the sum of its months; null means zero.",
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadOwed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "charged": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadOwed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadOwed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "charged",
+          "paid",
+          "balance"
+        ],
+        "title": "ReadBalanceTotal",
+        "type": "object"
+      },
+      "ReadBalancesResponse": {
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ReadBalanceMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/ReadBalanceTotal"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "months",
+          "total"
+        ],
+        "title": "ReadBalancesResponse",
+        "type": "object"
+      },
+      "ReadMetaResponse": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/ReadAccount"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "api_version": {
+            "title": "Api Version",
+            "type": "string"
+          },
+          "app_version": {
+            "title": "App Version",
+            "type": "string"
+          },
+          "persons": {
+            "items": {
+              "$ref": "#/components/schemas/ReadPerson"
+            },
+            "title": "Persons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "api_version",
+          "app_version",
+          "persons",
+          "accounts"
+        ],
+        "title": "ReadMetaResponse",
+        "type": "object"
+      },
+      "ReadOwed": {
+        "description": "`from_person_id` owes `to_person_id` `amount` (always positive).",
+        "properties": {
+          "amount": {
+            "examples": [
+              "-80.00"
+            ],
+            "format": "decimal",
+            "title": "Amount",
+            "type": "string"
+          },
+          "from_person_id": {
+            "format": "uuid",
+            "title": "From Person Id",
+            "type": "string"
+          },
+          "to_person_id": {
+            "format": "uuid",
+            "title": "To Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "from_person_id",
+          "to_person_id"
+        ],
+        "title": "ReadOwed",
+        "type": "object"
+      },
+      "ReadPerson": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ReadPerson",
+        "type": "object"
+      },
+      "ReadPortion": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "-80.00"
+            ],
+            "format": "decimal",
+            "title": "Amount",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "amount"
+        ],
+        "title": "ReadPortion",
+        "type": "object"
+      },
+      "ReadSettlement": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "-80.00"
+            ],
+            "format": "decimal",
+            "title": "Amount",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_person_id": {
+            "format": "uuid",
+            "title": "From Person Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_waived": {
+            "title": "Is Waived",
+            "type": "boolean"
+          },
+          "linked_transaction_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Linked Transaction Ids",
+            "type": "array"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "portions": {
+            "items": {
+              "$ref": "#/components/schemas/ReadPortion"
+            },
+            "title": "Portions",
+            "type": "array"
+          },
+          "settled_at": {
+            "format": "date-time",
+            "title": "Settled At",
+            "type": "string"
+          },
+          "to_person_id": {
+            "format": "uuid",
+            "title": "To Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "from_person_id",
+          "to_person_id",
+          "method",
+          "is_waived",
+          "notes",
+          "settled_at",
+          "created_at",
+          "linked_transaction_ids",
+          "portions"
+        ],
+        "title": "ReadSettlement",
+        "type": "object"
+      },
+      "ReadSettlementsResponse": {
+        "properties": {
+          "settlements": {
+            "items": {
+              "$ref": "#/components/schemas/ReadSettlement"
+            },
+            "title": "Settlements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "settlements"
+        ],
+        "title": "ReadSettlementsResponse",
+        "type": "object"
+      },
+      "ReadShare": {
+        "properties": {
+          "amount": {
+            "examples": [
+              "-80.00"
+            ],
+            "format": "decimal",
+            "title": "Amount",
+            "type": "string"
+          },
+          "percentage": {
+            "title": "Percentage",
+            "type": "integer"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "percentage",
+          "amount"
+        ],
+        "title": "ReadShare",
+        "type": "object"
+      },
+      "ReadTransaction": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "amount": {
+            "examples": [
+              "-80.00"
+            ],
+            "format": "decimal",
+            "title": "Amount",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "category_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Group"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "depositor_person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depositor Person Id"
+          },
+          "group_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "expense",
+                  "transfer",
+                  "income"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Kind"
+          },
+          "household": {
+            "title": "Household",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "import_id": {
+            "format": "uuid",
+            "title": "Import Id",
+            "type": "string"
+          },
+          "is_excluded": {
+            "title": "Is Excluded",
+            "type": "boolean"
+          },
+          "is_settlement": {
+            "title": "Is Settlement",
+            "type": "boolean"
+          },
+          "merchant": {
+            "title": "Merchant",
+            "type": "string"
+          },
+          "month_finalized": {
+            "title": "Month Finalized",
+            "type": "boolean"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "original_statement": {
+            "title": "Original Statement",
+            "type": "string"
+          },
+          "payer_percentage": {
+            "title": "Payer Percentage",
+            "type": "integer"
+          },
+          "payer_person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payer Person Id"
+          },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/ReadShare"
+            },
+            "title": "Shares",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "date",
+          "amount",
+          "merchant",
+          "category",
+          "category_group",
+          "group_kind",
+          "original_statement",
+          "notes",
+          "tags",
+          "payer_person_id",
+          "payer_percentage",
+          "shares",
+          "depositor_person_id",
+          "household",
+          "is_settlement",
+          "is_excluded",
+          "month_finalized",
+          "import_id"
+        ],
+        "title": "ReadTransaction",
+        "type": "object"
+      },
+      "ReadTransactionsResponse": {
+        "properties": {
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/ReadTransaction"
+            },
+            "title": "Transactions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "transactions"
+        ],
+        "title": "ReadTransactionsResponse",
+        "type": "object"
+      },
+      "SharedWith": {
+        "enum": [
+          "owners",
+          "viewers"
+        ],
+        "type": "string"
+      },
+      "StatusIn": {
+        "$ref": "#/components/schemas/ItemStatus"
+      },
+      "TokenSelfResponse": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "scopes",
+          "expires_at"
+        ],
+        "title": "TokenSelfResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionResponse": {
+        "description": "The newest change's id; null before the first change.",
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "VersionResponse",
+        "type": "object"
+      }
+    }
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/ext/v1/balances": {
+      "get": {
+        "description": "The year's months and total, direction-resolved as Settle Up shows them.",
+        "operationId": "get_balances",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadBalancesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Balances",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/meta": {
+      "get": {
+        "description": "The API and app versions, the couple, and every account.",
+        "operationId": "get_meta",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadMetaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Meta",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/settlements": {
+      "get": {
+        "description": "The settlements with a portion in the year, as Settle Up lists them.",
+        "operationId": "get_settlements",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadSettlementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Settlements",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/token": {
+      "get": {
+        "description": "The calling token's name, role, scopes, and expiry, so a job can check itself.",
+        "operationId": "get_own_token",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSelfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Own Token",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/tracker/checks": {
+      "get": {
+        "description": "Counts, every link, loops, open work not under a project or unowned, former IDs.",
+        "operationId": "get_tracker_checks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Tracker Checks",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/tracker/export": {
+      "get": {
+        "description": "Every current record, each item with its dates, and the changes apart.",
+        "operationId": "get_tracker_export",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Tracker Export",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/tracker/import": {
+      "post": {
+        "description": "Apply one import batch whole or not at all; the same batch again adds nothing.",
+        "operationId": "import_tracker_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Tracker Batch",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/tracker/version": {
+      "get": {
+        "description": "The newest change's id, from memory: no database query once loaded.",
+        "operationId": "get_tracker_version",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Tracker Version",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/transactions": {
+      "get": {
+        "description": "Every row from `from` to `to`, both included, at most 366 days.",
+        "operationId": "get_transactions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "description": "Keep the rows that carry every one of these tags.",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the rows that carry every one of these tags.",
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "A tag namespace such as `line:`: keep the rows that carry a tag in it.",
+            "in": "query",
+            "name": "tag_prefix",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A tag namespace such as `line:`: keep the rows that carry a tag in it.",
+              "title": "Tag Prefix"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadTransactionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Transactions",
+        "tags": [
+          "ext"
+        ]
+      }
+    }
+  }
+}
