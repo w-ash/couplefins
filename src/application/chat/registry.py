@@ -815,6 +815,11 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "AgentUpdateItemUseCase",
     "AgentCreateItemUseCase",
     "AgentSetDateUseCase",
+    # 2026-12-10: the Read API's finance reads, on reader tokens only. Chat
+    # reads the same figures through its own transaction and settlement tools.
+    "ReadMetaUseCase",
+    "ReadTransactionsUseCase",
+    "ReadLedgerYearUseCase",
 })
 
 # Parity is complete as of v1.8.2 — there is no pending bucket. A new use

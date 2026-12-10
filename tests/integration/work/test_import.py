@@ -301,6 +301,11 @@ def test_ext_routes_are_the_token_import_and_checks() -> None:
         # tracker:read, which the importer holds, also reaches the copy's routes.
         ("/api/ext/v1/tracker/version", "GET"),
         ("/api/ext/v1/tracker/export", "GET"),
+        # finance:read only; the importer's 403 is tested in test_read_api.py.
+        ("/api/ext/v1/meta", "GET"),
+        ("/api/ext/v1/transactions", "GET"),
+        ("/api/ext/v1/settlements", "GET"),
+        ("/api/ext/v1/balances", "GET"),
     }
 
 

@@ -195,3 +195,11 @@ if TYPE_CHECKING:
     FirstViewResponse.priority_list_id
     FirstViewResponse.priority_list_writer_id
     FirstViewResponse.priority_list_written_at
+
+    # --- Read API fields: serialized by FastAPI for outside readers ---
+
+    from src.interface.api.schemas.read_api import ReadMetaResponse, ReadTransaction
+
+    ReadMetaResponse.api_version
+    ReadMetaResponse.app_version
+    ReadTransaction.import_id

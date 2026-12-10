@@ -26,9 +26,16 @@ import type {
 import type {
   ChecksResponse,
   ExportResponse,
+  GetBalancesParams,
+  GetSettlementsParams,
+  GetTransactionsParams,
   HTTPValidationError,
   ImportBatchRequest,
   ImportResponse,
+  ReadBalancesResponse,
+  ReadMetaResponse,
+  ReadSettlementsResponse,
+  ReadTransactionsResponse,
   TokenSelfResponse,
   VersionResponse
 } from '../model';
@@ -658,6 +665,556 @@ export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTracker
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTrackerExportQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getMetaResponse200 = {
+  data: ReadMetaResponse
+  status: 200
+}
+
+export type getMetaResponseSuccess = (getMetaResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getMetaResponse = (getMetaResponseSuccess)
+
+export const getGetMetaUrl = () => {
+
+
+
+
+  return `/api/ext/v1/meta`
+}
+
+/**
+ * The API and app versions, the couple, and every account.
+ * @summary Get Meta
+ */
+export const getMeta = async ( options?: Parameters<typeof customFetch>[1]): Promise<getMetaResponse> => {
+
+  return customFetch<getMetaResponse>(getGetMetaUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMetaQueryKey = () => {
+    return [
+    `/api/ext/v1/meta`
+    ] as const;
+    }
+
+
+export const getGetMetaQueryOptions = <TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMetaQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeta>>> = ({ signal }) => getMeta({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getMeta>>>
+export type GetMetaQueryError = unknown
+
+
+/**
+ * The API and app versions, the couple, and every account.
+ * @summary Get Meta
+ */
+export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeta>>,
+          TError,
+          Awaited<ReturnType<typeof getMeta>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The API and app versions, the couple, and every account.
+ * @summary Get Meta
+ */
+export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeta>>,
+          TError,
+          Awaited<ReturnType<typeof getMeta>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The API and app versions, the couple, and every account.
+ * @summary Get Meta
+ */
+export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The API and app versions, the couple, and every account.
+ * @summary Get Meta
+ */
+export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMetaQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getTransactionsResponse200 = {
+  data: ReadTransactionsResponse
+  status: 200
+}
+
+export type getTransactionsResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getTransactionsResponseSuccess = (getTransactionsResponse200) & {
+  headers: Headers;
+};
+export type getTransactionsResponseError = (getTransactionsResponse422) & {
+  headers: Headers;
+};
+
+export type getTransactionsResponse = (getTransactionsResponseSuccess | getTransactionsResponseError)
+
+export const getGetTransactionsUrl = (params: GetTransactionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["tag"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/ext/v1/transactions?${stringifiedParams}` : `/api/ext/v1/transactions`
+}
+
+/**
+ * Every row from `from` to `to`, both included, at most 366 days.
+ * @summary Get Transactions
+ */
+export const getTransactions = async (params: GetTransactionsParams, options?: Parameters<typeof customFetch>[1]): Promise<getTransactionsResponse> => {
+
+  return customFetch<getTransactionsResponse>(getGetTransactionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTransactionsQueryKey = (params?: GetTransactionsParams,) => {
+    return [
+    `/api/ext/v1/transactions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTransactionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTransactions>>> = ({ signal }) => getTransactions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof getTransactions>>>
+export type GetTransactionsQueryError = HTTPValidationError
+
+
+/**
+ * Every row from `from` to `to`, both included, at most 366 days.
+ * @summary Get Transactions
+ */
+export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(
+ params: GetTransactionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTransactions>>,
+          TError,
+          Awaited<ReturnType<typeof getTransactions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every row from `from` to `to`, both included, at most 366 days.
+ * @summary Get Transactions
+ */
+export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(
+ params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTransactions>>,
+          TError,
+          Awaited<ReturnType<typeof getTransactions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every row from `from` to `to`, both included, at most 366 days.
+ * @summary Get Transactions
+ */
+export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(
+ params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every row from `from` to `to`, both included, at most 366 days.
+ * @summary Get Transactions
+ */
+export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(
+ params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTransactionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getSettlementsResponse200 = {
+  data: ReadSettlementsResponse
+  status: 200
+}
+
+export type getSettlementsResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getSettlementsResponseSuccess = (getSettlementsResponse200) & {
+  headers: Headers;
+};
+export type getSettlementsResponseError = (getSettlementsResponse422) & {
+  headers: Headers;
+};
+
+export type getSettlementsResponse = (getSettlementsResponseSuccess | getSettlementsResponseError)
+
+export const getGetSettlementsUrl = (params: GetSettlementsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/ext/v1/settlements?${stringifiedParams}` : `/api/ext/v1/settlements`
+}
+
+/**
+ * The settlements with a portion in the year, as Settle Up lists them.
+ * @summary Get Settlements
+ */
+export const getSettlements = async (params: GetSettlementsParams, options?: Parameters<typeof customFetch>[1]): Promise<getSettlementsResponse> => {
+
+  return customFetch<getSettlementsResponse>(getGetSettlementsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSettlementsQueryKey = (params?: GetSettlementsParams,) => {
+    return [
+    `/api/ext/v1/settlements`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSettlementsQueryOptions = <TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSettlementsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSettlements>>> = ({ signal }) => getSettlements(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSettlementsQueryResult = NonNullable<Awaited<ReturnType<typeof getSettlements>>>
+export type GetSettlementsQueryError = HTTPValidationError
+
+
+/**
+ * The settlements with a portion in the year, as Settle Up lists them.
+ * @summary Get Settlements
+ */
+export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(
+ params: GetSettlementsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSettlements>>,
+          TError,
+          Awaited<ReturnType<typeof getSettlements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The settlements with a portion in the year, as Settle Up lists them.
+ * @summary Get Settlements
+ */
+export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(
+ params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSettlements>>,
+          TError,
+          Awaited<ReturnType<typeof getSettlements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The settlements with a portion in the year, as Settle Up lists them.
+ * @summary Get Settlements
+ */
+export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(
+ params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The settlements with a portion in the year, as Settle Up lists them.
+ * @summary Get Settlements
+ */
+export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(
+ params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSettlementsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getBalancesResponse200 = {
+  data: ReadBalancesResponse
+  status: 200
+}
+
+export type getBalancesResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getBalancesResponseSuccess = (getBalancesResponse200) & {
+  headers: Headers;
+};
+export type getBalancesResponseError = (getBalancesResponse422) & {
+  headers: Headers;
+};
+
+export type getBalancesResponse = (getBalancesResponseSuccess | getBalancesResponseError)
+
+export const getGetBalancesUrl = (params: GetBalancesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/ext/v1/balances?${stringifiedParams}` : `/api/ext/v1/balances`
+}
+
+/**
+ * The year's months and total, direction-resolved as Settle Up shows them.
+ * @summary Get Balances
+ */
+export const getBalances = async (params: GetBalancesParams, options?: Parameters<typeof customFetch>[1]): Promise<getBalancesResponse> => {
+
+  return customFetch<getBalancesResponse>(getGetBalancesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBalancesQueryKey = (params?: GetBalancesParams,) => {
+    return [
+    `/api/ext/v1/balances`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBalancesQueryOptions = <TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBalancesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBalances>>> = ({ signal }) => getBalances(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBalancesQueryResult = NonNullable<Awaited<ReturnType<typeof getBalances>>>
+export type GetBalancesQueryError = HTTPValidationError
+
+
+/**
+ * The year's months and total, direction-resolved as Settle Up shows them.
+ * @summary Get Balances
+ */
+export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(
+ params: GetBalancesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBalances>>,
+          TError,
+          Awaited<ReturnType<typeof getBalances>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The year's months and total, direction-resolved as Settle Up shows them.
+ * @summary Get Balances
+ */
+export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(
+ params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBalances>>,
+          TError,
+          Awaited<ReturnType<typeof getBalances>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The year's months and total, direction-resolved as Settle Up shows them.
+ * @summary Get Balances
+ */
+export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(
+ params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The year's months and total, direction-resolved as Settle Up shows them.
+ * @summary Get Balances
+ */
+export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(
+ params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBalancesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -16,3 +16,16 @@ MoneyField = Annotated[
 
 # A percent (0-100), serialized exactly as MoneyField is.
 PercentField = MoneyField
+
+
+def _two_places(value: Decimal) -> str:
+    return f"{value:.2f}"
+
+
+# Money for the ext API (`/api/ext/v1`): a decimal string with two places,
+# such as "-80.00", so no reader parses a float.
+DecimalString = Annotated[
+    Decimal,
+    PlainSerializer(_two_places, return_type=str, when_used="json"),
+    WithJsonSchema({"type": "string", "format": "decimal", "examples": ["-80.00"]}),
+]

@@ -19,19 +19,27 @@ import type {
   ExportResponse,
   ImportBatchRequest,
   ImportResponse,
+  ReadBalancesResponse,
+  ReadMetaResponse,
+  ReadSettlementsResponse,
+  ReadTransactionsResponse,
   TokenSelfResponse,
   VersionResponse
 } from '../model';
 
 import {
+  getGetBalancesResponseMock,
+  getGetMetaResponseMock,
   getGetOwnTokenResponseMock,
+  getGetSettlementsResponseMock,
   getGetTrackerChecksResponseMock,
   getGetTrackerExportResponseMock,
   getGetTrackerVersionResponseMock,
+  getGetTransactionsResponseMock,
   getImportTrackerBatchResponseMock
 } from './ext.faker.ts';
 
-export { getGetOwnTokenResponseMock, getImportTrackerBatchResponseMock, getGetTrackerChecksResponseMock, getGetTrackerVersionResponseMock, getGetTrackerExportResponseMock } from './ext.faker.ts';
+export { getGetOwnTokenResponseMock, getImportTrackerBatchResponseMock, getGetTrackerChecksResponseMock, getGetTrackerVersionResponseMock, getGetTrackerExportResponseMock, getGetMetaResponseMock, getGetTransactionsResponseMock, getGetSettlementsResponseMock, getGetBalancesResponseMock } from './ext.faker.ts';
 
 
 export const getGetOwnTokenMockHandler = (overrideResponse?: TokenSelfResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TokenSelfResponse> | TokenSelfResponse), options?: RequestHandlerOptions) => {
@@ -93,10 +101,62 @@ export const getGetTrackerExportMockHandler = (overrideResponse?: ExportResponse
       })
   }, options)
 }
+
+export const getGetMetaMockHandler = (overrideResponse?: ReadMetaResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadMetaResponse> | ReadMetaResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/meta', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetMetaResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetTransactionsMockHandler = (overrideResponse?: ReadTransactionsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadTransactionsResponse> | ReadTransactionsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/transactions', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetTransactionsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetSettlementsMockHandler = (overrideResponse?: ReadSettlementsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadSettlementsResponse> | ReadSettlementsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/settlements', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSettlementsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetBalancesMockHandler = (overrideResponse?: ReadBalancesResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadBalancesResponse> | ReadBalancesResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/balances', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetBalancesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getExtMock = () => [
   getGetOwnTokenMockHandler(),
   getImportTrackerBatchMockHandler(),
   getGetTrackerChecksMockHandler(),
   getGetTrackerVersionMockHandler(),
-  getGetTrackerExportMockHandler()
+  getGetTrackerExportMockHandler(),
+  getGetMetaMockHandler(),
+  getGetTransactionsMockHandler(),
+  getGetSettlementsMockHandler(),
+  getGetBalancesMockHandler()
 ]

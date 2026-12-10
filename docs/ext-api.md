@@ -188,3 +188,128 @@ Differences from the sync client's assumed shapes:
   `miss_cost`, `lead_time_days`, `starts_after`, `forecast`, `health`, `undated`,
   `decide_by`, `area`, `area_key`, `pick`, `decided_by`, `outcome`, `merged_into`, `notes`,
   `created_at`.
+
+## Read API v1 (v1.17.6)
+
+Read-only finance routes, each with scope `finance:read`, which only a `reader` token
+holds. Every other token gets 403 here, and a `reader` token gets 403 on every tracker
+route and 401 on `/api/v1`. Each list is wrapped in an object; there is no pagination.
+Money is a decimal string with two places (`"-80.00"`). Ids are UUIDs.
+
+### `GET /api/ext/v1/meta` (scope `finance:read`)
+
+```json
+{"api_version": "1", "app_version": "1.15.6",
+ "persons": [{"id": "<uuid>", "name": "Alice"}, {"id": "<uuid>", "name": "Bob"}],
+ "accounts": [{"id": "<uuid>", "name": "Chase", "kind": "personal",
+               "owner_person_id": "<uuid>"},
+              {"id": "<uuid>", "name": "Joint Checking", "kind": "joint",
+               "owner_person_id": null}]}
+```
+
+`kind` is `personal` (one owner) or `joint` (`owner_person_id` null). Accounts are
+sorted by name.
+
+### `GET /api/ext/v1/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD[&account_id=][&tag=][&tag_prefix=]` (scope `finance:read`)
+
+Every row dated from `from` to `to`, both included: transfers, income, excluded rows,
+and settlement legs too, each flagged. `account_id` keeps one account's rows; `tag`
+(may repeat) keeps rows carrying every named tag; `tag_prefix` (a namespace with its
+colon, such as `trip:`) keeps rows carrying a tag in it. Rows are sorted by date, then
+id.
+
+```json
+{"transactions": [
+  {"id": "<uuid>", "account_id": "<uuid>", "date": "2026-01-18", "amount": "-12.35",
+   "merchant": "Coffee Shop", "category": "Coffee Shops",
+   "category_group": "Food & Dining", "group_kind": "expense",
+   "original_statement": "COFFEE SHOP", "notes": "", "tags": ["shared", "s70"],
+   "payer_person_id": "<alice>", "payer_percentage": 70,
+   "shares": [{"person_id": "<alice>", "percentage": 70, "amount": "-8.65"},
+              {"person_id": "<bob>", "percentage": 30, "amount": "-3.70"}],
+   "depositor_person_id": null, "household": true, "is_settlement": false,
+   "is_excluded": false, "month_finalized": false, "import_id": "<uuid>"}]}
+```
+
+- `amount` is signed as imported: money out is negative.
+- `category_group` and `group_kind` (`expense`, `transfer`, `income`) are null for a
+  category not yet mapped. Only `expense` rows are spending; Settle Up and the budgets
+  leave out `transfer` and `income` rows, and rows with `is_settlement` or
+  `is_excluded`.
+- `payer_person_id` is null on a joint account's row. `depositor_person_id` is set only
+  on a joint row (whose deposit it is).
+- `shares` is the row's split on every row, whatever its group kind, one entry per
+  person in `meta`'s order: a personal row splits between its payer
+  (`payer_percentage`) and the partner; a joint deposit with a depositor is the
+  depositor's alone; any other joint row splits by its owner shares, 50/50 by default.
+  Percentages sum to 100. Each amount has the row's sign and the amounts sum to
+  `amount` exactly (the payer's share, on a joint row the first person's, rounds
+  half-up, and the other takes the rest). The Transactions page shows the same split, unsigned, and hides it on
+  transfer and income rows other than a joint deposit. `shares` is empty only for a row
+  whose payer or owners are not the couple (stale data).
+- `month_finalized` is true when the row's month is finalized.
+- `import_id` is the upload that last wrote the row.
+- `id` is the row's id. It survives a re-import while the row's natural key (date,
+  amount, account, original statement, occurrence) matches; importing the same file
+  again adds nothing and changes no id. A row a re-import removes, and a later import
+  brings back, gets a new id. Key on `id`, and treat an id that is no longer returned
+  for its dates as removed.
+- 422 when `from` is after `to`, when the range is longer than 366 days counting both
+  ends (a full leap year is allowed), when `from` or `to` is missing, or when
+  `tag_prefix` is not a namespace.
+
+### `GET /api/ext/v1/settlements?year=YYYY` (scope `finance:read`)
+
+The settlements with a portion in `year`, as Settle Up lists them for that year,
+oldest first.
+
+```json
+{"settlements": [
+  {"id": "<uuid>", "amount": "73.70", "from_person_id": "<bob>",
+   "to_person_id": "<alice>", "method": "Venmo", "is_waived": false, "notes": "",
+   "settled_at": "2026-02-12T18:04:00Z", "created_at": "2026-02-12T18:04:00Z",
+   "linked_transaction_ids": ["<uuid>"],
+   "portions": [{"year": 2026, "month": 1, "amount": "43.70"},
+                {"year": 2026, "month": 2, "amount": "30.00"}]}]}
+```
+
+`portions` are the months the payment covers, fixed when it was recorded and summing
+to `amount`; a portion may be negative when it hands back a month owed the other way.
+A payment covering months in two years appears under both years. `method` is null on a
+waiver. `linked_transaction_ids` are the transfer rows that carried the payment.
+
+### `GET /api/ext/v1/balances?year=YYYY` (scope `finance:read`)
+
+The year's balances as Settle Up shows them, direction-resolved. Each figure is
+`{"amount", "from_person_id", "to_person_id"}`, meaning the first owes the second a
+positive amount, or null for zero.
+
+```json
+{"year": 2026,
+ "months": [{"month": 1,
+             "charged": {"amount": "43.70", "from_person_id": "<bob>",
+                         "to_person_id": "<alice>"},
+             "paid": null,
+             "balance": {"amount": "43.70", "from_person_id": "<bob>",
+                         "to_person_id": "<alice>"},
+             "status": "carried_forward"}],
+ "total": {"charged": {...}, "paid": null, "balance": {...}}}
+```
+
+- `months` holds the year's months with charges or portions, in order.
+- `charged` is the net of the month's shares owed between the two; `paid` the net of
+  the settlement portions applied to it; `balance` is `charged` less `paid`.
+- `status`: `settled`, `partially_settled`, or `carried_forward`.
+- `total` is the year: each figure the sum of its months.
+- A year with no activity answers `"months": []` and a `total` of nulls.
+
+`year` is 1 to 9999; anything else gets 422.
+
+### The contract test
+
+`tests/contract/ext_v1_openapi.json` is the `/api/ext/v1` subset of the OpenAPI
+document. `tests/contract/test_ext_v1_contract.py` fails when the app removes a path,
+method, parameter, response, or field from it, makes a field optional, changes a type
+(nullability included), or adds a required parameter; added paths, fields, and optional
+parameters pass. After an additive change, refresh the snapshot with
+`uv run python -m tests.contract.ext_contract`.

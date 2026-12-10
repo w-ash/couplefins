@@ -6,10 +6,16 @@ every token (``refuse_undeclared_scope``).
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases.read_api import (
+    ReadLedgerYearCommand,
+    ReadLedgerYearUseCase,
+    ReadMetaUseCase,
+    ReadTransactionsUseCase,
+)
 from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
 from src.application.use_cases.work.checks import run_checks
 from src.application.use_cases.work.export import export_tracker, newest_change_id
@@ -26,6 +32,13 @@ from src.interface.api.dependencies import (
     require_scope,
 )
 from src.interface.api.schemas.ext import TokenSelfResponse
+from src.interface.api.schemas.read_api import (
+    ReadBalancesResponse,
+    ReadMetaResponse,
+    ReadSettlementsResponse,
+    ReadTransactionsQuery,
+    ReadTransactionsResponse,
+)
 from src.interface.api.schemas.tracker_export import ExportResponse, VersionResponse
 from src.interface.api.schemas.tracker_ext import (
     ChecksResponse,
@@ -36,6 +49,10 @@ from src.interface.api.schemas.tracker_ext import (
 EXT_PREFIX = "/api/ext/v1"
 
 router = APIRouter(tags=["ext"], dependencies=[Depends(refuse_undeclared_scope)])
+
+# The Read API's one scope, held by `reader` tokens.
+FINANCE_READ = require_scope("finance:read")
+type Year = Annotated[int, Query(ge=1, le=9999)]
 
 
 @router.get("/token")
@@ -89,3 +106,42 @@ async def get_tracker_export(
 ) -> ExportResponse:
     """Every current record, each item with its dates, and the changes apart."""
     return ExportResponse.build(await execute_use_case(export_tracker))
+
+
+@router.get("/meta", dependencies=[Depends(FINANCE_READ)])
+async def get_meta() -> ReadMetaResponse:
+    """The API and app versions, the couple, and every account."""
+    result = await execute_use_case(ReadMetaUseCase().execute)
+    return ReadMetaResponse.from_result(result)
+
+
+@router.get("/transactions", dependencies=[Depends(FINANCE_READ)])
+async def get_transactions(
+    query: Annotated[ReadTransactionsQuery, Query()],
+) -> ReadTransactionsResponse:
+    """Every row from `from` to `to`, both included, at most 366 days."""
+    command = query.to_command()
+    result = await execute_use_case(
+        lambda uow: ReadTransactionsUseCase().execute(command, uow)
+    )
+    return ReadTransactionsResponse.from_result(result)
+
+
+@router.get("/settlements", dependencies=[Depends(FINANCE_READ)])
+async def get_settlements(year: Year) -> ReadSettlementsResponse:
+    """The settlements with a portion in the year, as Settle Up lists them."""
+    command = ReadLedgerYearCommand(year=year)
+    result = await execute_use_case(
+        lambda uow: ReadLedgerYearUseCase().execute(command, uow)
+    )
+    return ReadSettlementsResponse.from_result(result)
+
+
+@router.get("/balances", dependencies=[Depends(FINANCE_READ)])
+async def get_balances(year: Year) -> ReadBalancesResponse:
+    """The year's months and total, direction-resolved as Settle Up shows them."""
+    command = ReadLedgerYearCommand(year=year)
+    result = await execute_use_case(
+        lambda uow: ReadLedgerYearUseCase().execute(command, uow)
+    )
+    return ReadBalancesResponse.from_result(result)
