@@ -16,6 +16,7 @@ from src.application.use_cases.work.decisions import (
     DecisionActionCommand,
     ReopenDecisionUseCase,
 )
+from src.application.use_cases.work.first_view import first_view
 from src.application.use_cases.work.held import (
     SettleChangeUseCase,
     SettleCommand,
@@ -75,6 +76,7 @@ from src.interface.api.schemas.work import (
     CreatePartyRequest,
     CreatePlaceRequest,
     CreatePriorityListRequest,
+    FirstViewResponse,
     ItemDateResponse,
     ItemPlaceRequest,
     MergeItemRequest,
@@ -135,6 +137,13 @@ async def _run[T](use_case: Callable[[UnitOfWorkProtocol], Awaitable[T]]) -> T:
     result = await execute_use_case(use_case)
     event_bus.broadcast("work")
     return result
+
+
+@router.get("/work")
+async def get_first_view(user: CurrentUser) -> FirstViewResponse:
+    """The first view for the person reading it."""
+    view = await execute_use_case(lambda uow: first_view(uow, user.id))
+    return FirstViewResponse.from_domain(view)
 
 
 @router.get("/work/tracker")

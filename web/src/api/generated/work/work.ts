@@ -31,6 +31,7 @@ import type {
   CreatePartyRequest,
   CreatePlaceRequest,
   CreatePriorityListRequest,
+  FirstViewResponse,
   HTTPValidationError,
   ItemDateResponse,
   ItemPlaceRequest,
@@ -305,7 +306,132 @@ export const useCreatePriorityList = <TError = HTTPValidationError,
       > => {
       return useMutation(getCreatePriorityListMutationOptions(options), queryClient);
     }
-    export type getTrackerResponse200 = {
+    export type getFirstViewResponse200 = {
+  data: FirstViewResponse
+  status: 200
+}
+
+export type getFirstViewResponseSuccess = (getFirstViewResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getFirstViewResponse = (getFirstViewResponseSuccess)
+
+export const getGetFirstViewUrl = () => {
+
+
+
+
+  return `/api/v1/work`
+}
+
+/**
+ * The first view for the person reading it.
+ * @summary Get First View
+ */
+export const getFirstView = async ( options?: Parameters<typeof customFetch>[1]): Promise<getFirstViewResponse> => {
+
+  return customFetch<getFirstViewResponse>(getGetFirstViewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFirstViewQueryKey = () => {
+    return [
+    `/api/v1/work`
+    ] as const;
+    }
+
+
+export const getGetFirstViewQueryOptions = <TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirstView>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFirstViewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFirstView>>> = ({ signal }) => getFirstView({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFirstView>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFirstViewQueryResult = NonNullable<Awaited<ReturnType<typeof getFirstView>>>
+export type GetFirstViewQueryError = unknown
+
+
+/**
+ * The first view for the person reading it.
+ * @summary Get First View
+ */
+export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirstView>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFirstView>>,
+          TError,
+          Awaited<ReturnType<typeof getFirstView>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The first view for the person reading it.
+ * @summary Get First View
+ */
+export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirstView>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFirstView>>,
+          TError,
+          Awaited<ReturnType<typeof getFirstView>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The first view for the person reading it.
+ * @summary Get First View
+ */
+export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirstView>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The first view for the person reading it.
+ * @summary Get First View
+ */
+export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFirstView>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFirstViewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getTrackerResponse200 = {
   data: TrackerResponse
   status: 200
 }

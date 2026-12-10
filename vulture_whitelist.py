@@ -187,3 +187,11 @@ if TYPE_CHECKING:
     ExportCapture.dismissed_reason
     ExportResponse.exported_at
     ExportResponse.captures
+
+    from src.interface.api.schemas.work import FirstViewLine, FirstViewResponse
+
+    FirstViewLine.project_id
+    FirstViewLine.project_title
+    FirstViewResponse.priority_list_id
+    FirstViewResponse.priority_list_writer_id
+    FirstViewResponse.priority_list_written_at

@@ -785,6 +785,8 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     # change, on the Work page, where both values show side by side.
     "SettleChangeUseCase",
     "UndoChangeUseCase",
+    # The Work page's first view; chat answers the same questions with search_work.
+    "first_view",
 })
 
 # Excluded because chat has no file input/output channel, not by policy.

@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from src.application.use_cases.work.first_view import FirstView, Line, Section
 from src.application.use_cases.work.reads import TrackerRead
 from src.domain.entities.work import (
     ActorKind,
@@ -408,3 +409,102 @@ class UndoResponse(BaseModel):
     agent_value: str | None
     current_value: str | None
     restored_value: str | None
+
+
+# --- The first view ------------------------------------------------------
+
+
+class FirstViewLine(BaseModel):
+    """One line. ``status_by``, ``status_source``, ``status_at``: who last set the status,
+    from what, and when; ``stale`` says the status may be out of date."""
+
+    id: UUID
+    type: ItemType
+    title: str
+    state: str
+    project_id: UUID | None
+    project_title: str | None
+    when: date | None
+    detail: str | None
+    status_by: str | None
+    status_source: str | None
+    status_at: datetime | None
+    stale: bool
+    flags: list[str]
+
+    @classmethod
+    def from_domain(cls, line: Line) -> FirstViewLine:
+        project = (
+            line.project if line.project and line.project.id != line.item.id else None
+        )
+        return cls(
+            id=line.item.id,
+            type=line.item.type,
+            title=line.item.title,
+            state=line.state,
+            project_id=project.id if project else None,
+            project_title=project.title if project else None,
+            when=line.when,
+            detail=line.detail,
+            status_by=line.status_by,
+            status_source=line.status_source,
+            status_at=line.status_at,
+            stale=line.stale,
+            flags=list(line.flags),
+        )
+
+
+class FirstViewSection(BaseModel):
+    lines: list[FirstViewLine]
+    more: int
+
+    @classmethod
+    def from_domain(cls, section: Section) -> FirstViewSection:
+        return cls(
+            lines=[FirstViewLine.from_domain(x) for x in section.lines],
+            more=section.more,
+        )
+
+
+class FirstViewStep(BaseModel):
+    position: int
+    text: str
+    projects: list[FirstViewLine]
+
+
+class FirstViewResponse(BaseModel):
+    as_of: datetime
+    priority_list_id: UUID | None
+    priority_list_writer_id: UUID | None
+    priority_list_written_at: datetime | None
+    steps: list[FirstViewStep]
+    decisions_due: FirstViewSection
+    mine: FirstViewSection
+    waiting: FirstViewSection
+    firm_dues: FirstViewSection
+    held: int
+    agent_changes: int
+
+    @classmethod
+    def from_domain(cls, view: FirstView) -> FirstViewResponse:
+        lst = view.priority_list
+        return cls(
+            as_of=view.as_of,
+            priority_list_id=lst.id if lst else None,
+            priority_list_writer_id=lst.writer_person_id if lst else None,
+            priority_list_written_at=lst.written_at if lst else None,
+            steps=[
+                FirstViewStep(
+                    position=s.position,
+                    text=s.text,
+                    projects=[FirstViewLine.from_domain(p) for p in s.projects],
+                )
+                for s in view.steps
+            ],
+            decisions_due=FirstViewSection.from_domain(view.decisions_due),
+            mine=FirstViewSection.from_domain(view.mine),
+            waiting=FirstViewSection.from_domain(view.waiting),
+            firm_dues=FirstViewSection.from_domain(view.firm_dues),
+            held=view.held,
+            agent_changes=view.agent_changes,
+        )
