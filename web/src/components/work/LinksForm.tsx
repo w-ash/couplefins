@@ -48,6 +48,7 @@ export function LinksForm({
 
   return (
     <div className="space-y-4">
+      <WhyField value={why} onChange={setWhy} />
       <section className="space-y-2">
         <h4 className="text-sm font-medium text-foreground">Blocked by</h4>
         {links.length === 0 && (
@@ -143,7 +144,6 @@ export function LinksForm({
           </Button>
         </div>
       </section>
-      <WhyField value={why} onChange={setWhy} />
       <RefusalError
         error={failed?.error}
         fallback="Could not save the change"

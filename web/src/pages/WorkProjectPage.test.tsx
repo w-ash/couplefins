@@ -2,6 +2,7 @@ import { HttpResponse, http } from "msw";
 import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type {
+  AddLinkRequest,
   CreateItemRequest,
   SetDateRequest,
   UpdateItemRequest,
@@ -193,6 +194,41 @@ describe("WorkProjectPage", () => {
       ),
     );
     expect(within(dialog).getByRole("alert").textContent).not.toMatch(/W-\d/);
+  });
+
+  it("asks the blocker's why before its Add, and sends it", async () => {
+    let sent: AddLinkRequest | undefined;
+    serveWork();
+    server.use(
+      http.post("/api/v1/work/items/:id/links", async ({ request }) => {
+        sent = (await request.json()) as AddLinkRequest;
+        return HttpResponse.json("link-id", { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Blockers and places: Pour the pad",
+      }),
+    );
+    const dialog = screen.getByRole("dialog");
+    const why = within(dialog).getByLabelText(/^Why/);
+    const blocker = within(dialog).getByLabelText("Add a blocker");
+    expect(
+      why.compareDocumentPosition(blocker) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await user.type(why, "Shingles come first");
+    await user.selectOptions(blocker, "Order shingles");
+    await user.click(within(dialog).getAllByRole("button", { name: "Add" })[0]);
+    await waitFor(() =>
+      expect(sent).toEqual({
+        blocker_id: IDS.shingles,
+        why: "Shingles come first",
+      }),
+    );
   });
 
   it("adds a task under the project", async () => {
