@@ -194,13 +194,11 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--strict-markers --tb=short -m 'not slow and not performance and not diagnostic'"
+addopts = "--strict-markers --tb=short -m 'not slow'"
 markers = [
     "unit: unit tests — pure logic, no external deps (<100ms)",
     "integration: integration tests — real DB, mocked APIs (<1s)",
     "slow: tests >1 second (skipped by default)",
-    "performance: timing assertion tests (skipped by default)",
-    "diagnostic: investigation-only tests (skipped by default)",
 ]
 
 # ── Vulture (dead code) ───────────────────────────

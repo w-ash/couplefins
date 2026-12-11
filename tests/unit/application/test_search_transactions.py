@@ -23,7 +23,6 @@ BOB_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 GROUP_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
 
 
-@pytest.mark.asyncio
 async def test_default_scope_is_all() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [
@@ -38,7 +37,6 @@ async def test_default_scope_is_all() -> None:
     uow.transactions.get_household_by_date_range.assert_not_called()
 
 
-@pytest.mark.asyncio
 async def test_household_scope_uses_household_fetch() -> None:
     uow = make_mock_uow()
     uow.transactions.get_household_by_date_range.return_value = [
@@ -53,7 +51,6 @@ async def test_household_scope_uses_household_fetch() -> None:
     uow.transactions.get_by_date_range.assert_not_called()
 
 
-@pytest.mark.asyncio
 async def test_personal_scope_reads_the_window_and_keeps_my_share() -> None:
     uow = make_mock_uow()
     uow.persons.get_all.return_value = [ALICE, BOB]
@@ -73,7 +70,6 @@ async def test_personal_scope_reads_the_window_and_keeps_my_share() -> None:
     uow.transactions.get_household_by_date_range.assert_not_called()
 
 
-@pytest.mark.asyncio
 async def test_personal_scope_is_every_row_where_my_share_is_positive() -> None:
     """Personal = the user's share of household splits, their own rows, and
     what their partner spotted for them; a row where their share is zero is
@@ -111,7 +107,6 @@ def _with_transfer_group(uow: AsyncMock) -> None:
     uow.categories.get_all.return_value = [card_payment]
 
 
-@pytest.mark.asyncio
 async def test_household_scope_drops_transfer_rows() -> None:
     uow = make_mock_uow()
     _with_transfer_group(uow)
@@ -126,7 +121,6 @@ async def test_household_scope_drops_transfer_rows() -> None:
     assert [t.merchant for t in result.transactions] == ["Whole Foods"]
 
 
-@pytest.mark.asyncio
 async def test_all_scope_keeps_transfer_rows() -> None:
     uow = make_mock_uow()
     _with_transfer_group(uow)
@@ -141,7 +135,6 @@ async def test_all_scope_keeps_transfer_rows() -> None:
     uow.category_groups.get_all.assert_not_called()
 
 
-@pytest.mark.asyncio
 async def test_filters_by_merchant_substring() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [
@@ -157,7 +150,6 @@ async def test_filters_by_merchant_substring() -> None:
     assert all("Whole Foods" in t.merchant for t in result.transactions)
 
 
-@pytest.mark.asyncio
 async def test_filters_by_category_group() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [
@@ -176,7 +168,6 @@ async def test_filters_by_category_group() -> None:
     assert result.transactions[0].category == "Groceries"
 
 
-@pytest.mark.asyncio
 async def test_limits_results() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [
@@ -191,7 +182,6 @@ async def test_limits_results() -> None:
     assert len(result.transactions) == 5
 
 
-@pytest.mark.asyncio
 async def test_empty_results() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = []
@@ -203,7 +193,6 @@ async def test_empty_results() -> None:
     assert result.transactions == []
 
 
-@pytest.mark.asyncio
 async def test_filters_by_tag() -> None:
     uow = make_mock_uow()
     # Tag filtering is delegated to the repository's server-side (JSONB) filter;
@@ -223,7 +212,6 @@ async def test_filters_by_tag() -> None:
     assert uow.transactions.get_by_date_range.call_args.kwargs["tags"] == ("discuss",)
 
 
-@pytest.mark.asyncio
 async def test_tag_filter_pushed_to_repo_per_scope() -> None:
     """The tag is threaded into each scope's repo query via its tags= kwarg."""
     uow = make_mock_uow()
@@ -242,7 +230,6 @@ async def test_tag_filter_pushed_to_repo_per_scope() -> None:
     assert call.kwargs["tags"] == ("discuss",)
 
 
-@pytest.mark.asyncio
 async def test_tag_prefix_keeps_rows_with_a_tag_in_the_namespace() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [

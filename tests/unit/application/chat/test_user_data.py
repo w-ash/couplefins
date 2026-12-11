@@ -93,7 +93,6 @@ class TestUserDataMarker:
 
 
 class TestInputBoundary:
-    @pytest.mark.asyncio
     async def test_execute_tool_sanitizes_wrapped_inputs(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

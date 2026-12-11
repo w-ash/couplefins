@@ -30,8 +30,6 @@ from src.ops.backup import (
     split_url,
 )
 
-pytestmark = pytest.mark.integration
-
 
 def _admin_url() -> str:
     url = os.environ.get("TEST_DATABASE__URL", "")

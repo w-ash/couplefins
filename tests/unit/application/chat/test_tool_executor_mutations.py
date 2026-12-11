@@ -51,7 +51,6 @@ def _clear_pending_actions() -> None:
 # --- update_budget ---
 
 
-@pytest.mark.anyio
 async def test_update_budget_returns_pending_confirmation() -> None:
     """update_budget stores a pending action and returns confirmation."""
     mock_results = [
@@ -81,7 +80,6 @@ async def test_update_budget_returns_pending_confirmation() -> None:
     assert result["details"]["scope"] == "household"
 
 
-@pytest.mark.anyio
 async def test_update_budget_unknown_group_raises() -> None:
     """update_budget raises ToolExecutionError for unknown group."""
     mock_results = [
@@ -124,7 +122,6 @@ def _split_row(tx: Transaction, payer_percentage: int) -> dict[str, object]:
     }
 
 
-@pytest.mark.anyio
 async def test_update_transaction_split_returns_pending() -> None:
     """update_transaction_split stores pending action with tx details."""
     tx = make_transaction(
@@ -152,7 +149,6 @@ async def test_update_transaction_split_returns_pending() -> None:
     assert result["details"]["splits"][0]["payer_percentage"] == 70
 
 
-@pytest.mark.anyio
 async def test_update_transaction_split_batch_returns_pending() -> None:
     """The batch splits form proposes one action covering every entry."""
     tx_a = make_transaction(merchant="Rent Co", payer_person_id=ALICE.id)
@@ -180,13 +176,11 @@ async def test_update_transaction_split_batch_returns_pending() -> None:
     assert "transaction_id" not in result["details"]
 
 
-@pytest.mark.anyio
 async def test_update_transaction_split_requires_some_form() -> None:
     with pytest.raises(ToolExecutionError, match="transaction_id"):
         await execute_tool("update_transaction_split", {}, CTX)
 
 
-@pytest.mark.anyio
 async def test_update_transaction_split_invalid_uuid_raises() -> None:
     with pytest.raises(ToolExecutionError, match="Invalid transaction ID"):
         await execute_tool(
@@ -199,7 +193,6 @@ async def test_update_transaction_split_invalid_uuid_raises() -> None:
 # --- bulk_update_transactions ---
 
 
-@pytest.mark.anyio
 async def test_bulk_update_exceeds_limit_raises() -> None:
     """bulk_update_transactions rejects >100 IDs."""
     ids = [str(uuid.uuid4()) for _ in range(101)]
@@ -211,7 +204,6 @@ async def test_bulk_update_exceeds_limit_raises() -> None:
         )
 
 
-@pytest.mark.anyio
 async def test_bulk_update_returns_pending() -> None:
     """bulk_update_transactions stores pending action for valid input."""
     tx = make_transaction(payer_person_id=ALICE.id)
@@ -252,7 +244,6 @@ def _patch_execute_with_uow(uow: AsyncMock):
     )
 
 
-@pytest.mark.anyio
 async def test_bulk_update_spanning_finalized_month_rejected() -> None:
     """A batch touching a finalized month is rejected at propose time —
     even when other transactions in the batch are in open months."""
@@ -278,7 +269,6 @@ async def test_bulk_update_spanning_finalized_month_rejected() -> None:
         )
 
 
-@pytest.mark.anyio
 async def test_bulk_update_missing_transaction_rejected() -> None:
     """Every ID in the batch must exist — not just the first."""
     tx = make_transaction()
@@ -302,7 +292,6 @@ async def test_bulk_update_missing_transaction_rejected() -> None:
         )
 
 
-@pytest.mark.anyio
 async def test_bulk_update_payer_percentage_out_of_range_raises() -> None:
     with (
         patch(
@@ -325,7 +314,6 @@ async def test_bulk_update_payer_percentage_out_of_range_raises() -> None:
 # --- search_transactions includes id ---
 
 
-@pytest.mark.anyio
 async def test_search_transactions_includes_id() -> None:
     """Regression: search_transactions must return transaction IDs."""
     from src.application.use_cases.search_transactions import SearchTransactionsResult
@@ -374,7 +362,6 @@ def _settle_data(
     )
 
 
-@pytest.mark.anyio
 async def test_delete_budget_returns_pending_with_current_amount() -> None:
     from decimal import Decimal
 
@@ -405,7 +392,6 @@ async def test_delete_budget_returns_pending_with_current_amount() -> None:
     assert "$700.00" in str(result["description"])
 
 
-@pytest.mark.anyio
 async def test_delete_budget_missing_budget_raises() -> None:
     from src.application.use_cases.list_budgets import ListBudgetsResult
 
@@ -428,7 +414,6 @@ async def test_delete_budget_missing_budget_raises() -> None:
         )
 
 
-@pytest.mark.anyio
 async def test_copy_budgets_counts_skips() -> None:
     from src.application.use_cases.list_budgets import ListBudgetsResult
     from tests.fixtures.factories import make_category_group_budget
@@ -457,7 +442,6 @@ async def test_copy_budgets_counts_skips() -> None:
     assert result["details"]["skipped_count"] == 1
 
 
-@pytest.mark.anyio
 async def test_manage_category_group_rename_unknown_lists_valid_names() -> None:
     with (
         patch(
@@ -474,7 +458,6 @@ async def test_manage_category_group_rename_unknown_lists_valid_names() -> None:
         )
 
 
-@pytest.mark.anyio
 async def test_manage_category_group_delete_surfaces_category_fate() -> None:
     from src.domain.entities.category_group import CategoryGroup
     from tests.fixtures.factories import make_category
@@ -515,7 +498,6 @@ async def test_manage_category_group_delete_surfaces_category_fate() -> None:
     assert "move to Lifestyle" in str(result["description"])
 
 
-@pytest.mark.anyio
 async def test_map_categories_unknown_group_lists_valid_names() -> None:
     with (
         patch(
@@ -532,7 +514,6 @@ async def test_map_categories_unknown_group_lists_valid_names() -> None:
         )
 
 
-@pytest.mark.anyio
 async def test_map_categories_resolves_group_ids() -> None:
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
@@ -550,7 +531,6 @@ async def test_map_categories_resolves_group_ids() -> None:
     assert mapping["category"] == "Pets"
 
 
-@pytest.mark.anyio
 async def test_finalize_period_already_finalized_raises() -> None:
     with (
         patch(
@@ -563,7 +543,6 @@ async def test_finalize_period_already_finalized_raises() -> None:
         await execute_tool("finalize_period", {"year": 2026, "month": 3}, CTX)
 
 
-@pytest.mark.anyio
 async def test_finalize_period_surfaces_advisory_warnings() -> None:
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
@@ -577,7 +556,6 @@ async def test_finalize_period_surfaces_advisory_warnings() -> None:
     assert result["details"]["transaction_count"] == 82
 
 
-@pytest.mark.anyio
 async def test_unfinalize_period_not_finalized_raises() -> None:
     with (
         patch(
@@ -590,7 +568,6 @@ async def test_unfinalize_period_not_finalized_raises() -> None:
         await execute_tool("unfinalize_period", {"year": 2026, "month": 3}, CTX)
 
 
-@pytest.mark.anyio
 async def test_record_settlement_unknown_person_lists_couple() -> None:
     with pytest.raises(ToolExecutionError, match="The couple is: Alice, Bob"):
         await execute_tool(
@@ -600,7 +577,6 @@ async def test_record_settlement_unknown_person_lists_couple() -> None:
         )
 
 
-@pytest.mark.anyio
 async def test_record_settlement_returns_pending_with_covered_months() -> None:
     result = await execute_tool(
         "record_settlement",
@@ -623,7 +599,6 @@ async def test_record_settlement_returns_pending_with_covered_months() -> None:
     assert "covering March 2026" in str(result["description"])
 
 
-@pytest.mark.anyio
 async def test_record_settlement_linked_legs_correct_direction() -> None:
     """The card shows the legs' true sender and recipient, not the model's
     stated direction — the user confirms what actually happened."""
@@ -652,7 +627,6 @@ async def test_record_settlement_linked_legs_correct_direction() -> None:
     assert "from Alice to Bob" in str(result["description"])
 
 
-@pytest.mark.anyio
 async def test_waive_settlement_nothing_outstanding_raises() -> None:
 
     from src.domain.ledger import SettlementLedger
@@ -675,7 +649,6 @@ async def test_waive_settlement_nothing_outstanding_raises() -> None:
         await execute_tool("waive_settlement", {}, CTX)
 
 
-@pytest.mark.anyio
 async def test_waive_settlement_captures_direction() -> None:
     from decimal import Decimal
 
@@ -707,7 +680,6 @@ async def test_waive_settlement_captures_direction() -> None:
     assert "Bob owes Alice" in str(result["description"])
 
 
-@pytest.mark.anyio
 async def test_manage_settlement_merchant_remove_unknown_lists_configured() -> None:
     from src.application.use_cases.list_settlement_merchants import (
         ListSettlementMerchantsResult,
@@ -735,7 +707,6 @@ async def test_manage_settlement_merchant_remove_unknown_lists_configured() -> N
         )
 
 
-@pytest.mark.anyio
 async def test_manage_settlement_merchant_add_duplicate_raises() -> None:
     from src.application.use_cases.list_settlement_merchants import (
         ListSettlementMerchantsResult,
@@ -763,7 +734,6 @@ async def test_manage_settlement_merchant_add_duplicate_raises() -> None:
 # --- bulk_update_transactions: joint rows (US-JOINT-1, US-JOINT-2) ---
 
 
-@pytest.mark.anyio
 async def test_bulk_update_resolves_joint_changes_by_name() -> None:
     deposit = make_transaction(joint=True, amount=Decimal("1600.00"))
     uow = make_mock_uow()
@@ -790,7 +760,6 @@ async def test_bulk_update_resolves_joint_changes_by_name() -> None:
     assert "owner shares Alice 60 / Bob 40" in str(result["description"])
 
 
-@pytest.mark.anyio
 async def test_bulk_update_clears_joint_changes() -> None:
     deposit = make_transaction(joint=True, amount=Decimal("1600.00"))
     uow = make_mock_uow()
@@ -812,7 +781,6 @@ async def test_bulk_update_clears_joint_changes() -> None:
     }
 
 
-@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("shares", "message"),
     [
@@ -836,7 +804,6 @@ async def test_bulk_update_rejects_bad_owner_shares(
         )
 
 
-@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("joint", "changes", "message"),
     [
@@ -860,7 +827,6 @@ async def test_bulk_update_rejects_changes_the_row_does_not_allow(
         )
 
 
-@pytest.mark.anyio
 async def test_split_proposal_rejects_a_joint_row() -> None:
     joint = make_transaction(joint=True)
     uow = make_mock_uow()

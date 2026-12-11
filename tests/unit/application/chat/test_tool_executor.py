@@ -107,7 +107,6 @@ def _settle_result(
     )
 
 
-@pytest.mark.asyncio
 async def test_settlement_balance_happy_path() -> None:
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
@@ -134,7 +133,6 @@ async def test_settlement_balance_happy_path() -> None:
     assert len(result["uploads"]) == 2
 
 
-@pytest.mark.asyncio
 async def test_settlement_balance_swung_month_names_reversed_debtor() -> None:
     # Gross: Alice owes Bob $50; Alice paid $60 → balance: Bob owes Alice $10.
     from attrs import evolve
@@ -175,7 +173,6 @@ async def test_settlement_balance_swung_month_names_reversed_debtor() -> None:
     }
 
 
-@pytest.mark.asyncio
 async def test_settlement_balance_month_includes_status_and_year() -> None:
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
@@ -197,7 +194,6 @@ async def test_settlement_balance_month_includes_status_and_year() -> None:
     }
 
 
-@pytest.mark.asyncio
 async def test_settlement_balance_without_month_returns_outstanding() -> None:
     from src.domain.ledger import SettlementLedger
 
@@ -233,7 +229,6 @@ async def test_settlement_balance_without_month_returns_outstanding() -> None:
     assert result["net_to"] == "Bob"
 
 
-@pytest.mark.asyncio
 async def test_settlement_balance_without_month_all_settled() -> None:
     from src.domain.ledger import SettlementLedger
 
@@ -258,7 +253,6 @@ async def test_settlement_balance_without_month_all_settled() -> None:
     assert "settled" in str(result["status"])
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("tool_input", [{"year": 2026}, {"month": 3}])
 async def test_settlement_balance_partial_period_raises(
     tool_input: dict[str, object],
@@ -270,7 +264,6 @@ async def test_settlement_balance_partial_period_raises(
         await execute_tool("get_settlement_balance", tool_input, CTX)
 
 
-@pytest.mark.asyncio
 async def test_settlement_balance_no_charges() -> None:
     from attrs import evolve
 
@@ -292,7 +285,6 @@ async def test_settlement_balance_no_charges() -> None:
     assert result["note"] == "No settlement-relevant charges this month"
 
 
-@pytest.mark.asyncio
 async def test_dashboard_status_happy_path() -> None:
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
@@ -312,7 +304,6 @@ async def test_dashboard_status_happy_path() -> None:
     assert result["finalization_warnings"] == []
 
 
-@pytest.mark.asyncio
 async def test_dashboard_status_includes_warnings() -> None:
     from attrs import evolve
 
@@ -334,13 +325,11 @@ async def test_dashboard_status_includes_warnings() -> None:
     assert result["finalization_warnings"] == ["3 unmapped categories"]
 
 
-@pytest.mark.asyncio
 async def test_unknown_tool_raises() -> None:
     with pytest.raises(ToolExecutionError, match="Unknown tool"):
         await execute_tool("nonexistent_tool", {}, CTX)
 
 
-@pytest.mark.asyncio
 async def test_tool_execution_error_wraps_exception() -> None:
     with (
         patch(
@@ -357,7 +346,6 @@ async def test_tool_execution_error_wraps_exception() -> None:
         )
 
 
-@pytest.mark.asyncio
 async def test_budget_overview_happy_path() -> None:
     overview = BudgetOverview(
         year=2026,
@@ -409,7 +397,6 @@ async def test_budget_overview_happy_path() -> None:
     assert result["total_spent"] == pytest.approx(742.0)
 
 
-@pytest.mark.asyncio
 async def test_search_transactions_happy_path() -> None:
     txns = [
         make_transaction(
@@ -454,7 +441,6 @@ async def _run_factory_with_stub_uow(factory):
     return await factory(None)
 
 
-@pytest.mark.asyncio
 async def test_search_transactions_default_scope_is_all() -> None:
     mock_execute = AsyncMock(
         return_value=SearchTransactionsResult(transactions=[], total_count=0)
@@ -473,7 +459,6 @@ async def test_search_transactions_default_scope_is_all() -> None:
     assert command.person_id is None
 
 
-@pytest.mark.asyncio
 async def test_search_transactions_household_scope() -> None:
     mock_execute = AsyncMock(
         return_value=SearchTransactionsResult(transactions=[], total_count=0)
@@ -495,7 +480,6 @@ async def test_search_transactions_household_scope() -> None:
     assert command.scope == "household"
 
 
-@pytest.mark.asyncio
 async def test_search_transactions_personal_scope_uses_current_user() -> None:
     mock_execute = AsyncMock(
         return_value=SearchTransactionsResult(transactions=[], total_count=0)
@@ -518,7 +502,6 @@ async def test_search_transactions_personal_scope_uses_current_user() -> None:
     assert command.person_id == ALICE.id
 
 
-@pytest.mark.asyncio
 async def test_search_transactions_filters_by_tag_and_tag_prefix() -> None:
     mock_execute = AsyncMock(
         return_value=SearchTransactionsResult(transactions=[], total_count=0)
@@ -541,7 +524,6 @@ async def test_search_transactions_filters_by_tag_and_tag_prefix() -> None:
     )
 
 
-@pytest.mark.asyncio
 async def test_search_transactions_unknown_group_raises() -> None:
     """An unknown category_group is an error naming the valid groups —
     never a silent unfiltered search."""
@@ -563,7 +545,6 @@ async def test_search_transactions_unknown_group_raises() -> None:
         )
 
 
-@pytest.mark.asyncio
 async def test_bulk_update_transactions_rejects_unknown_category() -> None:
     """Propose-time validation — a typo'd category is rejected before the
     confirmation card is even shown, mirroring the confirm-time re-check
@@ -636,7 +617,6 @@ def _recon_summary(**overrides: object) -> ReconciliationSummary:
     return evolve(base, **overrides)
 
 
-@pytest.mark.asyncio
 async def test_get_tags_wraps_and_truncates() -> None:
     from src.application.use_cases.get_tags import GetTagsResult
 
@@ -653,7 +633,6 @@ async def test_get_tags_wraps_and_truncates() -> None:
     assert result["tags"][0] == "tag0"
 
 
-@pytest.mark.asyncio
 async def test_get_tags_empty() -> None:
     from src.application.use_cases.get_tags import GetTagsResult
 
@@ -667,7 +646,6 @@ async def test_get_tags_empty() -> None:
     assert result == {"total_count": 0, "showing": 0, "tags": []}
 
 
-@pytest.mark.asyncio
 async def test_get_house_summary_reports_only_the_real_sections() -> None:
     from src.application.use_cases._shared.house_example import example_house
     from src.application.use_cases.get_house import HOUSE_SECTIONS, GetHouseResult
@@ -722,7 +700,6 @@ async def test_get_house_summary_reports_only_the_real_sections() -> None:
     assert set_aside["unspent_deposits"] == {"Alice": 15760.0, "Bob": 11220.0}
 
 
-@pytest.mark.asyncio
 async def test_get_house_summary_reports_loans_and_obligations_once_real() -> None:
     from src.application.use_cases._shared.house_example import example_house
     from src.application.use_cases.get_house import GetHouseResult
@@ -770,7 +747,6 @@ async def test_get_house_summary_reports_loans_and_obligations_once_real() -> No
     assert [o["status"] for o in result["recent_paid"]] == ["paid"] * 3
 
 
-@pytest.mark.asyncio
 async def test_get_accounts_names_each_owner() -> None:
     from src.application.use_cases.list_accounts import ListAccountsResult
     from tests.fixtures.factories import make_account, make_joint_account
@@ -796,7 +772,6 @@ async def test_get_accounts_names_each_owner() -> None:
     }
 
 
-@pytest.mark.asyncio
 async def test_get_transaction_history_happy_path() -> None:
     from datetime import UTC, datetime
 
@@ -837,7 +812,6 @@ async def test_get_transaction_history_happy_path() -> None:
     assert result["imported"] == {"by": "Alice", "at": "2026-03-02T00:00:00+00:00"}
 
 
-@pytest.mark.asyncio
 async def test_get_transaction_history_rejects_bad_uuid() -> None:
     with pytest.raises(ToolExecutionError, match="Invalid transaction ID"):
         await execute_tool("get_transaction_history", {"transaction_id": "nope"}, CTX)
@@ -873,7 +847,6 @@ def _category_groups_result() -> object:
     )
 
 
-@pytest.mark.asyncio
 async def test_get_budgets_filters_and_resolves_group_names() -> None:
     from src.application.use_cases.list_budgets import ListBudgetsResult
     from tests.fixtures.factories import make_category_group_budget
@@ -908,7 +881,6 @@ async def test_get_budgets_filters_and_resolves_group_names() -> None:
     assert result["budgets"][0]["amount"] == pytest.approx(700.0)
 
 
-@pytest.mark.asyncio
 async def test_get_budgets_scope_household_only() -> None:
     from src.application.use_cases.list_budgets import ListBudgetsResult
     from tests.fixtures.factories import make_category_group_budget
@@ -936,7 +908,6 @@ async def test_get_budgets_scope_household_only() -> None:
     assert result["budgets"][0]["scope"] == "household"
 
 
-@pytest.mark.asyncio
 async def test_get_category_setup_happy_path() -> None:
     from src.application.use_cases.list_unmapped_categories import (
         ListUnmappedCategoriesResult,
@@ -961,7 +932,6 @@ async def test_get_category_setup_happy_path() -> None:
     assert result["unmapped_categories"] == ["Mystery"]
 
 
-@pytest.mark.asyncio
 async def test_get_upload_history_newest_first_with_limit() -> None:
     from datetime import UTC, date, datetime
 
@@ -999,7 +969,6 @@ async def test_get_upload_history_newest_first_with_limit() -> None:
     assert uploads[0]["covers"] == "2026-03-01 to 2026-03-31"
 
 
-@pytest.mark.asyncio
 async def test_get_reconciliation_report_concise() -> None:
     from src.application.use_cases.get_reconciliation import GetReconciliationResult
 
@@ -1044,7 +1013,6 @@ async def test_get_reconciliation_report_concise() -> None:
     assert "unmapped_categories" not in result
 
 
-@pytest.mark.asyncio
 async def test_get_reconciliation_report_detailed_adds_breakdown_and_rows() -> None:
     from src.application.use_cases.get_reconciliation import GetReconciliationResult
 
@@ -1086,7 +1054,6 @@ async def test_get_reconciliation_report_detailed_adds_breakdown_and_rows() -> N
     assert result["unmapped_categories"] == ["Mystery"]
 
 
-@pytest.mark.asyncio
 async def test_get_reconciliation_report_largest_lists_spending_rows_only() -> None:
     """The row list agrees with the totals: transfers, excluded rows, and
     linked settlement legs never rank as the largest transaction."""
@@ -1158,7 +1125,6 @@ def _ledger_settlement_record() -> object:
     )
 
 
-@pytest.mark.asyncio
 async def test_get_settlement_activity_with_outstanding_fetches_candidates() -> None:
     from attrs import evolve
 
@@ -1211,7 +1177,6 @@ async def test_get_settlement_activity_with_outstanding_fetches_candidates() -> 
     ]
 
 
-@pytest.mark.asyncio
 async def test_get_settlement_activity_settled_skips_candidates() -> None:
     from attrs import evolve
 
@@ -1275,7 +1240,6 @@ def _dashboard_result(**overrides: object) -> GetDashboardResult:
     return evolve(base, **overrides)
 
 
-@pytest.mark.asyncio
 async def test_get_dashboard_summary_household() -> None:
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
@@ -1294,7 +1258,6 @@ async def test_get_dashboard_summary_household() -> None:
     assert "my_spending_month" not in result
 
 
-@pytest.mark.asyncio
 async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
     dashboard = _dashboard_result(
         scope="personal",
@@ -1326,7 +1289,6 @@ async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
     assert result["my_spending_ytd"] == pytest.approx(1200.0)
 
 
-@pytest.mark.asyncio
 async def test_get_adjustments_preview_happy_path() -> None:
     from datetime import date
 
@@ -1372,7 +1334,6 @@ async def test_get_adjustments_preview_happy_path() -> None:
     assert row["amount"] == pytest.approx(-41.71)
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("tool_input", "expected_person_id"),
     [
@@ -1412,7 +1373,6 @@ async def test_spending_trends_scope_resolves_current_user(
     assert result["scope"] == command.scope
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("tool", ["get_spending_trends", "get_budget_overview"])
 async def test_person_scoped_tools_reject_unknown_scope(tool: str) -> None:
     """`all` is a valid scope for sibling tools but not here — it must fail
@@ -1421,7 +1381,6 @@ async def test_person_scoped_tools_reject_unknown_scope(tool: str) -> None:
         await execute_tool(tool, {"year": 2026, "month": 3, "scope": "all"}, CTX)
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("scope", ["mine", ["household"]])
 async def test_search_transactions_rejects_unknown_scope(scope: object) -> None:
     """An off-enum scope must fail loudly rather than silently searching the
