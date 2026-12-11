@@ -2,6 +2,7 @@ import { KeyRound } from "lucide-react";
 import { Link } from "react-router";
 import { useGetTokenWarnings } from "@/api/generated/tokens/tokens";
 import { WarningBanner } from "@/components/WarningBanner";
+import { cn } from "@/lib/cn";
 import { formatFullDate } from "@/lib/format";
 import { actionLinkClass } from "@/lib/input-styles";
 
@@ -34,7 +35,10 @@ export function TokenExpiryBanner() {
           </ul>
           <Link
             to="/settings#settings-tokens"
-            className={`${actionLinkClass} shrink-0 justify-center px-3 py-1.5`}
+            className={cn(
+              actionLinkClass,
+              "shrink-0 justify-center px-3 py-1.5",
+            )}
           >
             Rotate
           </Link>

@@ -48,9 +48,7 @@ export const PERSONS: PersonResponse[] = [
   },
 ];
 
-export function makeLine(
-  overrides: Partial<FirstViewLine> = {},
-): FirstViewLine {
+function makeLine(overrides: Partial<FirstViewLine> = {}): FirstViewLine {
   return {
     id: IDS.pad,
     type: "task",
@@ -388,7 +386,7 @@ export function makeRoofCosts(): CostLinesResponse {
 }
 
 /** No snapshot from the plan model yet. */
-export const NO_COSTS: CostLinesResponse = {
+const NO_COSTS: CostLinesResponse = {
   as_of: null,
   groups: [],
   low: "0",
