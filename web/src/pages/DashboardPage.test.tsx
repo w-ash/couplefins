@@ -2,7 +2,7 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DashboardResponse } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
-import { ALICE_ID, BOB_ID, PERSONS } from "@/test/persons";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -150,7 +150,6 @@ describe("DashboardPage", () => {
   beforeEach(() => {
     useIdentityStore.setState({ currentPersonId: ALICE_ID });
     server.use(
-      http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)),
       http.get("/api/v1/dashboard", () => HttpResponse.json(dashboardResponse)),
     );
   });
@@ -239,21 +238,13 @@ describe("DashboardPage", () => {
     });
   });
 
-  it("month history rows link to transactions page", async () => {
-    const user = userEvent.setup();
+  it("links each month history row to that month's transactions", async () => {
     renderWithProviders(<DashboardPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Month History")).toBeInTheDocument();
-    });
-
-    const table = screen.getByRole("region", { name: "Month History" });
-    if (!table) throw new Error("Expected history container to exist");
-    const row = within(table).getByText("January 2026").closest("tr");
-    if (!row) throw new Error("Expected row to exist");
-    await user.click(row);
-
-    expect(row).toHaveClass("cursor-pointer");
+    const table = await screen.findByRole("region", { name: "Month History" });
+    expect(
+      within(table).getByRole("link", { name: "January 2026" }),
+    ).toHaveAttribute("href", "/transactions?year=2026&month=1");
   });
 
   it("shows unsettled month with pending indicator text", async () => {
@@ -498,6 +489,10 @@ describe("DashboardPage", () => {
       expect(screen.getByText("Household share")).toBeInTheDocument();
       expect(screen.getByText("Personal only")).toBeInTheDocument();
     });
+    expect(screen.getByRole("link", { name: "January 2026" })).toHaveAttribute(
+      "href",
+      "/transactions?year=2026&month=1&scope=personal",
+    );
   });
 
   it("shows budget alerts in personal scope", async () => {
