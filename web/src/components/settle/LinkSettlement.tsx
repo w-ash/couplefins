@@ -49,7 +49,7 @@ function CoveredMonthsPicker({
               aria-pressed={isSelected}
               onClick={() => onToggle(key)}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs font-medium sm:min-h-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isSelected
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",

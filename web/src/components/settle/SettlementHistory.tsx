@@ -134,7 +134,7 @@ function SettlementRow({
             <button
               type="button"
               onClick={onOpenLinkDialog}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-xs sm:min-h-8 text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={
                 linkCount > 0
                   ? `View ${plural("linked transaction", linkCount)}`
