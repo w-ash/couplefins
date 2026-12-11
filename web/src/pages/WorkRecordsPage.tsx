@@ -1,6 +1,5 @@
-import { ArrowLeft, Plus, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
 import type { PartyResponse, PlaceResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -8,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { BackLink } from "@/components/work/BackLink";
 import { PartyForm, PlaceForm } from "@/components/work/RecordForms";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
@@ -33,13 +33,7 @@ export function WorkRecordsPage() {
 
   return (
     <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
-      <Link
-        to="/work"
-        className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        Work
-      </Link>
+      <BackLink />
       <PageHeader
         icon={<Users className="size-6" />}
         title="Parties and places"

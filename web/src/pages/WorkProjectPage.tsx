@@ -1,4 +1,4 @@
-import { ArrowLeft, FolderKanban, Plus } from "lucide-react";
+import { FolderKanban, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import type { ItemType, WorkItemResponse } from "@/api/generated/model";
@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { BackLink } from "@/components/work/BackLink";
 import { DateForm } from "@/components/work/DateForm";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
@@ -77,13 +78,7 @@ export function WorkProjectPage() {
 
   return (
     <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
-      <Link
-        to="/work"
-        className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        Work
-      </Link>
+      <BackLink />
       {isLoading && <PageLoading label="Loading the project..." />}
       {!isLoading && !tracker && (
         <PageError error={error} onRetry={() => refetch()} />

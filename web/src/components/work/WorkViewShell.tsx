@@ -1,10 +1,10 @@
-import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { NavLink } from "react-router";
 import { PageHeader } from "@/components/PageHeader";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { cn } from "@/lib/cn";
 import { PAGE_PADDING } from "@/lib/layout";
+import { BackLink } from "./BackLink";
 
 const WORK_VIEWS = [
   { path: "/work/map", label: "Map" },
@@ -60,13 +60,7 @@ export function WorkViewShell({
 }) {
   return (
     <div className={cn("mx-auto max-w-5xl", PAGE_PADDING)}>
-      <Link
-        to="/work"
-        className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        Work
-      </Link>
+      <BackLink />
       <PageHeader icon={icon} title={title} />
       <WorkViewsNav />
       {isLoading && <PageLoading label="Loading the work..." />}

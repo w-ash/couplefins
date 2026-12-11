@@ -1,6 +1,6 @@
-import { ArrowLeft, Plus, Signpost } from "lucide-react";
+import { Plus, Signpost } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { BackLink } from "@/components/work/BackLink";
 import { ChooseForm, DecisionActions } from "@/components/work/DecisionForms";
 import { DecisionTree } from "@/components/work/DecisionTree";
 import { HistoryList } from "@/components/work/HistoryList";
@@ -49,13 +50,10 @@ export function WorkDecisionPage() {
 
   return (
     <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
-      <Link
-        to={project ? (itemPath(project) ?? "/work") : "/work"}
-        className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {project?.title ?? "Work"}
-      </Link>
+      <BackLink
+        to={project ? (itemPath(project) ?? undefined) : undefined}
+        label={project?.title}
+      />
       {isLoading && <PageLoading label="Loading the decision..." />}
       {!isLoading && !tracker && (
         <PageError error={error} onRetry={() => refetch()} />
