@@ -3,12 +3,12 @@ import { Button } from "@/components/Button";
 import { PercentInput } from "@/components/PercentInput";
 import { computeShares, formatCurrency, parsePercent } from "@/lib/format";
 
-export interface OwnerShareOwner {
+interface OwnerShareOwner {
   id: string;
   name: string;
 }
 
-export interface OwnerSharesState {
+interface OwnerSharesState {
   /** The two owners, or null when the household is not a couple. */
   pair: [OwnerShareOwner, OwnerShareOwner] | null;
   values: [string, string];

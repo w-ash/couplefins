@@ -50,9 +50,10 @@ export function TransactionSearch({
               setLocal("");
               onChange("");
             }}
+            aria-label="Clear search"
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <X className="size-4" />
+            <X className="size-4" aria-hidden />
           </button>
         )}
       </div>

@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   TransactionResponse,
   UpdateTransactionRequest,
 } from "@/api/generated/model";
+import { useUpdateTransaction } from "@/api/generated/transactions/transactions";
 import { Button } from "@/components/Button";
-import type { ComboboxOption } from "@/components/Combobox";
 import { Combobox } from "@/components/Combobox";
-import { DepositorSelect } from "@/components/DepositorSelect";
-import { Field } from "@/components/form";
+import { Field, FormError } from "@/components/form";
 import { InlineError } from "@/components/InlineError";
 import {
   OwnerSharesEditor,
@@ -15,7 +14,9 @@ import {
 } from "@/components/OwnerSharesEditor";
 import { PercentInput } from "@/components/PercentInput";
 import { SegmentedControl } from "@/components/SegmentedControl";
-import { TransactionEditHistory } from "@/components/TransactionEditHistory";
+import { DepositorSelect } from "@/components/transactions/DepositorSelect";
+import { TransactionEditHistory } from "@/components/transactions/TransactionEditHistory";
+import type { TransactionLookups } from "@/components/transactions/useTransactionLookups";
 import { cn } from "@/lib/cn";
 import {
   computeShares,
@@ -24,169 +25,109 @@ import {
   parsePercent,
 } from "@/lib/format";
 import { baseInputClass, inputErrorClass } from "@/lib/input-styles";
-import type { TransactionScope } from "@/lib/transaction-filters";
+import { useSaved } from "@/lib/query-keys";
 
-interface TransactionEditorProps {
-  tx: TransactionResponse;
-  payerName: string;
-  otherName: string;
-  categoryOptions: ComboboxOption[];
-  tagOptions: ComboboxOption[];
-  personNames: Map<string, string>;
-  saving?: boolean;
-  onSave: (fields: UpdateTransactionRequest) => void;
-  onCancel: () => void;
+const SCOPE_OPTIONS = [
+  { value: "household", label: "Household" },
+  { value: "personal", label: "Personal" },
+] as const;
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+/** One row's fields as a form. It saves only the fields that changed. */
 export function TransactionEditor({
   tx,
-  payerName,
-  otherName,
-  categoryOptions,
-  tagOptions,
-  personNames,
-  saving = false,
-  onSave,
+  lookups,
+  onSaved,
   onCancel,
-}: TransactionEditorProps) {
+}: {
+  tx: TransactionResponse;
+  lookups: TransactionLookups;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const { persons, personNames } = lookups;
   const [date, setDate] = useState(tx.date);
   const [amount, setAmount] = useState(String(tx.amount));
   const [category, setCategory] = useState(tx.category);
-  const [tags, setTags] = useState<string[]>([...tx.tags]);
+  const [tags, setTags] = useState<string[]>(tx.tags);
   const [notes, setNotes] = useState(tx.notes);
   const [split, setSplit] = useState(String(tx.payer_percentage));
   const [household, setHousehold] = useState(tx.household);
   const [isExcluded, setIsExcluded] = useState(tx.is_excluded);
-  const firstInputRef = useRef<HTMLInputElement>(null);
-
-  const isJoint = tx.is_joint;
-  const owners = useMemo(
-    () => [...personNames].map(([id, name]) => ({ id, name })),
-    [personNames],
-  );
-  const ownerShares = useOwnerShares(
-    owners,
-    owners[0] ? (tx.shares[owners[0].id] ?? 50) : 50,
-  );
   const [depositor, setDepositor] = useState(tx.depositor_person_id ?? "");
-
-  const scopeValue: TransactionScope = household ? "household" : "personal";
-
-  useEffect(() => {
-    firstInputRef.current?.focus();
-  }, []);
+  const ownerShares = useOwnerShares(
+    persons,
+    persons[0] ? (tx.shares[persons[0].id] ?? 50) : 50,
+  );
+  const mutation = useUpdateTransaction(useSaved("transactions", onSaved));
+  const saving = mutation.isPending;
+  const isJoint = tx.is_joint;
+  const firstInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => firstInputRef.current?.focus(), []);
 
   const parsedAmount = Number.parseFloat(amount);
   const parsedSplit = parsePercent(split);
-  const isSplitValid = parsedSplit !== null;
-  const isAmountValid = !Number.isNaN(parsedAmount);
-  const splitChanged = split !== "" && split !== String(tx.payer_percentage);
-  const amountChanged = amount !== "" && amount !== String(tx.amount);
-  const householdChanged = household !== tx.household;
-
-  const absAmount = isAmountValid ? Math.abs(parsedAmount) : 0;
-  const { payerShare, otherShare } =
-    parsedSplit !== null
-      ? computeShares(absAmount, parsedSplit)
-      : { payerShare: 0, otherShare: 0 };
-
-  const tagsChanged =
-    tags.length !== tx.tags.length || tags.some((t, i) => t !== tx.tags[i]);
-
-  const excludedChanged = isExcluded !== tx.is_excluded;
-  const notesChanged = notes !== tx.notes;
-
+  const amountHasError = amount !== "" && Number.isNaN(parsedAmount);
+  const splitHasError = !isJoint && split !== "" && parsedSplit === null;
   const ownerSharesInvalid = isJoint && ownerShares.invalid;
-  // undefined = leave unchanged; null = reset to 50/50.
-  let ownerSharesChange: Record<string, number> | null | undefined;
+
+  const fields: UpdateTransactionRequest = {};
+  if (date !== tx.date) fields.date = date;
+  if (!Number.isNaN(parsedAmount) && parsedAmount !== tx.amount)
+    fields.amount = parsedAmount;
+  if (category !== tx.category) fields.category = category;
+  if (!sameList(tags, tx.tags)) fields.tags = tags;
+  if (notes !== tx.notes) fields.notes = notes;
+  if (household !== tx.household) fields.household = household;
+  if (isExcluded !== tx.is_excluded) fields.is_excluded = isExcluded;
   if (isJoint) {
+    // null resets the shares to 50/50.
     if (ownerShares.reset) {
-      if (tx.owner_shares !== null) ownerSharesChange = null;
-    } else if (ownerShares.edited) ownerSharesChange = ownerShares.payload;
+      if (tx.owner_shares !== null) fields.owner_shares = null;
+    } else if (ownerShares.edited) fields.owner_shares = ownerShares.payload;
+    if (depositor !== (tx.depositor_person_id ?? ""))
+      fields.depositor_person_id = depositor || null;
+  } else if (parsedSplit !== null && parsedSplit !== tx.payer_percentage) {
+    fields.payer_percentage = parsedSplit;
   }
-  const depositorChanged =
-    isJoint && depositor !== (tx.depositor_person_id ?? "");
+  const canSave =
+    Object.keys(fields).length > 0 &&
+    !amountHasError &&
+    !splitHasError &&
+    !ownerSharesInvalid;
 
-  const hasChanges =
-    ownerSharesChange !== undefined ||
-    depositorChanged ||
-    date !== tx.date ||
-    (isAmountValid && parsedAmount !== tx.amount) ||
-    category !== tx.category ||
-    tagsChanged ||
-    notesChanged ||
-    householdChanged ||
-    excludedChanged ||
-    (parsedSplit !== null && parsedSplit !== tx.payer_percentage);
+  const payerName = personNames.get(tx.payer_person_id ?? "") ?? "Unknown";
+  const otherName =
+    persons.find((p) => p.id !== tx.payer_person_id)?.name ?? "Other";
+  const shares =
+    parsedSplit !== null && !Number.isNaN(parsedAmount)
+      ? computeShares(Math.abs(parsedAmount), parsedSplit)
+      : null;
 
-  const handleSave = useCallback(() => {
-    const fields: UpdateTransactionRequest = {};
-    if (date !== tx.date) fields.date = date;
-    if (isAmountValid && parsedAmount !== tx.amount)
-      fields.amount = parsedAmount;
-    if (category !== tx.category) fields.category = category;
-    if (tagsChanged) fields.tags = tags;
-    if (notesChanged) fields.notes = notes;
-    if (!isJoint && parsedSplit !== null && parsedSplit !== tx.payer_percentage)
-      fields.payer_percentage = parsedSplit;
-    if (ownerSharesChange !== undefined)
-      fields.owner_shares = ownerSharesChange;
-    if (depositorChanged) fields.depositor_person_id = depositor || null;
-    if (householdChanged) fields.household = household;
-    if (excludedChanged) fields.is_excluded = isExcluded;
-    onSave(fields);
-  }, [
-    date,
-    category,
-    tags,
-    tagsChanged,
-    notes,
-    notesChanged,
-    tx,
-    parsedAmount,
-    parsedSplit,
-    isAmountValid,
-    household,
-    householdChanged,
-    isExcluded,
-    excludedChanged,
-    onSave,
-    isJoint,
-    ownerSharesChange,
-    depositor,
-    depositorChanged,
-  ]);
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && hasChanges) {
-        e.preventDefault();
-        handleSave();
-      } else if (e.key === "Escape") {
-        onCancel();
-      }
-    },
-    [hasChanges, handleSave, onCancel],
-  );
-
-  const splitHasError = !isJoint && splitChanged && !isSplitValid;
-  const amountHasError = amountChanged && !isAmountValid;
+  function save(data: UpdateTransactionRequest) {
+    mutation.mutate({ transactionId: tx.id, data });
+  }
 
   return (
     <form
       className="py-3"
-      onKeyDown={handleKeyDown}
-      onSubmit={(e) => e.preventDefault()}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canSave && !saving) save(fields);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onCancel();
+      }}
     >
       {!isJoint && (
         <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
           <span className="w-16 shrink-0">Scope</span>
-          <SegmentedControl<TransactionScope>
-            options={[
-              { value: "household", label: "Household" },
-              { value: "personal", label: "Personal" },
-            ]}
-            value={scopeValue}
+          <SegmentedControl
+            options={[...SCOPE_OPTIONS]}
+            value={household ? "household" : "personal"}
             onChange={(v) => setHousehold(v === "household")}
             size="sm"
             shape="pill"
@@ -246,7 +187,7 @@ export function TransactionEditor({
         <Field inline label="Category">
           <Combobox
             mode="single"
-            options={categoryOptions}
+            options={lookups.categoryOptions}
             value={category}
             onChange={(v) => setCategory(v as string)}
             disabled={saving}
@@ -258,7 +199,7 @@ export function TransactionEditor({
           <span className="mt-2 w-16 shrink-0">Tags</span>
           <Combobox
             mode="multi"
-            options={tagOptions}
+            options={lookups.tagOptions}
             value={tags}
             onChange={(v) => setTags(v as string[])}
             placeholder="shared, s50"
@@ -286,7 +227,9 @@ export function TransactionEditor({
             <OwnerSharesEditor
               owners={ownerShares.pair}
               values={ownerShares.values}
-              absAmount={absAmount}
+              absAmount={
+                Number.isNaN(parsedAmount) ? 0 : Math.abs(parsedAmount)
+              }
               disabled={saving}
               isDefault={tx.owner_shares === null && !ownerShares.edited}
               onChange={ownerShares.onChange}
@@ -298,7 +241,7 @@ export function TransactionEditor({
           )}
           {tx.amount > 0 && (
             <DepositorSelect
-              owners={owners}
+              owners={persons}
               value={depositor}
               onChange={setDepositor}
               disabled={saving}
@@ -315,13 +258,9 @@ export function TransactionEditor({
             disabled={saving}
             error={splitHasError}
           />
-          <div aria-live="polite">
-            {!splitHasError && isSplitValid ? (
-              <span className="tabular-nums">
-                {payerName}: {formatCurrency(payerShare)} &middot; {otherName}:{" "}
-                {formatCurrency(otherShare)}
-              </span>
-            ) : null}
+          <div aria-live="polite" className="tabular-nums">
+            {shares &&
+              `${payerName}: ${formatCurrency(shares.payerShare)} · ${otherName}: ${formatCurrency(shares.otherShare)}`}
           </div>
         </div>
       )}
@@ -351,9 +290,9 @@ export function TransactionEditor({
             Cancel
           </Button>
           <Button
+            type="submit"
             size="sm"
-            onClick={handleSave}
-            disabled={!hasChanges || saving}
+            disabled={!canSave}
             loading={saving}
             loadingText="Saving"
           >
@@ -361,6 +300,7 @@ export function TransactionEditor({
           </Button>
         </div>
       </div>
+      <FormError error={mutation.error} fallback="Could not save this row." />
 
       <TransactionEditHistory transactionId={tx.id} personNames={personNames} />
     </form>

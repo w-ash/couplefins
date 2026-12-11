@@ -177,13 +177,6 @@ describe("TransactionsPage", () => {
       ),
       http.get("/api/v1/category-groups", () => HttpResponse.json([])),
       http.get("/api/v1/tags", () => HttpResponse.json([])),
-      http.get("/api/v1/persons/:personId/adjustments/:year/:month", () =>
-        HttpResponse.json({
-          adjustments: [],
-          person_name: "Alice",
-          adjustment_count: 0,
-        }),
-      ),
     );
   });
 
@@ -284,8 +277,8 @@ describe("TransactionsPage", () => {
         screen.getByText(/2 transactions · \$160\.00 imported/),
       ).toBeInTheDocument();
     });
+    expect(screen.getByText("Loading balance...")).toBeInTheDocument();
     expect(screen.queryByText("Settled")).not.toBeInTheDocument();
-    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
   it("renders the Imported card with tx count and total throughput", async () => {
@@ -492,6 +485,72 @@ describe("TransactionsPage", () => {
     expect(
       screen.getByText(/3 transactions · \$4,160\.00 imported/),
     ).toBeInTheDocument();
+  });
+
+  it("saves an edit only from the Save button, not from Enter in Notes", async () => {
+    let body: unknown;
+    server.use(
+      http.patch("/api/v1/transactions/tx1", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(reconciliationResponse.transactions[0]);
+      }),
+    );
+    renderWithProviders(<TransactionsPage />);
+    await userEvent.click(await screen.findByText("Restaurant"));
+
+    const notes = screen.getByLabelText("Notes");
+    await userEvent.type(notes, "Birthday{Enter}dinner");
+    expect(notes).toHaveValue("Birthday\ndinner");
+    expect(body).toBeUndefined();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(body).toEqual({ notes: "Birthday\ndinner" }));
+  });
+
+  it("bulk-edits the split and tags of the selected rows in one review", async () => {
+    let update: unknown;
+    let tags: unknown;
+    server.use(
+      http.patch("/api/v1/transactions/bulk-update", async ({ request }) => {
+        update = await request.json();
+        return HttpResponse.json({ updated_count: 2 });
+      }),
+      http.post("/api/v1/transactions/bulk-tags", async ({ request }) => {
+        tags = await request.json();
+        return HttpResponse.json({ updated_count: 2 });
+      }),
+    );
+    renderWithProviders(<TransactionsPage />);
+    await screen.findByText("Restaurant");
+    await userEvent.click(screen.getByRole("button", { name: "Bulk Edit" }));
+    await userEvent.click(screen.getByLabelText("Select all"));
+    await userEvent.type(screen.getByLabelText("Split"), "60");
+    const tagInput = within(screen.getByRole("toolbar")).getAllByRole(
+      "combobox",
+    )[1];
+    await userEvent.type(tagInput, "trip{ArrowDown}{Enter}");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Review Changes" }),
+    );
+
+    expect(screen.getByText("Set split to 60%")).toBeInTheDocument();
+    expect(screen.getByText("Add tags: trip")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Apply Changes" }),
+    );
+
+    expect(
+      await screen.findByText("Updated split, tags on 2 transactions"),
+    ).toBeInTheDocument();
+    expect(update).toEqual({
+      transaction_ids: ["tx2", "tx1"],
+      payer_percentage: 60,
+    });
+    expect(tags).toEqual({
+      transaction_ids: ["tx2", "tx1"],
+      action: "add",
+      tags: ["trip"],
+    });
   });
 
   describe("joint rows", () => {

@@ -30,6 +30,44 @@ interface ComboboxProps {
   className?: string;
 }
 
+/** A chip with a button that removes it. */
+export function RemovableChip({
+  label,
+  onRemove,
+  focused,
+  disabled,
+}: {
+  label: string;
+  onRemove: () => void;
+  /** Set only in a combobox, where the arrow keys move between chips: the button then leaves the tab order. */
+  focused?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-full py-px pr-0.5 pl-2.5 text-xs font-medium text-primary",
+        focused ? "bg-primary/20 ring-1 ring-primary" : "bg-primary/10",
+      )}
+    >
+      {label}
+      <button
+        type="button"
+        aria-label={`Remove ${label}`}
+        tabIndex={focused === undefined ? undefined : -1}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove();
+        }}
+        disabled={disabled}
+        className="rounded-full p-1 hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="size-3" aria-hidden />
+      </button>
+    </span>
+  );
+}
+
 export function Combobox({
   id,
   mode,
@@ -311,28 +349,13 @@ export function Combobox({
         {/* Multi-mode chips */}
         {mode === "multi" &&
           (value as string[]).map((v, i) => (
-            <span
+            <RemovableChip
               key={v}
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                focusedChipIndex === i
-                  ? "bg-primary/20 text-primary ring-1 ring-primary"
-                  : "bg-primary/10 text-primary"
-              }`}
-            >
-              {v}
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  removeChip(v);
-                }}
-                disabled={disabled}
-                className="rounded-full hover:bg-primary/20"
-              >
-                <X className="size-3" />
-              </button>
-            </span>
+              label={v}
+              onRemove={() => removeChip(v)}
+              focused={focusedChipIndex === i}
+              disabled={disabled}
+            />
           ))}
 
         {mode === "single" && singleOption?.icon && !open && (

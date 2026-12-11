@@ -1,15 +1,28 @@
-import { ChevronDown, Search, X } from "lucide-react";
+import {
+  ChevronDown,
+  HandCoins,
+  Landmark,
+  MessageCircleQuestion,
+  Search,
+  StickyNote,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CategoryGroupResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
+import { RemovableChip } from "@/components/Combobox";
 import { ResponsivePopover } from "@/components/ResponsivePopover";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { TransactionSearch } from "@/components/transactions/TransactionSearch";
+import type { TransactionLookups } from "@/components/transactions/useTransactionLookups";
 import { cn } from "@/lib/cn";
+import { formatCurrency } from "@/lib/format";
 import { inputSurfaceClass } from "@/lib/input-styles";
 import {
   payerFilterEntries,
   payerFilterLabel,
   SCOPE_LABELS,
-  type TransactionFilters as TransactionFiltersType,
+  type TransactionFilters,
+  type TransactionScope,
 } from "@/lib/transaction-filters";
 
 function FilterButton({ label, count }: { label: string; count: number }) {
@@ -26,9 +39,7 @@ function FilterButton({ label, count }: { label: string; count: number }) {
   );
 }
 
-// ─── Payer filter ───
-
-export function PayerFilter({
+function PayerFilter({
   persons,
   activePayers,
   onChange,
@@ -78,9 +89,7 @@ export function PayerFilter({
   );
 }
 
-// ─── Category filter ───
-
-export function CategoryFilter({
+function CategoryFilter({
   groups,
   activeCategories,
   onChange,
@@ -196,9 +205,7 @@ export function CategoryFilter({
   );
 }
 
-// ─── Tag filter ───
-
-export function TagFilter({
+function TagFilter({
   availableTags,
   activeTags,
   onChange,
@@ -248,9 +255,7 @@ export function TagFilter({
   );
 }
 
-// ─── Amount range filter ───
-
-export function AmountRangeFilter({
+function AmountRangeFilter({
   minAmount,
   maxAmount,
   onChange,
@@ -336,161 +341,205 @@ export function AmountRangeFilter({
   );
 }
 
-// ─── Quick-filter chip (toggle, no popover) ───
+const SCOPE_OPTIONS = Object.keys(SCOPE_LABELS) as TransactionScope[];
 
-export function QuickFilterChip({
-  icon,
-  label,
-  count,
-  active,
-  onClick,
+/** The toggles that need no popover: each shows how many rows it would keep. */
+function quickFilters(filters: TransactionFilters) {
+  return [
+    {
+      icon: StickyNote,
+      label: "Notes",
+      count: filters.notesCount,
+      active: filters.hasNotes,
+      set: filters.setHasNotes,
+    },
+    {
+      icon: MessageCircleQuestion,
+      label: "Discuss",
+      count: filters.discussCount,
+      active: filters.discuss,
+      set: filters.setDiscuss,
+    },
+    {
+      icon: HandCoins,
+      label: "Settlement",
+      count: filters.settlementCount,
+      active: filters.settlement,
+      set: filters.setSettlement,
+    },
+    {
+      icon: Landmark,
+      label: "Unassigned deposits",
+      count: filters.unassignedCount,
+      active: filters.unassigned,
+      set: filters.setUnassigned,
+    },
+  ];
+}
+
+/** Search, scope, the filter popovers and toggles, then a removable chip per active filter. */
+export function TransactionFilterBar({
+  filters,
+  lookups,
 }: {
-  icon: React.ReactNode;
-  label: string;
-  count: number;
-  active: boolean;
-  onClick: () => void;
+  filters: TransactionFilters;
+  lookups: TransactionLookups;
 }) {
+  const quick = quickFilters(filters);
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm shadow-sm transition-colors sm:py-1.5 ${
-        active
-          ? "border-primary/30 bg-primary/10 text-primary"
-          : "border-input bg-card text-secondary-foreground hover:bg-muted"
-      }`}
-    >
-      {icon}
-      {label}
-      {count > 0 && (
-        <span
-          className={`inline-flex size-5 items-center justify-center rounded-full text-[11px] font-medium ${
-            active
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted text-muted-foreground"
-          }`}
-        >
-          {count}
-        </span>
-      )}
-    </button>
+    <>
+      <TransactionSearch
+        value={filters.query}
+        onChange={filters.setQuery}
+        filteredCount={filters.filtered.length}
+        totalCount={filters.totalCount}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedControl
+          options={SCOPE_OPTIONS.map((value) => ({
+            value,
+            label: `${SCOPE_LABELS[value]} · ${filters.scopeCounts[value]}`,
+          }))}
+          value={filters.scope}
+          onChange={filters.setScope}
+          shape="pill"
+        />
+        <PayerFilter
+          persons={lookups.persons}
+          activePayers={filters.payers}
+          onChange={filters.setPayers}
+        />
+        <CategoryFilter
+          groups={lookups.groups}
+          activeCategories={filters.categories}
+          onChange={filters.setCategories}
+        />
+        <TagFilter
+          availableTags={filters.availableTags}
+          activeTags={filters.tags}
+          onChange={filters.setTags}
+        />
+        <AmountRangeFilter
+          minAmount={filters.minAmount}
+          maxAmount={filters.maxAmount}
+          onChange={filters.setAmountRange}
+        />
+        {quick.map(({ icon: Icon, label, count, active, set }) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={active}
+            onClick={() => set(!active)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm shadow-sm transition-colors sm:py-1.5",
+              active
+                ? "border-primary/30 bg-primary/10 text-primary"
+                : "border-input bg-card text-secondary-foreground hover:bg-muted",
+            )}
+          >
+            <Icon className="size-3.5" aria-hidden />
+            {label}
+            {count > 0 && (
+              <span
+                className={cn(
+                  "inline-flex size-5 items-center justify-center rounded-full text-[11px] font-medium",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
+                {count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      <ActiveFilterChips
+        filters={filters}
+        personNames={lookups.personNames}
+        quick={quick}
+      />
+    </>
   );
 }
 
-// ─── Active filter pills ───
-
-interface ActiveFilter {
-  key: string;
-  label: string;
-  onRemove: () => void;
-}
-
-export function ActiveFilterPills({
+function ActiveFilterChips({
   filters,
   personNames,
+  quick,
 }: {
-  filters: TransactionFiltersType;
+  filters: TransactionFilters;
   personNames: Map<string, string>;
+  quick: ReturnType<typeof quickFilters>;
 }) {
-  const pills: ActiveFilter[] = [];
+  const without = (list: string[], item: string) =>
+    list.filter((x) => x !== item);
+  const { minAmount, maxAmount } = filters;
+  const amount = [
+    minAmount != null && `${formatCurrency(minAmount)}+`,
+    maxAmount != null && `up to ${formatCurrency(maxAmount)}`,
+  ].filter(Boolean);
 
-  if (filters.scope !== "all") {
-    pills.push({
-      key: "scope",
-      label: SCOPE_LABELS[filters.scope],
-      onRemove: () => filters.setScope("all"),
-    });
-  }
-
-  if (filters.query) {
-    pills.push({
-      key: "query",
-      label: `Search: "${filters.query}"`,
-      onRemove: () => filters.setQuery(""),
-    });
-  }
-
-  for (const p of filters.payers) {
-    pills.push({
+  const chips: { key: string; label: string; onRemove: () => void }[] = [
+    ...(filters.scope !== "all"
+      ? [
+          {
+            key: "scope",
+            label: SCOPE_LABELS[filters.scope],
+            onRemove: () => filters.setScope("all"),
+          },
+        ]
+      : []),
+    ...(filters.query
+      ? [
+          {
+            key: "query",
+            label: `Search: "${filters.query}"`,
+            onRemove: () => filters.setQuery(""),
+          },
+        ]
+      : []),
+    ...filters.payers.map((p) => ({
       key: `payer-${p}`,
       label: `Payer: ${payerFilterLabel(p, personNames)}`,
-      onRemove: () => filters.setPayers(filters.payers.filter((x) => x !== p)),
-    });
-  }
-
-  for (const c of filters.categories) {
-    pills.push({
+      onRemove: () => filters.setPayers(without(filters.payers, p)),
+    })),
+    ...filters.categories.map((c) => ({
       key: `cat-${c}`,
       label: c,
-      onRemove: () =>
-        filters.setCategories(filters.categories.filter((x) => x !== c)),
-    });
-  }
-
-  for (const t of filters.tags) {
-    pills.push({
+      onRemove: () => filters.setCategories(without(filters.categories, c)),
+    })),
+    ...filters.tags.map((t) => ({
       key: `tag-${t}`,
       label: `Tag: ${t}`,
-      onRemove: () => filters.setTags(filters.tags.filter((x) => x !== t)),
-    });
-  }
+      onRemove: () => filters.setTags(without(filters.tags, t)),
+    })),
+    ...(amount.length > 0
+      ? [
+          {
+            key: "amount",
+            label: `Amount: ${amount.join(", ")}`,
+            onRemove: () => filters.setAmountRange(null, null),
+          },
+        ]
+      : []),
+    ...quick
+      .filter((q) => q.active)
+      .map((q) => ({
+        key: q.label,
+        label: q.label,
+        onRemove: () => q.set(false),
+      })),
+  ];
 
-  if (filters.minAmount != null || filters.maxAmount != null) {
-    const parts: string[] = [];
-    if (filters.minAmount != null) parts.push(`$${filters.minAmount}+`);
-    if (filters.maxAmount != null) parts.push(`up to $${filters.maxAmount}`);
-    pills.push({
-      key: "amount",
-      label: `Amount: ${parts.join(", ")}`,
-      onRemove: () => filters.setAmountRange(null, null),
-    });
-  }
-
-  if (filters.hasNotes) {
-    pills.push({
-      key: "hasNotes",
-      label: "Has Notes",
-      onRemove: () => filters.setHasNotes(false),
-    });
-  }
-
-  if (filters.discuss) {
-    pills.push({
-      key: "discuss",
-      label: "Discuss",
-      onRemove: () => filters.setDiscuss(false),
-    });
-  }
-
-  if (filters.unassigned) {
-    pills.push({
-      key: "unassigned",
-      label: "Unassigned deposits",
-      onRemove: () => filters.setUnassigned(false),
-    });
-  }
-
-  if (pills.length === 0) return null;
+  if (chips.length === 0) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {pills.map((pill) => (
-        <span
-          key={pill.key}
-          className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary"
-        >
-          {pill.label}
-          <button
-            type="button"
-            onClick={pill.onRemove}
-            className="ml-0.5 rounded-full p-1 hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="size-3" />
-          </button>
-        </span>
+      {chips.map(({ key, ...chip }) => (
+        <RemovableChip key={key} {...chip} />
       ))}
-      {pills.length > 1 && (
+      {chips.length > 1 && (
         <button
           type="button"
           onClick={filters.clearAll}
