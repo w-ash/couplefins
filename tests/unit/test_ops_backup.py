@@ -19,7 +19,12 @@ from src.ops.backup import (
     split_url,
     to_prune,
 )
-from src.ops.restore_check import CountDiff, compare_counts
+from src.ops.restore_check import (
+    CountDiff,
+    RestoreSettings,
+    compare_counts,
+    neon_scratch,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 NOW = datetime(2026, 12, 9, 12, tzinfo=UTC)
@@ -174,3 +179,43 @@ def test_no_database_host_user_or_name_in_scripts() -> None:
     )
     assert "neondb_owner" not in text
     assert "NEON_HOST=" not in text
+
+
+class TestNeonScratch:
+    URL = "postgresql://user:pw@host.example/db"
+
+    @staticmethod
+    def _fake(monkeypatch: pytest.MonkeyPatch, cs_output: str) -> list[list[str]]:
+        calls: list[list[str]] = []
+
+        def run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            calls.append(cmd)
+            out = cs_output if cmd[1] == "connection-string" else ""
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+
+        monkeypatch.setattr(subprocess, "run", run)
+        return calls
+
+    @staticmethod
+    def _settings() -> RestoreSettings:
+        return RestoreSettings(neon_project_id="proj-1")
+
+    def test_plain_string_with_newline_is_accepted(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls = self._fake(monkeypatch, self.URL + "\n")
+        with neon_scratch(self._settings(), "scratch", keep=False) as url:
+            assert url == self.URL
+        assert all("--output" not in c for c in calls)
+        assert calls[-1][1:3] == ["branches", "delete"]
+
+    def test_non_connection_string_raises_and_branch_is_deleted(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls = self._fake(monkeypatch, "oops\n")
+        with (
+            pytest.raises(BackupError, match="neonctl connection-string"),
+            neon_scratch(self._settings(), "scratch", keep=False),
+        ):
+            pytest.fail("body must not run")
+        assert calls[-1][1:3] == ["branches", "delete"]

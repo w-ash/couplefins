@@ -17,7 +17,6 @@ from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-import json
 import os
 from pathlib import Path
 import socket
@@ -136,8 +135,9 @@ def local_scratch(admin_url: str, name: str, *, keep: bool) -> Generator[str]:
 
 
 def _neonctl(args: list[str]) -> str:
+    """Run neonctl with its default output and return stdout."""
     result = subprocess.run(
-        ["neonctl", *args, "--output", "json"],
+        ["neonctl", *args],
         capture_output=True,
         text=True,
         check=False,
@@ -177,23 +177,20 @@ def neon_scratch(settings: RestoreSettings, name: str, *, keep: bool) -> Generat
             "--owner-name",
             settings.neon_role,
         ])
-        found = cast(
-            object,
-            json.loads(
-                _neonctl([
-                    "connection-string",
-                    name,
-                    *project,
-                    "--database-name",
-                    settings.neon_database,
-                    "--role-name",
-                    settings.neon_role,
-                ])
-            ),
-        )
-        if isinstance(found, dict):
-            found = cast(dict[str, object], found).get("connection_string")
-        yield str(found)
+        url = _neonctl([
+            "connection-string",
+            name,
+            *project,
+            "--database-name",
+            settings.neon_database,
+            "--role-name",
+            settings.neon_role,
+        ]).strip()
+        if not url.startswith(("postgres://", "postgresql://")):
+            raise BackupError(
+                "neonctl connection-string did not print a connection string"
+            )
+        yield url
     finally:
         if keep:
             say(f"kept scratch branch: {name} (expires {expires})")
