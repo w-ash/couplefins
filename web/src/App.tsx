@@ -190,9 +190,11 @@ export function App() {
     }
   }, [meQuery.data, setTheme]);
 
-  // Wire up global 401 handler — clear identity + revert to system theme
+  // A 401 while signed in ends the session. A 401 before then is a refused
+  // sign-in, which the form shows.
   useEffect(() => {
     setOnUnauthorized(() => {
+      if (!useIdentityStore.getState().currentPersonId) return;
       useIdentityStore.getState().clearIdentity();
       resetToSystem();
       meQuery.refetch();
