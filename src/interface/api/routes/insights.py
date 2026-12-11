@@ -7,8 +7,7 @@ from src.application.use_cases._shared.command_validators import (
     person_for_scope,
 )
 from src.application.use_cases.insights import GetSpendingTrendsCommand
-from src.domain.entities.person import Person
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.insights import SpendingTrendsResponse
 
 router = APIRouter(tags=["insights"], dependencies=[Depends(get_current_user)])
@@ -16,11 +15,11 @@ router = APIRouter(tags=["insights"], dependencies=[Depends(get_current_user)])
 
 @router.get("/insights/spending-trends")
 async def get_spending_trends(
+    current_user: CurrentUser,
     year: int | None = None,
     month: int | None = None,
     comparison_year: int | None = None,
     scope: PersonScope = Query("household"),
-    current_user: Person = Depends(get_current_user),
 ) -> SpendingTrendsResponse:
     command = GetSpendingTrendsCommand(
         year=year,

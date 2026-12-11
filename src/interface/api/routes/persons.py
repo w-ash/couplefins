@@ -1,16 +1,15 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from fastapi.responses import Response
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import adjustments, persons
 from src.application.use_cases.adjustments import ExportAdjustmentsCommand
 from src.application.use_cases.persons import SetupCoupleCommand
-from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
 from src.infrastructure.auth.password import hash_password
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser
 from src.interface.api.schemas.persons import (
     AdjustmentPreviewResponse,
     PersonResponse,
@@ -23,7 +22,7 @@ router = APIRouter(prefix="/persons", tags=["persons"])
 
 @router.get("/")
 async def get_persons(
-    _current_user: Person = Depends(get_current_user),
+    _current_user: CurrentUser,
 ) -> list[PersonResponse]:
     result = await execute_use_case(persons.list_persons)
     return [PersonResponse.from_domain(p) for p in result]
@@ -47,7 +46,7 @@ async def setup_couple(body: SetupCoupleRequest) -> list[PersonResponse]:
 async def update_person(
     person_id: UUID,
     body: UpdatePersonRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> PersonResponse:
     if person_id != current_user.id:
         raise ValidationError("You can only update your own profile")
@@ -66,7 +65,7 @@ async def preview_adjustments(
     person_id: UUID,
     year: int,
     month: int,
-    _current_user: Person = Depends(get_current_user),
+    _current_user: CurrentUser,
 ) -> AdjustmentPreviewResponse:
     command = ExportAdjustmentsCommand(person_id=person_id, year=year, month=month)
     result = await execute_use_case(adjustments.preview_adjustments, command)
@@ -78,7 +77,7 @@ async def export_adjustments(
     person_id: UUID,
     year: int,
     month: int,
-    _current_user: Person = Depends(get_current_user),
+    _current_user: CurrentUser,
 ) -> Response:
     command = ExportAdjustmentsCommand(person_id=person_id, year=year, month=month)
     result = await execute_use_case(adjustments.export_adjustments, command)

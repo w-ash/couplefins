@@ -13,11 +13,10 @@ from src.application.use_cases.periods import (
     UnfinalizePeriodCommand,
 )
 from src.application.use_cases.reconciliation import GetReconciliationCommand
-from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.events.event_bus import event_bus
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.reconciliation import (
     FinalizePeriodRequest,
     PeriodStatusResponse,
@@ -32,7 +31,7 @@ router = APIRouter(tags=["reconciliation"], dependencies=[Depends(get_current_us
 @router.get("/reconciliation")
 async def get_reconciliation(
     query: Annotated[ReconciliationQuery, Query()],
-    current_user: Annotated[Person, Depends(get_current_user)],
+    current_user: CurrentUser,
 ) -> ReconciliationResponse:
     person_id = current_user.id if query.scope in {"personal", "all"} else None
     command = _build_command(query, person_id)

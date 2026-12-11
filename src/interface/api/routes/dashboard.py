@@ -6,8 +6,7 @@ from src.application.runner import execute_use_case
 from src.application.use_cases import dashboard
 from src.application.use_cases._shared.command_validators import Scope
 from src.application.use_cases.dashboard import GetDashboardCommand
-from src.domain.entities.person import Person
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.dashboard import DashboardResponse
 
 router = APIRouter(tags=["dashboard"], dependencies=[Depends(get_current_user)])
@@ -15,10 +14,10 @@ router = APIRouter(tags=["dashboard"], dependencies=[Depends(get_current_user)])
 
 @router.get("/dashboard")
 async def get_dashboard(
+    current_user: CurrentUser,
     year: int | None = None,
     month: int | None = None,
     scope: Scope = Query("household"),
-    current_user: Person = Depends(get_current_user),
 ) -> DashboardResponse:
     now = datetime.now(UTC)
     person_id = current_user.id if scope != "household" else None

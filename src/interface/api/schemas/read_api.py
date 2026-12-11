@@ -8,7 +8,7 @@ import datetime
 from typing import Final
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from src.application.use_cases._shared.settlement_math import LedgerSettlementRecord
 from src.application.use_cases._shared.transaction_reads import TagFilter
@@ -64,8 +64,6 @@ class ReadMetaResponse(BaseModel):
 
 class ReadTransactionsQuery(BaseModel):
     """`from` and `to` are both included; `tag` may repeat."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     from_: datetime.date = Field(alias="from")
     to: datetime.date

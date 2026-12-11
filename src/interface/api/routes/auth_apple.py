@@ -4,7 +4,6 @@ from fastapi.responses import RedirectResponse
 from src.application.runner import execute_use_case
 from src.application.use_cases.auth import apple_login, link_apple_id
 from src.config.settings import get_settings
-from src.domain.entities.person import Person
 from src.domain.exceptions import AuthenticationError, DuplicateError
 from src.infrastructure.auth.apple import (
     AppleFlow,
@@ -12,7 +11,11 @@ from src.infrastructure.auth.apple import (
     decode_flow,
     encode_flow,
 )
-from src.interface.api.dependencies import get_apple_sign_in, get_current_user
+from src.interface.api.dependencies import (
+    CurrentUser,
+    get_apple_sign_in,
+    get_current_user,
+)
 from src.interface.api.routes.auth import make_token_factory, set_session_cookie
 from src.interface.api.schemas.persons import PersonResponse
 
@@ -87,7 +90,7 @@ async def start_apple_login(
 
 @router.get("/link")
 async def start_apple_link(
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
     apple: AppleSignIn = Depends(get_apple_sign_in),
 ) -> RedirectResponse:
     return _start(apple, AppleFlow.start(link_person_id=current_user.id))
@@ -107,7 +110,7 @@ async def apple_callback(
 
 @router.delete("")
 async def unlink_apple_id(
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> PersonResponse:
     person = await execute_use_case(link_apple_id, current_user.id, None)
     return PersonResponse.from_domain(person)

@@ -14,8 +14,7 @@ from src.application.use_cases.budgets import (
     SaveBudgetCommand,
     UpdateBudgetCommand,
 )
-from src.domain.entities.person import Person
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.budgets import (
     BudgetOverviewResponse,
     BudgetResponse,
@@ -30,10 +29,10 @@ router = APIRouter(tags=["budgets"], dependencies=[Depends(get_current_user)])
 
 @router.get("/budgets/overview")
 async def get_budget_overview(
+    current_user: CurrentUser,
     year: int | None = Query(None),
     month: int | None = Query(None),
     scope: PersonScope = Query("household"),
-    current_user: Person = Depends(get_current_user),
 ) -> BudgetOverviewResponse:
     person_id = person_for_scope(scope, current_user)
     command = GetBudgetOverviewCommand(
@@ -45,7 +44,7 @@ async def get_budget_overview(
 
 @router.get("/budgets")
 async def get_budgets(
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> list[BudgetResponse]:
     result = await execute_use_case(budgets.list_budgets, current_user.id)
     return [BudgetResponse.model_validate(b) for b in result]
@@ -54,7 +53,7 @@ async def get_budgets(
 @router.post("/budgets/copy", status_code=201)
 async def copy_budgets(
     body: CopyBudgetsRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> CopyBudgetsResponse:
     command = CopyBudgetsCommand(
         source_year=body.source_year,
@@ -73,7 +72,7 @@ async def copy_budgets(
 @router.post("/budgets", status_code=201)
 async def post_budget(
     body: SaveBudgetRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> BudgetResponse:
     person_id = current_user.id if body.is_personal else None
     command = SaveBudgetCommand(
@@ -91,7 +90,7 @@ async def post_budget(
 async def put_budget(
     budget_id: UUID,
     body: UpdateBudgetRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> BudgetResponse:
     command = UpdateBudgetCommand(
         budget_id=budget_id,
@@ -105,6 +104,6 @@ async def put_budget(
 @router.delete("/budgets/{budget_id}", status_code=204)
 async def delete_budget(
     budget_id: UUID,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> None:
     await execute_use_case(budgets.delete_budget, budget_id, current_user.id)
