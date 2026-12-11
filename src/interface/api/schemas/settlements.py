@@ -8,7 +8,6 @@ from src.application.use_cases._shared.settlement_math import LedgerSettlementRe
 from src.application.use_cases._shared.settlement_records import SettlementRecord
 from src.application.use_cases.settle_up import GetSettleUpDataResult
 from src.domain.entities.settlement import Settlement
-from src.domain.entities.transaction import Transaction
 from src.domain.reconciliation import (
     PayerGroupSummary,
     PayerSplitSummary,
@@ -23,7 +22,7 @@ from src.interface.api.schemas.reconciliation import (
     MonthReference,
     UploadStatusResponse,
 )
-from src.interface.api.schemas.types import MoneyField
+from src.interface.api.schemas.types import MoneyField, Response
 
 
 class RecordSettlementRequest(BaseModel):
@@ -55,22 +54,12 @@ class MarkTransactionRequest(BaseModel):
     is_settlement: bool = True
 
 
-class LinkedTransactionResponse(BaseModel):
+class LinkedTransactionResponse(Response):
     id: UUID
     date: datetime.date
     merchant: str
     amount: MoneyField
     payer_person_id: UUID | None
-
-    @classmethod
-    def from_domain(cls, tx: Transaction) -> LinkedTransactionResponse:
-        return cls(
-            id=tx.id,
-            date=tx.date,
-            merchant=tx.merchant,
-            amount=tx.amount,
-            payer_person_id=tx.payer_person_id,
-        )
 
 
 class SettlementResponse(BaseModel):
@@ -107,13 +96,13 @@ class SettlementResponse(BaseModel):
             created_at=s.created_at,
             linked_transaction_ids=record.linked_transaction_ids,
             linked_transactions=[
-                LinkedTransactionResponse.from_domain(tx)
+                LinkedTransactionResponse.model_validate(tx)
                 for tx in record.linked_transactions
             ],
         )
 
 
-class SettlementPortionResponse(BaseModel):
+class SettlementPortionResponse(Response):
     """One month's slice of a settlement payment."""
 
     year: int
@@ -132,7 +121,7 @@ class LedgerSettlementResponse(SettlementResponse):
     ) -> LedgerSettlementResponse:
         response = cls.from_record(entry.record)
         response.portions = [
-            SettlementPortionResponse(year=p.year, month=p.month, amount=p.amount)
+            SettlementPortionResponse.model_validate(p)
             for p in entry.application.portions
         ]
         return response
@@ -233,36 +222,30 @@ class SettleUpDataResponse(BaseModel):
 
     @classmethod
     def from_result(cls, result: GetSettleUpDataResult) -> SettleUpDataResponse:
-        return cls(
-            year=result.year,
-            month=result.month,
-            years=[LedgerYearResponse.from_domain(row) for row in result.years],
-            months=[LedgerMonthResponse.from_domain(m) for m in result.months],
-            settlements=[
+        return cls.model_validate({
+            "year": result.year,
+            "month": result.month,
+            "years": result.years,
+            "months": [LedgerMonthResponse.from_domain(m) for m in result.months],
+            "settlements": [
                 LedgerSettlementResponse.from_ledger_record(entry)
                 for entry in result.settlements
             ],
-            upload_statuses=[
-                UploadStatusResponse.from_domain(us) for us in result.upload_statuses
-            ],
-            persons=[
-                DashboardPersonResponse(id=p.id, name=p.name) for p in result.persons
-            ],
-            is_finalized=result.is_finalized,
-            finalized_at=result.finalized_at,
-            transaction_count=result.transaction_count,
-            latest_transaction_month=MonthReference.from_optional_tuple(
-                result.latest_transaction_month
-            ),
-            finalization_warnings=result.finalization_warnings,
-            payer_splits=[
+            "upload_statuses": result.upload_statuses,
+            "persons": result.persons,
+            "is_finalized": result.is_finalized,
+            "finalized_at": result.finalized_at,
+            "transaction_count": result.transaction_count,
+            "latest_transaction_month": result.latest_transaction_month,
+            "finalization_warnings": result.finalization_warnings,
+            "payer_splits": [
                 PayerSplitSummaryResponse.from_domain(ps) for ps in result.payer_splits
             ],
-            payer_group_splits=[
+            "payer_group_splits": [
                 PayerGroupSplitSummaryResponse.from_domain(ps)
                 for ps in result.payer_group_splits
             ],
-        )
+        })
 
 
 class RecordSettlementResponse(BaseModel):

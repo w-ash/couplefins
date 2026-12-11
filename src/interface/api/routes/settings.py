@@ -27,7 +27,7 @@ router = APIRouter(tags=["settings"], dependencies=[Depends(get_current_user)])
 @router.get("/settings/settlement-merchants")
 async def get_settlement_merchants() -> list[SettlementMerchantResponse]:
     result = await execute_use_case(settlement_merchants.list_settlement_merchants)
-    return [SettlementMerchantResponse.from_domain(m) for m in result]
+    return [SettlementMerchantResponse.model_validate(m) for m in result]
 
 
 @router.post("/settings/settlement-merchants", status_code=201)
@@ -41,7 +41,7 @@ async def post_settlement_merchant(
     merchant = await execute_use_case(
         settlement_merchants.create_settlement_merchant, command
     )
-    return SettlementMerchantResponse.from_domain(merchant)
+    return SettlementMerchantResponse.model_validate(merchant)
 
 
 @router.delete("/settings/settlement-merchants/{merchant_id}")
@@ -53,7 +53,9 @@ async def delete_settlement_merchant(merchant_id: UUID) -> dict[str, bool]:
 @router.get("/settings/accounts")
 async def get_accounts() -> AccountsResponse:
     result = await execute_use_case(accounts.list_accounts)
-    return AccountsResponse(accounts=[AccountResponse.from_domain(a) for a in result])
+    return AccountsResponse(
+        accounts=[AccountResponse.model_validate(a) for a in result]
+    )
 
 
 @router.post("/settings/accounts/joint", status_code=201)
@@ -62,7 +64,7 @@ async def mark_account_joint(body: MarkAccountJointRequest) -> MarkAccountJointR
     event_bus.broadcast("accounts")
     event_bus.broadcast("transactions")
     return MarkAccountJointResponse(
-        account=AccountResponse.from_domain(result.account),
+        account=AccountResponse.model_validate(result.account),
         moved_count=result.moved_count,
         dropped_count=result.dropped_count,
     )

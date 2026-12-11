@@ -7,12 +7,11 @@ from src.application.use_cases.uploads import (
     PreviewCsvResult,
     PreviewTransaction,
     UploadCsvResult,
-    UploadHistoryEntry,
 )
-from src.interface.api.schemas.types import MoneyField
+from src.interface.api.schemas.types import MoneyField, Response
 
 
-class UploadHistoryEntryResponse(BaseModel):
+class UploadHistoryEntryResponse(Response):
     upload_id: UUID
     person_id: UUID
     person_name: str
@@ -23,29 +22,9 @@ class UploadHistoryEntryResponse(BaseModel):
     date_range_start: date | None
     date_range_end: date | None
 
-    @classmethod
-    def from_entry(cls, entry: UploadHistoryEntry) -> UploadHistoryEntryResponse:
-        return cls(
-            upload_id=entry.upload_id,
-            person_id=entry.person_id,
-            person_name=entry.person_name,
-            filename=entry.filename,
-            uploaded_at=entry.uploaded_at,
-            transaction_count=entry.transaction_count,
-            household_count=entry.household_count,
-            date_range_start=entry.date_range_start,
-            date_range_end=entry.date_range_end,
-        )
 
-
-class UploadHistoryResponse(BaseModel):
+class UploadHistoryResponse(Response):
     entries: list[UploadHistoryEntryResponse]
-
-    @classmethod
-    def from_entries(cls, entries: list[UploadHistoryEntry]) -> UploadHistoryResponse:
-        return cls(
-            entries=[UploadHistoryEntryResponse.from_entry(e) for e in entries],
-        )
 
 
 class PreviewTransactionResponse(BaseModel):

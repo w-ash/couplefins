@@ -7,6 +7,7 @@ from fastapi import APIRouter
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import service_tokens
+from src.domain.entities.service_token import ServiceToken
 from src.domain.service_tokens import ROLES
 from src.infrastructure.auth.service_token_secrets import new_service_token
 from src.infrastructure.events.event_bus import event_bus
@@ -38,7 +39,7 @@ async def get_token_warnings(_user: CurrentUser) -> list[TokenResponse]:
 
 @router.get("/tokens/roles")
 async def get_token_roles(_user: CurrentUser) -> list[RoleResponse]:
-    return [RoleResponse.from_domain(spec) for spec in ROLES.values()]
+    return [RoleResponse.model_validate(spec) for spec in ROLES.values()]
 
 
 @router.post("/tokens", status_code=201)
@@ -75,15 +76,19 @@ async def rotate_token(
     return IssuedTokenResponse.from_issued(issued, datetime.now(UTC))
 
 
-@router.post("/tokens/{token_id}/revoke")
-async def revoke_token(token_id: UUID, user: CurrentUser) -> TokenResponse:
-    token = await execute_use_case(service_tokens.revoke_token, token_id, user.id)
+def _changed(token: ServiceToken) -> TokenResponse:
+    """Announce the change and show the token as it now is."""
     event_bus.broadcast("tokens")
     return TokenResponse.from_domain(token, datetime.now(UTC))
+
+
+@router.post("/tokens/{token_id}/revoke")
+async def revoke_token(token_id: UUID, user: CurrentUser) -> TokenResponse:
+    return _changed(
+        await execute_use_case(service_tokens.revoke_token, token_id, user.id)
+    )
 
 
 @router.post("/tokens/{token_id}/end-overlap")
 async def end_token_overlap(token_id: UUID, _user: CurrentUser) -> TokenResponse:
-    token = await execute_use_case(service_tokens.end_overlap, token_id)
-    event_bus.broadcast("tokens")
-    return TokenResponse.from_domain(token, datetime.now(UTC))
+    return _changed(await execute_use_case(service_tokens.end_overlap, token_id))

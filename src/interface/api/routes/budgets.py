@@ -48,7 +48,7 @@ async def get_budgets(
     current_user: Person = Depends(get_current_user),
 ) -> list[BudgetResponse]:
     result = await execute_use_case(budgets.list_budgets, current_user.id)
-    return [BudgetResponse.from_domain(b) for b in result]
+    return [BudgetResponse.model_validate(b) for b in result]
 
 
 @router.post("/budgets/copy", status_code=201)
@@ -84,7 +84,7 @@ async def post_budget(
         person_id=person_id,
     )
     budget = await execute_use_case(budgets.save_budget, command)
-    return BudgetResponse.from_domain(budget)
+    return BudgetResponse.model_validate(budget)
 
 
 @router.put("/budgets/{budget_id}")
@@ -99,7 +99,7 @@ async def put_budget(
         person_id=current_user.id,
     )
     budget = await execute_use_case(budgets.update_budget, command)
-    return BudgetResponse.from_domain(budget)
+    return BudgetResponse.model_validate(budget)
 
 
 @router.delete("/budgets/{budget_id}", status_code=204)

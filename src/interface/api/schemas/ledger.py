@@ -1,14 +1,13 @@
-from pydantic import BaseModel
-
-from src.domain.ledger import LedgerMonth, LedgerYear, MonthSettlementStatus
+from src.domain.ledger import LedgerMonth, MonthSettlementStatus
 from src.domain.reconciliation import SettlementResult
 from src.interface.api.schemas.reconciliation import (
     MonthSpanResponse,
     OwedAmountResponse,
 )
+from src.interface.api.schemas.types import Response
 
 
-class LedgerMonthResponse(BaseModel):
+class LedgerMonthResponse(Response):
     """One month, fully precomputed: charged, paid, balance, status."""
 
     year: int
@@ -26,15 +25,15 @@ class LedgerMonthResponse(BaseModel):
         return cls(
             year=month.year,
             month=month.month,
-            charged=owed(month.charged),
-            paid=owed(month.paid),
-            balance=owed(month.balance),
+            charged=_owed(month.charged),
+            paid=_owed(month.paid),
+            balance=_owed(month.balance),
             status=month.status,
             runs_against_year=month.runs_against_year,
         )
 
 
-class LedgerYearResponse(BaseModel):
+class LedgerYearResponse(Response):
     """One calendar year's totals — rendered as-is by both settlement cards."""
 
     year: int
@@ -43,16 +42,6 @@ class LedgerYearResponse(BaseModel):
     balance: OwedAmountResponse | None
     span: MonthSpanResponse | None  # (oldest, newest) charged month
 
-    @classmethod
-    def from_domain(cls, row: LedgerYear) -> LedgerYearResponse:
-        return cls(
-            year=row.year,
-            charged=owed(row.charged),
-            paid=owed(row.paid),
-            balance=owed(row.balance),
-            span=MonthSpanResponse.from_optional_span(row.span),
-        )
 
-
-def owed(result: SettlementResult | None) -> OwedAmountResponse | None:
-    return None if result is None else OwedAmountResponse.from_domain(result)
+def _owed(result: SettlementResult | None) -> OwedAmountResponse | None:
+    return None if result is None else OwedAmountResponse.model_validate(result)

@@ -28,7 +28,7 @@ _change_ids_adapter = TypeAdapter(list[str])
 @router.get("/history")
 async def upload_history() -> UploadHistoryResponse:
     result = await execute_use_case(uploads.get_upload_history)
-    return UploadHistoryResponse.from_entries(result)
+    return UploadHistoryResponse.model_validate({"entries": result})
 
 
 @router.post("/preview")

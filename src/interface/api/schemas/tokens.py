@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 
 from src.application.use_cases.service_tokens import IssuedToken
 from src.domain.entities.service_token import ServiceToken, TokenState
-from src.domain.service_tokens import RoleSpec, is_long_lived
+from src.domain.service_tokens import is_long_lived
+from src.interface.api.schemas.types import Response
 
 type ExpiryChoice = Literal["7d", "30d", "90d", "365d"]
 
@@ -93,19 +94,10 @@ class RotateTokenRequest(BaseModel):
     expires: ExpiryChoice | date | None = None
 
 
-class RoleResponse(BaseModel):
+class RoleResponse(Response):
     name: str
     description: str
     # Every token of the role holds exactly these.
     scopes: list[str]
     # True for agent roles: a token acts for one person.
     for_person: bool
-
-    @classmethod
-    def from_domain(cls, spec: RoleSpec) -> RoleResponse:
-        return cls(
-            name=spec.name,
-            description=spec.description,
-            scopes=list(spec.scopes),
-            for_person=spec.for_person,
-        )
