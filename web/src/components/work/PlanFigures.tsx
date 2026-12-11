@@ -72,6 +72,12 @@ export function CostLines({
 }
 
 function LineGroup({ group }: { group: LineGroupResponse }) {
+  const sums = Object.fromEntries(
+    COLUMNS.map(([key]) => [
+      key,
+      group.lines.every((line) => line[key] === null) ? null : group[key],
+    ]),
+  ) as Figures;
   return (
     <table
       aria-label={`Cost lines for ${group.title}`}
@@ -115,14 +121,16 @@ function LineGroup({ group }: { group: LineGroupResponse }) {
           </tr>
         ))}
       </tbody>
-      <tfoot className="mt-1 block border-t border-border-muted pt-1">
-        <tr className={cn(ROW, "font-medium")}>
-          <th scope="row" className={LABEL}>
-            Sum
-          </th>
-          <FigureCells figures={group} />
-        </tr>
-      </tfoot>
+      {group.lines.length > 1 && (
+        <tfoot className="mt-1 block border-t border-border-muted pt-1">
+          <tr className={cn(ROW, "font-medium")}>
+            <th scope="row" className={LABEL}>
+              Sum
+            </th>
+            <FigureCells figures={sums} />
+          </tr>
+        </tfoot>
+      )}
     </table>
   );
 }

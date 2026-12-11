@@ -216,6 +216,28 @@ describe("WorkDecisionPage", () => {
     expect(
       cells(within(shingle).getByRole("row", { name: /Shingle bundles/ })),
     ).toEqual(["$900.00", "$1,100.00", "—", "—"]);
+    expect(within(shingle).queryByRole("row", { name: /Sum/ })).toBeNull();
+  });
+
+  it("shows a dash, not zero, in a sum whose lines are all empty", async () => {
+    const costs = makeRoofCosts();
+    costs.groups[0].lines = costs.groups[0].lines.map((l) => ({
+      ...l,
+      committed: null,
+    }));
+    costs.groups[0].committed = "0";
+    serveWork({ costs });
+    renderDecision();
+
+    const metal = await screen.findByRole("table", {
+      name: "Cost lines for Metal roof",
+    });
+    expect(cells(within(metal).getByRole("row", { name: /Sum/ }))).toEqual([
+      "$1,350.00",
+      "$2,050.00",
+      "—",
+      "$1,700.00",
+    ]);
   });
 
   it("says so when the plan model has sent no figures yet", async () => {
