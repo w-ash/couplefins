@@ -11,7 +11,6 @@ from uuid import UUID
 
 from attrs import define, field
 
-from src.application.use_cases._shared.command_validators import positive_int
 from src.application.use_cases._shared.finalization import finalized_months, months_of
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
@@ -37,6 +36,7 @@ from src.domain.exceptions import ValidationError
 from src.domain.ledger import LedgerMonth, LedgerYear, year_row
 from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import positive
 
 # The longest window one transactions read covers, counting both ends.
 MAX_RANGE_DAYS = 366
@@ -132,7 +132,7 @@ async def read_transactions(
 
 @define(frozen=True, slots=True)
 class ReadLedgerYearCommand:
-    year: int = field(validator=positive_int)
+    year: int = field(validator=positive)
 
 
 @define(frozen=True, slots=True)

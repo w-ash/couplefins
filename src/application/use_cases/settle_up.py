@@ -4,7 +4,6 @@ from attrs import define, field
 
 from src.application.use_cases._shared.command_validators import (
     month_range,
-    positive_int,
 )
 from src.application.use_cases._shared.finalization import load_period_status
 from src.application.use_cases._shared.reconciliation_context import (
@@ -38,11 +37,12 @@ from src.domain.reconciliation import (
     reconcile,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class GetSettleUpDataCommand:
-    year: int = field(validator=positive_int)
+    year: int = field(validator=positive)
     month: int = field(validator=month_range)
 
 

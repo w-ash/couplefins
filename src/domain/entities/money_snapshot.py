@@ -11,7 +11,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from attrs import define
+from attrs import define, field
+
+from src.domain.validators import not_blank
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -20,16 +22,12 @@ class AreaSnapshot:
     push_id: UUID
     as_of: date
     received_at: datetime
-    area_key: str
-    name: str
+    area_key: str = field(validator=not_blank)
+    name: str = field(validator=not_blank)
     budget: Decimal | None
     committed: Decimal | None
     forecast: Decimal | None
     spent: Decimal | None
-
-    def __attrs_post_init__(self) -> None:
-        if not self.area_key.strip() or not self.name.strip():
-            raise ValueError("An area needs a key and a name")
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -38,8 +36,8 @@ class CostLineSnapshot:
     push_id: UUID
     as_of: date
     received_at: datetime
-    line_key: str
-    area_key: str
+    line_key: str = field(validator=not_blank)
+    area_key: str = field(validator=not_blank)
     item_ref: str | None
     label: str
     low: Decimal | None
@@ -49,9 +47,3 @@ class CostLineSnapshot:
     paid: Decimal | None
     forecast: Decimal | None
     payee: str | None
-
-    def __attrs_post_init__(self) -> None:
-        if not self.line_key.strip():
-            raise ValueError("A cost line needs a key")
-        if not self.area_key.strip():
-            raise ValueError(f"Cost line {self.line_key} has no area")

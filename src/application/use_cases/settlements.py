@@ -8,12 +8,11 @@ import uuid
 from uuid import UUID
 
 from attrs import Factory, define, evolve, field
+from attrs.validators import optional
 
 from src.application.use_cases._shared.command_validators import (
     month_keys,
-    optional_month_range,
-    optional_positive_int,
-    positive_decimal,
+    month_range,
 )
 from src.application.use_cases._shared.entity_lookup import require_all, require_by_id
 from src.application.use_cases._shared.finalization import (
@@ -51,11 +50,12 @@ from src.domain.months import month_bounds, month_of
 from src.domain.reconciliation import SettlementResult
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.settlement_matching import SettlementCandidate
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class RecordSettlementCommand:
-    amount: Decimal = field(converter=to_cents, validator=positive_decimal)
+    amount: Decimal = field(converter=to_cents, validator=positive)
     from_person_id: uuid.UUID
     to_person_id: uuid.UUID
     method: str
@@ -184,7 +184,7 @@ class RecordWaivedSettlementCommand:
     from_person_id: uuid.UUID
     to_person_id: uuid.UUID
     # Calendar year whose balance is waived. None waives every open month.
-    waive_year: int | None = field(default=None, validator=optional_positive_int)
+    waive_year: int | None = field(default=None, validator=optional(positive))
     notes: str = ""
 
 
@@ -372,13 +372,13 @@ _DATE_PADDING = timedelta(days=7)
 
 @define(frozen=True, slots=True)
 class FindSettlementCandidatesCommand:
-    amount: Decimal = field(validator=positive_decimal)
+    amount: Decimal = field(validator=positive)
     # Accepted for API compatibility; the search window comes from either the
     # explicit search month or the ledger's outstanding span.
-    year: int | None = field(default=None, validator=optional_positive_int)
-    month: int | None = field(default=None, validator=optional_month_range)
-    search_year: int | None = field(default=None, validator=optional_positive_int)
-    search_month: int | None = field(default=None, validator=optional_month_range)
+    year: int | None = field(default=None, validator=optional(positive))
+    month: int | None = field(default=None, validator=optional(month_range))
+    search_year: int | None = field(default=None, validator=optional(positive))
+    search_month: int | None = field(default=None, validator=optional(month_range))
 
 
 async def _resolve_window(

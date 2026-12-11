@@ -14,7 +14,6 @@ from src.application.use_cases._shared.command_validators import (
     as_validation_error,
     check_area_tags,
     month_range,
-    positive_int,
     require_person_for_personal_scope,
 )
 from src.application.use_cases._shared.entity_lookup import require_all, require_by_id
@@ -45,6 +44,7 @@ from src.domain.formatting import FieldValue
 from src.domain.months import month_bounds, month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
+from src.domain.validators import positive
 
 
 class Unset(Enum):
@@ -368,7 +368,7 @@ _DEFAULT_LIMIT = 20
 class SearchTransactionsCommand:
     """`tag_filter` keeps the rows carrying its tags and prefix."""
 
-    year: int = field(validator=positive_int)
+    year: int = field(validator=positive)
     month: int = field(validator=month_range)
     merchant: str | None = None
     category_group_id: UUID | None = None

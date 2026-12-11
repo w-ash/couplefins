@@ -9,16 +9,13 @@ from uuid import UUID
 
 import attrs
 from attrs import Factory, define, field
+from attrs.validators import optional
 from structlog.stdlib import get_logger
 
 from src.application.use_cases._shared.command_validators import (
     PersonScope,
     Scope,
     month_range,
-    optional_month_range,
-    optional_positive_int,
-    positive_decimal,
-    positive_int,
     require_person_for_personal_scope,
 )
 from src.application.use_cases._shared.entity_lookup import require_by_id
@@ -49,13 +46,14 @@ from src.domain.exceptions import ForbiddenError, ValidationError
 from src.domain.months import shift_month
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.spending_lens import HouseholdLens, PersonalLens, SpendingLens
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class SaveBudgetCommand:
     group_id: uuid.UUID
-    monthly_amount: Decimal = field(validator=positive_decimal)
-    year: int = field(validator=positive_int)
+    monthly_amount: Decimal = field(validator=positive)
+    year: int = field(validator=positive)
     month: int = field(validator=month_range)
     person_id: uuid.UUID | None = None
 
@@ -63,15 +61,15 @@ class SaveBudgetCommand:
 @define(frozen=True, slots=True)
 class UpdateBudgetCommand:
     budget_id: uuid.UUID
-    monthly_amount: Decimal = field(validator=positive_decimal)
+    monthly_amount: Decimal = field(validator=positive)
     person_id: uuid.UUID  # current user — for ownership check
 
 
 @define(frozen=True, slots=True)
 class CopyBudgetsCommand:
-    source_year: int = field(validator=positive_int)
+    source_year: int = field(validator=positive)
     source_month: int = field(validator=month_range)
-    target_year: int = field(validator=positive_int)
+    target_year: int = field(validator=positive)
     target_month: int = field(validator=month_range)
     person_id: uuid.UUID = field()
 
@@ -222,8 +220,8 @@ logger = get_logger()
 
 @define(frozen=True, slots=True)
 class GetBudgetOverviewCommand:
-    year: int | None = field(default=None, validator=optional_positive_int)
-    month: int | None = field(default=None, validator=optional_month_range)
+    year: int | None = field(default=None, validator=optional(positive))
+    month: int | None = field(default=None, validator=optional(month_range))
     scope: PersonScope = "household"
     person_id: UUID | None = None
 

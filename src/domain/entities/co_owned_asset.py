@@ -4,7 +4,9 @@ from decimal import Decimal
 from typing import Literal, get_args
 from uuid import UUID
 
-from attrs import define
+from attrs import define, field
+
+from src.domain.validators import non_negative
 
 # What a qualifying contribution paid for. The values are the `share:` tag
 # values, so they use hyphens. The named alias keeps its name in the API
@@ -40,14 +42,8 @@ class CoOwnedAsset:
 
     id: UUID
     name: str
-    repair_threshold: Decimal
+    repair_threshold: Decimal = field(validator=non_negative)
     qualifying_kinds: frozenset[ContributionKind]
     bank_balance: Decimal | None
     bank_balance_as_of: date | None
     created_at: datetime
-
-    def __attrs_post_init__(self) -> None:
-        if self.repair_threshold < 0:
-            raise ValueError(
-                f"repair_threshold must not be negative, got {self.repair_threshold}"
-            )

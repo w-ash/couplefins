@@ -10,7 +10,9 @@ from decimal import Decimal
 from typing import Literal, get_args
 from uuid import UUID
 
-from attrs import define
+from attrs import define, field
+
+from src.domain.validators import not_blank, positive
 
 # What an obligation pays for. The named alias keeps its name in the API
 # schema; the plain one gives the values at runtime.
@@ -36,8 +38,8 @@ class Obligation:
     id: UUID
     asset_id: UUID
     kind: ObligationKind
-    description: str
-    amount: Decimal
+    description: str = field(validator=not_blank)
+    amount: Decimal = field(validator=positive)
     is_estimate: bool = False
     due_on: date
     late_after: date | None = None
@@ -47,10 +49,6 @@ class Obligation:
     notes: str = ""
 
     def __attrs_post_init__(self) -> None:
-        if not self.description.strip():
-            raise ValueError("description must not be empty")
-        if self.amount <= 0:
-            raise ValueError(f"amount must be positive, got {self.amount}")
         if self.late_after is not None and self.late_after < self.due_on:
             raise ValueError("late_after must not be before due_on")
         if (self.kind == "loan_payment") != (self.loan_id is not None):

@@ -9,7 +9,6 @@ from attrs import define, field
 from pydantic import TypeAdapter
 from structlog.stdlib import get_logger
 
-from src.application.use_cases._shared.command_validators import non_empty
 from src.application.use_cases._shared.entity_lookup import require_all, require_by_id
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import (
@@ -19,6 +18,7 @@ from src.domain.entities.category_group import (
 )
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import not_blank
 
 logger = get_logger()
 
@@ -49,7 +49,7 @@ _fixture_adapter = TypeAdapter(list[_CategoryGroupFixture])
 
 @define(frozen=True, slots=True)
 class CreateCategoryGroupCommand:
-    name: str = field(validator=non_empty)
+    name: str = field(validator=not_blank)
     icon: str | None = None
     kind: GroupKind = "expense"
 
@@ -57,7 +57,7 @@ class CreateCategoryGroupCommand:
 @define(frozen=True, slots=True)
 class UpdateCategoryGroupCommand:
     id: uuid.UUID
-    name: str = field(validator=non_empty)
+    name: str = field(validator=not_blank)
     # Required, not defaulted: a rename that forgot `kind` would silently
     # turn the Transfer group back into spending.
     kind: GroupKind

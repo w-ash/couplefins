@@ -11,9 +11,10 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from attrs import define, evolve
+from attrs import define, evolve, field
 
 from src.domain.service_tokens import expiring_soon as in_warning_window
+from src.domain.validators import not_blank
 
 type TokenState = Literal["live", "overlap", "expired", "revoked", "superseded"]
 
@@ -27,7 +28,7 @@ class ServiceToken:
     """
 
     id: UUID
-    name: str
+    name: str = field(validator=not_blank)
     role: str
     scopes: tuple[str, ...]
     for_person_id: UUID | None
@@ -48,8 +49,6 @@ class ServiceToken:
     last_failed_reason: str | None
 
     def __attrs_post_init__(self) -> None:
-        if not self.name.strip():
-            raise ValueError("name must not be empty")
         if self.expires_at <= self.created_at:
             raise ValueError("expires_at must be after created_at")
         if len(self.last_four) != 4:  # ruff: ignore[magic-value-comparison]

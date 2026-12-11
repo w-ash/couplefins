@@ -11,7 +11,6 @@ import attrs
 from attrs import define, field
 from structlog.stdlib import get_logger
 
-from src.application.use_cases._shared.command_validators import non_empty
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.finalization import (
     assert_months_open,
@@ -33,6 +32,7 @@ from src.domain.filters import is_joint_row
 from src.domain.parsing.importer import accounts_named_by
 from src.domain.parsing.monarch_csv import MONARCH_IMPORTER
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import not_blank
 
 
 @define(frozen=True, slots=True)
@@ -74,7 +74,7 @@ _SENTINEL_UPLOAD_ID = uuid.UUID(int=0)
 
 @define(frozen=True, slots=True)
 class PreviewCsvCommand:
-    data: bytes = field(validator=non_empty)
+    data: bytes = field(validator=not_blank)
     person_id: uuid.UUID
 
 
@@ -200,9 +200,9 @@ def _noop_progress(_current: int, _total: int, _detail: str) -> None:
 
 @define(frozen=True, slots=True)
 class UploadCsvCommand:
-    data: bytes = field(validator=non_empty)
+    data: bytes = field(validator=not_blank)
     person_id: uuid.UUID
-    filename: str = field(validator=non_empty)
+    filename: str = field(validator=not_blank)
     accepted_change_ids: frozenset[uuid.UUID] = frozenset()
 
 

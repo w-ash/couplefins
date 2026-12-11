@@ -4,7 +4,6 @@ from attrs import define, field
 
 from src.application.use_cases._shared.command_validators import (
     month_range,
-    positive_int,
 )
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
@@ -17,12 +16,13 @@ from src.domain.export.adjustments import Adjustment, compute_adjustments
 from src.domain.export.csv_renderer import render_adjustment_csv
 from src.domain.months import month_bounds
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class ExportAdjustmentsCommand:
     person_id: UUID
-    year: int = field(validator=positive_int)
+    year: int = field(validator=positive)
     month: int = field(validator=month_range)
 
 

@@ -2,11 +2,11 @@ from datetime import UTC, date, datetime
 from uuid import UUID
 
 from attrs import define, field
+from attrs.validators import optional
 
 from src.application.use_cases._shared.command_validators import (
     PersonScope,
-    optional_month_range,
-    optional_positive_int,
+    month_range,
     require_person_for_personal_scope,
 )
 from src.application.use_cases._shared.reconciliation_context import (
@@ -30,13 +30,14 @@ from src.domain.insights import (
     compute_spending_trends,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class GetSpendingTrendsCommand:
-    year: int | None = field(default=None, validator=optional_positive_int)
-    month: int | None = field(default=None, validator=optional_month_range)
-    comparison_year: int | None = field(default=None, validator=optional_positive_int)
+    year: int | None = field(default=None, validator=optional(positive))
+    month: int | None = field(default=None, validator=optional(month_range))
+    comparison_year: int | None = field(default=None, validator=optional(positive))
     with_comparison: bool = True
     scope: PersonScope = "household"
     person_id: UUID | None = None

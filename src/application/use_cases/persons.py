@@ -6,20 +6,20 @@ import uuid
 import attrs
 from attrs import define, field
 
-from src.application.use_cases._shared.command_validators import non_empty
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.domain.auth import validate_password_strength
 from src.domain.entities.person import Person
 from src.domain.exceptions import DuplicateError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import not_blank
 
 
 @define(frozen=True, slots=True)
 class SetupCoupleCommand:
-    name1: str = field(validator=non_empty)
-    name2: str = field(validator=non_empty)
-    password1: str = field(validator=non_empty)
-    password2: str = field(validator=non_empty)
+    name1: str = field(validator=not_blank)
+    name2: str = field(validator=not_blank)
+    password1: str = field(validator=not_blank)
+    password2: str = field(validator=not_blank)
 
 
 async def list_persons(uow: UnitOfWorkProtocol) -> list[Person]:

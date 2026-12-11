@@ -6,10 +6,10 @@ import uuid
 from attrs import define, field
 from structlog.stdlib import get_logger
 
-from src.application.use_cases._shared.command_validators import non_empty
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.domain.entities.settlement_merchant import SettlementMerchant
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import not_blank
 
 logger = get_logger()
 
@@ -22,8 +22,8 @@ _DEFAULT_MERCHANTS = [
 
 @define(frozen=True, slots=True)
 class CreateSettlementMerchantCommand:
-    name: str = field(validator=non_empty)
-    merchant_pattern: str = field(validator=non_empty)
+    name: str = field(validator=not_blank)
+    merchant_pattern: str = field(validator=not_blank)
 
 
 async def seed_settlement_merchants(uow: UnitOfWorkProtocol) -> None:

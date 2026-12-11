@@ -11,8 +11,6 @@ from attrs import define, field
 
 from src.application.use_cases._shared.command_validators import (
     as_validation_error,
-    non_empty,
-    positive_decimal,
 )
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.finalization import assert_months_open, months_of
@@ -39,6 +37,7 @@ from src.domain.money import to_cents
 from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_owner_shares
+from src.domain.validators import not_blank, positive
 
 
 @define(frozen=True, slots=True)
@@ -49,10 +48,10 @@ class RecordManualTransactionCommand:
     ``owner_shares`` gives each owner's percentage of it.
     """
 
-    account_name: str = field(validator=non_empty)
+    account_name: str = field(validator=not_blank)
     date: date
-    amount: Decimal = field(converter=to_cents, validator=positive_decimal)
-    description: str = field(validator=non_empty)
+    amount: Decimal = field(converter=to_cents, validator=positive)
+    description: str = field(validator=not_blank)
     share_kind: ContributionKind
     owner_shares: Mapping[uuid.UUID, int]
     entered_by_person_id: uuid.UUID

@@ -11,7 +11,6 @@ from attrs import define, evolve, field
 
 from src.application.use_cases._shared.command_validators import (
     as_validation_error,
-    non_empty,
 )
 from src.application.use_cases._shared.house_example import (
     EXAMPLE_HOUSE,
@@ -62,6 +61,7 @@ from src.domain.pots import (
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.tags import tag_value
+from src.domain.validators import not_blank
 
 
 async def get_co_owned_asset(uow: UnitOfWorkProtocol) -> CoOwnedAsset | None:
@@ -80,7 +80,7 @@ class SaveCoOwnedAssetCommand:
     The bank balance and its date are both given or both None.
     """
 
-    name: str = field(validator=non_empty)
+    name: str = field(validator=not_blank)
     repair_threshold: Decimal = field(converter=to_cents)
     qualifying_kinds: frozenset[ContributionKind]
     bank_balance: Decimal | None = field(default=None, converter=_optional_cents)

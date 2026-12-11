@@ -4,11 +4,11 @@ from decimal import Decimal
 from uuid import UUID
 
 from attrs import define, evolve, field
+from attrs.validators import optional
 
 from src.application.use_cases._shared.command_validators import (
     Scope,
-    optional_month_range,
-    positive_int,
+    month_range,
     require_person_for_personal_scope,
 )
 from src.application.use_cases._shared.reconciliation_context import (
@@ -59,12 +59,13 @@ from src.domain.spending_lens import (
     PersonalLens,
     total_spending,
 )
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class GetDashboardCommand:
-    year: int = field(validator=positive_int)
-    month: int | None = field(default=None, validator=optional_month_range)
+    year: int = field(validator=positive)
+    month: int | None = field(default=None, validator=optional(month_range))
     scope: Scope = "household"
     person_id: UUID | None = None
 
