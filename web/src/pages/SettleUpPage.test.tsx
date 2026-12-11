@@ -5,6 +5,7 @@ import type {
   LedgerSettlementResponse,
   SettleUpDataResponse,
 } from "@/api/generated/model";
+import { localISODate } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import {
   makeLedgerMonth,
@@ -72,6 +73,19 @@ function rentSettlement(
     portions: [{ year: Y, month, amount: 1500.0 }],
     ...overrides,
   });
+}
+
+function venmoLeg(id: string, date: string, amount: number, payer: string) {
+  return {
+    id,
+    date,
+    merchant: "Venmo",
+    amount,
+    payer_person_id: payer,
+    category: "Transfers",
+    score: 90,
+    match_reasons: ["amount match"],
+  };
 }
 
 function makeMonth(
@@ -585,6 +599,74 @@ describe("SettleUpPage", () => {
     });
   });
 
+  it("records the transfer's own date as the paid date", async () => {
+    const user = userEvent.setup();
+    let settledAt = "";
+    server.use(
+      http.get("/api/v1/settlements/candidates", () =>
+        HttpResponse.json([
+          venmoLeg("t1", `${Y}-04-26`, -1375.0, BOB_ID),
+          venmoLeg("t2", `${Y}-04-27`, 1375.0, ALICE_ID),
+        ]),
+      ),
+      http.post("/api/v1/settlements", async ({ request }) => {
+        ({ settled_at: settledAt } = (await request.json()) as {
+          settled_at: string;
+        });
+        return HttpResponse.json(
+          { settlement: rentSettlement("new", 1), warnings: [] },
+          { status: 201 },
+        );
+      }),
+    );
+
+    renderWithProviders(<SettleUpPage />, {
+      routerProps: { initialEntries: [`/settle?year=${Y}&month=1`] },
+    });
+
+    await user.click(await screen.findByText("2 matching transfers"));
+    await user.click(screen.getAllByRole("checkbox")[0]);
+    await user.click(screen.getAllByRole("checkbox")[1]);
+    await user.click(
+      screen.getByRole("button", { name: /Mark as settlement/ }),
+    );
+
+    await waitFor(() => expect(settledAt).not.toBe(""));
+    // The newest leg's day, in the reader's time zone.
+    expect(localISODate(new Date(settledAt))).toBe(`${Y}-04-27`);
+  });
+
+  it("covers the month the page opened on, not the oldest open month", async () => {
+    // The bare URL redirects to the newest row (March) after the first render.
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v1/settlements/candidates", () =>
+        HttpResponse.json([venmoLeg("t1", `${Y}-03-01`, -1375.0, BOB_ID)]),
+      ),
+    );
+
+    renderWithProviders(<SettleUpPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: new RegExp(`March ${Y}`) }),
+      ).toHaveAttribute("aria-expanded", "true");
+    });
+    await user.click(await screen.findByText("1 transfer found"));
+    await user.click(screen.getByText(/Show 1 unmatched transaction/));
+    await user.click(screen.getByRole("checkbox"));
+
+    expect(
+      screen.getByRole("button", { name: `Mar ${Y}`, pressed: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: `Jan ${Y}`, pressed: false }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Mark as settlement for Mar/ }),
+    ).toBeInTheDocument();
+  });
+
   it("sends the legs' sender and recipient, not the outstanding direction", async () => {
     // Regression: the year balance says Bob owes Alice, but the selected
     // Venmo legs show Alice sent the money — the POST and the success copy
@@ -618,6 +700,14 @@ describe("SettleUpPage", () => {
       ),
       http.post("/api/v1/settlements", async ({ request }) => {
         recorded = (await request.json()) as Record<string, unknown>;
+        // The refetch then carries the new settlement, which remounts the card.
+        serveSettleUp({
+          ...productionResponse,
+          settlements: [
+            ...productionResponse.settlements,
+            rentSettlement("new", 1),
+          ],
+        });
         return HttpResponse.json(
           { settlement: rentSettlement("new", 1), warnings: [] },
           { status: 201 },
@@ -648,7 +738,22 @@ describe("SettleUpPage", () => {
       to_person_id: BOB_ID,
     });
     expect(
-      await screen.findByText(/Settlement linked — Alice paid Bob \$1,500\.00/),
+      await screen.findByText(
+        `Settlement linked — Alice paid Bob $1,500.00 for Jan ${Y}`,
+      ),
+    ).toBeInTheDocument();
+    // The refetch landed and the message outlived it.
+    await waitFor(() =>
+      expect(
+        within(
+          screen.getByRole("table", { name: "Settlement History" }),
+        ).getAllByText("$1,500.00"),
+      ).toHaveLength(4),
+    );
+    expect(
+      screen.getByText(
+        `Settlement linked — Alice paid Bob $1,500.00 for Jan ${Y}`,
+      ),
     ).toBeInTheDocument();
   });
 

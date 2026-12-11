@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import type { LedgerMonthResponse } from "@/api/generated/model";
 import { useGetSettleUpData } from "@/api/generated/settlements/settlements";
 import { Card } from "@/components/Card";
+import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded, Page } from "@/components/Page";
 import { EmptyStateActions, PageEmpty } from "@/components/PageStates";
 import { LedgerMonthList } from "@/components/settle/LedgerMonthList";
@@ -49,6 +50,11 @@ export function SettleUpPage() {
   const [waiveWarnings, setWaiveWarnings] = useTemporary<string[] | null>(
     null,
     8000,
+  );
+
+  const [linkedMessage, setLinkedMessage] = useTemporary<string | null>(
+    null,
+    4000,
   );
 
   const months = query.data?.months;
@@ -185,9 +191,12 @@ export function SettleUpPage() {
                 data={data}
                 yearRow={yearRow}
                 monthsForYear={monthsForYear}
-                defaultMonth={{ year, month }}
+                drilledMonth={{ year, month }}
                 people={people}
+                onLinked={setLinkedMessage}
               />
+              {/* Here, not in the card: recording a settlement remounts it. */}
+              {linkedMessage && <InlineSuccess>{linkedMessage}</InlineSuccess>}
 
               <WaiveAction
                 yearRow={yearRow}

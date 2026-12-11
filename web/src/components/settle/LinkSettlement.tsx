@@ -10,12 +10,10 @@ import { useRecordSettlement } from "@/api/generated/settlements/settlements";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { FormError } from "@/components/form";
-import { InlineSuccess } from "@/components/InlineSuccess";
 import { CandidateChecklist } from "@/components/settle/CandidateChecklist";
 import type { People } from "@/components/settle/people";
-import { useTemporary } from "@/hooks/useTemporary";
 import { cn } from "@/lib/cn";
-import { formatCurrency, formatMonthYear } from "@/lib/format";
+import { formatCurrency, formatMonthYear, parseDate } from "@/lib/format";
 import {
   computeSettlementAmount,
   deriveSettlementDirection,
@@ -71,123 +69,113 @@ export function LinkSettlement({
   data,
   yearRow,
   monthsForYear,
-  defaultMonth,
+  drilledMonth,
   people,
+  onLinked,
 }: {
   data: SettleUpDataResponse;
   yearRow: LedgerYearResponse | null;
   monthsForYear: LedgerMonthResponse[];
-  // The month the reader is drilled into — the 1:1 default coverage.
-  defaultMonth: MonthReference;
+  /** The month the reader is drilled into: the default coverage (US-SETTLE-8). */
+  drilledMonth: MonthReference;
   people: People;
+  /** Called with the success message once a settlement is recorded. */
+  onLinked: (message: string) => void;
 }) {
   // Scoped to the selected year, so the amount searched for is the one the
   // hero shows.
   const direction = yearRow?.balance ?? null;
-
   const options = [...monthsForYear].sort((a, b) => a.month - b.month);
-  // Default one portion at the currently viewed month; fall back to the
-  // oldest month still carrying a balance.
-  const defaultOption =
-    options.find(
-      (m) => m.year === defaultMonth.year && m.month === defaultMonth.month,
-    ) ??
-    options.find((m) => m.balance !== null) ??
-    options[0];
 
   const [selected, setSelected] = useState<SelectedCandidate[]>([]);
-  const [coveredKeys, setCoveredKeys] = useState<string[]>(
-    defaultOption ? [ledgerMonthKey(defaultOption)] : [],
-  );
-  const [successMessage, setSuccessMessage] = useTemporary<string | null>(
-    null,
-    4000,
-  );
-
-  // Who actually paid whom, read from the selected legs — the
-  // outstanding-balance direction is what is owed, not what happened.
-  const derived = deriveSettlementDirection(selected, data.persons);
-  const amount = computeSettlementAmount(selected);
+  // Null until the reader picks, so the default follows the drilled month.
+  const [pickedKeys, setPickedKeys] = useState<string[] | null>(null);
+  const drilledKey = ledgerMonthKey(drilledMonth);
+  const coveredKeys =
+    pickedKeys ??
+    (options.some((m) => ledgerMonthKey(m) === drilledKey) ? [drilledKey] : []);
 
   const mutation = useRecordSettlement(
-    useSaved("settlements", () => {
-      if (derived) {
-        setSuccessMessage(
-          `Settlement linked — ${people.getPersonName(derived.from_person_id)} paid ${people.getPersonName(derived.to_person_id)} ${formatCurrency(amount)}`,
-        );
-      }
-      setSelected([]);
-    }),
+    useSaved("settlements", () => setSelected([])),
   );
 
   // Nothing to record when the year holds no balance.
   if (!direction) return null;
 
-  const selectedIds = selected.map((c) => c.id);
+  // Who paid whom is read from the legs: the balance says what is owed, not
+  // what happened.
+  const derived = deriveSettlementDirection(selected, data.persons);
+  const amount = computeSettlementAmount(selected);
   const coveredMonths: MonthReference[] = options
     .filter((m) => coveredKeys.includes(ledgerMonthKey(m)))
     .map((m) => ({ year: m.year, month: m.month }));
+  const monthNames = coveredMonths
+    .map((m) => formatMonthYear(m.year, m.month))
+    .join(", ");
+
+  const record = () => {
+    if (!derived) return;
+    // Paid the day the newest leg landed, at local midnight.
+    const paidOn = selected.map((c) => c.date).sort()[selected.length - 1];
+    mutation.mutate(
+      {
+        data: {
+          amount,
+          ...derived,
+          method: selected[0].merchant,
+          settled_at: parseDate(paidOn).toISOString(),
+          linked_transaction_ids: selected.map((c) => c.id),
+          covered_months: coveredMonths,
+        },
+      },
+      {
+        onSuccess: () =>
+          onLinked(
+            `Settlement linked — ${people.getPersonName(derived.from_person_id)} paid ${people.getPersonName(derived.to_person_id)} ${formatCurrency(amount)} for ${monthNames}`,
+          ),
+      },
+    );
+  };
 
   return (
-    <Card>
+    <Card className="space-y-4">
       <CandidateChecklist
         amount={direction.amount}
         initialSearchMonth={null}
         searchFloor={yearRow?.span?.start ?? null}
         persons={data.persons}
-        selectedIds={selectedIds}
+        selectedIds={selected.map((c) => c.id)}
         onSelectionChange={(_ids, candidates) => setSelected(candidates)}
         latestTransactionMonth={data.latest_transaction_month}
         defaultExpanded={false}
       />
       {selected.length > 0 && (
-        <div className="mt-4 space-y-4">
+        <>
           <CoveredMonthsPicker
             options={options}
             selectedKeys={coveredKeys}
             onToggle={(key) =>
-              setCoveredKeys((prev) =>
-                prev.includes(key)
-                  ? prev.filter((k) => k !== key)
-                  : [...prev, key],
+              setPickedKeys(
+                coveredKeys.includes(key)
+                  ? coveredKeys.filter((k) => k !== key)
+                  : [...coveredKeys, key],
               )
             }
           />
           <Button
             icon={<Link2 className="size-4" />}
-            onClick={() => {
-              if (!derived) return;
-              mutation.mutate({
-                data: {
-                  amount,
-                  ...derived,
-                  method: selected[0].merchant,
-                  linked_transaction_ids: selectedIds,
-                  // The backend settles each of these months and stores
-                  // the resulting portions.
-                  covered_months: coveredMonths,
-                },
-              });
-            }}
+            onClick={record}
             disabled={coveredMonths.length === 0 || derived === null}
             loading={mutation.isPending}
             loadingText="Linking..."
           >
-            Mark as settlement ({formatCurrency(amount)})
+            {coveredMonths.length > 0
+              ? `Mark as settlement for ${monthNames} (${formatCurrency(amount)})`
+              : "Pick the months it covers"}
           </Button>
-        </div>
+        </>
       )}
-      {successMessage && (
-        <div className="mt-3">
-          <InlineSuccess>{successMessage}</InlineSuccess>
-        </div>
-      )}
-      <div className="mt-3 empty:hidden">
-        <FormError
-          error={mutation.error}
-          fallback="Failed to link settlement"
-        />
-      </div>
+      <FormError error={mutation.error} fallback="Failed to link settlement" />
     </Card>
   );
 }
