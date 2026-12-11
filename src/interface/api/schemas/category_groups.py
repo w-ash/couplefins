@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from src.application.use_cases.list_category_groups import CategoryGroupWithCategories
+from src.application.use_cases.categories import CategoryGroupWithCategories
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import CategoryGroup, GroupKind
 

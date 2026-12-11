@@ -1,4 +1,4 @@
-from src.application.use_cases.seed_category_groups import seed_category_groups
+from src.application.use_cases.categories import seed_category_groups
 from tests.fixtures.mocks import make_mock_uow
 
 

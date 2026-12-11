@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from structlog.stdlib import get_logger
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.seed_category_groups import seed_category_groups
+from src.application.use_cases.categories import seed_category_groups
 from src.application.use_cases.seed_settlement_merchants import (
     seed_settlement_merchants,
 )

@@ -11,34 +11,26 @@ from uuid import UUID
 
 from src.application.chat.pending_actions import PendingAction
 from src.application.runner import execute_use_case
-from src.application.use_cases import budgets
+from src.application.use_cases import budgets, categories
 from src.application.use_cases.budgets import CopyBudgetsCommand, SaveBudgetCommand
 from src.application.use_cases.bulk_modify_tags import (
     BulkModifyTagsCommand,
     TagAction,
     apply_bulk_tag_changes,
 )
-from src.application.use_cases.bulk_update_mappings import (
-    BulkUpdateMappingsCommand,
-    BulkUpdateMappingsUseCase,
-    MappingEntry,
-)
 from src.application.use_cases.bulk_update_transactions import (
     BulkUpdateTransactionsCommand,
     Unset,
     apply_bulk_transaction_updates,
 )
-from src.application.use_cases.create_category_group import (
+from src.application.use_cases.categories import (
     CreateCategoryGroupCommand,
-    CreateCategoryGroupUseCase,
+    MappingEntry,
+    UpdateCategoryGroupCommand,
 )
 from src.application.use_cases.create_settlement_merchant import (
     CreateSettlementMerchantCommand,
     CreateSettlementMerchantUseCase,
-)
-from src.application.use_cases.delete_category_group import (
-    DeleteCategoryGroupCommand,
-    DeleteCategoryGroupUseCase,
 )
 from src.application.use_cases.delete_settlement import (
     DeleteSettlementCommand,
@@ -51,10 +43,6 @@ from src.application.use_cases.delete_settlement_merchant import (
 from src.application.use_cases.finalize_period import (
     FinalizePeriodCommand,
     FinalizePeriodUseCase,
-)
-from src.application.use_cases.list_category_groups import (
-    ListCategoryGroupsCommand,
-    ListCategoryGroupsUseCase,
 )
 from src.application.use_cases.mark_transaction_as_settlement import (
     MarkTransactionAsSettlementCommand,
@@ -75,14 +63,6 @@ from src.application.use_cases.unfinalize_period import (
 from src.application.use_cases.unlink_settlement_transaction import (
     UnlinkSettlementTransactionCommand,
     UnlinkSettlementTransactionUseCase,
-)
-from src.application.use_cases.update_category import (
-    UpdateCategoryCommand,
-    UpdateCategoryUseCase,
-)
-from src.application.use_cases.update_category_group import (
-    UpdateCategoryGroupCommand,
-    UpdateCategoryGroupUseCase,
 )
 from src.application.use_cases.update_transaction_splits import (
     SplitEntry,
@@ -279,21 +259,15 @@ async def exec_category_group(
     }
     if action_kind == "create":
         create_command = CreateCategoryGroupCommand(name=cast(str, details["name"]))
-        create_result = await execute_use_case(
-            lambda uow: CreateCategoryGroupUseCase().execute(create_command, uow)
-        )
-        summary["group_id"] = str(create_result.group.id)
+        group = await execute_use_case(categories.create_category_group, create_command)
+        summary["group_id"] = str(group.id)
     elif action_kind == "rename":
         group_id = UUID(cast(str, details["group_id"]))
         # The update evolves name AND icon together — preserve the icon by
         # reading the current group first (re-checks existence too).
-        groups = await execute_use_case(
-            lambda uow: ListCategoryGroupsUseCase().execute(
-                ListCategoryGroupsCommand(), uow
-            )
-        )
+        groups = await execute_use_case(categories.list_category_groups)
         existing = next(
-            (item.group for item in groups.items if item.group.id == group_id), None
+            (item.group for item in groups if item.group.id == group_id), None
         )
         if existing is None:
             raise ValidationError("Category group no longer exists")
@@ -303,17 +277,13 @@ async def exec_category_group(
             icon=existing.icon,
             kind=existing.kind,
         )
-        await execute_use_case(
-            lambda uow: UpdateCategoryGroupUseCase().execute(update_command, uow)
-        )
+        await execute_use_case(categories.update_category_group, update_command)
     else:  # delete
         move_to = cast(str | None, details.get("move_to_group_id"))
-        delete_command = DeleteCategoryGroupCommand(
-            group_id=UUID(cast(str, details["group_id"])),
-            move_categories_to=UUID(move_to) if move_to else None,
-        )
         await execute_use_case(
-            lambda uow: DeleteCategoryGroupUseCase().execute(delete_command, uow)
+            categories.delete_category_group,
+            UUID(cast(str, details["group_id"])),
+            UUID(move_to) if move_to else None,
         )
     return summary
 
@@ -322,24 +292,20 @@ async def exec_map_categories(
     action: PendingAction, _current_user: Person
 ) -> dict[str, object]:
     mappings = cast(list[dict[str, object]], action.details["mappings"])
-    command = BulkUpdateMappingsCommand(
-        mappings=[
-            MappingEntry(
-                # Details values are raw (UserData) — usable as-is.
-                category=cast(str, entry["category"]),
-                group_id=UUID(cast(str, entry["group_id"])),
-            )
-            for entry in mappings
-        ]
-    )
+    entries = [
+        MappingEntry(
+            # Details values are raw (UserData) — usable as-is.
+            category=cast(str, entry["category"]),
+            group_id=UUID(cast(str, entry["group_id"])),
+        )
+        for entry in mappings
+    ]
     # The use case re-validates every group id at confirm time.
-    result = await execute_use_case(
-        lambda uow: BulkUpdateMappingsUseCase().execute(command, uow)
-    )
+    updated = await execute_use_case(categories.bulk_update_mappings, entries)
     return {
         "status": "confirmed",
         "description": action.description,
-        "updated_count": result.updated_count,
+        "updated_count": updated,
     }
 
 
@@ -347,12 +313,12 @@ async def exec_category_personal(
     action: PendingAction, _current_user: Person
 ) -> dict[str, object]:
     details = action.details
-    command = UpdateCategoryCommand(
-        name=cast(str, details["category"]),
-        include_personal=cast(bool, details["new"]),
-    )
     # NotFoundError from the use case is the TOCTOU guard.
-    await execute_use_case(lambda uow: UpdateCategoryUseCase().execute(command, uow))
+    await execute_use_case(
+        categories.update_category,
+        cast(str, details["category"]),
+        cast(bool, details["new"]),
+    )
     return {"status": "confirmed", "description": action.description}
 
 

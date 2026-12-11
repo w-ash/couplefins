@@ -13,10 +13,7 @@ import pytest
 
 from src.application.chat.pending_actions import pending_action_store
 from src.application.chat.registry import execute_tool
-from src.application.use_cases.list_category_groups import (
-    CategoryGroupWithCategories,
-    ListCategoryGroupsResult,
-)
+from src.application.use_cases.categories import CategoryGroupWithCategories
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ToolExecutionError
@@ -35,11 +32,9 @@ CTX = make_tool_context(ALICE, PERSONS)
 FOOD_GROUP_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
 
 
-def _group_list_result() -> ListCategoryGroupsResult:
+def _group_list_result() -> list[CategoryGroupWithCategories]:
     group = CategoryGroup(id=FOOD_GROUP_ID, name="Food & Dining")
-    return ListCategoryGroupsResult(
-        items=[CategoryGroupWithCategories(group=group, categories=[])]
-    )
+    return [CategoryGroupWithCategories(group=group, categories=[])]
 
 
 @pytest.fixture(autouse=True)
@@ -84,7 +79,7 @@ async def test_update_budget_unknown_group_raises() -> None:
     """update_budget raises ToolExecutionError for unknown group."""
     mock_results = [
         (False, None),  # _check_finalization
-        ListCategoryGroupsResult(items=[]),  # empty groups
+        [],  # empty groups
     ]
 
     def side_effect(*_args: object) -> object:
@@ -454,21 +449,19 @@ async def test_manage_category_group_delete_surfaces_category_fate() -> None:
     from tests.fixtures.factories import make_category
 
     lifestyle_id = uuid.uuid4()
-    groups = ListCategoryGroupsResult(
-        items=[
-            CategoryGroupWithCategories(
-                group=CategoryGroup(id=FOOD_GROUP_ID, name="Food & Dining"),
-                categories=[
-                    make_category(name="Groceries", group_id=FOOD_GROUP_ID),
-                    make_category(name="Dining Out", group_id=FOOD_GROUP_ID),
-                ],
-            ),
-            CategoryGroupWithCategories(
-                group=CategoryGroup(id=lifestyle_id, name="Lifestyle"),
-                categories=[],
-            ),
-        ]
-    )
+    groups = [
+        CategoryGroupWithCategories(
+            group=CategoryGroup(id=FOOD_GROUP_ID, name="Food & Dining"),
+            categories=[
+                make_category(name="Groceries", group_id=FOOD_GROUP_ID),
+                make_category(name="Dining Out", group_id=FOOD_GROUP_ID),
+            ],
+        ),
+        CategoryGroupWithCategories(
+            group=CategoryGroup(id=lifestyle_id, name="Lifestyle"),
+            categories=[],
+        ),
+    ]
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,

@@ -5,7 +5,7 @@ import re
 from pydantic import TypeAdapter
 import pytest
 
-from src.application.use_cases.seed_category_groups import (
+from src.application.use_cases.categories import (
     DEFAULT_FIXTURE_PATH,
     LOCAL_FIXTURE_PATH,
     _CategoryGroupFixture,
@@ -67,7 +67,7 @@ def test_default_fixture_carries_no_household_specific_categories() -> None:
 
 def test_local_override_wins_when_present(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "src.application.use_cases.seed_category_groups.LOCAL_FIXTURE_PATH",
+        "src.application.use_cases.categories.LOCAL_FIXTURE_PATH",
         DEFAULT_FIXTURE_PATH,  # any path that exists
     )
     assert _fixture_path() == DEFAULT_FIXTURE_PATH
@@ -78,7 +78,7 @@ def test_default_is_used_when_no_local_override(
 ) -> None:
     # The deployed container has no data/ directory at all.
     monkeypatch.setattr(
-        "src.application.use_cases.seed_category_groups.LOCAL_FIXTURE_PATH",
+        "src.application.use_cases.categories.LOCAL_FIXTURE_PATH",
         tmp_path / "absent.json",
     )
     assert _fixture_path() == DEFAULT_FIXTURE_PATH

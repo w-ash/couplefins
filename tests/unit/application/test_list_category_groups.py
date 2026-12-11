@@ -1,4 +1,4 @@
-from src.application.use_cases.list_category_groups import list_category_groups
+from src.application.use_cases.categories import list_category_groups
 from tests.fixtures.factories import make_category, make_category_group
 from tests.fixtures.mocks import make_mock_uow
 
@@ -12,9 +12,9 @@ async def test_returns_groups_with_categories() -> None:
 
     result = await list_category_groups(uow)
 
-    assert len(result.items) == 1
-    assert result.items[0].group == group
-    assert result.items[0].categories == [category]
+    assert len(result) == 1
+    assert result[0].group == group
+    assert result[0].categories == [category]
 
 
 async def test_returns_empty_categories_for_group_without_categories() -> None:
@@ -24,5 +24,5 @@ async def test_returns_empty_categories_for_group_without_categories() -> None:
 
     result = await list_category_groups(uow)
 
-    assert len(result.items) == 1
-    assert result.items[0].categories == []
+    assert len(result) == 1
+    assert result[0].categories == []

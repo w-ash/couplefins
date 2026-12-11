@@ -1,6 +1,6 @@
 import uuid
 
-from src.application.use_cases.list_unmapped_categories import list_unmapped_categories
+from src.application.use_cases.categories import list_unmapped_categories
 from src.domain.entities.category import Category
 from tests.fixtures.mocks import make_mock_uow
 
@@ -14,7 +14,7 @@ async def test_returns_unmapped_categories() -> None:
 
     result = await list_unmapped_categories(uow)
 
-    assert result.categories == ["Another One", "Mystery Category"]
+    assert result == ["Another One", "Mystery Category"]
 
 
 async def test_returns_empty_when_all_mapped() -> None:
@@ -23,4 +23,4 @@ async def test_returns_empty_when_all_mapped() -> None:
 
     result = await list_unmapped_categories(uow)
 
-    assert result.categories == []
+    assert result == []

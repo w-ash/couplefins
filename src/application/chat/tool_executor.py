@@ -50,6 +50,11 @@ from src.application.use_cases._shared.transaction_pipeline import (
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases.budgets import list_budgets
 from src.application.use_cases.bulk_update_transactions import validate_bulk_changes
+from src.application.use_cases.categories import (
+    CategoryGroupWithCategories,
+    list_category_groups,
+    list_unmapped_categories,
+)
 from src.application.use_cases.export_adjustments import (
     ExportAdjustmentsCommand,
     PreviewAdjustmentsResult,
@@ -107,20 +112,10 @@ from src.application.use_cases.list_accounts import (
     ListAccountsResult,
     ListAccountsUseCase,
 )
-from src.application.use_cases.list_category_groups import (
-    ListCategoryGroupsCommand,
-    ListCategoryGroupsResult,
-    ListCategoryGroupsUseCase,
-)
 from src.application.use_cases.list_settlement_merchants import (
     ListSettlementMerchantsCommand,
     ListSettlementMerchantsResult,
     ListSettlementMerchantsUseCase,
-)
-from src.application.use_cases.list_unmapped_categories import (
-    ListUnmappedCategoriesCommand,
-    ListUnmappedCategoriesResult,
-    ListUnmappedCategoriesUseCase,
 )
 from src.application.use_cases.search_transactions import (
     SearchTransactionsCommand,
@@ -393,27 +388,23 @@ async def handle_search_transactions(
     }
 
 
-async def _load_category_groups() -> ListCategoryGroupsResult:
-    return await execute_use_case(
-        lambda uow: ListCategoryGroupsUseCase().execute(
-            ListCategoryGroupsCommand(), uow
-        )
-    )
-
-
-def _find_group_in(groups: ListCategoryGroupsResult, name: str) -> CategoryGroup | None:
+def _find_group_in(
+    groups: list[CategoryGroupWithCategories], name: str
+) -> CategoryGroup | None:
     name_lower = name.lower()
     return next(
-        (item.group for item in groups.items if item.group.name.lower() == name_lower),
+        (item.group for item in groups if item.group.name.lower() == name_lower),
         None,
     )
 
 
-def _require_group_in(groups: ListCategoryGroupsResult, name: str) -> CategoryGroup:
+def _require_group_in(
+    groups: list[CategoryGroupWithCategories], name: str
+) -> CategoryGroup:
     """Resolve a category group name, with an actionable error."""
     match = _find_group_in(groups, name)
     if match is None:
-        valid = ", ".join(item.group.name for item in groups.items)
+        valid = ", ".join(item.group.name for item in groups)
         raise ToolExecutionError(
             f"Unknown category group: {name}. Valid groups: {valid}"
         )
@@ -421,7 +412,7 @@ def _require_group_in(groups: ListCategoryGroupsResult, name: str) -> CategoryGr
 
 
 async def _require_group(name: str) -> CategoryGroup:
-    return _require_group_in(await _load_category_groups(), name)
+    return _require_group_in(await execute_use_case(list_category_groups), name)
 
 
 async def handle_spending_by_group(
@@ -744,8 +735,8 @@ async def handle_get_budgets(
     scope = cast(str, tool_input.get("scope", "all"))
 
     budgets = await execute_use_case(list_budgets, ctx.current_user.id)
-    groups = await _load_category_groups()
-    group_names = {item.group.id: item.group.name for item in groups.items}
+    groups = await execute_use_case(list_category_groups)
+    group_names = {item.group.id: item.group.name for item in groups}
 
     rows: list[dict[str, object]] = []
     for b in sorted(budgets, key=lambda b: (b.month, b.person_id is not None)):
@@ -773,12 +764,8 @@ async def handle_get_category_setup(
     _tool_input: dict[str, object],
     _ctx: ToolContext,
 ) -> dict[str, object]:
-    groups = await _load_category_groups()
-    unmapped: ListUnmappedCategoriesResult = await execute_use_case(
-        lambda uow: ListUnmappedCategoriesUseCase().execute(
-            ListUnmappedCategoriesCommand(), uow
-        )
-    )
+    groups = await execute_use_case(list_category_groups)
+    unmapped = await execute_use_case(list_unmapped_categories)
     return {
         "groups": [
             {
@@ -786,15 +773,15 @@ async def handle_get_category_setup(
                 "kind": item.group.kind,
                 "categories": [UserData(c.name) for c in item.categories],
             }
-            for item in groups.items
+            for item in groups
         ],
         "include_personal_categories": [
             UserData(c.name)
-            for item in groups.items
+            for item in groups
             for c in item.categories
             if c.include_personal
         ],
-        "unmapped_categories": [UserData(name) for name in unmapped.categories],
+        "unmapped_categories": [UserData(name) for name in unmapped],
     }
 
 
@@ -1562,7 +1549,7 @@ async def handle_manage_category_group(
     if not name.strip():
         raise ToolExecutionError("Group name must not be empty")
 
-    groups = await _load_category_groups()
+    groups = await execute_use_case(list_category_groups)
     details: dict[str, object] = {"action": action, "name": name}
     if action == "create":
         if _find_group_in(groups, name) is not None:
@@ -1580,7 +1567,7 @@ async def handle_manage_category_group(
     elif action == "delete":
         group_id = _require_group_in(groups, name).id
         category_count = next(
-            len(item.categories) for item in groups.items if item.group.id == group_id
+            len(item.categories) for item in groups if item.group.id == group_id
         )
         move_to_name = cast(str | None, tool_input.get("move_categories_to"))
         move_to_id: UUID | None = None
@@ -1623,7 +1610,7 @@ async def handle_map_categories(
     if len(raw_mappings) > _MAX_BULK_TRANSACTIONS:
         raise ToolExecutionError(f"Maximum {_MAX_BULK_TRANSACTIONS} mappings per call")
 
-    groups = await _load_category_groups()
+    groups = await execute_use_case(list_category_groups)
 
     resolved: list[dict[str, object]] = []
     for entry in raw_mappings:

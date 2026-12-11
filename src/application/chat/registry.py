@@ -227,7 +227,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_category_setup",
         schema=tools.GET_CATEGORY_SETUP_SCHEMA,
         handler=tool_executor.handle_get_category_setup,
-        use_cases=("ListUnmappedCategoriesUseCase",),
+        use_cases=("list_unmapped_categories",),
     ),
     ToolSpec(
         name="get_upload_history",
@@ -315,9 +315,9 @@ REGISTRY: tuple[ToolSpec, ...] = (
         schema=tools.MANAGE_CATEGORY_GROUP_SCHEMA,
         handler=tool_executor.handle_manage_category_group,
         use_cases=(
-            "CreateCategoryGroupUseCase",
-            "UpdateCategoryGroupUseCase",
-            "DeleteCategoryGroupUseCase",
+            "create_category_group",
+            "update_category_group",
+            "delete_category_group",
         ),
         kind="write",
         executor=confirmed_actions.exec_category_group,
@@ -327,7 +327,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="map_categories",
         schema=tools.MAP_CATEGORIES_SCHEMA,
         handler=tool_executor.handle_map_categories,
-        use_cases=("BulkUpdateMappingsUseCase",),
+        use_cases=("bulk_update_mappings",),
         kind="write",
         executor=confirmed_actions.exec_map_categories,
         broadcast_entity="reconciliation",
@@ -336,7 +336,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="set_category_personal",
         schema=tools.SET_CATEGORY_PERSONAL_SCHEMA,
         handler=tool_executor.handle_set_category_personal,
-        use_cases=("UpdateCategoryUseCase",),
+        use_cases=("update_category",),
         kind="write",
         executor=confirmed_actions.exec_category_personal,
         broadcast_entity="reconciliation",
@@ -802,10 +802,10 @@ MECHANICALLY_EXCLUDED_USE_CASES: frozenset[str] = frozenset({
 # Plumbing the chat layer already consumes outside the tool loop (system
 # prompt context, category-group name resolution) or startup-only seeding.
 INTERNAL_USE_CASES: frozenset[str] = frozenset({
-    "SeedCategoryGroupsUseCase",
+    "seed_category_groups",
     "SeedSettlementMerchantsUseCase",
     "ListPersonsUseCase",
-    "ListCategoryGroupsUseCase",
+    "list_category_groups",
     # Resolves a bearer token on each /api/ext request; no person calls it.
     "AuthenticateTokenUseCase",
     # The importer's batch and its checks, on the importer's token only.

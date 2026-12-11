@@ -25,7 +25,7 @@ from src.application.chat.system_prompt import build_system_prompt
 from src.application.chat.use_case import ChatCommand, ChatUseCase
 from src.application.chat.user_data import wrap_for_model
 from src.application.runner import execute_use_case
-from src.application.use_cases.list_category_groups import list_category_groups
+from src.application.use_cases.categories import list_category_groups
 from src.application.use_cases.list_persons import list_persons
 from src.config.settings import get_settings
 from src.domain.entities.person import Person
@@ -128,7 +128,7 @@ async def _fetch_persons() -> list[Person]:
 
 async def _fetch_category_group_names() -> list[str]:
     result = await execute_use_case(list_category_groups)
-    return [item.group.name for item in result.items]
+    return [item.group.name for item in result]
 
 
 def _bridge(

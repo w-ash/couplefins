@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from src.application.use_cases import seed_category_groups
+from src.application.use_cases import categories
 
 # The work tracker is open in tests, as in development; production keeps it closed
 # until the cutover. A test of the closed tracker sets it off itself.
@@ -27,7 +27,7 @@ def seed_from_the_committed_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
     assert against one taxonomy locally and another in CI.
     """
     monkeypatch.setattr(
-        seed_category_groups,
+        categories,
         "LOCAL_FIXTURE_PATH",
-        seed_category_groups.LOCAL_FIXTURE_PATH.with_name("absent.json"),
+        categories.LOCAL_FIXTURE_PATH.with_name("absent.json"),
     )

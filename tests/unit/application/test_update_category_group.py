@@ -1,8 +1,8 @@
 import pytest
 
-from src.application.use_cases.update_category_group import (
+from src.application.use_cases.categories import (
     UpdateCategoryGroupCommand,
-    UpdateCategoryGroupUseCase,
+    update_category_group,
 )
 from src.domain.exceptions import NotFoundError, ValidationError
 from tests.fixtures.factories import make_category_group, make_category_group_budget
@@ -15,7 +15,7 @@ async def test_updates_group_name() -> None:
     uow.category_groups.get_by_id.return_value = group
     command = UpdateCategoryGroupCommand(id=group.id, name="New Name", kind="expense")
 
-    await UpdateCategoryGroupUseCase().execute(command, uow)
+    await update_category_group(uow, command)
 
     saved = uow.category_groups.save.call_args[0][0]
     assert saved.name == "New Name"
@@ -31,7 +31,7 @@ async def test_raises_not_found_for_missing_group() -> None:
     )
 
     with pytest.raises(NotFoundError):
-        await UpdateCategoryGroupUseCase().execute(command, uow)
+        await update_category_group(uow, command)
 
 
 async def test_marks_group_as_transfer() -> None:
@@ -41,7 +41,7 @@ async def test_marks_group_as_transfer() -> None:
     uow.category_group_budgets.get_by_group_id.return_value = []
     command = UpdateCategoryGroupCommand(id=group.id, name="Transfer", kind="transfer")
 
-    await UpdateCategoryGroupUseCase().execute(command, uow)
+    await update_category_group(uow, command)
 
     assert uow.category_groups.save.call_args[0][0].kind == "transfer"
 
@@ -52,7 +52,7 @@ async def test_rename_keeps_transfer_kind_when_passed() -> None:
     uow.category_groups.get_by_id.return_value = group
     command = UpdateCategoryGroupCommand(id=group.id, name="Transfers", kind="transfer")
 
-    await UpdateCategoryGroupUseCase().execute(command, uow)
+    await update_category_group(uow, command)
 
     saved = uow.category_groups.save.call_args[0][0]
     assert (saved.name, saved.kind) == ("Transfers", "transfer")
@@ -70,7 +70,7 @@ async def test_rejects_non_spending_flip_while_group_has_budgets(kind) -> None:
     command = UpdateCategoryGroupCommand(id=group.id, name=group.name, kind=kind)
 
     with pytest.raises(ValidationError, match=f"budgets.*{kind} group"):
-        await UpdateCategoryGroupUseCase().execute(command, uow)
+        await update_category_group(uow, command)
     uow.category_groups.save.assert_not_called()
 
 
@@ -81,5 +81,5 @@ async def test_marks_group_as_income() -> None:
     uow.category_group_budgets.get_by_group_id.return_value = []
     command = UpdateCategoryGroupCommand(id=group.id, name="Income", kind="income")
 
-    await UpdateCategoryGroupUseCase().execute(command, uow)
+    await update_category_group(uow, command)
     assert uow.category_groups.save.call_args[0][0].kind == "income"

@@ -808,40 +808,35 @@ async def test_get_transaction_history_rejects_bad_uuid() -> None:
 
 
 def _category_groups_result() -> object:
-    from src.application.use_cases.list_category_groups import (
-        CategoryGroupWithCategories,
-        ListCategoryGroupsResult,
-    )
+    from src.application.use_cases.categories import CategoryGroupWithCategories
     from tests.fixtures.factories import make_category, make_category_group
 
     food = make_category_group(name="Food & Dining")
     transfer = make_category_group(name="Transfer", kind="transfer")
-    return ListCategoryGroupsResult(
-        items=[
-            CategoryGroupWithCategories(
-                group=food,
-                categories=[
-                    make_category(
-                        name="Groceries", group_id=food.id, include_personal=True
-                    ),
-                    make_category(name="Dining Out", group_id=food.id),
-                ],
-            ),
-            CategoryGroupWithCategories(
-                group=transfer,
-                categories=[
-                    make_category(name="Credit Card Payment", group_id=transfer.id)
-                ],
-            ),
-        ]
-    )
+    return [
+        CategoryGroupWithCategories(
+            group=food,
+            categories=[
+                make_category(
+                    name="Groceries", group_id=food.id, include_personal=True
+                ),
+                make_category(name="Dining Out", group_id=food.id),
+            ],
+        ),
+        CategoryGroupWithCategories(
+            group=transfer,
+            categories=[
+                make_category(name="Credit Card Payment", group_id=transfer.id)
+            ],
+        ),
+    ]
 
 
 async def test_get_budgets_filters_and_resolves_group_names() -> None:
     from tests.fixtures.factories import make_category_group_budget
 
     groups = _category_groups_result()
-    group_id = groups.items[0].group.id
+    group_id = groups[0].group.id
     budgets = [
         make_category_group_budget(
             group_id=group_id, monthly_amount=Decimal("700.00"), month=3
@@ -872,7 +867,7 @@ async def test_get_budgets_scope_household_only() -> None:
     from tests.fixtures.factories import make_category_group_budget
 
     groups = _category_groups_result()
-    group_id = groups.items[0].group.id
+    group_id = groups[0].group.id
     budgets = [
         make_category_group_budget(group_id=group_id, month=3),
         make_category_group_budget(group_id=group_id, month=3, person_id=ALICE.id),
@@ -893,16 +888,13 @@ async def test_get_budgets_scope_household_only() -> None:
 
 
 async def test_get_category_setup_happy_path() -> None:
-    from src.application.use_cases.list_unmapped_categories import (
-        ListUnmappedCategoriesResult,
-    )
 
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,
         side_effect=[
             _category_groups_result(),
-            ListUnmappedCategoriesResult(categories=["Mystery"]),
+            ["Mystery"],
         ],
     ):
         result = await execute_tool("get_category_setup", {}, CTX)
