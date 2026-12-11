@@ -39,6 +39,11 @@ _DOMAIN_ERROR_MAP: dict[type[DomainError], tuple[int, str]] = {
     LoopError: (422, "LOOP"),
 }
 
+# The error code of each domain error, for faces that report codes without statuses.
+DOMAIN_ERROR_CODES: dict[type[DomainError], str] = {
+    exc_type: code for exc_type, (_, code) in _DOMAIN_ERROR_MAP.items()
+}
+
 
 def _error_response(status_code: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(
