@@ -13,7 +13,6 @@ from src.domain.dedup import (
     find_removed_transactions,
 )
 from src.domain.entities.account import Account
-from src.domain.entities.category import Category
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import Upload, manual_upload_id
 from src.domain.filters import is_joint_row, payer_of
@@ -103,30 +102,6 @@ async def delete_transactions_with_links(
     await uow.transaction_edits.delete_by_transaction_ids(ids)
     await uow.transactions.delete_by_ids(ids)
     return warnings
-
-
-def find_new_categories(
-    categories: list[Category], tx_categories: set[str]
-) -> list[str]:
-    """Categories with no row in the categories table at all."""
-    known = {c.name for c in categories}
-    return sorted(tx_categories - known)
-
-
-def find_unmapped_categories(
-    categories: list[Category], tx_categories: set[str]
-) -> list[str]:
-    """Categories that exist in DB but have group_id=None."""
-    unmapped = {c.name for c in categories if c.group_id is None}
-    return sorted(tx_categories & unmapped)
-
-
-def find_all_unmapped_categories(
-    categories: list[Category], tx_categories: set[str]
-) -> list[str]:
-    """Categories that are either unknown or known-but-unmapped (group_id=None)."""
-    mapped = {c.name for c in categories if c.group_id is not None}
-    return sorted(tx_categories - mapped)
 
 
 async def classify_against_existing(

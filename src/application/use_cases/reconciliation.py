@@ -19,13 +19,11 @@ from src.application.use_cases._shared.transaction_reads import (
     fetch_settlement_rows,
     with_shares,
 )
-from src.application.use_cases._shared.transactions import (
-    find_all_unmapped_categories,
-)
 from src.application.use_cases._shared.upload_status import (
     UploadStatus,
     load_upload_statuses,
 )
+from src.domain.categories import find_all_unmapped_categories
 from src.domain.entities.category_group import GroupKind
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction

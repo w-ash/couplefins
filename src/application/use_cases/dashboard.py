@@ -19,12 +19,12 @@ from src.application.use_cases._shared.settlement_math import load_ledger
 from src.application.use_cases._shared.transaction_reads import (
     fetch_year_spending_rows,
 )
-from src.application.use_cases._shared.transactions import find_all_unmapped_categories
 from src.application.use_cases._shared.upload_status import (
     UploadStatus,
     build_upload_statuses,
 )
 from src.domain.budget import BudgetOverview, HealthStatus
+from src.domain.categories import find_all_unmapped_categories
 from src.domain.entities.person import Person
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.transaction import Transaction

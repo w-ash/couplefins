@@ -19,17 +19,17 @@ from src.application.use_cases._shared.finalization import (
 from src.application.use_cases._shared.transactions import (
     classify_against_existing,
     delete_transactions_with_links,
-    find_all_unmapped_categories,
-    find_new_categories,
-    find_unmapped_categories,
     parse_file,
 )
+from src.domain.categories import find_all_unmapped_categories, find_new_categories
 from src.domain.dedup import ClassifiedTransaction, FieldDiff
+from src.domain.entities.account import Account
 from src.domain.entities.category import Category
+from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import Upload
 from src.domain.filters import is_joint_row
-from src.domain.parsing.importer import accounts_named_by
+from src.domain.parsing.importer import ParseResult, accounts_named_by
 from src.domain.parsing.monarch_csv import MONARCH_IMPORTER
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.validators import not_blank
@@ -119,38 +119,30 @@ def _to_preview(tx: Transaction) -> PreviewTransaction:
     )
 
 
+async def _read_file(
+    uow: UnitOfWorkProtocol, data: bytes, person_id: UUID, upload_id: UUID
+) -> tuple[Person, list[Account], ParseResult]:
+    """The uploader, every account, and the file parsed for the uploader."""
+    person = await require_by_id(uow.persons.get_by_id, person_id, "Person")
+    accounts = await uow.accounts.get_all()
+    parsed = await parse_file(
+        uow, data, person_id=person_id, upload_id=upload_id, accounts=accounts
+    )
+    return person, accounts, parsed
+
+
 async def preview_csv(
     uow: UnitOfWorkProtocol, command: PreviewCsvCommand
 ) -> PreviewCsvResult:
     """What importing a partner's Monarch CSV would add, change, and remove. Nothing is
     saved."""
-    person = await require_by_id(uow.persons.get_by_id, command.person_id, "Person")
-
-    accounts = await uow.accounts.get_all()
-    parsed = await parse_file(
-        uow,
-        command.data,
-        person_id=command.person_id,
-        upload_id=_SENTINEL_UPLOAD_ID,
-        accounts=accounts,
+    person, accounts, parsed = await _read_file(
+        uow, command.data, command.person_id, _SENTINEL_UPLOAD_ID
     )
     incoming = parsed.transactions
-
-    all_categories = await uow.categories.get_all()
-    tx_categories = {tx.category for tx in incoming}
-    unmapped = find_all_unmapped_categories(all_categories, tx_categories)
-
-    if not incoming:
-        logger.info("csv_previewed", transaction_count=0, person=person.name)
-        return PreviewCsvResult(
-            new_transactions=[],
-            unchanged_count=0,
-            changed_transactions=[],
-            removed_transactions=[],
-            skipped_adjustment_count=parsed.skipped_adjustment_count,
-            unmapped_categories=unmapped,
-        )
-
+    unmapped = find_all_unmapped_categories(
+        await uow.categories.get_all(), {tx.category for tx in incoming}
+    )
     classified, existing, removed = await classify_against_existing(
         incoming, command.person_id, accounts, uow
     )
@@ -223,16 +215,13 @@ async def _ensure_categories(
     uow: UnitOfWorkProtocol, incoming: list[Transaction]
 ) -> list[str]:
     """Auto-create unknown categories (group_id=None); return unmapped names."""
-    all_categories = await uow.categories.get_all()
-    categories_in_csv = {tx.category for tx in incoming}
-    auto_created = [
-        Category(id=uuid.uuid4(), name=cat, group_id=None)
-        for cat in find_new_categories(all_categories, categories_in_csv)
-    ]
-    if auto_created:
-        await uow.categories.save_batch(auto_created)
-        all_categories = [*all_categories, *auto_created]
-    return find_unmapped_categories(all_categories, categories_in_csv)
+    categories = await uow.categories.get_all()
+    names = {tx.category for tx in incoming}
+    if new := find_new_categories(categories, names):
+        await uow.categories.save_batch([
+            Category(id=uuid.uuid4(), name=name, group_id=None) for name in new
+        ])
+    return find_all_unmapped_categories(categories, names)
 
 
 @define(frozen=True, slots=True)
@@ -287,16 +276,9 @@ async def upload_csv(
     remove the rows gone from it."""
     on_progress(1, 4, "Parsing CSV")
 
-    person = await require_by_id(uow.persons.get_by_id, command.person_id, "Person")
-
     upload_id = uuid.uuid4()
-    accounts = await uow.accounts.get_all()
-    parsed = await parse_file(
-        uow,
-        command.data,
-        person_id=command.person_id,
-        upload_id=upload_id,
-        accounts=accounts,
+    person, accounts, parsed = await _read_file(
+        uow, command.data, command.person_id, upload_id
     )
     incoming = parsed.transactions
 

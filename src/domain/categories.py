@@ -111,3 +111,15 @@ def group_category_breakdowns(
         )
 
     return sorted(result, key=lambda g: g.total_amount, reverse=True)
+
+
+def find_new_categories(categories: list[Category], names: set[str]) -> list[str]:
+    """The names with no category at all, sorted."""
+    return sorted(names - {c.name for c in categories})
+
+
+def find_all_unmapped_categories(
+    categories: list[Category], names: set[str]
+) -> list[str]:
+    """The names with no category or with a category mapped to no group, sorted."""
+    return sorted(names - {c.name for c in categories if c.group_id is not None})

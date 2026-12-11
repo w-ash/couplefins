@@ -16,13 +16,11 @@ from src.application.use_cases._shared.settlement_math import (
 from src.application.use_cases._shared.transaction_reads import (
     fetch_latest_spending_month,
 )
-from src.application.use_cases._shared.transactions import (
-    find_all_unmapped_categories,
-)
 from src.application.use_cases._shared.upload_status import (
     UploadStatus,
     load_upload_statuses,
 )
+from src.domain.categories import find_all_unmapped_categories
 from src.domain.entities.category import Category
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
