@@ -170,7 +170,6 @@ if TYPE_CHECKING:
 
     HealthResponse.tracker_open
     WorkItemResponse.blocker_ids
-    WorkItemResponse.area
     WorkItemResponse.baseline_start
     WorkItemResponse.baseline_finish
 
@@ -184,11 +183,8 @@ if TYPE_CHECKING:
 
     ExportItem.blocked_by
     ExportItem.booked
-    ExportCapture.captured_at
     ExportCapture.filed_as
-    ExportCapture.dismissed_reason
     ExportResponse.exported_at
-    ExportResponse.captures
 
     from src.interface.api.schemas.work import FirstViewLine, FirstViewResponse
 
