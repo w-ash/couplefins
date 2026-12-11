@@ -4,7 +4,6 @@ from sqlalchemy.exc import IntegrityError
 from structlog.stdlib import get_logger
 
 from src.domain.exceptions import (
-    AnthropicApiError,
     AuthenticationError,
     ChatUnavailableError,
     DomainError,
@@ -34,7 +33,6 @@ _DOMAIN_ERROR_MAP: dict[type[DomainError], tuple[int, str]] = {
     ChatUnavailableError: (503, "CHAT_UNAVAILABLE"),
     ToolExecutionError: (500, "TOOL_EXECUTION_ERROR"),
     MaxRoundsExceededError: (400, "MAX_ROUNDS_EXCEEDED"),
-    AnthropicApiError: (502, "ANTHROPIC_API_ERROR"),
     TrackerClosedError: (409, "TRACKER_CLOSED"),
     LoopError: (422, "LOOP"),
 }

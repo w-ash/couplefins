@@ -13,7 +13,7 @@ Written against the beta low-level API of ``mcp`` / ``mcp-types`` v2
   is ``async (ServerRequestContext, params) -> BaseModel | dict | None``.
 - ``mcp.server.stdio.stdio_server()`` yields ``(read, write)`` streams;
   ``Server.run(...)`` owns the initialize handshake. stdout is the JSON-RPC
-  channel — logging goes to stderr (``setup_stderr_logging``).
+  channel — logging goes to stderr (``setup_logging(stdio=True)``).
 
 The low-level ``Server`` (not the high-level ``MCPServer``) is deliberate:
 couplefins' tools are data — a ``REGISTRY`` tuple carrying hand-built JSON

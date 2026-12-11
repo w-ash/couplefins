@@ -14,7 +14,7 @@ import json
 import os
 import sys
 
-from src.config.logging import setup_stderr_logging
+from src.config.logging import setup_logging
 from src.interface.mcp.install import ENV_PERSON
 
 
@@ -24,7 +24,7 @@ def _person_from_env() -> str:
 
 
 def _serve() -> None:
-    setup_stderr_logging()
+    setup_logging(stdio=True)
     person_name = _person_from_env()
     if not person_name:
         print(

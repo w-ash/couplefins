@@ -39,12 +39,6 @@ if TYPE_CHECKING:
     HealthResponse.database_mode
     HealthResponse.chat_available
 
-    # --- Test-only utility: called from tests/integration/conftest.py ---
-
-    from src.config.settings import reset_settings
-
-    reset_settings  # resets settings cache between tests
-
     # --- Pydantic BaseModel fields: serialized to JSON by FastAPI ---
 
     from src.interface.api.schemas.settlements import PayerSplitSummaryResponse

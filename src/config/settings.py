@@ -1,13 +1,10 @@
+from functools import cache
 from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from pydantic import BaseModel, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-_cache: dict[str, Settings] = {}
-
-_CACHE_KEY = "settings"
 
 
 class LoggingConfig(BaseModel):
@@ -149,11 +146,6 @@ class Settings(BaseSettings):
     canonical_host: str | None = None
 
 
+@cache
 def get_settings() -> Settings:
-    if _CACHE_KEY not in _cache:
-        _cache[_CACHE_KEY] = Settings()
-    return _cache[_CACHE_KEY]
-
-
-def reset_settings() -> None:
-    _cache.clear()
+    return Settings()

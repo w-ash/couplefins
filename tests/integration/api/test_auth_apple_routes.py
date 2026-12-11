@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlparse
 from httpx import AsyncClient
 import pytest
 
-from src.config.settings import reset_settings
+from src.config.settings import get_settings
 from src.domain.exceptions import AuthenticationError
 from src.infrastructure.auth.apple import AppleSignIn
 from tests.integration.conftest import ALICE_PASSWORD, BOB_PASSWORD, setup_couple
@@ -25,7 +25,7 @@ def apple(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
         "APPLE__REDIRECT_URI": "https://example.com/api/v1/auth/apple/callback",
     }.items():
         monkeypatch.setenv(key, value)
-    reset_settings()
+    get_settings.cache_clear()
     codes: dict[str, str] = {"alice-code": _ALICE_SUB}
 
     async def _verify_code(_self: AppleSignIn, code: str, _nonce: str) -> str:
