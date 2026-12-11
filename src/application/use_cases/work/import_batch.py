@@ -21,7 +21,6 @@ from attrs import define
 
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
-    ITEM_PLACES,
     ITEMS,
     LINKS,
     PARTIES,
@@ -29,10 +28,10 @@ from src.application.use_cases._shared.tracker_writes import (
     ChangeRecorder,
     WriteContext,
     new_date,
+    put_item_at,
 )
 from src.domain.entities.work import (
     DateKind,
-    ItemPlace,
     ItemStatus,
     ItemType,
     Party,
@@ -390,6 +389,7 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
 
     added["parties"] = await _add_parties(uow, rec, parties, party_ids, now)
     added["places"] = await _add_places(uow, rec, places, place_ids, now)
+    every_place = {p.id: p for p in await uow.places.list_all()}
 
     built = {
         key: _build_item(
@@ -466,11 +466,8 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
             )
             rec.record(DATES, item_id, d.kind, None, d.value)
         for place_key in it.places:
-            place = ItemPlace(
-                id=uuid4(), item_id=item_id, place_id=place_ids.must(place_key)
-            )
-            await uow.work_item_places.save(place)
-            rec.record(ITEM_PLACES, item_id, "place", None, places[place_key].name)
+            place = every_place[place_ids.must(place_key)]
+            await put_item_at(uow, rec, item_id, place)
 
     held_changes = await imports.find("changes", list(changes))
     for key, c in changes.items():

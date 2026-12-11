@@ -21,6 +21,8 @@ from src.domain.entities.work import (
     ChangeState,
     Channel,
     ItemDate,
+    ItemPlace,
+    Place,
     TrackerChange,
     WorkItem,
     descendants,
@@ -277,6 +279,16 @@ def new_date(
         value=value,
         source=source,
         confirmed_on=confirmed,
+    )
+
+
+async def put_item_at(
+    uow: UnitOfWorkProtocol, recorder: ChangeRecorder, item_id: UUID, place: Place
+) -> ItemPlace:
+    """Put an item at a place, and record it."""
+    recorder.record(ITEM_PLACES, item_id, "place", None, place.name)
+    return await uow.work_item_places.save(
+        ItemPlace(id=uuid4(), item_id=item_id, place_id=place.id)
     )
 
 

@@ -15,6 +15,7 @@ from src.application.use_cases._shared.tracker_writes import (
     WriteContext,
     check_no_loop,
     new_date,
+    put_item_at,
     require_item,
 )
 from src.domain.entities.work import DateKind, ItemDate, ItemPlace, WorkLink, format_ref
@@ -149,10 +150,7 @@ async def add_item_place(
     existing = await _active_place(uow, item_id, place_id)
     if existing is not None:
         return existing
-    recorder.record(ITEM_PLACES, item_id, "place", None, place.name)
-    saved = await uow.work_item_places.save(
-        ItemPlace(id=uuid4(), item_id=item_id, place_id=place.id)
-    )
+    saved = await put_item_at(uow, recorder, item_id, place)
     await recorder.save(uow)
     await uow.commit()
     return saved
