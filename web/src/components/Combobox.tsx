@@ -30,6 +30,15 @@ interface ComboboxProps {
   className?: string;
 }
 
+function optionClass(highlighted: boolean): string {
+  return cn(
+    "flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm",
+    highlighted
+      ? "bg-accent text-accent-foreground"
+      : "text-popover-foreground",
+  );
+}
+
 /** A chip with a button that removes it. */
 export function RemovableChip({
   label,
@@ -338,13 +347,14 @@ export function Combobox({
   return (
     <div ref={containerRef} className={cn("relative", className)}>
       <div
-        className={`flex flex-wrap items-center gap-1 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm ${
+        className={cn(
+          "flex flex-wrap items-center gap-1 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm",
           disabled
             ? "border-input opacity-60"
             : open
               ? "border-ring ring-1 ring-ring"
-              : "border-input"
-        }`}
+              : "border-input",
+        )}
       >
         {/* Multi-mode chips */}
         {mode === "multi" &&
@@ -422,11 +432,7 @@ export function Combobox({
                   tabIndex={-1}
                   aria-selected={isSelected}
                   data-option-index={idx}
-                  className={`flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm ${
-                    isHighlighted
-                      ? "bg-accent text-accent-foreground"
-                      : "text-popover-foreground"
-                  }`}
+                  className={optionClass(isHighlighted)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   onMouseDown={(e) => {
                     e.preventDefault();
@@ -453,11 +459,7 @@ export function Combobox({
               tabIndex={-1}
               aria-selected={false}
               data-option-index={flatFiltered.length}
-              className={`flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm ${
-                highlightedIndex === flatFiltered.length
-                  ? "bg-accent text-accent-foreground"
-                  : "text-popover-foreground"
-              }`}
+              className={optionClass(highlightedIndex === flatFiltered.length)}
               onMouseEnter={() => setHighlightedIndex(flatFiltered.length)}
               onMouseDown={(e) => {
                 e.preventDefault();
