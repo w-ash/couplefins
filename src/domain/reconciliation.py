@@ -137,27 +137,21 @@ def compute_payer_split_summaries(
     transactions: list[Transaction],
     person_ids: list[UUID],
 ) -> list[PayerSplitSummary]:
-    """Per-payer aggregates over an already-filtered split list."""
-    paid: dict[UUID, Decimal] = dict.fromkeys(person_ids, ZERO)
-    share: dict[UUID, Decimal] = dict.fromkeys(person_ids, ZERO)
-    counts: dict[UUID, int] = dict.fromkeys(person_ids, 0)
-
-    for tx in transactions:
-        payer_share, _ = compute_shares(tx.amount, tx.payer_percentage)
-        sign = Decimal(1) if tx.amount < 0 else Decimal(-1)
-        payer_id = payer_of(tx)
-        paid[payer_id] += sign * abs(tx.amount)
-        share[payer_id] += sign * payer_share
-        counts[payer_id] += 1
-
+    """Per-payer aggregates over an already-filtered split list: the payer
+    group summaries with every row in one group."""
+    by_payer = {
+        s.payer_person_id: s
+        for s in compute_payer_group_summaries(transactions, person_ids, {})
+    }
     return [
         PayerSplitSummary(
             payer_person_id=pid,
-            total_paid=paid[pid],
-            total_share=share[pid],
-            transaction_count=counts[pid],
+            total_paid=s.total_paid if s else ZERO,
+            total_share=s.total_share if s else ZERO,
+            transaction_count=s.transaction_count if s else 0,
         )
         for pid in person_ids
+        for s in [by_payer.get(pid)]
     ]
 
 
