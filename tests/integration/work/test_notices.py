@@ -14,17 +14,10 @@ from tests.integration.api._tokens import (
     days_ago,
 )
 from tests.integration.conftest import login_as_bob
-from tests.integration.work._work import WorkApi
+from tests.integration.work._work import WorkApi, sync_token
 
 EXT = "/api/ext/v1/tracker"
 NOW = datetime.now(UTC).isoformat()
-
-
-async def _sync(work: WorkApi) -> Bearer:
-    _, bearer = await create_token(
-        work.client, work.auth, name="sync", role="sync", expires="365d"
-    )
-    return bearer
 
 
 async def _tick(
@@ -61,7 +54,7 @@ async def test_one_notice_per_person_with_firm_dues_first(work: WorkApi) -> None
         firm_due="2027-01-15", firm_due_set_by_party_id=firm, miss_cost="a fine",
     )  # fmt: skip
     await work.create("task", "Buy posts", project)
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     body = (
         await work.client.get(
             f"{EXT}/notices", params={"date": "2026-12-10"}, auth=bearer
@@ -86,7 +79,7 @@ async def test_one_notice_per_person_with_firm_dues_first(work: WorkApi) -> None
 
 async def test_notice_names_a_token_near_expiry(work: WorkApi) -> None:
     await create_token_at(days_ago(80), name="old-sync", role="sync")
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     alice = await _notice(work, bearer, work.alice_id)
     tokens = next(s for s in alice["sections"] if s["heading"] == "Tokens expiring")
     assert tokens["lines"] == ["old-sync: rotate it on the Settings page"]
@@ -96,7 +89,7 @@ async def test_tick_then_untick_as_the_person(work: WorkApi) -> None:
     project = await work.create("project", "Fence")
     task = await work.create("task", "Buy posts", project)
     ref = await work.ref(task)
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     work.client.cookies.clear()
     tick = await _tick(work, bearer, ref, work.alice_id)
     assert tick.json() == {"ref": ref, "status": "done", "state": "applied"}
@@ -113,7 +106,7 @@ async def test_untick_after_a_change_is_held(work: WorkApi) -> None:
     project = await work.create("project", "Fence")
     task = await work.create("task", "Buy posts", project)
     ref = await work.ref(task)
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     await _tick(work, bearer, ref, work.alice_id)
     await work.client.patch(
         f"/api/v1/work/items/{task}",
@@ -133,7 +126,7 @@ async def test_tick_by_someone_who_neither_owns_nor_does_is_refused(
 ) -> None:
     project = await work.create("project", "Fence")
     task = await work.create("task", "Buy posts", project)
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     refused = await _tick(work, bearer, await work.ref(task), work.bob_id)
     assert refused.status_code == 403
     bob_party = (
@@ -156,7 +149,7 @@ async def test_an_event_sent_twice_lands_once(work: WorkApi) -> None:
     project = await work.create("project", "Fence")
     task = await work.create("task", "Buy posts", project)
     ref = await work.ref(task)
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     first = await _tick(work, bearer, ref, work.alice_id, event="frigg:r1:done:t")
     again = await _tick(work, bearer, ref, work.alice_id, event="frigg:r1:done:t")
     assert first.json() == again.json()
@@ -178,7 +171,7 @@ async def test_capture_shows_on_first_view_then_files_into_an_item(
     work: WorkApi,
 ) -> None:
     project = await work.create("project", "Fence")
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     capture = await work.client.post(
         f"{EXT}/captures",
         json={

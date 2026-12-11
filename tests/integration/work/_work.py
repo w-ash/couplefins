@@ -117,6 +117,14 @@ async def importer_token(work: WorkApi) -> Bearer:
     return bearer
 
 
+async def sync_token(work: WorkApi) -> Bearer:
+    """A sync job's token, as the export and notices read with."""
+    _, bearer = await create_token(
+        work.client, work.auth, name="sync", role="sync", expires="365d"
+    )
+    return bearer
+
+
 async def send_import(
     client: AsyncClient, bearer: Bearer, batch: dict[str, Any]
 ) -> Response:

@@ -8,8 +8,8 @@ from sqlalchemy import event
 
 from src.infrastructure.events.tracker_version import tracker_version
 from src.infrastructure.persistence.database.db_connection import _get_engine
-from tests.integration.api._tokens import Bearer, create_token, effective_routes
-from tests.integration.work._work import WorkApi
+from tests.integration.api._tokens import Bearer, effective_routes
+from tests.integration.work._work import WorkApi, sync_token
 
 ITEM_KEYS = [
     "ref", "former_ids", "title", "type", "status", "state", "flags", "owner", "parent",
@@ -19,13 +19,6 @@ ITEM_KEYS = [
     "area", "area_key", "shared_with", "pick", "decided_by", "outcome", "merged_into",
     "notes", "created_at",
 ]  # fmt: skip
-
-
-async def _sync(work: WorkApi) -> Bearer:
-    _, bearer = await create_token(
-        work.client, work.auth, name="sync", role="sync", expires="365d"
-    )
-    return bearer
 
 
 async def _export(client: AsyncClient, bearer: Bearer) -> dict[str, Any]:
@@ -52,7 +45,7 @@ async def test_sync_token_reads_version_and_export_and_nothing_else(
 ) -> None:
     from src.interface.api.app import create_app
 
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     work.client.cookies.clear()
     assert (
         await work.client.get("/api/ext/v1/tracker/version", auth=bearer)
@@ -84,7 +77,7 @@ async def test_version_moves_on_edit_and_check_runs_no_query(
     work: WorkApi, count_queries: list[str]
 ) -> None:
     project = await work.create("project", "Porch")
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     first = (await work.client.get("/api/ext/v1/tracker/version", auth=bearer)).json()[
         "version"
     ]
@@ -123,7 +116,7 @@ async def test_item_record_names_ref_former_ids_and_links_on_one_line(
     other = await work.create("task", "Sand", project)
     await work.link(task, other)
     await work.set_date(task, "booked", "2027-02-01")
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     export = await _export(work.client, bearer)
     by_title = {i["title"]: i for i in export["items"]}
     paint = by_title["Paint"]
@@ -171,7 +164,7 @@ async def test_a_person_party_names_its_person(work: WorkApi) -> None:
         auth=work.auth,
     )
     await work.create("task", "Paint", project, doer_party_id=both)
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     export = await _export(work.client, bearer)
     paint = next(i for i in export["items"] if i["title"] == "Paint")
     assert sorted(paint["doer"]["person_ids"]) == sorted([work.alice_id, work.bob_id])
@@ -188,7 +181,7 @@ async def test_current_records_hold_no_old_values(work: WorkApi) -> None:
         json={"changes": {"title": "Front porch"}, "why": "rename"},
         auth=work.auth,
     )
-    bearer = await _sync(work)
+    bearer = await sync_token(work)
     export = await _export(work.client, bearer)
     assert "Porch" not in str(export["items"]).replace("Front porch", "")
     renames = [
