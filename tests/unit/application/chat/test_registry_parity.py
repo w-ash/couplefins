@@ -82,51 +82,16 @@ class TestParityContract:
 
 
 class TestRegistryShape:
-    def test_mismatched_schema_name_is_rejected(self) -> None:
-        template = REGISTRY[0]
-        with pytest.raises(ValueError, match="bound to schema"):
-            ToolSpec(
-                name="not_the_schema_name",
-                schema=template.schema,
-                handler=template.handler,
-                use_cases=template.use_cases,
-            )
-
-    def test_executor_without_broadcast_is_rejected(self) -> None:
-        template = next(spec for spec in REGISTRY if spec.executor is not None)
-        with pytest.raises(ValueError, match="must be set together"):
-            ToolSpec(
-                name=template.name,
-                schema=template.schema,
-                handler=template.handler,
-                use_cases=template.use_cases,
-                kind="write",
-                executor=template.executor,
-                broadcast_entity=None,
-            )
-
-    def test_kind_inconsistent_with_executor_is_rejected(self) -> None:
-        template = next(spec for spec in REGISTRY if spec.executor is not None)
-        with pytest.raises(ValueError, match="inconsistent with executor"):
-            ToolSpec(
-                name=template.name,
-                schema=template.schema,
-                handler=template.handler,
-                use_cases=template.use_cases,
-                kind="read",
-                executor=template.executor,
-                broadcast_entity=template.broadcast_entity,
-            )
-
     def test_handler_required_outside_agentic_kind(self) -> None:
         template = REGISTRY[0]
         with pytest.raises(ValueError, match="only agentic server tools"):
-            ToolSpec(
-                name=template.name,
-                schema=template.schema,
-                handler=None,
-                use_cases=template.use_cases,
-            )
+            ToolSpec(template.schema, None, template.use_cases)
+
+    def test_name_and_kind_come_from_the_schema_and_broadcast(self) -> None:
+        kinds = {spec.name: spec.kind for spec in REGISTRY}
+        assert all(spec.name == spec.schema["name"] for spec in REGISTRY)
+        assert (kinds["get_tags"], kinds["update_budget"]) == ("read", "write")
+        assert kinds["delegate_analysis"] == "agentic"
 
     def test_cache_breakpoints_per_tier(self) -> None:
         """Two-tier tool caching: the page-invariant prefix always carries a

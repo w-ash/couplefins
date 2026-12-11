@@ -38,7 +38,6 @@ from src.application.chat.registry import (
 from src.application.chat.user_data import strip_user_data
 from src.domain.exceptions import (
     ActionExpiredError,
-    ForbiddenError,
     ToolExecutionError,
 )
 
@@ -66,10 +65,6 @@ async def _preview(
 ) -> dict[str, object]:
     """Run the propose path and reshape it into a needs_confirmation payload."""
     proposal = await execute_tool(spec.name, arguments, ctx)
-    if proposal.get("status") != "pending_confirmation":
-        # A write handler must propose, never commit. If one ever returns a
-        # non-proposal, surface it rather than silently masking the break.
-        raise ToolExecutionError(f"{spec.name} did not return a confirmation proposal")
     return {
         "status": "needs_confirmation",
         "confirm_token": proposal["action_id"],
@@ -129,8 +124,6 @@ async def handle_write_call(
     except ActionExpiredError:
         # Expired or unknown token → a fresh preview, never a stale commit.
         return await _preview(spec, arguments, ctx)
-    except ForbiddenError as e:
-        raise ToolExecutionError(str(e)) from e
 
     # Args drift: the confirm call must commit exactly what was previewed.
     # The propose path stored the (sanitized) propose-time args as
@@ -144,5 +137,5 @@ async def handle_write_call(
             "again without confirm to get a fresh preview of the new arguments."
         )
 
-    result, _broadcast = await execute_confirmed_action(action, ctx.current_user)
+    result, _broadcast = await execute_confirmed_action(action)
     return result

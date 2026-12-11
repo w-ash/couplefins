@@ -166,7 +166,7 @@ class TestCallTool:
         act on, never a JSON-RPC protocol error."""
 
         async def _fake_commit(
-            action: PendingAction, current_user: object
+            action: PendingAction,
         ) -> tuple[dict[str, object], str | None]:
             raise ValidationError("That transaction is no longer linked")
 

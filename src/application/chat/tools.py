@@ -568,9 +568,8 @@ UPDATE_TRANSACTION_SPLIT_SCHEMA: dict[str, object] = {
         "Call this when the user wants to change how transactions are "
         "split between them (e.g. 'make that 70/30', 'Bob should cover "
         "that one', 'split all three rent charges 60/40') — don't just "
-        "explain, propose the change. For one transaction pass "
-        "transaction_id + payer_percentage; for several pass the splits "
-        "array (each entry with its own percentage). All IDs are UUIDs "
+        "explain, propose the change. Pass the splits array, one entry per "
+        "transaction with its own percentage. All IDs are UUIDs "
         "returned by search_transactions — never guess or fabricate an "
         "ID. Returns a pending confirmation card."
     ),
@@ -578,26 +577,9 @@ UPDATE_TRANSACTION_SPLIT_SCHEMA: dict[str, object] = {
         "type": "object",
         "additionalProperties": False,
         "properties": {
-            "transaction_id": {
-                "type": "string",
-                "description": (
-                    "Single-transaction form: transaction UUID from "
-                    "search_transactions results."
-                ),
-            },
-            "payer_percentage": {
-                "type": "integer",
-                "description": (
-                    "Single-transaction form: the payer's share (0-100). "
-                    "50 = 50/50, 0 = spotted."
-                ),
-            },
             "splits": {
                 "type": "array",
-                "description": (
-                    "Batch form: one entry per transaction (max 100). "
-                    "Overrides the single-transaction fields."
-                ),
+                "description": "One entry per transaction (max 100).",
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
@@ -608,17 +590,19 @@ UPDATE_TRANSACTION_SPLIT_SCHEMA: dict[str, object] = {
                         },
                         "payer_percentage": {
                             "type": "integer",
-                            "description": "The payer's share (0-100).",
+                            "description": (
+                                "The payer's share (0-100). 50 = 50/50, 0 = spotted."
+                            ),
                         },
                     },
                     "required": ["transaction_id", "payer_percentage"],
                 },
             },
         },
-        "required": [],
+        "required": ["splits"],
     },
     "input_examples": [
-        {"transaction_id": "1c9e...", "payer_percentage": 70},
+        {"splits": [{"transaction_id": "1c9e...", "payer_percentage": 70}]},
         {
             "splits": [
                 {"transaction_id": "1c9e...", "payer_percentage": 60},

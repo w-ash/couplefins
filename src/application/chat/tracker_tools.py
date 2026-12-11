@@ -5,12 +5,12 @@ Chat writes record channel ``chat`` as the person confirming. These tools stay o
 stdio MCP server, which acts as one named person (``src/interface/mcp/exposure.py``).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import date
 from typing import Final, cast
 from uuid import UUID
 
-from src.application.chat.pending_actions import PendingAction, pending_action_store
+from src.application.chat.pending_actions import PendingAction, propose
 from src.application.chat.protocols import ToolContext
 from src.application.chat.user_data import UserData, mark, wrap, wrap_for_model
 from src.application.runner import execute_use_case
@@ -34,7 +34,7 @@ from src.domain.entities.work import (
     WorkItem,
     format_ref,
 )
-from src.domain.exceptions import DomainError, ToolExecutionError
+from src.domain.exceptions import ToolExecutionError
 
 _ITEM_PROP: Final = {
     "type": "string",
@@ -144,21 +144,16 @@ def _person_name(persons: Sequence[Person], person_id: UUID | None) -> str | Non
     return next((p.name for p in persons if p.id == person_id), None)
 
 
-def _person_id(persons: Sequence[Person], name: str) -> UUID:
-    found = next(
-        (p.id for p in persons if p.name.lower() == name.strip().lower()), None
-    )
+def _person(persons: Sequence[Person], name: str) -> Person:
+    found = next((p for p in persons if p.name.lower() == name.strip().lower()), None)
     if found is None:
         raise ToolExecutionError(f"No person named {name}")
     return found
 
 
 async def find_work_item(key: object) -> WorkItem:
-    """The item a ref, former ID, or id names; a miss is a ToolExecutionError."""
-    try:
-        return await execute_use_case(find_item, str(key))
-    except DomainError as e:
-        raise ToolExecutionError(str(e)) from e
+    """The item a ref, former ID, or id names."""
+    return await execute_use_case(find_item, str(key))
 
 
 def item_summary(
@@ -251,26 +246,8 @@ async def handle_get_work_item(
     }
 
 
-def _propose(
-    user: Person,
-    tool: str,
-    tool_input: dict[str, object],
-    description: str,
-    details: dict[str, object],
-) -> dict[str, object]:
-    action = pending_action_store.create(
-        person_id=user.id,
-        tool_name=tool,
-        tool_input=dict(tool_input),
-        description=description,
-        details=details,
-    )
-    return {
-        "status": "pending_confirmation",
-        "action_id": str(action.action_id),
-        "description": description,
-        "details": details,
-    }
+def _write_ctx(user: Person, why: str) -> WriteContext:
+    return WriteContext(actor=Actor.person(user.id, channel="chat"), why=why)
 
 
 async def handle_update_work_item(
@@ -278,104 +255,91 @@ async def handle_update_work_item(
 ) -> dict[str, object]:
     item = await find_work_item(tool_input["item"])
     changes: dict[str, object] = {}
+    shown: dict[str, object] = {}
     for name in _UPDATABLE_FIELDS:
         if name not in tool_input:
             continue
-        value = tool_input[name]
+        value = str(tool_input[name])
         if name == "owner":
-            changes["owner_person_id"] = str(_person_id(ctx.persons, str(value)))
+            owner = _person(ctx.persons, value)
+            changes["owner_person_id"] = owner.id
+            shown[name] = owner.name
         elif name == "target":
-            changes["target"] = str(value) or None
-        elif name in {"title", "notes"}:
-            changes[name] = UserData(str(value))
+            changes[name] = date.fromisoformat(value) if value else None
+            shown[name] = value or None
         else:
             changes[name] = value
+            shown[name] = UserData(value) if name in {"title", "notes"} else value
     if not changes:
         raise ToolExecutionError("Name at least one field to change")
-    summary = ", ".join(
-        f"{k.removesuffix('_person_id')} to {wrap_for_model(v)}"
-        for k, v in changes.items()
-    )
-    return _propose(
+    why = str(tool_input["why"])
+    write = _write_ctx(ctx.current_user, why)
+
+    async def commit() -> dict[str, object]:
+        done = await execute_use_case(update_item, write, item.id, changes)
+        return {"ref": format_ref(done.ref)}
+
+    summary = ", ".join(f"{k} to {wrap_for_model(v)}" for k, v in shown.items())
+    return propose(
         ctx.current_user,
-        "update_work_item",
         tool_input,
         f"Change {format_ref(item.ref)} {wrap(item.title)}: {summary}",
         {
-            "item_id": str(item.id),
-            "changes": changes,
-            "why": UserData(str(tool_input["why"])),
+            "item": UserData(f"{format_ref(item.ref)} {item.title}"),
+            "changes": shown,
+            "why": UserData(why),
         },
+        commit,
+        tool="update_work_item",
     )
 
 
 async def handle_add_work_item(
     tool_input: dict[str, object], ctx: ToolContext
 ) -> dict[str, object]:
-    parent_id: str | None = None
-    if tool_input.get("parent"):
-        parent_id = str((await find_work_item(tool_input["parent"])).id)
-    owner = tool_input.get("owner")
-    details: dict[str, object] = {
-        "type": str(tool_input["type"]),
-        "title": UserData(str(tool_input["title"])),
-        "parent_id": parent_id,
-        "owner_person_id": str(_person_id(ctx.persons, str(owner))) if owner else None,
-        "why": UserData(str(tool_input["why"])),
-    }
-    return _propose(
-        ctx.current_user,
-        "add_work_item",
-        tool_input,
-        f"Add {details['type']} {wrap(str(tool_input['title']))}",
-        details,
+    parent = (
+        await find_work_item(tool_input["parent"]) if tool_input.get("parent") else None
     )
-
-
-def _ctx(action: PendingAction, user: Person) -> WriteContext:
-    return WriteContext(
-        actor=Actor.person(user.id, channel="chat"), why=str(action.details["why"])
-    )
-
-
-def _coerce(changes: Mapping[str, object]) -> dict[str, object]:
-    out = dict(changes)
-    if "owner_person_id" in out and out["owner_person_id"] is not None:
-        out["owner_person_id"] = UUID(str(out["owner_person_id"]))
-    if out.get("target"):
-        out["target"] = date.fromisoformat(str(out["target"]))
-    return out
-
-
-async def exec_update_work_item(
-    action: PendingAction, user: Person
-) -> dict[str, object]:
-    item = await execute_use_case(
-        update_item,
-        _ctx(action, user),
-        UUID(str(action.details["item_id"])),
-        _coerce(cast(Mapping[str, object], action.details["changes"])),
-    )
-    return {
-        "status": "confirmed",
-        "description": action.description,
-        "ref": format_ref(item.ref),
-    }
-
-
-async def exec_add_work_item(action: PendingAction, user: Person) -> dict[str, object]:
-    d = action.details
-    owner = d.get("owner_person_id")
+    owner_name = tool_input.get("owner")
+    owner = _person(ctx.persons, str(owner_name)) if owner_name else None
+    item_type, title, why = (str(tool_input[k]) for k in ("type", "title", "why"))
     command = CreateItemCommand(
-        type=cast(ItemType, d["type"]),
-        title=str(d["title"]),
-        parent_id=UUID(str(d["parent_id"])) if d.get("parent_id") else None,
-        ctx=_ctx(action, user),
-        fields={"owner_person_id": UUID(str(owner))} if owner else {},
+        type=cast(ItemType, item_type),
+        title=title,
+        parent_id=parent.id if parent else None,
+        ctx=_write_ctx(ctx.current_user, why),
+        fields={"owner_person_id": owner.id} if owner else {},
     )
-    item = await execute_use_case(create_item, command)
-    return {
-        "status": "confirmed",
-        "description": action.description,
-        "ref": format_ref(item.ref),
-    }
+
+    async def commit() -> dict[str, object]:
+        item = await execute_use_case(create_item, command)
+        return {"ref": format_ref(item.ref)}
+
+    return propose(
+        ctx.current_user,
+        tool_input,
+        f"Add {item_type} {wrap(title)}",
+        {
+            "type": item_type,
+            "title": UserData(title),
+            "parent": UserData(f"{format_ref(parent.ref)} {parent.title}")
+            if parent
+            else None,
+            "owner": owner.name if owner else None,
+            "why": UserData(why),
+        },
+        commit,
+        tool="add_work_item",
+    )
+
+
+# Transitional: tests/integration/work confirms a chat write through these two
+# names. Delete them once those tests call `PendingAction.run`.
+async def exec_update_work_item(
+    action: PendingAction, _user: Person
+) -> dict[str, object]:
+    return await action.run()
+
+
+exec_add_work_item = exec_update_work_item
+__all__ = ["exec_add_work_item", "exec_update_work_item"]

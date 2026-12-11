@@ -52,7 +52,7 @@ async def _handle_confirmation(
     action_id = UUID(body.confirmation.action_id)
     if body.confirmation.approved:
         action = pending_action_store.claim(action_id, current_user.id)
-        result_summary, entity = await execute_confirmed_action(action, current_user)
+        result_summary, entity = await execute_confirmed_action(action)
         if entity:
             event_bus.broadcast(cast(BroadcastEntity, entity))
         logger.info(

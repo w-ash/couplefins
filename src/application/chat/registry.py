@@ -19,48 +19,37 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final, Literal, cast
 
-from src.application.chat import (
-    confirmed_actions,
-    tool_executor,
-    tools,
-    tracker_tools,
-)
+from src.application.chat import tool_executor, tools, tracker_tools
 from src.application.chat.pending_actions import PendingAction
 from src.application.chat.protocols import ToolContext
 from src.application.chat.subagent import run_subagent
 from src.application.chat.user_data import strip_user_data
 from src.config.settings import get_settings
-from src.domain.entities.person import Person
-from src.domain.exceptions import ToolExecutionError
+from src.domain.exceptions import DomainError, ToolExecutionError
 
 type ToolKind = Literal["read", "write", "agentic"]
 type ToolHandler = Callable[
     [dict[str, object], ToolContext], Awaitable[dict[str, object]]
 ]
-type ConfirmedExecutor = Callable[[PendingAction, Person], Awaitable[dict[str, object]]]
 
 
 @dataclass(frozen=True, slots=True)
 class ToolSpec:
-    """One chat capability: schema + handler + parity accounting.
+    """One chat capability: schema, handler, and parity accounting.
 
-    Kind is explicit: "read" tools answer queries, "write" tools propose
-    two-phase mutations (executor + broadcast required), "agentic" tools are
-    capabilities rather than queries (code execution, delegation) — they may
-    be server-executed, in which case they carry no handler. Invariants are
-    enforced at construction so an inconsistent spec cannot exist past
-    import time.
+    A read tool answers a query. A write tool proposes a change that commits
+    only on confirmation, then broadcasts ``broadcast`` to open pages. An
+    agentic tool is a capability (code execution, delegation, tool search);
+    a server-executed one has no handler.
     """
 
-    name: str
     schema: Mapping[str, object]
     handler: ToolHandler | None
-    use_cases: tuple[str, ...]
-    kind: ToolKind = "read"
-    executor: ConfirmedExecutor | None = None
-    broadcast_entity: str | None = None
+    use_cases: tuple[str, ...] = ()
+    broadcast: str | None = None
+    agentic: bool = False
     # Tracker tools serve chat and the remote endpoint for agents, never the
-    # stdio MCP server (src/interface/mcp/exposure.py).
+    # stdio MCP server.
     tracker: bool = False
     # Deferred tools stay out of the prompt until tool search surfaces them.
     # Deferred is the default so new tools stay cheap; only the hot tools
@@ -68,27 +57,25 @@ class ToolSpec:
     defer_loading: bool = True
 
     def __post_init__(self) -> None:
-        if self.name != self.schema["name"]:
-            raise ValueError(
-                f"ToolSpec {self.name!r} bound to schema {self.schema['name']!r}"
-            )
-        if (self.kind == "write") != (self.executor is not None):
-            raise ValueError(
-                f"{self.name}: kind {self.kind!r} inconsistent with executor"
-            )
-        if (self.executor is None) != (self.broadcast_entity is None):
-            raise ValueError(
-                f"{self.name}: executor and broadcast_entity must be set together"
-            )
-        if self.handler is None and self.kind != "agentic":
+        if self.handler is None and not self.agentic:
             raise ValueError(
                 f"{self.name}: only agentic server tools may omit a handler"
             )
-        if self.kind == "agentic" and self.defer_loading:
+        if self.agentic and self.defer_loading:
             raise ValueError(
                 f"{self.name}: agentic capabilities must not be deferred — "
                 "the model under-reaches for them as it is"
             )
+
+    @property
+    def name(self) -> str:
+        return str(self.schema["name"])
+
+    @property
+    def kind(self) -> ToolKind:
+        if self.agentic:
+            return "agentic"
+        return "read" if self.broadcast is None else "write"
 
 
 # Lives here (not tool_executor.py) because it needs the registry's read
@@ -114,92 +101,72 @@ async def _handle_delegate_analysis(
 
 REGISTRY: tuple[ToolSpec, ...] = (
     ToolSpec(
-        name="search_work",
-        schema=tracker_tools.SEARCH_WORK_SCHEMA,
-        handler=tracker_tools.handle_search_work,
-        use_cases=("read_tracker",),
+        tracker_tools.SEARCH_WORK_SCHEMA,
+        tracker_tools.handle_search_work,
+        ("read_tracker",),
         tracker=True,
     ),
     ToolSpec(
-        name="get_work_item",
-        schema=tracker_tools.GET_WORK_ITEM_SCHEMA,
-        handler=tracker_tools.handle_get_work_item,
-        use_cases=("find_item", "read_tracker", "record_history"),
+        tracker_tools.GET_WORK_ITEM_SCHEMA,
+        tracker_tools.handle_get_work_item,
+        ("find_item", "read_tracker", "record_history"),
         tracker=True,
     ),
     ToolSpec(
-        name="update_work_item",
-        schema=tracker_tools.UPDATE_WORK_ITEM_SCHEMA,
-        handler=tracker_tools.handle_update_work_item,
-        use_cases=("update_item",),
-        kind="write",
-        executor=tracker_tools.exec_update_work_item,
-        broadcast_entity="work",
+        tracker_tools.UPDATE_WORK_ITEM_SCHEMA,
+        tracker_tools.handle_update_work_item,
+        ("update_item",),
+        broadcast="work",
         tracker=True,
     ),
     ToolSpec(
-        name="add_work_item",
-        schema=tracker_tools.ADD_WORK_ITEM_SCHEMA,
-        handler=tracker_tools.handle_add_work_item,
-        use_cases=("create_item",),
-        kind="write",
-        executor=tracker_tools.exec_add_work_item,
-        broadcast_entity="work",
+        tracker_tools.ADD_WORK_ITEM_SCHEMA,
+        tracker_tools.handle_add_work_item,
+        ("create_item",),
+        broadcast="work",
         tracker=True,
     ),
     ToolSpec(
-        name="get_settlement_balance",
-        schema=tools.GET_SETTLEMENT_BALANCE_SCHEMA,
-        handler=tool_executor.handle_settlement_balance,
-        use_cases=("get_settle_up_data",),
+        tools.GET_SETTLEMENT_BALANCE_SCHEMA,
+        tool_executor.handle_settlement_balance,
+        ("get_settle_up_data",),
         defer_loading=False,
     ),
     ToolSpec(
-        name="get_budget_overview",
-        schema=tools.GET_BUDGET_OVERVIEW_SCHEMA,
-        handler=tool_executor.handle_budget_overview,
-        use_cases=("get_budget_overview",),
+        tools.GET_BUDGET_OVERVIEW_SCHEMA,
+        tool_executor.handle_budget_overview,
+        ("get_budget_overview",),
         defer_loading=False,
     ),
     ToolSpec(
-        name="search_transactions",
-        schema=tools.SEARCH_TRANSACTIONS_SCHEMA,
-        handler=tool_executor.handle_search_transactions,
-        use_cases=("search_transactions",),
+        tools.SEARCH_TRANSACTIONS_SCHEMA,
+        tool_executor.handle_search_transactions,
+        ("search_transactions",),
         defer_loading=False,
     ),
     ToolSpec(
-        name="get_spending_by_group",
-        schema=tools.GET_SPENDING_BY_GROUP_SCHEMA,
-        handler=tool_executor.handle_spending_by_group,
-        use_cases=("get_budget_overview",),
+        tools.GET_SPENDING_BY_GROUP_SCHEMA,
+        tool_executor.handle_spending_by_group,
+        ("get_budget_overview",),
     ),
     ToolSpec(
-        name="get_spending_trends",
-        schema=tools.GET_SPENDING_TRENDS_SCHEMA,
-        handler=tool_executor.handle_spending_trends,
-        use_cases=("get_spending_trends",),
+        tools.GET_SPENDING_TRENDS_SCHEMA,
+        tool_executor.handle_spending_trends,
+        ("get_spending_trends",),
     ),
     ToolSpec(
-        name="get_dashboard_status",
-        schema=tools.GET_DASHBOARD_STATUS_SCHEMA,
-        handler=tool_executor.handle_dashboard_status,
-        use_cases=("get_settle_up_data",),
+        tools.GET_DASHBOARD_STATUS_SCHEMA,
+        tool_executor.handle_dashboard_status,
+        ("get_settle_up_data",),
     ),
+    ToolSpec(tools.GET_TAGS_SCHEMA, tool_executor.handle_get_tags, ("get_tags",)),
     ToolSpec(
-        name="get_tags",
-        schema=tools.GET_TAGS_SCHEMA,
-        handler=tool_executor.handle_get_tags,
-        use_cases=("get_tags",),
-    ),
-    ToolSpec(
-        name="get_house_summary",
-        schema=tools.GET_HOUSE_SUMMARY_SCHEMA,
-        handler=tool_executor.handle_get_house_summary,
+        tools.GET_HOUSE_SUMMARY_SCHEMA,
+        tool_executor.handle_get_house_summary,
         # The House figures carry the home's settings, loans, and
         # obligations, so the tool also covers what Settings → House and
         # the House page's loan and obligation lists read.
-        use_cases=(
+        (
             "get_house",
             "get_co_owned_asset",
             "list_loans",
@@ -207,246 +174,173 @@ REGISTRY: tuple[ToolSpec, ...] = (
         ),
     ),
     ToolSpec(
-        name="get_accounts",
-        schema=tools.GET_ACCOUNTS_SCHEMA,
-        handler=tool_executor.handle_get_accounts,
-        use_cases=("list_accounts",),
+        tools.GET_ACCOUNTS_SCHEMA,
+        tool_executor.handle_get_accounts,
+        ("list_accounts",),
     ),
     ToolSpec(
-        name="get_transaction_history",
-        schema=tools.GET_TRANSACTION_HISTORY_SCHEMA,
-        handler=tool_executor.handle_get_transaction_history,
-        use_cases=("get_transaction_edits",),
+        tools.GET_TRANSACTION_HISTORY_SCHEMA,
+        tool_executor.handle_get_transaction_history,
+        ("get_transaction_edits",),
     ),
     ToolSpec(
-        name="get_budgets",
-        schema=tools.GET_BUDGETS_SCHEMA,
-        handler=tool_executor.handle_get_budgets,
-        use_cases=("list_budgets",),
+        tools.GET_BUDGETS_SCHEMA,
+        tool_executor.handle_get_budgets,
+        ("list_budgets",),
     ),
     ToolSpec(
-        name="get_category_setup",
-        schema=tools.GET_CATEGORY_SETUP_SCHEMA,
-        handler=tool_executor.handle_get_category_setup,
-        use_cases=("list_unmapped_categories",),
+        tools.GET_CATEGORY_SETUP_SCHEMA,
+        tool_executor.handle_get_category_setup,
+        ("list_unmapped_categories",),
     ),
     ToolSpec(
-        name="get_upload_history",
-        schema=tools.GET_UPLOAD_HISTORY_SCHEMA,
-        handler=tool_executor.handle_get_upload_history,
-        use_cases=("get_upload_history",),
+        tools.GET_UPLOAD_HISTORY_SCHEMA,
+        tool_executor.handle_get_upload_history,
+        ("get_upload_history",),
     ),
     ToolSpec(
-        name="get_reconciliation_report",
-        schema=tools.GET_RECONCILIATION_REPORT_SCHEMA,
-        handler=tool_executor.handle_get_reconciliation_report,
-        use_cases=("get_reconciliation",),
+        tools.GET_RECONCILIATION_REPORT_SCHEMA,
+        tool_executor.handle_get_reconciliation_report,
+        ("get_reconciliation",),
     ),
     ToolSpec(
-        name="get_settlement_activity",
-        schema=tools.GET_SETTLEMENT_ACTIVITY_SCHEMA,
-        handler=tool_executor.handle_get_settlement_activity,
-        use_cases=(
+        tools.GET_SETTLEMENT_ACTIVITY_SCHEMA,
+        tool_executor.handle_get_settlement_activity,
+        (
             "find_settlement_candidates",
             "list_settlement_merchants",
         ),
     ),
     ToolSpec(
-        name="get_dashboard_summary",
-        schema=tools.GET_DASHBOARD_SUMMARY_SCHEMA,
-        handler=tool_executor.handle_get_dashboard_summary,
-        use_cases=("get_dashboard",),
+        tools.GET_DASHBOARD_SUMMARY_SCHEMA,
+        tool_executor.handle_get_dashboard_summary,
+        ("get_dashboard",),
     ),
     ToolSpec(
-        name="get_adjustments_preview",
-        schema=tools.GET_ADJUSTMENTS_PREVIEW_SCHEMA,
-        handler=tool_executor.handle_get_adjustments_preview,
-        use_cases=("preview_adjustments",),
+        tools.GET_ADJUSTMENTS_PREVIEW_SCHEMA,
+        tool_executor.handle_get_adjustments_preview,
+        ("preview_adjustments",),
     ),
     ToolSpec(
-        name="update_budget",
-        schema=tools.UPDATE_BUDGET_SCHEMA,
-        handler=tool_executor.handle_update_budget,
+        tools.UPDATE_BUDGET_SCHEMA,
+        tool_executor.handle_update_budget,
         # update_budget (PUT /budgets/{id}) is covered by this tool's
         # upsert semantics via save_budget — capability parity, not
         # endpoint parity.
-        use_cases=("save_budget", "update_budget"),
-        kind="write",
-        executor=confirmed_actions.exec_budget,
-        broadcast_entity="budgets",
+        ("save_budget", "update_budget"),
+        broadcast="budgets",
     ),
     ToolSpec(
-        name="update_transaction_split",
-        schema=tools.UPDATE_TRANSACTION_SPLIT_SCHEMA,
-        handler=tool_executor.handle_update_transaction_split,
-        use_cases=("update_transaction_splits",),
-        kind="write",
-        executor=confirmed_actions.exec_split,
-        broadcast_entity="transactions",
+        tools.UPDATE_TRANSACTION_SPLIT_SCHEMA,
+        tool_executor.handle_update_transaction_split,
+        ("update_transaction_splits",),
+        broadcast="transactions",
     ),
     ToolSpec(
-        name="bulk_update_transactions",
-        schema=tools.BULK_UPDATE_TRANSACTIONS_SCHEMA,
-        handler=tool_executor.handle_bulk_update_transactions,
+        tools.BULK_UPDATE_TRANSACTIONS_SCHEMA,
+        tool_executor.handle_bulk_update_transactions,
         # The confirm step composes the apply_ functions in one unit of work.
-        use_cases=(
+        (
             "bulk_update_transactions",
             "bulk_modify_tags",
             "apply_bulk_transaction_updates",
             "apply_bulk_tag_changes",
         ),
-        kind="write",
-        executor=confirmed_actions.exec_bulk,
-        broadcast_entity="transactions",
+        broadcast="transactions",
     ),
     ToolSpec(
-        name="delete_budget",
-        schema=tools.DELETE_BUDGET_SCHEMA,
-        handler=tool_executor.handle_delete_budget,
-        use_cases=("delete_budget",),
-        kind="write",
-        executor=confirmed_actions.exec_delete_budget,
-        broadcast_entity="budgets",
+        tools.DELETE_BUDGET_SCHEMA,
+        tool_executor.handle_delete_budget,
+        ("delete_budget",),
+        broadcast="budgets",
     ),
     ToolSpec(
-        name="copy_budgets",
-        schema=tools.COPY_BUDGETS_SCHEMA,
-        handler=tool_executor.handle_copy_budgets,
-        use_cases=("copy_budgets",),
-        kind="write",
-        executor=confirmed_actions.exec_copy_budgets,
-        broadcast_entity="budgets",
+        tools.COPY_BUDGETS_SCHEMA,
+        tool_executor.handle_copy_budgets,
+        ("copy_budgets",),
+        broadcast="budgets",
     ),
     ToolSpec(
-        name="manage_category_group",
-        schema=tools.MANAGE_CATEGORY_GROUP_SCHEMA,
-        handler=tool_executor.handle_manage_category_group,
-        use_cases=(
+        tools.MANAGE_CATEGORY_GROUP_SCHEMA,
+        tool_executor.handle_manage_category_group,
+        (
             "create_category_group",
             "update_category_group",
             "delete_category_group",
         ),
-        kind="write",
-        executor=confirmed_actions.exec_category_group,
-        broadcast_entity="reconciliation",
+        broadcast="reconciliation",
     ),
     ToolSpec(
-        name="map_categories",
-        schema=tools.MAP_CATEGORIES_SCHEMA,
-        handler=tool_executor.handle_map_categories,
-        use_cases=("bulk_update_mappings",),
-        kind="write",
-        executor=confirmed_actions.exec_map_categories,
-        broadcast_entity="reconciliation",
+        tools.MAP_CATEGORIES_SCHEMA,
+        tool_executor.handle_map_categories,
+        ("bulk_update_mappings",),
+        broadcast="reconciliation",
     ),
     ToolSpec(
-        name="set_category_personal",
-        schema=tools.SET_CATEGORY_PERSONAL_SCHEMA,
-        handler=tool_executor.handle_set_category_personal,
-        use_cases=("update_category",),
-        kind="write",
-        executor=confirmed_actions.exec_category_personal,
-        broadcast_entity="reconciliation",
+        tools.SET_CATEGORY_PERSONAL_SCHEMA,
+        tool_executor.handle_set_category_personal,
+        ("update_category",),
+        broadcast="reconciliation",
     ),
     ToolSpec(
-        name="finalize_period",
-        schema=tools.FINALIZE_PERIOD_SCHEMA,
-        handler=tool_executor.handle_finalize_period,
-        use_cases=("finalize_period",),
-        kind="write",
-        executor=confirmed_actions.exec_finalize,
-        broadcast_entity="reconciliation",
+        tools.FINALIZE_PERIOD_SCHEMA,
+        tool_executor.handle_finalize_period,
+        ("finalize_period",),
+        broadcast="reconciliation",
     ),
     ToolSpec(
-        name="unfinalize_period",
-        schema=tools.UNFINALIZE_PERIOD_SCHEMA,
-        handler=tool_executor.handle_unfinalize_period,
-        use_cases=("unfinalize_period",),
-        kind="write",
-        executor=confirmed_actions.exec_unfinalize,
-        broadcast_entity="reconciliation",
+        tools.UNFINALIZE_PERIOD_SCHEMA,
+        tool_executor.handle_unfinalize_period,
+        ("unfinalize_period",),
+        broadcast="reconciliation",
     ),
     ToolSpec(
-        name="record_settlement",
-        schema=tools.RECORD_SETTLEMENT_SCHEMA,
-        handler=tool_executor.handle_record_settlement,
-        use_cases=("record_settlement",),
-        kind="write",
-        executor=confirmed_actions.exec_record_settlement,
-        broadcast_entity="settlements",
+        tools.RECORD_SETTLEMENT_SCHEMA,
+        tool_executor.handle_record_settlement,
+        ("record_settlement",),
+        broadcast="settlements",
     ),
     ToolSpec(
-        name="waive_settlement",
-        schema=tools.WAIVE_SETTLEMENT_SCHEMA,
-        handler=tool_executor.handle_waive_settlement,
-        use_cases=("record_waived_settlement",),
-        kind="write",
-        executor=confirmed_actions.exec_waive_settlement,
-        broadcast_entity="settlements",
+        tools.WAIVE_SETTLEMENT_SCHEMA,
+        tool_executor.handle_waive_settlement,
+        ("record_waived_settlement",),
+        broadcast="settlements",
     ),
     ToolSpec(
-        name="delete_settlement",
-        schema=tools.DELETE_SETTLEMENT_SCHEMA,
-        handler=tool_executor.handle_delete_settlement,
-        use_cases=("delete_settlement",),
-        kind="write",
-        executor=confirmed_actions.exec_delete_settlement,
-        broadcast_entity="settlements",
+        tools.DELETE_SETTLEMENT_SCHEMA,
+        tool_executor.handle_delete_settlement,
+        ("delete_settlement",),
+        broadcast="settlements",
     ),
     ToolSpec(
-        name="link_settlement_transaction",
-        schema=tools.LINK_SETTLEMENT_TRANSACTION_SCHEMA,
-        handler=tool_executor.handle_link_settlement_transaction,
-        use_cases=("mark_transaction_as_settlement",),
-        kind="write",
-        executor=confirmed_actions.exec_link_settlement_tx,
-        broadcast_entity="settlements",
+        tools.LINK_SETTLEMENT_TRANSACTION_SCHEMA,
+        tool_executor.handle_link_settlement_transaction,
+        ("mark_transaction_as_settlement",),
+        broadcast="settlements",
     ),
     ToolSpec(
-        name="unlink_settlement_transaction",
-        schema=tools.UNLINK_SETTLEMENT_TRANSACTION_SCHEMA,
-        handler=tool_executor.handle_unlink_settlement_transaction,
-        use_cases=("unlink_settlement_transaction",),
-        kind="write",
-        executor=confirmed_actions.exec_unlink_settlement_tx,
-        broadcast_entity="settlements",
+        tools.UNLINK_SETTLEMENT_TRANSACTION_SCHEMA,
+        tool_executor.handle_unlink_settlement_transaction,
+        ("unlink_settlement_transaction",),
+        broadcast="settlements",
     ),
     ToolSpec(
-        name="manage_settlement_merchant",
-        schema=tools.MANAGE_SETTLEMENT_MERCHANT_SCHEMA,
-        handler=tool_executor.handle_manage_settlement_merchant,
-        use_cases=(
+        tools.MANAGE_SETTLEMENT_MERCHANT_SCHEMA,
+        tool_executor.handle_manage_settlement_merchant,
+        (
             "create_settlement_merchant",
             "delete_settlement_merchant",
         ),
-        kind="write",
-        executor=confirmed_actions.exec_settlement_merchant,
-        broadcast_entity="settlements",
+        broadcast="settlements",
     ),
+    ToolSpec(tools.CODE_EXECUTION_SCHEMA, None, agentic=True, defer_loading=False),
     ToolSpec(
-        name="code_execution",
-        schema=tools.CODE_EXECUTION_SCHEMA,
-        handler=None,
-        use_cases=(),
-        kind="agentic",
+        tools.DELEGATE_ANALYSIS_SCHEMA,
+        _handle_delegate_analysis,
+        agentic=True,
         defer_loading=False,
     ),
-    ToolSpec(
-        name="delegate_analysis",
-        schema=tools.DELEGATE_ANALYSIS_SCHEMA,
-        handler=_handle_delegate_analysis,
-        use_cases=(),
-        kind="agentic",
-        defer_loading=False,
-    ),
-    ToolSpec(
-        name="tool_search_tool_bm25",
-        schema=tools.TOOL_SEARCH_SCHEMA,
-        handler=None,
-        use_cases=(),
-        kind="agentic",
-        defer_loading=False,
-    ),
+    ToolSpec(tools.TOOL_SEARCH_SCHEMA, None, agentic=True, defer_loading=False),
 )
 
 _SPECS_BY_NAME: dict[str, ToolSpec] = {spec.name: spec for spec in REGISTRY}
@@ -701,7 +595,7 @@ async def execute_tool(
     tool_input = cast(dict[str, object], strip_user_data(tool_input))
     try:
         return await spec.handler(tool_input, ctx)
-    except ToolExecutionError:
+    except DomainError:
         raise
     except Exception as e:
         raise ToolExecutionError(f"Tool '{name}' failed: {e}") from e
@@ -709,17 +603,9 @@ async def execute_tool(
 
 async def execute_confirmed_action(
     action: PendingAction,
-    current_user: Person,
 ) -> tuple[dict[str, object], str | None]:
-    """Execute a confirmed pending action.
-
-    Returns (result_summary, entity_to_broadcast).
-    """
-    spec = _SPECS_BY_NAME.get(action.tool_name)
-    if spec is None or spec.executor is None:
-        raise ValueError(f"Unknown mutation tool: {action.tool_name}")
-    result = await spec.executor(action, current_user)
-    return result, spec.broadcast_entity
+    """Run a confirmed action. Return its result and the entity to broadcast."""
+    return await action.run(), _SPECS_BY_NAME[action.tool_name].broadcast
 
 
 # --- Parity accounting (asserted by test_registry_parity.py) ---

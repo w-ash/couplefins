@@ -41,7 +41,7 @@ from src.domain.reconciliation import (
 )
 from tests.fixtures.factories import ALICE, BOB, make_transaction
 from tests.fixtures.fake_llm_client import make_tool_context
-from tests.fixtures.mocks import make_mock_uow, run_on
+from tests.fixtures.mocks import run_on
 
 PERSONS = [ALICE, BOB]
 CTX = make_tool_context(ALICE, PERSONS)
@@ -528,32 +528,6 @@ async def test_search_transactions_unknown_group_raises() -> None:
         await execute_tool(
             "search_transactions",
             {"year": 2026, "month": 3, "category_group": "Pets"},
-            CTX,
-        )
-
-
-async def test_bulk_update_transactions_rejects_unknown_category() -> None:
-    """Propose-time validation — a typo'd category is rejected before the
-    confirmation card is even shown, mirroring the confirm-time re-check
-    in confirmed_actions._exec_bulk."""
-    tx = make_transaction()
-    uow = make_mock_uow()
-    uow.transactions.get_by_ids.return_value = [tx]
-    uow.categories.get_by_name.return_value = None
-
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(uow),
-        ),
-        pytest.raises(ToolExecutionError, match="Unknown category"),
-    ):
-        await execute_tool(
-            "bulk_update_transactions",
-            {
-                "transaction_ids": [str(tx.id)],
-                "changes": {"category": "Bogus"},
-            },
             CTX,
         )
 
@@ -1324,7 +1298,7 @@ async def test_spending_trends_scope_resolves_current_user(
 async def test_person_scoped_tools_reject_unknown_scope(tool: str) -> None:
     """`all` is a valid scope for sibling tools but not here — it must fail
     loudly instead of silently running the household lens."""
-    with pytest.raises(ToolExecutionError, match="scope must be"):
+    with pytest.raises(ValidationError, match="scope must be"):
         await execute_tool(tool, {"year": 2026, "month": 3, "scope": "all"}, CTX)
 
 
