@@ -157,7 +157,6 @@ export function SettleUpAuditTable({ data, personNames }: Props) {
         {narrative}
       </p>
       <DisclosureButton
-        className="min-h-11 sm:min-h-0"
         expanded={showLedger}
         onToggle={() => setShowLedger((v) => !v)}
       >

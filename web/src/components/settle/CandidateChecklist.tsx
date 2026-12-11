@@ -189,7 +189,6 @@ export function CandidateChecklist({
       </p>
 
       <DisclosureButton
-        className="min-h-11 sm:min-h-0"
         expanded={expanded}
         onToggle={() => setExpanded(!expanded)}
       >
@@ -225,12 +224,7 @@ export function CandidateChecklist({
               onClick={() => search && goTo(step(search, 1))}
             />
             {initialSearchMonth === null && search !== null && (
-              <Button
-                variant="quiet"
-                tone="primary"
-                className="min-h-11 sm:min-h-0"
-                onClick={() => goTo(null)}
-              >
+              <Button variant="quiet" tone="primary" onClick={() => goTo(null)}>
                 All months
               </Button>
             )}
@@ -266,7 +260,6 @@ export function CandidateChecklist({
 
           {!showAll && singles.length > 0 && (
             <DisclosureButton
-              className="min-h-11 sm:min-h-0"
               expanded={false}
               onToggle={() => setShowAll(true)}
             >

@@ -62,7 +62,7 @@ export function Button({
       className={cn(
         base,
         variant === "quiet"
-          ? cn("rounded-md py-1 text-sm", quietTones[tone])
+          ? cn("min-h-11 rounded-md py-1 text-sm sm:min-h-0", quietTones[tone])
           : cn(variants[variant], sizes[size]),
         fullWidth && "w-full",
         className,

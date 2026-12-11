@@ -38,7 +38,7 @@ export function DisclosureButton({
       aria-controls={controls}
       onClick={onToggle}
       className={cn(
-        "flex items-center gap-1.5 rounded-md py-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex min-h-11 items-center gap-1.5 rounded-md py-1 text-muted-foreground sm:min-h-0 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         size === "sm" ? "text-sm" : "text-xs",
         className,
       )}

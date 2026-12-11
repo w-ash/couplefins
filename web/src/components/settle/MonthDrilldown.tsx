@@ -64,7 +64,6 @@ export function MonthDrilldown({
       />
       <Button
         variant="quiet"
-        className="min-h-11 sm:min-h-0"
         icon={<Download className="size-3.5" />}
         onClick={() => setExportOpen(true)}
       >
