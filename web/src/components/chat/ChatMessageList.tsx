@@ -9,8 +9,8 @@ export function ChatMessageList({
   onCancel,
 }: {
   messages: ChatMessageType[];
-  onConfirm?: (actionId: string) => void;
-  onCancel?: (actionId: string) => void;
+  onConfirm: (actionId: string) => void;
+  onCancel: (actionId: string) => void;
 }) {
   const confirmationStates = useChatStore((s) => s.confirmationStates);
   const lastMessageRef = useCallback((node: HTMLDivElement | null) => {

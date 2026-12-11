@@ -403,27 +403,27 @@ function isPendingConfirmation(
 
 export function ToolResultCard({
   toolCall,
-  confirmationState,
+  confirmationStates,
   onConfirm,
   onCancel,
 }: {
   toolCall: ToolCall;
-  confirmationState?: ConfirmationState;
-  onConfirm?: (actionId: string) => void;
-  onCancel?: (actionId: string) => void;
+  confirmationStates: Record<string, ConfirmationState>;
+  onConfirm: (actionId: string) => void;
+  onCancel: (actionId: string) => void;
 }) {
   if (toolCall.result === undefined || toolCall.isError) return null;
   const result = toolCall.result;
 
   // Mutation tools return pending_confirmation → render ConfirmationCard
-  if (isPendingConfirmation(result) && onConfirm && onCancel) {
+  if (isPendingConfirmation(result)) {
     return (
       <ConfirmationCard
         actionId={result.action_id}
         description={result.description}
         details={result.details}
         toolName={toolCall.name}
-        state={confirmationState ?? "pending"}
+        state={confirmationStates[result.action_id] ?? "pending"}
         onConfirm={onConfirm}
         onCancel={onCancel}
       />

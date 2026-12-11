@@ -13,11 +13,18 @@ function makeMessage(overrides: Partial<ChatMessageType>): ChatMessageType {
   };
 }
 
+const CONFIRM = {
+  confirmationStates: {},
+  onConfirm: vi.fn(),
+  onCancel: vi.fn(),
+};
+
 describe("ChatMessage", () => {
   describe("user message", () => {
     it("renders text content", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({ role: "user", content: "Hello there" })}
         />,
       );
@@ -27,6 +34,7 @@ describe("ChatMessage", () => {
     it("renders as plain text (no markdown parsing)", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({ role: "user", content: "**bold text**" })}
         />,
       );
@@ -39,6 +47,7 @@ describe("ChatMessage", () => {
     it("renders text content", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({ content: "Here is your answer." })}
         />,
       );
@@ -48,6 +57,7 @@ describe("ChatMessage", () => {
     it("renders bold text via Streamdown", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({ content: "This is **important** info." })}
         />,
       );
@@ -63,7 +73,10 @@ describe("ChatMessage", () => {
       ].join("\n");
 
       renderWithProviders(
-        <ChatMessage message={makeMessage({ content: tableMarkdown })} />,
+        <ChatMessage
+          {...CONFIRM}
+          message={makeMessage({ content: tableMarkdown })}
+        />,
       );
       expect(screen.getByRole("table")).toBeInTheDocument();
       expect(screen.getByText("Food")).toBeInTheDocument();
@@ -73,6 +86,7 @@ describe("ChatMessage", () => {
     it("shows thinking indicator when streaming with no content", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({ content: "", isStreaming: true })}
         />,
       );
@@ -82,6 +96,7 @@ describe("ChatMessage", () => {
     it("hides thinking indicator once content arrives", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({
             content: "Starting response...",
             isStreaming: true,
@@ -96,6 +111,7 @@ describe("ChatMessage", () => {
       // The model sees the tags in tool results and can echo them verbatim.
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({
             content: "You spent $50 at <user_data>Whole Foods</user_data>.",
           })}
@@ -109,6 +125,7 @@ describe("ChatMessage", () => {
     it("leaves user message content untouched", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({
             role: "user",
             content: "what is <user_data> about?",
@@ -123,6 +140,7 @@ describe("ChatMessage", () => {
     it("renders error state", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({
             error: { code: "TOOL_ERROR", message: "Tool failed" },
           })}
@@ -152,6 +170,7 @@ describe("ChatMessage", () => {
     it("is not rendered for user messages", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({ role: "user", content: "Hello" })}
         />,
       );
@@ -163,6 +182,7 @@ describe("ChatMessage", () => {
     it("is not rendered while streaming", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({ content: "partial", isStreaming: true })}
         />,
       );
@@ -174,6 +194,7 @@ describe("ChatMessage", () => {
     it("is not rendered on error bubbles", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({
             content: "",
             error: { code: "E", message: "broke" },
@@ -187,7 +208,10 @@ describe("ChatMessage", () => {
 
     it("copies content to clipboard and flashes Copied", async () => {
       renderWithProviders(
-        <ChatMessage message={makeMessage({ content: "**hello** world" })} />,
+        <ChatMessage
+          {...CONFIRM}
+          message={makeMessage({ content: "**hello** world" })}
+        />,
       );
 
       const button = screen.getByRole("button", { name: /copy message/i });
@@ -215,9 +239,12 @@ describe("ChatMessage", () => {
     it("renders tool call indicators", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({
             content: "Let me check that.",
-            toolCalls: [{ id: "tc-1", name: "get_settlement_balance" }],
+            toolCalls: [
+              { id: "tc-1", name: "get_settlement_balance", kind: "read" },
+            ],
           })}
         />,
       );
@@ -227,12 +254,14 @@ describe("ChatMessage", () => {
     it("renders tool result cards when result is present", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({
             content: "Here is the settlement.",
             toolCalls: [
               {
                 id: "tc-1",
                 name: "get_settlement_balance",
+                kind: "read",
                 result: {
                   month: "2026-03",
                   is_finalized: false,
@@ -256,12 +285,14 @@ describe("ChatMessage", () => {
     it("does not render result card for error results", () => {
       renderWithProviders(
         <ChatMessage
+          {...CONFIRM}
           message={makeMessage({
             content: "Something went wrong.",
             toolCalls: [
               {
                 id: "tc-1",
                 name: "get_settlement_balance",
+                kind: "read",
                 result: { error: "failed" },
                 isError: true,
               },

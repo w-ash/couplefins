@@ -23,7 +23,6 @@ export function SuggestedQuestions({
             key={q}
             variant="secondary"
             size="sm"
-            className="rounded-full"
             onClick={() => onSelect(q)}
           >
             {q}

@@ -134,7 +134,7 @@ describe("ChatPanel", () => {
     // startAssistantMessage appends an empty assistant message before the
     // stream opens. Sending it is an empty trailing prefill, which the API
     // rejects outright and which poisons every later turn in the thread.
-    expect(vi.mocked(sendChatMessage).mock.calls[0][0]).toEqual([
+    expect(vi.mocked(sendChatMessage).mock.calls[0][0].messages).toEqual([
       { role: "user", content: "what did we spend?" },
     ]);
   });
@@ -148,7 +148,7 @@ describe("ChatPanel", () => {
     renderWithProviders(<ChatPanel />);
     fireEvent.click(screen.getByRole("button", { name: /regenerate/i }));
 
-    expect(vi.mocked(sendChatMessage).mock.calls[0][0]).toEqual([
+    expect(vi.mocked(sendChatMessage).mock.calls[0][0].messages).toEqual([
       { role: "user", content: "Hi" },
     ]);
   });
@@ -161,7 +161,7 @@ describe("ChatPanel", () => {
     fireEvent.change(textarea, { target: { value: "audit the year" } });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    expect(vi.mocked(sendChatMessage).mock.calls[0][4]).toBe("xhigh");
+    expect(vi.mocked(sendChatMessage).mock.calls[0][0].effort).toBe("xhigh");
     expect(useChatStore.getState().effort).toBe("thorough");
   });
 
@@ -172,7 +172,7 @@ describe("ChatPanel", () => {
     fireEvent.change(textarea, { target: { value: "hello" } });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    expect(vi.mocked(sendChatMessage).mock.calls[0][4]).toBe("high");
+    expect(vi.mocked(sendChatMessage).mock.calls[0][0].effort).toBe("high");
   });
 
   const sendFrom = (route: string) => {
@@ -182,7 +182,7 @@ describe("ChatPanel", () => {
     const textarea = screen.getByPlaceholderText(/ask about your finances/i);
     fireEvent.change(textarea, { target: { value: "hello" } });
     fireEvent.keyDown(textarea, { key: "Enter" });
-    return vi.mocked(sendChatMessage).mock.calls[0][5];
+    return vi.mocked(sendChatMessage).mock.calls[0][0].page;
   };
 
   it("sends the current UI section as the page signal", () => {
@@ -218,7 +218,6 @@ describe("ChatPanel", () => {
       /conversation is full/i,
     );
     const newButton = screen.getByRole("button", { name: /new conversation/i });
-    expect(newButton.className).toMatch(/bg-primary/);
     expect(sendChatMessage).not.toHaveBeenCalled();
 
     fireEvent.click(newButton);

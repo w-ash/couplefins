@@ -9,7 +9,7 @@ import type {
 } from "@/lib/chat";
 import { cn } from "@/lib/cn";
 import { stripUserData } from "@/lib/format";
-import { CodeExecutionCard } from "./CodeExecutionCard";
+import { CodeExecutionCard, monoBlockClass } from "./CodeExecutionCard";
 import { ToolCallIndicator } from "./ToolCallIndicator";
 import { ToolResultCard } from "./ToolResultCard";
 
@@ -61,10 +61,7 @@ const markdownComponents = {
     </blockquote>
   ),
   pre: ({ children, ...props }: React.HTMLAttributes<HTMLPreElement>) => (
-    <pre
-      className="mb-2 overflow-x-auto rounded-lg bg-background p-3 font-mono text-xs leading-normal last:mb-0"
-      {...props}
-    >
+    <pre className={cn(monoBlockClass, "mb-2 last:mb-0")} {...props}>
       {children}
     </pre>
   ),
@@ -138,9 +135,9 @@ export const ChatMessage = memo(function ChatMessage({
   onCancel,
 }: {
   message: ChatMessageType;
-  confirmationStates?: Record<string, ConfirmationState>;
-  onConfirm?: (actionId: string) => void;
-  onCancel?: (actionId: string) => void;
+  confirmationStates: Record<string, ConfirmationState>;
+  onConfirm: (actionId: string) => void;
+  onCancel: (actionId: string) => void;
 }) {
   const isUser = message.role === "user";
   // The model sees user_data tags in its tool results and may echo them
@@ -201,21 +198,15 @@ export const ChatMessage = memo(function ChatMessage({
               <ToolCallIndicator key={tc.id} toolCall={tc} />
             ))}
           </div>
-          {message.toolCalls.map((tc) => {
-            const result = tc.result as Record<string, unknown> | undefined;
-            const actionId = result?.action_id as string | undefined;
-            return (
-              <ToolResultCard
-                key={`result-${tc.id}`}
-                toolCall={tc}
-                confirmationState={
-                  actionId ? confirmationStates?.[actionId] : undefined
-                }
-                onConfirm={onConfirm}
-                onCancel={onCancel}
-              />
-            );
-          })}
+          {message.toolCalls.map((tc) => (
+            <ToolResultCard
+              key={`result-${tc.id}`}
+              toolCall={tc}
+              confirmationStates={confirmationStates}
+              onConfirm={onConfirm}
+              onCancel={onCancel}
+            />
+          ))}
         </div>
       )}
       {showCopy && (

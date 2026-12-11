@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/Button";
+import { chatCardClass } from "@/components/chat/CodeExecutionCard";
 import { GenericToolResultCard } from "@/components/chat/ToolResultCard";
 import type { ConfirmationState } from "@/lib/chat";
 import { cn } from "@/lib/cn";
@@ -154,12 +155,7 @@ export function ConfirmationCard({
   const isResolved = state === "confirmed" || state === "cancelled";
 
   return (
-    <div
-      className={cn(
-        "rounded-lg border border-border bg-card px-4 py-3",
-        isResolved && "opacity-75",
-      )}
-    >
+    <div className={cn(chatCardClass, isResolved && "opacity-75")}>
       <p className="mb-2 text-xs font-medium text-foreground">{description}</p>
 
       <DetailDisplay toolName={toolName} details={details} />

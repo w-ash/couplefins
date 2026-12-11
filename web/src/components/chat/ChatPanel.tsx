@@ -62,7 +62,7 @@ function buildCallbacks(assistantId: string): ChatSSECallbacks {
     onToken: (t) => useChatStore.getState().appendToken(assistantId, t),
     onToolStart: (name, id, kind) =>
       useChatStore.getState().addToolCall(assistantId, id, name, kind),
-    onToolResult: (_name, toolUseId, result, isError) =>
+    onToolResult: (toolUseId, result, isError) =>
       useChatStore
         .getState()
         .setToolResult(assistantId, toolUseId, result, isError),
@@ -86,18 +86,14 @@ function startStream(
   const controller = new AbortController();
   useChatStore.getState().setAbortController(controller);
 
-  const apiMessages = buildApiMessages();
-  const callbacks = buildCallbacks(assistantId);
-  const effort = EFFORT_API_VALUES[useChatStore.getState().effort];
-
-  sendChatMessage(
-    apiMessages,
-    callbacks,
-    controller.signal,
+  sendChatMessage({
+    messages: buildApiMessages(),
+    callbacks: buildCallbacks(assistantId),
+    signal: controller.signal,
     confirmation,
-    effort,
+    effort: EFFORT_API_VALUES[useChatStore.getState().effort],
     page,
-  );
+  });
 }
 
 export function ChatPanel({ fullScreen = false }: { fullScreen?: boolean }) {

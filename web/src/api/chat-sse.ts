@@ -1,8 +1,6 @@
 /**
- * SSE client for the chat endpoint.
- *
- * Ported from Mimir's sse.ts — adapted for Couplefins' tool-use events.
- * Uses fetch + ReadableStream (not EventSource) because the endpoint is POST.
+ * SSE client for the chat endpoint. It uses fetch and a ReadableStream, not
+ * EventSource, because the endpoint is a POST.
  */
 
 import { apiError } from "@/api/client";
@@ -14,12 +12,7 @@ const TERMINAL_TYPES = new Set(["done", "error"]);
 export interface ChatSSECallbacks {
   onToken: (text: string) => void;
   onToolStart: (name: string, id: string, kind: ToolKind) => void;
-  onToolResult: (
-    name: string,
-    id: string,
-    summary: unknown,
-    isError: boolean,
-  ) => void;
+  onToolResult: (id: string, summary: unknown, isError: boolean) => void;
   onCodeStart: (id: string, command: string) => void;
   onCodeResult: (
     id: string,
@@ -33,10 +26,8 @@ export interface ChatSSECallbacks {
 
 function parseSSELine(line: string): Record<string, unknown> | null {
   if (!line.startsWith("data: ")) return null;
-  const json = line.slice(6);
-  if (json === "[DONE]") return null;
   try {
-    return JSON.parse(json) as Record<string, unknown>;
+    return JSON.parse(line.slice(6)) as Record<string, unknown>;
   } catch {
     return null;
   }
@@ -99,14 +90,11 @@ function handleChatEvents(callbacks: ChatSSECallbacks) {
         callbacks.onToolStart(
           event.name as string,
           event.id as string,
-          event.kind === "write" || event.kind === "agentic"
-            ? event.kind
-            : "read",
+          event.kind as ToolKind,
         );
         break;
       case "tool_result":
         callbacks.onToolResult(
-          event.name as string,
           event.id as string,
           event.summary,
           (event.is_error as boolean) ?? false,
@@ -138,26 +126,32 @@ export interface ConfirmationPayload {
   approved: boolean;
 }
 
-export async function sendChatMessage(
-  messages: { role: "user" | "assistant"; content: string }[],
-  callbacks: ChatSSECallbacks,
-  signal: AbortSignal,
-  confirmation?: ConfirmationPayload,
-  effort?: string,
-  page?: string,
-): Promise<void> {
-  const body: Record<string, unknown> = {
-    messages,
-    client_date: localISODate(),
-  };
-  if (confirmation) body.confirmation = confirmation;
-  if (effort) body.effort = effort;
-  if (page) body.page = page;
-
+/** Posts the conversation and streams the reply into `callbacks`. Optional fields left out are not sent. */
+export async function sendChatMessage({
+  messages,
+  callbacks,
+  signal,
+  confirmation,
+  effort,
+  page,
+}: {
+  messages: { role: "user" | "assistant"; content: string }[];
+  callbacks: ChatSSECallbacks;
+  signal: AbortSignal;
+  confirmation?: ConfirmationPayload;
+  effort?: string;
+  page?: string;
+}): Promise<void> {
   const response = await fetch("/api/v1/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      messages,
+      client_date: localISODate(),
+      confirmation,
+      effort,
+      page,
+    }),
     signal,
   });
 
