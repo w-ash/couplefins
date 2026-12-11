@@ -10,6 +10,8 @@ from src.infrastructure.persistence.models.upload_model import UploadModel
 from src.infrastructure.persistence.repositories.base import (
     BaseRepository,
     date_month_prefix,
+    id_strs,
+    optional_date,
 )
 
 type _UploadCountsRow = tuple[
@@ -47,7 +49,7 @@ class UploadRepository(BaseRepository[Upload, UploadModel]):
     ) -> list[Upload]:
         if not person_ids:
             return []
-        person_id_strs = [str(pid) for pid in person_ids]
+        person_id_strs = id_strs(person_ids)
         subq = (
             select(TransactionModel.upload_id)
             .where(*date_filters)
@@ -56,13 +58,11 @@ class UploadRepository(BaseRepository[Upload, UploadModel]):
         )
         # By uploader, not payer: a joint account's rows have no payer. A
         # manual upload is no import, so it never counts as one.
-        stmt = select(UploadModel).where(
+        return await self._where(
             UploadModel.person_id.in_(person_id_strs),
             UploadModel.id.in_(select(subq)),
             self._imported(),
         )
-        result = await self._session.execute(stmt)
-        return [self._to_domain(row) for row in result.scalars().all()]
 
     async def get_by_person_ids_with_transactions_in_period(
         self, person_ids: list[UUID], year: int, month: int
@@ -119,8 +119,8 @@ class UploadRepository(BaseRepository[Upload, UploadModel]):
                 uploaded_at=datetime.fromisoformat(uploaded_at),
                 transaction_count=tx_count,
                 household_count=hh_count or 0,
-                date_range_start=date.fromisoformat(dr_start) if dr_start else None,
-                date_range_end=date.fromisoformat(dr_end) if dr_end else None,
+                date_range_start=optional_date(dr_start),
+                date_range_end=optional_date(dr_end),
             )
             for id_, person_id, filename, uploaded_at, tx_count, hh_count, dr_start, dr_end in rows
         ]

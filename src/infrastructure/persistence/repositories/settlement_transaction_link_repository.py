@@ -1,12 +1,10 @@
 from uuid import UUID
 
-from sqlalchemy import delete, select
-
 from src.domain.entities.settlement_transaction_link import SettlementTransactionLink
 from src.infrastructure.persistence.models.settlement_transaction_link_model import (
     SettlementTransactionLinkModel,
 )
-from src.infrastructure.persistence.repositories.base import BaseRepository
+from src.infrastructure.persistence.repositories.base import BaseRepository, id_strs
 
 
 class SettlementTransactionLinkRepository(
@@ -35,63 +33,47 @@ class SettlementTransactionLinkRepository(
     ) -> list[SettlementTransactionLink]:
         if not settlement_ids:
             return []
-        stmt = select(SettlementTransactionLinkModel).where(
-            SettlementTransactionLinkModel.settlement_id.in_(  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-                [str(sid) for sid in settlement_ids]
-            ),
+        return await self._where(
+            SettlementTransactionLinkModel.settlement_id.in_(id_strs(settlement_ids))
         )
-        result = await self._session.execute(stmt)
-        return [self._to_domain(row) for row in result.scalars().all()]
 
     async def get_by_transaction_id(
         self, transaction_id: UUID
     ) -> list[SettlementTransactionLink]:
-        stmt = select(SettlementTransactionLinkModel).where(
-            SettlementTransactionLinkModel.transaction_id == str(transaction_id),
+        return await self._where(
+            SettlementTransactionLinkModel.transaction_id == str(transaction_id)
         )
-        result = await self._session.execute(stmt)
-        return [self._to_domain(row) for row in result.scalars().all()]
 
     async def get_by_transaction_ids(
         self, transaction_ids: list[UUID]
     ) -> list[SettlementTransactionLink]:
         if not transaction_ids:
             return []
-        stmt = select(SettlementTransactionLinkModel).where(
-            SettlementTransactionLinkModel.transaction_id.in_([
-                str(tid) for tid in transaction_ids
-            ]),
+        return await self._where(
+            SettlementTransactionLinkModel.transaction_id.in_(id_strs(transaction_ids))
         )
-        result = await self._session.execute(stmt)
-        return [self._to_domain(row) for row in result.scalars().all()]
 
     async def delete_by_transaction_ids(self, transaction_ids: list[UUID]) -> int:
         if not transaction_ids:
             return 0
-        stmt = delete(SettlementTransactionLinkModel).where(
-            SettlementTransactionLinkModel.transaction_id.in_([
-                str(tid) for tid in transaction_ids
-            ]),
+        return await self._delete_where(
+            SettlementTransactionLinkModel.transaction_id.in_(id_strs(transaction_ids))
         )
-        return await self._execute_rowcount(stmt)
 
     async def delete_by_settlement_id(self, settlement_id: UUID) -> int:
-        stmt = delete(SettlementTransactionLinkModel).where(
+        return await self._delete_where(
             SettlementTransactionLinkModel.settlement_id == str(settlement_id)
         )
-        return await self._execute_rowcount(stmt)
 
     async def delete_by_transaction_id(self, transaction_id: UUID) -> int:
-        stmt = delete(SettlementTransactionLinkModel).where(
+        return await self._delete_where(
             SettlementTransactionLinkModel.transaction_id == str(transaction_id)
         )
-        return await self._execute_rowcount(stmt)
 
     async def delete_by_settlement_and_transaction(
         self, settlement_id: UUID, transaction_id: UUID
     ) -> int:
-        stmt = delete(SettlementTransactionLinkModel).where(
+        return await self._delete_where(
             SettlementTransactionLinkModel.settlement_id == str(settlement_id),
             SettlementTransactionLinkModel.transaction_id == str(transaction_id),
         )
-        return await self._execute_rowcount(stmt)

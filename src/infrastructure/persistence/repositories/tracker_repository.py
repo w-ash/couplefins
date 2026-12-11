@@ -50,6 +50,7 @@ from src.infrastructure.persistence.models.work_models import (
 )
 from src.infrastructure.persistence.repositories.base import (
     NoDeleteRepository,
+    id_strs,
     optional_date,
     optional_datetime,
     optional_iso,
@@ -527,7 +528,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
         if not record_ids:
             return []
         return await self._newest_first(
-            TrackerChangeModel.record_id.in_([str(r) for r in record_ids])
+            TrackerChangeModel.record_id.in_(id_strs(record_ids))
         )
 
     async def list_all(self) -> list[TrackerChange]:

@@ -1,44 +1,24 @@
 from unittest.mock import AsyncMock
 
-from src.domain.repositories.account_repository import AccountRepositoryProtocol
-from src.domain.repositories.category_group_budget_repository import (
+from src.domain.repositories.unit_of_work import (
+    AccountRepositoryProtocol,
     CategoryGroupBudgetRepositoryProtocol,
-)
-from src.domain.repositories.category_group_repository import (
     CategoryGroupRepositoryProtocol,
-)
-from src.domain.repositories.category_repository import (
     CategoryRepositoryProtocol,
-)
-from src.domain.repositories.co_owned_asset_repository import (
     CoOwnedAssetRepositoryProtocol,
-)
-from src.domain.repositories.loan_repository import LoanRepositoryProtocol
-from src.domain.repositories.obligation_repository import (
+    LoanRepositoryProtocol,
     ObligationRepositoryProtocol,
-)
-from src.domain.repositories.person_repository import PersonRepositoryProtocol
-from src.domain.repositories.reconciliation_period_repository import (
+    PersonRepositoryProtocol,
     ReconciliationPeriodRepositoryProtocol,
-)
-from src.domain.repositories.settlement_merchant_repository import (
     SettlementMerchantRepositoryProtocol,
-)
-from src.domain.repositories.settlement_portion_repository import (
     SettlementPortionRepositoryProtocol,
-)
-from src.domain.repositories.settlement_repository import (
     SettlementRepositoryProtocol,
-)
-from src.domain.repositories.settlement_transaction_link_repository import (
     SettlementTransactionLinkRepositoryProtocol,
-)
-from src.domain.repositories.transaction_edit_repository import (
     TransactionEditRepositoryProtocol,
+    TransactionRepositoryProtocol,
+    UnitOfWorkProtocol,
+    UploadRepositoryProtocol,
 )
-from src.domain.repositories.transaction_repository import TransactionRepositoryProtocol
-from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.repositories.upload_repository import UploadRepositoryProtocol
 
 
 def make_mock_uow() -> AsyncMock:

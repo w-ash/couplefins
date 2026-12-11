@@ -1,5 +1,4 @@
 from datetime import date, datetime
-from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import select
@@ -10,14 +9,10 @@ from src.infrastructure.persistence.models.money_snapshot_models import (
     AreaSnapshotModel,
     CostLineSnapshotModel,
 )
-
-
-def _dec(value: str | None) -> Decimal | None:
-    return Decimal(value) if value is not None else None
-
-
-def _str(value: Decimal | None) -> str | None:
-    return str(value) if value is not None else None
+from src.infrastructure.persistence.repositories.base import (
+    optional_decimal,
+    optional_str,
+)
 
 
 def _area(m: AreaSnapshotModel) -> AreaSnapshot:
@@ -28,10 +23,10 @@ def _area(m: AreaSnapshotModel) -> AreaSnapshot:
         received_at=datetime.fromisoformat(m.received_at),
         area_key=m.area_key,
         name=m.name,
-        budget=_dec(m.budget),
-        committed=_dec(m.committed),
-        forecast=_dec(m.forecast),
-        spent=_dec(m.spent),
+        budget=optional_decimal(m.budget),
+        committed=optional_decimal(m.committed),
+        forecast=optional_decimal(m.forecast),
+        spent=optional_decimal(m.spent),
     )
 
 
@@ -45,12 +40,12 @@ def _line(m: CostLineSnapshotModel) -> CostLineSnapshot:
         area_key=m.area_key,
         item_ref=m.item_ref,
         label=m.label,
-        low=_dec(m.low),
-        high=_dec(m.high),
+        low=optional_decimal(m.low),
+        high=optional_decimal(m.high),
         basis=m.basis,
-        committed=_dec(m.committed),
-        paid=_dec(m.paid),
-        forecast=_dec(m.forecast),
+        committed=optional_decimal(m.committed),
+        paid=optional_decimal(m.paid),
+        forecast=optional_decimal(m.forecast),
         payee=m.payee,
     )
 
@@ -72,10 +67,10 @@ class MoneySnapshotRepository:
                 received_at=a.received_at.isoformat(),
                 area_key=a.area_key,
                 name=a.name,
-                budget=_str(a.budget),
-                committed=_str(a.committed),
-                forecast=_str(a.forecast),
-                spent=_str(a.spent),
+                budget=optional_str(a.budget),
+                committed=optional_str(a.committed),
+                forecast=optional_str(a.forecast),
+                spent=optional_str(a.spent),
             )
             for a in areas
         ])
@@ -89,12 +84,12 @@ class MoneySnapshotRepository:
                 area_key=c.area_key,
                 item_ref=c.item_ref,
                 label=c.label,
-                low=_str(c.low),
-                high=_str(c.high),
+                low=optional_str(c.low),
+                high=optional_str(c.high),
                 basis=c.basis,
-                committed=_str(c.committed),
-                paid=_str(c.paid),
-                forecast=_str(c.forecast),
+                committed=optional_str(c.committed),
+                paid=optional_str(c.paid),
+                forecast=optional_str(c.forecast),
                 payee=c.payee,
             )
             for c in lines

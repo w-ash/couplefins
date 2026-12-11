@@ -1,10 +1,12 @@
 from abc import abstractmethod
+from collections.abc import Iterable
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import CursorResult, Select, delete as sa_delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.sql.expression import Executable
+from sqlalchemy.sql.expression import ColumnElement, Executable
 
 from src.infrastructure.persistence.models.base import Base
 
@@ -22,9 +24,19 @@ def optional_uuid(value: str | None) -> UUID | None:
     return UUID(value) if value else None
 
 
-def optional_str(value: UUID | None) -> str | None:
-    """A nullable id as its column string, or None."""
-    return str(value) if value else None
+def optional_str(value: UUID | Decimal | None) -> str | None:
+    """A nullable id or amount as its column string, or None."""
+    return str(value) if value is not None else None
+
+
+def optional_decimal(value: str | None) -> Decimal | None:
+    """A nullable amount column as a Decimal, or None."""
+    return Decimal(value) if value is not None else None
+
+
+def id_strs(ids: Iterable[UUID]) -> list[str]:
+    """Ids as their column strings."""
+    return [str(i) for i in ids]
 
 
 def optional_date(value: str | None) -> date | None:
@@ -59,6 +71,11 @@ class NoDeleteRepository[TEntity, TModel: Base]:
     @abstractmethod
     def _to_model(entity: TEntity) -> TModel: ...
 
+    @property
+    def _id(self) -> ColumnElement[str]:
+        """The model's id column."""
+        return self._model_class.id  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]
+
     async def get_by_id(self, id: UUID) -> TEntity | None:
         result = await self._session.get(self._model_class, str(id))
         return self._to_domain(result) if result else None
@@ -66,10 +83,7 @@ class NoDeleteRepository[TEntity, TModel: Base]:
     async def get_by_ids(self, ids: list[UUID]) -> list[TEntity]:
         if not ids:
             return []
-        stmt = select(self._model_class).where(
-            self._model_class.id.in_([str(i) for i in ids])  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownArgumentType]
-        )
-        return await self._many(stmt)
+        return await self._where(self._id.in_(id_strs(ids)))
 
     async def get_all(self) -> list[TEntity]:
         return await self._many(select(self._model_class))
@@ -79,6 +93,18 @@ class NoDeleteRepository[TEntity, TModel: Base]:
         return [
             self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
         ]
+
+    def _select(self, *conditions: ColumnElement[bool]) -> Select[TModel]:
+        """A select of the rows that meet all the conditions."""
+        return select(self._model_class).where(*conditions)
+
+    async def _where(self, *conditions: ColumnElement[bool]) -> list[TEntity]:
+        """Every row that meets all the conditions."""
+        return await self._many(self._select(*conditions))
+
+    async def _first(self, stmt: Select[TModel]) -> TEntity | None:
+        """The first row `stmt` selects, or None."""
+        return await self._one(stmt.limit(1))
 
     async def _one(self, stmt: Select[TModel]) -> TEntity | None:
         """The one row ``stmt`` selects, or None."""
@@ -112,8 +138,16 @@ class NoDeleteRepository[TEntity, TModel: Base]:
 
 
 class BaseRepository[TEntity, TModel: Base](NoDeleteRepository[TEntity, TModel]):
+    async def _delete_where(self, *conditions: ColumnElement[bool]) -> int:
+        """Delete every row that meets all the conditions; return how many."""
+        return await self._execute_rowcount(
+            sa_delete(self._model_class).where(*conditions)
+        )
+
     async def delete(self, id: UUID) -> bool:
-        stmt = sa_delete(self._model_class).where(self._model_class.id == str(id))  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownArgumentType]
-        result = await self._session.execute(stmt)
-        await self._session.flush()
-        return isinstance(result, CursorResult) and result.rowcount > 0
+        return await self._delete_where(self._id == str(id)) > 0
+
+    async def delete_by_ids(self, ids: list[UUID]) -> int:
+        if not ids:
+            return 0
+        return await self._delete_where(self._id.in_(id_strs(ids)))

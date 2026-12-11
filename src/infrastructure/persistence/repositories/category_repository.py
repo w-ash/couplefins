@@ -1,10 +1,14 @@
 from uuid import UUID
 
-from sqlalchemy import select, update as sa_update
+from sqlalchemy import update as sa_update
 
 from src.domain.entities.category import Category
 from src.infrastructure.persistence.models.category_model import CategoryModel
-from src.infrastructure.persistence.repositories.base import BaseRepository
+from src.infrastructure.persistence.repositories.base import (
+    BaseRepository,
+    optional_str,
+    optional_uuid,
+)
 
 
 class CategoryRepository(BaseRepository[Category, CategoryModel]):
@@ -15,7 +19,7 @@ class CategoryRepository(BaseRepository[Category, CategoryModel]):
         return Category(
             id=UUID(model.id),
             name=model.name,
-            group_id=UUID(model.group_id) if model.group_id else None,
+            group_id=optional_uuid(model.group_id),
             include_personal=model.include_personal,
         )
 
@@ -24,22 +28,15 @@ class CategoryRepository(BaseRepository[Category, CategoryModel]):
         return CategoryModel(
             id=str(entity.id),
             name=entity.name,
-            group_id=str(entity.group_id) if entity.group_id else None,
+            group_id=optional_str(entity.group_id),
             include_personal=entity.include_personal,
         )
 
     async def get_by_name(self, name: str) -> Category | None:
-        stmt = select(CategoryModel).where(CategoryModel.name == name)
-        result = await self._session.execute(stmt)
-        row = result.scalars().first()
-        return self._to_domain(row) if row else None
+        return await self._first(self._select(CategoryModel.name == name))
 
     async def get_unmapped(self) -> list[Category]:
-        stmt = select(CategoryModel).where(
-            CategoryModel.group_id.is_(None),
-        )
-        result = await self._session.execute(stmt)
-        return [self._to_domain(row) for row in result.scalars().all()]
+        return await self._where(CategoryModel.group_id.is_(None))
 
     async def unmap_by_group_id(self, group_id: UUID) -> int:
         stmt = (

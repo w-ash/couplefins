@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func
 
 from src.domain.entities.person import Person
 from src.infrastructure.persistence.models.person_model import PersonModel
@@ -35,13 +35,9 @@ class PersonRepository(BaseRepository[Person, PersonModel]):
         )
 
     async def get_by_name(self, name: str) -> Person | None:
-        stmt = select(PersonModel).where(func.lower(PersonModel.name) == name.lower())
-        result = await self._session.execute(stmt)
-        model = result.scalars().first()
-        return self._to_domain(model) if model else None
+        return await self._first(
+            self._select(func.lower(PersonModel.name) == name.lower())
+        )
 
     async def get_by_apple_sub(self, apple_sub: str) -> Person | None:
-        stmt = select(PersonModel).where(PersonModel.apple_sub == apple_sub)
-        result = await self._session.execute(stmt)
-        model = result.scalars().first()
-        return self._to_domain(model) if model else None
+        return await self._first(self._select(PersonModel.apple_sub == apple_sub))

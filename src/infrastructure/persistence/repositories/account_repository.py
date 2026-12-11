@@ -1,6 +1,5 @@
 from uuid import UUID
 
-from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 
 from src.domain.entities.account import ACCOUNT_KINDS, Account
@@ -51,9 +50,3 @@ class AccountRepository(BaseRepository[Account, AccountModel]):
             .on_conflict_do_nothing()
         )
         await self._execute_rowcount(stmt)
-
-    async def delete_by_ids(self, ids: list[UUID]) -> int:
-        if not ids:
-            return 0
-        stmt = delete(AccountModel).where(AccountModel.id.in_([str(i) for i in ids]))
-        return await self._execute_rowcount(stmt)

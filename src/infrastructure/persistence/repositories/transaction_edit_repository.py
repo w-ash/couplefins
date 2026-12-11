@@ -1,13 +1,16 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select
-
 from src.domain.entities.transaction_edit import TransactionEdit
 from src.infrastructure.persistence.models.transaction_edit_model import (
     TransactionEditModel,
 )
-from src.infrastructure.persistence.repositories.base import BaseRepository
+from src.infrastructure.persistence.repositories.base import (
+    BaseRepository,
+    id_strs,
+    optional_str,
+    optional_uuid,
+)
 
 
 class TransactionEditRepository(BaseRepository[TransactionEdit, TransactionEditModel]):
@@ -22,9 +25,7 @@ class TransactionEditRepository(BaseRepository[TransactionEdit, TransactionEditM
             old_value=model.old_value,
             new_value=model.new_value,
             edited_at=datetime.fromisoformat(model.edited_at),
-            edited_by_person_id=UUID(model.edited_by_person_id)
-            if model.edited_by_person_id
-            else None,
+            edited_by_person_id=optional_uuid(model.edited_by_person_id),
         )
 
     @staticmethod
@@ -36,28 +37,21 @@ class TransactionEditRepository(BaseRepository[TransactionEdit, TransactionEditM
             old_value=entity.old_value,
             new_value=entity.new_value,
             edited_at=entity.edited_at.isoformat(),
-            edited_by_person_id=str(entity.edited_by_person_id)
-            if entity.edited_by_person_id
-            else None,
+            edited_by_person_id=optional_str(entity.edited_by_person_id),
         )
 
     async def get_by_transaction_id(
         self, transaction_id: UUID
     ) -> list[TransactionEdit]:
-        stmt = (
-            select(TransactionEditModel)
-            .where(TransactionEditModel.transaction_id == str(transaction_id))
-            .order_by(TransactionEditModel.edited_at.desc())
+        return await self._many(
+            self._select(
+                TransactionEditModel.transaction_id == str(transaction_id)
+            ).order_by(TransactionEditModel.edited_at.desc())
         )
-        result = await self._session.execute(stmt)
-        return [self._to_domain(row) for row in result.scalars().all()]
 
     async def delete_by_transaction_ids(self, transaction_ids: list[UUID]) -> int:
         if not transaction_ids:
             return 0
-        stmt = delete(TransactionEditModel).where(
-            TransactionEditModel.transaction_id.in_([
-                str(tid) for tid in transaction_ids
-            ]),
+        return await self._delete_where(
+            TransactionEditModel.transaction_id.in_(id_strs(transaction_ids))
         )
-        return await self._execute_rowcount(stmt)

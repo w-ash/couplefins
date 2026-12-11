@@ -11,7 +11,7 @@ from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.work.links import AddLinkCommand, AddLinkUseCase
 from src.domain.entities.work import WorkLink
 from src.domain.exceptions import LoopError
-from src.infrastructure.persistence.repositories.factories import get_unit_of_work
+from src.infrastructure.persistence.repositories.unit_of_work import UnitOfWork
 from tests.integration.work._work import WorkApi, error_code
 
 
@@ -101,7 +101,7 @@ async def test_two_concurrent_writes_closing_a_loop_one_is_refused(
                     ctx=WriteContext(actor=Actor.person(alice), why="Race"),
                 )
                 async with sessions() as session:
-                    uow = get_unit_of_work(session)
+                    uow = UnitOfWork(session)
                     return await AddLinkUseCase().execute(command, uow)
 
             results = await asyncio.gather(

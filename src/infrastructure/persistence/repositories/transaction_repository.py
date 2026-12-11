@@ -6,7 +6,6 @@ from uuid import UUID
 from sqlalchemy import (
     ColumnElement,
     cast,
-    delete as sa_delete,
     exists,
     func,
     insert,
@@ -23,6 +22,10 @@ from src.infrastructure.persistence.models.transaction_model import TransactionM
 from src.infrastructure.persistence.repositories.base import (
     BaseRepository,
     date_year_prefix,
+    id_strs,
+    optional_date,
+    optional_decimal,
+    optional_iso,
     optional_str,
     optional_uuid,
 )
@@ -59,12 +62,8 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
             household=model.household,
             is_settlement=model.is_settlement,
             is_excluded=model.is_excluded,
-            original_date=(
-                date.fromisoformat(model.original_date) if model.original_date else None
-            ),
-            original_amount=(
-                Decimal(model.original_amount) if model.original_amount else None
-            ),
+            original_date=optional_date(model.original_date),
+            original_amount=optional_decimal(model.original_amount),
             depositor_person_id=optional_uuid(model.depositor_person_id),
             owner_shares=_owner_shares_entity(model.owner_shares),
         )
@@ -89,14 +88,8 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
             "payer_percentage": entity.payer_percentage,
             "is_settlement": entity.is_settlement,
             "is_excluded": entity.is_excluded,
-            "original_date": (
-                entity.original_date.isoformat() if entity.original_date else None
-            ),
-            "original_amount": (
-                str(entity.original_amount)
-                if entity.original_amount is not None
-                else None
-            ),
+            "original_date": optional_iso(entity.original_date),
+            "original_amount": optional_str(entity.original_amount),
             "depositor_person_id": optional_str(entity.depositor_person_id),
             "owner_shares": _owner_shares_column(entity.owner_shares),
         }
@@ -112,14 +105,6 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         await self._session.execute(insert(TransactionModel), values)
         await self._session.flush()
         return entities
-
-    async def delete_by_ids(self, ids: list[UUID]) -> int:
-        if not ids:
-            return 0
-        stmt = sa_delete(TransactionModel).where(
-            TransactionModel.id.in_([str(i) for i in ids])
-        )
-        return await self._execute_rowcount(stmt)
 
     async def update_mutable_fields_batch(
         self, entities: list[Transaction]
@@ -149,9 +134,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         return entities
 
     async def _query(self, *filters: ColumnElement[bool]) -> list[Transaction]:
-        stmt = select(TransactionModel).where(*filters)
-        result = await self._session.execute(stmt)
-        return [self._to_domain(row) for row in result.scalars().all()]
+        return await self._where(*filters)
 
     @staticmethod
     def _tag_filter(tags: tuple[str, ...] | None) -> list[ColumnElement[bool]]:
@@ -266,7 +249,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
 
     @staticmethod
     def _account_filter(account_ids: list[UUID]) -> ColumnElement[bool]:
-        return TransactionModel.account_id.in_([str(i) for i in account_ids])
+        return TransactionModel.account_id.in_(id_strs(account_ids))
 
     async def get_by_account_ids_and_original_date_range(
         self,
@@ -397,7 +380,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
             stmt = stmt.where(TransactionModel.category.not_in(excluding_categories))
         result = await self._session.execute(stmt)
         value = result.scalar_one_or_none()
-        return date.fromisoformat(value) if value else None
+        return optional_date(value)
 
     async def get_by_tag_prefixes(
         self, prefixes: Sequence[str], *, excluding_account_ids: Sequence[UUID] = ()

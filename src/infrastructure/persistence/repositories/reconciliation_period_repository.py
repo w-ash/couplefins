@@ -1,13 +1,17 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_
 
 from src.domain.entities.reconciliation_period import ReconciliationPeriod
 from src.infrastructure.persistence.models.reconciliation_period_model import (
     ReconciliationPeriodModel,
 )
-from src.infrastructure.persistence.repositories.base import BaseRepository
+from src.infrastructure.persistence.repositories.base import (
+    BaseRepository,
+    optional_datetime,
+    optional_iso,
+)
 
 
 class ReconciliationPeriodRepository(
@@ -22,9 +26,7 @@ class ReconciliationPeriodRepository(
             year=model.year,
             month=model.month,
             is_finalized=model.is_finalized,
-            finalized_at=datetime.fromisoformat(model.finalized_at)
-            if model.finalized_at
-            else None,
+            finalized_at=optional_datetime(model.finalized_at),
             notes=model.notes,
             created_at=datetime.fromisoformat(model.created_at),
         )
@@ -36,21 +38,18 @@ class ReconciliationPeriodRepository(
             year=entity.year,
             month=entity.month,
             is_finalized=entity.is_finalized,
-            finalized_at=entity.finalized_at.isoformat()
-            if entity.finalized_at
-            else None,
+            finalized_at=optional_iso(entity.finalized_at),
             notes=entity.notes,
             created_at=entity.created_at.isoformat(),
         )
 
     async def get_by_period(self, year: int, month: int) -> ReconciliationPeriod | None:
-        stmt = select(ReconciliationPeriodModel).where(
-            ReconciliationPeriodModel.year == year,
-            ReconciliationPeriodModel.month == month,
+        return await self._first(
+            self._select(
+                ReconciliationPeriodModel.year == year,
+                ReconciliationPeriodModel.month == month,
+            )
         )
-        result = await self._session.execute(stmt)
-        model = result.scalars().first()
-        return self._to_domain(model) if model else None
 
     async def get_by_periods(
         self, periods: set[tuple[int, int]]
@@ -64,13 +63,7 @@ class ReconciliationPeriodRepository(
             )
             for year, month in periods
         ]
-        stmt = select(ReconciliationPeriodModel).where(or_(*conditions))
-        result = await self._session.execute(stmt)
-        return [self._to_domain(m) for m in result.scalars().all()]
+        return await self._where(or_(*conditions))
 
     async def get_by_year(self, year: int) -> list[ReconciliationPeriod]:
-        stmt = select(ReconciliationPeriodModel).where(
-            ReconciliationPeriodModel.year == year
-        )
-        result = await self._session.execute(stmt)
-        return [self._to_domain(m) for m in result.scalars().all()]
+        return await self._where(ReconciliationPeriodModel.year == year)

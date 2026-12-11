@@ -33,9 +33,7 @@ from src.application.use_cases._shared.transaction_reads import (
     with_shares,
 )
 from src.domain.exceptions import ValidationError
-from src.domain.repositories.transaction_repository import (
-    TransactionRepositoryProtocol,
-)
+from src.domain.repositories.unit_of_work import TransactionRepositoryProtocol
 from tests.fixtures.factories import (
     ALICE,
     BOB,
