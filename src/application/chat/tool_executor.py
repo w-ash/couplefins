@@ -248,22 +248,13 @@ async def _outstanding_balance_summary(persons: list[Person]) -> dict[str, objec
     """The couple's total outstanding balance across all months."""
 
     ledger = await execute_use_case(_load_ledger)
-    span = _span_dict(ledger.span)
     summary: dict[str, object] = {
         "scope": "all_months",
-        "outstanding": _owed_dict(ledger.outstanding, persons),
-        "outstanding_span": span,
-        "remaining_balance": _fmt(
-            ledger.outstanding.amount if ledger.outstanding else Decimal(0)
-        ),
+        "balance": _owed_dict(ledger.outstanding, persons),
+        "span": _span_dict(ledger.span),
     }
-    if ledger.outstanding:
-        summary["net_from"] = _person_name(ledger.outstanding.from_person_id, persons)
-        summary["net_to"] = _person_name(ledger.outstanding.to_person_id, persons)
-        if span:
-            summary["month"] = f"{span['start']} to {span['end']}"
-    else:
-        summary["status"] = "Nothing outstanding — all months are settled"
+    if ledger.outstanding is None:
+        summary["note"] = "Nothing outstanding — all months are settled"
     return summary
 
 

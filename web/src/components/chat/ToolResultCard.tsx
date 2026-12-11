@@ -9,20 +9,23 @@ import { heroCardClass, tableHeaderRowClass } from "@/lib/layout";
 
 // --- Result type interfaces (mirror Python tool executor output) ---
 
+interface Owed {
+  amount: number;
+  from: string;
+  to: string;
+}
+
 interface SettlementResult {
   // "all_months" for the total-outstanding answer; absent for a month query.
-  scope?: string;
-  // Month label ("2026-03") or the outstanding span ("2026-03 to 2026-05").
+  scope?: "all_months";
+  // The month asked about ("2026-03"), or for all months the outstanding span.
   month?: string;
-  is_finalized?: boolean;
-  remaining_balance: number;
-  from?: string;
-  to?: string;
-  gross_amount?: number;
-  net_from?: string;
-  net_to?: string;
-  status?: string;
-  uploads?: { person: string; uploaded: boolean }[];
+  span?: { start: string; end: string } | null;
+  // What is still owed, null when nothing is; and for a month, what its
+  // charges owed before payments.
+  balance: Owed | null;
+  charged?: Owed | null;
+  note?: string;
 }
 
 interface BudgetGroup {
@@ -79,51 +82,43 @@ interface DashboardStatusResult {
 // --- Card variants ---
 
 function SettlementCard({ result }: { result: SettlementResult }) {
-  // The net direction is authoritative — payments can reverse who owes whom.
-  // A missing net direction with a gross balance means the month is settled.
-  const settled = result.from && !result.net_from;
-  const grossDiffers =
-    result.remaining_balance !== result.gross_amount ||
-    result.net_from !== result.from;
-  const grossContext = result.from &&
-    result.to &&
-    result.gross_amount != null &&
-    grossDiffers && (
-      <p className="text-xs text-muted-foreground">
-        {result.from} owed {result.to}{" "}
-        <span className="tabular-nums">
-          {formatCurrency(result.gross_amount)}
-        </span>{" "}
-        before payments
-      </p>
+  const { balance, charged } = result;
+  if (!balance && !charged)
+    return (
+      <div className={cn(heroCardClass, "px-4 py-3")}>
+        <p className="text-sm text-muted-foreground">{result.note}</p>
+      </div>
     );
-  // The all-months answer carries the outstanding span as its month label.
   const heading =
     result.scope === "all_months"
-      ? `Total outstanding${result.month ? ` · ${result.month}` : ""}`
+      ? `Total outstanding${result.span ? ` · ${result.span.start} to ${result.span.end}` : ""}`
       : `${result.month} settlement`;
+  // Payments can reverse who owes whom; the charge before them is context.
+  const chargedDiffers =
+    charged &&
+    (charged.amount !== balance?.amount || charged.from !== balance?.from);
 
   return (
     <div className={cn(heroCardClass, "px-4 py-3")}>
-      {result.net_from && result.net_to ? (
-        <>
-          <p className="text-xs text-muted-foreground">{heading}</p>
-          <p className="text-base font-medium">
-            {result.net_from} owes {result.net_to}{" "}
+      <p className="text-xs text-muted-foreground">{heading}</p>
+      <p className="text-base font-medium">
+        {balance ? (
+          <>
+            {balance.from} owes {balance.to}{" "}
             <span className="tabular-nums">
-              {formatCurrency(result.remaining_balance)}
+              {formatCurrency(balance.amount)}
             </span>
-          </p>
-          {grossContext}
-        </>
-      ) : settled ? (
-        <>
-          <p className="text-xs text-muted-foreground">{heading}</p>
-          <p className="text-base font-medium">All settled</p>
-          {grossContext}
-        </>
-      ) : (
-        <p className="text-sm text-muted-foreground">{result.status}</p>
+          </>
+        ) : (
+          "All settled"
+        )}
+      </p>
+      {chargedDiffers && (
+        <p className="text-xs text-muted-foreground">
+          {charged.from} owed {charged.to}{" "}
+          <span className="tabular-nums">{formatCurrency(charged.amount)}</span>{" "}
+          before payments
+        </p>
       )}
     </div>
   );

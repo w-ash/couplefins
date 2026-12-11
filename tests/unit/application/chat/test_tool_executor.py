@@ -208,16 +208,11 @@ async def test_settlement_balance_without_month_returns_outstanding(stub: Stub) 
     stub("_load_ledger", ledger)
     result = await execute_tool("get_settlement_balance", {}, CTX)
 
-    assert result["scope"] == "all_months"
-    assert result["outstanding"] == {
-        "amount": pytest.approx(842.0),
-        "from": "Alice",
-        "to": "Bob",
+    assert result == {
+        "scope": "all_months",
+        "balance": {"amount": pytest.approx(842.0), "from": "Alice", "to": "Bob"},
+        "span": {"start": "2026-03", "end": "2026-05"},
     }
-    assert result["outstanding_span"] == {"start": "2026-03", "end": "2026-05"}
-    assert result["remaining_balance"] == pytest.approx(842.0)
-    assert result["net_from"] == "Alice"
-    assert result["net_to"] == "Bob"
 
 
 async def test_settlement_balance_without_month_all_settled(stub: Stub) -> None:
@@ -233,10 +228,12 @@ async def test_settlement_balance_without_month_all_settled(stub: Stub) -> None:
     stub("_load_ledger", ledger)
     result = await execute_tool("get_settlement_balance", {}, CTX)
 
-    assert result["outstanding"] is None
-    assert result["outstanding_span"] is None
-    assert result["remaining_balance"] == pytest.approx(0.0)
-    assert "settled" in str(result["status"])
+    assert result == {
+        "scope": "all_months",
+        "balance": None,
+        "span": None,
+        "note": "Nothing outstanding — all months are settled",
+    }
 
 
 @pytest.mark.parametrize("tool_input", [{"year": 2026}, {"month": 3}])

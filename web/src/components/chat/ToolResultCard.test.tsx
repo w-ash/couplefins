@@ -185,12 +185,10 @@ describe("ToolResultCard", () => {
             result: {
               month: "2026-03",
               is_finalized: false,
-              remaining_balance: 147.5,
-              from: "Alice",
-              to: "Bob",
-              gross_amount: 147.5,
-              net_from: "Alice",
-              net_to: "Bob",
+              balance: { amount: 147.5, from: "Alice", to: "Bob" },
+              charged: { amount: 147.5, from: "Alice", to: "Bob" },
+              paid: null,
+              status: "unpaid",
               uploads: [],
             },
           }}
@@ -212,12 +210,10 @@ describe("ToolResultCard", () => {
             result: {
               month: "2026-03",
               is_finalized: false,
-              remaining_balance: 47.5,
-              from: "Alice",
-              to: "Bob",
-              gross_amount: 147.5,
-              net_from: "Alice",
-              net_to: "Bob",
+              balance: { amount: 47.5, from: "Alice", to: "Bob" },
+              charged: { amount: 147.5, from: "Alice", to: "Bob" },
+              paid: { amount: 100, from: "Alice", to: "Bob" },
+              status: "partially_settled",
               uploads: [],
             },
           }}
@@ -239,12 +235,10 @@ describe("ToolResultCard", () => {
             result: {
               month: "2026-03",
               is_finalized: false,
-              remaining_balance: 10,
-              from: "Alice",
-              to: "Bob",
-              gross_amount: 50,
-              net_from: "Bob",
-              net_to: "Alice",
+              balance: { amount: 10, from: "Bob", to: "Alice" },
+              charged: { amount: 50, from: "Alice", to: "Bob" },
+              paid: { amount: 60, from: "Alice", to: "Bob" },
+              status: "partially_settled",
               uploads: [],
             },
           }}
@@ -266,10 +260,10 @@ describe("ToolResultCard", () => {
             result: {
               month: "2026-03",
               is_finalized: false,
-              remaining_balance: 0,
-              from: "Alice",
-              to: "Bob",
-              gross_amount: 147.5,
+              balance: null,
+              charged: { amount: 147.5, from: "Alice", to: "Bob" },
+              paid: { amount: 147.5, from: "Alice", to: "Bob" },
+              status: "settled",
               uploads: [],
             },
           }}
@@ -290,16 +284,18 @@ describe("ToolResultCard", () => {
             result: {
               month: "2026-03",
               is_finalized: false,
-              remaining_balance: 0,
-              gross_amount: 0,
-              status: "No settlement needed this month",
+              balance: null,
+              charged: null,
+              paid: null,
+              status: "settled",
+              note: "No settlement-relevant charges this month",
               uploads: [],
             },
           }}
         />,
       );
       expect(
-        screen.getByText("No settlement needed this month"),
+        screen.getByText("No settlement-relevant charges this month"),
       ).toBeInTheDocument();
     });
 
@@ -313,12 +309,8 @@ describe("ToolResultCard", () => {
             kind: "read",
             result: {
               scope: "all_months",
-              outstanding: { amount: 642, from: "Bob", to: "Alice" },
-              outstanding_span: { start: "2026-03", end: "2026-05" },
-              remaining_balance: 642,
-              net_from: "Bob",
-              net_to: "Alice",
-              month: "2026-03 to 2026-05",
+              balance: { amount: 642, from: "Bob", to: "Alice" },
+              span: { start: "2026-03", end: "2026-05" },
             },
           }}
         />,
@@ -340,10 +332,9 @@ describe("ToolResultCard", () => {
             kind: "read",
             result: {
               scope: "all_months",
-              outstanding: null,
-              outstanding_span: null,
-              remaining_balance: 0,
-              status: "Nothing outstanding — all months are settled",
+              balance: null,
+              span: null,
+              note: "Nothing outstanding — all months are settled",
             },
           }}
         />,
