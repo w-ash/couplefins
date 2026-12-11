@@ -180,11 +180,20 @@ export function Combobox({
     [mode, value, onChange, closeDropdown],
   );
 
-  const createAndSelect = useCallback(() => {
-    const trimmed = query.trim();
-    if (!trimmed) return;
-    selectOption(trimmed);
-  }, [query, selectOption]);
+  // Text typed since the last choice.
+  const typed =
+    query.trim() !== "" && query !== (mode === "single" ? singleLabel : "");
+
+  /** Chooses the option the typed text names, else the text itself. */
+  const selectTyped = useCallback(() => {
+    const q = query.trim().toLowerCase();
+    const next =
+      options.find(
+        (o) => o.value.toLowerCase() === q || o.label.toLowerCase() === q,
+      )?.value ?? query.trim();
+    if (selectedSet.has(next)) setQuery("");
+    else selectOption(next);
+  }, [query, options, selectedSet, selectOption]);
 
   const removeChip = useCallback(
     (chipValue: string) => {
@@ -282,10 +291,14 @@ export function Combobox({
           if (highlightedIndex < flatFiltered.length) {
             selectOption(flatFiltered[highlightedIndex].value);
           } else if (showCreate) {
-            createAndSelect();
+            selectTyped();
           }
+        } else if (allowCreate && typed) {
+          e.preventDefault();
+          e.stopPropagation();
+          selectTyped();
         }
-        // If dropdown closed, let Enter propagate to parent (form save)
+        // Otherwise let Enter propagate to the parent (form save)
       } else if (e.key === "Escape") {
         if (open) {
           e.preventDefault();
@@ -315,8 +328,10 @@ export function Combobox({
       totalItems,
       flatFiltered,
       showCreate,
+      allowCreate,
+      typed,
       selectOption,
-      createAndSelect,
+      selectTyped,
       removeChip,
       closeDropdown,
     ],
@@ -463,7 +478,7 @@ export function Combobox({
               onMouseEnter={() => setHighlightedIndex(flatFiltered.length)}
               onMouseDown={(e) => {
                 e.preventDefault();
-                createAndSelect();
+                selectTyped();
               }}
             >
               <Plus className="size-3.5" />
