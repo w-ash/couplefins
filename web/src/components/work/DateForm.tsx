@@ -1,10 +1,14 @@
 import { useState } from "react";
 import type { DateKind, WorkItemResponse } from "@/api/generated/model";
 import { useSetDate } from "@/api/generated/work/work";
-import { cn } from "@/lib/cn";
-import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
 import { DATE_KIND_LABELS, useWorkSaved } from "@/lib/work";
-import { DateInput, FormActions, RefusalError, Select } from "./fields";
+import {
+  DateInput,
+  FormActions,
+  RefusalError,
+  Select,
+  TextField,
+} from "./fields";
 import { DATE_MOVE, WhyField } from "./WhyField";
 
 const KINDS = Object.keys(DATE_KIND_LABELS) as DateKind[];
@@ -58,15 +62,12 @@ export function DateForm({
         </Select>
         <DateInput label="Date" value={value} onChange={setValue} />
       </div>
-      <label className={fieldLabelClass}>
-        Source (where the date comes from)
-        <input
-          value={source}
-          onChange={(e) => setSource(e.target.value)}
-          placeholder="Email, a call, the plan"
-          className={cn("w-full", baseInputClass)}
-        />
-      </label>
+      <TextField
+        label="Source (where the date comes from)"
+        value={source}
+        onChange={setSource}
+        placeholder="Email, a call, the plan"
+      />
       <WhyField value={why} onChange={setWhy} need={DATE_MOVE} />
       <RefusalError error={save.error} fallback="Could not save the date" />
       <FormActions onCancel={onDone} canSave={canSave} pending={save.isPending}>

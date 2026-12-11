@@ -6,10 +6,8 @@ import {
   useReopenDecision,
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { cn } from "@/lib/cn";
-import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
 import { useInvalidateWork } from "@/lib/work";
-import { RefusalError } from "./fields";
+import { RefusalError, TextField } from "./fields";
 import { WhyField } from "./WhyField";
 
 /** Record a choice: pick one or pick any, with a why. The other options drop. */
@@ -79,14 +77,13 @@ export function ChooseForm({
           ))}
         </fieldset>
       )}
-      <label className={fieldLabelClass}>
-        {options.length ? "Outcome in words (optional)" : "Outcome in words"}
-        <input
-          value={outcome}
-          onChange={(e) => setOutcome(e.target.value)}
-          className={cn("w-full", baseInputClass)}
-        />
-      </label>
+      <TextField
+        label={
+          options.length ? "Outcome in words (optional)" : "Outcome in words"
+        }
+        value={outcome}
+        onChange={setOutcome}
+      />
       <WhyField value={why} onChange={setWhy} need="kept with the choice" />
       <RefusalError
         error={choose.error}

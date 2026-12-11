@@ -27,27 +27,7 @@ import {
 } from "./fields";
 import { DATE_MOVE, WhyField, whyOrDefault } from "./WhyField";
 
-/** The form's fields, all as text; "" is none. */
-type Draft = Record<FormField, string>;
-type FormField =
-  | "title"
-  | "status"
-  | "owner_person_id"
-  | "doer_party_id"
-  | "waiting_on_party_id"
-  | "asked_on"
-  | "expect_by"
-  | "target"
-  | "firm_due"
-  | "firm_due_set_by_party_id"
-  | "miss_cost"
-  | "lead_time_days"
-  | "notes"
-  | "pick"
-  | "decided_by"
-  | "fallback_option_id";
-
-const FIELDS: FormField[] = [
+const FIELDS = [
   "title",
   "status",
   "owner_person_id",
@@ -64,7 +44,10 @@ const FIELDS: FormField[] = [
   "pick",
   "decided_by",
   "fallback_option_id",
-];
+] as const;
+type FormField = (typeof FIELDS)[number];
+/** The form's fields, all as text; "" is none. */
+type Draft = Record<FormField, string>;
 
 function draftOf(
   item: WorkItemResponse | null,

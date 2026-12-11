@@ -68,11 +68,13 @@ export function TextField({
   value,
   onChange,
   type = "text",
+  placeholder,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   type?: "text" | "number";
+  placeholder?: string;
 }) {
   return (
     <label className={fieldLabelClass}>
@@ -81,6 +83,7 @@ export function TextField({
         type={type}
         min={type === "number" ? 0 : undefined}
         value={value}
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className={cn("w-full", baseInputClass)}
       />
