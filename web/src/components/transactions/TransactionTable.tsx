@@ -103,7 +103,8 @@ function SortableHeader({
 
 /**
  * The period's rows, sortable by column. A row opens its editor on click; Bulk Edit
- * selects rows and edits them together.
+ * selects rows and edits them together. On phones, where the payer and split columns
+ * are hidden, each row shows them under the merchant.
  */
 export function TransactionTable({
   transactions,
@@ -406,6 +407,10 @@ function TransactionRow({
             )}
             {tx.is_transfer && <GroupKindPill kind="transfer" />}
             {tx.is_income && <GroupKindPill kind="income" />}
+          </span>
+          <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground sm:hidden">
+            <PayerBadge tx={tx} lookups={lookups} />
+            {!tx.is_joint && <span className="tabular-nums">{split}</span>}
           </span>
         </td>
         <td

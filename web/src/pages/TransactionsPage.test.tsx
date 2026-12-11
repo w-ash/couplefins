@@ -379,6 +379,13 @@ describe("TransactionsPage", () => {
     });
   });
 
+  it("names the payer and split under the merchant, for phones", async () => {
+    renderWithProviders(<TransactionsPage />);
+    const merchantCell = (await screen.findByText("Restaurant")).closest("td");
+    if (!merchantCell) throw new Error("merchant cell not found");
+    expect(merchantCell).toHaveTextContent("Alice50%");
+  });
+
   it("ignores malformed amount params instead of filtering everything out", async () => {
     renderWithProviders(<TransactionsPage />, {
       routerProps: { initialEntries: ["/transactions?minAmt=abc"] },
@@ -602,11 +609,12 @@ describe("TransactionsPage", () => {
       expect(await screen.findAllByText("Joint · Joint Checking")).toHaveLength(
         2,
       );
+      // Each joint row marks itself twice: in Paid by, and under the merchant for phones.
       expect(
         screen.getAllByTitle(
           "Joint account — outside settlement; shares by owner",
         ),
-      ).toHaveLength(2);
+      ).toHaveLength(4);
     });
 
     it("offers owner shares, not the split editor, on a joint row", async () => {

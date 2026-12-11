@@ -268,7 +268,7 @@ export function BulkEditToolbar({
                 allowKeep
               />
             )}
-            <div className="flex items-center gap-2 text-sm text-muted-foreground sm:col-span-2">
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:col-span-2">
               <span className="w-16 shrink-0">Tags</span>
               <SegmentedControl
                 options={[...TAG_ACTIONS]}
@@ -286,7 +286,7 @@ export function BulkEditToolbar({
                 onChange={(v) => setSelectedTags(v as string[])}
                 placeholder="No change"
                 allowCreate={tagAction === "add"}
-                className="flex-1"
+                className="min-w-48 flex-1"
               />
             </div>
           </div>
