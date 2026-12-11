@@ -5,7 +5,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export interface HealthStyle {
+interface HealthStyle {
   color: string;
   barColor: string;
   label: string;
