@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { InlineSuccess } from "@/components/InlineSuccess";
 import { PageHeader } from "@/components/PageHeader";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
@@ -16,12 +17,13 @@ import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { CostLines } from "@/components/work/PlanFigures";
 import { StatePill } from "@/components/work/StatePill";
+import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { PAGE_PADDING } from "@/lib/layout";
-import { itemPath, staleText, type TrackerIndex } from "@/lib/work";
+import { itemPath, type TrackerIndex } from "@/lib/work";
 
 type Editing = "change" | "option" | null;
 
@@ -37,6 +39,7 @@ export function WorkDecisionPage() {
   const { tracker, persons, index, isLoading, error, refetch } = useWorkData();
   const readerId = useIdentityStore((s) => s.currentPersonId);
   const [editing, setEditing] = useState<Editing>(null);
+  const [recorded, setRecorded] = useState<string | null>(null);
   const close = () => setEditing(null);
   const decision = index.items.get(id);
   const options = decision
@@ -48,7 +51,6 @@ export function WorkDecisionPage() {
   const choosing =
     decision && ["open", "on_hold", "decided"].includes(decision.status);
   const settled = decision && ["decided", "final"].includes(decision.status);
-  const stale = decision && staleText(decision.flags);
 
   return (
     <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
@@ -99,9 +101,7 @@ export function WorkDecisionPage() {
                   Outcome: {decision.outcome}
                 </p>
               )}
-              {stale && (
-                <p className="text-xs text-warning-muted-foreground">{stale}</p>
-              )}
+              <StaleNote flags={decision.flags} />
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
@@ -153,7 +153,11 @@ export function WorkDecisionPage() {
                     decision.status === "decided" ? "Choose again" : "Choose"
                   }
                 />
-                <ChooseForm decision={decision} options={options} />
+                <ChooseForm
+                  decision={decision}
+                  options={options}
+                  onRecorded={setRecorded}
+                />
               </Card>
             )}
             {settled && (
@@ -170,6 +174,9 @@ export function WorkDecisionPage() {
                       : "Reopen"
                   }
                 />
+                {recorded && (
+                  <InlineSuccess>Recorded: {recorded}</InlineSuccess>
+                )}
                 <DecisionActions decision={decision} />
               </Card>
             )}

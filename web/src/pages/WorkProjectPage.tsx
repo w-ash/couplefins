@@ -19,6 +19,7 @@ import { ItemTitle } from "@/components/work/ItemTitle";
 import { LinksForm } from "@/components/work/LinksForm";
 import { CostLines } from "@/components/work/PlanFigures";
 import { HealthPill, StatePill } from "@/components/work/StatePill";
+import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
 import { formatDate, plural } from "@/lib/format";
@@ -28,7 +29,6 @@ import {
   DATE_KIND_LABELS,
   itemPath,
   itemRowId,
-  staleText,
   type TrackerIndex,
   TYPE_LABELS,
   useInvalidateWork,
@@ -282,7 +282,6 @@ function ItemRows({
   return (
     <ul className="mt-1 divide-y divide-border-muted">
       {rows.map(({ item, depth }) => {
-        const stale = staleText(item.flags);
         const known = facts(item, index);
         return (
           <li
@@ -296,7 +295,7 @@ function ItemRows({
             style={{ paddingLeft: `${Math.min(depth, 3) * 1}rem` }}
           >
             <div className="flex items-start justify-between gap-3">
-              <span className="flex min-w-0 items-center gap-1.5">
+              <span className="flex min-w-0 items-baseline gap-1.5">
                 {item.type !== "task" && <Pill>{TYPE_LABELS[item.type]}</Pill>}
                 <ItemTitle
                   path={item.type === "decision" ? itemPath(item) : null}
@@ -312,9 +311,7 @@ function ItemRows({
                 {known.join(" · ")}
               </p>
             )}
-            {stale && (
-              <p className="text-xs text-warning-muted-foreground">{stale}</p>
-            )}
+            <StaleNote flags={item.flags} />
             <div className="flex flex-wrap items-center gap-1">
               <RowAction
                 label="Change"

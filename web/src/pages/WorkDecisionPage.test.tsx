@@ -127,6 +127,7 @@ describe("WorkDecisionPage", () => {
         why: "Lasts longer",
       }),
     );
+    expect(await screen.findByText("Recorded: Metal roof")).toBeInTheDocument();
     await waitFor(() =>
       expect(
         screen.getByRole("list", { name: "Work for Metal roof" }),

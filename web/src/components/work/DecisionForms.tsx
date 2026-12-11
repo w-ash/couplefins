@@ -14,9 +14,11 @@ import { WhyField } from "./WhyField";
 export function ChooseForm({
   decision,
   options,
+  onRecorded,
 }: {
   decision: WorkItemResponse;
   options: WorkItemResponse[];
+  onRecorded: (summary: string) => void;
 }) {
   const invalidate = useInvalidateWork();
   const [chosen, setChosen] = useState<string[]>([]);
@@ -24,10 +26,18 @@ export function ChooseForm({
   const [why, setWhy] = useState("");
   const choose = useChooseOptions({
     mutation: {
-      onSuccess: () => {
+      onSuccess: (_, { data }) => {
         invalidate();
         setChosen([]);
         setWhy("");
+        onRecorded(
+          options
+            .filter((o) => data.option_ids?.includes(o.id))
+            .map((o) => o.title)
+            .join(", ") ||
+            data.outcome ||
+            "",
+        );
       },
     },
   });
@@ -84,7 +94,7 @@ export function ChooseForm({
         value={outcome}
         onChange={setOutcome}
       />
-      <WhyField value={why} onChange={setWhy} need="kept with the choice" />
+      <WhyField value={why} onChange={setWhy} needed />
       <RefusalError
         error={choose.error}
         fallback="Could not record the choice"
@@ -116,7 +126,7 @@ export function DecisionActions({ decision }: { decision: WorkItemResponse }) {
   const data = { option_ids: [], why: why.trim() };
   return (
     <div className="space-y-3">
-      <WhyField value={why} onChange={setWhy} need="needed" />
+      <WhyField value={why} onChange={setWhy} needed />
       <RefusalError
         error={failed?.error}
         fallback="Could not save the change"

@@ -127,9 +127,7 @@ describe("WorkProjectPage", () => {
     await user.type(within(dialog).getByLabelText(/^Source/), "a call");
     const save = within(dialog).getByRole("button", { name: "Save the date" });
     expect(save).toBeDisabled();
-    expect(
-      within(dialog).getByLabelText(/^Why \(needed for a date move\)/),
-    ).toBeRequired();
+    expect(within(dialog).getByLabelText(/^Why \(needed\)/)).toBeRequired();
 
     await user.type(
       within(dialog).getByLabelText(/^Why/),

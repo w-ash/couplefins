@@ -9,7 +9,7 @@ import {
   Select,
   TextField,
 } from "./fields";
-import { DATE_MOVE, WhyField } from "./WhyField";
+import { WhyField } from "./WhyField";
 
 const KINDS = Object.keys(DATE_KIND_LABELS) as DateKind[];
 
@@ -68,7 +68,7 @@ export function DateForm({
         onChange={setSource}
         placeholder="Email, a call, the plan"
       />
-      <WhyField value={why} onChange={setWhy} need={DATE_MOVE} />
+      <WhyField value={why} onChange={setWhy} needed />
       <RefusalError error={save.error} fallback="Could not save the date" />
       <FormActions onCancel={onDone} canSave={canSave} pending={save.isPending}>
         Save the date

@@ -429,7 +429,7 @@ for (const vp of VIEWPORTS) {
       const saveItem = form.getByRole("button", { name: "Save changes" });
       await expect(saveItem).toBeDisabled();
       await expect(
-        form.getByText("Why (needed for a date move)"),
+        form.getByText("Why (needed)"),
       ).toBeVisible();
 
       // A refusal shows its reason in plain words.

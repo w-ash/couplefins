@@ -27,7 +27,7 @@ import {
   Select,
   TextField,
 } from "./fields";
-import { DATE_MOVE, WhyField, whyOrDefault } from "./WhyField";
+import { WhyField, whyOrDefault } from "./WhyField";
 
 const FIELDS = [
   "title",
@@ -339,11 +339,7 @@ export function ItemForm({
           </div>
         )}
       </div>
-      <WhyField
-        value={why}
-        onChange={setWhy}
-        need={movesDate ? DATE_MOVE : undefined}
-      />
+      <WhyField value={why} onChange={setWhy} needed={movesDate} />
       <RefusalError error={mutation.error} fallback="Could not save the item" />
       <FormActions
         onCancel={onDone}
