@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, Field
 
+from src.application.use_cases._shared.command_validators import build_validated
 from src.application.use_cases.work.checks import TrackerChecks
 from src.application.use_cases.work.import_batch import (
     ImportBatch,
@@ -16,7 +17,6 @@ from src.application.use_cases.work.import_batch import (
     ImportParty,
     ImportPlace,
     ImportResult,
-    at_start_of,
 )
 from src.domain.entities.work import (
     DateKind,
@@ -25,6 +25,7 @@ from src.domain.entities.work import (
     PartyKind,
     Pick,
     SharedWith,
+    at_start_of,
 )
 
 
@@ -128,45 +129,29 @@ class ImportBatchRequest(BaseModel):
     def to_domain(self) -> ImportBatch:
         return ImportBatch(
             parties=tuple(
-                ImportParty(
-                    key=p.key,
-                    name=p.name,
-                    kind=p.kind,
-                    other_names=tuple(p.other_names),
-                    member_of=p.member_of,
-                    reach_by=p.reach_by,
-                    referred_by=p.referred_by,
-                    trade=p.trade,
-                    license=p.license,
-                    person_id=p.person_id,
-                )
-                for p in self.parties
+                build_validated(ImportParty, p.model_dump()) for p in self.parties
             ),
             places=tuple(
-                ImportPlace(
-                    key=p.key,
-                    name=p.name,
-                    other_names=tuple(p.other_names),
-                    part_of=p.part_of,
-                    area_key=p.area_key,
-                )
-                for p in self.places
+                build_validated(ImportPlace, p.model_dump()) for p in self.places
             ),
-            items=tuple(_item(i) for i in self.items),
+            items=tuple(
+                build_validated(
+                    ImportItem,
+                    i.model_dump(exclude={"dates"}),
+                    dates=tuple(
+                        build_validated(ImportDate, d.model_dump()) for d in i.dates
+                    ),
+                )
+                for i in self.items
+            ),
             links=tuple(
-                ImportLink(item=x.item, blocker=x.blocker, key=x.key)
-                for x in self.links
+                build_validated(ImportLink, x.model_dump()) for x in self.links
             ),
             changes=tuple(
-                ImportChange(
-                    item=c.item,
+                build_validated(
+                    ImportChange,
+                    c.model_dump(exclude={"at", "actor_kind", "channel"}),
                     at=_aware(c.at),
-                    field=c.field,
-                    old_value=c.old_value,
-                    new_value=c.new_value,
-                    why=c.why,
-                    source=c.source,
-                    key=c.key,
                 )
                 for c in self.changes
             ),
@@ -179,43 +164,6 @@ def _aware(at: datetime | date) -> datetime:
     if not isinstance(at, datetime):
         return at_start_of(at)
     return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
-
-
-def _item(i: ImportItemIn) -> ImportItem:
-    return ImportItem(
-        key=i.key,
-        type=i.type,
-        title=i.title,
-        status=i.status,
-        parent=i.parent,
-        former_ids=tuple(i.former_ids),
-        owner_person_id=i.owner_person_id,
-        doer=i.doer,
-        waiting_on=i.waiting_on,
-        asked_on=i.asked_on,
-        expect_by=i.expect_by,
-        target=i.target,
-        firm_due=i.firm_due,
-        firm_due_set_by=i.firm_due_set_by,
-        miss_cost=i.miss_cost,
-        lead_time_days=i.lead_time_days,
-        area_key=i.area_key,
-        shared_with=i.shared_with,
-        notes=i.notes,
-        pick=i.pick,
-        decided_by=i.decided_by,
-        outcome=i.outcome,
-        fallback=i.fallback,
-        replaces=i.replaces,
-        merged_into=i.merged_into,
-        places=tuple(i.places),
-        dates=tuple(
-            ImportDate(
-                kind=d.kind, value=d.value, source=d.source, confirmed_on=d.confirmed_on
-            )
-            for d in i.dates
-        ),
-    )
 
 
 class ImportResponse(BaseModel):

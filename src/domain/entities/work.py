@@ -11,8 +11,8 @@ The tracker stores no money figures (rule 9). ``area_key`` names an area of the 
 plan model.
 """
 
-from collections.abc import Mapping, Sequence
-from datetime import date, datetime
+from collections.abc import Iterable, Mapping
+from datetime import UTC, date, datetime, time
 import re
 from typing import Final, Literal, get_args
 from uuid import UUID
@@ -36,6 +36,8 @@ ITEM_STATUSES: tuple[ItemStatus, ...] = get_args(_ItemStatusValues)
 CLOSED_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"done", "dropped", "merged"})
 # Open work: not yet done, dropped, or merged, and past Proposed.
 OPEN_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"open", "on_hold", "decided"})
+# Work still to do: an item with any of these under it is not done.
+UNFINISHED_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"open", "on_hold"})
 # Open projects and decisions need an owner; these do not.
 OWNERLESS_STATUSES: Final[frozenset[ItemStatus]] = frozenset({
     "proposed",
@@ -84,6 +86,11 @@ REF_PREFIX: Final = "W-"
 def format_ref(ref: int) -> str:
     """The ref as agents see it, ``W-<n>``. Never shown on a page."""
     return f"{REF_PREFIX}{ref}"
+
+
+def at_start_of(day: date) -> datetime:
+    """Midnight UTC at the start of ``day``."""
+    return datetime.combine(day, time.min, tzinfo=UTC)
 
 
 def parse_ref(text: str) -> int | None:
@@ -172,27 +179,64 @@ class WorkItem:
         return self.status in CLOSED_STATUSES
 
 
+def check_parent(item_type: ItemType, parent: WorkItem | None) -> None:
+    """Raise ValueError unless a project has no parent, any other item has one, and an
+    option sits under a decision."""
+    if (item_type == "project") != (parent is None):
+        raise ValueError("A project has no parent, and every other item has one")
+    if item_type == "option" and (parent is None or parent.type != "decision"):
+        raise ValueError("An option sits under a decision")
+
+
+def check_fallback(item: WorkItem, fallback: WorkItem | None) -> None:
+    """Raise ValueError unless the item's fallback, if it has one, is one of its own
+    options."""
+    if item.fallback_option_id is not None and (
+        fallback is None or fallback.parent_id != item.id or fallback.type != "option"
+    ):
+        raise ValueError("A fallback is one of the decision's own options")
+
+
+def ancestors(item: WorkItem, items: Mapping[UUID, WorkItem]) -> list[WorkItem]:
+    """The items above ``item``, nearest first. The walk stops at a missing parent or a loop."""
+    chain: list[WorkItem] = []
+    seen = {item.id}
+    node = items.get(item.parent_id) if item.parent_id else None
+    while node is not None and node.id not in seen:
+        chain.append(node)
+        seen.add(node.id)
+        node = items.get(node.parent_id) if node.parent_id else None
+    return chain
+
+
 def owner_of(item: WorkItem, items: Mapping[UUID, WorkItem]) -> UUID | None:
     """The item's owner: its own, else the nearest owner up its parents."""
-    node: WorkItem | None = item
-    seen: set[UUID] = set()
-    while node is not None and node.id not in seen:
-        seen.add(node.id)
-        if node.owner_person_id is not None:
-            return node.owner_person_id
-        node = items.get(node.parent_id) if node.parent_id else None
-    return None
+    return next(
+        (
+            n.owner_person_id
+            for n in [item, *ancestors(item, items)]
+            if n.owner_person_id
+        ),
+        None,
+    )
 
 
-def descendants(root_id: UUID, items: Sequence[WorkItem]) -> list[WorkItem]:
-    """Every item under ``root_id``, level by level, each level in ``items`` order."""
-    found: list[WorkItem] = []
-    frontier = [root_id]
-    while frontier:
-        kids = [i for i in items if i.parent_id in frontier]
-        found.extend(kids)
-        frontier = [k.id for k in kids]
-    return found
+def children(parent_id: UUID, items: Iterable[WorkItem]) -> list[WorkItem]:
+    """The items directly under ``parent_id``, in ``items`` order."""
+    return [i for i in items if i.parent_id == parent_id]
+
+
+def descendants(root_id: UUID, items: Iterable[WorkItem]) -> list[WorkItem]:
+    """Every item under ``root_id`` as an outline: each child, in ``items`` order, then
+    everything under that child."""
+    under: dict[UUID | None, list[WorkItem]] = {}
+    for i in items:
+        under.setdefault(i.parent_id, []).append(i)
+
+    def walk(parent_id: UUID) -> list[WorkItem]:
+        return [x for kid in under.get(parent_id, []) for x in (kid, *walk(kid.id))]
+
+    return walk(root_id)
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -248,6 +292,17 @@ class Party:
     def __attrs_post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("A party needs a name")
+
+
+def people_of(party: Party, parties: Iterable[Party]) -> list[UUID]:
+    """The household people a party stands for: its own person, else its members'
+    people (sorted), else none."""
+    if party.person_id is not None:
+        return [party.person_id]
+    return sorted(
+        (p.person_id for p in parties if p.member_of_id == party.id and p.person_id),
+        key=str,
+    )
 
 
 @define(frozen=True, slots=True, kw_only=True)

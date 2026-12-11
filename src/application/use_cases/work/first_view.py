@@ -23,6 +23,7 @@ from src.domain.entities.work import (
     TrackerChange,
     WorkCapture,
     WorkItem,
+    ancestors,
     owner_of,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -83,27 +84,20 @@ def _section(lines: Sequence[Line], limit: int | None) -> Section:
 
 
 class _Lines:
-    def __init__(
-        self,
-        read: TrackerRead,
-        changes: Sequence[TrackerChange],
-        names: dict[UUID, str],
-    ) -> None:
+    def __init__(self, read: TrackerRead, names: dict[UUID, str]) -> None:
         self.read = read
         self.names = names
         self.last_status: dict[UUID, TrackerChange] = {}
         # Only an applied change sets the current value. A held change waits; a settled
         # one applied, if at all, as the settler's own change; an undone one has a
         # newer change that reverses it.
-        for c in sorted(changes, key=lambda c: c.at):
+        for c in sorted(read.changes, key=lambda c: c.at):
             if c.field in {"status", "ref"} and c.state == "applied":
                 self.last_status[c.record_id] = c
 
     def project_of(self, item: WorkItem) -> WorkItem | None:
-        node: WorkItem | None = item
-        while node is not None and node.type != "project":
-            node = self.read.items.get(node.parent_id) if node.parent_id else None
-        return node
+        chain = [item, *ancestors(item, self.read.items)]
+        return next((n for n in chain if n.type == "project"), None)
 
     def line(
         self, item: WorkItem, when: date | None = None, detail: str | None = None
@@ -147,10 +141,11 @@ async def first_view(
     uow: UnitOfWorkProtocol,
     person_id: UUID,
     section_limit: int | None = SECTION_LIMIT,
+    read: TrackerRead | None = None,
 ) -> FirstView:
-    """The first view for one person. ``section_limit=None`` keeps every line."""
-    read = await read_tracker(uow)
-    changes = await uow.tracker_changes.list_all()
+    """The first view for one person. ``section_limit=None`` keeps every line; ``read``
+    is a tracker read the caller already holds."""
+    read = read or await read_tracker(uow)
     names = {p.id: p.name for p in await uow.persons.get_all()}
     captures = [
         c
@@ -159,7 +154,7 @@ async def first_view(
     ]
     held = await held_for(uow, person_id)
     agent = await agent_changes_for(uow, person_id)
-    lines = _Lines(read, changes, names)
+    lines = _Lines(read, names)
     items = [i for i in read.items.values() if i.status in OPEN_STATUSES]
     lists = sorted(read.priority_lists, key=lambda lst: lst.written_at, reverse=True)
     newest = next(

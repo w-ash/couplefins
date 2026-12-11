@@ -45,6 +45,8 @@ class TrackerRead:
     priority_lists: tuple[PriorityList, ...]
     # Each item's area: its own, its places', or its parent's.
     areas: Mapping[UUID, str | None]
+    # The whole change log, oldest first.
+    changes: tuple[TrackerChange, ...]
     # Each item's first recorded start and finish: the fixed baseline a timeline shows
     # a moved date against.
     baselines: Mapping[UUID, Mapping[str, date]] = {}
@@ -66,6 +68,7 @@ async def read_tracker(
     )
     item_places = await uow.work_item_places.list_active()
     places = {p.id: p for p in await uow.places.list_all()}
+    changes = await uow.tracker_changes.list_all()
     place_areas: dict[UUID, list[str | None]] = {}
     for ip in item_places:
         place_areas.setdefault(ip.item_id, []).append(places[ip.place_id].area_key)
@@ -81,7 +84,8 @@ async def read_tracker(
         former_ids=await uow.former_ids.list_all(),
         priority_lists=tuple(await uow.priority_lists.list_all()),
         areas=areas(tracker, place_areas),
-        baselines=baselines(await uow.tracker_changes.list_all()),
+        changes=tuple(changes),
+        baselines=baselines(changes),
     )
 
 

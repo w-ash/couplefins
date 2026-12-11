@@ -2,13 +2,12 @@
 decisions not under a project or with no owner (Proposed aside), and every former ID."""
 
 from collections.abc import Mapping
-from uuid import UUID
 
 from attrs import define
 
-from src.domain.entities.work import OPEN_STATUSES, WorkItem, format_ref
+from src.domain.entities.work import OPEN_STATUSES, ancestors, format_ref
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_graph import GraphItem, GraphLink, find_loop
+from src.domain.work_graph import find_loop
 
 
 @define(frozen=True, slots=True)
@@ -25,15 +24,6 @@ class TrackerChecks:
         return not (self.loops or self.unplaced or self.unowned)
 
 
-def _chain(item: WorkItem, by_id: Mapping[UUID, WorkItem]) -> list[WorkItem]:
-    chain: list[WorkItem] = []
-    node: WorkItem | None = item
-    while node is not None and node not in chain:
-        chain.append(node)
-        node = by_id.get(node.parent_id) if node.parent_id else None
-    return chain
-
-
 async def run_checks(uow: UnitOfWorkProtocol) -> TrackerChecks:
     items = await uow.work_items.list_all()
     links = await uow.work_links.list_active()
@@ -45,13 +35,12 @@ async def run_checks(uow: UnitOfWorkProtocol) -> TrackerChecks:
         by_status = counts.setdefault(i.type, {})
         by_status[i.status] = by_status.get(i.status, 0) + 1
     loop = find_loop(
-        [GraphItem(i.id, i.parent_id) for i in items],
-        [GraphLink(x.item_id, x.blocker_id) for x in links],
+        {i.id: i.parent_id for i in items}, [(x.item_id, x.blocker_id) for x in links]
     )
     live = [
         i for i in items if i.type in {"task", "decision"} and i.status in OPEN_STATUSES
     ]
-    chains = {i.id: _chain(i, by_id) for i in live}
+    chains = {i.id: [i, *ancestors(i, by_id)] for i in live}
     return TrackerChecks(
         counts=counts,
         links=tuple(sorted((ref[x.item_id], ref[x.blocker_id]) for x in links)),

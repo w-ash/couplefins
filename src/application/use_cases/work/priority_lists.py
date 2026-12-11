@@ -10,9 +10,10 @@ from src.application.use_cases._shared.tracker_writes import (
     PRIORITY_LISTS,
     ChangeRecorder,
     WriteContext,
+    built,
 )
 from src.domain.entities.work import PriorityList, PriorityStep
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import NotFoundError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -30,23 +31,22 @@ async def create_priority_list(
 ) -> PriorityList:
     """Write a new list. Raise ValidationError for a list with no steps."""
     recorder = ChangeRecorder.start(ctx)
-    try:
-        new = PriorityList(
-            id=uuid4(),
-            writer_person_id=writer_person_id,
-            written_at=ctx.at,
-            steps=tuple(
-                PriorityStep(
-                    id=uuid4(),
-                    position=n,
-                    text=s.text.strip(),
-                    item_ids=tuple(s.item_ids),
-                )
-                for n, s in enumerate(steps, start=1)
-            ),
-        )
-    except ValueError as e:
-        raise ValidationError(str(e)) from e
+    new = built(
+        PriorityList,
+        id=uuid4(),
+        writer_person_id=writer_person_id,
+        written_at=ctx.at,
+        steps=tuple(
+            built(
+                PriorityStep,
+                id=uuid4(),
+                position=n,
+                text=s.text.strip(),
+                item_ids=tuple(s.item_ids),
+            )
+            for n, s in enumerate(steps, start=1)
+        ),
+    )
     item_ids = [i for s in new.steps for i in s.item_ids]
     found = {i.id for i in await uow.work_items.get_by_ids(item_ids)}
     missing = set(item_ids) - found

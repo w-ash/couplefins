@@ -29,7 +29,16 @@ from uuid import UUID
 
 from attrs import define
 
-from src.domain.entities.work import DateKind, ItemDate, WorkItem, WorkLink
+from src.domain.entities.work import (
+    UNFINISHED_STATUSES,
+    DateKind,
+    ItemDate,
+    WorkItem,
+    WorkLink,
+    ancestors,
+    children,
+    descendants,
+)
 
 type ItemState = Literal[
     "proposed",
@@ -66,25 +75,13 @@ class Tracker:
     last_changed: Mapping[UUID, datetime]
 
     def children(self, item_id: UUID) -> list[WorkItem]:
-        return [i for i in self.items.values() if i.parent_id == item_id]
+        return children(item_id, self.items.values())
 
     def descendants(self, item_id: UUID) -> list[WorkItem]:
-        found: list[WorkItem] = []
-        frontier = [item_id]
-        while frontier:
-            kids = [i for p in frontier for i in self.children(p)]
-            found.extend(kids)
-            frontier = [k.id for k in kids]
-        return found
+        return descendants(item_id, self.items.values())
 
     def ancestors(self, item: WorkItem) -> list[WorkItem]:
-        chain: list[WorkItem] = []
-        parent = item.parent_id
-        while parent is not None and parent in self.items:
-            node = self.items[parent]
-            chain.append(node)
-            parent = node.parent_id
-        return chain
+        return ancestors(item, self.items)
 
     def date_of(self, item_id: UUID, kind: DateKind) -> date | None:
         found = self.dates.get(item_id, {}).get(kind)
@@ -228,7 +225,7 @@ def _has_open_work(tracker: Tracker, project: WorkItem) -> bool:
     anything under an option pending or not chosen do not count.
     """
     return any(
-        i.status in {"open", "on_hold"}
+        i.status in UNFINISHED_STATUSES
         and not (i.type == "option" and i.status == "open")
         and not _inactive(tracker, i)
         for i in tracker.descendants(project.id)

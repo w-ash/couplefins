@@ -8,23 +8,27 @@ lock and runs the loop check (rule 1).
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
-from itertools import starmap
 from typing import Final, cast
 from uuid import UUID, uuid4
 
 from attrs import asdict, define, evolve, field
 
+from src.application.use_cases._shared.command_validators import as_validation_error
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.config.settings import get_settings
 from src.domain.entities.work import (
+    UNFINISHED_STATUSES,
     ActorKind,
     ChangeState,
     Channel,
+    DateKind,
     ItemDate,
     ItemPlace,
     Place,
     TrackerChange,
     WorkItem,
+    WorkLink,
+    check_fallback,
     descendants,
     format_ref,
 )
@@ -34,7 +38,7 @@ from src.domain.exceptions import (
     ValidationError,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_graph import GraphItem, GraphLink, find_loop
+from src.domain.work_graph import find_loop
 
 ITEMS: Final = "work_items"
 LINKS: Final = "work_links"
@@ -68,8 +72,6 @@ UPDATABLE: Final = frozenset({
     "fallback_option_id",
     "replaces_id",
 })
-# Statuses that keep a parent from being done.
-_STILL_OPEN: Final = frozenset({"open", "on_hold"})
 
 
 @define(frozen=True, slots=True)
@@ -112,13 +114,9 @@ class WriteContext:
             raise ValidationError("An agent's change names its source")
 
 
-def tracker_is_open() -> bool:
-    return get_settings().tracker.open
-
-
 def require_open(ctx: WriteContext) -> None:
     """Refuse every tracker write but the import while the tracker is closed."""
-    if ctx.actor.kind != "import" and not tracker_is_open():
+    if ctx.actor.kind != "import" and not get_settings().tracker.open:
         raise TrackerClosedError(
             "The work tracker is not open yet: it opens when the current tracker moves in"
         )
@@ -164,8 +162,12 @@ class ChangeRecorder:
         why: str | None = None,
         source: str | None = None,
         force: bool = False,
+        for_person: UUID | None = None,
     ) -> TrackerChange | None:
-        """Record one field's change; nothing when the value is unchanged, unless forced."""
+        """Record one field's change; nothing when the value is unchanged, unless forced.
+
+        ``for_person`` holds the change for that person instead of the actor's.
+        """
         old_text, new_text = as_text(old), as_text(new)
         if (
             old_text == new_text
@@ -180,7 +182,7 @@ class ChangeRecorder:
             at=at or self.ctx.at,
             actor_kind=actor.kind,
             person_id=actor.person_id,
-            for_person_id=actor.for_person_id,
+            for_person_id=for_person or actor.for_person_id,
             token_name=actor.token_name,
             role=actor.role,
             channel=actor.channel,
@@ -204,22 +206,26 @@ class ChangeRecorder:
     ) -> None:
         """One change per field that differs between two records of the same class.
 
-        The id, the creation time, and the ref are left out: a new item's ref is
-        recorded once, as ``W-<n>``, by its caller.
+        The id and the creation time are left out; an item's ref is recorded as ``W-<n>``.
         """
-        new_values = cast(dict[str, object], asdict(after, recurse=False))  # pyright: ignore[reportArgumentType]
-        old_values = (
-            cast(dict[str, object], asdict(before, recurse=False))  # pyright: ignore[reportArgumentType]
-            if before is not None
-            else {}
-        )
-        for name, new in new_values.items():
-            if name not in {"id", "created_at", "ref"}:
+        old_values = _fields(before) if before is not None else {}
+        for name, new in _fields(after).items():
+            if name not in {"id", "created_at"}:
                 self.record(table, record_id, name, old_values.get(name), new)
 
     async def save(self, uow: UnitOfWorkProtocol) -> None:
+        """Save the changes recorded so far, and start a new list."""
         if self.changes:
             await uow.tracker_changes.add_batch(self.changes)
+            self.changes = []
+
+
+def _fields(record: object) -> dict[str, object]:
+    """A record's fields by name, an item's ref as ``W-<n>``."""
+    found = cast(dict[str, object], asdict(record, recurse=False))  # pyright: ignore[reportArgumentType]
+    if "ref" in found:
+        found["ref"] = format_ref(cast(int, found["ref"]))
+    return found
 
 
 def field_value(record: object, name: str) -> object:
@@ -253,32 +259,56 @@ async def check_no_loop(
     *,
     moved: Sequence[WorkItem] = (),
     added: Sequence[tuple[UUID, UUID]] = (),
-) -> None:
-    """Under the graph lock, refuse a write that would close a loop (rule 1)."""
+) -> list[WorkItem]:
+    """Under the graph lock, refuse a write that would close a loop (rule 1).
+
+    ``added`` holds new (item, blocker) pairs. Return every item, as stored.
+    """
     await uow.work_items.lock_graph()
     items = await uow.work_items.list_all()
-    graph = {i.id: GraphItem(i.id, i.parent_id) for i in [*items, *moved]}
-    links = [
-        GraphLink(link.item_id, link.blocker_id)
-        for link in await uow.work_links.list_active()
-    ]
-    loop = find_loop(graph.values(), [*links, *starmap(GraphLink, added)])
+    links = [(x.item_id, x.blocker_id) for x in await uow.work_links.list_active()]
+    loop = find_loop({i.id: i.parent_id for i in [*items, *moved]}, [*links, *added])
     if loop:
         by_id = {i.id: i for i in items}
         names = [format_ref(by_id[i].ref) if i in by_id else str(i) for i in loop]
         raise LoopError(f"That would make a loop: {' -> '.join(names)}")
+    return items
 
 
 def new_date(
-    item_id: UUID, kind: str, value: date | None, source: str, confirmed: date | None
+    item_id: UUID,
+    kind: DateKind,
+    value: date | None,
+    source: str,
+    confirmed: date | None,
 ) -> ItemDate:
     return ItemDate(
         id=uuid4(),
         item_id=item_id,
-        kind=kind,  # pyright: ignore[reportArgumentType]
+        kind=kind,
         value=value,
         source=source,
         confirmed_on=confirmed,
+    )
+
+
+async def save_link(
+    uow: UnitOfWorkProtocol, recorder: ChangeRecorder, item_id: UUID, blocker: WorkItem
+) -> WorkLink:
+    """Make ``blocker`` block the item, and record it. The change is saved first: the
+    link names it."""
+    change = recorder.record(
+        LINKS, item_id, "blocked_by", None, format_ref(blocker.ref)
+    )
+    await recorder.save(uow)
+    return await uow.work_links.save(
+        WorkLink(
+            id=uuid4(),
+            item_id=item_id,
+            blocker_id=blocker.id,
+            added_change_id=change.id if change else None,
+            ended_change_id=None,
+        )
     )
 
 
@@ -295,19 +325,20 @@ async def put_item_at(
 async def _check_done(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
     """An item is done only when nothing under it is still open."""
     items = await uow.work_items.list_all()
-    open_under = sum(1 for k in descendants(item.id, items) if k.status in _STILL_OPEN)
+    open_under = sum(
+        1 for k in descendants(item.id, items) if k.status in UNFINISHED_STATUSES
+    )
     if open_under:
         raise ValidationError(
             f"{open_under} item(s) under this one are still open; finish or drop them first"
         )
 
 
-async def check_fallback(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
-    if item.fallback_option_id is None:
-        return
-    option = await uow.work_items.get_by_id(item.fallback_option_id)
-    if option is None or option.parent_id != item.id or option.type != "option":
-        raise ValidationError("A fallback is one of the decision's own options")
+async def require_fallback(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
+    """Raise ValidationError unless the item's fallback is one of its own options."""
+    if item.fallback_option_id is not None:
+        option = await uow.work_items.get_by_id(item.fallback_option_id)
+        as_validation_error(check_fallback, item, option)
 
 
 async def apply_item_changes(
@@ -333,7 +364,7 @@ async def apply_item_changes(
     updated = patched(item, changes)
     if updated.status == "done" and item.status != "done":
         await _check_done(uow, updated)
-    await check_fallback(uow, updated)
+    await require_fallback(uow, updated)
     saved = await uow.work_items.save(updated)
     for name in changes:
         recorder.record(

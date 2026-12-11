@@ -5,12 +5,19 @@ from attrs import evolve
 import pytest
 
 from src.domain.entities.work import (
+    Party,
     PriorityList,
     TrackerChange,
     WorkLink,
+    ancestors,
     check_agent_label,
+    check_fallback,
+    check_parent,
+    descendants,
     format_ref,
+    owner_of,
     parse_ref,
+    people_of,
 )
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import make_work_item
@@ -67,6 +74,73 @@ def test_refs() -> None:
     assert parse_ref("w-142") == 142
     assert parse_ref("142") == 142
     assert parse_ref("AC-142") is None
+
+
+class TestTree:
+    """Project P holds tasks A and B; A holds A1, B holds B1 (refs out of order)."""
+
+    p = make_work_item(type="project", parent_id=None, owner_person_id=uuid4(), ref=1)
+    a = make_work_item(parent_id=p.id, ref=2)
+    b = make_work_item(parent_id=p.id, ref=3)
+    b1 = make_work_item(parent_id=b.id, ref=4)
+    a1 = make_work_item(parent_id=a.id, ref=5)
+    items = (p, a, b, b1, a1)
+
+    def test_descendants_read_as_an_outline(self) -> None:
+        assert descendants(self.p.id, self.items) == [self.a, self.a1, self.b, self.b1]
+        assert descendants(self.a1.id, self.items) == []
+
+    def test_ancestors_nearest_first_and_owner_from_above(self) -> None:
+        by_id = {i.id: i for i in self.items}
+        assert ancestors(self.a1, by_id) == [self.a, self.p]
+        assert owner_of(self.a1, by_id) == self.p.owner_person_id
+
+    def test_ancestors_stop_at_a_loop(self) -> None:
+        x = make_work_item()
+        y = make_work_item(parent_id=x.id)
+        x = evolve(x, parent_id=y.id)
+        assert ancestors(x, {x.id: x, y.id: y}) == [y]
+
+
+def test_parent_suits_the_type() -> None:
+    decision = make_work_item(type="decision", pick="one", owner_person_id=uuid4())
+    check_parent("option", decision)
+    check_parent("project", None)
+    with pytest.raises(ValueError, match="option sits under a decision"):
+        check_parent("option", make_work_item())
+    with pytest.raises(ValueError, match="project has no parent"):
+        check_parent("task", None)
+
+
+def test_fallback_is_one_of_its_own_options() -> None:
+    decision = make_work_item(type="decision", pick="one", owner_person_id=uuid4())
+    option = make_work_item(type="option", parent_id=decision.id)
+    with_fallback = evolve(decision, fallback_option_id=option.id)
+    check_fallback(with_fallback, option)
+    check_fallback(decision, None)
+    for wrong in (None, make_work_item(type="option"), evolve(option, type="task")):
+        with pytest.raises(ValueError, match="own options"):
+            check_fallback(with_fallback, wrong)
+
+
+def test_people_of_a_party() -> None:
+    alice, bob = uuid4(), uuid4()
+    both = Party(id=uuid4(), name="Alice and Bob", kind="group")
+    members = [
+        Party(
+            id=uuid4(), name="Bob", kind="person", person_id=bob, member_of_id=both.id
+        ),
+        Party(
+            id=uuid4(),
+            name="Alice",
+            kind="person",
+            person_id=alice,
+            member_of_id=both.id,
+        ),
+    ]
+    assert people_of(members[0], members) == [bob]
+    assert people_of(both, members) == sorted([alice, bob], key=str)
+    assert people_of(Party(id=uuid4(), name="A firm", kind="firm"), members) == []
 
 
 def test_link_cannot_block_itself() -> None:
