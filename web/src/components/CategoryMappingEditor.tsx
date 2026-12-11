@@ -222,7 +222,7 @@ function GroupCard({
   return (
     <>
       <Card padding="none">
-        <div className="flex items-center gap-3 p-4">
+        <div className="flex min-h-13 items-center gap-3 px-4 py-1">
           {editing ? (
             <>
               <ExpandChevron expanded={expanded} />
@@ -248,7 +248,7 @@ function GroupCard({
               type="button"
               aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
             >
               <ExpandChevron expanded={expanded} />
               <GroupIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -305,7 +305,7 @@ function GroupCard({
               />
             </div>
 
-            <div className="flex items-center gap-4 border-t border-border-muted px-4 py-3">
+            <div className="flex flex-wrap items-center gap-x-4 border-t border-border-muted px-4 py-1 *:min-h-11">
               {editing ? (
                 <>
                   <Button variant="quiet" tone="primary" onClick={saveRename}>
