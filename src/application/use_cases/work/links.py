@@ -119,14 +119,7 @@ class SetDateUseCase:
         recorder = ChangeRecorder.start(command.ctx)
         async with uow:
             await require_item(uow, command.item_id)
-            current = next(
-                (
-                    d
-                    for d in await uow.work_dates.list_for(command.item_id)
-                    if d.kind == command.kind
-                ),
-                None,
-            )
+            current = await uow.work_dates.get_for(command.item_id, command.kind)
             confirmed = command.confirmed_on or command.ctx.at.date()
             updated = (
                 evolve(

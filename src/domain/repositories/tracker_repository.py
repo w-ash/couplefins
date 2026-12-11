@@ -5,6 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from src.domain.entities.work import (
+    DateKind,
     ItemDate,
     ItemPlace,
     Party,
@@ -33,7 +34,8 @@ class WorkItemRepositoryProtocol(Protocol):
 
 class ItemDateRepositoryProtocol(Protocol):
     async def list_all(self) -> list[ItemDate]: ...
-    async def list_for(self, item_id: UUID) -> list[ItemDate]: ...
+    # The item's date of this kind; an item has at most one of each.
+    async def get_for(self, item_id: UUID, kind: DateKind) -> ItemDate | None: ...
     async def save(self, entity: ItemDate) -> ItemDate: ...
 
 

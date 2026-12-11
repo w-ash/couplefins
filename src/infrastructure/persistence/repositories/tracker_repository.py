@@ -17,6 +17,7 @@ from src.domain.entities.work import (
     PICKS,
     SETTLED_OUTCOMES,
     SHARED_WITH,
+    DateKind,
     ItemDate,
     ItemPlace,
     Party,
@@ -191,11 +192,11 @@ class ItemDateRepository(NoDeleteRepository[ItemDate, WorkItemDateModel]):
     async def list_all(self) -> list[ItemDate]:
         return await self.get_all()
 
-    async def list_for(self, item_id: UUID) -> list[ItemDate]:
+    async def get_for(self, item_id: UUID, kind: DateKind) -> ItemDate | None:
         stmt = select(WorkItemDateModel).where(
-            WorkItemDateModel.item_id == str(item_id)
+            WorkItemDateModel.item_id == str(item_id), WorkItemDateModel.kind == kind
         )
-        return await self._many(stmt)
+        return await self._one(stmt)
 
 
 class WorkLinkRepository(NoDeleteRepository[WorkLink, WorkLinkModel]):

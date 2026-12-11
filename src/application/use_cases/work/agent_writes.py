@@ -267,15 +267,9 @@ class AgentSetDateUseCase:
         _require_agent(ctx)
         async with uow:
             await require_item_for_update(uow, command.item_id)
-            current = next(
-                (
-                    d.value
-                    for d in await uow.work_dates.list_for(command.item_id)
-                    if d.kind == command.kind
-                ),
-                None,
-            )
-            old, new = as_text(current), as_text(command.value)
+            current = await uow.work_dates.get_for(command.item_id, command.kind)
+            old = as_text(current.value if current else None)
+            new = as_text(command.value)
             stale = command.expect is not None and command.expect != old
             if command.dry_run:
                 return AgentDateResult(
