@@ -203,9 +203,10 @@ describe("DashboardPage", () => {
     await waitFor(() => {
       expect(screen.getByText("Household spending")).toBeInTheDocument();
       expect(screen.getByText("Household YTD")).toBeInTheDocument();
-      expect(screen.getByText("YTD balance")).toBeInTheDocument();
-      expect(screen.getByText("Settled this year")).toBeInTheDocument();
     });
+    // The hero carries the year's balance and payments; no tile repeats them.
+    expect(screen.queryByText("YTD balance")).not.toBeInTheDocument();
+    expect(screen.queryByText("Settled this year")).not.toBeInTheDocument();
   });
 
   it("shows partial upload status when only one person uploaded", async () => {

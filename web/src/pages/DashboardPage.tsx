@@ -24,7 +24,6 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
 import { UploadStatusRow } from "@/components/UploadStatusRow";
 import {
-  buildSettlementLabel,
   currentYear,
   formatCurrency,
   formatMonthYear,
@@ -49,16 +48,18 @@ function timeLabels(data: DashboardResponse) {
 
 type Stat = { label: string; value: string; description: string };
 
-/** The stat tiles each scope shows; the time labels name the month and the year to it. */
+/**
+ * The stat tiles each scope shows; the time labels name the month and the year to it.
+ * The year's balance and payments are the hero's, so no tile repeats them.
+ */
 const STATS_BY_SCOPE: Record<
   DashboardScope,
   (
     data: DashboardResponse,
     time: { thisMonth: string; ytdRange: string },
-    personNames: Map<string, string>,
   ) => Stat[]
 > = {
-  household: (data, { thisMonth, ytdRange }, personNames) => [
+  household: (data, { thisMonth, ytdRange }) => [
     {
       label: "Household spending",
       value: formatCurrency(data.household_spending_month),
@@ -68,16 +69,6 @@ const STATS_BY_SCOPE: Record<
       label: "Household YTD",
       value: formatCurrency(data.household_spending_ytd),
       description: `Cumulative household spending, ${ytdRange}`,
-    },
-    {
-      label: "YTD balance",
-      value: buildSettlementLabel(data.ytd_net_settlement, personNames),
-      description: `Net settlement, ${ytdRange}`,
-    },
-    {
-      label: "Settled this year",
-      value: formatCurrency(data.ytd_total_settled),
-      description: "Payments recorded between you",
     },
   ],
   personal: (data, { thisMonth, ytdRange }) => [
@@ -102,7 +93,7 @@ const STATS_BY_SCOPE: Record<
       description: `All my spending, ${ytdRange}`,
     },
   ],
-  all: (data, { thisMonth, ytdRange }, personNames) => [
+  all: (data, { thisMonth, ytdRange }) => [
     {
       label: "Total spending",
       value: formatCurrency(data.total_all_spending_month ?? 0),
@@ -112,11 +103,6 @@ const STATS_BY_SCOPE: Record<
       label: "Household portion",
       value: formatCurrency(data.household_spending_month),
       description: "All expenses in the household budget",
-    },
-    {
-      label: "YTD balance",
-      value: buildSettlementLabel(data.ytd_net_settlement, personNames),
-      description: `Net settlement, ${ytdRange}`,
     },
     {
       label: "Total spending YTD",
@@ -226,11 +212,7 @@ export function DashboardPage() {
               />
 
               <StatsGrid
-                stats={STATS_BY_SCOPE[scope](
-                  data,
-                  timeLabels(data),
-                  personNames,
-                )}
+                stats={STATS_BY_SCOPE[scope](data, timeLabels(data))}
               />
 
               <QuickActions scope={scope} />
