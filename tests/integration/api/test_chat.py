@@ -10,12 +10,12 @@ from src.application.chat.protocols import LLMResponse, ToolUseBlock
 from src.domain.exceptions import ChatUnavailableError
 from src.interface.api.dependencies import get_llm_client
 from tests.fixtures.fake_llm_client import FakeLLMClient, FakeScript
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import setup_and_login, upload_csv
 
-_SIMPLE_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2026-03-01,Grocery Store,Groceries,Checking,,,-50.00,shared
+_SIMPLE_CSV = monarch_csv("""2026-03-01,Grocery Store,Groceries,Checking,,,-50.00,shared
 2026-03-02,Electric Co,Gas & Electric,Checking,,,-120.00,shared
-"""
+""")
 
 
 def _get_app(client: AsyncClient) -> object:
@@ -488,10 +488,9 @@ async def test_tool_execution_error(client: AsyncClient) -> None:
 # --- Test 6b: search_transactions by tag namespace ---
 
 
-_LINES_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2026-03-01,Lender,Groceries,Checking,,,-100.00,"shared,line:mortgage"
+_LINES_CSV = monarch_csv("""2026-03-01,Lender,Groceries,Checking,,,-100.00,"shared,line:mortgage"
 2026-03-02,Bakery,Groceries,Checking,,,-20.00,"shared,pot:line"
-"""
+""")
 
 
 async def test_search_transactions_by_tag_prefix(client: AsyncClient) -> None:

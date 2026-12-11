@@ -2,15 +2,15 @@ import uuid
 
 from src.domain.parsing.importer import ImportContext
 from src.domain.parsing.monarch_csv import parse_monarch_csv
+from tests.fixtures.monarch import monarch_csv
 
-HEADERS = "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
 CTX = ImportContext(payer_person_id=uuid.uuid4(), upload_id=uuid.uuid4(), persons=())
 
 
 def _csv(tags: str, amount: str = "-50.00") -> str:
     if "," in tags:
         tags = f'"{tags}"'
-    return HEADERS + f"2026-01-15,Venmo,Transfer,Chase,VENMO,,{amount},{tags}\n"
+    return monarch_csv(f"2026-01-15,Venmo,Transfer,Chase,VENMO,,{amount},{tags}\n")
 
 
 class TestSettlementTagParsing:

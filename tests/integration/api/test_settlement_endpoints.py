@@ -1,10 +1,10 @@
 from httpx import AsyncClient
 import pytest
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import setup_and_login, upload_csv
 
-SPLIT_CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+SPLIT_CSV = monarch_csv(
     '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
 )
 
@@ -70,8 +70,7 @@ async def test_multi_month_catch_up_settles_both_months(client: AsyncClient) -> 
     persons, cookies = await setup_and_login(client)
     alice_id = persons[0]["id"]
     bob_id = persons[1]["id"]
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
         '2026-02-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-60.00",shared\n'
     )
@@ -118,8 +117,7 @@ async def test_month_paid_past_charges_swings_and_flags_direction(
     persons, cookies = await setup_and_login(client)
     alice_id = persons[0]["id"]
     bob_id = persons[1]["id"]
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
         '2026-02-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-300.00",shared\n'
     )

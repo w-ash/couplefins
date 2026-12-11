@@ -4,6 +4,7 @@ route tests (v1.15.2)."""
 from attrs import define
 from httpx import AsyncClient
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import (
     CookieAuth,
     login_as_bob,
@@ -12,27 +13,24 @@ from tests.integration.conftest import (
 )
 
 JOINT_LABEL = "Joint Checking"
-HEADER = "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
 # Alice's export: a split dinner on her own card, and two joint rows (the
 # hardware bill she tagged shared, and a deposit naming her).
-ALICE_CSV = (
-    HEADER
-    + '2026-01-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00",shared\n'
-    + "2026-01-12,Hardware Store,Home Improvement,Joint Checking,"
-    + 'HARDWARE STORE,,"-120.00",shared\n'
-    + "2026-01-14,Transfer From Alice,Transfer,Joint Checking,"
-    + 'TRANSFER FROM ALICE,,"1500.00",\n'
+ALICE_CSV = monarch_csv(
+    '2026-01-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00",shared\n'
+    "2026-01-12,Hardware Store,Home Improvement,Joint Checking,"
+    'HARDWARE STORE,,"-120.00",shared\n'
+    "2026-01-14,Transfer From Alice,Transfer,Joint Checking,"
+    'TRANSFER FROM ALICE,,"1500.00",\n'
 )
 # Bob's export of the same joint account, over a later window: the hardware
 # bill (untagged) and the deposit again, and a grocery run after Alice's
 # export ends.
-BOB_CSV = (
-    HEADER
-    + "2026-01-12,Hardware Store,Home Improvement,Joint Checking,"
-    + 'HARDWARE STORE,,"-120.00",\n'
-    + "2026-01-14,Transfer From Alice,Transfer,Joint Checking,"
-    + 'TRANSFER FROM ALICE,,"1500.00",\n'
-    + '2026-01-20,Grocery Store,Groceries,Joint Checking,GROCERY STORE,,"-60.00",\n'
+BOB_CSV = monarch_csv(
+    "2026-01-12,Hardware Store,Home Improvement,Joint Checking,"
+    'HARDWARE STORE,,"-120.00",\n'
+    "2026-01-14,Transfer From Alice,Transfer,Joint Checking,"
+    'TRANSFER FROM ALICE,,"1500.00",\n'
+    '2026-01-20,Grocery Store,Groceries,Joint Checking,GROCERY STORE,,"-60.00",\n'
 )
 
 

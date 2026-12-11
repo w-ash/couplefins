@@ -3,16 +3,15 @@ import io
 
 from httpx import AsyncClient
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import login_as_bob, setup_and_login, upload_csv
 
-SHARED_CSV_ALICE = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+SHARED_CSV_ALICE = monarch_csv(
     '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
     '2026-01-16,Restaurant,Restaurants & Bars,Amex,RESTAURANT,,"-60.00","shared,s70"\n'
 )
 
-SHARED_CSV_BOB = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+SHARED_CSV_BOB = monarch_csv(
     '2026-01-20,Gas Station,Gas,Chase,GAS STATION,,"-40.00",shared\n'
 )
 

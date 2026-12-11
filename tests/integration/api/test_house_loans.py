@@ -7,8 +7,8 @@ from httpx import AsyncClient
 import pytest
 
 from src.domain.months import add_months
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.api._joint import (
-    HEADER,
     JOINT_LABEL,
     couple_with_joint_exports,
     january,
@@ -59,8 +59,8 @@ TAX = {
     "pays_from": "bills",
 }
 # Alice pays the mortgage from her own card and keeps it in full.
-PAYMENT_CSV = (
-    HEADER + '2026-02-01,Example Bank,Mortgage,Chase,EXAMPLE BANK,,"-1798.65",'
+PAYMENT_CSV = monarch_csv(
+    '2026-02-01,Example Bank,Mortgage,Chase,EXAMPLE BANK,,"-1798.65",'
     '"s100, loan:mortgage"\n'
 )
 

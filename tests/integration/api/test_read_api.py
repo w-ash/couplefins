@@ -7,7 +7,8 @@ from attrs import define
 from httpx import AsyncClient, Response
 import pytest
 
-from tests.integration.api._joint import BOB_CSV, HEADER, JOINT_LABEL, mark_joint
+from tests.fixtures.monarch import monarch_csv
+from tests.integration.api._joint import BOB_CSV, JOINT_LABEL, mark_joint
 from tests.integration.api._tokens import Bearer, create_token, effective_routes
 from tests.integration.conftest import (
     CookieAuth,
@@ -20,18 +21,17 @@ EXT = "/api/ext/v1"
 # Alice's export: a split dinner and a 70/30 coffee on her card, a card
 # payment and a paycheck (transfer and income), and two joint rows (a hardware
 # bill and a deposit naming her); a February dinner.
-ALICE_FILE = (
-    HEADER
-    + '2026-01-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00",shared\n'
-    + "2026-01-12,Hardware Store,Home Improvement,Joint Checking,"
-    + 'HARDWARE STORE,,"-120.00",shared\n'
-    + "2026-01-14,Transfer From Alice,Transfer,Joint Checking,"
-    + 'TRANSFER FROM ALICE,,"1500.00",\n'
-    + "2026-01-18,Coffee Shop,Coffee Shops,Chase,COFFEE SHOP,Lake day,"
-    + '"-12.35","shared,s70,trip:lake"\n'
-    + '2026-01-25,Card Payment,Credit Card Payment,Chase,CARD PAYMENT,,"-500.00",\n'
-    + '2026-01-31,Employer,Paychecks,Chase,EMPLOYER PAYROLL,,"2000.00",\n'
-    + '2026-02-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-60.00",shared\n'
+ALICE_FILE = monarch_csv(
+    '2026-01-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00",shared\n'
+    "2026-01-12,Hardware Store,Home Improvement,Joint Checking,"
+    'HARDWARE STORE,,"-120.00",shared\n'
+    "2026-01-14,Transfer From Alice,Transfer,Joint Checking,"
+    'TRANSFER FROM ALICE,,"1500.00",\n'
+    "2026-01-18,Coffee Shop,Coffee Shops,Chase,COFFEE SHOP,Lake day,"
+    '"-12.35","shared,s70,trip:lake"\n'
+    '2026-01-25,Card Payment,Credit Card Payment,Chase,CARD PAYMENT,,"-500.00",\n'
+    '2026-01-31,Employer,Paychecks,Chase,EMPLOYER PAYROLL,,"2000.00",\n'
+    '2026-02-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-60.00",shared\n'
 )
 
 META_KEYS = ["api_version", "app_version", "persons", "accounts"]

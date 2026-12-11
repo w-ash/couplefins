@@ -14,9 +14,9 @@ from tests.fixtures.factories import (
     make_transaction,
 )
 from tests.fixtures.mocks import make_mock_uow
+from tests.fixtures.monarch import monarch_csv
 
-VALID_CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+VALID_CSV = monarch_csv(
     '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     '2026-01-16,Gas Station,Gas,Chase,GAS STATION,,"-30.00",\n'
     '2026-01-17,Restaurant,Dining Out,Chase,RESTAURANT,,"-80.00","shared,s70"\n'
@@ -74,8 +74,7 @@ async def test_detects_unchanged_transactions() -> None:
         existing
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{existing.date.isoformat()},Grocery Store,Groceries,Chase,GROCERY STORE,,"{existing.amount}",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -104,8 +103,7 @@ async def test_detects_changed_transactions() -> None:
         existing
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{existing.date.isoformat()},New Name,Groceries,Chase,GROCERY STORE,,"{existing.amount}",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -155,8 +153,7 @@ async def test_reports_skipped_adjustment_rows() -> None:
     uow = make_mock_uow()
     uow.persons.get_by_id.return_value = make_person()
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
         '2026-01-16,Adjustment,Groceries,Adj,ADJ,,"25.00",couplefins-adjustment\n'
     )
@@ -194,8 +191,7 @@ async def test_reports_removed_transactions() -> None:
         dropped,
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{kept.date.isoformat()},Grocery Store,Groceries,Chase,GROCERY STORE,,"{kept.amount}",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -219,7 +215,7 @@ async def test_raises_not_found_for_missing_person() -> None:
 async def test_handles_empty_csv() -> None:
     uow = make_mock_uow()
     uow.persons.get_by_id.return_value = make_person()
-    csv_text = "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv_text = monarch_csv()
     command = _make_command(csv_text=csv_text)
 
     result = await PreviewCsvUseCase().execute(command, uow)
@@ -250,8 +246,7 @@ async def test_rows_on_a_joint_label_preview_as_joint() -> None:
     uow = make_mock_uow(persons=[ALICE, BOB])
     uow.persons.get_by_id.return_value = ALICE
     uow.accounts.get_all.return_value = [make_joint_account("Joint Checking")]
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Hardware Store,Home,Joint Checking,HARDWARE STORE,,"-120.00",\n'
         '2026-01-16,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",\n'
     )

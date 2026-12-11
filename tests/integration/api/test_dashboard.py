@@ -1,17 +1,16 @@
 from httpx import AsyncClient
 import pytest
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import login_as_bob, setup_and_login, upload_csv
 
-SHARED_CSV_ALICE = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+SHARED_CSV_ALICE = monarch_csv(
     '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
     '2026-01-16,Restaurant,Restaurants & Bars,Amex,RESTAURANT,,"-60.00","shared,s70"\n'
     '2026-02-10,Coffee Shop,Coffee,Chase,COFFEE SHOP,,"-20.00",shared\n'
 )
 
-SHARED_CSV_BOB = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+SHARED_CSV_BOB = monarch_csv(
     '2026-01-20,Gas Station,Gas,Chase,GAS STATION,,"-40.00",shared\n'
 )
 
@@ -47,8 +46,7 @@ async def test_now_card_and_month_history_household_spending_agree(
     persons, cookies = await setup_and_login(client)
     alice_id = persons[0]["id"]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-60.00",shared\n'
         '2026-01-16,Concert,Lifestyle,Amex,CONCERT,,"-40.00",household\n'
     )

@@ -1,5 +1,6 @@
 from httpx import AsyncClient
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import setup_and_login
 
 
@@ -100,8 +101,7 @@ async def test_upload_to_finalized_month_returns_409(client: AsyncClient) -> Non
         auth=cookies,
     )
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         "2026-01-15,Restaurant,Restaurants & Bars,Chase,,,-50.00,shared\n"
     )
     import io

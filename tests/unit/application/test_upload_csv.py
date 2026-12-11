@@ -22,9 +22,9 @@ from tests.fixtures.factories import (
     make_upload,
 )
 from tests.fixtures.mocks import make_mock_uow
+from tests.fixtures.monarch import monarch_csv
 
-VALID_CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+VALID_CSV = monarch_csv(
     '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     '2026-01-16,Gas Station,Gas,Chase,GAS STATION,,"-30.00",\n'
     '2026-01-17,Restaurant,Dining Out,Chase,RESTAURANT,,"-80.00","shared,s70"\n'
@@ -87,8 +87,7 @@ async def test_skips_unchanged_transactions() -> None:
         existing
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{existing.date.isoformat()},Grocery Store,Groceries,Chase,GROCERY STORE,,"{existing.amount}",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -120,8 +119,7 @@ async def test_updates_accepted_changes() -> None:
         existing
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{existing.date.isoformat()},New Name,Groceries,Chase,GROCERY STORE,,"{existing.amount}",shared\n'
     )
     command = _make_command(
@@ -159,8 +157,7 @@ async def test_skips_rejected_changes() -> None:
         existing
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{existing.date.isoformat()},New Name,Groceries,Chase,GROCERY STORE,,"{existing.amount}",shared\n'
     )
     # No accepted_change_ids → reject the change
@@ -201,8 +198,7 @@ async def test_date_edited_row_still_matches_by_original_date() -> None:
         existing
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -269,7 +265,7 @@ async def test_raises_not_found_for_missing_person() -> None:
 async def test_handles_empty_csv() -> None:
     uow = make_mock_uow()
     uow.persons.get_by_id.return_value = make_person()
-    csv_text = "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv_text = monarch_csv()
     command = _make_command(csv_text=csv_text)
 
     result = await UploadCsvUseCase().execute(command, uow)
@@ -285,8 +281,7 @@ async def test_adjustment_rows_not_imported() -> None:
     person = make_person()
     uow.persons.get_by_id.return_value = person
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
         '2026-01-16,Adjustment,Groceries,Adj,ADJ,,"25.00",couplefins-adjustment\n'
     )
@@ -328,8 +323,7 @@ async def test_reupload_deletes_rows_missing_from_csv() -> None:
         dropped,
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{kept.date.isoformat()},Grocery Store,Groceries,Chase,GROCERY STORE,,"{kept.amount}",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -363,8 +357,7 @@ async def test_removed_settlement_linked_row_unlinks_with_warning() -> None:
         make_settlement_transaction_link(transaction_id=dropped.id)
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{dropped.date.isoformat()},Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -397,8 +390,7 @@ async def test_a_removed_row_that_paid_an_obligation_warns() -> None:
         make_obligation(paid_by_transaction_id=dropped.id)
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         f'{dropped.date.isoformat()},Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -439,8 +431,7 @@ async def test_rejects_removal_from_finalized_month() -> None:
         )
     ]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     )
     command = _make_command(csv_text=csv, person_id=person.id)
@@ -490,8 +481,7 @@ async def test_rejects_accepted_change_to_finalized_month() -> None:
     ]
 
     # Same natural key (date/amount/account/statement), changed merchant.
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,New Name,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     )
     command = _make_command(
@@ -574,8 +564,7 @@ async def test_adds_no_accounts_when_no_row_is_new() -> None:
     uow.transactions.get_by_account_ids_and_original_date_range.return_value = [
         existing
     ]
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     )
 
@@ -586,8 +575,7 @@ async def test_adds_no_accounts_when_no_row_is_new() -> None:
     uow.accounts.add_missing.assert_not_called()
 
 
-JOINT_CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+JOINT_CSV = monarch_csv(
     '2026-01-15,Hardware Store,Home Improvement,Joint Checking,HARDWARE STORE,,"-120.00",shared\n'
     '2026-01-16,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",\n'
 )
@@ -656,8 +644,7 @@ async def test_file_not_naming_the_joint_account_leaves_it_alone() -> None:
     plus the accounts the file names, so a joint row is never a removal
     candidate unless the file names its account."""
     uow = _joint_uow(ALICE)
-    chase_only = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    chase_only = monarch_csv(
         '2026-01-16,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",\n'
     )
 

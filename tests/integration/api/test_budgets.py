@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from httpx import AsyncClient
 import pytest
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import CookieAuth, setup_and_login, upload_csv
 
 
@@ -139,8 +140,7 @@ async def test_overview_with_budget_and_spending(client: AsyncClient) -> None:
         auth=cookies,
     )
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         "2026-01-15,Restaurant,Restaurants & Bars,Chase,,,-50.00,shared\n"
     )
     await upload_csv(client, alice_id, csv, auth=cookies)
@@ -169,8 +169,7 @@ async def test_ytd_categories_include_earlier_month_only_category(
     persons, cookies = await setup_and_login(client)
     alice_id = persons[0]["id"]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         "2026-01-10,Coffee Shop,Coffee Shops,Chase,,,-20.00,shared\n"
         "2026-02-15,Restaurant,Restaurants & Bars,Chase,,,-50.00,shared\n"
     )
@@ -197,8 +196,7 @@ async def test_overview_surfaces_uncategorized_row(client: AsyncClient) -> None:
     persons, cookies = await setup_and_login(client)
     alice_id = persons[0]["id"]
 
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         "2026-01-15,Mystery Shop,Totally New Category,Chase,,,-40.00,shared\n"
     )
     await upload_csv(client, alice_id, csv, auth=cookies)
@@ -258,8 +256,7 @@ async def test_personal_budget_overview(client: AsyncClient) -> None:
     )
 
     # Upload shared transaction (Alice pays $100 shared 50/50)
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         "2026-01-15,Restaurant,Restaurants & Bars,Chase,,,-100.00,shared\n"
     )
     await upload_csv(client, alice_id, csv, auth=cookies)
@@ -441,8 +438,7 @@ async def test_overview_defaults_to_the_latest_month_with_spending(
     client: AsyncClient,
 ) -> None:
     persons, cookies = await setup_and_login(client)
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         "2026-01-10,Coffee Shop,Coffee Shops,Chase,,,-20.00,shared\n"
         "2026-02-15,Restaurant,Restaurants & Bars,Chase,,,-50.00,shared\n"
     )

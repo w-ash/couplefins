@@ -7,9 +7,9 @@ from src.domain.exceptions import ValidationError
 from src.domain.parsing.importer import ImportContext, accounts_named_by
 from src.domain.parsing.monarch_csv import parse_monarch_export
 from tests.fixtures.factories import ALICE, BOB, make_transaction
+from tests.fixtures.monarch import monarch_csv
 
-CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+CSV = monarch_csv(
     "2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,-50.00,shared\n"
     "2026-01-16,Gas Station,Gas,Chase,GAS STATION,,-30.00,\n"
     "2026-01-17,Bookshop,Shopping,Amex,BOOKSHOP,,-20.00,\n"

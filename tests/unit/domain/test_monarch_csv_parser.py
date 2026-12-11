@@ -12,6 +12,7 @@ from src.domain.exceptions import ValidationError
 from src.domain.parsing.importer import ImportContext
 from src.domain.parsing.monarch_csv import parse_monarch_csv
 from tests.fixtures.factories import ALICE, BOB, make_person
+from tests.fixtures.monarch import monarch_csv
 
 PAYER_ID = uuid.uuid4()
 UPLOAD_ID = uuid.uuid4()
@@ -152,7 +153,7 @@ def test_multiple_rows_returns_correct_count() -> None:
 
 
 def test_header_only_csv_returns_empty_list() -> None:
-    csv = "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags"
+    csv = monarch_csv()
     result = parse_monarch_csv(csv, CTX).transactions
 
     assert result == []
@@ -278,26 +279,19 @@ def test_infinity_amount_is_row_error() -> None:
 
 def test_truncated_row_is_row_error_not_typeerror() -> None:
     # Fewer columns than headers — csv.DictReader fills the rest with None.
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
-        "2026-01-15,Starbucks\n"
-    )
+    csv = monarch_csv("2026-01-15,Starbucks\n")
     with pytest.raises(ValidationError, match=r"Row 2 \(Starbucks\).*invalid amount"):
         parse_monarch_csv(csv, CTX)
 
 
 def test_truncated_row_without_merchant_uses_placeholder() -> None:
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
-        "2026-01-15\n"
-    )
+    csv = monarch_csv("2026-01-15\n")
     with pytest.raises(ValidationError, match=r"Row 2 \(\?\).*invalid amount"):
         parse_monarch_csv(csv, CTX)
 
 
 def test_non_finite_and_truncated_errors_batch_together() -> None:
-    csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    csv = monarch_csv(
         "2026-01-15,Starbucks,Dining Out,Chase,STARBUCKS,,NaN,\n"
         '2026-01-16,Valid,Dining Out,Chase,VALID,,"-25.00",\n'
         "2026-01-17,Amazon\n"

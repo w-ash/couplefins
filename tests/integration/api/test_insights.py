@@ -3,26 +3,23 @@ from datetime import UTC, datetime
 from httpx import AsyncClient
 import pytest
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import login_as_bob, setup_and_login, upload_csv
 
-ALICE_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2026-01-10,Sushi Place,Restaurants & Bars,Chase,SUSHI PLACE,,-40.00,"shared"
+ALICE_CSV = monarch_csv("""2026-01-10,Sushi Place,Restaurants & Bars,Chase,SUSHI PLACE,,-40.00,"shared"
 2026-01-20,Grocery Store,Groceries,Chase,GROCERY STORE,,-60.00,"shared"
 2026-02-05,Pizza Joint,Restaurants & Bars,Chase,PIZZA JOINT,,-30.00,"shared"
-"""
+""")
 
-ALICE_2025_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2025-01-15,Taco Truck,Restaurants & Bars,Chase,TACO TRUCK,,-25.00,"shared"
-"""
+ALICE_2025_CSV = monarch_csv("""2025-01-15,Taco Truck,Restaurants & Bars,Chase,TACO TRUCK,,-25.00,"shared"
+""")
 
-LATER_CARD_PAYMENT_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2026-03-15,Chase Card,Credit Card Payment,Checking,CHASE PAYMENT,,-900.00,"shared"
-"""
+LATER_CARD_PAYMENT_CSV = monarch_csv("""2026-03-15,Chase Card,Credit Card Payment,Checking,CHASE PAYMENT,,-900.00,"shared"
+""")
 
-BOB_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2026-01-15,Gas Station,Gas,Chase,GAS STATION,,-50.00,"shared"
+BOB_CSV = monarch_csv("""2026-01-15,Gas Station,Gas,Chase,GAS STATION,,-50.00,"shared"
 2026-02-10,Coffee Shop,Coffee Shops,Chase,COFFEE SHOP,,-15.00,"shared"
-"""
+""")
 
 
 async def test_spending_trends_with_data(client: AsyncClient) -> None:
@@ -250,11 +247,10 @@ async def test_spending_trends_category_comparisons(client: AsyncClient) -> None
 
 # Alice's export: a 70/30 split she paid, her own personal row, and a
 # spot for Bob (his personal spending, fronted by her).
-ALICE_SCOPED_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2026-01-10,Sushi Place,Restaurants & Bars,Chase,SUSHI PLACE,,-100.00,"shared, s70"
+ALICE_SCOPED_CSV = monarch_csv("""2026-01-10,Sushi Place,Restaurants & Bars,Chase,SUSHI PLACE,,-100.00,"shared, s70"
 2026-01-11,Book Store,Restaurants & Bars,Chase,BOOK STORE,,-40.00,
 2026-01-12,Parking Meter,Restaurants & Bars,Chase,PARKING METER,,-30.00,"bob"
-"""
+""")
 
 
 async def test_spending_trends_personal_scope_is_the_users_share(
@@ -326,12 +322,11 @@ async def test_spending_trends_rejects_unknown_scope(client: AsyncClient) -> Non
     assert resp.status_code == 422
 
 
-CARD_PAYMENT_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2026-01-10,Sushi Place,Restaurants & Bars,Chase,SUSHI PLACE,,-100.00,"shared"
+CARD_PAYMENT_CSV = monarch_csv("""2026-01-10,Sushi Place,Restaurants & Bars,Chase,SUSHI PLACE,,-100.00,"shared"
 2026-01-15,Chase Card,Credit Card Payment,Checking,CHASE PAYMENT,,-4000.00,"shared"
 2026-01-15,Chase Card,Credit Card Payment,Chase,PAYMENT THANK YOU,,4000.00,
 2026-01-20,Amex,Credit Card Payment,Checking,AMEX PAYMENT,,-900.00,
-"""
+""")
 
 
 async def test_credit_card_payments_are_not_spending(client: AsyncClient) -> None:
@@ -352,10 +347,9 @@ async def test_credit_card_payments_are_not_spending(client: AsyncClient) -> Non
         ]
 
 
-PAYCHECK_CSV = """Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags
-2026-01-05,Employer,Paychecks,Chase,PAYROLL,,5000.00,
+PAYCHECK_CSV = monarch_csv("""2026-01-05,Employer,Paychecks,Chase,PAYROLL,,5000.00,
 2026-01-11,Book Store,Restaurants & Bars,Chase,BOOK STORE,,-40.00,
-"""
+""")
 
 
 async def test_paychecks_are_not_personal_spending(client: AsyncClient) -> None:

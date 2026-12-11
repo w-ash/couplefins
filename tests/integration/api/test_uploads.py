@@ -4,18 +4,17 @@ import json
 from httpx import AsyncClient
 import pytest
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.api._joint import (
     ALICE_CSV,
     BOB_CSV,
-    HEADER as JOINT_HEADER,
     couple_with_joint_exports,
     january,
     mark_joint,
 )
 from tests.integration.conftest import CookieAuth, setup_and_login
 
-VALID_CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+VALID_CSV = monarch_csv(
     "2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,-50.00,shared\n"
     "2026-01-16,Gas Station,Gas,Chase,GAS STATION,,-30.00,\n"
 )
@@ -155,15 +154,13 @@ async def test_upload_csv_unknown_person_returns_404(client: AsyncClient) -> Non
     assert response.status_code == 404
 
 
-THREE_ROW_SHARED_CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+THREE_ROW_SHARED_CSV = monarch_csv(
     "2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,-50.00,shared\n"
     "2026-01-16,Gas Station,Gas,Chase,GAS STATION,,-30.00,shared\n"
     "2026-01-17,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,-80.00,shared\n"
 )
 # Same window (Jan 15-17), Gas Station row deleted in Monarch.
-TWO_ROW_SHARED_CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+TWO_ROW_SHARED_CSV = monarch_csv(
     "2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,-50.00,shared\n"
     "2026-01-17,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,-80.00,shared\n"
 )
@@ -352,8 +349,7 @@ async def test_upload_history_empty(client: AsyncClient) -> None:
 
 async def test_upload_nan_amount_returns_422(client: AsyncClient) -> None:
     _, cookies = await setup_and_login(client)
-    nan_csv = (
-        "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+    nan_csv = monarch_csv(
         "2026-01-15,Starbucks,Restaurants & Bars,Chase,STARBUCKS,,NaN,shared\n"
     )
     response = await client.post(
@@ -414,9 +410,8 @@ async def test_both_partners_exports_store_each_joint_row_once(
 async def test_new_joint_rows_import_without_a_payer(client: AsyncClient) -> None:
     couple = await couple_with_joint_exports(client)
     await mark_joint(client, couple.alice)
-    later = (
-        JOINT_HEADER
-        + '2026-01-25,Hardware Store,Home Improvement,Joint Checking,PAINT,,"-45.00",shared\n'
+    later = monarch_csv(
+        '2026-01-25,Hardware Store,Home Improvement,Joint Checking,PAINT,,"-45.00",shared\n'
     )
 
     preview = await client.post(
@@ -444,10 +439,9 @@ async def test_a_file_without_the_joint_account_removes_no_joint_row(
     """US-IMPORT-5: a re-upload replaces only the accounts the file names."""
     couple = await couple_with_joint_exports(client)
     await mark_joint(client, couple.alice)
-    chase_only = (
-        JOINT_HEADER
-        + '2026-01-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00",shared\n'
-        + '2026-01-28,Bakery,Restaurants & Bars,Chase,BAKERY,,"-12.00",\n'
+    chase_only = monarch_csv(
+        '2026-01-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00",shared\n'
+        '2026-01-28,Bakery,Restaurants & Bars,Chase,BAKERY,,"-12.00",\n'
     )
 
     data = await _upload(client, chase_only, couple.alice)

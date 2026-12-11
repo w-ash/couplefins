@@ -3,9 +3,9 @@ from uuid import UUID
 from httpx import AsyncClient
 import pytest
 
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.api._joint import (
     ALICE_CSV,
-    HEADER,
     JOINT_LABEL,
     couple_with_joint_exports,
     mark_joint,
@@ -102,18 +102,17 @@ async def test_every_section_is_example_without_a_joint_account(
 # A joint account's month: both owners deposit (Bob's is a gift), the
 # mortgage is paid from the bills pot, money moves from bills to renovation,
 # and a hardware bill carries no pot.
-POTS_CSV = (
-    HEADER
-    + "2026-01-14,Transfer From Alice,Transfer,Joint Checking,"
-    + 'TRANSFER FROM ALICE,,"1500.00",pot:bills\n'
-    + "2026-01-15,Transfer From Bob,Transfer,Joint Checking,"
-    + 'TRANSFER FROM BOB,,"800.00","pot:renovation, source:gift"\n'
-    + "2026-01-16,Lender,Home Improvement,Joint Checking,"
-    + 'LENDER,,"-1200.00","pot:bills, line:mortgage"\n'
-    + '2026-01-17,Move,Transfer,Joint Checking,MOVE OUT,,"-200.00",pot:bills\n'
-    + '2026-01-17,Move,Transfer,Joint Checking,MOVE IN,,"200.00",pot:renovation\n'
-    + "2026-01-18,Hardware Store,Home Improvement,Joint Checking,"
-    + 'HARDWARE STORE,,"-60.00",\n'
+POTS_CSV = monarch_csv(
+    "2026-01-14,Transfer From Alice,Transfer,Joint Checking,"
+    'TRANSFER FROM ALICE,,"1500.00",pot:bills\n'
+    "2026-01-15,Transfer From Bob,Transfer,Joint Checking,"
+    'TRANSFER FROM BOB,,"800.00","pot:renovation, source:gift"\n'
+    "2026-01-16,Lender,Home Improvement,Joint Checking,"
+    'LENDER,,"-1200.00","pot:bills, line:mortgage"\n'
+    '2026-01-17,Move,Transfer,Joint Checking,MOVE OUT,,"-200.00",pot:bills\n'
+    '2026-01-17,Move,Transfer,Joint Checking,MOVE IN,,"200.00",pot:renovation\n'
+    "2026-01-18,Hardware Store,Home Improvement,Joint Checking,"
+    'HARDWARE STORE,,"-60.00",\n'
 )
 
 
@@ -307,10 +306,11 @@ async def test_a_tagged_import_credits_its_payer(client: AsyncClient) -> None:
     await upload_csv(
         client,
         persons[0]["id"],
-        HEADER
-        + '2026-02-01,Insurer,Insurance,Chase,INSURER,,"-1200.00",'
-        + '"s100, share:loan-interest"\n'
-        + '2026-02-02,Utility,Utilities,Chase,UTILITY,,"-80.00",shared\n',
+        monarch_csv(
+            '2026-02-01,Insurer,Insurance,Chase,INSURER,,"-1200.00",'
+            '"s100, share:loan-interest"\n'
+            '2026-02-02,Utility,Utilities,Chase,UTILITY,,"-80.00",shared\n'
+        ),
         auth=auth,
     )
     await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
@@ -412,7 +412,7 @@ async def test_the_hand_entered_account_stays_joint_and_out_of_imports(
     await upload_csv(
         client,
         persons[0]["id"],
-        HEADER + '2026-02-03,Title Co,Fees,Escrow,TITLE CO,,"-75.00",\n',
+        monarch_csv('2026-02-03,Title Co,Fees,Escrow,TITLE CO,,"-75.00",\n'),
         auth=auth,
     )
 

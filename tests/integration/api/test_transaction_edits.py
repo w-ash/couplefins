@@ -5,6 +5,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from src.infrastructure.persistence.database.db_connection import _get_engine
+from tests.fixtures.monarch import monarch_csv
 from tests.integration.api._joint import (
     Couple,
     couple_with_joint_exports,
@@ -13,8 +14,7 @@ from tests.integration.api._joint import (
 )
 from tests.integration.conftest import setup_and_login, upload_csv
 
-SHARED_CSV = (
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
+SHARED_CSV = monarch_csv(
     '2026-01-15,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00","shared,s50"\n'
 )
 
