@@ -3,7 +3,7 @@ from uuid import UUID
 
 import pytest
 
-from src.application.use_cases.save_budget import SaveBudgetCommand, SaveBudgetUseCase
+from src.application.use_cases.budgets import SaveBudgetCommand, save_budget
 from src.domain.exceptions import NotFoundError, PeriodFinalizedError, ValidationError
 from tests.fixtures.factories import (
     ALICE,
@@ -29,7 +29,7 @@ async def test_saves_budget_and_commits() -> None:
         year=2026,
         month=1,
     )
-    result = await SaveBudgetUseCase().execute(command, uow)
+    result = await save_budget(uow, command)
 
     uow.category_group_budgets.save.assert_called_once()
     saved = uow.category_group_budgets.save.call_args[0][0]
@@ -38,7 +38,7 @@ async def test_saves_budget_and_commits() -> None:
     assert saved.year == 2026
     assert saved.month == 1
     uow.commit.assert_called_once()
-    assert result.budget is not None
+    assert result is not None
 
 
 async def test_upsert_reuses_existing_budget_id() -> None:
@@ -57,7 +57,7 @@ async def test_upsert_reuses_existing_budget_id() -> None:
         year=2026,
         month=1,
     )
-    await SaveBudgetUseCase().execute(command, uow)
+    await save_budget(uow, command)
 
     saved = uow.category_group_budgets.save.call_args[0][0]
     assert saved.id == existing.id
@@ -76,7 +76,7 @@ async def test_raises_not_found_for_missing_group() -> None:
     )
 
     with pytest.raises(NotFoundError):
-        await SaveBudgetUseCase().execute(command, uow)
+        await save_budget(uow, command)
 
 
 def test_rejects_zero_amount() -> None:
@@ -117,12 +117,12 @@ async def test_saves_personal_budget_with_person_id() -> None:
         month=1,
         person_id=person.id,
     )
-    result = await SaveBudgetUseCase().execute(command, uow)
+    result = await save_budget(uow, command)
 
     saved = uow.category_group_budgets.save.call_args[0][0]
     assert saved.person_id == person.id
     uow.persons.get_by_id.assert_called_once_with(person.id)
-    assert result.budget.person_id == person.id
+    assert result.person_id == person.id
 
 
 async def test_raises_not_found_for_missing_person() -> None:
@@ -140,7 +140,7 @@ async def test_raises_not_found_for_missing_person() -> None:
     )
 
     with pytest.raises(NotFoundError, match="Person"):
-        await SaveBudgetUseCase().execute(command, uow)
+        await save_budget(uow, command)
 
 
 async def test_finalized_period_raises() -> None:
@@ -158,7 +158,7 @@ async def test_finalized_period_raises() -> None:
         month=1,
     )
     with pytest.raises(PeriodFinalizedError):
-        await SaveBudgetUseCase().execute(command, uow)
+        await save_budget(uow, command)
     uow.category_group_budgets.save.assert_not_called()
 
 
@@ -176,5 +176,5 @@ async def test_rejects_budget_on_non_spending_group(kind) -> None:
     )
 
     with pytest.raises(ValidationError, match="Only spending groups"):
-        await SaveBudgetUseCase().execute(command, uow)
+        await save_budget(uow, command)
     uow.category_group_budgets.save.assert_not_called()

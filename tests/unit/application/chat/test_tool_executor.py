@@ -838,26 +838,23 @@ def _category_groups_result() -> object:
 
 
 async def test_get_budgets_filters_and_resolves_group_names() -> None:
-    from src.application.use_cases.list_budgets import ListBudgetsResult
     from tests.fixtures.factories import make_category_group_budget
 
     groups = _category_groups_result()
     group_id = groups.items[0].group.id
-    budgets = ListBudgetsResult(
-        budgets=[
-            make_category_group_budget(
-                group_id=group_id, monthly_amount=Decimal("700.00"), month=3
-            ),
-            make_category_group_budget(
-                group_id=group_id,
-                monthly_amount=Decimal("100.00"),
-                month=3,
-                person_id=ALICE.id,
-            ),
-            make_category_group_budget(group_id=group_id, month=4),
-            make_category_group_budget(group_id=group_id, month=3, year=2025),
-        ]
-    )
+    budgets = [
+        make_category_group_budget(
+            group_id=group_id, monthly_amount=Decimal("700.00"), month=3
+        ),
+        make_category_group_budget(
+            group_id=group_id,
+            monthly_amount=Decimal("100.00"),
+            month=3,
+            person_id=ALICE.id,
+        ),
+        make_category_group_budget(group_id=group_id, month=4),
+        make_category_group_budget(group_id=group_id, month=3, year=2025),
+    ]
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,
@@ -872,17 +869,14 @@ async def test_get_budgets_filters_and_resolves_group_names() -> None:
 
 
 async def test_get_budgets_scope_household_only() -> None:
-    from src.application.use_cases.list_budgets import ListBudgetsResult
     from tests.fixtures.factories import make_category_group_budget
 
     groups = _category_groups_result()
     group_id = groups.items[0].group.id
-    budgets = ListBudgetsResult(
-        budgets=[
-            make_category_group_budget(group_id=group_id, month=3),
-            make_category_group_budget(group_id=group_id, month=3, person_id=ALICE.id),
-        ]
-    )
+    budgets = [
+        make_category_group_budget(group_id=group_id, month=3),
+        make_category_group_budget(group_id=group_id, month=3, person_id=ALICE.id),
+    ]
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,

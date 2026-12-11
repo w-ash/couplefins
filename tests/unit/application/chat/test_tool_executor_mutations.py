@@ -361,7 +361,6 @@ def _settle_data(
 async def test_delete_budget_returns_pending_with_current_amount() -> None:
     from decimal import Decimal
 
-    from src.application.use_cases.list_budgets import ListBudgetsResult
     from tests.fixtures.factories import make_category_group_budget
 
     budget = make_category_group_budget(
@@ -373,7 +372,7 @@ async def test_delete_budget_returns_pending_with_current_amount() -> None:
         side_effect=[
             (False, None),  # _check_finalization
             _group_list_result(),  # _require_group
-            ListBudgetsResult(budgets=[budget]),
+            [budget],
         ],
     ):
         result = await execute_tool(
@@ -389,7 +388,6 @@ async def test_delete_budget_returns_pending_with_current_amount() -> None:
 
 
 async def test_delete_budget_missing_budget_raises() -> None:
-    from src.application.use_cases.list_budgets import ListBudgetsResult
 
     with (
         patch(
@@ -398,7 +396,7 @@ async def test_delete_budget_missing_budget_raises() -> None:
             side_effect=[
                 (False, None),
                 _group_list_result(),
-                ListBudgetsResult(budgets=[]),
+                [],
             ],
         ),
         pytest.raises(ToolExecutionError, match="No household budget"),
@@ -411,18 +409,15 @@ async def test_delete_budget_missing_budget_raises() -> None:
 
 
 async def test_copy_budgets_counts_skips() -> None:
-    from src.application.use_cases.list_budgets import ListBudgetsResult
     from tests.fixtures.factories import make_category_group_budget
 
     other_group = uuid.uuid4()
-    budgets = ListBudgetsResult(
-        budgets=[
-            make_category_group_budget(group_id=FOOD_GROUP_ID, year=2026, month=3),
-            make_category_group_budget(group_id=other_group, year=2026, month=3),
-            # Target already has the Food & Dining budget → skipped.
-            make_category_group_budget(group_id=FOOD_GROUP_ID, year=2026, month=4),
-        ]
-    )
+    budgets = [
+        make_category_group_budget(group_id=FOOD_GROUP_ID, year=2026, month=3),
+        make_category_group_budget(group_id=other_group, year=2026, month=3),
+        # Target already has the Food & Dining budget → skipped.
+        make_category_group_budget(group_id=FOOD_GROUP_ID, year=2026, month=4),
+    ]
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,

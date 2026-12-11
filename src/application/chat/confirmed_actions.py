@@ -11,6 +11,8 @@ from uuid import UUID
 
 from src.application.chat.pending_actions import PendingAction
 from src.application.runner import execute_use_case
+from src.application.use_cases import budgets
+from src.application.use_cases.budgets import CopyBudgetsCommand, SaveBudgetCommand
 from src.application.use_cases.bulk_modify_tags import (
     BulkModifyTagsCommand,
     TagAction,
@@ -26,10 +28,6 @@ from src.application.use_cases.bulk_update_transactions import (
     Unset,
     apply_bulk_transaction_updates,
 )
-from src.application.use_cases.copy_budgets import (
-    CopyBudgetsCommand,
-    CopyBudgetsUseCase,
-)
 from src.application.use_cases.create_category_group import (
     CreateCategoryGroupCommand,
     CreateCategoryGroupUseCase,
@@ -37,10 +35,6 @@ from src.application.use_cases.create_category_group import (
 from src.application.use_cases.create_settlement_merchant import (
     CreateSettlementMerchantCommand,
     CreateSettlementMerchantUseCase,
-)
-from src.application.use_cases.delete_budget import (
-    DeleteBudgetCommand,
-    DeleteBudgetUseCase,
 )
 from src.application.use_cases.delete_category_group import (
     DeleteCategoryGroupCommand,
@@ -73,10 +67,6 @@ from src.application.use_cases.record_settlement import (
 from src.application.use_cases.record_waived_settlement import (
     RecordWaivedSettlementCommand,
     RecordWaivedSettlementUseCase,
-)
-from src.application.use_cases.save_budget import (
-    SaveBudgetCommand,
-    SaveBudgetUseCase,
 )
 from src.application.use_cases.unfinalize_period import (
     UnfinalizePeriodCommand,
@@ -119,13 +109,11 @@ async def exec_budget(
         month=cast(int, details["month"]),
         person_id=person_id,
     )
-    result = await execute_use_case(
-        lambda uow: SaveBudgetUseCase().execute(command, uow)
-    )
+    budget = await execute_use_case(budgets.save_budget, command)
     return {
         "status": "confirmed",
         "description": action.description,
-        "budget_id": str(result.budget.id),
+        "budget_id": str(budget.id),
     }
 
 
@@ -248,13 +236,13 @@ async def exec_bulk(action: PendingAction, current_user: Person) -> dict[str, ob
 async def exec_delete_budget(
     action: PendingAction, current_user: Person
 ) -> dict[str, object]:
-    command = DeleteBudgetCommand(
-        budget_id=UUID(cast(str, action.details["budget_id"])),
-        person_id=current_user.id,
-    )
     # The use case re-checks existence, ownership, and finalization —
     # the TOCTOU guard between propose and confirm.
-    await execute_use_case(lambda uow: DeleteBudgetUseCase().execute(command, uow))
+    await execute_use_case(
+        budgets.delete_budget,
+        UUID(cast(str, action.details["budget_id"])),
+        current_user.id,
+    )
     return {"status": "confirmed", "description": action.description}
 
 
@@ -271,9 +259,7 @@ async def exec_copy_budgets(
     )
     # Recomputed at confirm time: budgets added since propose are skipped,
     # not overwritten, and the target-month lock is re-checked.
-    result = await execute_use_case(
-        lambda uow: CopyBudgetsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(budgets.copy_budgets, command)
     return {
         "status": "confirmed",
         "description": action.description,

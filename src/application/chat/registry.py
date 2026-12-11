@@ -266,10 +266,10 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="update_budget",
         schema=tools.UPDATE_BUDGET_SCHEMA,
         handler=tool_executor.handle_update_budget,
-        # UpdateBudgetUseCase (PUT /budgets/{id}) is covered by this tool's
-        # upsert semantics via SaveBudgetUseCase — capability parity, not
+        # update_budget (PUT /budgets/{id}) is covered by this tool's
+        # upsert semantics via save_budget — capability parity, not
         # endpoint parity.
-        use_cases=("SaveBudgetUseCase", "UpdateBudgetUseCase"),
+        use_cases=("save_budget", "update_budget"),
         kind="write",
         executor=confirmed_actions.exec_budget,
         broadcast_entity="budgets",
@@ -296,7 +296,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="delete_budget",
         schema=tools.DELETE_BUDGET_SCHEMA,
         handler=tool_executor.handle_delete_budget,
-        use_cases=("DeleteBudgetUseCase",),
+        use_cases=("delete_budget",),
         kind="write",
         executor=confirmed_actions.exec_delete_budget,
         broadcast_entity="budgets",
@@ -305,7 +305,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="copy_budgets",
         schema=tools.COPY_BUDGETS_SCHEMA,
         handler=tool_executor.handle_copy_budgets,
-        use_cases=("CopyBudgetsUseCase",),
+        use_cases=("copy_budgets",),
         kind="write",
         executor=confirmed_actions.exec_copy_budgets,
         broadcast_entity="budgets",

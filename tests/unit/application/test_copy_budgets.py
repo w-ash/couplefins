@@ -2,10 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from src.application.use_cases.copy_budgets import (
-    CopyBudgetsCommand,
-    CopyBudgetsUseCase,
-)
+from src.application.use_cases.budgets import CopyBudgetsCommand, copy_budgets
 from src.domain.exceptions import PeriodFinalizedError, ValidationError
 from tests.fixtures.factories import (
     ALICE,
@@ -47,7 +44,7 @@ async def test_copies_household_and_personal_budgets() -> None:
     uow.category_group_budgets.save_batch.return_value = []
 
     command = _base_command(person_id=ALICE.id)
-    result = await CopyBudgetsUseCase().execute(command, uow)
+    result = await copy_budgets(uow, command)
 
     assert result.copied_count == 3
     assert result.skipped_count == 0
@@ -76,7 +73,7 @@ async def test_skips_already_budgeted_groups() -> None:
     uow.category_group_budgets.save_batch.return_value = []
 
     command = _base_command(person_id=ALICE.id)
-    result = await CopyBudgetsUseCase().execute(command, uow)
+    result = await copy_budgets(uow, command)
 
     assert result.copied_count == 1
     assert result.skipped_count == 1
@@ -101,7 +98,7 @@ async def test_does_not_copy_partner_personal_budgets() -> None:
     uow.category_group_budgets.save_batch.return_value = []
 
     command = _base_command(person_id=ALICE.id)
-    result = await CopyBudgetsUseCase().execute(command, uow)
+    result = await copy_budgets(uow, command)
 
     assert result.copied_count == 1
     # Verify get_by_month was called with ALICE.id for personal scope
@@ -118,7 +115,7 @@ async def test_rejects_finalized_target_month() -> None:
 
     command = _base_command(person_id=ALICE.id)
     with pytest.raises(PeriodFinalizedError):
-        await CopyBudgetsUseCase().execute(command, uow)
+        await copy_budgets(uow, command)
 
 
 async def test_empty_source_copies_nothing() -> None:
@@ -127,7 +124,7 @@ async def test_empty_source_copies_nothing() -> None:
     uow.category_group_budgets.get_by_month.return_value = []
 
     command = _base_command(person_id=ALICE.id)
-    result = await CopyBudgetsUseCase().execute(command, uow)
+    result = await copy_budgets(uow, command)
 
     assert result.copied_count == 0
     assert result.skipped_count == 0
@@ -152,7 +149,7 @@ async def test_preserves_exact_decimal_amounts() -> None:
     uow.category_group_budgets.save_batch.return_value = []
 
     command = _base_command(person_id=ALICE.id)
-    await CopyBudgetsUseCase().execute(command, uow)
+    await copy_budgets(uow, command)
 
     saved = uow.category_group_budgets.save_batch.call_args[0][0]
     assert saved[0].monthly_amount == Decimal("123.45")

@@ -3,10 +3,7 @@ from uuid import UUID
 
 import pytest
 
-from src.application.use_cases.update_budget import (
-    UpdateBudgetCommand,
-    UpdateBudgetUseCase,
-)
+from src.application.use_cases.budgets import UpdateBudgetCommand, update_budget
 from src.domain.exceptions import (
     ForbiddenError,
     NotFoundError,
@@ -34,7 +31,7 @@ async def test_updates_amount_and_commits() -> None:
     command = UpdateBudgetCommand(
         budget_id=existing.id, monthly_amount=Decimal(600), person_id=ALICE.id
     )
-    result = await UpdateBudgetUseCase().execute(command, uow)
+    result = await update_budget(uow, command)
 
     uow.category_group_budgets.save.assert_called_once()
     saved = uow.category_group_budgets.save.call_args[0][0]
@@ -43,7 +40,7 @@ async def test_updates_amount_and_commits() -> None:
     assert saved.year == existing.year
     assert saved.month == existing.month
     uow.commit.assert_called_once()
-    assert result.budget is not None
+    assert result is not None
 
 
 async def test_raises_not_found_for_missing_budget() -> None:
@@ -57,7 +54,7 @@ async def test_raises_not_found_for_missing_budget() -> None:
     )
 
     with pytest.raises(NotFoundError):
-        await UpdateBudgetUseCase().execute(command, uow)
+        await update_budget(uow, command)
 
 
 def test_rejects_zero_amount() -> None:
@@ -81,7 +78,7 @@ async def test_rejects_other_persons_personal_budget() -> None:
     )
 
     with pytest.raises(ForbiddenError):
-        await UpdateBudgetUseCase().execute(command, uow)
+        await update_budget(uow, command)
 
 
 async def test_allows_editing_household_budget() -> None:
@@ -96,8 +93,8 @@ async def test_allows_editing_household_budget() -> None:
     command = UpdateBudgetCommand(
         budget_id=existing.id, monthly_amount=Decimal(600), person_id=ALICE.id
     )
-    result = await UpdateBudgetUseCase().execute(command, uow)
-    assert result.budget is not None
+    result = await update_budget(uow, command)
+    assert result is not None
 
 
 async def test_finalized_period_raises() -> None:
@@ -114,5 +111,5 @@ async def test_finalized_period_raises() -> None:
         person_id=UUID(int=1),
     )
     with pytest.raises(PeriodFinalizedError):
-        await UpdateBudgetUseCase().execute(command, uow)
+        await update_budget(uow, command)
     uow.category_group_budgets.save.assert_not_called()

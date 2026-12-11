@@ -3,27 +3,19 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
+from src.application.use_cases import budgets
 from src.application.use_cases._shared.command_validators import (
     PersonScope,
     person_for_scope,
 )
-from src.application.use_cases.copy_budgets import (
+from src.application.use_cases.budgets import (
     CopyBudgetsCommand,
-    CopyBudgetsUseCase,
-)
-from src.application.use_cases.delete_budget import (
-    DeleteBudgetCommand,
-    DeleteBudgetUseCase,
+    SaveBudgetCommand,
+    UpdateBudgetCommand,
 )
 from src.application.use_cases.get_budget_overview import (
     GetBudgetOverviewCommand,
     GetBudgetOverviewUseCase,
-)
-from src.application.use_cases.list_budgets import list_budgets
-from src.application.use_cases.save_budget import SaveBudgetCommand, SaveBudgetUseCase
-from src.application.use_cases.update_budget import (
-    UpdateBudgetCommand,
-    UpdateBudgetUseCase,
 )
 from src.domain.entities.person import Person
 from src.interface.api.dependencies import get_current_user
@@ -60,8 +52,8 @@ async def get_budget_overview(
 async def get_budgets(
     current_user: Person = Depends(get_current_user),
 ) -> list[BudgetResponse]:
-    result = await execute_use_case(lambda uow: list_budgets(uow, current_user.id))
-    return [BudgetResponse.from_domain(b) for b in result.budgets]
+    result = await execute_use_case(budgets.list_budgets, current_user.id)
+    return [BudgetResponse.from_domain(b) for b in result]
 
 
 @router.post("/budgets/copy", status_code=201)
@@ -76,9 +68,7 @@ async def copy_budgets(
         target_month=body.target_month,
         person_id=current_user.id,
     )
-    result = await execute_use_case(
-        lambda uow: CopyBudgetsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(budgets.copy_budgets, command)
     return CopyBudgetsResponse(
         copied_count=result.copied_count,
         skipped_count=result.skipped_count,
@@ -98,10 +88,8 @@ async def post_budget(
         month=body.month,
         person_id=person_id,
     )
-    result = await execute_use_case(
-        lambda uow: SaveBudgetUseCase().execute(command, uow)
-    )
-    return BudgetResponse.from_domain(result.budget)
+    budget = await execute_use_case(budgets.save_budget, command)
+    return BudgetResponse.from_domain(budget)
 
 
 @router.put("/budgets/{budget_id}")
@@ -115,10 +103,8 @@ async def put_budget(
         monthly_amount=body.monthly_amount,
         person_id=current_user.id,
     )
-    result = await execute_use_case(
-        lambda uow: UpdateBudgetUseCase().execute(command, uow)
-    )
-    return BudgetResponse.from_domain(result.budget)
+    budget = await execute_use_case(budgets.update_budget, command)
+    return BudgetResponse.from_domain(budget)
 
 
 @router.delete("/budgets/{budget_id}", status_code=204)
@@ -126,5 +112,4 @@ async def delete_budget(
     budget_id: UUID,
     current_user: Person = Depends(get_current_user),
 ) -> None:
-    command = DeleteBudgetCommand(budget_id=budget_id, person_id=current_user.id)
-    await execute_use_case(lambda uow: DeleteBudgetUseCase().execute(command, uow))
+    await execute_use_case(budgets.delete_budget, budget_id, current_user.id)

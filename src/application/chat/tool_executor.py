@@ -48,6 +48,7 @@ from src.application.use_cases._shared.transaction_pipeline import (
     reject_joint_rows,
 )
 from src.application.use_cases._shared.transaction_reads import TagFilter
+from src.application.use_cases.budgets import list_budgets
 from src.application.use_cases.bulk_update_transactions import validate_bulk_changes
 from src.application.use_cases.export_adjustments import (
     ExportAdjustmentsCommand,
@@ -106,7 +107,6 @@ from src.application.use_cases.list_accounts import (
     ListAccountsResult,
     ListAccountsUseCase,
 )
-from src.application.use_cases.list_budgets import ListBudgetsResult, list_budgets
 from src.application.use_cases.list_category_groups import (
     ListCategoryGroupsCommand,
     ListCategoryGroupsResult,
@@ -743,14 +743,12 @@ async def handle_get_budgets(
     month = cast(int | None, tool_input.get("month"))
     scope = cast(str, tool_input.get("scope", "all"))
 
-    result: ListBudgetsResult = await execute_use_case(
-        lambda uow: list_budgets(uow, ctx.current_user.id)
-    )
+    budgets = await execute_use_case(list_budgets, ctx.current_user.id)
     groups = await _load_category_groups()
     group_names = {item.group.id: item.group.name for item in groups.items}
 
     rows: list[dict[str, object]] = []
-    for b in sorted(result.budgets, key=lambda b: (b.month, b.person_id is not None)):
+    for b in sorted(budgets, key=lambda b: (b.month, b.person_id is not None)):
         if b.year != year or (month is not None and b.month != month):
             continue
         b_scope = "household" if b.person_id is None else "personal"
@@ -1468,12 +1466,12 @@ async def handle_delete_budget(
     await _check_finalization(year, month)
     group_id = (await _require_group(group_name)).id
 
-    budgets = await execute_use_case(lambda uow: list_budgets(uow, ctx.current_user.id))
+    budgets = await execute_use_case(list_budgets, ctx.current_user.id)
     target_person = person_for_scope(scope, ctx.current_user)
     budget = next(
         (
             b
-            for b in budgets.budgets
+            for b in budgets
             if b.group_id == group_id
             and (b.year, b.month) == (year, month)
             and b.person_id == target_person
@@ -1515,9 +1513,7 @@ async def handle_copy_budgets(
 
     await _check_finalization(to_year, to_month)
 
-    budgets = (
-        await execute_use_case(lambda uow: list_budgets(uow, ctx.current_user.id))
-    ).budgets
+    budgets = await execute_use_case(list_budgets, ctx.current_user.id)
     source = [b for b in budgets if (b.year, b.month) == (from_year, from_month)]
     if not source:
         raise ToolExecutionError(
