@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { makePerson } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -98,20 +99,8 @@ describe("SetupPage", () => {
         capturedBody = (await request.json()) as Record<string, string>;
         return HttpResponse.json(
           [
-            {
-              id: crypto.randomUUID(),
-              name: capturedBody.name1,
-              adjustment_account: "",
-              theme_preference: "system",
-              chat_voice: "fiona",
-            },
-            {
-              id: crypto.randomUUID(),
-              name: capturedBody.name2,
-              adjustment_account: "",
-              theme_preference: "system",
-              chat_voice: "fiona",
-            },
+            makePerson({ id: crypto.randomUUID(), name: capturedBody.name1 }),
+            makePerson({ id: crypto.randomUUID(), name: capturedBody.name2 }),
           ],
           { status: 201 },
         );

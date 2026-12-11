@@ -3,9 +3,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type {
   LedgerMonthResponse,
   LedgerSettlementResponse,
+  SettleUpDataResponse,
 } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
-import { makeLedgerMonth, makeLedgerSettlement } from "@/test/ledger-fixtures";
+import {
+  makeLedgerMonth,
+  makeLedgerSettlement,
+  makePayerSplit,
+  makeSettleUpData,
+} from "@/test/ledger-fixtures";
+import { ALICE_ID, BOB_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -21,45 +28,30 @@ import { SettleUpPage } from "./SettleUpPage";
 // settled 1:1 each month, so every month swings to Alice's favor.
 const Y = new Date().getFullYear();
 
-const ALICE = "p1";
-const BOB = "p2";
-
-const persons = [
-  {
-    id: ALICE,
-    name: "Alice",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-  {
-    id: BOB,
-    name: "Bob",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-];
-
 const uploadedStatuses = [
   {
-    person_id: ALICE,
+    person_id: ALICE_ID,
     person_name: "Alice",
     has_uploaded: true,
     upload_count: 1,
   },
-  { person_id: BOB, person_name: "Bob", has_uploaded: true, upload_count: 1 },
+  {
+    person_id: BOB_ID,
+    person_name: "Bob",
+    has_uploaded: true,
+    upload_count: 1,
+  },
 ];
 
 const aliceOwesBob = (amount: number) => ({
   amount,
-  from_person_id: ALICE,
-  to_person_id: BOB,
+  from_person_id: ALICE_ID,
+  to_person_id: BOB_ID,
 });
 const bobOwesAlice = (amount: number) => ({
   amount,
-  from_person_id: BOB,
-  to_person_id: ALICE,
+  from_person_id: BOB_ID,
+  to_person_id: ALICE_ID,
 });
 
 // One $1,500 rent settlement (Alice's half of the rent Check), one portion at
@@ -72,8 +64,8 @@ function rentSettlement(
   return makeLedgerSettlement({
     id,
     amount: 1500.0,
-    from_person_id: ALICE,
-    to_person_id: BOB,
+    from_person_id: ALICE_ID,
+    to_person_id: BOB_ID,
     method: "venmo",
     settled_at: `${Y}-04-26T12:00:00Z`,
     created_at: `${Y}-04-26T12:00:00Z`,
@@ -91,7 +83,7 @@ function makeMonth(
 // The acceptance numbers: Jan 25.00 / Feb 1,200.00 / Mar 150.00,
 // year 1,375.00 — every month's direction matches the year's, so no row
 // names a person.
-const productionResponse = {
+const productionResponse = makeSettleUpData({
   year: Y,
   month: 1,
   years: [
@@ -132,33 +124,25 @@ const productionResponse = {
     rentSettlement("r3", 3),
   ],
   upload_statuses: uploadedStatuses,
-  persons: [
-    { id: ALICE, name: "Alice" },
-    { id: BOB, name: "Bob" },
-  ],
-  is_finalized: false,
-  finalized_at: null,
   transaction_count: 40,
   latest_transaction_month: { year: Y, month: 3 },
-  finalization_warnings: [],
   payer_splits: [
-    {
-      payer_person_id: BOB,
+    makePayerSplit({
+      payer_person_id: BOB_ID,
       fronted: 3000.0,
       their_share: 1500.0,
       partner_share: 1500.0,
       transaction_count: 1,
-    },
-    {
-      payer_person_id: ALICE,
+    }),
+    makePayerSplit({
+      payer_person_id: ALICE_ID,
       fronted: 50.0,
       their_share: 25.0,
       partner_share: 25.0,
       transaction_count: 2,
-    },
+    }),
   ],
-  payer_group_splits: [],
-};
+});
 
 // Last year's December still carries $80 — scoped behind its own year tab.
 const crossYearResponse = {
@@ -200,11 +184,9 @@ const allSettledResponse = {
       span: { start: { year: Y, month: 1 }, end: { year: Y, month: 3 } },
     },
   ],
-  months: productionResponse.months.map((m) => ({
-    ...m,
-    balance: null,
-    status: "settled",
-  })),
+  months: productionResponse.months.map((m) =>
+    makeMonth({ ...m, balance: null, status: "settled" }),
+  ),
 };
 
 const emptyResponse = {
@@ -214,13 +196,13 @@ const emptyResponse = {
   settlements: [],
   upload_statuses: [
     {
-      person_id: ALICE,
+      person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: false,
       upload_count: 0,
     },
     {
-      person_id: BOB,
+      person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: false,
       upload_count: 0,
@@ -238,7 +220,7 @@ const emptyWithPriorDataResponse = {
 
 // Echo the requested year/month back so any drill-down month resolves as
 // "ready" — mirrors the real API, whose month-scoped fields follow params.
-function serveSettleUp(fixture: Record<string, unknown>) {
+function serveSettleUp(fixture: SettleUpDataResponse) {
   server.use(
     http.get("/api/v1/settle-up", ({ request }) => {
       const url = new URL(request.url);
@@ -261,8 +243,8 @@ function monthsCard() {
 
 describe("SettleUpPage", () => {
   beforeEach(() => {
-    useIdentityStore.setState({ currentPersonId: ALICE });
-    server.use(http.get("/api/v1/persons/", () => HttpResponse.json(persons)));
+    useIdentityStore.setState({ currentPersonId: ALICE_ID });
+    server.use(http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)));
     server.use(
       http.get("/api/v1/settlements/candidates", () => HttpResponse.json([])),
     );
@@ -530,8 +512,8 @@ describe("SettleUpPage", () => {
     });
     expect(waived).toMatchObject({
       waive_year: Y,
-      from_person_id: BOB,
-      to_person_id: ALICE,
+      from_person_id: BOB_ID,
+      to_person_id: ALICE_ID,
     });
   });
 
@@ -546,7 +528,7 @@ describe("SettleUpPage", () => {
             date: `${Y}-04-26`,
             merchant: "Venmo",
             amount: -1375.0,
-            payer_person_id: BOB,
+            payer_person_id: BOB_ID,
             category: "Transfers",
             score: 90,
             match_reasons: ["amount match"],
@@ -556,7 +538,7 @@ describe("SettleUpPage", () => {
             date: `${Y}-04-26`,
             merchant: "Venmo",
             amount: 1375.0,
-            payer_person_id: ALICE,
+            payer_person_id: ALICE_ID,
             category: "Transfers",
             score: 90,
             match_reasons: ["amount match"],
@@ -598,8 +580,8 @@ describe("SettleUpPage", () => {
       expect(recorded).not.toBeNull();
     });
     expect(recorded).toMatchObject({
-      from_person_id: BOB,
-      to_person_id: ALICE,
+      from_person_id: BOB_ID,
+      to_person_id: ALICE_ID,
       covered_months: [
         { year: Y, month: 1 },
         { year: Y, month: 2 },
@@ -621,7 +603,7 @@ describe("SettleUpPage", () => {
             date: `${Y}-07-06`,
             merchant: "Venmo",
             amount: -1500.0,
-            payer_person_id: ALICE,
+            payer_person_id: ALICE_ID,
             category: "Transfers",
             score: 90,
             match_reasons: ["amount match"],
@@ -631,7 +613,7 @@ describe("SettleUpPage", () => {
             date: `${Y}-07-06`,
             merchant: "Venmo",
             amount: 1500.0,
-            payer_person_id: BOB,
+            payer_person_id: BOB_ID,
             category: "Transfers",
             score: 90,
             match_reasons: ["amount match"],
@@ -666,8 +648,8 @@ describe("SettleUpPage", () => {
       expect(recorded).not.toBeNull();
     });
     expect(recorded).toMatchObject({
-      from_person_id: ALICE,
-      to_person_id: BOB,
+      from_person_id: ALICE_ID,
+      to_person_id: BOB_ID,
     });
     expect(
       await screen.findByText(/Settlement linked — Alice paid Bob \$1,500\.00/),

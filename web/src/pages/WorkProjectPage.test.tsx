@@ -1,5 +1,4 @@
 import { HttpResponse, http } from "msw";
-import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AddLinkRequest,
@@ -8,32 +7,31 @@ import type {
   UpdateItemRequest,
 } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
+import { ALICE_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
-  renderWithProviders,
+  renderRoute,
   screen,
   userEvent,
   waitFor,
   within,
 } from "@/test/test-utils";
 import {
-  ALICE_ID,
   IDS,
   makeChange,
   makeCostLine,
   makeRoofCosts,
   refusal,
   serveWork,
+  trackerDown,
 } from "@/test/work-fixtures";
 import { WorkProjectPage } from "./WorkProjectPage";
 
 function renderProject(hash = "") {
-  return renderWithProviders(
-    <Routes>
-      <Route path="/work/projects/:id" element={<WorkProjectPage />} />
-    </Routes>,
-    { routerProps: { initialEntries: [`/work/projects/${IDS.shed}${hash}`] } },
-  );
+  return renderRoute(<WorkProjectPage />, {
+    path: "/work/projects/:id",
+    url: `/work/projects/${IDS.shed}${hash}`,
+  });
 }
 
 describe("WorkProjectPage", () => {
@@ -392,5 +390,32 @@ describe("WorkProjectPage", () => {
     expect(
       within(costs).queryByRole("table", { name: "Total" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("says so when no project has the id", async () => {
+    serveWork();
+    renderRoute(<WorkProjectPage />, {
+      path: "/work/projects/:id",
+      url: "/work/projects/missing",
+    });
+    expect(
+      await screen.findByRole("heading", { name: "No such project" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the load error, then the project after Try Again", async () => {
+    serveWork();
+    server.use(trackerDown());
+    renderProject();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The tracker is down.",
+    );
+    serveWork();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Try Again" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Build the shed" }),
+    ).toBeInTheDocument();
   });
 });

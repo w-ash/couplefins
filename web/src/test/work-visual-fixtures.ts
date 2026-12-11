@@ -3,7 +3,8 @@ import type {
   ItemDateResponse,
   TrackerResponse,
 } from "@/api/generated/model";
-import { ALICE_ID, BOB_ID, makeItem } from "@/test/work-fixtures";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
+import { makeItem } from "@/test/work-fixtures";
 
 /** Invented work for the Work views: a chain across projects, dated work, a decision. */
 export const V = {

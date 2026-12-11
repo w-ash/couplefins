@@ -1,23 +1,12 @@
-import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
-import {
-  renderWithProviders,
-  screen,
-  userEvent,
-  within,
-} from "@/test/test-utils";
+import { renderRoute, screen, userEvent, within } from "@/test/test-utils";
 import { serveWork } from "@/test/work-fixtures";
 import { makeVisualTracker, V } from "@/test/work-visual-fixtures";
 import { WorkMapPage } from "./WorkMapPage";
 
 function renderMap() {
   serveWork({ tracker: makeVisualTracker() });
-  return renderWithProviders(
-    <Routes>
-      <Route path="/work/map" element={<WorkMapPage />} />
-    </Routes>,
-    { routerProps: { initialEntries: ["/work/map"] } },
-  );
+  return renderRoute(<WorkMapPage />, { path: "/work/map" });
 }
 
 function drawnEdge(map: Element, from: string, to: string) {

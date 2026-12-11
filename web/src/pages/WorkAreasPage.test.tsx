@@ -1,9 +1,8 @@
 import { HttpResponse, http } from "msw";
-import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { AreaViewResponse } from "@/api/generated/model";
 import { server } from "@/test/server";
-import { renderWithProviders, screen, within } from "@/test/test-utils";
+import { renderRoute, screen, within } from "@/test/test-utils";
 import { makeAreaTrends } from "@/test/work-visual-fixtures";
 import { WorkAreasPage } from "./WorkAreasPage";
 
@@ -36,12 +35,7 @@ function renderAreas(trends = makeAreaTrends()) {
     http.get("/api/v1/work/areas/trends", () => HttpResponse.json(trends)),
     http.get("/api/v1/work/areas", () => HttpResponse.json(AREAS)),
   );
-  return renderWithProviders(
-    <Routes>
-      <Route path="/work/areas" element={<WorkAreasPage />} />
-    </Routes>,
-    { routerProps: { initialEntries: ["/work/areas"] } },
-  );
+  return renderRoute(<WorkAreasPage />, { path: "/work/areas" });
 }
 
 function figure(area: HTMLElement, label: string): string | null {

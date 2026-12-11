@@ -3,33 +3,22 @@ import type {
   LedgerMonthResponse,
   LedgerSettlementResponse,
   PayerGroupSplitSummaryResponse,
-  PayerSplitSummaryResponse,
   SettleUpDataResponse,
 } from "@/api/generated/model";
-import { makeLedgerMonth, makeLedgerSettlement } from "@/test/ledger-fixtures";
+import {
+  makeLedgerMonth,
+  makeLedgerSettlement,
+  makePayerSplit,
+  makeSettleUpData,
+} from "@/test/ledger-fixtures";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
 import { SettleUpAuditTable } from "./SettleUpAuditTable";
-
-const ALICE_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
-const BOB_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 
 const PERSON_NAMES = new Map<string, string>([
   [ALICE_ID, "Alice"],
   [BOB_ID, "Bob"],
 ]);
-
-function makePayerSplit(
-  overrides: Partial<PayerSplitSummaryResponse>,
-): PayerSplitSummaryResponse {
-  return {
-    payer_person_id: ALICE_ID,
-    fronted: 0,
-    their_share: 0,
-    partner_share: 0,
-    transaction_count: 0,
-    ...overrides,
-  };
-}
 
 function makeGroupSplit(
   overrides: Partial<PayerGroupSplitSummaryResponse>,
@@ -73,30 +62,7 @@ function makeMonth(
 function makeData(
   overrides: Partial<SettleUpDataResponse> = {},
 ): SettleUpDataResponse {
-  const splits = overrides.payer_splits ?? [
-    makePayerSplit({ payer_person_id: ALICE_ID }),
-    makePayerSplit({ payer_person_id: BOB_ID }),
-  ];
-  return {
-    year: 2026,
-    month: 3,
-    years: [],
-    months: [],
-    settlements: [],
-    upload_statuses: [],
-    persons: [
-      { id: ALICE_ID, name: "Alice" },
-      { id: BOB_ID, name: "Bob" },
-    ],
-    is_finalized: false,
-    finalized_at: null,
-    transaction_count: splits.reduce((s, p) => s + p.transaction_count, 0),
-    latest_transaction_month: null,
-    finalization_warnings: [],
-    payer_splits: splits,
-    payer_group_splits: [],
-    ...overrides,
-  };
+  return makeSettleUpData({ year: 2026, month: 3, ...overrides });
 }
 
 async function expandLedger() {

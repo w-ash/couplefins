@@ -5,27 +5,7 @@ import type {
 } from "@/api/generated/model";
 import type { FlowContext } from "@/lib/spending-flow";
 
-export const ALICE = { id: "p1", name: "Alice" };
-export const BOB = { id: "p2", name: "Bob" };
-
-export const PERSONS: SpendingTrendsResponse["persons"] = [
-  {
-    id: ALICE.id,
-    name: ALICE.name,
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-    apple_linked: false,
-  },
-  {
-    id: BOB.id,
-    name: BOB.name,
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-    apple_linked: false,
-  },
-];
+import { ALICE, BOB, PERSONS } from "@/test/persons";
 
 export function cell(
   overrides: Partial<SpendingFlowCellItem> = {},

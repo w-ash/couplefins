@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  ALICE,
-  BOB,
-  cell,
-  MONTH_FLOW,
-  makeFlowContext,
-} from "@/test/insights-fixtures";
+import { cell, MONTH_FLOW, makeFlowContext } from "@/test/insights-fixtures";
+import { ALICE, BOB } from "@/test/persons";
 import {
   assignGroupColors,
   buildCategorySlices,

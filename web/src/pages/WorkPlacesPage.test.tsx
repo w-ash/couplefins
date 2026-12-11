@@ -1,6 +1,5 @@
-import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
-import { renderWithProviders, screen, within } from "@/test/test-utils";
+import { renderRoute, screen, within } from "@/test/test-utils";
 import { serveWork } from "@/test/work-fixtures";
 import { makeVisualTracker } from "@/test/work-visual-fixtures";
 import { WorkPlacesPage } from "./WorkPlacesPage";
@@ -8,12 +7,7 @@ import { WorkPlacesPage } from "./WorkPlacesPage";
 describe("WorkPlacesPage", () => {
   it("shows each place's open items by state, and an empty place as clear", async () => {
     serveWork({ tracker: makeVisualTracker() });
-    renderWithProviders(
-      <Routes>
-        <Route path="/work/places" element={<WorkPlacesPage />} />
-      </Routes>,
-      { routerProps: { initialEntries: ["/work/places"] } },
-    );
+    renderRoute(<WorkPlacesPage />, { path: "/work/places" });
     const yard = await screen.findByRole("region", { name: "Back yard" });
     expect(
       within(yard).getByRole("listitem", { name: "Blocked: 1" }),

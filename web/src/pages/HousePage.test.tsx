@@ -2,7 +2,8 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HouseResponse } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
-import { ALICE_ID, BOB_ID, makeHouseResponse } from "@/test/house-fixtures";
+import { makeHouseResponse } from "@/test/house-fixtures";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,

@@ -1,7 +1,5 @@
 import type { HouseResponse } from "@/api/generated/model";
-
-export const ALICE_ID = "00000000-0000-0000-0000-000000000001";
-export const BOB_ID = "00000000-0000-0000-0000-000000000002";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 
 const owners = (a: number, b: number) => [
   { person_id: ALICE_ID, amount: a },

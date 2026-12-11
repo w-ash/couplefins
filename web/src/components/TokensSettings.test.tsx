@@ -1,15 +1,12 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  PersonResponse,
-  RoleResponse,
-  TokenResponse,
-} from "@/api/generated/model";
+import type { RoleResponse, TokenResponse } from "@/api/generated/model";
 import { getGetPersonsMockHandler } from "@/api/generated/persons/persons.msw";
 import {
   getGetTokenRolesMockHandler,
   getGetTokensMockHandler,
 } from "@/api/generated/tokens/tokens.msw";
+import { ALICE_ID, BOB_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -19,28 +16,6 @@ import {
   within,
 } from "@/test/test-utils";
 import { TokensSettings } from "./TokensSettings";
-
-const ALICE = "11111111-1111-4111-8111-111111111111";
-const BOB = "22222222-2222-4222-8222-222222222222";
-
-const persons: PersonResponse[] = [
-  {
-    id: ALICE,
-    name: "Alice",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "",
-    apple_linked: false,
-  },
-  {
-    id: BOB,
-    name: "Bob",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "",
-    apple_linked: false,
-  },
-];
 
 function token(overrides: Partial<TokenResponse>): TokenResponse {
   return {
@@ -52,7 +27,7 @@ function token(overrides: Partial<TokenResponse>): TokenResponse {
     note: "",
     last_four: "a1b2",
     created_at: "2026-11-01T12:00:00Z",
-    created_by_person_id: ALICE,
+    created_by_person_id: ALICE_ID,
     expires_at: "2027-01-30T12:00:00Z",
     long_lived: false,
     state: "live",
@@ -101,7 +76,7 @@ const tokens: TokenResponse[] = [
     name: "gone-job",
     state: "revoked",
     revoked_at: "2026-12-01T08:00:00Z",
-    revoked_by_person_id: BOB,
+    revoked_by_person_id: BOB_ID,
   }),
   token({ id: "t-super", name: "older-sync", state: "superseded" }),
 ];
@@ -134,7 +109,7 @@ function row(name: string) {
 describe("TokensSettings", () => {
   beforeEach(() => {
     server.use(
-      getGetPersonsMockHandler(persons),
+      getGetPersonsMockHandler(PERSONS),
       getGetTokensMockHandler(tokens),
       getGetTokenRolesMockHandler(roles),
     );

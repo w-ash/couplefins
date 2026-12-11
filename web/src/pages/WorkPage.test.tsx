@@ -7,6 +7,7 @@ import type {
   FileCaptureRequest,
 } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
+import { ALICE_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -16,7 +17,6 @@ import {
   within,
 } from "@/test/test-utils";
 import {
-  ALICE_ID,
   IDS,
   makeFirstView,
   makeItem,

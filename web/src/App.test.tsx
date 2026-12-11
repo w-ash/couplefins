@@ -1,19 +1,15 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { useIdentityStore } from "@/lib/identity";
+import { ALICE } from "@/test/persons";
 import { server } from "@/test/server";
+import { createTestQueryClient } from "@/test/test-utils";
 import { App } from "./App";
 
-const meResponse = {
-  id: "p1",
-  name: "Alice",
-  adjustment_account: "adj-1",
-  theme_preference: "system",
-  chat_voice: "fiona",
-};
+const meResponse = { ...ALICE, adjustment_account: "adj-1" };
 
 const authPersons = [
   { name: "Alice", has_password: true },
@@ -21,14 +17,8 @@ const authPersons = [
 ];
 
 function renderApp() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: 0 },
-      mutations: { retry: false },
-    },
-  });
   return render(
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={createTestQueryClient()}>
       <ThemeProvider>
         <App />
       </ThemeProvider>

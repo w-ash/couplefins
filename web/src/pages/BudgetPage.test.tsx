@@ -460,4 +460,28 @@ describe("BudgetPage", () => {
       screen.getByText("Monthly tracking for this group will stop."),
     ).toBeInTheDocument();
   });
+
+  it("deletes the budget when the removal is confirmed", async () => {
+    let deleted = "";
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json(overviewWithData),
+      ),
+      http.delete("/api/v1/budgets/:budgetId", ({ params }) => {
+        deleted = String(params.budgetId);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderWithProviders(<BudgetPage />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Food & Dining").length).toBeGreaterThan(0);
+    });
+    fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
+    fireEvent.click(screen.getByText("Remove budget"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Budget" }));
+
+    await waitFor(() => expect(deleted).toBe("b1"));
+  });
 });

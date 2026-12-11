@@ -2,25 +2,14 @@ import { fireEvent } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useIdentityStore } from "@/lib/identity";
+import { ALICE, ALICE_ID, BOB, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import { renderWithProviders, screen, waitFor } from "../test/test-utils";
 import { UploadPage } from "./UploadPage";
 
 const persons = [
-  {
-    id: "p1",
-    name: "Alice",
-    adjustment_account: "adj-1",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-  {
-    id: "p2",
-    name: "Bob",
-    adjustment_account: "adj-2",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
+  { ...ALICE, adjustment_account: "adj-1" },
+  { ...BOB, adjustment_account: "adj-2" },
 ];
 
 const previewResponseAllNew = {
@@ -129,7 +118,7 @@ function setFileAndSubmit() {
 
 describe("UploadPage", () => {
   beforeEach(() => {
-    useIdentityStore.setState({ currentPersonId: "p1" });
+    useIdentityStore.setState({ currentPersonId: ALICE_ID });
     server.use(
       http.get("/api/v1/persons/", () => HttpResponse.json(persons)),
       http.get("/api/v1/uploads/history", () =>
@@ -344,7 +333,7 @@ describe("UploadPage", () => {
           entries: [
             {
               upload_id: "u1",
-              person_id: "p1",
+              person_id: ALICE_ID,
               person_name: "Alice",
               filename: "march-2026.csv",
               uploaded_at: new Date().toISOString(),
@@ -595,7 +584,7 @@ describe("UploadPage", () => {
           entries: [
             {
               upload_id: "u2",
-              person_id: "p2",
+              person_id: BOB_ID,
               person_name: "Bob",
               filename: "jan-2026.csv",
               uploaded_at: new Date().toISOString(),

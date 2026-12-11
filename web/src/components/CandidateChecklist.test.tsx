@@ -6,6 +6,7 @@ import {
   deriveSettlementDirection,
   type SelectedCandidate,
 } from "@/components/CandidateChecklist";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -19,7 +20,7 @@ function candidate(overrides: Partial<SelectedCandidate>): SelectedCandidate {
     id: "1",
     amount: -50,
     merchant: "Venmo",
-    payer_person_id: "p1",
+    payer_person_id: ALICE_ID,
     ...overrides,
   };
 }
@@ -41,39 +42,39 @@ describe("computeSettlementAmount", () => {
   it("takes the larger side of a debit/credit pair", () => {
     const selected = [
       candidate({ id: "1", amount: -95.5 }),
-      candidate({ id: "2", amount: 95.5, payer_person_id: "p2" }),
+      candidate({ id: "2", amount: 95.5, payer_person_id: BOB_ID }),
     ];
     expect(computeSettlementAmount(selected)).toBe(95.5);
   });
 });
 
 describe("deriveSettlementDirection", () => {
-  const persons = [{ id: "p1" }, { id: "p2" }];
+  const persons = [{ id: ALICE_ID }, { id: BOB_ID }];
 
   it("reads sender and recipient from a debit/credit pair", () => {
     const selected = [
-      candidate({ id: "1", amount: -95.5, payer_person_id: "p1" }),
-      candidate({ id: "2", amount: 95.5, payer_person_id: "p2" }),
+      candidate({ id: "1", amount: -95.5, payer_person_id: ALICE_ID }),
+      candidate({ id: "2", amount: 95.5, payer_person_id: BOB_ID }),
     ];
     expect(deriveSettlementDirection(selected, persons)).toEqual({
-      from_person_id: "p1",
-      to_person_id: "p2",
+      from_person_id: ALICE_ID,
+      to_person_id: BOB_ID,
     });
   });
 
   it("fills the missing side of a single leg with the other person", () => {
     expect(
       deriveSettlementDirection(
-        [candidate({ amount: -50, payer_person_id: "p2" })],
+        [candidate({ amount: -50, payer_person_id: BOB_ID })],
         persons,
       ),
-    ).toEqual({ from_person_id: "p2", to_person_id: "p1" });
+    ).toEqual({ from_person_id: BOB_ID, to_person_id: ALICE_ID });
     expect(
       deriveSettlementDirection(
-        [candidate({ amount: 50, payer_person_id: "p2" })],
+        [candidate({ amount: 50, payer_person_id: BOB_ID })],
         persons,
       ),
-    ).toEqual({ from_person_id: "p1", to_person_id: "p2" });
+    ).toEqual({ from_person_id: ALICE_ID, to_person_id: BOB_ID });
   });
 
   it("returns null for contradictory or empty selections", () => {
@@ -81,8 +82,8 @@ describe("deriveSettlementDirection", () => {
     expect(
       deriveSettlementDirection(
         [
-          candidate({ id: "1", amount: -50, payer_person_id: "p1" }),
-          candidate({ id: "2", amount: -50, payer_person_id: "p2" }),
+          candidate({ id: "1", amount: -50, payer_person_id: ALICE_ID }),
+          candidate({ id: "2", amount: -50, payer_person_id: BOB_ID }),
         ],
         persons,
       ),
@@ -91,8 +92,8 @@ describe("deriveSettlementDirection", () => {
     expect(
       deriveSettlementDirection(
         [
-          candidate({ id: "1", amount: -50, payer_person_id: "p1" }),
-          candidate({ id: "2", amount: 50, payer_person_id: "p1" }),
+          candidate({ id: "1", amount: -50, payer_person_id: ALICE_ID }),
+          candidate({ id: "2", amount: 50, payer_person_id: ALICE_ID }),
         ],
         persons,
       ),
@@ -115,7 +116,7 @@ describe("month stepper", () => {
         amount="50"
         initialSearchMonth={{ year: 2026, month: 3 }}
         searchFloor={null}
-        persons={[{ id: "p1", name: "Alice" }]}
+        persons={[{ id: ALICE_ID, name: "Alice" }]}
         selectedIds={[]}
         onSelectionChange={() => {}}
         latestTransactionMonth={null}
@@ -141,7 +142,7 @@ describe("disclosure", () => {
       date: "2026-03-04",
       merchant: "Venmo",
       amount: -50,
-      payer_person_id: "p1",
+      payer_person_id: ALICE_ID,
       match_reasons: ["exact amount"],
     },
     {
@@ -149,7 +150,7 @@ describe("disclosure", () => {
       date: "2026-03-04",
       merchant: "Venmo",
       amount: 50,
-      payer_person_id: "p2",
+      payer_person_id: BOB_ID,
       match_reasons: ["exact amount"],
     },
   ];
@@ -166,8 +167,8 @@ describe("disclosure", () => {
         initialSearchMonth={{ year: 2026, month: 3 }}
         searchFloor={null}
         persons={[
-          { id: "p1", name: "Alice" },
-          { id: "p2", name: "Bob" },
+          { id: ALICE_ID, name: "Alice" },
+          { id: BOB_ID, name: "Bob" },
         ]}
         selectedIds={[]}
         onSelectionChange={() => {}}
