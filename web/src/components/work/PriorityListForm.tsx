@@ -4,8 +4,9 @@ import type { FirstViewStep, WorkItemResponse } from "@/api/generated/model";
 import { useCreatePriorityList } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { cn } from "@/lib/cn";
-import { baseInputClass } from "@/lib/input-styles";
+import { baseInputClass, selectInputClass } from "@/lib/input-styles";
 import { useWorkSaved } from "@/lib/work";
+import { isClosed } from "@/lib/work-visuals";
 import { FormActions, RefusalError } from "./fields";
 
 interface StepDraft {
@@ -47,12 +48,6 @@ export function PriorityListForm({
     setSteps((all) =>
       all.map((s) => (s.key === key ? { ...s, ...change } : s)),
     );
-  const toggle = (step: StepDraft, id: string) =>
-    update(step.key, {
-      itemIds: step.itemIds.includes(id)
-        ? step.itemIds.filter((x) => x !== id)
-        : [...step.itemIds, id],
-    });
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -96,32 +91,12 @@ export function PriorityListForm({
                 </button>
               )}
             </div>
-            {projects.length > 0 && (
-              <fieldset className="flex flex-wrap gap-1.5">
-                <legend className="sr-only">
-                  Projects for step {index + 1}
-                </legend>
-                {projects.map((p) => {
-                  const on = step.itemIds.includes(p.id);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggle(step, p.id)}
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs transition-colors duration-150",
-                        on
-                          ? "border-primary bg-primary-muted text-primary-muted-foreground"
-                          : "border-border text-muted-foreground hover:bg-muted",
-                      )}
-                    >
-                      {p.title}
-                    </button>
-                  );
-                })}
-              </fieldset>
-            )}
+            <StepProjects
+              step={step}
+              number={index + 1}
+              projects={projects}
+              onChange={(itemIds) => update(step.key, { itemIds })}
+            />
           </li>
         ))}
       </ol>
@@ -142,5 +117,65 @@ export function PriorityListForm({
         Save the list
       </FormActions>
     </form>
+  );
+}
+
+/** A step's chosen projects, each removable, and a select to add an open project. */
+function StepProjects({
+  step,
+  number,
+  projects,
+  onChange,
+}: {
+  step: StepDraft;
+  number: number;
+  projects: WorkItemResponse[];
+  onChange: (itemIds: string[]) => void;
+}) {
+  const names = new Map(projects.map((p) => [p.id, p.title]));
+  const choices = projects.filter(
+    (p) => !isClosed(p) && !step.itemIds.includes(p.id),
+  );
+  return (
+    <div className="space-y-2">
+      {step.itemIds.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {step.itemIds.map((id) => {
+            const title = names.get(id) ?? "A project";
+            return (
+              <li
+                key={id}
+                className="inline-flex items-center gap-1 rounded-full border border-primary bg-primary-muted py-0.5 pr-1 pl-2.5 text-xs text-primary-muted-foreground"
+              >
+                {title}
+                <button
+                  type="button"
+                  onClick={() => onChange(step.itemIds.filter((x) => x !== id))}
+                  aria-label={`Remove ${title} from step ${number}`}
+                  className="rounded-full p-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="size-3" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {choices.length > 0 && (
+        <select
+          value=""
+          onChange={(e) => onChange([...step.itemIds, e.target.value])}
+          aria-label={`Add a project to step ${number}`}
+          className={cn("w-full", selectInputClass)}
+        >
+          <option value="">Add a project</option>
+          {choices.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
   );
 }

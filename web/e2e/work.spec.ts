@@ -350,7 +350,9 @@ for (const vp of VIEWPORTS) {
       await page.getByRole("button", { name: "Write a new list" }).click();
       const dialog = page.getByRole("dialog");
       await page.getByRole("button", { name: "Remove step 2" }).click();
-      await page.getByLabel("Step 1").fill(data.t("Paint the porch"));
+      await page
+        .getByLabel("Step 1", { exact: true })
+        .fill(data.t("Paint the porch"));
       await shoot(page, "priority-form", vp.name);
       await dialog.getByRole("button", { name: "Save the list" }).click();
       const priorities = section(page, "Priorities");

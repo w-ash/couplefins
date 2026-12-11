@@ -10,7 +10,14 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import { ALICE_ID, IDS, makeFirstView, serveWork } from "@/test/work-fixtures";
+import {
+  ALICE_ID,
+  IDS,
+  makeFirstView,
+  makeItem,
+  makeTracker,
+  serveWork,
+} from "@/test/work-fixtures";
 import { WorkPage } from "./WorkPage";
 
 function region(name: string): HTMLElement {
@@ -121,7 +128,9 @@ describe("WorkPage", () => {
     expect(step).toHaveValue("Get the shed going");
     await user.clear(step);
     await user.type(step, "Paint the porch");
-    await user.click(screen.getByRole("button", { name: "Build the shed" }));
+    await user.click(
+      screen.getByRole("button", { name: "Remove Build the shed from step 1" }),
+    );
     await user.click(screen.getByRole("button", { name: "Save the list" }));
 
     await waitFor(() =>
@@ -133,5 +142,58 @@ describe("WorkPage", () => {
       expect(region("Priorities")).toHaveTextContent("Paint the porch"),
     );
     expect(region("Priorities")).not.toHaveTextContent("Get the shed going");
+  });
+
+  it("adds an open project to a step from one select, leaving closed ones out", async () => {
+    let posted: CreatePriorityListRequest | undefined;
+    const tracker = makeTracker();
+    tracker.items.push(
+      makeItem({
+        id: IDS.fence,
+        type: "project",
+        title: "Fix the fence",
+        parent_id: null,
+      }),
+      makeItem({
+        id: "10000000-0000-0000-0000-0000000000aa",
+        type: "project",
+        title: "Paint the porch",
+        parent_id: null,
+        status: "done",
+        state: "done",
+      }),
+    );
+    serveWork({ tracker });
+    server.use(
+      http.post("/api/v1/work/priority-lists", async ({ request }) => {
+        posted = (await request.json()) as CreatePriorityListRequest;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkPage />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Write a new list" }),
+    );
+    const add = await screen.findByLabelText("Add a project to step 1");
+    const choices = within(add)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(choices).toEqual(["Add a project", "Fix the fence"]);
+
+    await user.selectOptions(add, "Fix the fence");
+    expect(
+      screen.getByRole("button", { name: "Remove Fix the fence from step 1" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Add a project to step 1")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save the list" }));
+    await waitFor(() =>
+      expect(posted).toEqual({
+        steps: [
+          { text: "Get the shed going", item_ids: [IDS.shed, IDS.fence] },
+        ],
+      }),
+    );
   });
 });
