@@ -15,12 +15,12 @@ from src.application.chat.protocols import ToolContext
 from src.application.chat.tools import tool_schema
 from src.application.chat.user_data import UserData, mark, wrap, wrap_for_model
 from src.application.runner import execute_use_case
-from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
-from src.application.use_cases.work.items import (
+from src.application.use_cases._shared.tracker_writes import (
+    Actor,
     CreateItemCommand,
-    create_item,
-    update_item,
+    WriteContext,
 )
+from src.application.use_cases.work.items import create_item, update_item
 from src.application.use_cases.work.reads import (
     TrackerRead,
     find_item,

@@ -139,13 +139,15 @@ error="invalid_token"`. The sync job does not use it.
 |---|---|---|
 | `search_work` | `tracker:read` | Items with their computed state; filter by text, type, state, open only |
 | `get_work_item` | `tracker:read` | One item in full, with dates, blockers, places, children, history |
+| `list_captures` | `tracker:read` | The open captures of the person the token acts for: `{captures: [{id, text, captured_at}]}` |
 | `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, agent_label, dry_run}`; each field applied, held, or refused by tier |
 | `add_work_item` | `tracker:write` | `{type, title, parent, fields, proposed, why, source, agent_label, dry_run}`; a task applies, or lands Proposed with `proposed`; a project, decision, or option lands Proposed |
 | `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; a stale date is held |
 | `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, agent_label, dry_run}` |
+| `file_capture` | `tracker:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands Proposed |
 
-A token sees only the tools its scopes allow: `agent-read` the two read tools,
-`agent-write` all six. A write tool called with an `agent-read` token answers a scope
+A token sees only the tools its scopes allow: `agent-read` the three read tools,
+`agent-write` all eight. A write tool called with an `agent-read` token answers a scope
 error and writes nothing. `dry_run` defaults to true. Every write
 needs `why` and `source`; `item` is a ref (`W-12`) or a former ID. `add_work_item`
 refuses a field given both beside `fields` and in it (`title` beside `fields.title`).
@@ -163,6 +165,18 @@ so it tells apart agents that share one token and proves nothing about who wrote
 token's name is the only identity the app vouches for. `update_work_item`
 answers `{"ref", "dry_run", "fields": [{"field", "outcome", "old", "new", "reason"}]}`,
 where `outcome` is `applied`, `held`, `refused`, `would apply`, or `would hold`.
+
+`file_capture` files one open capture of the person the token acts for, in one write:
+onto an existing item (`item`, a ref or former ID), or as a new item (`type`, `title`,
+and `parent` but for a project); give one or the other. A new item lands Proposed. It
+takes no `source`: the capture is the source of every change it records, as "Captured
+on the daily notice, YYYY-MM-DD". It records the capture's words on the item (field
+`capture`) and the item on the capture (field `filed_as`), and the capture leaves
+`list_captures` and the person's first view. It answers `{"dry_run", "capture", "ref",
+"new", "status"}`; on a dry run for a new item `ref` is null and `status` is the one it
+would land at. Filing onto an item changes none of its fields, so it applies at once;
+nothing is held. A capture already filed or dismissed, or another person's, is
+refused. Only a person dismisses a capture, on the Work page.
 
 Tiers: at once, `status` (`open`, `on_hold`, `done`), `doer_party_id`,
 `waiting_on_party_id`, `asked_on`, `expect_by`, `firm_due` with its setter and
@@ -419,9 +433,10 @@ they land; `at` (the phone's time) is kept with the event.
 ### `POST /api/ext/v1/tracker/captures` (scope `notices:reply`)
 
 Body `{"person_id", "event_id", "text", "at"}`. Reply `{"id"}`. Idempotent on
-`event_id`. The capture waits on that person's first view until it is filed as an item
-or dismissed with a reason; it is in the export's `captures`, with `filed_as` (a ref)
-once filed.
+`event_id`. The capture waits on that person's first view until it is filed (onto an
+item or as a new one, by that person or by an agent through `file_capture`) or
+dismissed with a reason; it is in the export's `captures`, with `filed_as` (a ref) once
+filed. There is no ext route to file one: the sync job only sends captures.
 
 ### `GET /api/ext/v1/tracker/open-items` (scope `tracker:read`)
 

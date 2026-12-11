@@ -3,8 +3,8 @@
 Reads reuse chat's tracker reads. Every write takes ``why``, ``source``, ``expect`` (the
 values the agent read), ``dry_run`` (default true), and an optional self-declared
 ``agent_label``, and applies, holds, or refuses each change by tier
-(``src/application/use_cases/work/agent_writes.py``). A token sees only the tools its
-scopes allow.
+(``src/application/use_cases/work/agent_writes.py``). Filing a capture takes no
+``source``: the capture is the source. A token sees only the tools its scopes allow.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
@@ -24,6 +24,7 @@ from src.application.chat.tracker_tools import (
     handle_get_work_item,
     handle_search_work,
 )
+from src.application.chat.user_data import UserData
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import (
     UPDATABLE,
@@ -38,12 +39,16 @@ from src.application.use_cases.work.agent_writes import (
     agent_set_date,
     agent_update_item,
 )
+from src.application.use_cases.work.first_view import open_captures
 from src.application.use_cases.work.held import parse_field
 from src.application.use_cases.work.links import add_link
+from src.application.use_cases.work.notices import NewItem, check_filing, file_capture
 from src.domain.entities.work import (
     AGENT_LABEL_MAX,
     DATE_KINDS,
     ITEM_TYPES,
+    ItemType,
+    WorkItem,
     check_agent_label,
     format_ref,
 )
@@ -149,6 +154,38 @@ DATE_SCHEMA = tool_schema(
     ["item", "kind", "value", "why", "source"],
 )
 
+LIST_CAPTURES_SCHEMA = tool_schema(
+    "list_captures",
+    (
+        "The open captures of the person this token acts for: thoughts sent from their "
+        "daily notice, each waiting to be filed with file_capture or dismissed by them."
+    ),
+    {},
+)
+
+FILE_CAPTURE_SCHEMA = tool_schema(
+    "file_capture",
+    (
+        "File one open capture of the person this token acts for, in one write: onto "
+        "an existing item (item), or as a new item (type, title, and parent but for a "
+        "project), which lands Proposed until an owner says yes. The capture is the "
+        "source: its words go on the item's history and it is marked filed with the "
+        "item. A capture already filed or dismissed, or another person's, is refused."
+    ),
+    {
+        "capture": {"type": "string", "description": "The capture's id."},
+        "item": {**ITEM_PROP, "description": "An existing item to file it onto."},
+        "type": {"type": "string", "enum": list(ITEM_TYPES)},
+        "title": {"type": "string", "description": "A new item's title."},
+        "parent": {
+            **ITEM_PROP,
+            "description": "A new item's parent; none for a project.",
+        },
+        **{k: v for k, v in _WRITE_PROPS.items() if k != "source"},
+    },
+    ["capture", "why"],
+)
+
 BLOCKER_SCHEMA = tool_schema(
     "add_work_blocker",
     "Record that one item blocks another, as a source states.",
@@ -177,11 +214,15 @@ class AgentTool:
         return str(self.schema["name"])
 
 
-def _ctx(args: Mapping[str, object], principal: ServicePrincipal) -> WriteContext:
+def _ctx(
+    args: Mapping[str, object],
+    principal: ServicePrincipal,
+    source: str | None = None,
+) -> WriteContext:
     return WriteContext(
         actor=Actor.agent(principal, check_agent_label(args.get("agent_label"))),
         why=str(args.get("why") or ""),
-        source=str(args.get("source") or ""),
+        source=source or str(args.get("source") or ""),
     )
 
 
@@ -191,6 +232,17 @@ def _dry(args: Mapping[str, object]) -> bool:
 
 async def _item_id(key: object) -> UUID:
     return (await find_work_item(key)).id
+
+
+async def _parent_id(args: Mapping[str, object]) -> UUID | None:
+    return await _item_id(args["parent"]) if args.get("parent") else None
+
+
+def _item_type(args: Mapping[str, object]) -> ItemType:
+    item_type = str(args.get("type"))
+    if item_type not in ITEM_TYPES:
+        raise ToolExecutionError(f"type is one of {', '.join(ITEM_TYPES)}")
+    return item_type
 
 
 def _typed(changes: Mapping[str, object]) -> dict[str, object]:
@@ -255,15 +307,12 @@ async def _update(
 async def _create(
     args: Mapping[str, object], principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
-    item_type = str(args["type"])
-    if item_type not in ITEM_TYPES:
-        raise ToolExecutionError(f"type is one of {', '.join(ITEM_TYPES)}")
-    parent = await _item_id(args["parent"]) if args.get("parent") else None
+    item_type = _item_type(args)
     fields = args.get("fields")
     command = AgentCreateCommand(
         type=item_type,
         title=str(args["title"]),
-        parent_id=parent,
+        parent_id=await _parent_id(args),
         fields=_typed(cast(dict[str, object], fields))
         if isinstance(fields, dict)
         else {},
@@ -316,13 +365,67 @@ async def _blocker(
     return {"dry_run": False, "linked": True}
 
 
+async def _list_captures(
+    _args: Mapping[str, object], principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    if principal.for_person_id is None:
+        raise ToolExecutionError("This token acts for no person")
+    captures = await execute_use_case(open_captures, principal.for_person_id)
+    return {
+        "captures": [
+            {
+                "id": str(c.id),
+                "text": UserData(c.text),
+                "captured_at": c.captured_at.isoformat(),
+            }
+            for c in captures
+        ]
+    }
+
+
+async def _file_capture(
+    args: Mapping[str, object], principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    onto_item = bool(args.get("item"))
+    if onto_item == bool(args.get("type") or args.get("title")):
+        raise ToolExecutionError(
+            "Give item to file onto, or type and title for a new item, not both"
+        )
+    try:
+        capture_id = UUID(str(args["capture"]))
+    except ValueError as e:
+        raise ToolExecutionError("capture is a capture's id") from e
+    onto = (
+        await _item_id(args["item"])
+        if onto_item
+        else NewItem(_item_type(args), str(args["title"]), await _parent_id(args))
+    )
+    ctx = _ctx(args, principal, source=f"capture {capture_id}")
+    dry_run = _dry(args)
+    if dry_run:
+        filing = await execute_use_case(check_filing, ctx, capture_id, onto)
+        target, status = filing.target, filing.status
+    else:
+        target = await execute_use_case(file_capture, ctx, capture_id, onto)
+        status = target.status
+    return {
+        "dry_run": dry_run,
+        "capture": str(capture_id),
+        "ref": format_ref(target.ref) if isinstance(target, WorkItem) else None,
+        "new": not onto_item,
+        "status": status,
+    }
+
+
 AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     AgentTool(SEARCH_WORK_SCHEMA, READ, _read_search),
     AgentTool(GET_WORK_ITEM_SCHEMA, READ, _read_item),
+    AgentTool(LIST_CAPTURES_SCHEMA, READ, _list_captures),
     AgentTool(UPDATE_SCHEMA, WRITE, _update, writes=True),
     AgentTool(CREATE_SCHEMA, WRITE, _create, writes=True),
     AgentTool(DATE_SCHEMA, WRITE, _date, writes=True),
     AgentTool(BLOCKER_SCHEMA, WRITE, _blocker, writes=True),
+    AgentTool(FILE_CAPTURE_SCHEMA, WRITE, _file_capture, writes=True),
 )
 
 

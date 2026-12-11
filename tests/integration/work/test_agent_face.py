@@ -2,7 +2,9 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 import json
+from uuid import uuid4
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -19,6 +21,7 @@ from tests.integration.api._tokens import (
 from tests.integration.conftest import CookieAuth, app_client, setup_and_login
 
 MODERN = "2026-07-28"
+NOW = datetime.now(UTC).isoformat()
 
 
 @asynccontextmanager
@@ -111,7 +114,7 @@ async def test_smoke_lists_tools_by_scope() -> None:
             t["name"]
             for t in (await rpc(mcp_client, reader, "tools/list"))["result"]["tools"]
         }
-        assert read_tools == {"search_work", "get_work_item"}
+        assert read_tools == {"search_work", "get_work_item", "list_captures"}
         all_tools = {
             t["name"]
             for t in (await rpc(mcp_client, writer, "tools/list"))["result"]["tools"]
@@ -121,6 +124,7 @@ async def test_smoke_lists_tools_by_scope() -> None:
             "add_work_item",
             "set_work_date",
             "add_work_blocker",
+            "file_capture",
         } <= all_tools
 
 
@@ -204,6 +208,7 @@ async def test_handshake_era_clients_are_served() -> None:
         assert {t["name"] for t in listed.json()["result"]["tools"]} == {
             "search_work",
             "get_work_item",
+            "list_captures",
         }
 
 
@@ -858,3 +863,165 @@ class TestUndo:
             from src.application.use_cases.work.held import undo_counts
 
             assert await execute_use_case(undo_counts) == {"checker": 1}
+
+
+async def _capture(
+    client: AsyncClient, auth: CookieAuth, person: str, text: str
+) -> str:
+    """A capture from the daily notice, sent by the sync job as ``person``."""
+    _, sync = await create_token(client, auth, name=f"sync-{uuid4().hex}", role="sync")
+    response = await client.post(
+        "/api/ext/v1/tracker/captures",
+        json={"person_id": person, "event_id": str(uuid4()), "text": text, "at": NOW},
+        auth=sync,
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["id"]
+
+
+async def _filed_as(client: AsyncClient, auth: CookieAuth, capture: str) -> str | None:
+    _, sync = await create_token(client, auth, name=f"read-{uuid4().hex}", role="sync")
+    export = (await client.get("/api/ext/v1/tracker/export", auth=sync)).json()
+    return next(c["filed_as"] for c in export["captures"] if c["id"] == capture)
+
+
+class TestCaptures:
+    async def test_reads_only_the_persons_open_captures(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice, bob = persons[0]["id"], persons[1]["id"]
+            own = await _capture(client, auth, alice, "Ask about gates")
+            await _capture(client, auth, bob, "Bob's thought")
+            reader = await agent_token(client, auth, alice, write=False)
+            listed = await call(client, reader, "list_captures")
+            assert [(c["id"], c["text"]) for c in listed["captures"]] == [
+                (own, "Ask about gates")
+            ]
+            refused = await call(
+                client, reader, "file_capture", capture=own, item="W-1", why="w"
+            )
+            assert refused == {
+                "error": "This token lacks the tracker:write scope for file_capture"
+            }
+
+    async def test_files_into_a_new_item_proposed_out_of_counts(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice = persons[0]["id"]
+            await _project_with_task(client, auth, alice)
+            capture = await _capture(client, auth, alice, "Paint the shed")
+            writer = await agent_token(client, auth, alice, write=True)
+            parent = await _ref(client, writer, "Shed")
+            args = {
+                "capture": capture,
+                "type": "task",
+                "title": "Paint the shed",
+                "parent": parent,
+                "why": "From Alice's notice",
+                "agent_label": "sorter",
+            }
+            dry = await call(client, writer, "file_capture", **args)
+            assert dry == {
+                "dry_run": True,
+                "capture": capture,
+                "ref": None,
+                "new": True,
+                "status": "proposed",
+            }
+            assert len((await call(client, writer, "list_captures"))["captures"]) == 1
+            out = await call(client, writer, "file_capture", **args, dry_run=False)
+            assert (out["new"], out["status"]) == (True, "proposed")
+            assert await call(client, writer, "list_captures") == {"captures": []}
+            assert await _filed_as(client, auth, capture) == out["ref"]
+            checks = (
+                await client.get("/api/ext/v1/tracker/checks", auth=writer)
+            ).json()
+            assert checks["counts"]["task"] == {"open": 1, "proposed": 1}
+            item = await call(client, writer, "get_work_item", item=out["ref"])
+            assert item["status"] == "proposed"
+            captured = next(h for h in item["history"] if h["field"] == "capture")
+            assert captured["new"] == "Paint the shed"
+            assert captured["by"] == "checker (self-declared: sorter)"
+
+    async def test_files_onto_an_existing_item(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice = persons[0]["id"]
+            _, task = await _project_with_task(client, auth, alice)
+            capture = await _capture(client, auth, alice, "Base needs more gravel")
+            writer = await agent_token(client, auth, alice, write=True)
+            ref = await _ref(client, writer, "Level the base")
+            out = await call(
+                client,
+                writer,
+                "file_capture",
+                capture=capture,
+                item=ref,
+                why="It is about the base",
+                dry_run=False,
+            )
+            assert out == {
+                "dry_run": False,
+                "capture": capture,
+                "ref": ref,
+                "new": False,
+                "status": "open",
+            }
+            [change] = [
+                c for c in await _history(client, auth, task) if c["field"] == "capture"
+            ]
+            assert (change["actor_kind"], change["token_name"], change["role"]) == (
+                "agent",
+                "checker",
+                "agent-write",
+            )
+            assert change["new_value"] == "Base needs more gravel"
+            assert change["source"].startswith("Captured on the daily notice")
+            assert (await _item(client, auth, task))["status"] == "open"
+            again = await call(
+                client,
+                writer,
+                "file_capture",
+                capture=capture,
+                item=ref,
+                why="again",
+                dry_run=False,
+            )
+            assert again == {"error": "This capture was already filed or dismissed"}
+
+    async def test_another_persons_capture_is_refused(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice, bob = persons[0]["id"], persons[1]["id"]
+            _, task = await _project_with_task(client, auth, alice)
+            capture = await _capture(client, auth, bob, "Bob's idea")
+            writer = await agent_token(client, auth, alice, write=True)
+            ref = await _ref(client, writer, "Level the base")
+            out = await call(
+                client,
+                writer,
+                "file_capture",
+                capture=capture,
+                item=ref,
+                why="w",
+                dry_run=False,
+            )
+            assert "another person's" in out["error"]
+            assert await _filed_as(client, auth, capture) is None
+            history = await _history(client, auth, task)
+            assert [c for c in history if c["actor_kind"] == "agent"] == []
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [{}, {"item": "W-2", "type": "task", "title": "Both"}],
+        ids=["neither", "both"],
+    )
+    async def test_needs_one_place_to_file(self, arguments: dict) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            capture = await _capture(client, auth, persons[0]["id"], "Idea")
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            out = await call(
+                client, writer, "file_capture", capture=capture, why="w", **arguments
+            )
+            assert "not both" in out["error"]

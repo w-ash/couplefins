@@ -8,7 +8,11 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from src.application.runner import execute_use_case
-from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases._shared.tracker_writes import (
+    Actor,
+    CreateItemCommand,
+    WriteContext,
+)
 from src.application.use_cases.money.snapshots import (
     area_trends,
     area_view,
@@ -24,7 +28,6 @@ from src.application.use_cases.work import (
     records,
 )
 from src.application.use_cases.work.first_view import first_view
-from src.application.use_cases.work.items import CreateItemCommand
 from src.application.use_cases.work.links import SetDateCommand
 from src.application.use_cases.work.priority_lists import StepInput
 from src.application.use_cases.work.reads import read_tracker, record_history
@@ -343,14 +346,9 @@ async def get_cost_lines(item_id: UUID, _user: CurrentUser) -> CostLinesResponse
 async def file_capture(
     capture_id: UUID, body: FileCaptureRequest, user: CurrentUser
 ) -> UUID:
-    """File a capture as a new item, open at once."""
+    """File one of your captures onto an item, or as a new item, open at once."""
     item = await run_and_broadcast(
-        notices.file_capture,
-        _ctx(user, body.why),
-        capture_id,
-        body.type,
-        body.title,
-        body.parent_id,
+        notices.file_capture, _ctx(user, body.why), capture_id, body.onto
     )
     return item.id
 

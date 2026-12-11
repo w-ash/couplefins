@@ -25,11 +25,15 @@ from src.domain.entities.work import (
     DateKind,
     ItemDate,
     ItemPlace,
+    ItemStatus,
+    ItemType,
+    Pick,
     Place,
     TrackerChange,
     WorkItem,
     WorkLink,
     check_fallback,
+    check_parent,
     descendants,
     format_ref,
 )
@@ -279,6 +283,57 @@ async def require_item(uow: UnitOfWorkProtocol, item_id: UUID) -> WorkItem:
 async def require_item_for_update(uow: UnitOfWorkProtocol, item_id: UUID) -> WorkItem:
     """The item, its row locked until the transaction ends."""
     return await require_by_id(uow.work_items.get_for_update, item_id, "Item")
+
+
+async def check_item_parent(
+    uow: UnitOfWorkProtocol, item_type: ItemType, parent_id: UUID | None
+) -> None:
+    """The parent suits the type (``check_parent``) and was not merged away."""
+    parent = (
+        await require_by_id(uow.work_items.get_by_id, parent_id, "Parent")
+        if parent_id
+        else None
+    )
+    as_validation_error(check_parent, item_type, parent)
+    if parent is not None and parent.status == "merged":
+        raise ValidationError("That parent was merged into another item")
+
+
+@define(frozen=True, slots=True)
+class CreateItemCommand:
+    type: ItemType
+    title: str
+    parent_id: UUID | None
+    ctx: WriteContext
+    status: ItemStatus = "open"
+    fields: Mapping[str, object] = {}
+
+
+async def insert_item(
+    uow: UnitOfWorkProtocol, recorder: ChangeRecorder, command: CreateItemCommand
+) -> WorkItem:
+    """Save a new item with a new ref, under every rule, and record a change per field
+    set. The caller saves the changes and commits."""
+    check_updatable(command.fields)
+    await check_item_parent(uow, command.type, command.parent_id)
+    pick: Pick | None = "one" if command.type == "decision" else None
+    named = {
+        "id": uuid4(),
+        "ref": await uow.work_items.next_ref(),
+        "type": command.type,
+        "title": command.title.strip(),
+        "parent_id": command.parent_id,
+        "status": command.status,
+        "created_at": command.ctx.at,
+    }
+    item = built(
+        WorkItem,
+        **with_fields(named, {"pick": pick, **command.fields}),  # pyright: ignore[reportArgumentType]
+    )
+    await require_fallback(uow, item)
+    saved = await uow.work_items.save(item)
+    recorder.record_entity(ITEMS, None, saved, saved.id)
+    return saved
 
 
 async def check_no_loop(

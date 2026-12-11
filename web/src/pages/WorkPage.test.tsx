@@ -253,14 +253,15 @@ describe("WorkPage", () => {
     const captured = await screen.findByRole("region", { name: "Captured" });
     expect(captured).toHaveTextContent("Call the roofer about gutters");
     expect(captured).toHaveTextContent("Captured Dec 9");
-    await user.click(
-      within(captured).getByRole("button", { name: "File as a task" }),
-    );
+    await user.click(within(captured).getByRole("button", { name: "File it" }));
     const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText("File as")).toHaveValue("");
     expect(within(dialog).getByLabelText("Title")).toHaveValue(
       "Call the roofer about gutters",
     );
-    const save = within(dialog).getByRole("button", { name: "File the task" });
+    const save = within(dialog).getByRole("button", {
+      name: "File the capture",
+    });
     expect(save).toBeDisabled();
     await user.selectOptions(
       within(dialog).getByLabelText("Project"),
@@ -278,6 +279,33 @@ describe("WorkPage", () => {
     await waitFor(() =>
       expect(screen.queryByRole("region", { name: "Captured" })).toBeNull(),
     );
+  });
+
+  it("files a capture onto an existing item", async () => {
+    let filed: FileCaptureRequest | undefined;
+    serveWork({ firstView: makeFirstView({ captures: [CAPTURE] }) });
+    server.use(
+      http.post("/api/v1/work/captures/:id/file", async ({ request }) => {
+        filed = (await request.json()) as FileCaptureRequest;
+        return HttpResponse.json(IDS.roof, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkPage />);
+
+    const captured = await screen.findByRole("region", { name: "Captured" });
+    await user.click(within(captured).getByRole("button", { name: "File it" }));
+    const dialog = screen.getByRole("dialog");
+    await user.selectOptions(
+      within(dialog).getByLabelText("File as"),
+      "Shed roof",
+    );
+    expect(within(dialog).queryByLabelText("Title")).toBeNull();
+    expect(within(dialog).queryByLabelText("Project")).toBeNull();
+    await user.click(
+      within(dialog).getByRole("button", { name: "File the capture" }),
+    );
+    await waitFor(() => expect(filed).toEqual({ item_id: IDS.roof }));
   });
 
   it("dismisses a capture only with a reason", async () => {

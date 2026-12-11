@@ -27,6 +27,7 @@ from src.application.use_cases._shared.tracker_writes import (
     DATES,
     ITEMS,
     ChangeRecorder,
+    CreateItemCommand,
     WriteContext,
     apply_item_changes,
     as_text,
@@ -34,7 +35,7 @@ from src.application.use_cases._shared.tracker_writes import (
     field_value,
     require_item_for_update,
 )
-from src.application.use_cases.work.items import CreateItemCommand, create_item
+from src.application.use_cases.work.items import create_item
 from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import DateKind, ItemStatus, ItemType, WorkItem
 from src.domain.exceptions import ValidationError

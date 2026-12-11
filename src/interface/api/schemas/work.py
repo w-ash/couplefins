@@ -1,11 +1,13 @@
 """Schemas for ``/api/v1/work``: the Work pages. No ref appears in a response."""
 
 from datetime import date, datetime
+from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from src.application.use_cases.work.first_view import FirstView, Line, Section
+from src.application.use_cases.work.notices import NewItem
 from src.application.use_cases.work.reads import TrackerRead
 from src.domain.entities.work import (
     DateKind,
@@ -389,10 +391,26 @@ class CaptureOut(Response):
 
 
 class FileCaptureRequest(BaseModel):
+    """File onto an existing item (``item_id``), or as a new item (``title``, with its
+    ``type`` and ``parent_id``): one or the other."""
+
+    item_id: UUID | None = None
     type: ItemType = "task"
-    title: str = Field(min_length=1, max_length=300)
+    title: str | None = Field(default=None, min_length=1, max_length=300)
     parent_id: UUID | None = None
     why: str = Field(default="Filed a capture", min_length=1)
+
+    @model_validator(mode="after")
+    def _one_target(self) -> Self:
+        if (self.item_id is None) == (self.title is None):
+            raise ValueError("Give an item to file onto, or a new item's title")
+        return self
+
+    @property
+    def onto(self) -> UUID | NewItem:
+        if self.item_id is not None:
+            return self.item_id
+        return NewItem(self.type, self.title or "", self.parent_id)
 
 
 class DismissCaptureRequest(BaseModel):

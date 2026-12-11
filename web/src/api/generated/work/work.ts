@@ -2361,7 +2361,7 @@ export const getFileCaptureUrl = (captureId: string,) => {
 }
 
 /**
- * File a capture as a new item, open at once.
+ * File one of your captures onto an item, or as a new item, open at once.
  * @summary File Capture
  */
 export const fileCapture = async (captureId: string,
@@ -2415,7 +2415,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type FileCaptureMutationVariables = {captureId: string;data: FileCaptureRequest}
 
     /**
- * File a capture as a new item, open at once.
+ * File one of your captures onto an item, or as a new item, open at once.
  * @summary File Capture
  */
 export const useFileCapture = <TError = HTTPValidationError,

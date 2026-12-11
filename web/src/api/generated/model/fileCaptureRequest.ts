@@ -6,13 +6,14 @@
  */
 import type { ItemType } from './itemType.ts';
 
+/**
+ * File onto an existing item (``item_id``), or as a new item (``title``, with its
+ * ``type`` and ``parent_id``): one or the other.
+ */
 export interface FileCaptureRequest {
+  item_id?: string | null;
   type?: ItemType;
-  /**
-     * @minLength 1
-     * @maxLength 300
-     */
-  title: string;
+  title?: string | null;
   parent_id?: string | null;
   /** @minLength 1 */
   why?: string;

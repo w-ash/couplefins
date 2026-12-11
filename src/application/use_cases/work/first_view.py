@@ -137,6 +137,15 @@ def _party_name(read: TrackerRead, party_id: UUID | None) -> str | None:
     return party.name if party else None
 
 
+async def open_captures(uow: UnitOfWorkProtocol, person_id: UUID) -> list[WorkCapture]:
+    """One person's captures from the daily notice that wait to be filed or dismissed."""
+    return [
+        c
+        for c in await uow.captures.list_all()
+        if c.person_id == person_id and c.is_open
+    ]
+
+
 async def first_view(
     uow: UnitOfWorkProtocol,
     person_id: UUID,
@@ -147,11 +156,7 @@ async def first_view(
     is a tracker read the caller already holds."""
     read = read or await read_tracker(uow)
     names = {p.id: p.name for p in await uow.persons.get_all()}
-    captures = [
-        c
-        for c in await uow.captures.list_all()
-        if c.person_id == person_id and c.is_open
-    ]
+    captures = await open_captures(uow, person_id)
     held = await held_for(uow, person_id)
     agent = await agent_changes_for(uow, person_id)
     lines = _Lines(read, names)

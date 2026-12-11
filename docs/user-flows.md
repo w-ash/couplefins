@@ -696,6 +696,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given any line, then its status shows who set it, from what source, and when ("Alice · email · Dec 3"); given a stale status, then the line says so in words ("May be out of date: waiting longer than expected")
 - Given any Work page, then no item ref appears on it
 - Given changes held for me or agent changes on my items, then the page counts them and links to the review page
+- Given a capture from my daily notice (v1.17.8), when I file it as a new task under a project or onto an existing item, then it leaves Captured and the item's history shows its words; an agent acting for me may file it too, and its new item lands Proposed
 
 **US-WORK-2** (v1.17.5, proposed): As a partner, I want to write a priority list in my own words, so that the first view follows what matters to me now.
 

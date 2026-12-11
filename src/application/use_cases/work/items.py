@@ -2,33 +2,28 @@
 
 from collections.abc import Mapping
 from types import MappingProxyType
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from attrs import define, evolve
+from attrs import evolve
 
-from src.application.use_cases._shared.command_validators import as_validation_error
-from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     ITEMS,
     ChangeRecorder,
+    CreateItemCommand,
     WriteContext,
     apply_item_changes,
-    built,
+    check_item_parent,
     check_no_loop,
-    check_updatable,
     field_value,
+    insert_item,
     patched,
-    require_fallback,
     require_item,
     require_item_for_update,
-    with_fields,
 )
 from src.domain.entities.work import (
-    ItemStatus,
     ItemType,
     Pick,
     WorkItem,
-    check_parent,
     children,
     format_ref,
 )
@@ -36,52 +31,10 @@ from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
-async def _check_parent(
-    uow: UnitOfWorkProtocol, item_type: ItemType, parent_id: UUID | None
-) -> None:
-    """The parent suits the type (``check_parent``) and was not merged away."""
-    parent = (
-        await require_by_id(uow.work_items.get_by_id, parent_id, "Parent")
-        if parent_id
-        else None
-    )
-    as_validation_error(check_parent, item_type, parent)
-    if parent is not None and parent.status == "merged":
-        raise ValidationError("That parent was merged into another item")
-
-
-@define(frozen=True, slots=True)
-class CreateItemCommand:
-    type: ItemType
-    title: str
-    parent_id: UUID | None
-    ctx: WriteContext
-    status: ItemStatus = "open"
-    fields: Mapping[str, object] = {}
-
-
 async def create_item(uow: UnitOfWorkProtocol, command: CreateItemCommand) -> WorkItem:
     """Create an item with a new ref; record a change per field set."""
     recorder = ChangeRecorder.start(command.ctx)
-    check_updatable(command.fields)
-    await _check_parent(uow, command.type, command.parent_id)
-    pick: Pick | None = "one" if command.type == "decision" else None
-    named = {
-        "id": uuid4(),
-        "ref": await uow.work_items.next_ref(),
-        "type": command.type,
-        "title": command.title.strip(),
-        "parent_id": command.parent_id,
-        "status": command.status,
-        "created_at": command.ctx.at,
-    }
-    item = built(
-        WorkItem,
-        **with_fields(named, {"pick": pick, **command.fields}),  # pyright: ignore[reportArgumentType]
-    )
-    await require_fallback(uow, item)
-    saved = await uow.work_items.save(item)
-    recorder.record_entity(ITEMS, None, saved, saved.id)
+    saved = await insert_item(uow, recorder, command)
     await recorder.save(uow)
     await uow.commit()
     return saved
@@ -119,7 +72,7 @@ async def move_item(
     """Promote, demote, or re-parent: a new type and parent. The ref never changes."""
     recorder = ChangeRecorder.start(ctx)
     item = await require_item(uow, item_id)
-    await _check_parent(uow, item_type, parent_id)
+    await check_item_parent(uow, item_type, parent_id)
     kids = children(item.id, await uow.work_items.list_all())
     if item_type != "decision" and any(k.type == "option" for k in kids):
         raise ValidationError("Only a decision holds options")

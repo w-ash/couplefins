@@ -691,11 +691,14 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "undo_change",
             "held_for",
             "agent_changes_for",
+            "open_captures",
+            "check_filing",
             "file_capture",
             "dismiss_capture",
         ),
         "A person settles or undoes an agent's change, and files or dismisses a"
-        " capture, on the Work page, where both values show side by side.",
+        " capture, on the Work page, where both values show side by side; agents"
+        " read and file captures on the MCP endpoint.",
     ),
     **dict.fromkeys(
         (

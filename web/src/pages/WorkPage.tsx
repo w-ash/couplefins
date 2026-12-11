@@ -46,7 +46,7 @@ export function WorkPage() {
         {(view) => (
           <div className="space-y-4 sm:space-y-6">
             <ReviewNotice view={view} />
-            <CaptureList captures={view.captures} projects={index.projects} />
+            <CaptureList captures={view.captures} index={index} />
             <Priorities
               view={view}
               writer={

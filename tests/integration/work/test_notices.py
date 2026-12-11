@@ -248,3 +248,45 @@ async def test_open_items_for_the_checker(work: WorkApi) -> None:
     assert "no_news" in titles["Buy posts"]["flags"]
     for key in ("doer", "waiting_on", "asked_on", "booked", "firm_due"):
         assert key in titles["Buy posts"]
+
+
+async def _alice_capture(work: WorkApi, text: str) -> str:
+    response = await work.client.post(
+        f"{EXT}/captures",
+        json={
+            "person_id": work.alice_id,
+            "event_id": str(uuid4()),
+            "text": text,
+            "at": NOW,
+        },
+        auth=await sync_token(work),
+    )
+    return response.json()["id"]
+
+
+async def test_a_person_files_a_capture_onto_an_existing_item(work: WorkApi) -> None:
+    project = await work.create("project", "Fence")
+    task = await work.create("task", "Buy posts", project)
+    capture_id = await _alice_capture(work, "Posts come in two heights")
+    both = await work.post(
+        f"/captures/{capture_id}/file", {"item_id": task, "title": "Posts"}
+    )
+    assert both.status_code == 422
+    bob = await login_as_bob(work.client)
+    refused = await work.client.post(
+        f"/api/v1/work/captures/{capture_id}/file",
+        json={"item_id": task, "why": "mine now"},
+        auth=bob,
+    )
+    assert refused.status_code == 403
+    filed = await work.post(f"/captures/{capture_id}/file", {"item_id": task})
+    assert filed.status_code == 201, filed.text
+    assert filed.json() == task
+    assert (await work.get(""))["captures"] == []
+    [change] = [c for c in await work.history(task) if c["field"] == "capture"]
+    assert (change["person_id"], change["new_value"]) == (
+        work.alice_id,
+        "Posts come in two heights",
+    )
+    assert change["source"].startswith("Captured on the daily notice")
+    assert (await work.items())[task]["status"] == "open"
