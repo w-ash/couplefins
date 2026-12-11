@@ -19,6 +19,7 @@ from uuid import UUID
 
 from attrs import define, evolve
 
+from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
     ITEMS,
@@ -45,7 +46,7 @@ from src.domain.entities.work import (
     TrackerChange,
     WorkItem,
 )
-from src.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
+from src.domain.exceptions import ForbiddenError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 _DATE_FIELDS: Final = frozenset({"asked_on", "expect_by", "target", "firm_due"})
@@ -66,10 +67,7 @@ def parse_field(field: str, text: str | None) -> object:
 
 
 async def _change(uow: UnitOfWorkProtocol, change_id: UUID) -> TrackerChange:
-    change = await uow.tracker_changes.get_by_id(change_id)
-    if change is None:
-        raise NotFoundError(f"Change {change_id} not found")
-    return change
+    return await require_by_id(uow.tracker_changes.get_by_id, change_id, "Change")
 
 
 def _settler(ctx: WriteContext, change: TrackerChange) -> UUID:

@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 
 from attrs import asdict, define, evolve, field
 
+from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.config.settings import get_settings
 from src.domain.entities.work import (
     ActorKind,
@@ -26,7 +27,6 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import (
     LoopError,
-    NotFoundError,
     TrackerClosedError,
     ValidationError,
 )
@@ -204,18 +204,12 @@ def patched[T](record: T, patch: Mapping[str, object]) -> T:
 
 
 async def require_item(uow: UnitOfWorkProtocol, item_id: UUID) -> WorkItem:
-    item = await uow.work_items.get_by_id(item_id)
-    if item is None:
-        raise NotFoundError(f"Item {item_id} not found")
-    return item
+    return await require_by_id(uow.work_items.get_by_id, item_id, "Item")
 
 
 async def require_item_for_update(uow: UnitOfWorkProtocol, item_id: UUID) -> WorkItem:
     """The item, its row locked until the transaction ends."""
-    item = await uow.work_items.get_for_update(item_id)
-    if item is None:
-        raise NotFoundError(f"Item {item_id} not found")
-    return item
+    return await require_by_id(uow.work_items.get_for_update, item_id, "Item")
 
 
 async def check_no_loop(

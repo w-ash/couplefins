@@ -26,6 +26,7 @@ from uuid import UUID, uuid4
 
 from attrs import define, evolve
 
+from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     ITEMS,
     Actor,
@@ -353,6 +354,13 @@ class CaptureUseCase:
             return capture
 
 
+async def _open_capture(uow: UnitOfWorkProtocol, capture_id: UUID) -> WorkCapture:
+    capture = await require_by_id(uow.captures.get_by_id, capture_id, "Capture")
+    if not capture.is_open:
+        raise ValidationError("This capture was already filed or dismissed")
+    return capture
+
+
 @define(frozen=True, slots=True)
 class FileCaptureCommand:
     capture_id: UUID
@@ -371,11 +379,7 @@ class FileCaptureUseCase:
         agent proposes where it goes."""
         require_open(command.ctx)
         async with uow:
-            capture = await uow.captures.get_by_id(command.capture_id)
-            if capture is None:
-                raise NotFoundError(f"Capture {command.capture_id} not found")
-            if not capture.is_open:
-                raise ValidationError("This capture was already filed or dismissed")
+            capture = await _open_capture(uow, command.capture_id)
         status = "open" if command.ctx.actor.kind == "person" else "proposed"
         if command.type in {"project", "decision"} and status == "open":
             fields: dict[str, object] = {"owner_person_id": capture.person_id}
@@ -419,11 +423,7 @@ class DismissCaptureUseCase:
             raise ValidationError("Say why it is dismissed")
         recorder = ChangeRecorder.start(command.ctx)
         async with uow:
-            capture = await uow.captures.get_by_id(command.capture_id)
-            if capture is None:
-                raise NotFoundError(f"Capture {command.capture_id} not found")
-            if not capture.is_open:
-                raise ValidationError("This capture was already filed or dismissed")
+            capture = await _open_capture(uow, command.capture_id)
             saved = await uow.captures.save(
                 evolve(capture, dismissed_reason=command.reason.strip())
             )

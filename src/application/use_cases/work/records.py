@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from attrs import define
 
+from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     PARTIES,
     PLACES,
@@ -14,7 +15,7 @@ from src.application.use_cases._shared.tracker_writes import (
     patched,
 )
 from src.domain.entities.work import Party, PartyKind, Place
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -63,9 +64,9 @@ class UpdatePartyUseCase:
         if "id" in command.changes:
             raise ValidationError("A party's id never changes")
         async with uow:
-            party = await uow.parties.get_by_id(command.party_id)
-            if party is None:
-                raise NotFoundError(f"Party {command.party_id} not found")
+            party = await require_by_id(
+                uow.parties.get_by_id, command.party_id, "Party"
+            )
             saved = await uow.parties.save(patched(party, command.changes))
             recorder.record_entity(PARTIES, party, saved, saved.id)
             await recorder.save(uow)
@@ -93,11 +94,8 @@ class CreatePlaceUseCase:
             **command.fields,  # pyright: ignore[reportArgumentType]
         )
         async with uow:
-            if (
-                place.part_of_id is not None
-                and await uow.places.get_by_id(place.part_of_id) is None
-            ):
-                raise NotFoundError(f"Place {place.part_of_id} not found")
+            if place.part_of_id is not None:
+                await require_by_id(uow.places.get_by_id, place.part_of_id, "Place")
             saved = await uow.places.save(place)
             recorder.record_entity(PLACES, None, saved, saved.id)
             await recorder.save(uow)
@@ -121,9 +119,7 @@ class UpdatePlaceUseCase:
         if "id" in command.changes:
             raise ValidationError("A place's id never changes")
         async with uow:
-            place = await uow.places.get_by_id(command.place_id)
-            if place is None:
-                raise NotFoundError(f"Place {command.place_id} not found")
+            place = await require_by_id(uow.places.get_by_id, command.place_id, "Place")
             updated = patched(place, command.changes)
             # A place cannot sit inside itself through its parents.
             seen = {updated.id}

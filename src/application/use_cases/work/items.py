@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from attrs import define, evolve
 
+from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     ITEMS,
     ChangeRecorder,
@@ -24,7 +25,7 @@ from src.domain.entities.work import (
     WorkItem,
     format_ref,
 )
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 # Fields a plain update may change. Type and parent move with MoveItem, merging with
@@ -65,9 +66,7 @@ async def check_parent(
         return
     if parent_id is None:
         raise ValidationError(f"A {item_type} sits under another item")
-    parent = await uow.work_items.get_by_id(parent_id)
-    if parent is None:
-        raise NotFoundError(f"Parent {parent_id} not found")
+    parent = await require_by_id(uow.work_items.get_by_id, parent_id, "Parent")
     if item_type == "option" and parent.type != "decision":
         raise ValidationError("An option sits under a decision")
     if parent.status == "merged":

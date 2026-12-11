@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from attrs import define, evolve
 
+from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
     ITEM_PLACES,
@@ -17,7 +18,7 @@ from src.application.use_cases._shared.tracker_writes import (
     require_item,
 )
 from src.domain.entities.work import DateKind, ItemDate, ItemPlace, WorkLink, format_ref
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -81,9 +82,9 @@ class EndLinkUseCase:
     ) -> WorkLink:
         recorder = ChangeRecorder.start(command.ctx)
         async with uow:
-            link = await uow.work_links.get_by_id(command.link_id)
-            if link is None:
-                raise NotFoundError(f"Link {command.link_id} not found")
+            link = await require_by_id(
+                uow.work_links.get_by_id, command.link_id, "Link"
+            )
             if not link.is_active:
                 return link
             blocker = await require_item(uow, link.blocker_id)
@@ -180,9 +181,7 @@ class AddItemPlaceUseCase:
         recorder = ChangeRecorder.start(command.ctx)
         async with uow:
             await require_item(uow, command.item_id)
-            place = await uow.places.get_by_id(command.place_id)
-            if place is None:
-                raise NotFoundError(f"Place {command.place_id} not found")
+            place = await require_by_id(uow.places.get_by_id, command.place_id, "Place")
             active = await uow.work_item_places.list_active()
             existing = next(
                 (
