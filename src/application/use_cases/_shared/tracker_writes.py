@@ -15,6 +15,7 @@ from attrs import asdict, define, evolve, field
 
 from src.application.use_cases._shared.command_validators import as_validation_error
 from src.application.use_cases._shared.entity_lookup import require_by_id
+from src.application.use_cases.service_tokens import ServicePrincipal
 from src.config.settings import get_settings
 from src.domain.entities.work import (
     UNFINISHED_STATUSES,
@@ -97,6 +98,17 @@ class Actor:
     @classmethod
     def importer(cls, token_name: str | None, role: str | None) -> Actor:
         return cls(kind="import", channel="import", token_name=token_name, role=role)
+
+    @classmethod
+    def agent(cls, principal: ServicePrincipal, label: str | None) -> Actor:
+        return cls(
+            kind="agent",
+            channel="mcp",
+            for_person_id=principal.for_person_id,
+            token_name=principal.name,
+            role=principal.role,
+            agent_label=label,
+        )
 
 
 @define(frozen=True, slots=True)

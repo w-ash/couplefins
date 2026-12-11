@@ -170,14 +170,7 @@ class AgentTool:
 
 def _ctx(args: Mapping[str, object], principal: ServicePrincipal) -> WriteContext:
     return WriteContext(
-        actor=Actor(
-            kind="agent",
-            channel="mcp",
-            for_person_id=principal.for_person_id,
-            token_name=principal.name,
-            role=principal.role,
-            agent_label=check_agent_label(args.get("agent_label")),
-        ),
+        actor=Actor.agent(principal, check_agent_label(args.get("agent_label"))),
         why=str(args.get("why") or ""),
         source=str(args.get("source") or ""),
     )

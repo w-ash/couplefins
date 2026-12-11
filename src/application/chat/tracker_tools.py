@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Final, cast
 
-from src.application.chat.pending_actions import PendingAction, propose
+from src.application.chat.pending_actions import propose
 from src.application.chat.persons import name_of, person_named
 from src.application.chat.protocols import ToolContext
 from src.application.chat.tools import tool_schema
@@ -304,15 +304,3 @@ async def handle_add_work_item(
         commit,
         tool="add_work_item",
     )
-
-
-# Transitional: tests/integration/work confirms a chat write through these two
-# names. Delete them once those tests call `PendingAction.run`.
-async def exec_update_work_item(
-    action: PendingAction, _user: Person
-) -> dict[str, object]:
-    return await action.run()
-
-
-exec_add_work_item = exec_update_work_item
-__all__ = ["exec_add_work_item", "exec_update_work_item"]
