@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
-import type { SetAsideSectionResponse } from "@/api/generated/model";
+import type {
+  OwnerDepositsResponse,
+  SetAsideSectionResponse,
+} from "@/api/generated/model";
 import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
@@ -8,7 +11,7 @@ import {
   formatDate,
   formatSignedCurrency,
 } from "@/lib/format";
-import { forOwner, type Owner } from "@/lib/house";
+import { forOwner, type Owner, wideOnlyClass } from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
@@ -22,7 +25,17 @@ const NO_BANK_BALANCE = (
   <span title="Enter the bank balance in House settings">—</span>
 );
 
-const DEPOSIT_COLUMNS = ["Own", "Gift", "Share of payments", "Unspent"];
+/** The deposit columns; a phone leaves out the own and gift parts that Unspent nets. */
+const DEPOSIT_COLUMNS: {
+  label: string;
+  value: (d: OwnerDepositsResponse) => number;
+  className?: string;
+}[] = [
+  { label: "Own", value: (d) => d.own_deposits, className: wideOnlyClass },
+  { label: "Gift", value: (d) => d.gift_deposits, className: wideOnlyClass },
+  { label: "Share of payments", value: (d) => d.share_of_payments },
+  { label: "Unspent", value: (d) => d.unspent, className: "font-medium" },
+];
 
 function FooterRow({
   label,
@@ -144,13 +157,13 @@ export function SetAsideSection({
                   <th scope="col" className={headerCellClass}>
                     Owner
                   </th>
-                  {DEPOSIT_COLUMNS.map((label) => (
+                  {DEPOSIT_COLUMNS.map((c) => (
                     <th
-                      key={label}
+                      key={c.label}
                       scope="col"
-                      className={amountHeaderCellClass}
+                      className={cn(amountHeaderCellClass, c.className)}
                     >
-                      {label}
+                      {c.label}
                     </th>
                   ))}
                 </tr>
@@ -162,18 +175,14 @@ export function SetAsideSection({
                     d && (
                       <tr key={o.id} className="border-b border-border-muted">
                         <td className={cellClass}>{o.name}</td>
-                        <td className={amountCellClass}>
-                          {formatCurrency(d.own_deposits)}
-                        </td>
-                        <td className={amountCellClass}>
-                          {formatCurrency(d.gift_deposits)}
-                        </td>
-                        <td className={amountCellClass}>
-                          {formatCurrency(d.share_of_payments)}
-                        </td>
-                        <td className={cn(amountCellClass, "font-medium")}>
-                          {formatCurrency(d.unspent)}
-                        </td>
+                        {DEPOSIT_COLUMNS.map((c) => (
+                          <td
+                            key={c.label}
+                            className={cn(amountCellClass, c.className)}
+                          >
+                            {formatCurrency(c.value(d))}
+                          </td>
+                        ))}
                       </tr>
                     )
                   );

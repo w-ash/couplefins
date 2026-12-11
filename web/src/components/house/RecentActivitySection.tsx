@@ -9,7 +9,12 @@ import {
   formatDate,
   formatSignedCurrency,
 } from "@/lib/format";
-import { ACTIVITY_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
+import {
+  ACTIVITY_KIND_LABELS,
+  type Owner,
+  ownerAmount,
+  wideOnlyClass,
+} from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
@@ -54,10 +59,10 @@ export function RecentActivitySection({
                 <th scope="col" className={headerCellClass}>
                   Who
                 </th>
-                <th scope="col" className={headerCellClass}>
+                <th scope="col" className={cn(headerCellClass, wideOnlyClass)}>
                   Kind
                 </th>
-                <th scope="col" className={headerCellClass}>
+                <th scope="col" className={cn(headerCellClass, wideOnlyClass)}>
                   Budget line
                 </th>
                 <th scope="col" className={amountHeaderCellClass}>
@@ -88,10 +93,12 @@ export function RecentActivitySection({
                       "—"
                     )}
                   </td>
-                  <td className={cellClass}>
+                  <td className={cn(cellClass, wideOnlyClass)}>
                     <Pill>{ACTIVITY_KIND_LABELS[row.kind]}</Pill>
                   </td>
-                  <td className={cellClass}>{row.budget_line ?? "—"}</td>
+                  <td className={cn(cellClass, wideOnlyClass)}>
+                    {row.budget_line ?? "—"}
+                  </td>
                   <td
                     className={cn(
                       amountCellClass,

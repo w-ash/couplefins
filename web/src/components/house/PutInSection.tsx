@@ -3,7 +3,12 @@ import { Section } from "@/components/Section";
 import { StatsGrid } from "@/components/StatsGrid";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/format";
-import { CONTRIBUTION_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
+import {
+  CONTRIBUTION_KIND_LABELS,
+  type Owner,
+  ownerAmount,
+  wideOnlyClass,
+} from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
@@ -11,9 +16,6 @@ import {
   headerCellClass,
   tableHeaderRowClass,
 } from "@/lib/layout";
-
-/** The Total column, which a phone leaves out: the Together figure above sums it. */
-const WIDE = "hidden sm:table-cell";
 
 export function PutInSection({
   putIn,
@@ -52,7 +54,10 @@ export function PutInSection({
                   {o.name}
                 </th>
               ))}
-              <th scope="col" className={cn(amountHeaderCellClass, WIDE)}>
+              <th
+                scope="col"
+                className={cn(amountHeaderCellClass, wideOnlyClass)}
+              >
                 Total
               </th>
             </tr>
@@ -68,7 +73,9 @@ export function PutInSection({
                     {formatCurrency(ownerAmount(row.amounts, o.id))}
                   </td>
                 ))}
-                <td className={cn(amountCellClass, "font-medium", WIDE)}>
+                <td
+                  className={cn(amountCellClass, "font-medium", wideOnlyClass)}
+                >
                   {formatCurrency(row.total)}
                 </td>
               </tr>
@@ -80,7 +87,7 @@ export function PutInSection({
                   {formatCurrency(ownerAmount(putIn.unspent_deposits, o.id))}
                 </td>
               ))}
-              <td className={cn(cellClass, WIDE)} />
+              <td className={cn(cellClass, wideOnlyClass)} />
             </tr>
           </tbody>
         </table>

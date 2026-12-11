@@ -15,6 +15,9 @@ export const DEFAULT_MANUAL_ACCOUNT = "Escrow";
 export const detailsSummaryClass =
   "cursor-pointer text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+/** A table column a phone leaves out, so the amounts keep their room. */
+export const wideOnlyClass = "hidden sm:table-cell";
+
 /** One owner of the house, as the House response names them. */
 export type Owner = DashboardPersonResponse;
 
