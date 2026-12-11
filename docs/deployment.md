@@ -260,8 +260,24 @@ Every step changes production, so the maintainer runs it. In order:
 7. **Revoke the importer:** `uv run python -m src.cli tokens revoke importer`.
 8. **Set the old tracker read-only** (outside this repo; nothing is deleted).
 
-To back out before step 6, leave the tracker closed: nothing has shown, and a fresh
-restore of step 1's dump returns the tables to empty.
+To back out before step 6, leave the tracker closed and revoke the importer's token
+(step 7's command). Then empty the tracker's tables, in one transaction, against
+production's direct `DATABASE__URL`:
+
+```sql
+BEGIN;
+TRUNCATE parties, places, work_items, work_item_former_ids, work_item_dates,
+  work_item_places, work_links, tracker_changes, tracker_import_keys,
+  priority_list_step_items, work_captures;
+ALTER SEQUENCE work_item_ref_seq RESTART WITH 1;
+COMMIT;
+```
+
+The first nine tables are the ones the import writes; `priority_list_step_items` and
+`work_captures` hold foreign keys to `work_items`, so `TRUNCATE` needs them in the list
+(no `CASCADE`). People, service tokens, and the finance tables are not touched. Step 1's
+dump is never restored over production: it would lose the uploads and settlements made
+since.
 
 ## Configuration reference
 
