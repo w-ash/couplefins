@@ -42,7 +42,6 @@ async def test_all_new_transactions() -> None:
         make_category(name="Gas"),
         make_category(name="Dining Out"),
     ]
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
     command = _make_command(person_id=person.id)
 
     result = await PreviewCsvUseCase().execute(command, uow)
@@ -61,7 +60,6 @@ async def test_detects_unchanged_transactions() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     # Simulate existing transaction matching by natural key
     existing = make_transaction(
         payer_person_id=person.id,
@@ -93,7 +91,6 @@ async def test_detects_changed_transactions() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     existing = make_transaction(
         payer_person_id=person.id,
         original_statement="GROCERY STORE",
@@ -131,7 +128,6 @@ async def test_reports_new_and_unmapped_categories_without_creating() -> None:
     uow.categories.get_all.return_value = [
         make_category(name="Groceries"),
     ]
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
     command = _make_command()
 
     result = await PreviewCsvUseCase().execute(command, uow)
@@ -147,7 +143,6 @@ async def test_reports_existing_unmapped_categories() -> None:
         make_category(name="Groceries"),
         Category(id=uuid.uuid4(), name="Gas", group_id=None),
     ]
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
     command = _make_command()
 
     result = await PreviewCsvUseCase().execute(command, uow)
@@ -159,7 +154,6 @@ async def test_reports_existing_unmapped_categories() -> None:
 async def test_reports_skipped_adjustment_rows() -> None:
     uow = make_mock_uow()
     uow.persons.get_by_id.return_value = make_person()
-    uow.categories.get_all.return_value = []
 
     csv = (
         "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
@@ -178,7 +172,6 @@ async def test_reports_removed_transactions() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     kept = make_transaction(
         payer_person_id=person.id,
         original_statement="GROCERY STORE",
@@ -226,7 +219,6 @@ async def test_raises_not_found_for_missing_person() -> None:
 async def test_handles_empty_csv() -> None:
     uow = make_mock_uow()
     uow.persons.get_by_id.return_value = make_person()
-    uow.categories.get_all.return_value = []
     csv_text = "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
     command = _make_command(csv_text=csv_text)
 
@@ -240,8 +232,6 @@ async def test_handles_empty_csv() -> None:
 async def test_never_persists_data() -> None:
     uow = make_mock_uow()
     uow.persons.get_by_id.return_value = make_person()
-    uow.categories.get_all.return_value = []
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
     command = _make_command()
 
     await PreviewCsvUseCase().execute(command, uow)

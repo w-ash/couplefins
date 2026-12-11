@@ -16,7 +16,6 @@ async def test_returns_all_persons() -> None:
 
 async def test_returns_empty_list_when_no_persons() -> None:
     uow = make_mock_uow()
-    uow.persons.get_all.return_value = []
 
     result = await list_persons(uow)
 

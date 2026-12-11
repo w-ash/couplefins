@@ -76,8 +76,6 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
     alice = ALICE
     bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
-    uow.category_groups.get_all.return_value = []
-    uow.categories.get_all.return_value = []
 
     shared = make_transaction(
         amount=Decimal("-100.00"), payer_person_id=alice.id, payer_percentage=50
@@ -106,7 +104,6 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
         spotted,
         personal_split,
     ]
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
 
     # Bob owes Alice: 50 (shared) + 40 (spotted) + 30 (personal split) = 120
     expected = Decimal("120.00")
@@ -136,8 +133,6 @@ async def test_partial_upload_one_person() -> None:
     alice = ALICE
     bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
-    uow.category_groups.get_all.return_value = []
-    uow.categories.get_all.return_value = []
 
     txs = [
         make_transaction(
@@ -166,10 +161,7 @@ async def test_empty_month_no_transactions() -> None:
     alice = ALICE
     bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
-    uow.category_groups.get_all.return_value = []
-    uow.categories.get_all.return_value = []
     uow.transactions.get_household_by_date_range.return_value = []
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
 
     result = await GetReconciliationUseCase().execute(_make_command(), uow)
 
@@ -186,7 +178,6 @@ async def test_unmapped_categories_detected() -> None:
     alice = ALICE
     bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
-    uow.category_groups.get_all.return_value = []
     uow.categories.get_all.return_value = [
         make_category(name="Dining Out"),
     ]
@@ -206,7 +197,6 @@ async def test_unmapped_categories_detected() -> None:
         ),
     ]
     uow.transactions.get_household_by_date_range.return_value = txs
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
 
     result = await GetReconciliationUseCase().execute(_make_command(), uow)
 
@@ -218,10 +208,7 @@ async def test_multi_month_range_finalization_is_none() -> None:
     alice = ALICE
     bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
-    uow.category_groups.get_all.return_value = []
-    uow.categories.get_all.return_value = []
     uow.transactions.get_household_by_date_range.return_value = []
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
 
     command = GetReconciliationCommand.from_range(date(2026, 1, 1), date(2026, 3, 31))
     result = await GetReconciliationUseCase().execute(command, uow)
@@ -239,10 +226,7 @@ async def test_tags_passed_to_repository() -> None:
     alice = ALICE
     bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
-    uow.category_groups.get_all.return_value = []
-    uow.categories.get_all.return_value = []
     uow.transactions.get_household_by_date_range.return_value = []
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
 
     command = GetReconciliationCommand.from_month(
         2026, 1, tag_filter=TagFilter(tags=("shared",))
@@ -258,10 +242,7 @@ async def test_no_tags_passes_none_to_repository() -> None:
     alice = ALICE
     bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
-    uow.category_groups.get_all.return_value = []
-    uow.categories.get_all.return_value = []
     uow.transactions.get_household_by_date_range.return_value = []
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
 
     command = GetReconciliationCommand.from_month(2026, 1)
     await GetReconciliationUseCase().execute(command, uow)
@@ -311,7 +292,6 @@ async def test_transfer_rows_listed_but_left_out_of_the_math() -> None:
         dinner,
         payment,
     ]
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
 
     result = await GetReconciliationUseCase().execute(_make_command(), uow)
 
@@ -343,7 +323,6 @@ async def test_tag_prefix_filters_the_rows_and_the_settlement() -> None:
         mortgage,
         dinner,
     ]
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
 
     command = GetReconciliationCommand.from_month(
         2026, 1, tag_filter=TagFilter(prefix="line:")

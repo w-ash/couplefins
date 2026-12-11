@@ -51,7 +51,6 @@ async def test_enriches_with_person_names() -> None:
 
 async def test_empty_result() -> None:
     uow = make_mock_uow()
-    uow.persons.get_all.return_value = []
     uow.uploads.get_all_with_transaction_counts.return_value = []
 
     result = await GetUploadHistoryUseCase().execute(GetUploadHistoryCommand(), uow)

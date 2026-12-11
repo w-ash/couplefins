@@ -27,9 +27,7 @@ async def test_returns_overview_and_budgets() -> None:
 
     uow.category_group_budgets.get_by_year.return_value = [budget]
     uow.category_group_budgets.get_all.return_value = [budget]
-    uow.categories.get_all.return_value = []
     uow.category_groups.get_all.return_value = [group]
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
     result = await GetBudgetOverviewUseCase().execute(command, uow)
@@ -45,9 +43,6 @@ async def test_returns_empty_overview_when_no_data() -> None:
     uow = make_mock_uow()
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = []
-    uow.categories.get_all.return_value = []
-    uow.category_groups.get_all.return_value = []
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=3)
     result = await GetBudgetOverviewUseCase().execute(command, uow)
@@ -63,7 +58,6 @@ async def test_personal_scope_calls_get_by_year() -> None:
 
     uow.category_group_budgets.get_by_year.return_value = [budget]
     uow.category_group_budgets.get_all.return_value = [budget]
-    uow.categories.get_all.return_value = []
     uow.category_groups.get_all.return_value = [group]
     uow.persons.get_all.return_value = [ALICE, BOB]
     uow.transactions.get_by_year.return_value = []
@@ -86,9 +80,7 @@ async def test_copyable_source_returns_most_recent_prior_month() -> None:
 
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = [jan_budget, feb_budget]
-    uow.categories.get_all.return_value = []
     uow.category_groups.get_all.return_value = [group]
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=3)
     result = await GetBudgetOverviewUseCase().execute(command, uow)
@@ -103,9 +95,7 @@ async def test_copyable_source_crosses_year_boundary() -> None:
 
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = [dec_budget]
-    uow.categories.get_all.return_value = []
     uow.category_groups.get_all.return_value = [group]
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
     result = await GetBudgetOverviewUseCase().execute(command, uow)
@@ -117,9 +107,6 @@ async def test_copyable_source_none_when_no_prior_budgets() -> None:
     uow = make_mock_uow()
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = []
-    uow.categories.get_all.return_value = []
-    uow.category_groups.get_all.return_value = []
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
     result = await GetBudgetOverviewUseCase().execute(command, uow)
@@ -136,9 +123,7 @@ async def test_next_month_has_budgets() -> None:
 
     uow.category_group_budgets.get_by_year.return_value = [jan_budget]
     uow.category_group_budgets.get_all.return_value = [jan_budget, feb_budget]
-    uow.categories.get_all.return_value = []
     uow.category_groups.get_all.return_value = [group]
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
     result = await GetBudgetOverviewUseCase().execute(command, uow)
@@ -153,9 +138,7 @@ async def test_next_month_has_no_budgets() -> None:
 
     uow.category_group_budgets.get_by_year.return_value = [jan_budget]
     uow.category_group_budgets.get_all.return_value = [jan_budget]
-    uow.categories.get_all.return_value = []
     uow.category_groups.get_all.return_value = [group]
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
     result = await GetBudgetOverviewUseCase().execute(command, uow)
@@ -170,9 +153,7 @@ async def test_source_budgets_populated_from_copyable_source() -> None:
 
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = [jan_budget]
-    uow.categories.get_all.return_value = []
     uow.category_groups.get_all.return_value = [group]
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=2)
     result = await GetBudgetOverviewUseCase().execute(command, uow)
@@ -245,9 +226,6 @@ async def test_no_year_anchors_on_the_latest_spending_month() -> None:
     uow = make_mock_uow()
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = []
-    uow.categories.get_all.return_value = []
-    uow.category_groups.get_all.return_value = []
-    uow.transactions.get_household_by_year.return_value = []
     uow.transactions.get_latest_household_transaction_date.return_value = date(
         2026, 8, 14
     )
@@ -263,9 +241,6 @@ async def test_no_year_falls_back_to_today_when_there_are_no_transactions() -> N
     uow = make_mock_uow()
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = []
-    uow.categories.get_all.return_value = []
-    uow.category_groups.get_all.return_value = []
-    uow.transactions.get_household_by_year.return_value = []
 
     result = await GetBudgetOverviewUseCase().execute(GetBudgetOverviewCommand(), uow)
 
@@ -277,9 +252,6 @@ async def test_a_named_year_never_reaches_for_the_anchor() -> None:
     uow = make_mock_uow()
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = []
-    uow.categories.get_all.return_value = []
-    uow.category_groups.get_all.return_value = []
-    uow.transactions.get_household_by_year.return_value = []
 
     result = await GetBudgetOverviewUseCase().execute(
         GetBudgetOverviewCommand(year=2026, month=2), uow
@@ -293,9 +265,6 @@ async def test_a_month_without_a_year_keeps_the_month() -> None:
     uow = make_mock_uow()
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = []
-    uow.categories.get_all.return_value = []
-    uow.category_groups.get_all.return_value = []
-    uow.transactions.get_household_by_year.return_value = []
     uow.transactions.get_latest_household_transaction_date.return_value = date(
         2025, 11, 20
     )

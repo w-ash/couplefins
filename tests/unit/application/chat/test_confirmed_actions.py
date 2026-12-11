@@ -271,7 +271,6 @@ async def test_exec_map_categories_uses_raw_details_values() -> None:
     group = make_category_group()
     uow = make_mock_uow()
     uow.category_groups.get_by_ids.return_value = [group]
-    uow.categories.get_all.return_value = []
 
     async def run_with_mock_uow(factory):
         return await factory(uow)
@@ -339,7 +338,6 @@ async def test_exec_rename_group_preserves_transfer_kind() -> None:
     group = make_category_group(name="Transfer", kind="transfer")
     uow = make_mock_uow()
     uow.category_groups.get_all.return_value = [group]
-    uow.categories.get_all.return_value = []
     uow.category_groups.get_by_id.return_value = group
 
     async def run_with_mock_uow(factory):

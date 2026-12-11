@@ -106,7 +106,6 @@ async def test_ytd_bounded_at_selected_month() -> None:
 
 async def test_no_data() -> None:
     uow, _, _, _ = _setup_uow()
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetSpendingTrendsCommand(year=2026)
     result = await GetSpendingTrendsUseCase().execute(command, uow)
@@ -197,7 +196,6 @@ async def test_past_year_ytd_spans_full_year() -> None:
 
 async def test_persons_included() -> None:
     uow, _alice, _bob, _ = _setup_uow()
-    uow.transactions.get_household_by_year.return_value = []
 
     command = GetSpendingTrendsCommand(year=2026)
     result = await GetSpendingTrendsUseCase().execute(command, uow)
@@ -385,7 +383,6 @@ async def test_personal_scope_comparison_year_uses_same_lens() -> None:
 
 async def test_household_scope_fetches_household_rows() -> None:
     uow, _, _, _food_group = _setup_uow()
-    uow.transactions.get_household_by_year.return_value = []
 
     result = await GetSpendingTrendsUseCase().execute(
         GetSpendingTrendsCommand(year=2026, month=1), uow
@@ -608,7 +605,6 @@ async def test_ytd_stops_at_the_viewed_month_in_a_past_year() -> None:
 
 async def test_no_year_falls_back_to_today_when_there_are_no_transactions() -> None:
     uow, _, _, _ = _setup_uow()
-    uow.transactions.get_household_by_year.return_value = []
 
     result = await GetSpendingTrendsUseCase().execute(GetSpendingTrendsCommand(), uow)
 
@@ -641,7 +637,6 @@ async def test_no_year_compares_against_the_year_before_the_anchor() -> None:
 
 async def test_a_named_year_never_reaches_for_the_anchor() -> None:
     uow, _, _, _ = _setup_uow()
-    uow.transactions.get_household_by_year.return_value = []
 
     result = await GetSpendingTrendsUseCase().execute(
         GetSpendingTrendsCommand(year=2026, month=2), uow
@@ -658,7 +653,6 @@ async def test_a_month_without_a_year_keeps_the_month() -> None:
     uow.transactions.get_latest_household_transaction_date.return_value = date(
         2025, 11, 20
     )
-    uow.transactions.get_household_by_year.return_value = []
 
     result = await GetSpendingTrendsUseCase().execute(
         GetSpendingTrendsCommand(month=3), uow

@@ -21,7 +21,6 @@ async def test_returns_empty_categories_for_group_without_categories() -> None:
     uow = make_mock_uow()
     group = make_category_group(name="Empty Group")
     uow.category_groups.get_all.return_value = [group]
-    uow.categories.get_all.return_value = []
 
     result = await list_category_groups(uow)
 

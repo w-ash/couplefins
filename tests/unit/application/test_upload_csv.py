@@ -53,7 +53,6 @@ async def test_uploads_all_new_transactions() -> None:
         make_category(name="Gas"),
         make_category(name="Dining Out"),
     ]
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
     command = _make_command(person_id=person.id)
 
     result = await UploadCsvUseCase().execute(command, uow)
@@ -73,7 +72,6 @@ async def test_skips_unchanged_transactions() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     existing = make_transaction(
         payer_person_id=person.id,
         original_statement="GROCERY STORE",
@@ -107,7 +105,6 @@ async def test_updates_accepted_changes() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     existing = make_transaction(
         payer_person_id=person.id,
         original_statement="GROCERY STORE",
@@ -147,7 +144,6 @@ async def test_skips_rejected_changes() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     existing = make_transaction(
         payer_person_id=person.id,
         original_statement="GROCERY STORE",
@@ -186,7 +182,6 @@ async def test_date_edited_row_still_matches_by_original_date() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     # CSV row dated Jan 15; the stored twin was moved to Feb 20 in-app,
     # keeping original_date = Jan 15 (what the CSV still says).
     existing = make_transaction(
@@ -230,7 +225,6 @@ async def test_auto_creates_unmapped_categories_on_upload() -> None:
     uow.categories.get_all.return_value = [
         make_category(name="Groceries"),
     ]
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
     command = _make_command()
 
     result = await UploadCsvUseCase().execute(command, uow)
@@ -253,7 +247,6 @@ async def test_reports_existing_unmapped_categories() -> None:
         Category(id=uuid.uuid4(), name="Gas", group_id=None),
         Category(id=uuid.uuid4(), name="Dining Out", group_id=None),
     ]
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
     command = _make_command()
 
     result = await UploadCsvUseCase().execute(command, uow)
@@ -276,7 +269,6 @@ async def test_raises_not_found_for_missing_person() -> None:
 async def test_handles_empty_csv() -> None:
     uow = make_mock_uow()
     uow.persons.get_by_id.return_value = make_person()
-    uow.categories.get_all.return_value = []
     csv_text = "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
     command = _make_command(csv_text=csv_text)
 
@@ -292,7 +284,6 @@ async def test_adjustment_rows_not_imported() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
 
     csv = (
         "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags\n"
@@ -314,7 +305,6 @@ async def test_reupload_deletes_rows_missing_from_csv() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     kept = make_transaction(
         payer_person_id=person.id,
         original_statement="GROCERY STORE",
@@ -362,7 +352,6 @@ async def test_removed_settlement_linked_row_unlinks_with_warning() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     dropped = make_transaction(
         payer_person_id=person.id,
         original_statement="VENMO PAYMENT",
@@ -400,7 +389,6 @@ async def test_a_removed_row_that_paid_an_obligation_warns() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     dropped = make_transaction(
         payer_person_id=person.id, account="Chase", merchant="County Tax Office"
     )
@@ -435,7 +423,6 @@ async def test_rejects_removal_from_finalized_month() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     # Removal candidate whose date was edited into finalized February;
     # original_date keeps it inside the January upload window.
     dropped = make_transaction(
@@ -482,7 +469,6 @@ async def test_rejects_accepted_change_to_finalized_month() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.categories.get_all.return_value = []
     edited = make_transaction(
         payer_person_id=person.id,
         date=date(2026, 2, 10),
@@ -530,7 +516,6 @@ async def test_rejects_upload_to_finalized_month() -> None:
 
     uow = make_mock_uow()
     uow.persons.get_by_id.return_value = make_person()
-    uow.categories.get_all.return_value = []
     uow.reconciliation_periods.get_by_periods.return_value = [
         make_reconciliation_period(
             year=2026, month=1, is_finalized=True, finalized_at=datetime.now(UTC)
@@ -548,7 +533,6 @@ async def test_records_importer_and_file_hash() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
 
     await UploadCsvUseCase().execute(_make_command(person_id=person.id), uow)
 
@@ -561,7 +545,6 @@ async def test_adds_the_account_each_new_row_names() -> None:
     uow = make_mock_uow()
     person = make_person()
     uow.persons.get_by_id.return_value = person
-    uow.transactions.get_by_account_ids_and_original_date_range.return_value = []
 
     await UploadCsvUseCase().execute(_make_command(person_id=person.id), uow)
 

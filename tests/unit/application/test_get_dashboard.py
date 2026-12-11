@@ -103,7 +103,6 @@ async def test_empty_month_zeroed_summary() -> None:
     _setup_uow_base(uow, alice, bob)
 
     _set_transactions(uow, [])
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -140,7 +139,6 @@ async def test_multi_month_history() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -185,7 +183,6 @@ async def test_now_card_and_month_history_household_spending_agree() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -213,7 +210,6 @@ async def test_month_with_only_spotted_rows_appears_in_history() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -254,7 +250,6 @@ async def test_ytd_aggregates_across_months() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -290,7 +285,6 @@ async def test_ytd_excludes_future_months() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -315,7 +309,6 @@ async def test_settlement_history_entries() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -354,7 +347,6 @@ async def test_personal_household_share_nets_refund() -> None:
     uow.transactions.get_settlement_relevant_by_date_range.return_value = (
         filter_split_transactions(txs)
     )
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
     uow.category_group_budgets.get_by_year.return_value = []
 
     command = GetDashboardCommand(
@@ -407,7 +399,6 @@ async def test_auto_month_picks_latest_unfinalized_with_txs() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     # No explicit month → auto-detect
     result = await GetDashboardUseCase().execute(_make_command(month=None), uow)
@@ -438,7 +429,6 @@ async def test_auto_month_skips_finalized_months() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
     # March is finalized
     uow.reconciliation_periods.get_by_year.return_value = [
         make_reconciliation_period(year=2026, month=3, is_finalized=True),
@@ -469,7 +459,6 @@ async def test_month_with_full_settlement_is_settled() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     settled_at = datetime(2026, 2, 1, 12, 0, tzinfo=UTC)
     _set_settlements(
@@ -509,7 +498,6 @@ async def test_month_with_partial_settlement_is_not_settled() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     partial_at = datetime(2026, 2, 1, 12, 0, tzinfo=UTC)
     _set_settlements(
@@ -553,7 +541,6 @@ async def test_multiple_settlements_summing_to_full() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     earlier = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
     later = datetime(2026, 2, 5, 14, 0, tzinfo=UTC)
@@ -607,8 +594,6 @@ async def test_waived_settlement_counts_as_settled() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
-    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
     uow.persons.get_by_ids.return_value = [alice, bob]
 
     waive_result = await RecordWaivedSettlementUseCase().execute(
@@ -652,7 +637,6 @@ async def test_ytd_total_settled_accumulates_across_months() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     _set_settlements(
         uow,
@@ -700,7 +684,6 @@ async def test_ytd_total_settled_scoped_by_settled_at_year() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     uow.settlements.get_all.return_value = [
         make_settlement(
@@ -747,7 +730,6 @@ async def test_portion_decides_the_month_not_settled_at() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     settled_at = datetime(2026, 3, 1, 9, 0, tzinfo=UTC)
     _set_settlements(
@@ -799,7 +781,6 @@ async def test_zero_balance_month_is_trivially_settled() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -826,7 +807,6 @@ async def test_month_paid_past_charges_swings_direction() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     # Bob owes Alice $50, but pays $200 covering January.
     _set_settlements(
@@ -886,7 +866,6 @@ async def test_net_settlement_partial_payment() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     _set_settlements(
         uow,
@@ -935,7 +914,6 @@ async def test_settlement_year_covers_only_the_requested_year() -> None:
         ),
     ]
     _set_transactions(uow, txs)
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -955,7 +933,6 @@ async def test_settlement_year_is_empty_for_a_year_without_activity() -> None:
     bob = BOB
     _setup_uow_base(uow, alice, bob)
     _set_transactions(uow, [])
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(year=2027), uow)
 
@@ -973,7 +950,6 @@ async def test_no_settlements_yields_zero_ytd_total() -> None:
     _setup_uow_base(uow, alice, bob)
 
     _set_transactions(uow, [])
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -1067,7 +1043,6 @@ async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
     uow.transactions.get_settlement_relevant_by_date_range.return_value = (
         filter_split_transactions(txs)
     )
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
     uow.category_group_budgets.get_by_year.return_value = []
 
     result = await GetDashboardUseCase().execute(
@@ -1110,7 +1085,6 @@ async def test_household_card_nets_refunds() -> None:
             ),
         ],
     )
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(_make_command(2026, 3), uow)
 
@@ -1159,7 +1133,6 @@ async def test_all_scope_nets_refunds_and_never_reads_below_household() -> None:
     uow.transactions.get_settlement_relevant_by_date_range.return_value = (
         filter_split_transactions(txs)
     )
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
 
     result = await GetDashboardUseCase().execute(
         GetDashboardCommand(year=2026, month=3, scope="all"), uow

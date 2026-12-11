@@ -33,8 +33,6 @@ class TestFindSettlementCandidates:
         _freeze_today(monkeypatch, date(2026, 4, 15))
         uow = make_mock_uow()
         uow.persons.get_all.return_value = [ALICE, BOB]
-        uow.categories.get_all.return_value = []
-        uow.category_groups.get_all.return_value = []
         # Outstanding March balance → span = (2026-03, 2026-03).
         uow.transactions.get_all_settlement_relevant.return_value = [
             make_transaction(
@@ -72,8 +70,6 @@ class TestFindSettlementCandidates:
         _freeze_today(monkeypatch, date(2026, 2, 1))
         uow = make_mock_uow()
         uow.persons.get_all.return_value = [ALICE, BOB]
-        uow.categories.get_all.return_value = []
-        uow.category_groups.get_all.return_value = []
         uow.transactions.get_all_settlement_relevant.return_value = [
             make_transaction(
                 date=date(2026, 1, 10),
@@ -144,8 +140,6 @@ class TestFindSettlementCandidates:
         _freeze_today(monkeypatch, date(2026, 4, 15))
         uow = make_mock_uow()
         uow.persons.get_all.return_value = [ALICE, BOB]
-        uow.categories.get_all.return_value = []
-        uow.category_groups.get_all.return_value = []
         uow.transactions.get_all_settlement_relevant.return_value = [
             make_transaction(
                 date=date(2026, 3, 10),
@@ -189,9 +183,6 @@ class TestFindSettlementCandidates:
     async def test_nothing_outstanding_yields_no_candidates(self) -> None:
         uow = make_mock_uow()
         uow.persons.get_all.return_value = [ALICE, BOB]
-        uow.categories.get_all.return_value = []
-        uow.category_groups.get_all.return_value = []
-        uow.transactions.get_all_settlement_relevant.return_value = []
 
         command = FindSettlementCandidatesCommand(amount=Decimal("100.00"))
         result = await FindSettlementCandidatesUseCase().execute(command, uow)

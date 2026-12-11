@@ -88,7 +88,6 @@ async def test_empty_month_returns_header_only_csv() -> None:
     alice = make_person(name="Alice", adjustment_account="Adj")
     bob = make_person(name="Bob", adjustment_account="Adj")
     uow.persons.get_all.return_value = [alice, bob]
-    uow.transactions.get_settlement_relevant_by_date_range.return_value = []
 
     command = _make_command(person_id=alice.id)
     result = await ExportAdjustmentsUseCase().execute(command, uow)
@@ -103,7 +102,6 @@ async def test_read_only_no_commit() -> None:
     alice = make_person(name="Alice", adjustment_account="Adj")
     bob = make_person(name="Bob", adjustment_account="Adj")
     uow.persons.get_all.return_value = [alice, bob]
-    uow.transactions.get_settlement_relevant_by_date_range.return_value = []
 
     command = _make_command(person_id=alice.id)
     await ExportAdjustmentsUseCase().execute(command, uow)
@@ -150,7 +148,6 @@ async def test_preview_empty_month_returns_empty_list() -> None:
     alice = make_person(name="Alice", adjustment_account="Adj")
     bob = make_person(name="Bob", adjustment_account="Adj")
     uow.persons.get_all.return_value = [alice, bob]
-    uow.transactions.get_settlement_relevant_by_date_range.return_value = []
 
     command = _make_command(person_id=alice.id)
     result = await PreviewAdjustmentsUseCase().execute(command, uow)
