@@ -9,18 +9,14 @@ import {
   formatDate,
   formatSignedCurrency,
 } from "@/lib/format";
-import {
-  ACTIVITY_KIND_LABELS,
-  type Owner,
-  ownerAmount,
-  wideOnlyClass,
-} from "@/lib/house";
+import { ACTIVITY_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
   cellClass,
   headerCellClass,
   tableHeaderRowClass,
+  wideOnlyClass,
 } from "@/lib/layout";
 import { usePersonMaps } from "@/lib/persons";
 

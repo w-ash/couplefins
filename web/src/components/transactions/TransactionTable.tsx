@@ -32,6 +32,7 @@ import {
   cellClass,
   headerCellClass,
   tableHeaderRowClass,
+  wideOnlyClass,
 } from "@/lib/layout";
 import {
   cycleSortState,
@@ -219,9 +220,7 @@ export function TransactionTable({
               >
                 Merchant
               </SortableHeader>
-              <th className={cn(headerCellClass, "hidden sm:table-cell")}>
-                Category
-              </th>
+              <th className={cn(headerCellClass, wideOnlyClass)}>Category</th>
               <SortableHeader
                 field="group"
                 className={cn(headerCellClass, "hidden xl:table-cell")}
@@ -245,7 +244,7 @@ export function TransactionTable({
                 Amount
               </SortableHeader>
               <th
-                className={cn(amountHeaderCellClass, "hidden sm:table-cell")}
+                className={cn(amountHeaderCellClass, wideOnlyClass)}
                 title="How the expense is divided between you"
               >
                 Split
@@ -253,7 +252,7 @@ export function TransactionTable({
               {persons.map((p) => (
                 <th
                   key={p.id}
-                  className={cn(amountHeaderCellClass, "hidden sm:table-cell")}
+                  className={cn(amountHeaderCellClass, wideOnlyClass)}
                 >
                   {p.name}
                 </th>
@@ -430,7 +429,7 @@ function TransactionRow({
         >
           {lookups.groupOf.get(tx.category) ?? "Uncategorized"}
         </td>
-        <td className={cn(cellClass, "hidden sm:table-cell")}>
+        <td className={cn(cellClass, wideOnlyClass)}>
           {tx.is_joint ? (
             <span className="flex flex-col items-start gap-0.5">
               <span className="inline-flex items-center gap-1.5">

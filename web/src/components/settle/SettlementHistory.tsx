@@ -27,6 +27,7 @@ import {
   cellClass,
   headerCellClass,
   tableHeaderRowClass,
+  wideOnlyClass,
 } from "@/lib/layout";
 import { formatPortionPeriod } from "@/lib/ledger";
 import { useSaved } from "@/lib/query-keys";
@@ -109,7 +110,7 @@ function SettlementRow({
           )}
         </p>
       </td>
-      <td className={cn(cellClass, "hidden sm:table-cell")}>
+      <td className={cn(cellClass, wideOnlyClass)}>
         {s.is_waived ? (
           <Pill>Waived</Pill>
         ) : (
@@ -218,9 +219,7 @@ export function SettlementHistory({
               <th className={cn(headerCellClass, "whitespace-nowrap")}>
                 Period
               </th>
-              <th className={cn(headerCellClass, "hidden sm:table-cell")}>
-                Payer
-              </th>
+              <th className={cn(headerCellClass, wideOnlyClass)}>Payer</th>
               <th
                 className={cn(
                   headerCellClass,

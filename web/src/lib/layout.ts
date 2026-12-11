@@ -20,5 +20,8 @@ export const headerCellClass = cn(cellClass, "font-medium");
 /** th of a right-aligned money column. */
 export const amountHeaderCellClass = cn(amountCellClass, "font-medium");
 
+/** th/td of a column a phone leaves out, so the amounts keep their room. */
+export const wideOnlyClass = "hidden sm:table-cell";
+
 /** A card inside a top-level card. */
 export const nestedCardClass = "rounded-lg border border-border p-4";

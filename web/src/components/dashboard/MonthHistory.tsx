@@ -15,6 +15,7 @@ import {
   cellClass,
   headerCellClass,
   tableHeaderRowClass,
+  wideOnlyClass,
 } from "@/lib/layout";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 
@@ -39,7 +40,7 @@ function columnClass(
     : header
       ? headerCellClass
       : cellClass;
-  return cn(base, column.wide && "hidden sm:table-cell");
+  return cn(base, column.wide && wideOnlyClass);
 }
 
 /** One row per month, its name a link to that month's transactions. */

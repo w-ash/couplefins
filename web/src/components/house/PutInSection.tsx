@@ -3,18 +3,14 @@ import { Section } from "@/components/Section";
 import { StatsGrid } from "@/components/StatsGrid";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/format";
-import {
-  CONTRIBUTION_KIND_LABELS,
-  type Owner,
-  ownerAmount,
-  wideOnlyClass,
-} from "@/lib/house";
+import { CONTRIBUTION_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
   cellClass,
   headerCellClass,
   tableHeaderRowClass,
+  wideOnlyClass,
 } from "@/lib/layout";
 
 export function PutInSection({

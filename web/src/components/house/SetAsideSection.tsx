@@ -11,13 +11,14 @@ import {
   formatDate,
   formatSignedCurrency,
 } from "@/lib/format";
-import { forOwner, type Owner, wideOnlyClass } from "@/lib/house";
+import { forOwner, type Owner } from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
   cellClass,
   headerCellClass,
   tableHeaderRowClass,
+  wideOnlyClass,
 } from "@/lib/layout";
 
 /** The cell of a bank figure not entered yet. */

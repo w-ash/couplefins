@@ -28,6 +28,7 @@ import {
   cellClass,
   headerCellClass,
   tableHeaderRowClass,
+  wideOnlyClass,
 } from "@/lib/layout";
 
 function AdjustmentRow({ adj }: { adj: AdjustmentResponse }) {
@@ -150,12 +151,7 @@ export function AdjustmentExportDialog({
                       <tr className={tableHeaderRowClass}>
                         <th className={headerCellClass}>Date</th>
                         <th className={headerCellClass}>Merchant</th>
-                        <th
-                          className={cn(
-                            headerCellClass,
-                            "hidden sm:table-cell",
-                          )}
-                        >
+                        <th className={cn(headerCellClass, wideOnlyClass)}>
                           Category
                         </th>
                         <th className={amountHeaderCellClass}>Amount</th>

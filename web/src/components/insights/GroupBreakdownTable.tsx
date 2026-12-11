@@ -17,12 +17,12 @@ import {
   cellClass,
   headerCellClass,
   tableHeaderRowClass,
+  wideOnlyClass,
 } from "@/lib/layout";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 import { MiniTrendLine } from "./MiniTrendLine";
 
-/** A column a phone leaves out, so the amount and its link keep their room. */
-const WIDE = "hidden sm:table-cell";
+const wideAmountHeaderClass = cn(amountHeaderCellClass, wideOnlyClass);
 
 function DeltaChip({ delta }: { delta: GroupRow["delta"] }) {
   if (!delta) return <span className="text-muted-foreground">—</span>;
@@ -71,19 +71,22 @@ export function GroupBreakdownTable({
             <th scope="col" className={headerCellClass}>
               Group
             </th>
-            <th scope="col" className={cn(headerCellClass, "w-28", WIDE)}>
+            <th
+              scope="col"
+              className={cn(headerCellClass, "w-28", wideOnlyClass)}
+            >
               Trend
             </th>
             <th scope="col" className={amountHeaderCellClass}>
               Amount
             </th>
-            <th scope="col" className={cn(amountHeaderCellClass, WIDE)}>
+            <th scope="col" className={wideAmountHeaderClass}>
               Share
             </th>
-            <th scope="col" className={cn(amountHeaderCellClass, WIDE)}>
+            <th scope="col" className={wideAmountHeaderClass}>
               Change
             </th>
-            <th scope="col" className={cn(amountHeaderCellClass, WIDE)}>
+            <th scope="col" className={wideAmountHeaderClass}>
               Txns
             </th>
             <th scope="col" className={cellClass}>
@@ -120,7 +123,7 @@ export function GroupBreakdownTable({
                     {row.name}
                   </button>
                 </td>
-                <td className={cn(cellClass, "w-28", WIDE)}>
+                <td className={cn(cellClass, "w-28", wideOnlyClass)}>
                   <MiniTrendLine
                     trend={row.trend}
                     priorTrend={row.priorTrend}
@@ -132,15 +135,23 @@ export function GroupBreakdownTable({
                   {formatCurrency(row.amount)}
                 </td>
                 <td
-                  className={cn(amountCellClass, "text-muted-foreground", WIDE)}
+                  className={cn(
+                    amountCellClass,
+                    "text-muted-foreground",
+                    wideOnlyClass,
+                  )}
                 >
                   {formatPercent(row.share * 100, 0)}
                 </td>
-                <td className={cn(cellClass, "text-right", WIDE)}>
+                <td className={cn(cellClass, "text-right", wideOnlyClass)}>
                   <DeltaChip delta={row.delta} />
                 </td>
                 <td
-                  className={cn(amountCellClass, "text-muted-foreground", WIDE)}
+                  className={cn(
+                    amountCellClass,
+                    "text-muted-foreground",
+                    wideOnlyClass,
+                  )}
                 >
                   {row.transactionCount}
                 </td>
