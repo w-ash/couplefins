@@ -22,6 +22,7 @@ import {
   ChartTooltipRow,
   ChartTooltipShell,
 } from "@/components/insights/chart-tooltip";
+import { SectionHeader } from "@/components/SectionHeader";
 import { cn } from "@/lib/cn";
 import {
   formatCurrency,
@@ -166,9 +167,7 @@ export function AreaTrendCard({ trend }: { trend: AreaTrendResponse }) {
     <Card as="section" aria-labelledby={headingId} className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id={headingId} className="font-medium text-foreground">
-            {trend.name}
-          </h2>
+          <SectionHeader id={headingId} title={trend.name} />
           {newest && (
             <p className="text-xs text-muted-foreground">
               From the plan model, as of {formatDate(newest.as_of)}

@@ -1,5 +1,6 @@
 import type { FirstViewSection as Section } from "@/api/generated/model";
 import { Card } from "@/components/Card";
+import { SectionHeader } from "@/components/SectionHeader";
 import { WorkLine } from "./WorkLine";
 
 /** A first-view section: a few lines, then how many more there are. */
@@ -20,9 +21,7 @@ export function FirstViewSection({
 }) {
   return (
     <Card as="section" aria-labelledby={id}>
-      <h2 id={id} className="font-medium text-foreground">
-        {title}
-      </h2>
+      <SectionHeader id={id} title={title} />
       {section.lines.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
       ) : (

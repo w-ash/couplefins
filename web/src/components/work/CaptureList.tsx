@@ -4,6 +4,7 @@ import { useDismissCapture, useFileCapture } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { SectionHeader } from "@/components/SectionHeader";
 import { formatShortDate } from "@/lib/format";
 import { useWorkSaved } from "@/lib/work";
 import { isClosed } from "@/lib/work-visuals";
@@ -34,9 +35,7 @@ export function CaptureList({
 
   return (
     <Card as="section" aria-labelledby="work-captured">
-      <h2 id="work-captured" className="font-medium text-foreground">
-        Captured
-      </h2>
+      <SectionHeader id="work-captured" title="Captured" />
       <p className="text-xs text-muted-foreground">
         From your daily notice. File each as a task or dismiss it.
       </p>

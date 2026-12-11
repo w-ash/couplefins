@@ -8,6 +8,7 @@ import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { SectionHeader } from "@/components/SectionHeader";
 import { CaptureList } from "@/components/work/CaptureList";
 import { FirstViewSection } from "@/components/work/FirstViewSection";
 import { ItemForm } from "@/components/work/ItemForm";
@@ -31,7 +32,7 @@ export function WorkPage() {
   const close = () => setForm(null);
 
   return (
-    <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
+    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
       <PageHeader icon={<ListChecks className="size-6" />} title="Work">
         <div>
           <Button
@@ -172,9 +173,7 @@ function Priorities({
     <Card as="section" aria-labelledby="work-priorities">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 id="work-priorities" className="font-medium text-foreground">
-            Priorities
-          </h2>
+          <SectionHeader id="work-priorities" title="Priorities" />
           {view.priority_list_written_at && (
             <p className="text-xs text-muted-foreground">
               {[writer, formatShortDate(view.priority_list_written_at)]

@@ -8,6 +8,7 @@ import {
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { SectionHeader } from "@/components/SectionHeader";
 import { WarningBanner } from "@/components/WarningBanner";
 import { formatShortDate } from "@/lib/format";
 import {
@@ -64,9 +65,7 @@ function ReviewCard({
 }) {
   return (
     <Card as="section" aria-labelledby={id}>
-      <h2 id={id} className="font-medium text-foreground">
-        {title}
-      </h2>
+      <SectionHeader id={id} title={title} />
       <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
       {count === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">{empty}</p>

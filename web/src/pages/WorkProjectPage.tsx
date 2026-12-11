@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { SectionHeader } from "@/components/SectionHeader";
 import { BackLink } from "@/components/work/BackLink";
 import { DateForm } from "@/components/work/DateForm";
 import { RefusalError } from "@/components/work/fields";
@@ -82,7 +83,7 @@ export function WorkProjectPage() {
   const lit = useRowFromHash(Boolean(tracker && project));
 
   return (
-    <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
+    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
       <BackLink />
       {isLoading && <PageLoading label="Loading the project..." />}
       {!isLoading && !tracker && (
@@ -167,9 +168,7 @@ export function WorkProjectPage() {
             </Card>
 
             <Card as="section" aria-labelledby="work-items">
-              <h2 id="work-items" className="font-medium text-foreground">
-                Items
-              </h2>
+              <SectionHeader id="work-items" title="Items" />
               <ItemRows
                 index={index}
                 parentId={project.id}

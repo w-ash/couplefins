@@ -6,6 +6,7 @@ import type {
 import { useGetCostLines } from "@/api/generated/work/work";
 import { Card } from "@/components/Card";
 import { Pill } from "@/components/Pill";
+import { SectionHeader } from "@/components/SectionHeader";
 import { cn } from "@/lib/cn";
 import { formatFullDate, formatMoney, plural } from "@/lib/format";
 
@@ -20,20 +21,12 @@ function AsOf({ asOf }: { asOf: string }) {
   );
 }
 
-function SectionHead({ id, title }: { id: string; title: string }) {
-  return (
-    <h2 id={id} className="font-medium text-foreground">
-      {title}
-    </h2>
-  );
-}
-
 /** Each area's budget, committed, forecast, and spent, from the newest snapshot. */
 export function AreaFigures({ view }: { view: AreaViewResponse }) {
   return (
     <Card as="section" aria-labelledby="work-areas" className="space-y-2">
       <div>
-        <SectionHead id="work-areas" title="Plan figures" />
+        <SectionHeader id="work-areas" title="Plan figures" />
         {view.as_of && <AsOf asOf={view.as_of} />}
       </div>
       {!view.as_of ? (
@@ -118,7 +111,7 @@ export function CostLines({
   return (
     <Card as="section" aria-labelledby="work-costs" className="space-y-4">
       <div>
-        <SectionHead id="work-costs" title="Costs" />
+        <SectionHeader id="work-costs" title="Costs" />
         {view.as_of && <AsOf asOf={view.as_of} />}
       </div>
       {!view.as_of || view.groups.length === 0 ? (

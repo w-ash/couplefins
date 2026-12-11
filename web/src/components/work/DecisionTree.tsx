@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Card } from "@/components/Card";
+import { SectionHeader } from "@/components/SectionHeader";
 import type { TrackerIndex } from "@/lib/work";
 import { decisionItems, graphOf } from "@/lib/work-visuals";
 import { WorkGraph } from "./WorkGraph";
@@ -24,9 +25,7 @@ export function DecisionTree({
       aria-labelledby="work-tree"
       className="space-y-3 p-4 sm:p-6"
     >
-      <h2 id="work-tree" className="font-medium text-foreground">
-        Tree
-      </h2>
+      <SectionHeader id="work-tree" title="Tree" />
       <WorkGraph
         graph={graph}
         index={index}

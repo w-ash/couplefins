@@ -2,6 +2,7 @@ import type { ChangeResponse } from "@/api/generated/model";
 import { useGetHistory } from "@/api/generated/work/work";
 import { Card } from "@/components/Card";
 import { Pill } from "@/components/Pill";
+import { SectionHeader } from "@/components/SectionHeader";
 import { formatDateTime } from "@/lib/format";
 import { changeAuthor, changeWords } from "@/lib/work";
 
@@ -46,9 +47,7 @@ export function HistoryList({
   const list = entries(changes, names);
   return (
     <Card as="section" aria-labelledby="work-history">
-      <h2 id="work-history" className="font-medium text-foreground">
-        History
-      </h2>
+      <SectionHeader id="work-history" title="History" />
       {list.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">No changes yet.</p>
       ) : (

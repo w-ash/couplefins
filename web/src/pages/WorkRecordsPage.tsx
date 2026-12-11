@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { SectionHeader } from "@/components/SectionHeader";
 import { BackLink } from "@/components/work/BackLink";
 import { PartyForm, PlaceForm } from "@/components/work/RecordForms";
 import { useWorkData } from "@/hooks/useWorkData";
@@ -32,7 +33,7 @@ export function WorkRecordsPage() {
   );
 
   return (
-    <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
+    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
       <BackLink />
       <PageHeader
         icon={<Users className="size-6" />}
@@ -139,9 +140,7 @@ function RecordCard({
   return (
     <Card as="section" aria-labelledby={id}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id={id} className="font-medium text-foreground">
-          {title}
-        </h2>
+        <SectionHeader id={id} title={title} />
         <Button
           size="sm"
           variant="secondary"

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { SectionHeader } from "@/components/SectionHeader";
 import { BackLink } from "@/components/work/BackLink";
 import { ChooseForm, DecisionActions } from "@/components/work/DecisionForms";
 import { DecisionTree } from "@/components/work/DecisionTree";
@@ -50,7 +51,7 @@ export function WorkDecisionPage() {
   const stale = decision && staleText(decision.flags);
 
   return (
-    <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
+    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
       <BackLink
         to={project ? (itemPath(project) ?? undefined) : undefined}
         label={project?.title}
@@ -121,9 +122,7 @@ export function WorkDecisionPage() {
             </Card>
 
             <Card as="section" aria-labelledby="work-options">
-              <h2 id="work-options" className="font-medium text-foreground">
-                Options
-              </h2>
+              <SectionHeader id="work-options" title="Options" />
               {options.length === 0 ? (
                 <p className="mt-2 text-sm text-muted-foreground">
                   No options yet. Add one, or record the outcome in words.
@@ -143,26 +142,34 @@ export function WorkDecisionPage() {
             </Card>
 
             {choosing && (
-              <Card as="section" aria-labelledby="work-choose">
-                <h2
+              <Card
+                as="section"
+                aria-labelledby="work-choose"
+                className="space-y-3"
+              >
+                <SectionHeader
                   id="work-choose"
-                  className="mb-3 font-medium text-foreground"
-                >
-                  {decision.status === "decided" ? "Choose again" : "Choose"}
-                </h2>
+                  title={
+                    decision.status === "decided" ? "Choose again" : "Choose"
+                  }
+                />
                 <ChooseForm decision={decision} options={options} />
               </Card>
             )}
             {settled && (
-              <Card as="section" aria-labelledby="work-settle">
-                <h2
+              <Card
+                as="section"
+                aria-labelledby="work-settle"
+                className="space-y-3"
+              >
+                <SectionHeader
                   id="work-settle"
-                  className="mb-3 font-medium text-foreground"
-                >
-                  {decision.status === "decided"
-                    ? "Confirm or reopen"
-                    : "Reopen"}
-                </h2>
+                  title={
+                    decision.status === "decided"
+                      ? "Confirm or reopen"
+                      : "Reopen"
+                  }
+                />
                 <DecisionActions decision={decision} />
               </Card>
             )}

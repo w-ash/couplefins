@@ -10,7 +10,7 @@ import { PAGE_PADDING } from "@/lib/layout";
 export function WorkReviewPage() {
   const { index } = useWorkData();
   return (
-    <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
+    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
       <BackLink />
       <PageHeader icon={<Inbox className="size-6" />} title="Agent changes" />
       <div className="space-y-4 sm:space-y-6">
