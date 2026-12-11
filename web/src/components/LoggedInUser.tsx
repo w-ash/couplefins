@@ -5,6 +5,7 @@ import { useLogout } from "@/api/generated/auth/auth";
 import { useGetPersons } from "@/api/generated/persons/persons";
 import { IconButton } from "@/components/IconButton";
 import { PersonAvatar } from "@/components/PersonAvatar";
+import { cn } from "@/lib/cn";
 import { useIdentityStore } from "@/lib/identity";
 import { usePersonMaps } from "@/lib/persons";
 
@@ -32,10 +33,13 @@ export function LoggedInUser({
   if (!currentPersonName) return null;
 
   return (
-    <div className={`flex items-center gap-2 ${compact ? "" : "px-3 py-1"}`}>
+    <div className={cn("flex items-center gap-2", !compact && "px-3 py-1")}>
       <Link
         to="/account"
-        className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg transition-colors hover:bg-muted ${compact ? "-mx-1 px-1 py-1" : "py-0.5"}`}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2 rounded-lg transition-colors hover:bg-muted",
+          compact ? "-mx-1 px-1 py-1" : "py-0.5",
+        )}
       >
         <PersonAvatar
           name={currentPersonName}

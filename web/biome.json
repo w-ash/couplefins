@@ -5,8 +5,7 @@
     "includes": [
       "**",
       "!!**/dist",
-      "!!src/api/generated/**",
-      "!!src/components/ui/**"
+      "!!src/api/generated/**"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },

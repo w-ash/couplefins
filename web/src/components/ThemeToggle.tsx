@@ -1,5 +1,6 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
+import { cn } from "@/lib/cn";
 import type { Theme } from "@/lib/theme";
 
 const options: { value: Theme; icon: typeof Sun; label: string }[] = [
@@ -28,11 +29,12 @@ export function ThemeToggle({
       {options.map(({ value, icon: Icon, label }) => (
         <label
           key={value}
-          className={`cursor-pointer rounded-md p-1.5 transition-colors ${
+          className={cn(
+            "cursor-pointer rounded-md p-1.5 transition-colors",
             theme === value
               ? "bg-card text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
+              : "text-muted-foreground hover:text-foreground",
+          )}
         >
           <input
             type="radio"

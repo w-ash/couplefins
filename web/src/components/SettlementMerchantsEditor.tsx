@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import type { SettlementMerchantResponse } from "@/api/generated/model";
 import {
   getGetSettlementMerchantsQueryKey,
@@ -13,6 +13,7 @@ import { FormError } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
 import { Loaded } from "@/components/Page";
 import { SectionEmpty } from "@/components/Section";
+import { cn } from "@/lib/cn";
 import { baseInputClass } from "@/lib/input-styles";
 
 function MerchantRow({
@@ -59,7 +60,7 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
     },
   });
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedPattern = pattern.trim();
@@ -78,14 +79,14 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
           onChange={(e) => setName(e.target.value)}
           placeholder="Name (e.g. Venmo)"
           aria-label="Merchant name"
-          className={`min-w-0 ${baseInputClass}`}
+          className={cn("min-w-0", baseInputClass)}
         />
         <input
           value={pattern}
           onChange={(e) => setPattern(e.target.value)}
           placeholder="Pattern (e.g. venmo)"
           aria-label="Merchant pattern"
-          className={`min-w-0 font-mono ${baseInputClass}`}
+          className={cn("min-w-0 font-mono", baseInputClass)}
         />
       </div>
       <p className="text-xs text-muted-foreground/70">
