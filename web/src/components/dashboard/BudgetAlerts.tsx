@@ -26,10 +26,7 @@ export function BudgetAlerts({ alerts }: { alerts: BudgetAlertResponse[] }) {
         {alerts.map((alert) => {
           const pct =
             alert.monthly_budget > 0
-              ? Math.min(
-                  (alert.monthly_spent / alert.monthly_budget) * 100,
-                  100,
-                )
+              ? (alert.monthly_spent / alert.monthly_budget) * 100
               : 100;
           const style = getHealthStyle(alert.health);
           const Icon = style.icon;

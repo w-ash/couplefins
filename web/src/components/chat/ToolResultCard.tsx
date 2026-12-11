@@ -137,9 +137,7 @@ function BudgetCard({ result }: { result: BudgetResult }) {
       </p>
       {result.groups.map((g) => {
         const pct =
-          g.budget != null && g.budget > 0
-            ? Math.min((g.spent / g.budget) * 100, 100)
-            : 0;
+          g.budget != null && g.budget > 0 ? (g.spent / g.budget) * 100 : 0;
         const style = getHealthStyle(g.health);
         return (
           <div key={g.name} className="space-y-0.5">
