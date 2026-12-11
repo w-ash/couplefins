@@ -2,6 +2,8 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
+import pytest
+
 from src.domain.budget import (
     BudgetOverviewInputs,
     _index_month_budgets,
@@ -22,11 +24,16 @@ from tests.fixtures.factories import (
     make_transaction,
 )
 
+GROUP_1 = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+GROUP_2 = UUID("aaaaaaaa-0000-0000-0000-000000000002")
+PAYER_1 = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+PAYER_2 = UUID("bbbbbbbb-0000-0000-0000-000000000002")
+
 # --- _index_month_budgets ---
 
 
 def test_index_month_budgets_returns_match() -> None:
-    gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    gid = GROUP_1
     b = make_category_group_budget(group_id=gid, monthly_amount=Decimal(500))
     index = _index_month_budgets([b])
     assert gid in index
@@ -34,8 +41,8 @@ def test_index_month_budgets_returns_match() -> None:
 
 
 def test_index_month_budgets_missing_group() -> None:
-    gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    other = UUID("aaaaaaaa-0000-0000-0000-000000000002")
+    gid = GROUP_1
+    other = GROUP_2
     b = make_category_group_budget(group_id=other)
     index = _index_month_budgets([b])
     assert gid not in index
@@ -43,7 +50,7 @@ def test_index_month_budgets_missing_group() -> None:
 
 def test_same_group_different_months_no_contamination() -> None:
     """Regression: per-month model must NOT cascade budgets across months."""
-    gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    gid = GROUP_1
     month1_budgets = [
         make_category_group_budget(
             group_id=gid, year=2026, month=1, monthly_amount=Decimal(500)
@@ -58,52 +65,40 @@ def test_same_group_different_months_no_contamination() -> None:
 # --- determine_health ---
 
 
-def test_health_on_track() -> None:
-    assert determine_health(Decimal(300), Decimal(500)) == "on_track"
-
-
-def test_health_near_limit() -> None:
-    assert determine_health(Decimal(400), Decimal(500)) == "near_limit"
-
-
-def test_health_exactly_at_threshold() -> None:
-    assert determine_health(Decimal(80), Decimal(100)) == "near_limit"
-
-
-def test_health_over_budget() -> None:
-    assert determine_health(Decimal(550), Decimal(500)) == "over_budget"
-
-
-def test_health_exactly_at_budget() -> None:
-    assert determine_health(Decimal(500), Decimal(500)) == "near_limit"
-
-
-def test_health_zero_budget_no_spending() -> None:
-    assert determine_health(Decimal(0), Decimal(0)) == "on_track"
-
-
-def test_health_zero_budget_with_spending() -> None:
-    assert determine_health(Decimal(10), Decimal(0)) == "over_budget"
+@pytest.mark.parametrize(
+    ("spent", "budget", "health"),
+    [
+        (300, 500, "on_track"),
+        (400, 500, "near_limit"),
+        (80, 100, "near_limit"),  # exactly at the threshold
+        (550, 500, "over_budget"),
+        (500, 500, "near_limit"),  # exactly at the budget
+        (0, 0, "on_track"),
+        (10, 0, "over_budget"),
+    ],
+)
+def test_health(spent: int, budget: int, health: str) -> None:
+    assert determine_health(Decimal(spent), Decimal(budget)) == health
 
 
 # --- compute_average_monthly_spending ---
 
 
 def test_average_spending_basic() -> None:
-    gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    gid = GROUP_1
     lookup = {"Groceries": (gid, "Food & Dining")}
     txs = [
         make_transaction(
             category="Groceries",
             amount=Decimal(-100),
             date=date(2026, 1, 15),
-            payer_person_id=UUID("bbbbbbbb-0000-0000-0000-000000000001"),
+            payer_person_id=PAYER_1,
         ),
         make_transaction(
             category="Groceries",
             amount=Decimal(-200),
             date=date(2026, 2, 15),
-            payer_person_id=UUID("bbbbbbbb-0000-0000-0000-000000000001"),
+            payer_person_id=PAYER_1,
         ),
     ]
 
@@ -117,20 +112,20 @@ def test_average_spending_no_data() -> None:
 
 
 def test_average_spending_ignores_future_months() -> None:
-    gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    gid = GROUP_1
     lookup = {"Groceries": (gid, "Food & Dining")}
     txs = [
         make_transaction(
             category="Groceries",
             amount=Decimal(-100),
             date=date(2026, 1, 15),
-            payer_person_id=UUID("bbbbbbbb-0000-0000-0000-000000000001"),
+            payer_person_id=PAYER_1,
         ),
         make_transaction(
             category="Groceries",
             amount=Decimal(-300),
             date=date(2026, 3, 15),
-            payer_person_id=UUID("bbbbbbbb-0000-0000-0000-000000000001"),
+            payer_person_id=PAYER_1,
         ),
     ]
 
@@ -142,9 +137,9 @@ def test_average_spending_ignores_future_months() -> None:
 
 
 def test_overview_budgeted_groups_first() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    auto_gid = UUID("aaaaaaaa-0000-0000-0000-000000000002")
-    payer = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    auto_gid = GROUP_2
+    payer = PAYER_1
 
     groups = [
         make_category_group(id=food_gid, name="Food & Dining"),
@@ -194,9 +189,9 @@ def test_overview_budgeted_groups_first() -> None:
 
 
 def test_overview_grand_totals_exclude_unbudgeted() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    auto_gid = UUID("aaaaaaaa-0000-0000-0000-000000000002")
-    payer = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    auto_gid = GROUP_2
+    payer = PAYER_1
 
     groups = [
         make_category_group(id=food_gid, name="Food & Dining"),
@@ -239,8 +234,8 @@ def test_overview_grand_totals_exclude_unbudgeted() -> None:
 
 
 def test_overview_unbudgeted_groups_without_spending_included() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    auto_gid = UUID("aaaaaaaa-0000-0000-0000-000000000002")
+    food_gid = GROUP_1
+    auto_gid = GROUP_2
 
     groups = [
         make_category_group(id=food_gid, name="Food & Dining"),
@@ -269,8 +264,8 @@ def test_overview_empty() -> None:
 
 
 def test_overview_ytd_computation() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    payer = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    payer = PAYER_1
 
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     month_budgets = [
@@ -330,8 +325,8 @@ def test_overview_ytd_computation() -> None:
 def test_ytd_categories_include_earlier_month_only_categories() -> None:
     """YTD categories must show categories with earlier-month spend even
     when the viewed month has none — the monthly `categories` list doesn't."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    payer = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    payer = PAYER_1
 
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup = {
@@ -372,8 +367,8 @@ def test_ytd_totals_include_group_unbudgeted_in_viewed_month() -> None:
     """A group budgeted Jan-Feb but not the viewed March still contributes
     its YTD budget/spend to the grand totals — otherwise its own row would
     outrun the Total (US-BUDGET-3)."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    payer = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    payer = PAYER_1
 
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     year_budgets = [
@@ -417,8 +412,8 @@ def test_ytd_totals_include_group_unbudgeted_in_viewed_month() -> None:
 def test_uncategorized_row_surfaces_unmapped_spending() -> None:
     """Spending in a category with no group mapping gets its own
     Uncategorized status instead of vanishing from every status and total."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    payer = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    payer = PAYER_1
 
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     # "Mystery Category" is intentionally absent from the lookup.
@@ -458,7 +453,7 @@ def test_uncategorized_row_surfaces_unmapped_spending() -> None:
 
 
 def test_no_uncategorized_row_when_everything_is_mapped() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup = {"Groceries": (food_gid, "Food & Dining")}
     txs = [
@@ -475,7 +470,7 @@ def test_no_uncategorized_row_when_everything_is_mapped() -> None:
 
 
 def test_personal_overview_uncategorized_row_surfaces() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup: dict[str, tuple[UUID, str]] = {}  # nothing mapped
 
@@ -529,9 +524,9 @@ def test_settlement_transaction_not_budget_relevant_even_with_personal_category(
 
 
 def test_breakdown_splits_household_vs_personal() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    alice = UUID("bbbbbbbb-0000-0000-0000-000000000001")
-    bob = UUID("bbbbbbbb-0000-0000-0000-000000000002")
+    food_gid = GROUP_1
+    alice = PAYER_1
+    bob = PAYER_2
 
     lookup = {"Groceries": (food_gid, "Food & Dining")}
     txs = [
@@ -566,8 +561,8 @@ def test_breakdown_splits_household_vs_personal() -> None:
 
 
 def test_breakdown_no_personal_categories_all_household() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    alice = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    alice = PAYER_1
 
     lookup = {"Groceries": (food_gid, "Food & Dining")}
     txs = [
@@ -590,8 +585,8 @@ def test_breakdown_no_personal_categories_all_household() -> None:
 def test_breakdown_personal_not_in_set_is_not_household_spending() -> None:
     """A personal row whose category is not opted in is outside the
     household lens entirely — the accumulator selects rows itself."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    alice = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    alice = PAYER_1
 
     lookup = {"Groceries": (food_gid, "Food & Dining")}
     txs = [
@@ -608,8 +603,8 @@ def test_breakdown_personal_not_in_set_is_not_household_spending() -> None:
 
 def test_breakdown_refund_nets_instead_of_inflating() -> None:
     """-$200 expense + $60 refund must net to $140 spent, not $260."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    alice = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    alice = PAYER_1
 
     lookup = {"Groceries": (food_gid, "Food & Dining")}
     txs = [
@@ -635,8 +630,8 @@ def test_breakdown_refund_nets_instead_of_inflating() -> None:
 
 
 def test_overview_refund_flips_health_off_over_budget() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    payer = UUID("bbbbbbbb-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
+    payer = PAYER_1
 
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     month_budgets = [
@@ -677,7 +672,7 @@ def test_household_split_spending_matches_reconcile_net() -> None:
     """Property: for household split-only inputs, the budget's household
     group total must equal reconcile()'s net_household_spending — the same
     underlying money, aggregated two different ways."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     alice = ALICE
     bob = BOB
     group = make_category_group(id=food_gid, name="Food & Dining")
@@ -738,7 +733,7 @@ def test_household_split_spending_matches_reconcile_net() -> None:
 
 
 def test_personal_overview_mixed_household_and_personal() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     month_budgets = [
         make_category_group_budget(
@@ -809,7 +804,7 @@ def test_personal_overview_mixed_household_and_personal() -> None:
 
 
 def test_personal_overview_empty_txs() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
 
     overview = compute_budget_overview(
@@ -823,7 +818,7 @@ def test_personal_overview_empty_txs() -> None:
 
 
 def test_personal_overview_excludes_excluded_txs() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup = {"Groceries": (food_gid, "Food & Dining")}
 
@@ -848,7 +843,7 @@ def test_personal_overview_excludes_excluded_txs() -> None:
 
 def test_personal_overview_partner_household_creates_share() -> None:
     """Alice should have a share of Bob's household payments."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     month_budgets = [
         make_category_group_budget(
@@ -888,7 +883,7 @@ def test_personal_overview_partner_household_creates_share() -> None:
 def test_personal_overview_spotted_front_attributes_to_beneficiary() -> None:
     """A spotted front ($200 tagged bob, pct=0, payer=Alice) is $0 for Alice,
     $200 for Bob — the beneficiary's personal spending (decided 2026-07-02)."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup = {"Groceries": (food_gid, "Food & Dining")}
 
@@ -926,7 +921,7 @@ def test_personal_overview_spotted_front_attributes_to_beneficiary() -> None:
 def test_personal_overview_personal_split_divides_across_both() -> None:
     """A non-household 70/30 split books 70% to the payer, 30% to the
     beneficiary — both are relevant, each sees their own share."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup = {"Groceries": (food_gid, "Food & Dining")}
 
@@ -956,7 +951,7 @@ def test_personal_overview_personal_split_divides_across_both() -> None:
 
 def test_personal_overview_household_refund_reduces_share() -> None:
     """A refund on a household split must reduce Alice's share, not inflate it."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup = {"Groceries": (food_gid, "Food & Dining")}
 
@@ -991,7 +986,7 @@ def test_personal_overview_household_refund_reduces_share() -> None:
 
 
 def test_personal_overview_ytd_across_months() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     month_budgets = [
         make_category_group_budget(
@@ -1096,7 +1091,7 @@ def test_transfer_group_gets_no_status_row_in_either_overview() -> None:
 def test_personal_overview_partner_paid_household_row_is_household_only() -> None:
     """Both partners buy their own concert ticket and tag it household: the
     household view shows both; each personal view shows only its own."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup = {"Concerts": (food_gid, "Food & Dining")}
     txs = [
@@ -1129,7 +1124,7 @@ def test_personal_overview_partner_paid_household_row_is_household_only() -> Non
 
 
 def test_personal_overview_spotted_payer_gets_no_zero_row() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     groups = [make_category_group(id=food_gid, name="Food & Dining")]
     lookup = {"Dining Out": (food_gid, "Food & Dining")}
     txs = [
@@ -1153,7 +1148,7 @@ def test_personal_overview_spotted_payer_gets_no_zero_row() -> None:
 
 
 def test_average_monthly_spending_nets_refunds() -> None:
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     lookup = {"Groceries": (food_gid, "Food & Dining")}
     txs = [
         make_transaction(
@@ -1187,7 +1182,7 @@ def test_average_monthly_spending_nets_refunds() -> None:
 def test_average_divisor_counts_months_with_any_row_under_the_lens() -> None:
     """A refund-only month is a month of activity: Jan -200, Feb +50 →
     150 / 2 = 75. A month with no rows would not count."""
-    food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
+    food_gid = GROUP_1
     lookup = {"Groceries": (food_gid, "Food & Dining")}
     txs = [
         make_transaction(
