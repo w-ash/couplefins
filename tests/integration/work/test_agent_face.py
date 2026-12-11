@@ -7,9 +7,15 @@ import json
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 import pytest
+from structlog.testing import capture_logs
 
 from src.interface.api.app import create_app
-from tests.integration.api._tokens import Bearer, create_token
+from tests.integration.api._tokens import (
+    Bearer,
+    create_token,
+    create_token_at,
+    days_ago,
+)
 from tests.integration.conftest import CookieAuth, app_client, setup_and_login
 
 MODERN = "2026-07-28"
@@ -284,6 +290,32 @@ class TestEndpoint:
             response = await client.post("/mcp", json={}, auth=auth)
             assert response.status_code == 401
             assert response.headers["www-authenticate"].startswith("Bearer")
+
+    @pytest.mark.parametrize(
+        "header", [None, "Basic abc", "Bearer", "Bearer cfns_nonsense"]
+    )
+    async def test_missing_and_malformed_bearer_is_refused(
+        self, header: str | None
+    ) -> None:
+        async with mcp_app() as client:
+            headers = {} if header is None else {"Authorization": header}
+            with capture_logs() as logs:
+                response = await client.post("/mcp", json={}, headers=headers)
+            assert response.status_code == 401
+            assert response.headers["www-authenticate"].startswith("Bearer")
+            refused = [e for e in logs if e["event"] == "service_token_refused"]
+            assert [e["route"] for e in refused] == ["/mcp"]
+
+    async def test_expired_token_is_refused(self) -> None:
+        async with mcp_app() as client:
+            persons, _ = await setup_and_login(client)
+            client.cookies.clear()
+            expired = await create_token_at(
+                days_ago(100), role="agent-read", for_person_id=persons[0]["id"]
+            )
+            response = await client.post("/mcp", json={}, auth=expired)
+            assert response.status_code == 401
+            assert "expired" in response.text.lower()
 
     async def test_revoked_token_is_refused(self) -> None:
         async with mcp_app() as client:

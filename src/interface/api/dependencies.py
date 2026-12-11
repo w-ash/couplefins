@@ -77,12 +77,28 @@ def get_apple_sign_in() -> AppleSignIn:
     return AppleSignIn(apple)
 
 
-def _bearer(request: Request) -> str:
-    header = request.headers.get("authorization", "")
-    scheme, _, credential = header.partition(" ")
+def _credential(authorization: str | None) -> str:
+    scheme, _, credential = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not credential.strip():
         raise AuthenticationError("A bearer token is required")
     return credential.strip()
+
+
+async def authenticate_bearer(
+    authorization: str | None, route: str
+) -> ServicePrincipal:
+    """Resolve an ``Authorization: Bearer cfns_...`` header value to its principal.
+
+    Logs ``service_token_refused`` and raises ``AuthenticationError`` when the header is
+    missing, malformed, or names a token that is unknown, revoked, or expired.
+    """
+    try:
+        return await execute_use_case(
+            authenticate_token, _credential(authorization), route
+        )
+    except AuthenticationError as e:
+        logger.warning("service_token_refused", route=route, reason=str(e))
+        raise
 
 
 async def get_service_principal(
@@ -94,12 +110,9 @@ async def get_service_principal(
     the URL is never read. A token inside its warning window gets the
     ``Couplefins-Token-Expires`` header on the response.
     """
-    route = request.url.path
-    try:
-        principal = await execute_use_case(authenticate_token, _bearer(request), route)
-    except AuthenticationError as e:
-        logger.warning("service_token_refused", route=route, reason=str(e))
-        raise
+    principal = await authenticate_bearer(
+        request.headers.get("authorization"), request.url.path
+    )
     setattr(request.state, PRINCIPAL_STATE_KEY, principal)
     if principal.expiring_soon:
         response.headers[EXPIRES_HEADER] = principal.expires_at.date().isoformat()

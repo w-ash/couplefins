@@ -30,19 +30,18 @@ from mcp_types import (
     Tool,
     ToolAnnotations,
 )
+from starlette.datastructures import Headers
 from starlette.types import Message, Receive, Scope, Send
 from structlog.stdlib import get_logger
 
 from src.application.chat.protocols import ToolContext
 from src.application.runner import execute_use_case
 from src.application.use_cases.persons import list_persons
-from src.application.use_cases.service_tokens import (
-    ServicePrincipal,
-    authenticate_token,
-)
+from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.entities.person import Person
 from src.domain.exceptions import AuthenticationError, DomainError, ToolExecutionError
 from src.domain.service_tokens import EXPIRES_HEADER, is_agent_role
+from src.interface.api.dependencies import authenticate_bearer
 from src.interface.mcp.agent_tools import AGENT_TOOLS, AgentTool, tools_for
 from src.interface.mcp.server import UnavailableLLM
 
@@ -148,17 +147,6 @@ async def _refuse(send: Send, message: str) -> None:
     await send({"type": "http.response.body", "body": body})
 
 
-def _bearer(scope: Scope) -> str | None:
-    headers = cast(list[tuple[bytes, bytes]], scope.get("headers", []))
-    for key, value in headers:
-        if key == b"authorization":
-            text = value.decode("latin-1")
-            kind, _, credential = text.partition(" ")
-            if kind.lower() == "bearer" and credential.strip():
-                return credential.strip()
-    return None
-
-
 class RemoteMcpApp:
     """ASGI app: authenticate the bearer token, then hand the request to the MCP server."""
 
@@ -175,14 +163,11 @@ class RemoteMcpApp:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return
-        secret = _bearer(scope)
-        if secret is None:
-            await _refuse(send, "A bearer token is required")
-            return
         try:
-            principal = await execute_use_case(authenticate_token, secret, MCP_PATH)
+            principal = await authenticate_bearer(
+                Headers(scope=scope).get("authorization"), MCP_PATH
+            )
         except AuthenticationError as e:
-            logger.warning("service_token_refused", route=MCP_PATH, reason=str(e))
             await _refuse(send, str(e))
             return
         if not is_agent_role(principal.role):

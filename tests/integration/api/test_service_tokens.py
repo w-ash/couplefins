@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI
 from httpx import AsyncClient
 import pytest
 from sqlalchemy import text
+from structlog.testing import capture_logs
 
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.service_tokens import ROLES, RoleSpec, compose
@@ -99,6 +100,16 @@ class TestScopeChecks:
             await ext_client.get(SELF, auth=Bearer("cfns_nonsense"))
         ).status_code == 401
         assert (await ext_client.get(SELF)).status_code == 401
+
+    @pytest.mark.parametrize("header", ["Basic abc", "Bearer", "Bearer   ", "cfns_x"])
+    async def test_malformed_header_gets_401_and_is_logged(
+        self, ext_client: AsyncClient, header: str
+    ) -> None:
+        with capture_logs() as logs:
+            response = await ext_client.get(SELF, headers={"Authorization": header})
+        assert response.status_code == 401
+        refused = [e for e in logs if e["event"] == "service_token_refused"]
+        assert [e["route"] for e in refused] == [SELF]
 
     async def test_bad_checksum_is_refused_before_any_query(
         self, ext_client: AsyncClient, monkeypatch: pytest.MonkeyPatch

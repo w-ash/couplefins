@@ -60,6 +60,7 @@ async def create_token_at(
     name: str = "job",
     role: str = "test",
     expires: str = "90d",
+    for_person_id: str | None = None,
 ) -> Bearer:
     """A token as if created at ``created``, for expiry tests."""
     command = CreateTokenCommand(
@@ -67,7 +68,7 @@ async def create_token_at(
         role=role,
         expires=expires,
         note="",
-        for_person_id=None,
+        for_person_id=for_person_id,
         actor_id=None,
     )
     issued = await execute_use_case(
