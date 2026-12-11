@@ -1,8 +1,8 @@
 import { CheckCircle2, MapPin } from "lucide-react";
-import { Link } from "react-router";
 import { Pill } from "@/components/Pill";
 import { stateLabel, type TrackerIndex } from "@/lib/work";
 import { openPath, type PlaceCard } from "@/lib/work-visuals";
+import { ItemTitle } from "./ItemTitle";
 import { StatePill } from "./StatePill";
 
 /** Each place with its open items grouped by state; a place with none says it is clear. */
@@ -68,25 +68,13 @@ export function PlacesGrid({
                         </span>
                       </div>
                       <ul className="mt-1 space-y-0.5 pl-1">
-                        {group.items.map((item) => {
-                          const path = openPath(index, item);
-                          return (
-                            <li key={item.id} className="text-sm">
-                              {path ? (
-                                <Link
-                                  to={path}
-                                  className="text-foreground underline-offset-2 hover:underline"
-                                >
-                                  {item.title}
-                                </Link>
-                              ) : (
-                                <span className="text-foreground">
-                                  {item.title}
-                                </span>
-                              )}
-                            </li>
-                          );
-                        })}
+                        {group.items.map((item) => (
+                          <li key={item.id} className="text-sm">
+                            <ItemTitle path={openPath(index, item)}>
+                              {item.title}
+                            </ItemTitle>
+                          </li>
+                        ))}
                       </ul>
                     </li>
                   ))}

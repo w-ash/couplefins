@@ -1,7 +1,7 @@
-import { Link } from "react-router";
 import type { FirstViewLine } from "@/api/generated/model";
 import { formatDate } from "@/lib/format";
 import { itemPath } from "@/lib/work";
+import { ItemTitle } from "./ItemTitle";
 import { StatePill } from "./StatePill";
 import { StatusMeta } from "./StatusMeta";
 
@@ -15,7 +15,6 @@ export function WorkLine({
   whenLabel?: string;
   detailLabel?: string;
 }) {
-  const path = itemPath(line);
   const facts = [
     line.project_title,
     line.when && `${whenLabel ?? "By"} ${formatDate(line.when)}`,
@@ -25,16 +24,9 @@ export function WorkLine({
   return (
     <li className="space-y-0.5 py-2">
       <div className="flex items-start justify-between gap-3">
-        {path ? (
-          <Link
-            to={path}
-            className="font-medium text-foreground underline-offset-2 hover:underline"
-          >
-            {line.title}
-          </Link>
-        ) : (
-          <span className="font-medium text-foreground">{line.title}</span>
-        )}
+        <ItemTitle path={itemPath(line)} className="font-medium">
+          {line.title}
+        </ItemTitle>
         <StatePill state={line.state} />
       </div>
       {facts.length > 0 && (

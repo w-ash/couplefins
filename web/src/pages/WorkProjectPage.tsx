@@ -1,6 +1,6 @@
 import { FolderKanban, Plus } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { ItemType, WorkItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -12,6 +12,7 @@ import { BackLink } from "@/components/work/BackLink";
 import { DateForm } from "@/components/work/DateForm";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
+import { ItemTitle } from "@/components/work/ItemTitle";
 import { LinksForm } from "@/components/work/LinksForm";
 import { CostLines } from "@/components/work/PlanFigures";
 import { StatePill } from "@/components/work/StatePill";
@@ -254,7 +255,6 @@ function ItemRows({
   return (
     <ul className="mt-1 divide-y divide-border-muted">
       {rows.map(({ item, depth }) => {
-        const path = item.type === "decision" ? itemPath(item) : null;
         const stale = staleText(item.flags);
         return (
           <li
@@ -266,18 +266,12 @@ function ItemRows({
             <div className="flex items-start justify-between gap-3">
               <span className="flex min-w-0 items-center gap-1.5">
                 {item.type !== "task" && <Pill>{TYPE_LABELS[item.type]}</Pill>}
-                {path ? (
-                  <Link
-                    to={path}
-                    className="font-medium text-foreground underline-offset-2 hover:underline"
-                  >
-                    {item.title}
-                  </Link>
-                ) : (
-                  <span className="font-medium text-foreground">
-                    {item.title}
-                  </span>
-                )}
+                <ItemTitle
+                  path={item.type === "decision" ? itemPath(item) : null}
+                  className="font-medium"
+                >
+                  {item.title}
+                </ItemTitle>
               </span>
               <StatePill state={item.state} />
             </div>

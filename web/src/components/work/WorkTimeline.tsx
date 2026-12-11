@@ -1,6 +1,5 @@
 import { History } from "lucide-react";
 import type { CSSProperties } from "react";
-import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 import { formatDate, plural } from "@/lib/format";
 import { DATE_KIND_LABELS, type TrackerIndex } from "@/lib/work";
@@ -14,6 +13,7 @@ import {
   type Timeline,
   type TimelineRow,
 } from "@/lib/work-visuals";
+import { ItemTitle } from "./ItemTitle";
 import { StatePill, type StateTone, stateTone } from "./StatePill";
 
 const BAR: Record<StateTone, string> = {
@@ -212,7 +212,6 @@ export function WorkTimeline({
           {timeline.rows.map((row) => {
             const { item } = row;
             const projectId = projectIdOf(index, item);
-            const path = openPath(index, item);
             const project = projectId ? index.names.get(projectId) : null;
             return (
               <li
@@ -222,18 +221,12 @@ export function WorkTimeline({
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-start justify-between gap-2">
-                    {path ? (
-                      <Link
-                        to={path}
-                        className="text-sm font-medium text-foreground underline-offset-2 hover:underline"
-                      >
-                        {item.title}
-                      </Link>
-                    ) : (
-                      <span className="text-sm font-medium text-foreground">
-                        {item.title}
-                      </span>
-                    )}
+                    <ItemTitle
+                      path={openPath(index, item)}
+                      className="text-sm font-medium"
+                    >
+                      {item.title}
+                    </ItemTitle>
                     <StatePill state={item.state} />
                   </div>
                   <p className="text-xs text-muted-foreground">
