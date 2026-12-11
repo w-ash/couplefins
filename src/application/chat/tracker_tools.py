@@ -12,6 +12,7 @@ from uuid import UUID
 
 from src.application.chat.pending_actions import PendingAction, pending_action_store
 from src.application.chat.protocols import ToolContext
+from src.application.chat.user_data import UserData, mark, wrap, wrap_for_model
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.work.items import (
@@ -168,15 +169,17 @@ def item_summary(
     return {
         "ref": format_ref(item.ref),
         "type": item.type,
-        "title": item.title,
+        "title": UserData(item.title),
         "status": item.status,
         "state": view.state,
         "flags": list(view.flags),
-        "parent": f"{format_ref(parent.ref)} {parent.title}" if parent else None,
+        "parent": UserData(f"{format_ref(parent.ref)} {parent.title}")
+        if parent
+        else None,
         "owner": _person_name(persons, item.owner_person_id),
         "target": item.target.isoformat() if item.target else None,
         "firm_due": item.firm_due.isoformat() if item.firm_due else None,
-        "former_ids": read.former_ids.get(item.id, []),
+        "former_ids": [UserData(f) for f in read.former_ids.get(item.id, [])],
     }
 
 
@@ -213,21 +216,24 @@ async def handle_get_work_item(
     blockers = [read.items[x.blocker_id] for x in read.links if x.item_id == item.id]
     return {
         **item_summary(read, item, ctx.persons),
-        "notes": item.notes,
+        "notes": UserData(item.notes),
         "health": view.health,
         "decide_by": view.decide_by.isoformat() if view.decide_by else None,
         "dates": {
-            d.kind: {"value": d.value and d.value.isoformat(), "source": d.source}
+            d.kind: {
+                "value": d.value and d.value.isoformat(),
+                "source": UserData(d.source),
+            }
             for d in read.dates
             if d.item_id == item.id
         },
-        "blocked_by": [f"{format_ref(b.ref)} {b.title}" for b in blockers],
+        "blocked_by": [UserData(f"{format_ref(b.ref)} {b.title}") for b in blockers],
         "under": [
-            f"{format_ref(c.ref)} {c.title} ({read.views[c.id].state})"
+            UserData(f"{format_ref(c.ref)} {c.title} ({read.views[c.id].state})")
             for c in read.tracker.children(item.id)
         ],
         "places": [
-            read.places[p.place_id].name
+            UserData(read.places[p.place_id].name)
             for p in read.item_places
             if p.item_id == item.id
         ],
@@ -235,10 +241,10 @@ async def handle_get_work_item(
             {
                 "at": c.at.isoformat(),
                 "field": c.field,
-                "old": c.old_value,
-                "new": c.new_value,
-                "why": c.why,
-                "by": c.author(_person_name(ctx.persons, c.person_id)),
+                "old": mark(c.old_value),
+                "new": mark(c.new_value),
+                "why": UserData(c.why),
+                "by": UserData(c.author(_person_name(ctx.persons, c.person_id))),
             }
             for c in history[:20]
         ],
@@ -280,19 +286,26 @@ async def handle_update_work_item(
             changes["owner_person_id"] = str(_person_id(ctx.persons, str(value)))
         elif name == "target":
             changes["target"] = str(value) or None
+        elif name in {"title", "notes"}:
+            changes[name] = UserData(str(value))
         else:
             changes[name] = value
     if not changes:
         raise ToolExecutionError("Name at least one field to change")
     summary = ", ".join(
-        f"{k.removesuffix('_person_id')} to {v}" for k, v in changes.items()
+        f"{k.removesuffix('_person_id')} to {wrap_for_model(v)}"
+        for k, v in changes.items()
     )
     return _propose(
         ctx.current_user,
         "update_work_item",
         tool_input,
-        f"Change {format_ref(item.ref)} {item.title}: {summary}",
-        {"item_id": str(item.id), "changes": changes, "why": str(tool_input["why"])},
+        f"Change {format_ref(item.ref)} {wrap(item.title)}: {summary}",
+        {
+            "item_id": str(item.id),
+            "changes": changes,
+            "why": UserData(str(tool_input["why"])),
+        },
     )
 
 
@@ -305,16 +318,16 @@ async def handle_add_work_item(
     owner = tool_input.get("owner")
     details: dict[str, object] = {
         "type": str(tool_input["type"]),
-        "title": str(tool_input["title"]),
+        "title": UserData(str(tool_input["title"])),
         "parent_id": parent_id,
         "owner_person_id": str(_person_id(ctx.persons, str(owner))) if owner else None,
-        "why": str(tool_input["why"]),
+        "why": UserData(str(tool_input["why"])),
     }
     return _propose(
         ctx.current_user,
         "add_work_item",
         tool_input,
-        f"Add {details['type']} {details['title']}",
+        f"Add {details['type']} {wrap(str(tool_input['title']))}",
         details,
     )
 

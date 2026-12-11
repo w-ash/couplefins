@@ -1,8 +1,9 @@
 """User-data marking — the chat prompt-injection defense convention.
 
-Free-text values that originate from the couple (merchant names,
-categories, tags, notes, filenames, settlement-merchant names/patterns)
-must reach the model labeled as data, never as instructions. The
+Free-text values that originate from the couple, their imports, or agents
+(merchant names, categories, tags, notes, filenames, settlement-merchant
+names/patterns, and the work tracker's titles, notes, sources, and change
+history) must reach the model labeled as data, never as instructions. The
 convention has one marker and three boundaries:
 
 - **Marker**: handlers mark user-originated strings with :class:`UserData`,
@@ -40,6 +41,11 @@ class UserData(str):
     """Marks a string as user-originated untrusted data (raw value)."""
 
     __slots__ = ()
+
+
+def mark(value: str | None) -> UserData | None:
+    """Mark a value as user data. Keep None as None."""
+    return None if value is None else UserData(value)
 
 
 def wrap(value: str) -> str:
