@@ -213,49 +213,24 @@ function ExpiryPicker({
   );
 }
 
-// -- Scope choice --
+// -- Scopes --
 
-function ScopePicker({
-  allowed,
-  selected,
-  onChange,
-}: {
-  allowed: string[];
-  selected: string[];
-  onChange: (scopes: string[]) => void;
-}) {
-  function toggle(scope: string) {
-    onChange(
-      selected.includes(scope)
-        ? selected.filter((s) => s !== scope)
-        : [...selected, scope],
-    );
-  }
+/** A role's scopes: fixed by the role, so shown, not chosen. */
+function ScopeList({ scopes }: { scopes: string[] }) {
   return (
-    <fieldset className="space-y-1.5">
-      <legend className="mb-1.5 text-sm font-medium text-foreground">
-        What it may do
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {allowed.map((scope) => (
-          <label
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium text-foreground">What it may do</p>
+      <ul className="flex flex-wrap gap-2" aria-label="Scopes">
+        {scopes.map((scope) => (
+          <li
             key={scope}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border-muted px-3 py-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring sm:min-h-0"
+            className="rounded-lg border border-border-muted px-3 py-1.5 font-mono text-xs text-foreground"
           >
-            <input
-              type="checkbox"
-              checked={selected.includes(scope)}
-              onChange={() => toggle(scope)}
-              className="accent-primary"
-            />
-            <span className="font-mono text-xs text-foreground">{scope}</span>
-          </label>
+            {scope}
+          </li>
         ))}
-      </div>
-      {selected.length === 0 && (
-        <p className="text-xs text-muted-foreground">Pick at least one.</p>
-      )}
-    </fieldset>
+      </ul>
+    </div>
   );
 }
 
@@ -321,14 +296,6 @@ function SecretView({
 
 // -- Create --
 
-/** A role's spec: `agent:<name>` roles share the `agent` spec. */
-function roleSpecFor(
-  roles: RoleResponse[],
-  role: string,
-): RoleResponse | undefined {
-  return roles.find((r) => r.name === role.split(":")[0]);
-}
-
 function CreateTokenForm({
   roles,
   persons,
@@ -343,14 +310,11 @@ function CreateTokenForm({
   const [name, setName] = useState("");
   const [roleName, setRoleName] = useState(roles[0]?.name ?? "");
   const role = roles.find((r) => r.name === roleName);
-  const [scopes, setScopes] = useState<string[]>(role?.preselected ?? []);
   const [personId, setPersonId] = useState("");
-  const [agentName, setAgentName] = useState("");
   const [expiry, setExpiry] = useState<ExpiryValue>("90d");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const nameId = useId();
-  const agentNameId = useId();
   const roleId = useId();
   const personFieldId = useId();
   const noteId = useId();
@@ -365,16 +329,13 @@ function CreateTokenForm({
 
   function chooseRole(next: string) {
     setRoleName(next);
-    setScopes(roles.find((r) => r.name === next)?.preselected ?? []);
     setPersonId("");
   }
 
   const ready =
     name.trim() !== "" &&
     role !== undefined &&
-    scopes.length > 0 &&
     (!role.for_person || personId !== "") &&
-    (!role.named || /^[a-z0-9][a-z0-9._-]{0,63}$/.test(agentName.trim())) &&
     (expiry !== "date" || date !== "");
 
   function submit(e: React.FormEvent) {
@@ -383,8 +344,7 @@ function CreateTokenForm({
     mutation.mutate({
       data: {
         name: name.trim(),
-        role: role.named ? `${role.name}:${agentName.trim()}` : role.name,
-        scopes,
+        role: role.name,
         expires: expiresField(expiry, date),
         note: note.trim(),
         for_person_id: role.for_person ? personId : null,
@@ -432,26 +392,6 @@ function CreateTokenForm({
         )}
       </div>
 
-      {role?.named && (
-        <div className="space-y-1">
-          <label htmlFor={agentNameId} className={fieldLabelClass}>
-            Agent name
-          </label>
-          <input
-            id={agentNameId}
-            value={agentName}
-            onChange={(e) => setAgentName(e.target.value)}
-            placeholder="e.g. checker"
-            autoComplete="off"
-            className={cn("w-full font-mono", baseInputClass)}
-          />
-          <p className="text-xs text-muted-foreground">
-            The role becomes {role.name}:{agentName.trim() || "name"}. It starts
-            read-only; tick tracker:write to let it write.
-          </p>
-        </div>
-      )}
-
       {role?.for_person && (
         <div className="space-y-1">
           <label htmlFor={personFieldId} className={fieldLabelClass}>
@@ -473,13 +413,7 @@ function CreateTokenForm({
         </div>
       )}
 
-      {role && (
-        <ScopePicker
-          allowed={role.allowed}
-          selected={scopes}
-          onChange={setScopes}
-        />
-      )}
+      {role && <ScopeList scopes={role.scopes} />}
 
       <ExpiryPicker
         value={expiry}
@@ -542,8 +476,7 @@ function RotateTokenForm({
   onIssued: (issued: IssuedTokenResponse) => void;
   onCancel: () => void;
 }) {
-  const spec = roleSpecFor(roles, token.role);
-  const [scopes, setScopes] = useState<string[]>(token.scopes);
+  const spec = roles.find((r) => r.name === token.role);
   const [expiry, setExpiry] = useState<ExpiryValue>("same");
   const [date, setDate] = useState("");
 
@@ -555,38 +488,25 @@ function RotateTokenForm({
     },
   });
 
-  const ready = scopes.length > 0 && (expiry !== "date" || date !== "");
+  const ready = expiry !== "date" || date !== "";
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!ready) return;
     mutation.mutate({
       tokenId: token.id,
-      data: {
-        scopes: spec ? scopes : null,
-        expires: expiresField(expiry, date),
-      },
+      data: { expires: expiresField(expiry, date) },
     });
   }
 
   return (
     <form onSubmit={submit} className="space-y-5">
       <p className="text-sm text-muted-foreground">
-        A new token with the same name and role replaces this one. The old one
-        keeps working for 7 days, so its job can switch over; you can end that
-        sooner.
+        A new token with the same name and role, holding the role's scopes,
+        replaces this one. The old one keeps working for 7 days, so its job can
+        switch over; you can end that sooner.
       </p>
-      {spec ? (
-        <ScopePicker
-          allowed={spec.allowed}
-          selected={scopes}
-          onChange={setScopes}
-        />
-      ) : (
-        <p className="font-mono text-xs text-muted-foreground">
-          {token.scopes.join(", ")}
-        </p>
-      )}
+      <ScopeList scopes={spec?.scopes ?? token.scopes} />
       <ExpiryPicker
         value={expiry}
         onChange={setExpiry}

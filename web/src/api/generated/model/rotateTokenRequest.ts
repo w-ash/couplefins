@@ -7,6 +7,5 @@
 import type { ExpiryChoice } from './expiryChoice.ts';
 
 export interface RotateTokenRequest {
-  scopes?: string[] | null;
   expires?: ExpiryChoice | string | null;
 }

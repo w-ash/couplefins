@@ -17,7 +17,6 @@ export interface CreateTokenRequest {
      * @maxLength 80
      */
   role: string;
-  scopes?: string[] | null;
   expires?: ExpiryChoice | string | null;
   /** @maxLength 500 */
   note?: string;

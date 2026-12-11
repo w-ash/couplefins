@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import text
 
 from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
-from src.domain.service_tokens import RoleSpec, compose
+from src.domain.service_tokens import ROLES, RoleSpec, compose
 from src.infrastructure.persistence.database.db_connection import get_session
 from src.interface.api.app import create_app
 from src.interface.api.dependencies import (
@@ -118,7 +118,7 @@ class TestScopeChecks:
         _, auth = await setup_and_login(ext_client)
         _, reader = await create_token(ext_client, auth, name="reader")
         _, writer = await create_token(
-            ext_client, auth, name="writer", scopes=["demo:read", "demo:write"]
+            ext_client, auth, name="writer", role="test-write"
         )
         assert (await ext_client.get(DEMO, auth=reader)).status_code == 403
         assert (await ext_client.get(DEMO, auth=writer)).status_code == 200
@@ -127,9 +127,7 @@ class TestScopeChecks:
         self, ext_client: AsyncClient
     ) -> None:
         _, auth = await setup_and_login(ext_client)
-        _, writer = await create_token(
-            ext_client, auth, scopes=["demo:read", "demo:write"]
-        )
+        _, writer = await create_token(ext_client, auth, role="test-write")
         assert (await ext_client.get(DEMO + "/open", auth=writer)).status_code == 403
 
     async def test_token_never_authenticates_api_v1(
@@ -193,23 +191,32 @@ class TestLifecycle:
         assert (await ext_client.get(SELF, auth=old)).status_code == 401
         assert (await ext_client.get(SELF, auth=new)).status_code == 200
 
-    async def test_rotation_can_change_scopes_within_role(
-        self, ext_client: AsyncClient
+    async def test_rotation_takes_the_roles_current_scopes(
+        self, ext_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _, auth = await setup_and_login(ext_client)
         record, _ = await create_token(ext_client, auth)
+        widened = RoleSpec("test", "t", ("demo:read", "demo:write"))
+        monkeypatch.setitem(ROLES, "test", widened)
         rotated = await ext_client.post(
             f"/api/v1/tokens/{record['id']}/rotate",
-            json={"scopes": ["demo:read", "demo:write"]},
+            json={"scopes": ["finance:read"]},  # ignored: a role's scopes are fixed
             auth=auth,
         )
+        assert rotated.status_code == 201
         assert rotated.json()["token"]["scopes"] == ["demo:read", "demo:write"]
-        bad = await ext_client.post(
-            f"/api/v1/tokens/{rotated.json()['token']['id']}/rotate",
-            json={"scopes": ["finance:read"]},
-            auth=auth,
+
+    async def test_token_of_a_retired_role_cannot_rotate(
+        self, ext_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _, auth = await setup_and_login(ext_client)
+        record, _ = await create_token(ext_client, auth)
+        monkeypatch.delitem(ROLES, "test")
+        rotated = await ext_client.post(
+            f"/api/v1/tokens/{record['id']}/rotate", json={}, auth=auth
         )
-        assert bad.status_code == 422
+        assert rotated.status_code == 422
+        assert "Unknown role" in rotated.text
 
     async def test_revoked_token_refused_on_next_request(
         self, ext_client: AsyncClient
@@ -290,9 +297,49 @@ class TestManagement:
         assert (await ext_client.get("/api/v1/tokens/roles")).status_code == 401
         _, auth = await setup_and_login(ext_client)
         roles = (await ext_client.get("/api/v1/tokens/roles", auth=auth)).json()
-        assert {"name": "test", "preselected": ["demo:read"]}.items() <= roles[
-            -1
-        ].items()
+        by_name = {r["name"]: r for r in roles}
+        assert by_name["test"]["scopes"] == ["demo:read"]
+        assert {
+            n: (r["scopes"], r["for_person"])
+            for n, r in by_name.items()
+            if not n.startswith("test")
+        } == {
+            "sync": (
+                [
+                    "tracker:read",
+                    "notices:read",
+                    "notices:reply",
+                    "finance:read",
+                    "snapshots:write",
+                ],
+                False,
+            ),
+            "agent-read": (["tracker:read"], True),
+            "agent-write": (["tracker:read", "tracker:write"], True),
+            "importer": (["import:write", "tracker:read"], False),
+        }
+
+    @pytest.mark.parametrize("role", ["reader", "money-push", "agent", "agent:checker"])
+    async def test_retired_roles_are_refused_at_creation(
+        self, ext_client: AsyncClient, role: str
+    ) -> None:
+        persons, auth = await setup_and_login(ext_client)
+        response = await ext_client.post(
+            "/api/v1/tokens",
+            json={"name": "old", "role": role, "for_person_id": persons[0]["id"]},
+            auth=auth,
+        )
+        assert response.status_code == 422
+        assert "Unknown role" in response.text
+
+    async def test_scopes_cannot_be_chosen_at_creation(
+        self, ext_client: AsyncClient
+    ) -> None:
+        _, auth = await setup_and_login(ext_client)
+        record, _ = await create_token(
+            ext_client, auth, scopes=["demo:read", "demo:write"]
+        )
+        assert record["scopes"] == ["demo:read"]
 
 
 async def test_cli_lists_and_revokes_without_the_app(

@@ -321,9 +321,7 @@ async def test_other_roles_get_403_on_the_import_and_checks(
     work: WorkApi,
     test_role: RoleSpec,  # ruff: ignore[redefined-while-unused]
 ) -> None:
-    _, bearer = await create_token(
-        work.client, work.auth, name="job", role="test", scopes=["demo:read"]
-    )
+    _, bearer = await create_token(work.client, work.auth, name="job", role="test")
     work.client.cookies.clear()
 
     imported = await send_import(work.client, bearer, _batch(work.alice_id))

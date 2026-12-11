@@ -10,7 +10,7 @@
  * Set E2E_SHOTS to a folder to also save screenshots of each view, light and dark.
  *
  * Everything is seeded through the API. Each width seeds its own items, named with the
- * width; the plan model's figures are pushed once, with a money-push token.
+ * width; the plan model's figures are pushed once, with the sync job's token.
  */
 
 import { join } from "node:path";
@@ -74,8 +74,7 @@ test.beforeAll(async () => {
   // The plan model's push: the yard drifts to 7% over its budget.
   const issued = await post<{ secret: string }>("/tokens", {
     name: `plan-model-${Date.now()}`,
-    role: "money-push",
-    scopes: ["snapshots:write"],
+    role: "sync",
     expires: "365d",
   });
   for (const [asOf, committed, forecast] of [

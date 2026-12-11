@@ -18,7 +18,7 @@ class ServiceTokenModel(Base):
         ),
         CheckConstraint("scopes <> ''", name="ck_service_tokens_scopes"),
         CheckConstraint(
-            "role NOT LIKE 'agent:%' OR for_person_id IS NOT NULL",
+            "role NOT IN ('agent-read', 'agent-write') OR for_person_id IS NOT NULL",
             name="ck_service_tokens_agent_person",
         ),
         # A name is unique among tokens that are neither revoked nor rotated away.

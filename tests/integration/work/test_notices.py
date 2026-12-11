@@ -238,7 +238,7 @@ async def test_open_items_for_the_checker(work: WorkApi) -> None:
         work.client,
         work.auth,
         name="checker",
-        role="agent:checker",
+        role="agent-write",
         for_person_id=work.alice_id,
     )
     work.client.cookies.clear()

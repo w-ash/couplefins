@@ -19,7 +19,6 @@ from src.domain.service_tokens import (
     DEFAULT_OVERLAP,
     MAX_LIFETIME,
     check_name,
-    check_scopes,
     expiry,
     role_spec,
     token_hash,
@@ -86,7 +85,6 @@ def _issue(
 class CreateTokenCommand:
     name: str
     role: str
-    scopes: tuple[str, ...] | None
     expires: str | date | None
     note: str
     for_person_id: UUID | None
@@ -103,13 +101,13 @@ class CreateTokenUseCase:
     ) -> IssuedToken:
         """Create a token and return its secret once.
 
-        Raise ValidationError for a bad name, role, scope, or expiry, or an agent role
-        with no person; DuplicateError when a current token has the name.
+        The token holds its role's scopes. Raise ValidationError for a bad name, role,
+        or expiry, or an agent role with no person; DuplicateError when a current token
+        has the name.
         """
         now = self.clock()
         name = check_name(command.name)
         spec = role_spec(command.role)
-        scopes = check_scopes(command.role, command.scopes)
         if spec.for_person and command.for_person_id is None:
             raise ValidationError(f"A {spec.name} token acts for one person: name them")
         if not spec.for_person and command.for_person_id is not None:
@@ -126,7 +124,7 @@ class CreateTokenUseCase:
             draft = TokenDraft(
                 name=name,
                 role=command.role,
-                scopes=scopes,
+                scopes=spec.scopes,
                 for_person_id=command.for_person_id,
                 note=command.note,
                 expires_at=expiry(command.expires, now),
@@ -140,7 +138,6 @@ class CreateTokenUseCase:
 @define(frozen=True, slots=True)
 class RotateTokenCommand:
     token_id: UUID
-    scopes: tuple[str, ...] | None
     expires: str | date | None
     actor_id: UUID | None
 
@@ -155,9 +152,10 @@ class RotateTokenUseCase:
     ) -> IssuedToken:
         """Make a successor with the same name and role, and return its secret once.
 
-        The successor keeps the scopes unless new ones are given, and the old token's
+        The successor holds the role's current scopes, and keeps the old token's
         lifetime unless a new expiry is given. The old token works until its overlap
-        ends (7 days). Raise ValidationError for a revoked token or one already rotated.
+        ends (7 days). Raise ValidationError for a revoked token, one already rotated,
+        or one whose role no longer exists.
         """
         now = self.clock()
         async with uow:
@@ -168,11 +166,7 @@ class RotateTokenUseCase:
                 raise ValidationError("A revoked token cannot be rotated")
             if old.overlap_ends_at is not None:
                 raise ValidationError("This token was already rotated")
-            scopes = (
-                check_scopes(old.role, command.scopes)
-                if command.scopes is not None
-                else old.scopes
-            )
+            scopes = role_spec(old.role).scopes
             expires_at = (
                 expiry(command.expires, now)
                 if command.expires is not None

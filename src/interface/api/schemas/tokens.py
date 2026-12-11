@@ -82,8 +82,6 @@ class IssuedTokenResponse(BaseModel):
 class CreateTokenRequest(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     role: str = Field(min_length=1, max_length=80)
-    # None: the role's preselected scopes.
-    scopes: list[str] | None = None
     # A choice or a date; None: 90 days.
     expires: ExpiryChoice | date | None = None
     # Where the token will be kept, for whoever rotates it next.
@@ -92,26 +90,22 @@ class CreateTokenRequest(BaseModel):
 
 
 class RotateTokenRequest(BaseModel):
-    scopes: list[str] | None = None
     expires: ExpiryChoice | date | None = None
 
 
 class RoleResponse(BaseModel):
     name: str
     description: str
-    allowed: list[str]
-    preselected: list[str]
+    # Every token of the role holds exactly these.
+    scopes: list[str]
+    # True for agent roles: a token acts for one person.
     for_person: bool
-    # A named role is sent as "<role>:<name>", e.g. agent:checker.
-    named: bool
 
     @classmethod
     def from_domain(cls, spec: RoleSpec) -> RoleResponse:
         return cls(
             name=spec.name,
             description=spec.description,
-            allowed=list(spec.allowed),
-            preselected=list(spec.preselected),
+            scopes=list(spec.scopes),
             for_person=spec.for_person,
-            named=spec.named,
         )

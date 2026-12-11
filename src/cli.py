@@ -2,7 +2,7 @@
 
 Usage:
     uv run python -m src.cli reset-password <name>
-    uv run python -m src.cli tokens create <name> --role <role> [--expires 90d] [--scopes a:b ...]
+    uv run python -m src.cli tokens create <name> --role <role> [--expires 90d]
                                            [--for <person>] [--note TEXT]   # prints the token once
     uv run python -m src.cli tokens list
     uv run python -m src.cli tokens revoke <name>
@@ -44,7 +44,7 @@ from src.application.use_cases.work.held import undo_counts
 from src.config.settings import get_settings
 from src.domain.auth import validate_password_strength
 from src.domain.exceptions import DomainError, ValidationError
-from src.domain.service_tokens import EXPIRY_CHOICES, is_long_lived
+from src.domain.service_tokens import EXPIRY_CHOICES, ROLES, is_long_lived
 from src.infrastructure.auth.password import hash_password
 from src.infrastructure.auth.service_token_secrets import new_service_token
 from src.infrastructure.persistence.models.person_model import PersonModel
@@ -94,11 +94,9 @@ def _expires(raw: str) -> str | date:
 
 async def _tokens_create(args: argparse.Namespace) -> None:
     person = _person_id(cast(str | None, args.for_person))
-    scopes = cast(list[str] | None, args.scopes)
     command = CreateTokenCommand(
         name=cast(str, args.name),
         role=cast(str, args.role),
-        scopes=tuple(scopes) if scopes else None,
         expires=_expires(cast(str, args.expires)),
         note=cast(str, args.note),
         for_person_id=UUID(person) if person else None,
@@ -156,14 +154,21 @@ def _add_token_parsers(tokens: argparse.ArgumentParser) -> None:
     actions = tokens.add_subparsers(dest="action")
     create = actions.add_parser("create", help="Create a token; prints it once")
     create.add_argument("name")
-    create.add_argument("--role", required=True)
+    create.add_argument(
+        "--role",
+        required=True,
+        choices=list(ROLES),
+        help="the token holds the role's scopes: "
+        + "; ".join(f"{r.name}: {' '.join(r.scopes)}" for r in ROLES.values()),
+    )
     create.add_argument(
         "--expires", default="90d", help="7d, 30d, 90d, 365d, or a date"
     )
     create.add_argument(
-        "--scopes", nargs="+", help="default: the role's preselected scopes"
+        "--for",
+        dest="for_person",
+        help="the person an agent-read or agent-write token acts for",
     )
-    create.add_argument("--for", dest="for_person", help="the person an agent acts for")
     create.add_argument("--note", default="", help="where the token will be kept")
     actions.add_parser("list", help="List every token")
     revoke = actions.add_parser("revoke", help="Revoke a token now")

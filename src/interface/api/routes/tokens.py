@@ -60,7 +60,6 @@ async def create_token(
     command = CreateTokenCommand(
         name=body.name,
         role=body.role,
-        scopes=tuple(body.scopes) if body.scopes is not None else None,
         expires=body.expires,
         note=body.note,
         for_person_id=body.for_person_id,
@@ -81,7 +80,6 @@ async def rotate_token(
 ) -> IssuedTokenResponse:
     command = RotateTokenCommand(
         token_id=token_id,
-        scopes=tuple(body.scopes) if body.scopes is not None else None,
         expires=body.expires,
         actor_id=user.id,
     )

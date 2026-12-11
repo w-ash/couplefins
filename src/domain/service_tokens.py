@@ -4,9 +4,8 @@ Format: ``cfns_`` (product ``cfn``, type ``s`` for service), 32 random base62 ch
 and a 6-character base62 CRC32 of those 32, the layout GitHub documents for its tokens.
 A token with a bad checksum is refused before any database read.
 
-Scopes name a resource and an action (``tracker:read``). A token has one role, and its
-scopes come from that role's allowed list. Each role arrives with the version that first
-needs it, by adding a ``RoleSpec`` to ``ROLES``; an agent role is ``agent:<name>``.
+Scopes name a resource and an action (``tracker:read``). A token has one role, fixed at
+creation, and holds exactly that role's scopes.
 """
 
 from datetime import date, datetime, time, timedelta
@@ -37,7 +36,6 @@ WARNING_WINDOW: Final = timedelta(days=14)
 EXPIRES_HEADER: Final = "Couplefins-Token-Expires"
 
 _NAME: Final = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
-_SCOPE: Final = re.compile(r"[a-z]+:[a-z]+")
 
 
 def base62(value: int, width: int) -> str:
@@ -72,91 +70,75 @@ def token_hash(token: str) -> str:
 
 @define(frozen=True, slots=True)
 class RoleSpec:
-    """A role's allowed scopes, the ones preselected on create, and its rules.
+    """A role and the fixed scopes every token of the role holds.
 
     ``for_person`` is True for roles that act for one person (agents).
     """
 
     name: str
     description: str
-    allowed: tuple[str, ...]
-    preselected: tuple[str, ...]
+    scopes: tuple[str, ...]
     for_person: bool = False
-    # True for roles named per token, as ``agent:<name>``.
-    named: bool = False
 
 
-# Each version adds the role it needs here (docs/backlog/v1.17.x.md).
+# Grouped by who holds the token. The scopes of a role change only here; a live token
+# gets a role's new scopes when it is rotated.
 ROLES: dict[str, RoleSpec] = {
+    "sync": RoleSpec(
+        name="sync",
+        description=(
+            "The sync job on the Mac: the read-only copy, the daily notice and its "
+            "replies, the ledger read, and the plan model's push. It runs unattended: "
+            "choose the long-lived expiry and keep it in the Keychain."
+        ),
+        scopes=(
+            "tracker:read",
+            "notices:read",
+            "notices:reply",
+            "finance:read",
+            "snapshots:write",
+        ),
+    ),
+    "agent-read": RoleSpec(
+        name="agent-read",
+        description=(
+            "An agent that only reads the tracker through the MCP endpoint, acting "
+            "for one person."
+        ),
+        scopes=("tracker:read",),
+        for_person=True,
+    ),
+    "agent-write": RoleSpec(
+        name="agent-write",
+        description=(
+            "An agent that writes the tracker through the MCP endpoint, by tier, "
+            "acting for one person: its held changes go to that person."
+        ),
+        scopes=("tracker:read", "tracker:write"),
+        for_person=True,
+    ),
     "importer": RoleSpec(
         name="importer",
         description=(
             "The private importer: rehearsals on scratch databases, then the cutover. "
             "Make it with a 7-day expiry and revoke it after the checks pass."
         ),
-        allowed=("import:write", "tracker:read"),
-        preselected=("import:write", "tracker:read"),
-    ),
-    "sync": RoleSpec(
-        name="sync",
-        description=(
-            "The sync job that keeps the read-only copy on the Mac. It runs unattended: "
-            "choose the long-lived expiry and keep it in the Keychain."
-        ),
-        allowed=("tracker:read", "notices:read", "notices:reply"),
-        preselected=("tracker:read", "notices:read", "notices:reply"),
-    ),
-    "money-push": RoleSpec(
-        name="money-push",
-        description=(
-            "The outside plan model's push of area and cost-line figures. It runs "
-            "unattended: choose the long-lived expiry and keep it in the Keychain."
-        ),
-        allowed=("snapshots:write",),
-        preselected=("snapshots:write",),
-    ),
-    "agent": RoleSpec(
-        name="agent",
-        description=(
-            "One agent role acting for one person, named agent:<name>. Read-only "
-            "unless an owner adds tracker:write; its held changes go to that person."
-        ),
-        allowed=("tracker:read", "tracker:write"),
-        preselected=("tracker:read",),
-        for_person=True,
-        named=True,
-    ),
-    "reader": RoleSpec(
-        name="reader",
-        description=(
-            "A tool that reads the finance record through the Read API: the morning "
-            "check's ledger read and the outside account log each hold one."
-        ),
-        allowed=("finance:read",),
-        preselected=("finance:read",),
+        scopes=("import:write", "tracker:read"),
     ),
 }
 
-AGENT_PREFIX: Final = "agent:"
-
-
-def role_family(role: str) -> str:
-    """``agent:<name>`` roles share the ``agent`` spec."""
-    return "agent" if role.startswith(AGENT_PREFIX) else role
-
 
 def role_spec(role: str) -> RoleSpec:
-    spec = ROLES.get(role_family(role))
+    spec = ROLES.get(role)
     if spec is None:
-        raise ValidationError(f"Unknown role: {role!r}")
-    if spec.named and (
-        not role.startswith(AGENT_PREFIX)
-        or _NAME.fullmatch(role.removeprefix(AGENT_PREFIX)) is None
-    ):
-        raise ValidationError(
-            "An agent role is agent:<name>, lowercase letters and digits"
-        )
+        raise ValidationError(f"Unknown role: {role!r}; roles: {', '.join(ROLES)}")
     return spec
+
+
+def is_agent_role(role: str) -> bool:
+    """True for a role that acts for one person through the MCP endpoint."""
+    spec = ROLES.get(role)
+    return spec is not None and spec.for_person
 
 
 def check_name(name: str) -> str:
@@ -165,24 +147,6 @@ def check_name(name: str) -> str:
             "A token name is 1-64 lowercase letters, digits, dots, dashes, or underscores"
         )
     return name
-
-
-def check_scopes(role: str, scopes: tuple[str, ...] | None) -> tuple[str, ...]:
-    """The scopes for a new token: the role's preselected set when none are given.
-
-    Raise ValidationError for a scope outside the role's allowed list or an empty set.
-    """
-    spec = role_spec(role)
-    chosen = spec.preselected if scopes is None else tuple(sorted(set(scopes)))
-    if not chosen:
-        raise ValidationError("A token needs at least one scope")
-    bad = [s for s in chosen if _SCOPE.fullmatch(s) is None or s not in spec.allowed]
-    if bad:
-        raise ValidationError(
-            f"Scopes not allowed for role {role}: {', '.join(bad)}; "
-            f"allowed: {', '.join(spec.allowed)}"
-        )
-    return chosen
 
 
 def expiry(choice: str | date | None, now: datetime) -> datetime:

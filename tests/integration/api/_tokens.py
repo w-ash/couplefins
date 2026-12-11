@@ -18,17 +18,16 @@ from src.domain.service_tokens import ROLES, RoleSpec
 from src.infrastructure.auth.service_token_secrets import new_service_token
 from tests.integration.conftest import CookieAuth
 
-TEST_ROLE = RoleSpec(
-    name="test",
-    description="Tests only",
-    allowed=("demo:read", "demo:write"),
-    preselected=("demo:read",),
+TEST_ROLE = RoleSpec(name="test", description="Tests only", scopes=("demo:read",))
+TEST_WRITE_ROLE = RoleSpec(
+    name="test-write", description="Tests only", scopes=("demo:read", "demo:write")
 )
 
 
 @pytest.fixture
 def test_role(monkeypatch: pytest.MonkeyPatch) -> RoleSpec:
     monkeypatch.setitem(ROLES, TEST_ROLE.name, TEST_ROLE)
+    monkeypatch.setitem(ROLES, TEST_WRITE_ROLE.name, TEST_WRITE_ROLE)
     return TEST_ROLE
 
 
@@ -61,13 +60,11 @@ async def create_token_at(
     name: str = "job",
     role: str = "test",
     expires: str = "90d",
-    scopes: tuple[str, ...] | None = None,
 ) -> Bearer:
     """A token as if created at ``created``, for expiry tests."""
     command = CreateTokenCommand(
         name=name,
         role=role,
-        scopes=scopes,
         expires=expires,
         note="",
         for_person_id=None,

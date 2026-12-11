@@ -28,8 +28,9 @@ def _push(as_of: str = "2026-12-01", **lines: Any) -> dict[str, Any]:
 
 
 async def _pusher(work: WorkApi) -> Bearer:
+    """The sync job's token, which pushes the plan model's figures."""
     _, bearer = await create_token(
-        work.client, work.auth, name="money", role="money-push", expires="365d"
+        work.client, work.auth, name="money", role="sync", expires="365d"
     )
     return bearer
 
@@ -48,11 +49,9 @@ async def test_push_is_stored_and_echoed(work: WorkApi) -> None:
     assert body["unmatched"] == []
 
 
-async def test_money_push_token_reaches_only_the_push(work: WorkApi) -> None:
+async def test_push_token_never_reaches_the_import_or_api_v1(work: WorkApi) -> None:
     bearer = await _pusher(work)
     work.client.cookies.clear()
-    for path in ("/api/ext/v1/tracker/export", "/api/ext/v1/tracker/checks"):
-        assert (await work.client.get(path, auth=bearer)).status_code == 403, path
     assert (
         await work.client.post("/api/ext/v1/tracker/import", json={}, auth=bearer)
     ).status_code == 403
@@ -62,7 +61,13 @@ async def test_money_push_token_reaches_only_the_push(work: WorkApi) -> None:
 async def test_other_tokens_and_a_session_are_refused_on_the_push(
     work: WorkApi,
 ) -> None:
-    _, sync = await create_token(work.client, work.auth, name="sync", role="sync")
+    _, agent = await create_token(
+        work.client,
+        work.auth,
+        name="agent",
+        role="agent-write",
+        for_person_id=work.alice_id,
+    )
     _, importer = await create_token(
         work.client, work.auth, name="imp", role="importer"
     )
@@ -70,7 +75,7 @@ async def test_other_tokens_and_a_session_are_refused_on_the_push(
         await work.client.put(PUSH, json=_push(), auth=work.auth)
     ).status_code == 401
     work.client.cookies.clear()
-    for bearer in (sync, importer):
+    for bearer in (agent, importer):
         assert (
             await work.client.put(PUSH, json=_push(), auth=bearer)
         ).status_code == 403

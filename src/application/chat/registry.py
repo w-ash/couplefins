@@ -824,7 +824,7 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     # The read-only copy's version and export, on sync and importer tokens.
     "export_tracker",
     "newest_change_id",
-    # The outside plan model's push, on its money-push token only.
+    # The outside plan model's push, on the sync job's token only.
     "push_snapshots",
     # The daily notice and what the sync job sends back from it (notices scopes).
     "TickUseCase",
@@ -833,7 +833,7 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "AgentUpdateItemUseCase",
     "AgentCreateItemUseCase",
     "AgentSetDateUseCase",
-    # 2026-12-10: the Read API's finance reads, on reader tokens only. Chat
+    # 2026-12-10: the Read API's finance reads, on sync tokens only. Chat
     # reads the same figures through its own transaction and settlement tools.
     "read_meta",
     "read_transactions",

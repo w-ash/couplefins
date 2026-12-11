@@ -81,13 +81,11 @@ async def agent_token(
     write: bool,
     name: str = "checker",
 ) -> Bearer:
-    scopes = ["tracker:read", "tracker:write"] if write else ["tracker:read"]
     _, bearer = await create_token(
         client,
         auth,
         name=name,
-        role=f"agent:{name}",
-        scopes=scopes,
+        role="agent-write" if write else "agent-read",
         for_person_id=person_id,
     )
     return bearer
@@ -235,19 +233,48 @@ class TestAgentRoles:
             )
             assert imported.status_code == 403
 
-    async def test_agent_token_needs_a_person_and_a_name(self) -> None:
+    @pytest.mark.parametrize("role", ["agent-read", "agent-write"])
+    async def test_agent_token_needs_a_person(self, role: str) -> None:
         async with mcp_app() as client:
-            persons, auth = await setup_and_login(client)
+            _, auth = await setup_and_login(client)
             no_person = await client.post(
-                "/api/v1/tokens", json={"name": "x", "role": "agent:x"}, auth=auth
+                "/api/v1/tokens", json={"name": "x", "role": role}, auth=auth
             )
             assert no_person.status_code == 422
-            bare = await client.post(
-                "/api/v1/tokens",
-                json={"name": "y", "role": "agent", "for_person_id": persons[0]["id"]},
-                auth=auth,
+            assert "acts for one person" in no_person.text
+
+    @pytest.mark.parametrize(
+        ("tool", "arguments"),
+        [
+            ("update_work_item", {"changes": {"status": "done"}}),
+            ("add_work_item", {"type": "task", "title": "New"}),
+            ("set_work_date", {"kind": "start", "value": "2027-01-04"}),
+            ("add_work_blocker", {"blocker": "W-1"}),
+        ],
+    )
+    async def test_agent_read_is_refused_every_write_tool(
+        self, tool: str, arguments: dict[str, object]
+    ) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            _, task = await _project_with_task(client, auth, persons[0]["id"])
+            reader = await agent_token(client, auth, persons[0]["id"], write=False)
+            ref = await _ref(client, reader, "Level the base")
+            result = await call(
+                client,
+                reader,
+                tool,
+                item=ref,
+                **arguments,
+                why="w",
+                source="s",
+                dry_run=False,
             )
-            assert bare.status_code == 422
+            assert result == {
+                "error": f"This token lacks the tracker:write scope for {tool}"
+            }
+            history = await _history(client, auth, task)
+            assert [c for c in history if c["actor_kind"] == "agent"] == []
 
 
 class TestEndpoint:
@@ -265,7 +292,7 @@ class TestEndpoint:
                 client,
                 auth,
                 name="gone",
-                role="agent:gone",
+                role="agent-read",
                 for_person_id=persons[0]["id"],
             )
             await client.post(f"/api/v1/tokens/{record['id']}/revoke", auth=auth)
@@ -273,14 +300,13 @@ class TestEndpoint:
             response = await client.post("/mcp", json={}, auth=bearer)
             assert response.status_code == 401
 
-    async def test_non_agent_token_is_refused(self) -> None:
+    @pytest.mark.parametrize("role", ["importer", "sync"])
+    async def test_non_agent_token_is_refused(self, role: str) -> None:
         async with mcp_app() as client:
             _, auth = await setup_and_login(client)
-            _, importer = await create_token(client, auth, name="imp", role="importer")
+            _, bearer = await create_token(client, auth, name="job", role=role)
             client.cookies.clear()
-            assert (
-                await client.post("/mcp", json={}, auth=importer)
-            ).status_code == 401
+            assert (await client.post("/mcp", json={}, auth=bearer)).status_code == 401
 
     async def test_agent_write_broadcasts_work(self, monkeypatch) -> None:
         from src.infrastructure.events import event_bus as bus

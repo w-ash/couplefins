@@ -1,4 +1,4 @@
-"""v1.17.6: the reader role and Read API v1 (`/api/ext/v1`, scope `finance:read`)."""
+"""v1.17.6: Read API v1 (`/api/ext/v1`, scope `finance:read`, held by the `sync` role)."""
 
 from decimal import Decimal
 from typing import Any
@@ -7,6 +7,8 @@ from attrs import define
 from httpx import AsyncClient, Response
 import pytest
 
+from src.domain.service_tokens import ROLES
+from src.interface.api.dependencies import SELF_SCOPE, declared_scopes
 from tests.fixtures.monarch import monarch_csv
 from tests.integration.api._joint import BOB_CSV, JOINT_LABEL, mark_joint
 from tests.integration.api._tokens import Bearer, create_token, effective_routes
@@ -60,12 +62,10 @@ class Ledger:
     bob_id: str
     alice: CookieAuth
     bob: CookieAuth
-    reader: Bearer
+    sync: Bearer
 
     async def read(self, path: str, **params: Any) -> Any:
-        response = await self.client.get(
-            f"{EXT}{path}", params=params, auth=self.reader
-        )
+        response = await self.client.get(f"{EXT}{path}", params=params, auth=self.sync)
         assert response.status_code == 200, response.text
         return response.json()
 
@@ -85,16 +85,15 @@ class Ledger:
 
 @pytest.fixture
 async def ledger(client: AsyncClient, couple: Couple) -> Ledger:
-    """Alice and Bob's exports, the joint account marked, and a reader token."""
+    """Alice and Bob's exports, the joint account marked, and a sync token, the one
+    role that reads the ledger."""
     await upload_csv(client, ALICE_FILE, couple.alice)
     await upload_csv(client, BOB_CSV, couple.bob)
     await mark_joint(client, couple.alice)
-    _, reader = await create_token(
-        client, couple.alice, name="ledger-read", role="reader"
-    )
+    _, sync = await create_token(client, couple.alice, name="ledger-read", role="sync")
     client.cookies.clear()
     return Ledger(
-        client, couple.alice_id, couple.bob_id, couple.alice, couple.bob, reader
+        client, couple.alice_id, couple.bob_id, couple.alice, couple.bob, sync
     )
 
 
@@ -367,7 +366,7 @@ async def test_reimport_of_an_unchanged_file_adds_nothing_and_keeps_every_id(
 )
 async def test_bad_ranges_get_422(ledger: Ledger, params: dict[str, str]) -> None:
     response = await ledger.client.get(
-        f"{EXT}/transactions", params=params, auth=ledger.reader
+        f"{EXT}/transactions", params=params, auth=ledger.sync
     )
     assert response.status_code == 422, response.text
 
@@ -381,55 +380,52 @@ async def test_a_full_leap_year_is_allowed(ledger: Ledger) -> None:
 
 async def test_bad_year_gets_422(ledger: Ledger) -> None:
     response = await ledger.client.get(
-        f"{EXT}/balances", params={"year": 0}, auth=ledger.reader
+        f"{EXT}/balances", params={"year": 0}, auth=ledger.sync
     )
     assert response.status_code == 422
 
 
 class TestScopes:
-    async def test_reader_gets_403_on_every_tracker_route(self, ledger: Ledger) -> None:
+    @pytest.mark.parametrize("role", list(ROLES))
+    async def test_each_role_gets_403_on_every_route_outside_its_scopes(
+        self, ledger: Ledger, role: str
+    ) -> None:
         from src.interface.api.app import create_app
 
-        tracker = [
-            (path, methods)
-            for path, methods, _ in effective_routes(create_app())
-            if path.startswith(f"{EXT}/tracker")
-        ]
-        assert tracker
-        for path, methods in tracker:
+        spec = ROLES[role]
+        extra: dict[str, object] = (
+            {"for_person_id": ledger.alice_id} if spec.for_person else {}
+        )
+        bearer = await ledger.token(role, **extra)
+        refused = 0
+        for path, methods, dep in effective_routes(create_app()):
+            if not path.startswith(f"{EXT}/"):
+                continue
+            if set(declared_scopes(dep)) <= {*spec.scopes, SELF_SCOPE}:
+                continue
             for method in methods & {"GET", "POST", "PUT", "PATCH", "DELETE"}:
                 response = await ledger.client.request(
                     method,
                     path,
                     json={} if method != "GET" else None,
-                    auth=ledger.reader,
+                    auth=bearer,
                 )
-                assert response.status_code == 403, (method, path)
-
-    @pytest.mark.parametrize("role", ["sync", "agent:helper", "importer"])
-    async def test_other_roles_get_403_on_every_read_route(
-        self, ledger: Ledger, role: str
-    ) -> None:
-        extra: dict[str, object] = (
-            {"for_person_id": ledger.alice_id} if role.startswith("agent:") else {}
-        )
-        bearer = await ledger.token(role, **extra)
-        for route in READ_ROUTES:
-            response = await ledger.client.get(f"{EXT}{route}", auth=bearer)
-            assert response.status_code == 403, (role, route)
+                assert response.status_code == 403, (role, method, path)
+                refused += 1
+        assert refused, role
 
     async def test_no_token_gets_401(self, ledger: Ledger) -> None:
         for route in READ_ROUTES:
             assert (await ledger.client.get(f"{EXT}{route}")).status_code == 401
 
-    async def test_reader_reads_every_read_route(self, ledger: Ledger) -> None:
+    async def test_sync_reads_every_read_route(self, ledger: Ledger) -> None:
         for route in READ_ROUTES:
             response: Response = await ledger.client.get(
-                f"{EXT}{route}", auth=ledger.reader
+                f"{EXT}{route}", auth=ledger.sync
             )
             assert response.status_code == 200, route
 
-    async def test_reader_gets_401_on_api_v1(self, ledger: Ledger) -> None:
+    async def test_sync_token_gets_401_on_api_v1(self, ledger: Ledger) -> None:
         from src.interface.api.app import create_app
 
         public = ("/api/v1/auth", "/api/v1/health", "/api/v1/persons")
@@ -441,7 +437,7 @@ class TestScopes:
                 and "{" not in path
                 and not path.startswith(public)
             ):
-                response = await ledger.client.get(path, auth=ledger.reader)
+                response = await ledger.client.get(path, auth=ledger.sync)
                 assert response.status_code == 401, path
                 checked += 1
         assert checked

@@ -16,12 +16,31 @@ A token within 14 days of expiry gets `Couplefins-Token-Expires: YYYY-MM-DD` on 
 response; the header is absent otherwise. The OpenAPI document (`/api/openapi.json`) is
 the final word on each shape.
 
+## Roles and scopes
+
+A token has one role, fixed when it is made, and holds exactly that role's scopes: no
+scope is chosen or added per token. A rotated token's successor holds the role's scopes
+as they are then. The roles, by who holds the token:
+
+| Role | Held by | Scopes |
+|---|---|---|
+| `sync` | The sync job on the Mac: one token for all its calls | `tracker:read`, `notices:read`, `notices:reply`, `finance:read`, `snapshots:write` |
+| `agent-read` | An agent that only reads, through the MCP endpoint | `tracker:read` |
+| `agent-write` | An agent that writes, through the MCP endpoint, by tier | `tracker:read`, `tracker:write` |
+| `importer` | The private importer, short-lived, for rehearsals and the cutover | `import:write`, `tracker:read` |
+
+An `agent-read` or `agent-write` token acts for one person (`for_person_id`), who settles
+its held changes. Any other role name, `reader`, `money-push`, and `agent:<name>` among
+them, is refused when a token is made.
+
 ## Any live token
 
 ### `GET /api/ext/v1/token` (scope: any live token)
 
 ```json
-{"name": "frigg-sync", "role": "sync", "scopes": ["tracker:read"], "expires_at": "2027-03-10T07:42:34Z"}
+{"name": "frigg-sync", "role": "sync",
+ "scopes": ["tracker:read", "notices:read", "notices:reply", "finance:read", "snapshots:write"],
+ "expires_at": "2027-03-10T07:42:34Z"}
 ```
 
 ## Import and cutover checks (v1.17.2)
@@ -110,8 +129,8 @@ are empty.
 `POST https://couplefins.com/mcp`, Streamable HTTP, stateless (no session id). It serves
 the 2026-07-28 revision (each request carries `MCP-Protocol-Version`, `Mcp-Method`, for a
 tool call `Mcp-Name`, and the `_meta` envelope) and the 2025 handshake revisions
-(`initialize` first). Only an `agent:<name>` token is accepted; any other token, a
-cookie, or no token gets 401 with `WWW-Authenticate: Bearer realm="couplefins",
+(`initialize` first). Only an `agent-read` or `agent-write` token is accepted; any
+other token, a cookie, or no token gets 401 with `WWW-Authenticate: Bearer realm="couplefins",
 error="invalid_token"`. The sync job does not use it.
 
 | Tool | Scope | Does |
@@ -123,7 +142,9 @@ error="invalid_token"`. The sync job does not use it.
 | `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, dry_run}`; a stale date is held |
 | `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, dry_run}` |
 
-A token sees only the tools its scopes allow. `dry_run` defaults to true. Every write
+A token sees only the tools its scopes allow: `agent-read` the two read tools,
+`agent-write` all six. A write tool called with an `agent-read` token answers a scope
+error and writes nothing. `dry_run` defaults to true. Every write
 needs `why` and `source`; `item` is a ref (`W-12`) or a former ID. `update_work_item`
 answers `{"ref", "dry_run", "fields": [{"field", "outcome", "old", "new", "reason"}]}`,
 where `outcome` is `applied`, `held`, `refused`, `would apply`, or `would hold`.
@@ -191,9 +212,9 @@ Differences from the sync client's assumed shapes:
 
 ## Read API v1 (v1.17.6)
 
-Read-only finance routes, each with scope `finance:read`, which only a `reader` token
-holds. Every other token gets 403 here, and a `reader` token gets 403 on every tracker
-route and 401 on `/api/v1`. Each list is wrapped in an object; there is no pagination.
+Read-only finance routes, each with scope `finance:read`, which only a `sync` token
+holds. An agent or importer token gets 403 here, and every token gets 401 on
+`/api/v1`. Each list is wrapped in an object; there is no pagination.
 Money is a decimal string with two places (`"-80.00"`). Ids are UUIDs.
 
 ### `GET /api/ext/v1/meta` (scope `finance:read`)
@@ -316,7 +337,7 @@ parameters pass. After an additive change, refresh the snapshot with
 
 ## The plan model's push (v1.17.7)
 
-### `PUT /api/ext/v1/money/snapshots` (scope `snapshots:write`, role `money-push`)
+### `PUT /api/ext/v1/money/snapshots` (scope `snapshots:write`, role `sync`)
 
 ```json
 {"as_of": "2026-12-01",
@@ -343,8 +364,7 @@ Reply: the stored push.
 
 ## The daily notice and the morning check (v1.17.8)
 
-The `sync` role's allowed scopes gain `notices:read` and `notices:reply`; a live token
-gains them only by rotating with them.
+Both scopes are the `sync` role's.
 
 ### `GET /api/ext/v1/tracker/notices?date=YYYY-MM-DD` (scope `notices:read`)
 
@@ -380,5 +400,6 @@ once filed.
 
 `{"items": [...]}`: every item that is open, on hold, or decided, each as the export
 records it (doer, waiting on, asked on, booked date, firm due, and `flags`, where
-`no_news` marks underway work with no change for 14 days). An agent token with
-`tracker:read` reads it, and writes what it finds through the MCP endpoint.
+`no_news` marks underway work with no change for 14 days). An `agent-read` or
+`agent-write` token reads it; an `agent-write` token writes what it finds through the
+MCP endpoint.

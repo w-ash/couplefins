@@ -1,6 +1,6 @@
 /**
  * Plan figures on the Work pages end to end, at phone width and laptop width: a snapshot
- * pushed with a money-push token shows in the area view and on a decision's options.
+ * pushed with the sync job's token shows in the area view and on a decision's options.
  *
  * Needs a fresh database with the tracker open (`TRACKER__OPEN=true`), the API, and Vite,
  * as `work.spec.ts` describes; run with E2E_BASE_URL and E2E_API_URL set.
@@ -37,8 +37,7 @@ const AS_OF_LABEL = `From the plan model, as of ${new Intl.DateTimeFormat(
 ).format(new Date(`${AS_OF}T00:00:00`))}`;
 
 let alice: APIRequestContext;
-let pusher: APIRequestContext;
-let reader: APIRequestContext;
+let sync: APIRequestContext;
 let aliceId: string;
 
 async function post<T = string>(
@@ -52,14 +51,10 @@ async function post<T = string>(
 }
 
 /** A context that sends a service token on every request. */
-async function bearer(
-  role: string,
-  scopes: string[],
-): Promise<APIRequestContext> {
+async function bearer(role: string): Promise<APIRequestContext> {
   const { secret } = await post<{ secret: string }>(alice, "/tokens", {
     name: `${role}-e2e-${Date.now()}`,
     role,
-    scopes,
   });
   return request.newContext({
     baseURL: API,
@@ -88,8 +83,8 @@ test.beforeAll(async () => {
     name: string;
   }[];
   aliceId = persons.find((p) => p.name === "Alice")?.id as string;
-  pusher = await bearer("money-push", ["snapshots:write"]);
-  reader = await bearer("sync", ["tracker:read"]);
+  // One sync token reads the export and pushes the plan figures.
+  sync = await bearer("sync");
 });
 
 // -- Fixtures: invented work and plan figures for Alice and Bob --
@@ -133,7 +128,7 @@ async function seed(tag: string): Promise<Seeded> {
 /** Each seeded item's ref, by title, as the plan model would name it. Refs come in
  * order, so a rerun's newer item with the same title wins. */
 async function refs(): Promise<Map<string, string>> {
-  const res = await reader.get("/api/ext/v1/tracker/export");
+  const res = await sync.get("/api/ext/v1/tracker/export");
   expect(res.ok(), await res.text()).toBe(true);
   const body = (await res.json()) as {
     items: { ref: string; title: string }[];
@@ -155,7 +150,7 @@ async function push(data: Seeded, tag: string) {
     item_ref: ref.get(data.t(title)),
     ...figures,
   });
-  const res = await pusher.put("/api/ext/v1/money/snapshots", {
+  const res = await sync.put("/api/ext/v1/money/snapshots", {
     data: {
       as_of: AS_OF,
       areas: [

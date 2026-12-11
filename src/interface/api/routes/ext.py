@@ -77,7 +77,7 @@ EXT_PREFIX = "/api/ext/v1"
 
 router = APIRouter(tags=["ext"], dependencies=[Depends(refuse_undeclared_scope)])
 
-# The Read API's one scope, held by `reader` tokens.
+# The Read API's one scope, held by `sync` tokens.
 FINANCE_READ = require_scope("finance:read")
 TRACKER_READ = require_scope("tracker:read")
 NOTICES_REPLY = require_scope("notices:reply")

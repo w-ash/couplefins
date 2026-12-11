@@ -8,8 +8,6 @@
 export interface RoleResponse {
   name: string;
   description: string;
-  allowed: string[];
-  preselected: string[];
+  scopes: string[];
   for_person: boolean;
-  named: boolean;
 }

@@ -1,7 +1,8 @@
 """A named bearer token for a job or an agent that calls the app.
 
-Only a SHA-256 of the secret and its last four characters are kept. A token has one role
-and a fixed set of scopes from that role's allowed list; to change them, rotate. It
+Only a SHA-256 of the secret and its last four characters are kept. A token has one role,
+fixed at creation, and holds that role's scopes as they were when it was made or last
+rotated. It
 expires on a date chosen at creation, stops working the moment it is revoked, and, once
 rotated, works until its overlap ends.
 """

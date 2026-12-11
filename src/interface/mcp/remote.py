@@ -43,7 +43,7 @@ from src.application.use_cases.service_tokens.authenticate import (
 )
 from src.domain.entities.person import Person
 from src.domain.exceptions import AuthenticationError, DomainError, ToolExecutionError
-from src.domain.service_tokens import EXPIRES_HEADER
+from src.domain.service_tokens import EXPIRES_HEADER, is_agent_role
 from src.interface.mcp.agent_tools import AGENT_TOOLS, AgentTool, tools_for
 from src.interface.mcp.server import UnavailableLLM
 
@@ -190,7 +190,7 @@ class RemoteMcpApp:
             logger.warning("service_token_refused", route=MCP_PATH, reason=str(e))
             await _refuse(send, str(e))
             return
-        if not principal.role.startswith("agent:"):
+        if not is_agent_role(principal.role):
             await _refuse(send, "Only an agent token uses this endpoint")
             return
         scope.setdefault("state", {})["service_principal"] = principal

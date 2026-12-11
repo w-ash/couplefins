@@ -139,8 +139,7 @@ test.beforeAll(async () => {
   // A name per setup: each worker (and a rerun) makes its own token.
   const issued = await post<{ secret: string }>(alice, "/tokens", {
     name: `checker-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
-    role: "agent:checker",
-    scopes: ["tracker:read", "tracker:write"],
+    role: "agent-write",
     for_person_id: aliceId,
   });
   people = { alice, bob, aliceId, bobId, agent: anon, secret: issued.secret };

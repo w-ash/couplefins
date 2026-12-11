@@ -110,18 +110,14 @@ const roles: RoleResponse[] = [
   {
     name: "sync",
     description: "The sync job",
-    allowed: ["tracker:read", "notices:read", "notices:reply"],
-    preselected: ["tracker:read"],
+    scopes: ["tracker:read", "notices:read", "finance:read"],
     for_person: false,
-    named: false,
   },
   {
-    name: "agent",
-    description: "One agent acting for one person",
-    allowed: ["tracker:read", "tracker:write"],
-    preselected: ["tracker:read"],
+    name: "agent-read",
+    description: "An agent that only reads",
+    scopes: ["tracker:read"],
     for_person: true,
-    named: true,
   },
 ];
 
@@ -179,7 +175,7 @@ describe("TokensSettings", () => {
     ).toBeInTheDocument();
   });
 
-  it("creates a token with the role's preselected scopes and shows the secret once", async () => {
+  it("creates a token with its role's fixed scopes and shows the secret once", async () => {
     let sent: Record<string, unknown> | undefined;
     server.use(
       http.post("/api/v1/tokens", async ({ request }) => {
@@ -204,12 +200,13 @@ describe("TokensSettings", () => {
       await screen.findByRole("button", { name: "Create Token" }),
     );
     const dialog = screen.getByRole("dialog");
+    const scopes = within(dialog).getByRole("list", { name: "Scopes" });
     expect(
-      within(dialog).getByRole("checkbox", { name: "tracker:read" }),
-    ).toBeChecked();
-    expect(
-      within(dialog).getByRole("checkbox", { name: "notices:read" }),
-    ).not.toBeChecked();
+      within(scopes)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["tracker:read", "notices:read", "finance:read"]);
+    expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(
       within(dialog).getByRole("radio", { name: /90 days/ }),
     ).toBeChecked();
@@ -232,7 +229,6 @@ describe("TokensSettings", () => {
     expect(sent).toEqual({
       name: "new-job",
       role: "sync",
-      scopes: ["tracker:read"],
       expires: "90d",
       note: "the home server keychain",
       for_person_id: null,
@@ -250,7 +246,7 @@ describe("TokensSettings", () => {
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
-  it("asks an agent role's name and sends agent:<name>", async () => {
+  it("sends an agent role with the person it acts for", async () => {
     let sent: unknown;
     server.use(
       http.post("*/api/v1/tokens", async ({ request }) => {
@@ -269,24 +265,22 @@ describe("TokensSettings", () => {
     await userEvent.type(within(dialog).getByLabelText("Name"), "helper");
     await userEvent.selectOptions(
       within(dialog).getByLabelText("Role"),
-      "agent",
+      "agent-read",
     );
     await userEvent.selectOptions(
       within(dialog).getByLabelText("Acts for"),
       "Bob",
     );
-    const submit = within(dialog).getByRole("button", { name: "Create Token" });
-    expect(submit).toBeDisabled();
-    await userEvent.type(
-      within(dialog).getByLabelText("Agent name"),
-      "checker",
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Create Token" }),
     );
-    expect(submit).toBeEnabled();
-    await userEvent.click(submit);
     await waitFor(() =>
-      expect(sent).toMatchObject({
-        role: "agent:checker",
-        scopes: ["tracker:read"],
+      expect(sent).toEqual({
+        name: "helper",
+        role: "agent-read",
+        expires: "90d",
+        note: "",
+        for_person_id: BOB,
       }),
     );
   });
@@ -300,7 +294,7 @@ describe("TokensSettings", () => {
     await userEvent.type(within(dialog).getByLabelText("Name"), "helper");
     await userEvent.selectOptions(
       within(dialog).getByLabelText("Role"),
-      "agent",
+      "agent-read",
     );
     const submit = within(dialog).getByRole("button", { name: "Create Token" });
     expect(submit).toBeDisabled();
@@ -309,8 +303,33 @@ describe("TokensSettings", () => {
       within(dialog).getByLabelText("Acts for"),
       "Bob",
     );
-    await userEvent.type(within(dialog).getByLabelText("Agent name"), "helper");
     expect(submit).toBeEnabled();
+  });
+
+  it("rotates into the role's current scopes, sending only the expiry", async () => {
+    let sent: unknown;
+    server.use(
+      http.post("*/api/v1/tokens/:id/rotate", async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(
+          { token: token({ id: "t-next" }), secret: SECRET },
+          { status: 201 },
+        );
+      }),
+    );
+    renderWithProviders(<TokensSettings />);
+    const live = await screen.findByRole("listitem", { name: "nightly-sync" });
+    await userEvent.click(within(live).getByRole("button", { name: "Rotate" }));
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(within(dialog).getByRole("list", { name: "Scopes" }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["tracker:read", "notices:read", "finance:read"]);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Rotate Token" }),
+    );
+    await waitFor(() => expect(sent).toEqual({ expires: null }));
   });
 
   it("asks to confirm before revoking", async () => {

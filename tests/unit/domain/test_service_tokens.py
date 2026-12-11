@@ -7,11 +7,10 @@ from src.domain.entities.service_token import ServiceToken
 from src.domain.exceptions import ValidationError
 from src.domain.service_tokens import (
     ROLES,
-    RoleSpec,
-    check_scopes,
     compose,
     expiring_soon,
     expiry,
+    is_agent_role,
     is_long_lived,
     role_spec,
     token_hash,
@@ -21,18 +20,6 @@ from src.infrastructure.auth.service_token_secrets import new_service_token
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)
 LONG_AGO = NOW - timedelta(days=80)
-
-
-@pytest.fixture
-def roles(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(
-        ROLES, "test", RoleSpec("test", "t", ("a:read", "a:write"), ("a:read",))
-    )
-    monkeypatch.setitem(
-        ROLES,
-        "agent",
-        RoleSpec("agent", "t", ("a:read",), ("a:read",), for_person=True, named=True),
-    )
 
 
 class TestFormat:
@@ -60,27 +47,36 @@ class TestFormat:
 
 
 class TestRoles:
-    def test_unknown_role(self, roles: None) -> None:
+    def test_four_roles_with_fixed_scopes(self) -> None:
+        assert {name: spec.scopes for name, spec in ROLES.items()} == {
+            "sync": (
+                "tracker:read",
+                "notices:read",
+                "notices:reply",
+                "finance:read",
+                "snapshots:write",
+            ),
+            "agent-read": ("tracker:read",),
+            "agent-write": ("tracker:read", "tracker:write"),
+            "importer": ("import:write", "tracker:read"),
+        }
+
+    def test_only_agent_roles_act_for_a_person(self) -> None:
+        assert [n for n, spec in ROLES.items() if spec.for_person] == [
+            "agent-read",
+            "agent-write",
+        ]
+        assert is_agent_role("agent-read")
+        assert is_agent_role("agent-write")
+        assert not is_agent_role("sync")
+        assert not is_agent_role("agent:checker")
+
+    @pytest.mark.parametrize(
+        "role", ["reader", "money-push", "agent", "agent:checker", "nobody"]
+    )
+    def test_retired_and_unknown_roles_are_refused(self, role: str) -> None:
         with pytest.raises(ValidationError, match="Unknown role"):
-            role_spec("nobody")
-
-    def test_agent_roles_share_a_spec(self, roles: None) -> None:
-        assert role_spec("agent:checker").name == "agent"
-        with pytest.raises(ValidationError, match="agent:<name>"):
-            role_spec("agent")
-        with pytest.raises(ValidationError, match="agent:<name>"):
-            role_spec("agent:Bad Name")
-
-    def test_default_scopes_are_the_preselected(self, roles: None) -> None:
-        assert check_scopes("test", None) == ("a:read",)
-
-    def test_scope_outside_role_is_refused(self, roles: None) -> None:
-        with pytest.raises(ValidationError, match="b:read"):
-            check_scopes("test", ("a:read", "b:read"))
-
-    def test_empty_scopes_refused(self, roles: None) -> None:
-        with pytest.raises(ValidationError, match="at least one"):
-            check_scopes("test", ())
+            role_spec(role)
 
 
 class TestExpiry:

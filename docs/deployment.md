@@ -257,6 +257,10 @@ Every step changes production, so the maintainer runs it. In order:
 6. **Open the tracker:** `fly secrets set TRACKER__OPEN=true` (the machine restarts; Work
    appears in the navigation). Check that the first view shows the imported records, and
    that your own tick (through the sync job), notice, and page edit each reach the app.
+   The sync job needs a `sync` token and each writing agent an `agent-write` token; if
+   one is missing, make it on the Settings page or with
+   `uv run python -m src.cli tokens create <name> --role sync --expires 365d` (an agent:
+   `--role agent-write --for <person>`).
 7. **Revoke the importer:** `uv run python -m src.cli tokens revoke importer`.
 8. **Set the old tracker read-only** (outside this repo; nothing is deleted).
 
