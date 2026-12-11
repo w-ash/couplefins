@@ -24,10 +24,7 @@ from src.application.use_cases._shared.transaction_reads import (
     ledger_shares,
 )
 from src.application.use_cases.accounts import list_accounts
-from src.application.use_cases.list_persons import (
-    ListPersonsCommand,
-    ListPersonsUseCase,
-)
+from src.application.use_cases.persons import list_persons
 from src.application.use_cases.settle_up import (
     GetSettleUpDataCommand,
     get_settle_up_data,
@@ -54,8 +51,9 @@ class ReadMetaResult:
 
 async def read_meta(uow: UnitOfWorkProtocol) -> ReadMetaResult:
     """The couple and every account, so a reader can name the ids it reads."""
-    persons = await ListPersonsUseCase().execute(ListPersonsCommand(), uow)
-    return ReadMetaResult(persons=persons.persons, accounts=await list_accounts(uow))
+    return ReadMetaResult(
+        persons=await list_persons(uow), accounts=await list_accounts(uow)
+    )
 
 
 @define(frozen=True, slots=True, kw_only=True)

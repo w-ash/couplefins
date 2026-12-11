@@ -35,7 +35,7 @@ from structlog.stdlib import get_logger
 
 from src.application.chat.protocols import ToolContext
 from src.application.runner import execute_use_case
-from src.application.use_cases.list_persons import list_persons
+from src.application.use_cases.persons import list_persons
 from src.application.use_cases.service_tokens.authenticate import (
     AuthenticateTokenCommand,
     AuthenticateTokenUseCase,
@@ -107,7 +107,7 @@ async def _call_tool(
         )
     arguments: Mapping[str, object] = dict(params.arguments or {})
     try:
-        persons = (await execute_use_case(list_persons)).persons
+        persons = await execute_use_case(list_persons)
         acting = _acting(persons, principal)
         ctx = ToolContext(current_user=acting, persons=persons, llm=UnavailableLLM())
         return _result(await tool.handler(arguments, principal, ctx))

@@ -26,7 +26,7 @@ from src.application.chat.use_case import ChatCommand, ChatUseCase
 from src.application.chat.user_data import wrap_for_model
 from src.application.runner import execute_use_case
 from src.application.use_cases.categories import list_category_groups
-from src.application.use_cases.list_persons import list_persons
+from src.application.use_cases.persons import list_persons
 from src.config.settings import get_settings
 from src.domain.entities.person import Person
 from src.infrastructure.events.event_bus import BroadcastEntity, event_bus
@@ -122,8 +122,7 @@ def _find_partner(current_user: Person, persons: list[Person]) -> Person:
 
 
 async def _fetch_persons() -> list[Person]:
-    result = await execute_use_case(list_persons)
-    return result.persons
+    return await execute_use_case(list_persons)
 
 
 async def _fetch_category_group_names() -> list[str]:

@@ -814,7 +814,7 @@ MECHANICALLY_EXCLUDED_USE_CASES: frozenset[str] = frozenset({
 INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "seed_category_groups",
     "seed_settlement_merchants",
-    "ListPersonsUseCase",
+    "list_persons",
     "list_category_groups",
     # Resolves a bearer token on each /api/ext request; no person calls it.
     "AuthenticateTokenUseCase",

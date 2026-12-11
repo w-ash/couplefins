@@ -58,7 +58,7 @@ from src.application.chat.registry import REGISTRY, ToolSpec, execute_tool
 from src.application.chat.tool_executor import resolve_person
 from src.application.chat.user_data import strip_user_data
 from src.application.runner import execute_use_case
-from src.application.use_cases.list_persons import list_persons
+from src.application.use_cases.persons import list_persons
 from src.domain.entities.person import Person
 from src.domain.exceptions import DomainError, ToolExecutionError
 from src.interface.mcp.confirmation import (
@@ -216,12 +216,11 @@ class _PersonsCache:
         # locking collapses a stale-TTL burst into one remote fetch.
         async with self._refresh_lock:
             if not self._fresh():
-                result = await execute_use_case(list_persons)
-                self._persons = result.persons
+                self._persons = await execute_use_case(list_persons)
                 # An empty couple (pre-setup) is never cached: the next call
                 # retries so setup completing in the web app lands
                 # immediately instead of after a full TTL.
-                if result.persons:
+                if self._persons:
                     self._loaded_at = time.monotonic()
         return self._persons
 

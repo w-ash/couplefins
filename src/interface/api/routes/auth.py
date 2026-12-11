@@ -18,7 +18,7 @@ from src.application.use_cases.auth.set_initial_password import (
     SetInitialPasswordCommand,
     SetInitialPasswordUseCase,
 )
-from src.application.use_cases.list_persons import list_persons
+from src.application.use_cases.persons import list_persons
 from src.config.settings import AuthConfig, get_settings
 from src.domain.entities.person import Person
 from src.infrastructure.auth.password import hash_password, verify_password
@@ -60,10 +60,9 @@ def set_session_cookie(response: Response, token: str, auth: AuthConfig) -> None
 
 @router.get("/persons")
 async def list_auth_persons() -> list[AuthPersonResponse]:
-    result = await execute_use_case(list_persons)
     return [
         AuthPersonResponse(name=p.name, has_password=bool(p.password_hash))
-        for p in result.persons
+        for p in await execute_use_case(list_persons)
     ]
 
 

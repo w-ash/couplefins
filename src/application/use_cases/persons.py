@@ -22,6 +22,11 @@ class SetupCoupleCommand:
     password2: str = field(validator=non_empty)
 
 
+async def list_persons(uow: UnitOfWorkProtocol) -> list[Person]:
+    """Both partners; none before setup."""
+    return await uow.persons.get_all()
+
+
 async def setup_couple(
     uow: UnitOfWorkProtocol,
     command: SetupCoupleCommand,

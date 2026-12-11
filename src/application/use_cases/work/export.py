@@ -2,7 +2,7 @@
 
 from attrs import define
 
-from src.application.use_cases.list_persons import list_persons
+from src.application.use_cases.persons import list_persons
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.entities.person import Person
 from src.domain.entities.work import TrackerChange, WorkCapture
@@ -20,20 +20,17 @@ class TrackerExport:
 
 async def export_tracker(uow: UnitOfWorkProtocol) -> TrackerExport:
     read = await read_tracker(uow)
-    async with uow:
-        changes = await uow.tracker_changes.list_all()
-        version = await uow.tracker_changes.newest_id()
-        captures = await uow.captures.list_all()
-    persons = (await list_persons(uow)).persons
+    changes = await uow.tracker_changes.list_all()
+    version = await uow.tracker_changes.newest_id()
+    captures = await uow.captures.list_all()
     return TrackerExport(
         version=version,
         read=read,
         changes=tuple(changes),
-        persons=tuple(persons),
+        persons=tuple(await list_persons(uow)),
         captures=tuple(captures),
     )
 
 
 async def newest_change_id(uow: UnitOfWorkProtocol) -> str | None:
-    async with uow:
-        return await uow.tracker_changes.newest_id()
+    return await uow.tracker_changes.newest_id()

@@ -12,7 +12,6 @@ one.
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 import json
-from types import SimpleNamespace
 
 import anyio
 from mcp import ClientSession
@@ -209,11 +208,11 @@ class TestPersonsCache:
         collapse into a single remote persons query."""
         calls = 0
 
-        async def _fake_use_case(*_args: object) -> SimpleNamespace:
+        async def _fake_use_case(*_args: object) -> list[Person]:
             nonlocal calls
             calls += 1
             await anyio.sleep(0.01)
-            return SimpleNamespace(persons=[ALICE, BOB])
+            return [ALICE, BOB]
 
         monkeypatch.setattr(server, "execute_use_case", _fake_use_case)
         cache = server._PersonsCache()
@@ -237,10 +236,10 @@ class TestPersonsCache:
         calls = 0
         persons: list[Person] = []
 
-        async def _fake_use_case(*_args: object) -> SimpleNamespace:
+        async def _fake_use_case(*_args: object) -> list[Person]:
             nonlocal calls
             calls += 1
-            return SimpleNamespace(persons=list(persons))
+            return list(persons)
 
         monkeypatch.setattr(server, "execute_use_case", _fake_use_case)
         cache = server._PersonsCache()

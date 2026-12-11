@@ -1,4 +1,4 @@
-from src.application.use_cases.list_persons import list_persons
+from src.application.use_cases.persons import list_persons
 from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.mocks import make_mock_uow
 
@@ -10,7 +10,7 @@ async def test_returns_all_persons() -> None:
 
     result = await list_persons(uow)
 
-    assert result.persons == persons
+    assert result == persons
     uow.persons.get_all.assert_called_once()
 
 
@@ -19,4 +19,4 @@ async def test_returns_empty_list_when_no_persons() -> None:
 
     result = await list_persons(uow)
 
-    assert result.persons == []
+    assert result == []

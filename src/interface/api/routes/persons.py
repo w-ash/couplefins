@@ -6,7 +6,6 @@ from fastapi.responses import Response
 from src.application.runner import execute_use_case
 from src.application.use_cases import adjustments, persons
 from src.application.use_cases.adjustments import ExportAdjustmentsCommand
-from src.application.use_cases.list_persons import list_persons
 from src.application.use_cases.persons import SetupCoupleCommand
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
@@ -26,8 +25,8 @@ router = APIRouter(prefix="/persons", tags=["persons"])
 async def get_persons(
     _current_user: Person = Depends(get_current_user),
 ) -> list[PersonResponse]:
-    result = await execute_use_case(list_persons)
-    return [PersonResponse.from_domain(p) for p in result.persons]
+    result = await execute_use_case(persons.list_persons)
+    return [PersonResponse.from_domain(p) for p in result]
 
 
 @router.post("/setup", status_code=201)
