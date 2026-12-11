@@ -11,6 +11,7 @@ from src.application.use_cases._shared.command_validators import (
 from src.application.use_cases.dashboard import GetDashboardCommand
 from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.dashboard import DashboardResponse
+from src.interface.api.schemas.types import Month, Year
 
 router = APIRouter(tags=["dashboard"], dependencies=[Depends(get_current_user)])
 
@@ -18,8 +19,8 @@ router = APIRouter(tags=["dashboard"], dependencies=[Depends(get_current_user)])
 @router.get("/dashboard")
 async def get_dashboard(
     current_user: CurrentUser,
-    year: int | None = None,
-    month: int | None = None,
+    year: Year | None = None,
+    month: Month | None = None,
     scope: Scope = Query("household"),
 ) -> DashboardResponse:
     now = datetime.now(UTC)

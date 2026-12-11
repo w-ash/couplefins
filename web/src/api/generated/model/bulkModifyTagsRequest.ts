@@ -7,7 +7,9 @@
 import type { TagAction } from './tagAction.ts';
 
 export interface BulkModifyTagsRequest {
+  /** @minItems 1 */
   transaction_ids: string[];
   action: TagAction;
+  /** @minItems 1 */
   tags: string[];
 }

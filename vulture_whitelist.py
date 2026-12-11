@@ -163,10 +163,3 @@ if TYPE_CHECKING:
     SpendingFlowCell.source_kind
     SpendingFlowCell.source_person_id
     LedgerMonth.runs_against_year
-
-    # --- TEMPORARY (F6): remove when the slices adopt these ---
-
-    from src.interface.api.schemas.types import Month, Year
-
-    Year  # S2/S4 adopt at year query params and schemas
-    Month

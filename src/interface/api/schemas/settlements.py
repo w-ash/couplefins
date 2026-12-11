@@ -22,7 +22,7 @@ from src.interface.api.schemas.reconciliation import (
     MonthReference,
     UploadStatusResponse,
 )
-from src.interface.api.schemas.types import MoneyField, Response
+from src.interface.api.schemas.types import MoneyField, Response, Year
 
 
 class RecordSettlementRequest(BaseModel):
@@ -44,7 +44,7 @@ class RecordWaivedSettlementRequest(BaseModel):
     from_person_id: UUID
     to_person_id: UUID
     # Calendar year whose balance is waived; omit to waive every open month.
-    waive_year: int | None = None
+    waive_year: Year | None = None
     notes: str = ""
 
 

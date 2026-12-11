@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from src.application.chat.voices import VOICE_NAMES
 from src.application.use_cases.adjustments import PreviewAdjustmentsResult
-from src.domain.entities.person import Person
+from src.domain.entities.person import Person, ThemePreference
 from src.interface.api.schemas.types import MoneyField
 
 _NAME_MAX = 50
@@ -26,7 +26,7 @@ class SetupCoupleRequest(BaseModel):
 
 class UpdatePersonRequest(BaseModel):
     adjustment_account: str | None = None
-    theme_preference: str | None = None
+    theme_preference: ThemePreference | None = None
     chat_voice: str | None = None
 
     @field_validator("adjustment_account")
@@ -34,13 +34,6 @@ class UpdatePersonRequest(BaseModel):
     def must_not_be_blank(cls, v: str | None) -> str | None:
         if v is not None and not v.strip():
             raise ValueError("Adjustment account must not be blank")
-        return v
-
-    @field_validator("theme_preference")
-    @classmethod
-    def valid_theme(cls, v: str | None) -> str | None:
-        if v is not None and v not in {"system", "light", "dark"}:
-            raise ValueError("theme_preference must be system, light, or dark")
         return v
 
     @field_validator("chat_voice")
@@ -57,7 +50,7 @@ class PersonResponse(BaseModel):
     id: UUID
     name: str
     adjustment_account: str
-    theme_preference: str
+    theme_preference: ThemePreference
     chat_voice: str
     apple_linked: bool
 

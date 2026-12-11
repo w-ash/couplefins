@@ -6,7 +6,10 @@
  */
 
 export interface MonthReference {
-  /** @minimum 1 */
+  /**
+     * @minimum 1
+     * @maximum 9999
+     */
   year: number;
   /**
      * @minimum 1

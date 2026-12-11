@@ -1,43 +1,32 @@
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from src.application.use_cases._shared.command_validators import assert_positive_decimal
 from src.application.use_cases.budgets import GetBudgetOverviewResult
 from src.domain.budget import HealthStatus
 from src.domain.categories import CategoryBreakdown
 from src.interface.api.schemas.reconciliation import MonthReference
-from src.interface.api.schemas.types import MoneyField, Response
+from src.interface.api.schemas.types import MoneyField, Month, Response, Year
 
 
 class SaveBudgetRequest(BaseModel):
     group_id: UUID
-    monthly_amount: Decimal
-    year: int = Field(ge=2020, le=2099)
-    month: int = Field(ge=1, le=12)
+    monthly_amount: Decimal = Field(gt=0)
+    year: Year
+    month: Month
     is_personal: bool = False
-
-    @field_validator("monthly_amount")
-    @classmethod
-    def amount_must_be_positive(cls, v: Decimal) -> Decimal:
-        return assert_positive_decimal(v, "monthly_amount")
 
 
 class UpdateBudgetRequest(BaseModel):
-    monthly_amount: Decimal
-
-    @field_validator("monthly_amount")
-    @classmethod
-    def amount_must_be_positive(cls, v: Decimal) -> Decimal:
-        return assert_positive_decimal(v, "monthly_amount")
+    monthly_amount: Decimal = Field(gt=0)
 
 
 class CopyBudgetsRequest(BaseModel):
-    source_year: int = Field(ge=2020, le=2099)
-    source_month: int = Field(ge=1, le=12)
-    target_year: int = Field(ge=2020, le=2099)
-    target_month: int = Field(ge=1, le=12)
+    source_year: Year
+    source_month: Month
+    target_year: Year
+    target_month: Month
 
 
 class CopyBudgetsResponse(BaseModel):

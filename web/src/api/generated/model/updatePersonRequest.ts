@@ -4,9 +4,10 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { UpdatePersonRequestThemePreference } from './updatePersonRequestThemePreference.ts';
 
 export interface UpdatePersonRequest {
   adjustment_account?: string | null;
-  theme_preference?: string | null;
+  theme_preference?: UpdatePersonRequestThemePreference;
   chat_voice?: string | null;
 }

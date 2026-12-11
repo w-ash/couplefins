@@ -23,7 +23,7 @@ from src.domain.entities.co_owned_asset import (
 )
 from src.domain.entities.loan import Loan, LoanKind, slugify
 from src.domain.entities.obligation import Obligation, ObligationKind, ObligationStatus
-from src.domain.entities.person import Person
+from src.domain.entities.person import Person, ThemePreference
 from src.domain.entities.reconciliation_period import ReconciliationPeriod
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_merchant import SettlementMerchant
@@ -47,7 +47,7 @@ def make_person(
     name: str = "Test Person",
     adjustment_account: str = "",
     password_hash: str = "",
-    theme_preference: str = "system",
+    theme_preference: ThemePreference = "system",
     chat_voice: str = "fiona",
     apple_sub: str | None = None,
 ) -> Person:

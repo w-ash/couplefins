@@ -354,3 +354,26 @@ async def test_tag_prefix_keeps_rows_with_a_tag_in_the_namespace(
     assert data["settlement"]["amount"] == pytest.approx(50.0)
     assert rejected.status_code == 422
     assert "tag_prefix" in rejected.json()["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        (
+            {"start_date": "2026-01-01", "end_date": "2026-01-31", "year": 2026},
+            "not both",
+        ),
+        ({"start_date": "2026-01-01"}, "both start_date and end_date"),
+        ({"start_date": "2026-02-01", "end_date": "2026-01-31"}, "on or before"),
+        ({"year": 2026, "month": 13}, "less than or equal to 12"),
+        ({"year": 0, "month": 1}, "greater than or equal to 1"),
+    ],
+)
+async def test_a_query_with_no_one_window_is_refused(
+    client: AsyncClient, couple: Couple, params: dict, message: str
+) -> None:
+    response = await client.get(
+        "/api/v1/reconciliation", params=params, auth=couple.alice
+    )
+    assert response.status_code == 422
+    assert message in str(response.json()["detail"])

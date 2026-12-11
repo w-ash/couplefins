@@ -10,7 +10,6 @@ import { Button } from "./components/Button";
 import { useTheme } from "./components/ThemeProvider";
 import { AppLayout } from "./layouts/AppLayout";
 import { useIdentityStore } from "./lib/identity";
-import { isValidTheme } from "./lib/theme";
 import { AccountPage } from "./pages/AccountPage";
 import { BudgetPage } from "./pages/BudgetPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -183,10 +182,7 @@ export function App() {
     if (meQuery.data) {
       const person = meQuery.data;
       useIdentityStore.getState().setFromAuthResponse(person);
-      const pref = person.theme_preference;
-      if (isValidTheme(pref)) {
-        setTheme(pref);
-      }
+      setTheme(person.theme_preference);
     }
   }, [meQuery.data, setTheme]);
 

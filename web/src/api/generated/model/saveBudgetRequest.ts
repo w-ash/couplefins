@@ -9,8 +9,8 @@ export interface SaveBudgetRequest {
   group_id: string;
   monthly_amount: number | string;
   /**
-     * @minimum 2020
-     * @maximum 2099
+     * @minimum 1
+     * @maximum 9999
      */
   year: number;
   /**

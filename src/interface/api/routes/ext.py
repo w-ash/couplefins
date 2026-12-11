@@ -60,6 +60,7 @@ from src.interface.api.schemas.tracker_ext import (
     ImportBatchRequest,
     ImportResponse,
 )
+from src.interface.api.schemas.types import Year
 
 EXT_PREFIX = "/api/ext/v1"
 
@@ -69,7 +70,6 @@ router = APIRouter(tags=["ext"], dependencies=[Depends(refuse_undeclared_scope)]
 FINANCE_READ = require_scope("finance:read")
 TRACKER_READ = require_scope("tracker:read")
 NOTICES_REPLY = require_scope("notices:reply")
-type Year = Annotated[int, Query(ge=1, le=9999)]
 
 
 @router.get("/token")

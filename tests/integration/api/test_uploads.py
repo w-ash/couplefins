@@ -94,17 +94,16 @@ async def test_upload_csv_with_accepted_changes(
     assert data["skipped_count"] == 1  # Gas Station unchanged
 
 
-async def test_upload_csv_non_list_accepted_change_ids_returns_422(
-    client: AsyncClient,
-    couple: Couple,
+@pytest.mark.parametrize("ids", ["5", "nope", '["not-a-uuid"]'])
+async def test_upload_csv_bad_accepted_change_ids_returns_422(
+    client: AsyncClient, couple: Couple, ids: str
 ) -> None:
-    """A JSON-number payload (e.g. `"5"`) must fail validation as 422, not
-    crash with an unhandled 500 from `UUID(int)` inside the route."""
-
+    """A field that is not a JSON list of ids is refused with 422."""
     response = await post_upload(
-        client, VALID_CSV, couple.alice, accepted_change_ids="5"
+        client, VALID_CSV, couple.alice, accepted_change_ids=ids
     )
     assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"][:2] == ["body", "accepted_change_ids"]
 
 
 @pytest.mark.skip(

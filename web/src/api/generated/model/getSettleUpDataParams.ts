@@ -6,6 +6,14 @@
  */
 
 export type GetSettleUpDataParams = {
+  /**
+   * @minimum 1
+   * @maximum 9999
+   */
   year: number;
+  /**
+   * @minimum 1
+   * @maximum 12
+   */
   month: number;
 };

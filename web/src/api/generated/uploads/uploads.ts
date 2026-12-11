@@ -242,7 +242,7 @@ export const postUpload = async (bodyPostUpload: BodyPostUpload, options?: Param
     const formData = new FormData();
 formData.append(`file`, bodyPostUpload.file);
 if(bodyPostUpload.accepted_change_ids !== undefined) {
- formData.append(`accepted_change_ids`, bodyPostUpload.accepted_change_ids);
+ formData.append(`accepted_change_ids`, bodyPostUpload.accepted_change_ids instanceof Blob ? bodyPostUpload.accepted_change_ids : new Blob([bodyPostUpload.accepted_change_ids], { type: 'application/json' }));
  }
 
   return customFetch<UploadSummaryResponse>(getPostUploadUrl(),

@@ -23,6 +23,7 @@ from src.interface.api.schemas.budgets import (
     SaveBudgetRequest,
     UpdateBudgetRequest,
 )
+from src.interface.api.schemas.types import Month, Year
 
 router = APIRouter(tags=["budgets"], dependencies=[Depends(get_current_user)])
 
@@ -30,8 +31,8 @@ router = APIRouter(tags=["budgets"], dependencies=[Depends(get_current_user)])
 @router.get("/budgets/overview")
 async def get_budget_overview(
     current_user: CurrentUser,
-    year: int | None = Query(None),
-    month: int | None = Query(None),
+    year: Year | None = None,
+    month: Month | None = None,
     scope: PersonScope = Query("household"),
 ) -> BudgetOverviewResponse:
     person_id = person_for_scope(scope, current_user)

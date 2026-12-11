@@ -31,12 +31,6 @@ export function clearStoredTheme(): void {
   }
 }
 
-const VALID_THEMES: Set<string> = new Set<string>(["system", "light", "dark"]);
-
-export function isValidTheme(value: string): value is Theme {
-  return VALID_THEMES.has(value);
-}
-
 export function resolveIsDark(theme: Theme): boolean {
   if (theme === "dark") return true;
   if (theme === "light") return false;

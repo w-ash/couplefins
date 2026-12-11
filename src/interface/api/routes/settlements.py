@@ -25,6 +25,7 @@ from src.interface.api.schemas.settlements import (
     SettlementResponse,
     SettleUpDataResponse,
 )
+from src.interface.api.schemas.types import Month, Year
 
 router = APIRouter(tags=["settlements"], dependencies=[Depends(get_current_user)])
 
@@ -79,7 +80,7 @@ async def waive_settlement(
 
 
 @router.get("/settle-up")
-async def get_settle_up_data(year: int, month: int) -> SettleUpDataResponse:
+async def get_settle_up_data(year: Year, month: Month) -> SettleUpDataResponse:
     command = GetSettleUpDataCommand(year=year, month=month)
     result = await execute_use_case(settle_up.get_settle_up_data, command)
     return SettleUpDataResponse.from_result(result)
@@ -110,17 +111,11 @@ async def mark_transaction_as_settlement(
 @router.get("/settlements/candidates")
 async def get_settlement_candidates(
     amount: Decimal,
-    year: int | None = None,
-    month: int | None = None,
-    search_year: int | None = None,
-    search_month: int | None = None,
+    search_year: Year | None = None,
+    search_month: Month | None = None,
 ) -> list[SettlementCandidateResponse]:
     command = FindSettlementCandidatesCommand(
-        amount=amount,
-        year=year,
-        month=month,
-        search_year=search_year,
-        search_month=search_month,
+        amount=amount, search_year=search_year, search_month=search_month
     )
     candidates = await execute_use_case(settlements.find_settlement_candidates, command)
     return [SettlementCandidateResponse.from_domain(c) for c in candidates]

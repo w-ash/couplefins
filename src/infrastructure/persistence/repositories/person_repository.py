@@ -2,7 +2,8 @@ from uuid import UUID
 
 from sqlalchemy import func
 
-from src.domain.entities.person import Person
+from src.domain.entities.person import THEME_PREFERENCES, Person
+from src.domain.literals import parse_literal
 from src.infrastructure.persistence.models.person_model import PersonModel
 from src.infrastructure.persistence.repositories.base import BaseRepository
 
@@ -17,7 +18,9 @@ class PersonRepository(BaseRepository[Person, PersonModel]):
             name=model.name,
             adjustment_account=model.adjustment_account,
             password_hash=model.password_hash,
-            theme_preference=model.theme_preference,
+            theme_preference=parse_literal(
+                model.theme_preference, THEME_PREFERENCES, "theme preference"
+            ),
             chat_voice=model.chat_voice,
             apple_sub=model.apple_sub,
         )

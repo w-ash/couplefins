@@ -2,6 +2,7 @@ import json
 import uuid
 
 from httpx import AsyncClient
+import pytest
 from sqlalchemy import text
 
 from src.infrastructure.persistence.database.db_connection import _get_engine
@@ -344,3 +345,29 @@ async def test_a_row_naming_persons_outside_the_couple_lists_with_no_shares(
 
     assert (listed[grocery]["shares"], listed[grocery]["share_amounts"]) == ({}, {})
     assert listed[rows["Hardware Store"]["id"]]["shares"] != {}
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("PATCH", "/bulk-update", {"transaction_ids": [], "household": True}),
+        ("POST", "/bulk-tags", {"transaction_ids": [], "action": "add", "tags": ["x"]}),
+        (
+            "POST",
+            "/bulk-tags",
+            {
+                "transaction_ids": ["00000000-0000-0000-0000-000000000001"],
+                "action": "add",
+                "tags": [],
+            },
+        ),
+    ],
+)
+async def test_a_bulk_edit_needs_rows_and_tags(
+    client: AsyncClient, couple: Couple, method: str, path: str, body: dict
+) -> None:
+    response = await client.request(
+        method, f"/api/v1/transactions{path}", json=body, auth=couple.alice
+    )
+    assert response.status_code == 422
+    assert "at least 1 item" in str(response.json()["detail"])

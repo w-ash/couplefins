@@ -430,3 +430,23 @@ async def test_overview_with_no_data_defaults_to_today(
     now = datetime.now(UTC)
     data = response.json()
     assert (data["year"], data["month"]) == (now.year, now.month)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"monthly_amount": "0", "year": 2026, "month": 1},
+        {"monthly_amount": "10", "year": 2026, "month": 0},
+        {"monthly_amount": "10", "year": 10000, "month": 1},
+    ],
+)
+async def test_save_budget_refuses_bounds(
+    client: AsyncClient, couple: Couple, body: dict
+) -> None:
+    groups = (await client.get("/api/v1/category-groups", auth=couple.alice)).json()
+    response = await client.post(
+        "/api/v1/budgets",
+        json={"group_id": groups[0]["id"], **body},
+        auth=couple.alice,
+    )
+    assert response.status_code == 422

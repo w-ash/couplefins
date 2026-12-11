@@ -14,7 +14,6 @@ from src.application.use_cases.periods import (
     UnfinalizePeriodCommand,
 )
 from src.application.use_cases.reconciliation import GetReconciliationCommand
-from src.domain.exceptions import ValidationError
 from src.domain.months import month_bounds
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import CurrentUser, get_current_user
@@ -46,19 +45,7 @@ def _build_command(
         tags=tuple(query.tags) if query.tags else None, prefix=query.tag_prefix
     )
     start_date, end_date = query.start_date, query.end_date
-    has_range = start_date is not None or end_date is not None
-    has_ym = query.year is not None or query.month is not None
-
-    if has_range and has_ym:
-        raise ValidationError(
-            "Provide either start_date/end_date or year/month, not both."
-        )
-
-    if has_range:
-        if start_date is None or end_date is None:
-            raise ValidationError("Both start_date and end_date are required.")
-        if start_date > end_date:
-            raise ValidationError("start_date must be <= end_date.")
+    if start_date is not None and end_date is not None:
         window = (start_date, end_date)
     else:
         now = datetime.datetime.now(UTC).date()

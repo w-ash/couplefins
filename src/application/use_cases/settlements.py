@@ -372,10 +372,6 @@ _DATE_PADDING = timedelta(days=7)
 @define(frozen=True, slots=True)
 class FindSettlementCandidatesCommand:
     amount: Decimal = field(validator=positive)
-    # Accepted for API compatibility; the search window comes from either the
-    # explicit search month or the ledger's outstanding span.
-    year: int | None = field(default=None, validator=optional(positive))
-    month: int | None = field(default=None, validator=optional(month_range))
     search_year: int | None = field(default=None, validator=optional(positive))
     search_month: int | None = field(default=None, validator=optional(month_range))
 

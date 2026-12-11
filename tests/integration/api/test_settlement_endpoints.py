@@ -204,7 +204,7 @@ async def test_record_invalid_covered_month_is_422_not_500(
 async def test_candidates_returns_list(client: AsyncClient, couple: Couple) -> None:
     response = await client.get(
         "/api/v1/settlements/candidates",
-        params={"year": 2026, "month": 3, "amount": 100.0},
+        params={"amount": 100.0},
         auth=couple.alice,
     )
     assert response.status_code == 200
@@ -214,7 +214,7 @@ async def test_candidates_returns_list(client: AsyncClient, couple: Couple) -> N
 async def test_candidates_requires_auth(client: AsyncClient) -> None:
     response = await client.get(
         "/api/v1/settlements/candidates",
-        params={"year": 2026, "month": 3, "amount": 100.0},
+        params={"amount": 100.0},
     )
     assert response.status_code in {401, 403}
 

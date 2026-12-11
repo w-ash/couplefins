@@ -7,8 +7,8 @@
 
 export interface CopyBudgetsRequest {
   /**
-     * @minimum 2020
-     * @maximum 2099
+     * @minimum 1
+     * @maximum 9999
      */
   source_year: number;
   /**
@@ -17,8 +17,8 @@ export interface CopyBudgetsRequest {
      */
   source_month: number;
   /**
-     * @minimum 2020
-     * @maximum 2099
+     * @minimum 1
+     * @maximum 9999
      */
   target_year: number;
   /**

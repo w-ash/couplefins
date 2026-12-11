@@ -7,5 +7,5 @@
 
 export interface BodyPostUpload {
   file: Blob | File;
-  accepted_change_ids?: string;
+  accepted_change_ids?: Blob | File | string;
 }

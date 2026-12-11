@@ -14,5 +14,6 @@ export interface BulkUpdateRequest {
   notes?: string | null;
   depositor_person_id?: string | null;
   owner_shares?: BulkUpdateRequestOwnerShares;
+  /** @minItems 1 */
   transaction_ids: string[];
 }

@@ -4,12 +4,13 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { PersonResponseThemePreference } from './personResponseThemePreference.ts';
 
 export interface PersonResponse {
   id: string;
   name: string;
   adjustment_account: string;
-  theme_preference: string;
+  theme_preference: PersonResponseThemePreference;
   chat_voice: string;
   apple_linked: boolean;
 }

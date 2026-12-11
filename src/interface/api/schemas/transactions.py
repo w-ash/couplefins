@@ -1,17 +1,11 @@
 import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from src.application.use_cases.transactions import TagAction
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
 from src.interface.api.schemas.types import MoneyField, Response
-
-
-def _validate_non_empty[T](v: list[T], label: str) -> list[T]:
-    if not v:
-        raise ValueError(f"At least one {label} is required")
-    return v
 
 
 class TransactionChangesRequest(BaseModel):
@@ -74,12 +68,7 @@ class UpdateTransactionResponse(BaseModel):
 
 
 class BulkUpdateRequest(TransactionChangesRequest):
-    transaction_ids: list[UUID]
-
-    @field_validator("transaction_ids")
-    @classmethod
-    def validate_non_empty(cls, v: list[UUID]) -> list[UUID]:
-        return _validate_non_empty(v, "transaction ID")
+    transaction_ids: list[UUID] = Field(min_length=1)
 
 
 class BulkUpdateResponse(BaseModel):
@@ -87,19 +76,9 @@ class BulkUpdateResponse(BaseModel):
 
 
 class BulkModifyTagsRequest(BaseModel):
-    transaction_ids: list[UUID]
+    transaction_ids: list[UUID] = Field(min_length=1)
     action: TagAction
-    tags: list[str]
-
-    @field_validator("transaction_ids")
-    @classmethod
-    def validate_ids_non_empty(cls, v: list[UUID]) -> list[UUID]:
-        return _validate_non_empty(v, "transaction ID")
-
-    @field_validator("tags")
-    @classmethod
-    def validate_tags_non_empty(cls, v: list[str]) -> list[str]:
-        return _validate_non_empty(v, "tag")
+    tags: list[str] = Field(min_length=1)
 
 
 class BulkModifyTagsResponse(BaseModel):

@@ -137,3 +137,17 @@ async def test_patch_person_rejects_blank_account(
         auth=couple.alice,
     )
     assert response.status_code == 422
+
+
+async def test_patch_person_takes_a_known_theme_only(
+    client: AsyncClient, couple: Couple
+) -> None:
+    async def patch(theme: str) -> int:
+        response = await client.patch(
+            f"/api/v1/persons/{couple.alice_id}",
+            json={"theme_preference": theme},
+            auth=couple.alice,
+        )
+        return response.status_code
+
+    assert (await patch("dark"), await patch("neon")) == (200, 422)

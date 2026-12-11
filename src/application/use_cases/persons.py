@@ -8,7 +8,7 @@ from attrs import define, field
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.domain.auth import validate_password_strength
-from src.domain.entities.person import Person
+from src.domain.entities.person import Person, ThemePreference
 from src.domain.exceptions import DuplicateError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.validators import not_blank
@@ -63,7 +63,7 @@ async def update_person(
     person_id: uuid.UUID,
     *,
     adjustment_account: str | None = None,
-    theme_preference: str | None = None,
+    theme_preference: ThemePreference | None = None,
     chat_voice: str | None = None,
 ) -> Person:
     """Change a partner's preferences. A preference given as None stays."""

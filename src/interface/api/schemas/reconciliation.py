@@ -1,5 +1,5 @@
 import datetime
-from typing import cast
+from typing import Self, cast
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -13,7 +13,7 @@ from src.domain.entities.category_group import GroupKind
 from src.domain.entities.reconciliation_period import ReconciliationPeriod
 from src.domain.entities.transaction import Transaction
 from src.domain.filters import is_joint_row
-from src.interface.api.schemas.types import MoneyField, Response
+from src.interface.api.schemas.types import MoneyField, Month, Response, Year
 
 
 class ReconciliationQuery(BaseModel):
@@ -23,8 +23,8 @@ class ReconciliationQuery(BaseModel):
 
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
-    year: int | None = None
-    month: int | None = None
+    year: Year | None = None
+    month: Month | None = None
     scope: ReconciliationScope = "household"
     tags: list[str] | None = Field(
         default=None, description="Keep the rows that carry every one of these tags."
@@ -35,10 +35,24 @@ class ReconciliationQuery(BaseModel):
         "a tag in it.",
     )
 
+    @model_validator(mode="after")
+    def _one_window(self) -> Self:
+        if self.start_date is None and self.end_date is None:
+            return self
+        if self.year is not None or self.month is not None:
+            raise ValueError(
+                "Give start_date and end_date, or year and month, not both"
+            )
+        if self.start_date is None or self.end_date is None:
+            raise ValueError("Give both start_date and end_date")
+        if self.start_date > self.end_date:
+            raise ValueError("start_date must be on or before end_date")
+        return self
+
 
 class MonthReference(Response):
-    year: int = Field(ge=1)
-    month: int = Field(ge=1, le=12)
+    year: Year
+    month: Month
 
     @model_validator(mode="before")
     @classmethod
@@ -169,14 +183,14 @@ class TransactionResponse(BaseModel):
 
 
 class FinalizePeriodRequest(BaseModel):
-    year: int
-    month: int
+    year: Year
+    month: Month
     notes: str = ""
 
 
 class UnfinalizePeriodRequest(BaseModel):
-    year: int
-    month: int
+    year: Year
+    month: Month
 
 
 class PeriodStatusResponse(BaseModel):

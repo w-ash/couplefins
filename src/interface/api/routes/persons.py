@@ -16,6 +16,7 @@ from src.interface.api.schemas.persons import (
     SetupCoupleRequest,
     UpdatePersonRequest,
 )
+from src.interface.api.schemas.types import Month, Year
 
 router = APIRouter(prefix="/persons", tags=["persons"])
 
@@ -63,8 +64,8 @@ async def update_person(
 @router.get("/{person_id}/adjustments/{year}/{month}")
 async def preview_adjustments(
     person_id: UUID,
-    year: int,
-    month: int,
+    year: Year,
+    month: Month,
     _current_user: CurrentUser,
 ) -> AdjustmentPreviewResponse:
     command = ExportAdjustmentsCommand(person_id=person_id, year=year, month=month)
@@ -75,8 +76,8 @@ async def preview_adjustments(
 @router.get("/{person_id}/export/{year}/{month}")
 async def export_adjustments(
     person_id: UUID,
-    year: int,
-    month: int,
+    year: Year,
+    month: Month,
     _current_user: CurrentUser,
 ) -> Response:
     command = ExportAdjustmentsCommand(person_id=person_id, year=year, month=month)
