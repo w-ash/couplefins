@@ -1,22 +1,13 @@
 """``/api/v1/tokens``: both owners see and manage every service token (session cookie)."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.service_tokens.manage import (
-    CreateTokenCommand,
-    CreateTokenUseCase,
-    EndOverlapUseCase,
-    RevokeTokenUseCase,
-    RotateTokenCommand,
-    RotateTokenUseCase,
-    TokenActionCommand,
-    list_tokens,
-    utc_now,
-)
+from src.application.use_cases import service_tokens
 from src.domain.entities.person import Person
 from src.domain.service_tokens import ROLES
 from src.infrastructure.auth.service_token_secrets import new_service_token
@@ -36,8 +27,8 @@ type CurrentUser = Annotated[Person, Depends(get_current_user)]
 
 @router.get("/tokens")
 async def get_tokens(_user: CurrentUser) -> list[TokenResponse]:
-    now = utc_now()
-    tokens = await execute_use_case(list_tokens)
+    now = datetime.now(UTC)
+    tokens = await execute_use_case(service_tokens.list_tokens)
     return [TokenResponse.from_domain(t, now) for t in tokens]
 
 
@@ -57,7 +48,7 @@ async def get_token_roles(_user: CurrentUser) -> list[RoleResponse]:
 async def create_token(
     body: CreateTokenRequest, user: CurrentUser
 ) -> IssuedTokenResponse:
-    command = CreateTokenCommand(
+    command = service_tokens.CreateTokenCommand(
         name=body.name,
         role=body.role,
         expires=body.expires,
@@ -66,47 +57,36 @@ async def create_token(
         actor_id=user.id,
     )
     issued = await execute_use_case(
-        lambda uow: CreateTokenUseCase(new_secret=new_service_token).execute(
-            command, uow
-        )
+        service_tokens.create_token, command, new_secret=new_service_token
     )
     event_bus.broadcast("tokens")
-    return IssuedTokenResponse.from_issued(issued, utc_now())
+    return IssuedTokenResponse.from_issued(issued, datetime.now(UTC))
 
 
 @router.post("/tokens/{token_id}/rotate", status_code=201)
 async def rotate_token(
     token_id: UUID, body: RotateTokenRequest, user: CurrentUser
 ) -> IssuedTokenResponse:
-    command = RotateTokenCommand(
-        token_id=token_id,
-        expires=body.expires,
-        actor_id=user.id,
-    )
     issued = await execute_use_case(
-        lambda uow: RotateTokenUseCase(new_secret=new_service_token).execute(
-            command, uow
-        )
+        service_tokens.rotate_token,
+        token_id,
+        body.expires,
+        user.id,
+        new_secret=new_service_token,
     )
     event_bus.broadcast("tokens")
-    return IssuedTokenResponse.from_issued(issued, utc_now())
+    return IssuedTokenResponse.from_issued(issued, datetime.now(UTC))
 
 
 @router.post("/tokens/{token_id}/revoke")
 async def revoke_token(token_id: UUID, user: CurrentUser) -> TokenResponse:
-    command = TokenActionCommand(token_id=token_id, actor_id=user.id)
-    token = await execute_use_case(
-        lambda uow: RevokeTokenUseCase().execute(command, uow)
-    )
+    token = await execute_use_case(service_tokens.revoke_token, token_id, user.id)
     event_bus.broadcast("tokens")
-    return TokenResponse.from_domain(token, utc_now())
+    return TokenResponse.from_domain(token, datetime.now(UTC))
 
 
 @router.post("/tokens/{token_id}/end-overlap")
-async def end_token_overlap(token_id: UUID, user: CurrentUser) -> TokenResponse:
-    command = TokenActionCommand(token_id=token_id, actor_id=user.id)
-    token = await execute_use_case(
-        lambda uow: EndOverlapUseCase().execute(command, uow)
-    )
+async def end_token_overlap(token_id: UUID, _user: CurrentUser) -> TokenResponse:
+    token = await execute_use_case(service_tokens.end_overlap, token_id)
     event_bus.broadcast("tokens")
-    return TokenResponse.from_domain(token, utc_now())
+    return TokenResponse.from_domain(token, datetime.now(UTC))

@@ -8,7 +8,7 @@ from httpx import AsyncClient
 import pytest
 from sqlalchemy import text
 
-from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
+from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.service_tokens import ROLES, RoleSpec, compose
 from src.infrastructure.persistence.database.db_connection import get_session
 from src.interface.api.app import create_app
@@ -103,14 +103,14 @@ class TestScopeChecks:
     async def test_bad_checksum_is_refused_before_any_query(
         self, ext_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from src.application.use_cases.service_tokens import authenticate
+        from src.application.use_cases import service_tokens
 
         def no_db(*_: object, **__: object) -> None:
             raise AssertionError("database read for a bad checksum")
 
         good = compose("C" * 32)
         broken = good[:-1] + ("x" if good[-1] != "x" else "y")
-        monkeypatch.setattr(authenticate, "token_hash", no_db)
+        monkeypatch.setattr(service_tokens, "token_hash", no_db)
         response = await ext_client.get(SELF, auth=Bearer(broken))
         assert response.status_code == 401
 
@@ -351,7 +351,7 @@ async def test_cli_lists_and_revokes_without_the_app(
     import sys
 
     from src.application.runner import execute_use_case
-    from src.application.use_cases.service_tokens.manage import list_tokens
+    from src.application.use_cases.service_tokens import list_tokens
     from tests.integration.conftest import _get_test_db_url
 
     env = {**os.environ, "DATABASE__URL": _get_test_db_url()}

@@ -36,10 +36,9 @@ from structlog.stdlib import get_logger
 from src.application.chat.protocols import ToolContext
 from src.application.runner import execute_use_case
 from src.application.use_cases.persons import list_persons
-from src.application.use_cases.service_tokens.authenticate import (
-    AuthenticateTokenCommand,
-    AuthenticateTokenUseCase,
+from src.application.use_cases.service_tokens import (
     ServicePrincipal,
+    authenticate_token,
 )
 from src.domain.entities.person import Person
 from src.domain.exceptions import AuthenticationError, DomainError, ToolExecutionError
@@ -181,11 +180,7 @@ class RemoteMcpApp:
             await _refuse(send, "A bearer token is required")
             return
         try:
-            principal = await execute_use_case(
-                lambda uow: AuthenticateTokenUseCase().execute(
-                    AuthenticateTokenCommand(secret=secret, route=MCP_PATH), uow
-                )
-            )
+            principal = await execute_use_case(authenticate_token, secret, MCP_PATH)
         except AuthenticationError as e:
             logger.warning("service_token_refused", route=MCP_PATH, reason=str(e))
             await _refuse(send, str(e))

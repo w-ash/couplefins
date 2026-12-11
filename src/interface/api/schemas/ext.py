@@ -7,7 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
+from src.application.use_cases.service_tokens import ServicePrincipal
 
 
 class TokenSelfResponse(BaseModel):

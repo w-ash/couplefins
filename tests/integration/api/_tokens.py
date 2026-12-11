@@ -10,9 +10,9 @@ from httpx import AsyncClient, Auth, Request
 import pytest
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.service_tokens.manage import (
+from src.application.use_cases.service_tokens import (
     CreateTokenCommand,
-    CreateTokenUseCase,
+    create_token as create_token_record,
 )
 from src.domain.service_tokens import ROLES, RoleSpec
 from src.infrastructure.auth.service_token_secrets import new_service_token
@@ -71,9 +71,7 @@ async def create_token_at(
         actor_id=None,
     )
     issued = await execute_use_case(
-        lambda uow: CreateTokenUseCase(
-            new_secret=new_service_token, clock=lambda: created
-        ).execute(command, uow)
+        create_token_record, command, new_secret=new_service_token, now=created
     )
     return Bearer(issued.secret)
 

@@ -5,7 +5,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import structlog
 from structlog.stdlib import get_logger
 
-from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
+from src.application.use_cases.service_tokens import ServicePrincipal
 
 logger = get_logger()
 

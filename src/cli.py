@@ -14,7 +14,7 @@ page. They run against ``DATABASE__URL`` and work while the app is down.
 
 import argparse
 import asyncio
-from datetime import date
+from datetime import UTC, date, datetime
 import getpass
 import json
 from pathlib import Path
@@ -26,14 +26,12 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.service_tokens.manage import (
+from src.application.use_cases.service_tokens import (
     CreateTokenCommand,
-    CreateTokenUseCase,
-    RevokeTokenUseCase,
-    TokenActionCommand,
+    create_token,
     find_current_by_name,
     list_tokens,
-    utc_now,
+    revoke_token,
 )
 from src.application.use_cases.work.checks import (
     Manifest,
@@ -102,11 +100,7 @@ async def _tokens_create(args: argparse.Namespace) -> None:
         for_person_id=UUID(person) if person else None,
         actor_id=None,
     )
-    issued = await execute_use_case(
-        lambda uow: CreateTokenUseCase(new_secret=new_service_token).execute(
-            command, uow
-        )
-    )
+    issued = await execute_use_case(create_token, command, new_secret=new_service_token)
     t = issued.token
     print(f"{t.name} ({t.role}; {' '.join(t.scopes)}; expires {t.expires_at:%Y-%m-%d})")
     print("The token, shown once. Store it now (for example in the Keychain):")
@@ -114,7 +108,7 @@ async def _tokens_create(args: argparse.Namespace) -> None:
 
 
 async def _tokens_list() -> None:
-    now = utc_now()
+    now = datetime.now(UTC)
     undos = await execute_use_case(undo_counts)
     for t in await execute_use_case(list_tokens):
         lived = " long-lived" if is_long_lived(t.created_at, t.expires_at) else ""
@@ -127,9 +121,8 @@ async def _tokens_list() -> None:
 
 
 async def _tokens_revoke(name: str) -> None:
-    token = await execute_use_case(lambda uow: find_current_by_name(uow, name))
-    command = TokenActionCommand(token_id=token.id, actor_id=None)
-    await execute_use_case(lambda uow: RevokeTokenUseCase().execute(command, uow))
+    token = await execute_use_case(find_current_by_name, name)
+    await execute_use_case(revoke_token, token.id, None)
     print(f"Revoked {name}")
 
 

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from src.application.use_cases.service_tokens.manage import IssuedToken
+from src.application.use_cases.service_tokens import IssuedToken
 from src.domain.entities.service_token import ServiceToken, TokenState
 from src.domain.service_tokens import RoleSpec, is_long_lived
 

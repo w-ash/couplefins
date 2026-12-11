@@ -764,10 +764,12 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "unmark_account_joint",
     # 2026-12-10: service tokens are credentials. Owners create, rotate, and
     # revoke them on the Settings page; a chat must never mint or see one.
-    "CreateTokenUseCase",
-    "RotateTokenUseCase",
-    "RevokeTokenUseCase",
-    "EndOverlapUseCase",
+    "create_token",
+    "rotate_token",
+    "revoke_token",
+    "end_overlap",
+    "list_tokens",
+    "find_current_by_name",
     # 2026-12-10: the tracker's structural writes (links, dates, places, parties,
     # moves, merges, a decision's choice, priority lists) are made on the Work
     # pages, where the rules and the history show beside them. Chat reads every
@@ -818,7 +820,7 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "list_persons",
     "list_category_groups",
     # Resolves a bearer token on each /api/ext request; no person calls it.
-    "AuthenticateTokenUseCase",
+    "authenticate_token",
     # The importer's batch and its checks, on the importer's token only.
     "ImportBatchUseCase",
     "run_checks",

@@ -22,7 +22,7 @@ from src.application.use_cases.read_api import (
     read_meta,
     read_transactions,
 )
-from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
+from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work.checks import run_checks
 from src.application.use_cases.work.export import export_tracker, newest_change_id
 from src.application.use_cases.work.import_batch import (

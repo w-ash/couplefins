@@ -7,10 +7,9 @@ from structlog.stdlib import get_logger
 
 from src.application.chat.protocols import LLMClientProtocol
 from src.application.runner import execute_use_case
-from src.application.use_cases.service_tokens.authenticate import (
-    AuthenticateTokenCommand,
-    AuthenticateTokenUseCase,
+from src.application.use_cases.service_tokens import (
     ServicePrincipal,
+    authenticate_token,
 )
 from src.config.settings import get_settings
 from src.domain.entities.person import Person
@@ -93,11 +92,7 @@ async def get_service_principal(
     """
     route = request.url.path
     try:
-        principal = await execute_use_case(
-            lambda uow: AuthenticateTokenUseCase().execute(
-                AuthenticateTokenCommand(secret=_bearer(request), route=route), uow
-            )
-        )
+        principal = await execute_use_case(authenticate_token, _bearer(request), route)
     except AuthenticationError as e:
         logger.warning("service_token_refused", route=route, reason=str(e))
         raise

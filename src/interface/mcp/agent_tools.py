@@ -24,7 +24,7 @@ from src.application.chat.tracker_tools import (
 )
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
-from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
+from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work.agent_writes import (
     AgentCreateCommand,
     AgentCreateItemUseCase,

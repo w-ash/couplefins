@@ -35,7 +35,7 @@ from src.application.use_cases._shared.tracker_writes import (
     require_item_for_update,
     require_open,
 )
-from src.application.use_cases.service_tokens.manage import list_tokens
+from src.application.use_cases.service_tokens import list_tokens
 from src.application.use_cases.work.first_view import (
     FirstView,
     Line,
