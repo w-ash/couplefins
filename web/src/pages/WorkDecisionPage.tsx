@@ -142,19 +142,6 @@ export function WorkDecisionPage() {
               )}
             </Card>
 
-            <CostLines
-              itemId={decision.id}
-              empty="The plan model has no cost lines for these options."
-            />
-
-            {options.length > 0 && (
-              <DecisionTree
-                decisionId={decision.id}
-                title={decision.title}
-                index={index}
-              />
-            )}
-
             {choosing && (
               <Card as="section" aria-labelledby="work-choose">
                 <h2
@@ -178,6 +165,19 @@ export function WorkDecisionPage() {
                 </h2>
                 <DecisionActions decision={decision} />
               </Card>
+            )}
+
+            <CostLines
+              itemId={decision.id}
+              empty="The plan model has no cost lines for these options."
+            />
+
+            {options.length > 0 && (
+              <DecisionTree
+                decisionId={decision.id}
+                title={decision.title}
+                index={index}
+              />
             )}
 
             <HistoryList recordId={decision.id} names={index.names} />

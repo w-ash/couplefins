@@ -61,6 +61,18 @@ describe("WorkDecisionPage", () => {
     useIdentityStore.setState({ currentPersonId: ALICE_ID });
   });
 
+  it("puts Choose right after Options, before the costs and tree", async () => {
+    serveWork();
+    renderDecision();
+
+    const options = await screen.findByRole("region", { name: "Options" });
+    const choose = screen.getByRole("region", { name: "Choose" });
+    const costs = await screen.findByRole("region", { name: "Costs" });
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(options.compareDocumentPosition(choose) & follows).toBeTruthy();
+    expect(choose.compareDocumentPosition(costs) & follows).toBeTruthy();
+  });
+
   it("shows the options, each option's work, decide-by, and the fallback", async () => {
     serveWork();
     renderDecision();
