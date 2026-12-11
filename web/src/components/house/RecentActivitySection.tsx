@@ -1,5 +1,6 @@
 import type { ActivityRowResponse } from "@/api/generated/model";
 import { PersonBadge } from "@/components/PersonBadge";
+import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
@@ -8,7 +9,7 @@ import {
   formatDate,
   formatSignedCurrency,
 } from "@/lib/format";
-import { type Owner, ownerAmount } from "@/lib/house";
+import { ACTIVITY_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
@@ -16,21 +17,18 @@ import {
   headerCellClass,
   tableHeaderRowClass,
 } from "@/lib/layout";
-import { ActivityKindPill } from "./ActivityKindPill";
+import { usePersonMaps } from "@/lib/persons";
 
 export function RecentActivitySection({
   activity,
   owners,
-  getPersonName,
-  getPersonColor,
-  example = false,
+  example,
 }: {
-  example?: boolean;
+  example: boolean;
   activity: ActivityRowResponse[];
   owners: Owner[];
-  getPersonName: (id: string) => string;
-  getPersonColor: (id: string) => string;
 }) {
+  const { getPersonName, getPersonColor } = usePersonMaps(owners);
   const sharesText = (row: ActivityRowResponse) =>
     owners
       .map((o) => `${o.name} ${formatCurrency(ownerAmount(row.shares, o.id))}`)
@@ -71,7 +69,7 @@ export function RecentActivitySection({
               {activity.map((row) => (
                 <tr
                   key={row.id}
-                  className="border-b border-border/60 align-top"
+                  className="border-b border-border-muted align-top"
                 >
                   <td className={cn(cellClass, "whitespace-nowrap")}>
                     {formatDate(row.date)}
@@ -91,7 +89,7 @@ export function RecentActivitySection({
                     )}
                   </td>
                   <td className={cellClass}>
-                    <ActivityKindPill kind={row.kind} />
+                    <Pill>{ACTIVITY_KIND_LABELS[row.kind]}</Pill>
                   </td>
                   <td className={cellClass}>{row.budget_line ?? "—"}</td>
                   <td

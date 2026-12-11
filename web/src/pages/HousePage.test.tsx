@@ -2,7 +2,7 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HouseResponse } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
-import { makeHouseResponse } from "@/test/house-fixtures";
+import { makeHouseResponse, makeLoanRecord } from "@/test/house-fixtures";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
@@ -18,44 +18,8 @@ function serveHouse(response: HouseResponse) {
   server.use(http.get("/api/v1/house", () => HttpResponse.json(response)));
 }
 
-function withExamples(sections: string[]): HouseResponse {
-  return {
-    ...makeHouseResponse(),
-    example_sections: sections,
-  } as HouseResponse;
-}
-
-const loanRecord = {
-  id: "loan-1",
-  name: "Family loan",
-  slug: "family-loan",
-  tag: "loan:family-loan",
-  lender: "Example Bank",
-  kind: "interest_only",
-  principal: 250000,
-  annual_rate: 4.5,
-  payment: 937.5,
-  term_months: 360,
-  first_due_on: "2026-01-01",
-  statement_balance: 250000,
-  statement_balance_as_of: "2026-10-01",
-  replaced_by_loan_id: null,
-  closed_on: null,
-  notes: "",
-  created_at: "2026-01-01T00:00:00Z",
-};
-
-function loansSection(): HTMLElement {
-  return document.querySelector(
-    'section[aria-labelledby="house-loans"]',
-  ) as HTMLElement;
-}
-
-function upcomingSection(): HTMLElement {
-  return document.querySelector(
-    'section[aria-labelledby="house-upcoming"]',
-  ) as HTMLElement;
-}
+const loansSection = () => screen.getByRole("region", { name: "Loans" });
+const upcomingSection = () => screen.getByRole("region", { name: "Upcoming" });
 
 describe("HousePage", () => {
   beforeEach(() => {
@@ -63,28 +27,22 @@ describe("HousePage", () => {
     server.use(
       http.get("/api/v1/house/manual-entries", () => HttpResponse.json([])),
       http.get("/api/v1/house/loans", () =>
-        HttpResponse.json([{ ...loanRecord }]),
+        HttpResponse.json([makeLoanRecord()]),
       ),
       http.get("/api/v1/house/obligations", () => HttpResponse.json([])),
     );
   });
 
-  it("shows the example notice only for example data", async () => {
+  it("shows the example notice for example data", async () => {
     serveHouse(makeHouseResponse());
-    const { unmount } = renderWithProviders(<HousePage />);
+    renderWithProviders(<HousePage />);
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Example figures",
     );
-    unmount();
-
-    serveHouse(makeHouseResponse({ example_sections: [] }));
-    renderWithProviders(<HousePage />);
-    await screen.findByRole("heading", { name: "Put in" });
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("marks only the sections named in example_sections", async () => {
-    serveHouse(withExamples(["put_in", "loans"]));
+    serveHouse(makeHouseResponse({ example_sections: ["put_in", "loans"] }));
     renderWithProviders(<HousePage />);
     await screen.findByRole("heading", { name: "Put in" });
 
@@ -97,7 +55,7 @@ describe("HousePage", () => {
   });
 
   it("shows no notice or pills once every section is real", async () => {
-    serveHouse(withExamples([]));
+    serveHouse(makeHouseResponse({ example_sections: [] }));
     renderWithProviders(<HousePage />);
     await screen.findByRole("heading", { name: "Put in" });
 
@@ -141,7 +99,9 @@ describe("HousePage", () => {
 
   it("renders real set-aside buckets, the unassigned one last and muted", async () => {
     serveHouse(
-      withExamples(["put_in", "loans", "upcoming", "recent_activity"]),
+      makeHouseResponse({
+        example_sections: ["put_in", "loans", "upcoming", "recent_activity"],
+      }),
     );
     renderWithProviders(<HousePage />);
 
@@ -247,23 +207,21 @@ describe("HousePage", () => {
   });
 
   it("shows the asset name and no Example pills on real Put in and Shares", async () => {
-    serveHouse(withExamples(["loans", "upcoming"]));
+    serveHouse(makeHouseResponse({ example_sections: ["loans", "upcoming"] }));
     renderWithProviders(<HousePage />);
 
     expect(await screen.findByText("Maple Street")).toBeInTheDocument();
     expect(screen.queryByText("No house set up yet")).not.toBeInTheDocument();
     const pills = screen.getAllByText("Example");
     expect(pills).toHaveLength(2);
-    for (const id of ["house-put-in", "house-shares"]) {
-      const section = document.querySelector(
-        `section[aria-labelledby="${id}"]`,
-      ) as HTMLElement;
+    for (const name of ["Put in", "Shares"]) {
+      const section = screen.getByRole("region", { name });
       expect(within(section).queryByText("Example")).not.toBeInTheDocument();
     }
   });
 
   it("records a credit with the entered split", async () => {
-    serveHouse(withExamples([]));
+    serveHouse(makeHouseResponse({ example_sections: [] }));
     let body: unknown;
     server.use(
       http.post("/api/v1/house/manual-entries", async ({ request }) => {
@@ -315,7 +273,7 @@ describe("HousePage", () => {
   });
 
   it("sends nothing when the credit dialog is cancelled", async () => {
-    serveHouse(withExamples([]));
+    serveHouse(makeHouseResponse({ example_sections: [] }));
     let posted = false;
     server.use(
       http.post("/api/v1/house/manual-entries", () => {
@@ -338,7 +296,7 @@ describe("HousePage", () => {
   });
 
   it("shows the server message when a credit is refused", async () => {
-    serveHouse(withExamples([]));
+    serveHouse(makeHouseResponse({ example_sections: [] }));
     server.use(
       http.post("/api/v1/house/manual-entries", () =>
         HttpResponse.json(
@@ -364,7 +322,7 @@ describe("HousePage", () => {
   });
 
   it("lists recorded credits and deletes one after confirming", async () => {
-    serveHouse(withExamples([]));
+    serveHouse(makeHouseResponse({ example_sections: [] }));
     let deleted: string | undefined;
     server.use(
       http.get("/api/v1/house/manual-entries", () =>
@@ -404,7 +362,7 @@ describe("HousePage", () => {
   });
 
   it("says so when no credits are recorded", async () => {
-    serveHouse(withExamples([]));
+    serveHouse(makeHouseResponse({ example_sections: [] }));
     renderWithProviders(<HousePage />);
     expect(
       await screen.findByText("No credits recorded by hand yet."),
@@ -413,7 +371,7 @@ describe("HousePage", () => {
 
   describe("loans", () => {
     it("hides loan actions on example data", async () => {
-      serveHouse(withExamples(["loans"]));
+      serveHouse(makeHouseResponse({ example_sections: ["loans"] }));
       renderWithProviders(<HousePage />);
       await screen.findByRole("heading", { name: "Loans" });
       const section = loansSection();
@@ -439,7 +397,7 @@ describe("HousePage", () => {
     });
 
     it("renders each open loan's figures, statement and tag", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       renderWithProviders(<HousePage />);
       await screen.findByRole("heading", { name: "Loans" });
       const section = loansSection();
@@ -465,7 +423,7 @@ describe("HousePage", () => {
     });
 
     it("lists past loans under a disclosure with their replacement", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       renderWithProviders(<HousePage />);
       await screen.findByRole("heading", { name: "Loans" });
 
@@ -480,7 +438,7 @@ describe("HousePage", () => {
     });
 
     it("records a loan with the entered terms", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let body: unknown;
       server.use(
         http.post("/api/v1/house/loans", async ({ request }) => {
@@ -539,7 +497,7 @@ describe("HousePage", () => {
     });
 
     it("replaces a loan at refinance, pre-filled from the old one", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let posted: { url: string; body: unknown } | undefined;
       server.use(
         http.post("/api/v1/house/loans/:id/replace", async ({ request }) => {
@@ -580,7 +538,7 @@ describe("HousePage", () => {
     });
 
     it("posts a new statement balance", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let body: unknown;
       server.use(
         http.put("/api/v1/house/loans/:id/statement", async ({ request }) => {
@@ -613,7 +571,7 @@ describe("HousePage", () => {
     });
 
     it("closes a loan on the chosen date", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let body: unknown;
       server.use(
         http.post("/api/v1/house/loans/:id/close", async ({ request }) => {
@@ -639,7 +597,7 @@ describe("HousePage", () => {
     });
 
     it("shows the server's message when a loan cannot be deleted", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       server.use(
         http.delete("/api/v1/house/loans/:id", () =>
           HttpResponse.json(
@@ -670,7 +628,7 @@ describe("HousePage", () => {
     });
 
     it("adds the next payments and says how many", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let body: unknown;
       server.use(
         http.post(
@@ -700,7 +658,7 @@ describe("HousePage", () => {
     });
 
     it("says when there is nothing to add", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       server.use(
         http.post("/api/v1/house/loans/:id/payment-obligations", () =>
           HttpResponse.json([], { status: 201 }),
@@ -720,7 +678,7 @@ describe("HousePage", () => {
 
   describe("upcoming obligations", () => {
     it("shows a status pill with text on every row", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       renderWithProviders(<HousePage />);
       await screen.findByRole("heading", { name: "Upcoming" });
       const section = upcomingSection();
@@ -742,7 +700,7 @@ describe("HousePage", () => {
     });
 
     it("lists candidate rows and marks the chosen one paid", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let body: unknown;
       server.use(
         http.get("/api/v1/house/obligations/:id/candidates", () =>
@@ -800,7 +758,7 @@ describe("HousePage", () => {
     });
 
     it("says so when no rows match", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       server.use(
         http.get("/api/v1/house/obligations/:id/candidates", () =>
           HttpResponse.json([]),
@@ -821,7 +779,7 @@ describe("HousePage", () => {
     });
 
     it("shows the error, not an empty list, when candidates fail", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       server.use(
         http.get("/api/v1/house/obligations/:id/candidates", () =>
           HttpResponse.json(
@@ -844,7 +802,7 @@ describe("HousePage", () => {
     });
 
     it("hides row actions on example data", async () => {
-      serveHouse(withExamples(["upcoming"]));
+      serveHouse(makeHouseResponse({ example_sections: ["upcoming"] }));
       renderWithProviders(<HousePage />);
       await screen.findByRole("heading", { name: "Upcoming" });
       const section = upcomingSection();
@@ -867,7 +825,7 @@ describe("HousePage", () => {
     });
 
     it("needs a loan before a loan payment can be recorded", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       const user = userEvent.setup();
       renderWithProviders(<HousePage />);
 
@@ -891,7 +849,7 @@ describe("HousePage", () => {
     });
 
     it("unmarks a paid obligation", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let body: unknown;
       server.use(
         http.put(
@@ -912,7 +870,7 @@ describe("HousePage", () => {
     });
 
     it("records an obligation tied to a loan", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let body: unknown;
       server.use(
         http.post("/api/v1/house/obligations", async ({ request }) => {
@@ -963,7 +921,7 @@ describe("HousePage", () => {
     });
 
     it("edits an obligation with a PUT", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let posted: { url: string; body: unknown } | undefined;
       server.use(
         http.put("/api/v1/house/obligations/:id", async ({ request }) => {
@@ -994,7 +952,7 @@ describe("HousePage", () => {
     });
 
     it("deletes an obligation after confirming", async () => {
-      serveHouse(withExamples([]));
+      serveHouse(makeHouseResponse({ example_sections: [] }));
       let deleted: string | undefined;
       server.use(
         http.delete("/api/v1/house/obligations/:id", ({ params }) => {

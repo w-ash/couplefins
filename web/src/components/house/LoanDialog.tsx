@@ -12,7 +12,7 @@ import { LOAN_KIND_LABELS } from "@/lib/house";
 import { useSaved } from "@/lib/query-keys";
 
 /** The loan being refinanced; its terms pre-fill the replacement. */
-export interface ReplacingLoan {
+interface ReplacingLoan {
   loan: LoanResponse;
   record: LoanRecordResponse | undefined;
 }
@@ -189,11 +189,11 @@ function LoanForm({
 /** Dialog to record a loan, or to replace one at a refinance. */
 export function LoanDialog({
   open,
-  replacing = null,
+  replacing,
   onClose,
 }: {
   open: boolean;
-  replacing?: ReplacingLoan | null;
+  replacing: ReplacingLoan | null;
   onClose: () => void;
 }) {
   return (

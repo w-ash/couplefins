@@ -44,9 +44,9 @@ function FooterRow({
 export function SetAsideSection({
   setAside,
   owners,
-  example = false,
+  example,
 }: {
-  example?: boolean;
+  example: boolean;
   setAside: SetAsideSectionResponse;
   owners: Owner[];
 }) {
@@ -76,7 +76,7 @@ export function SetAsideSection({
               {setAside.buckets.map((b) => (
                 <tr
                   key={b.name}
-                  className="border-b border-border/60 align-top"
+                  className="border-b border-border-muted align-top"
                 >
                   <td
                     className={cn(
@@ -160,7 +160,7 @@ export function SetAsideSection({
                   const d = forOwner(setAside.owners, o.id);
                   return (
                     d && (
-                      <tr key={o.id} className="border-b border-border/60">
+                      <tr key={o.id} className="border-b border-border-muted">
                         <td className={cellClass}>{o.name}</td>
                         <td className={amountCellClass}>
                           {formatCurrency(d.own_deposits)}

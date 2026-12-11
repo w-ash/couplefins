@@ -24,7 +24,11 @@ import { Section, SectionEmpty } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { OBLIGATION_KIND_LABELS, OBLIGATION_STATUS_LABELS } from "@/lib/house";
+import {
+  detailsSummaryClass,
+  OBLIGATION_KIND_LABELS,
+  OBLIGATION_STATUS_LABELS,
+} from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
@@ -104,7 +108,7 @@ function RecentlyPaid({
   if (paid.length === 0) return null;
   return (
     <details className="mt-4" open={paid.length <= 3}>
-      <summary className="cursor-pointer text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <summary className={detailsSummaryClass}>
         Recently paid ({paid.length})
       </summary>
       <div className="mt-2 overflow-x-auto">
@@ -130,7 +134,7 @@ function RecentlyPaid({
           </thead>
           <tbody>
             {paid.map((o) => (
-              <tr key={o.id} className="border-b border-border/60 align-top">
+              <tr key={o.id} className="border-b border-border-muted align-top">
                 <WhatCell o={o} />
                 <td className={cellClass}>
                   <StatusPill status={o.status} />
@@ -170,18 +174,17 @@ export function UpcomingSection({
   upcoming,
   recentPaid,
   loans,
-  pastLoans = [],
-  example = false,
+  pastLoans,
+  example,
 }: {
-  example?: boolean;
-  pastLoans?: PastLoanResponse[];
+  example: boolean;
+  pastLoans: PastLoanResponse[];
   upcoming: ObligationResponse[];
   recentPaid: ObligationResponse[];
   loans: LoanResponse[];
 }) {
   const { data: records = [] } = useListObligations();
-  const [recording, setRecording] = useState(false);
-  const [editing, setEditing] = useState<EditingObligation | null>(null);
+  const [form, setForm] = useState<EditingObligation | "new" | null>(null);
   const [marking, setMarking] = useState<ObligationResponse | null>(null);
   const [deleting, setDeleting] = useState<ObligationResponse | null>(null);
   const unmark = useMarkObligationPaid(useSaved("house"));
@@ -196,7 +199,7 @@ export function UpcomingSection({
         <Button
           variant="secondary"
           icon={<Plus className="size-4" />}
-          onClick={() => setRecording(true)}
+          onClick={() => setForm("new")}
         >
           Record an obligation
         </Button>
@@ -234,7 +237,10 @@ export function UpcomingSection({
             </thead>
             <tbody>
               {upcoming.map((o) => (
-                <tr key={o.id} className="border-b border-border/60 align-top">
+                <tr
+                  key={o.id}
+                  className="border-b border-border-muted align-top"
+                >
                   <WhatCell o={o} />
                   <td className={cellClass}>
                     <StatusPill status={o.status} />
@@ -271,7 +277,7 @@ export function UpcomingSection({
                           size="sm"
                           aria-label={`Edit ${o.name}`}
                           onClick={() =>
-                            setEditing({
+                            setForm({
                               obligation: o,
                               record: records.find((r) => r.id === o.id),
                             })
@@ -306,16 +312,11 @@ export function UpcomingSection({
         }
       />
       <ObligationDialog
-        open={recording}
-        loans={loans}
-        onClose={() => setRecording(false)}
-      />
-      <ObligationDialog
-        open={editing !== null}
-        editing={editing}
-        loans={loans}
-        pastLoans={pastLoans}
-        onClose={() => setEditing(null)}
+        open={form !== null}
+        editing={form === "new" ? null : form}
+        // An obligation being edited may belong to a loan since closed.
+        loans={form === "new" ? loans : [...loans, ...pastLoans]}
+        onClose={() => setForm(null)}
       />
       <MarkPaidDialog obligation={marking} onClose={() => setMarking(null)} />
       <DeleteObligationDialog

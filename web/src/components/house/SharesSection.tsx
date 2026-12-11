@@ -5,22 +5,19 @@ import { Section } from "@/components/Section";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { forOwner, type Owner } from "@/lib/house";
 import { nestedCardClass } from "@/lib/layout";
-import { getPersonBarColor } from "@/lib/persons";
+import { getPersonBarColor, usePersonMaps } from "@/lib/persons";
 import { ShareHistoryChart } from "./ShareHistoryChart";
 
 export function SharesSection({
   shares,
   owners,
-  getPersonColor,
-  getPersonIndex,
-  example = false,
+  example,
 }: {
-  example?: boolean;
+  example: boolean;
   shares: SharesSectionResponse;
   owners: Owner[];
-  getPersonColor: (id: string) => string;
-  getPersonIndex: (id: string) => number;
 }) {
+  const { getPersonColor, getPersonIndex } = usePersonMaps(owners);
   return (
     <Section
       example={example}
@@ -56,11 +53,7 @@ export function SharesSection({
         })}
       </div>
       <div className="mt-4">
-        <ShareHistoryChart
-          history={shares.history}
-          owners={owners}
-          getPersonIndex={getPersonIndex}
-        />
+        <ShareHistoryChart history={shares.history} owners={owners} />
       </div>
     </Section>
   );

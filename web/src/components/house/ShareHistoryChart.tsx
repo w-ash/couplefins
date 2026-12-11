@@ -18,7 +18,7 @@ import {
 } from "@/components/charts";
 import { formatCurrency, formatMonthYear, formatPercent } from "@/lib/format";
 import { forOwner, type Owner } from "@/lib/house";
-import { getPersonChartColor } from "@/lib/persons";
+import { getPersonChartColor, usePersonMaps } from "@/lib/persons";
 
 /** One served month: its label, the point itself, and each owner's percent by id. */
 interface Row {
@@ -31,14 +31,11 @@ interface Row {
 export function ShareHistoryChart({
   history,
   owners,
-  getPersonIndex,
-  height = 160,
 }: {
   history: ShareHistoryPointResponse[];
   owners: Owner[];
-  getPersonIndex: (id: string) => number;
-  height?: number;
 }) {
+  const { getPersonIndex } = usePersonMaps(owners);
   const rows = useMemo(
     () =>
       history.map(
@@ -62,7 +59,7 @@ export function ShareHistoryChart({
         role="img"
         aria-label={`Share of the house over time for ${owners.map((o) => o.name).join(" and ")}`}
       >
-        <ResponsiveContainer width="100%" height={height}>
+        <ResponsiveContainer width="100%" height={160}>
           <LineChart
             data={rows}
             margin={{ top: 8, right: 8, bottom: 0, left: 8 }}

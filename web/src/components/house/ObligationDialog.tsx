@@ -31,12 +31,10 @@ type LoanChoice = Pick<LoanResponse, "id" | "name">;
 function ObligationForm({
   editing,
   loans,
-  pastLoans,
   onClose,
 }: {
   editing: EditingObligation | null;
   loans: LoanChoice[];
-  pastLoans: LoanChoice[];
   onClose: () => void;
 }) {
   const ob = editing?.obligation;
@@ -103,7 +101,7 @@ function ObligationForm({
       {kind === "loan_payment" && (
         <Select label="Loan" value={loanId} onChange={setLoanId}>
           <option value="">Choose a loan</option>
-          <NamedOptions records={editing ? [...loans, ...pastLoans] : loans} />
+          <NamedOptions records={loans} />
         </Select>
       )}
       <TextField
@@ -147,18 +145,16 @@ function ObligationForm({
   );
 }
 
-/** Dialog to record an obligation, or edit one. */
+/** Dialog to record an obligation, or edit one. `loans` are the loans it may pay. */
 export function ObligationDialog({
   open,
-  editing = null,
+  editing,
   loans,
-  pastLoans = [],
   onClose,
 }: {
   open: boolean;
-  editing?: EditingObligation | null;
+  editing: EditingObligation | null;
   loans: LoanChoice[];
-  pastLoans?: LoanChoice[];
   onClose: () => void;
 }) {
   return (
@@ -168,12 +164,7 @@ export function ObligationDialog({
       title={editing ? "Edit obligation" : "Record an obligation"}
       subtitle="Something that comes due, and the pot that pays it."
     >
-      <ObligationForm
-        editing={editing}
-        loans={loans}
-        pastLoans={pastLoans}
-        onClose={onClose}
-      />
+      <ObligationForm editing={editing} loans={loans} onClose={onClose} />
     </Dialog>
   );
 }

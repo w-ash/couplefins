@@ -15,9 +15,9 @@ import {
 export function PutInSection({
   putIn,
   owners,
-  example = false,
+  example,
 }: {
-  example?: boolean;
+  example: boolean;
   putIn: PutInSectionResponse;
   owners: Owner[];
 }) {
@@ -56,7 +56,7 @@ export function PutInSection({
           </thead>
           <tbody>
             {putIn.kinds.map((row) => (
-              <tr key={row.kind} className="border-b border-border/60">
+              <tr key={row.kind} className="border-b border-border-muted">
                 <td className={cellClass}>
                   {CONTRIBUTION_KIND_LABELS[row.kind]}
                 </td>
