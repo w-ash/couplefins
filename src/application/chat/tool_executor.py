@@ -70,11 +70,6 @@ from src.application.use_cases.dashboard import (
     GetDashboardResult,
     get_dashboard,
 )
-from src.application.use_cases.get_upload_history import (
-    GetUploadHistoryCommand,
-    GetUploadHistoryResult,
-    GetUploadHistoryUseCase,
-)
 from src.application.use_cases.house import (
     HOUSE_SECTIONS,
     GetHouseResult,
@@ -109,6 +104,7 @@ from src.application.use_cases.transactions import (
     search_transactions,
     validate_bulk_changes,
 )
+from src.application.use_cases.uploads import get_upload_history
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.co_owned_asset import CoOwnedAsset, ordered_kinds
 from src.domain.entities.person import Person
@@ -771,13 +767,11 @@ async def handle_get_upload_history(
             cast(int, tool_input.get("limit", _DEFAULT_UPLOAD_HISTORY)), _MAX_LIST_ROWS
         ),
     )
-    result: GetUploadHistoryResult = await execute_use_case(
-        lambda uow: GetUploadHistoryUseCase().execute(GetUploadHistoryCommand(), uow)
-    )
-    newest_first = sorted(result.entries, key=lambda e: e.uploaded_at, reverse=True)
+    entries = await execute_use_case(get_upload_history)
+    newest_first = sorted(entries, key=lambda e: e.uploaded_at, reverse=True)
     shown = newest_first[:limit]
     return {
-        "total_count": len(result.entries),
+        "total_count": len(entries),
         "showing": len(shown),
         "uploads": [
             {

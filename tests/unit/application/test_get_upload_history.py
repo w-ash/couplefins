@@ -1,9 +1,6 @@
 from datetime import UTC, date, datetime
 
-from src.application.use_cases.get_upload_history import (
-    GetUploadHistoryCommand,
-    GetUploadHistoryUseCase,
-)
+from src.application.use_cases.uploads import get_upload_history
 from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.mocks import make_mock_uow
 
@@ -36,20 +33,20 @@ async def test_enriches_with_person_names() -> None:
         ),
     ]
 
-    result = await GetUploadHistoryUseCase().execute(GetUploadHistoryCommand(), uow)
+    result = await get_upload_history(uow)
 
-    assert len(result.entries) == 2
-    assert result.entries[0].person_name == "Alice"
-    assert result.entries[0].transaction_count == 47
-    assert result.entries[0].household_count == 23
-    assert result.entries[1].person_name == "Bob"
-    assert result.entries[1].filename == "bob-jan.csv"
+    assert len(result) == 2
+    assert result[0].person_name == "Alice"
+    assert result[0].transaction_count == 47
+    assert result[0].household_count == 23
+    assert result[1].person_name == "Bob"
+    assert result[1].filename == "bob-jan.csv"
 
 
 async def test_empty_result() -> None:
     uow = make_mock_uow()
     uow.uploads.get_all_with_transaction_counts.return_value = []
 
-    result = await GetUploadHistoryUseCase().execute(GetUploadHistoryCommand(), uow)
+    result = await get_upload_history(uow)
 
-    assert result.entries == []
+    assert result == []

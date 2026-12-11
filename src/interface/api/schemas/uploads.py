@@ -3,12 +3,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from src.application.use_cases.get_upload_history import (
-    GetUploadHistoryResult,
+from src.application.use_cases.uploads import (
+    PreviewCsvResult,
+    PreviewTransaction,
+    UploadCsvResult,
     UploadHistoryEntry,
 )
-from src.application.use_cases.preview_csv import PreviewCsvResult, PreviewTransaction
-from src.application.use_cases.upload_csv import UploadCsvResult
 from src.interface.api.schemas.types import MoneyField
 
 
@@ -42,9 +42,9 @@ class UploadHistoryResponse(BaseModel):
     entries: list[UploadHistoryEntryResponse]
 
     @classmethod
-    def from_result(cls, result: GetUploadHistoryResult) -> UploadHistoryResponse:
+    def from_entries(cls, entries: list[UploadHistoryEntry]) -> UploadHistoryResponse:
         return cls(
-            entries=[UploadHistoryEntryResponse.from_entry(e) for e in result.entries],
+            entries=[UploadHistoryEntryResponse.from_entry(e) for e in entries],
         )
 
 

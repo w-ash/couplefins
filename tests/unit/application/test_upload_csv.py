@@ -6,7 +6,7 @@ import uuid
 
 import pytest
 
-from src.application.use_cases.upload_csv import UploadCsvCommand, UploadCsvUseCase
+from src.application.use_cases.uploads import UploadCsvCommand, upload_csv
 from src.domain.entities.account import joint_account_id, personal_account_id
 from src.domain.entities.category import Category
 from src.domain.entities.person import Person
@@ -55,7 +55,7 @@ async def test_uploads_all_new_transactions() -> None:
     ]
     command = _make_command(person_id=person.id)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.new_count == 3
     assert result.updated_count == 0
@@ -92,7 +92,7 @@ async def test_skips_unchanged_transactions() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.new_count == 0
     assert result.updated_count == 0
@@ -128,7 +128,7 @@ async def test_updates_accepted_changes() -> None:
         accepted_change_ids=frozenset({existing.id}),
     )
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.new_count == 0
     assert result.updated_count == 1
@@ -163,7 +163,7 @@ async def test_skips_rejected_changes() -> None:
     # No accepted_change_ids → reject the change
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.new_count == 0
     assert result.updated_count == 0
@@ -203,7 +203,7 @@ async def test_date_edited_row_still_matches_by_original_date() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.new_count == 0
     assert result.skipped_count == 1
@@ -223,7 +223,7 @@ async def test_auto_creates_unmapped_categories_on_upload() -> None:
     ]
     command = _make_command()
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     # "Dining Out" and "Gas" are new → auto-created with group_id=None
     uow.categories.save_batch.assert_called_once()
@@ -245,7 +245,7 @@ async def test_reports_existing_unmapped_categories() -> None:
     ]
     command = _make_command()
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     # No new categories to create
     uow.categories.save_batch.assert_not_called()
@@ -259,7 +259,7 @@ async def test_raises_not_found_for_missing_person() -> None:
     command = _make_command()
 
     with pytest.raises(NotFoundError, match="Person"):
-        await UploadCsvUseCase().execute(command, uow)
+        await upload_csv(uow, command)
 
 
 async def test_handles_empty_csv() -> None:
@@ -268,7 +268,7 @@ async def test_handles_empty_csv() -> None:
     csv_text = monarch_csv()
     command = _make_command(csv_text=csv_text)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.new_count == 0
     assert result.updated_count == 0
@@ -287,7 +287,7 @@ async def test_adjustment_rows_not_imported() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.new_count == 1
     assert result.skipped_adjustment_count == 1
@@ -328,7 +328,7 @@ async def test_reupload_deletes_rows_missing_from_csv() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.removed_count == 1
     assert result.warnings == []
@@ -362,7 +362,7 @@ async def test_removed_settlement_linked_row_unlinks_with_warning() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert result.removed_count == 1
     assert len(result.warnings) == 1
@@ -395,7 +395,7 @@ async def test_a_removed_row_that_paid_an_obligation_warns() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await UploadCsvUseCase().execute(command, uow)
+    result = await upload_csv(uow, command)
 
     assert len(result.warnings) == 1
     assert "County Tax Office" in result.warnings[0]
@@ -437,7 +437,7 @@ async def test_rejects_removal_from_finalized_month() -> None:
     command = _make_command(csv_text=csv, person_id=person.id)
 
     with pytest.raises(PeriodFinalizedError, match="February 2026"):
-        await UploadCsvUseCase().execute(command, uow)
+        await upload_csv(uow, command)
 
     checked = uow.reconciliation_periods.get_by_periods.call_args[0][0]
     assert {(2026, 1), (2026, 2)} <= checked
@@ -491,7 +491,7 @@ async def test_rejects_accepted_change_to_finalized_month() -> None:
     )
 
     with pytest.raises(PeriodFinalizedError, match="February 2026"):
-        await UploadCsvUseCase().execute(command, uow)
+        await upload_csv(uow, command)
 
     checked = uow.reconciliation_periods.get_by_periods.call_args[0][0]
     assert {(2026, 1), (2026, 2)} <= checked
@@ -514,7 +514,7 @@ async def test_rejects_upload_to_finalized_month() -> None:
     command = _make_command()
 
     with pytest.raises(PeriodFinalizedError, match="January 2026"):
-        await UploadCsvUseCase().execute(command, uow)
+        await upload_csv(uow, command)
 
     uow.commit.assert_not_called()
 
@@ -524,7 +524,7 @@ async def test_records_importer_and_file_hash() -> None:
     person = make_person()
     uow.persons.get_by_id.return_value = person
 
-    await UploadCsvUseCase().execute(_make_command(person_id=person.id), uow)
+    await upload_csv(uow, _make_command(person_id=person.id))
 
     upload = uow.uploads.save.call_args.args[0]
     assert upload.importer == "monarch_csv"
@@ -536,7 +536,7 @@ async def test_adds_the_account_each_new_row_names() -> None:
     person = make_person()
     uow.persons.get_by_id.return_value = person
 
-    await UploadCsvUseCase().execute(_make_command(person_id=person.id), uow)
+    await upload_csv(uow, _make_command(person_id=person.id))
 
     (accounts,) = uow.accounts.add_missing.call_args.args
     chase = personal_account_id(person.id, "Chase")
@@ -568,9 +568,7 @@ async def test_adds_no_accounts_when_no_row_is_new() -> None:
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",shared\n'
     )
 
-    await UploadCsvUseCase().execute(
-        _make_command(csv_text=csv, person_id=person.id), uow
-    )
+    await upload_csv(uow, _make_command(csv_text=csv, person_id=person.id))
 
     uow.accounts.add_missing.assert_not_called()
 
@@ -596,7 +594,7 @@ async def test_rows_on_a_joint_label_import_into_the_joint_account() -> None:
     """US-IMPORT-5: no payer, household, unsplit, outside settlement."""
     uow = _joint_uow(ALICE)
 
-    await UploadCsvUseCase().execute(_make_command(JOINT_CSV, ALICE.id), uow)
+    await upload_csv(uow, _make_command(JOINT_CSV, ALICE.id))
 
     saved = uow.transactions.save_batch.call_args.args[0]
     [hardware] = [tx for tx in saved if tx.account == "Joint Checking"]
@@ -628,7 +626,7 @@ async def test_partner_upload_of_the_same_joint_rows_adds_nothing() -> None:
     ]
     joint_only = "\n".join(JOINT_CSV.splitlines()[:2]) + "\n"
 
-    result = await UploadCsvUseCase().execute(_make_command(joint_only, BOB.id), uow)
+    result = await upload_csv(uow, _make_command(joint_only, BOB.id))
 
     assert (result.new_count, result.skipped_count, result.removed_count) == (0, 1, 0)
     uow.transactions.save_batch.assert_not_called()
@@ -648,7 +646,7 @@ async def test_file_not_naming_the_joint_account_leaves_it_alone() -> None:
         '2026-01-16,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",\n'
     )
 
-    await UploadCsvUseCase().execute(_make_command(chase_only, ALICE.id), uow)
+    await upload_csv(uow, _make_command(chase_only, ALICE.id))
 
     (account_ids, *_) = (
         uow.transactions.get_by_account_ids_and_original_date_range.call_args.args
@@ -672,7 +670,7 @@ async def test_partners_file_lacking_a_joint_row_the_other_imported_removes_noth
     uow.transactions.get_by_account_ids_and_original_date_range.return_value = [alices]
     joint_only = "\n".join(JOINT_CSV.splitlines()[:2]) + "\n"
 
-    result = await UploadCsvUseCase().execute(_make_command(joint_only, BOB.id), uow)
+    result = await upload_csv(uow, _make_command(joint_only, BOB.id))
 
     assert result.removed_count == 0
     uow.transactions.delete_by_ids.assert_not_called()
@@ -690,7 +688,7 @@ async def test_uploaders_later_file_lacking_their_joint_row_removes_it() -> None
     uow.transactions.get_by_account_ids_and_original_date_range.return_value = [alices]
     joint_only = "\n".join(JOINT_CSV.splitlines()[:2]) + "\n"
 
-    result = await UploadCsvUseCase().execute(_make_command(joint_only, ALICE.id), uow)
+    result = await upload_csv(uow, _make_command(joint_only, ALICE.id))
 
     assert result.removed_count == 1
     uow.transactions.delete_by_ids.assert_awaited_once_with([alices.id])

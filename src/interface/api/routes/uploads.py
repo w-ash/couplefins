@@ -4,9 +4,8 @@ from fastapi import APIRouter, Depends, Form, UploadFile
 from pydantic import TypeAdapter, ValidationError as PydanticValidationError
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.get_upload_history import get_upload_history
-from src.application.use_cases.preview_csv import PreviewCsvCommand, PreviewCsvUseCase
-from src.application.use_cases.upload_csv import UploadCsvCommand, UploadCsvUseCase
+from src.application.use_cases import uploads
+from src.application.use_cases.uploads import PreviewCsvCommand, UploadCsvCommand
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
 from src.infrastructure.events.event_bus import event_bus
@@ -28,8 +27,8 @@ _change_ids_adapter = TypeAdapter(list[str])
 
 @router.get("/history")
 async def upload_history() -> UploadHistoryResponse:
-    result = await execute_use_case(get_upload_history)
-    return UploadHistoryResponse.from_result(result)
+    result = await execute_use_case(uploads.get_upload_history)
+    return UploadHistoryResponse.from_entries(result)
 
 
 @router.post("/preview")
@@ -38,9 +37,7 @@ async def post_upload_preview(
     current_user: Person = Depends(get_current_user),
 ) -> PreviewUploadResponse:
     command = PreviewCsvCommand(data=await file.read(), person_id=current_user.id)
-    result = await execute_use_case(
-        lambda uow: PreviewCsvUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(uploads.preview_csv, command)
     return PreviewUploadResponse.from_result(result)
 
 
@@ -66,8 +63,6 @@ async def post_upload(
     def on_progress(current: int, total: int, detail: str) -> None:
         event_bus.broadcast_progress("upload", current, total, detail)
 
-    result = await execute_use_case(
-        lambda uow: UploadCsvUseCase().execute(command, uow, on_progress)
-    )
+    result = await execute_use_case(uploads.upload_csv, command, on_progress)
     event_bus.broadcast("uploads")
     return UploadSummaryResponse.from_result(result)

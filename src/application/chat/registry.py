@@ -233,7 +233,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_upload_history",
         schema=tools.GET_UPLOAD_HISTORY_SCHEMA,
         handler=tool_executor.handle_get_upload_history,
-        use_cases=("GetUploadHistoryUseCase",),
+        use_cases=("get_upload_history",),
     ),
     ToolSpec(
         name="get_reconciliation_report",
@@ -800,8 +800,8 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
 
 # Excluded because chat has no file input/output channel, not by policy.
 MECHANICALLY_EXCLUDED_USE_CASES: frozenset[str] = frozenset({
-    "PreviewCsvUseCase",
-    "UploadCsvUseCase",
+    "preview_csv",
+    "upload_csv",
     "export_adjustments",
 })
 

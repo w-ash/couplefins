@@ -902,10 +902,7 @@ async def test_get_category_setup_happy_path() -> None:
 async def test_get_upload_history_newest_first_with_limit() -> None:
     from datetime import UTC, date, datetime
 
-    from src.application.use_cases.get_upload_history import (
-        GetUploadHistoryResult,
-        UploadHistoryEntry,
-    )
+    from src.application.use_cases.uploads import UploadHistoryEntry
 
     def entry(day: int) -> UploadHistoryEntry:
         return UploadHistoryEntry(
@@ -920,7 +917,7 @@ async def test_get_upload_history_newest_first_with_limit() -> None:
             date_range_end=date(2026, 3, 31),
         )
 
-    history = GetUploadHistoryResult(entries=[entry(1), entry(5), entry(3)])
+    history = [entry(1), entry(5), entry(3)]
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,

@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from src.application.use_cases.preview_csv import PreviewCsvCommand, PreviewCsvUseCase
+from src.application.use_cases.uploads import PreviewCsvCommand, preview_csv
 from src.domain.entities.category import Category
 from src.domain.exceptions import NotFoundError
 from tests.fixtures.factories import (
@@ -44,7 +44,7 @@ async def test_all_new_transactions() -> None:
     ]
     command = _make_command(person_id=person.id)
 
-    result = await PreviewCsvUseCase().execute(command, uow)
+    result = await preview_csv(uow, command)
 
     assert len(result.new_transactions) == 3
     assert result.unchanged_count == 0
@@ -79,7 +79,7 @@ async def test_detects_unchanged_transactions() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await PreviewCsvUseCase().execute(command, uow)
+    result = await preview_csv(uow, command)
 
     assert result.new_transactions == []
     assert result.unchanged_count == 1
@@ -108,7 +108,7 @@ async def test_detects_changed_transactions() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await PreviewCsvUseCase().execute(command, uow)
+    result = await preview_csv(uow, command)
 
     assert result.new_transactions == []
     assert result.unchanged_count == 0
@@ -128,7 +128,7 @@ async def test_reports_new_and_unmapped_categories_without_creating() -> None:
     ]
     command = _make_command()
 
-    result = await PreviewCsvUseCase().execute(command, uow)
+    result = await preview_csv(uow, command)
 
     # Both "Dining Out" and "Gas" are unknown → reported as unmapped
     assert result.unmapped_categories == ["Dining Out", "Gas"]
@@ -143,7 +143,7 @@ async def test_reports_existing_unmapped_categories() -> None:
     ]
     command = _make_command()
 
-    result = await PreviewCsvUseCase().execute(command, uow)
+    result = await preview_csv(uow, command)
 
     # "Dining Out" is new, "Gas" is unmapped in DB → both reported
     assert result.unmapped_categories == ["Dining Out", "Gas"]
@@ -159,7 +159,7 @@ async def test_reports_skipped_adjustment_rows() -> None:
     )
     command = _make_command(csv_text=csv)
 
-    result = await PreviewCsvUseCase().execute(command, uow)
+    result = await preview_csv(uow, command)
 
     assert result.skipped_adjustment_count == 1
     assert len(result.new_transactions) == 1
@@ -196,7 +196,7 @@ async def test_reports_removed_transactions() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    result = await PreviewCsvUseCase().execute(command, uow)
+    result = await preview_csv(uow, command)
 
     assert result.unchanged_count == 1
     assert len(result.removed_transactions) == 1
@@ -209,7 +209,7 @@ async def test_raises_not_found_for_missing_person() -> None:
     command = _make_command()
 
     with pytest.raises(NotFoundError, match="Person"):
-        await PreviewCsvUseCase().execute(command, uow)
+        await preview_csv(uow, command)
 
 
 async def test_handles_empty_csv() -> None:
@@ -218,7 +218,7 @@ async def test_handles_empty_csv() -> None:
     csv_text = monarch_csv()
     command = _make_command(csv_text=csv_text)
 
-    result = await PreviewCsvUseCase().execute(command, uow)
+    result = await preview_csv(uow, command)
 
     assert result.new_transactions == []
     assert result.unchanged_count == 0
@@ -230,7 +230,7 @@ async def test_never_persists_data() -> None:
     uow.persons.get_by_id.return_value = make_person()
     command = _make_command()
 
-    await PreviewCsvUseCase().execute(command, uow)
+    await preview_csv(uow, command)
 
     uow.uploads.save.assert_not_called()
     uow.transactions.save_batch.assert_not_called()
@@ -251,7 +251,7 @@ async def test_rows_on_a_joint_label_preview_as_joint() -> None:
         '2026-01-16,Grocery Store,Groceries,Chase,GROCERY STORE,,"-50.00",\n'
     )
 
-    result = await PreviewCsvUseCase().execute(_make_command(csv, ALICE.id), uow)
+    result = await preview_csv(uow, _make_command(csv, ALICE.id))
 
     assert [(tx.merchant, tx.is_joint) for tx in result.new_transactions] == [
         ("Hardware Store", True),
