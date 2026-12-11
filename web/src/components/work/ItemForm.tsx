@@ -101,7 +101,7 @@ function sent(field: FormField, value: string): string | number | null {
   return field === "lead_time_days" ? Number(v) : v;
 }
 
-export interface ItemFormProps {
+interface ItemFormProps {
   /** The item to change, or null to add one. */
   item: WorkItemResponse | null;
   /** The new item's type and where it sits, when adding. */

@@ -33,9 +33,7 @@ function ChangeSummary({
       <p className="font-medium text-foreground">
         {names.get(change.record_id) ?? "A record"}
       </p>
-      <p className="text-sm text-foreground">
-        {words ? words.text : "Made this item"}
-      </p>
+      <p className="text-sm text-foreground">{words ?? "Made this item"}</p>
       <p className="text-xs text-muted-foreground">
         {[
           changeAuthor(change, names),

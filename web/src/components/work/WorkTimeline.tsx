@@ -35,7 +35,7 @@ function inside(day: number): boolean {
 }
 
 /** "Finish moved from Dec 20 to Jan 3, 14 days later". */
-export function moveWords(move: DateMove): string {
+function moveWords(move: DateMove): string {
   const days = Math.abs(move.days);
   return `${DATE_KIND_LABELS[move.kind]} moved from ${formatDate(move.baseline)} to ${formatDate(move.now)}, ${plural("day", days)} ${move.days > 0 ? "later" : "earlier"}`;
 }

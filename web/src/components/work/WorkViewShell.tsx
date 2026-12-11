@@ -6,7 +6,7 @@ import { PageError, PageLoading } from "@/components/PageStates";
 import { cn } from "@/lib/cn";
 import { PAGE_PADDING } from "@/lib/layout";
 
-export const WORK_VIEWS = [
+const WORK_VIEWS = [
   { path: "/work/map", label: "Map" },
   { path: "/work/timeline", label: "Timeline" },
   { path: "/work/areas", label: "Areas" },

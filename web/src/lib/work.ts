@@ -82,7 +82,7 @@ export const HEALTH_LABELS: Record<string, string> = {
 };
 
 /** What each flag means, in words: each says the status may be out of date. */
-export const FLAG_LABELS: Record<string, string> = {
+const FLAG_LABELS: Record<string, string> = {
   no_news: "no news for two weeks",
   not_confirmed: "a date passed and was not confirmed",
   waiting_overdue: "waiting longer than expected",
@@ -278,31 +278,25 @@ export function valueText(
   return value;
 }
 
-export interface ChangeWords {
-  label: string;
-  /** "Title: Old → New", or "Blocker added" for a link, whose values are refs. */
-  text: string;
-}
-
-/** One change in words, or null for a field pages never show. */
+/**
+ * One change in words: "Title: Old → New", or "Blocker added" for a link, whose values
+ * are refs. Null for a field pages never show.
+ */
 export function changeWords(
   change: Pick<ChangeResponse, "field" | "old_value" | "new_value">,
   names: Map<string, string>,
-): ChangeWords | null {
+): string | null {
   if (HIDDEN_FIELDS.has(change.field)) return null;
   // A new record lists every field; the empty ones say nothing.
   if (change.old_value === null && !change.new_value) return null;
-  const label = fieldLabel(change.field);
   if (change.field === "blocked_by") {
-    return {
-      label,
-      text: change.new_value === null ? "Blocker removed" : "Blocker added",
-    };
+    return change.new_value === null ? "Blocker removed" : "Blocker added";
   }
+  const label = fieldLabel(change.field);
   const to = valueText(change.field, change.new_value, names);
-  if (change.old_value === null) return { label, text: `${label}: ${to}` };
+  if (change.old_value === null) return `${label}: ${to}`;
   const from = valueText(change.field, change.old_value, names);
-  return { label, text: `${label}: ${from} → ${to}` };
+  return `${label}: ${from} → ${to}`;
 }
 
 /** Who made a change: a person's name, an agent's token name, or "import". */

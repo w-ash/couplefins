@@ -500,7 +500,7 @@ export interface TrendRow {
   wellOver: [number, number] | null;
 }
 
-export interface TrendChart {
+interface TrendChart {
   rows: TrendRow[];
   domain: [number, number];
   /** Round values for the axis, from the domain's bottom to its top. */

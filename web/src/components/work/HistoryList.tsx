@@ -27,8 +27,8 @@ function entries(
     if (!words) continue;
     const key = `${c.at}|${c.person_id ?? c.token_name}|${c.why}|${c.state}`;
     const last = out.at(-1);
-    if (last?.key === key) last.lines.push(words.text);
-    else out.push({ key, first: c, lines: [words.text] });
+    if (last?.key === key) last.lines.push(words);
+    else out.push({ key, first: c, lines: [words] });
   }
   return out;
 }

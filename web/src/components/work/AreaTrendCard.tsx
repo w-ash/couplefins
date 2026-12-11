@@ -56,7 +56,7 @@ const BAND_STYLE: Record<Band, { icon: LucideIcon; className: string }> = {
 };
 
 /** Where a forecast sits against its budget: an icon and words, never color alone. */
-export function BandBadge({ band }: { band: Band }) {
+function BandBadge({ band }: { band: Band }) {
   const { icon: Icon, className } = BAND_STYLE[band];
   return (
     <span

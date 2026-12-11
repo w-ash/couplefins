@@ -50,13 +50,13 @@ describe("changeWords", () => {
       changeWords(
         { field: "blocked_by", old_value: null, new_value: "W-2" },
         names,
-      )?.text,
+      ),
     ).toBe("Blocker added");
     expect(
       changeWords(
         { field: "blocked_by", old_value: "W-2", new_value: null },
         names,
-      )?.text,
+      ),
     ).toBe("Blocker removed");
   });
 
@@ -65,19 +65,19 @@ describe("changeWords", () => {
       changeWords(
         { field: "owner_person_id", old_value: null, new_value: "p1" },
         names,
-      )?.text,
+      ),
     ).toBe("Owner: Alice");
     expect(
       changeWords(
         { field: "status", old_value: "open", new_value: "on_hold" },
         names,
-      )?.text,
+      ),
     ).toBe("Status: Open → On hold");
     expect(
       changeWords(
         { field: "finish", old_value: "2026-12-20", new_value: "2027-01-05" },
         names,
-      )?.text,
+      ),
     ).toBe("Finish date: Dec 20 → Jan 5");
   });
 

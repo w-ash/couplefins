@@ -41,7 +41,7 @@ const KIND_WORDS: Record<EdgeKind, string> = {
 };
 
 /** One link in words: "Pour the pad waits on Fix the fence". */
-export function edgeWords(
+function edgeWords(
   edge: MapEdge,
   items: Map<string, WorkItemResponse>,
 ): string {
