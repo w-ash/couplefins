@@ -133,9 +133,7 @@ if TYPE_CHECKING:
 
     # --- TEMPORARY (F6): remove when the slices adopt these ---
 
-    from src.interface.api.error_handling import DOMAIN_ERROR_CODES
     from src.interface.api.schemas.types import Month, Year
 
-    DOMAIN_ERROR_CODES  # S1 adopts in sse.py
     Year  # S2/S4 adopt at year query params and schemas
     Month
