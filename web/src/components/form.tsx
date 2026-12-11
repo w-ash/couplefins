@@ -4,7 +4,6 @@ import {
   type InputHTMLAttributes,
   type ReactElement,
   type ReactNode,
-  type Ref,
   useId,
 } from "react";
 import { errorText } from "@/api/client";
@@ -198,7 +197,6 @@ export function NewPasswordFields({
   onPassword,
   onConfirm,
   disabled,
-  ref,
 }: {
   label: string;
   password: string;
@@ -206,14 +204,12 @@ export function NewPasswordFields({
   onPassword: (value: string) => void;
   onConfirm: (value: string) => void;
   disabled?: boolean;
-  ref?: Ref<HTMLInputElement>;
 }) {
   const { tooShort, mismatch } = getPasswordErrors(password, confirm);
   return (
     <>
       <Field label={label} hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
         <PasswordInput
-          ref={ref}
           value={password}
           onChange={onPassword}
           disabled={disabled}
