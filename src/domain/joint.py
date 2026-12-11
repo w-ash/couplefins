@@ -1,5 +1,5 @@
-"""A row as a joint account's: the one transform behind importing a row on a
-joint label and marking a label joint."""
+"""A row as a joint account's, and back: the transforms behind importing a
+row on a joint label and marking or unmarking a label joint."""
 
 from collections.abc import Sequence
 from uuid import UUID
@@ -7,6 +7,7 @@ from uuid import UUID
 from attrs import evolve
 
 from src.domain.constants import SplitDefaults
+from src.domain.entities.account import personal_account_id
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
 from src.domain.parsing.depositor import match_depositor
@@ -42,4 +43,23 @@ def as_joint_row(
             if tx.amount > 0
             else None
         ),
+    )
+
+
+def as_personal_row(tx: Transaction, uploader: UUID) -> Transaction:
+    """Return a joint row as its uploader's personal row: paid by them,
+    household, and unsplit unless its owner shares carry a split back to the
+    uploader's percentage."""
+    return evolve(
+        tx,
+        account_id=personal_account_id(uploader, tx.account),
+        payer_person_id=uploader,
+        payer_percentage=(
+            tx.owner_shares[uploader]
+            if tx.owner_shares is not None
+            else SplitDefaults.MAX_PAYER_PERCENTAGE
+        ),
+        household=True,
+        owner_shares=None,
+        depositor_person_id=None,
     )
