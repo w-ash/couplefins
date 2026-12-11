@@ -7,7 +7,7 @@ import { NamedOptions, Select, TextField } from "@/components/form";
 import { Section, SectionList } from "@/components/Section";
 import { formatShortDate } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
-import { isClosed } from "@/lib/work-visuals";
+import { isClosed } from "@/lib/work";
 
 /** The longest title an item takes. */
 const TITLE_MAX = 300;
@@ -64,9 +64,11 @@ export function CaptureList({
       </SectionList>
 
       <Dialog
-        open={acting?.kind === "file"}
+        open={acting !== null}
         onClose={close}
-        title="File as a task"
+        title={
+          acting?.kind === "dismiss" ? "Dismiss the capture" : "File as a task"
+        }
       >
         {acting?.kind === "file" && (
           <FileForm
@@ -75,12 +77,6 @@ export function CaptureList({
             onDone={close}
           />
         )}
-      </Dialog>
-      <Dialog
-        open={acting?.kind === "dismiss"}
-        onClose={close}
-        title="Dismiss the capture"
-      >
         {acting?.kind === "dismiss" && (
           <DismissForm capture={acting.capture} onDone={close} />
         )}

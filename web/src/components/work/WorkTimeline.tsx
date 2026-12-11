@@ -4,11 +4,10 @@ import { ChartLegend } from "@/components/charts";
 import { cn } from "@/lib/cn";
 import { dotted, formatDate, plural } from "@/lib/format";
 import { stateTone, type Tone } from "@/lib/tone";
-import { DATE_KIND_LABELS, type TrackerIndex } from "@/lib/work";
+import { DATE_KIND_LABELS, isClosed, type TrackerIndex } from "@/lib/work";
 import {
   type DateMove,
   dateOf,
-  isClosed,
   openPath,
   projectIdOf,
   TIMELINE_DAYS,

@@ -1,6 +1,6 @@
 import { Check, FolderKanban, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useLocation, useParams } from "react-router";
+import { useState } from "react";
+import { useParams } from "react-router";
 import type { ItemType, WorkItemResponse } from "@/api/generated/model";
 import { useUpdateItem } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
@@ -16,16 +16,17 @@ import { ItemForm } from "@/components/work/ItemForm";
 import { ItemTitle } from "@/components/work/ItemTitle";
 import { LinksForm } from "@/components/work/LinksForm";
 import { CostLines } from "@/components/work/PlanFigures";
+import { RowAction } from "@/components/work/RowAction";
 import { HealthPill, StatePill } from "@/components/work/StatePill";
 import { StaleNote } from "@/components/work/StatusMeta";
+import { useRowFromHash } from "@/hooks/useRowFromHash";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
-import { dotted, formatDate, plural } from "@/lib/format";
-import { useIdentityStore } from "@/lib/identity";
-import { textLinkClass } from "@/lib/input-styles";
+import { dotted, plural } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
 import {
-  DATE_KIND_LABELS,
+  dated,
+  itemFacts,
   itemPath,
   itemRowId,
   type TrackerIndex,
@@ -40,42 +41,24 @@ type Editing =
   | { kind: "add"; type: ItemType; parentId: string }
   | null;
 
-/** A dated fact for the page, or null when the date is unset. */
-function dated(label: string, value: string | null, source?: string) {
-  if (!value) return null;
-  return `${label} ${formatDate(value)}${source ? ` (${source})` : ""}`;
-}
-
-/** Everything known about an item, in short phrases. */
-function facts(item: WorkItemResponse, index: TrackerIndex): string {
-  const name = (id: string | null) => (id ? index.names.get(id) : undefined);
-  return dotted(
-    item.doer_party_id && `Done by ${name(item.doer_party_id)}`,
-    item.waiting_on_party_id &&
-      `Waiting on ${name(item.waiting_on_party_id)}${
-        item.asked_on ? `, asked ${formatDate(item.asked_on)}` : ""
-      }`,
-    dated("Expected", item.expect_by),
-    item.blocker_ids.length > 0 &&
-      `Blocked by ${item.blocker_ids.map((b) => name(b) ?? "an item").join(", ")}`,
-    item.place_ids.length > 0 &&
-      `At ${item.place_ids.map((p) => name(p) ?? "a place").join(", ")}`,
-    ...item.dates.map((d) =>
-      dated(DATE_KIND_LABELS[d.kind], d.value, d.source),
-    ),
-    dated("Target", item.target),
-    item.firm_due &&
-      `Firm due ${formatDate(item.firm_due)}, set by ${name(
-        item.firm_due_set_by_party_id,
-      )}; a miss costs ${item.miss_cost}`,
-    dated("Starts after", item.starts_after),
-  );
+function editTitle(editing: Editing): string {
+  switch (editing?.kind) {
+    case "add":
+      return `Add a ${TYPE_LABELS[editing.type].toLowerCase()}`;
+    case "change":
+      return `Change ${editing.item.title}`;
+    case "dates":
+      return "Set a date";
+    case "links":
+      return "Blockers and places";
+    case undefined:
+      return "";
+  }
 }
 
 export function WorkProjectPage() {
   const { id = "" } = useParams();
-  const { tracker, persons, index, isLoading, error, refetch } = useWorkData();
-  const readerId = useIdentityStore((s) => s.currentPersonId);
+  const { tracker, index, isLoading, error, refetch } = useWorkData();
   const [editing, setEditing] = useState<Editing>(null);
   const close = () => setEditing(null);
   const project = index.items.get(id);
@@ -182,40 +165,21 @@ export function WorkProjectPage() {
       </Loaded>
 
       <Dialog
-        open={editing?.kind === "change" || editing?.kind === "add"}
+        open={editing !== null}
         onClose={close}
-        title={
-          editing?.kind === "add"
-            ? `Add a ${TYPE_LABELS[editing.type].toLowerCase()}`
-            : `Change ${editing && "item" in editing ? editing.item.title : ""}`
-        }
+        title={editTitle(editing)}
       >
         {(editing?.kind === "change" || editing?.kind === "add") && (
           <ItemForm
             item={editing.kind === "change" ? editing.item : null}
             type={editing.kind === "add" ? editing.type : undefined}
             parentId={editing.kind === "add" ? editing.parentId : null}
-            readerId={readerId}
-            persons={persons}
-            parties={tracker?.parties ?? []}
             onDone={close}
           />
         )}
-      </Dialog>
-      <Dialog
-        open={editing?.kind === "dates"}
-        onClose={close}
-        title="Set a date"
-      >
         {editing?.kind === "dates" && (
           <DateForm item={editing.item} onDone={close} />
         )}
-      </Dialog>
-      <Dialog
-        open={editing?.kind === "links"}
-        onClose={close}
-        title="Blockers and places"
-      >
         {editing?.kind === "links" && tracker && (
           <LinksForm
             item={index.items.get(editing.item.id) ?? editing.item}
@@ -227,29 +191,6 @@ export function WorkProjectPage() {
       </Dialog>
     </Page>
   );
-}
-
-/** How long a row opened from a link stays highlighted. */
-const HIGHLIGHT_MS = 2000;
-
-/**
- * Scrolls to the row the URL's hash names once the rows are drawn, and returns that row's
- * id while it is highlighted.
- */
-function useRowFromHash(ready: boolean): string | null {
-  const { hash } = useLocation();
-  const target = hash.slice(1);
-  const [lit, setLit] = useState<string | null>(null);
-  useEffect(() => {
-    if (!ready || !target) return;
-    const row = document.getElementById(target);
-    if (!row) return;
-    row.scrollIntoView({ block: "center" });
-    setLit(target);
-    const timer = setTimeout(() => setLit(null), HIGHLIGHT_MS);
-    return () => clearTimeout(timer);
-  }, [ready, target]);
-  return lit;
 }
 
 function ItemRows({
@@ -276,7 +217,7 @@ function ItemRows({
   return (
     <SectionList>
       {rows.map(({ item, depth }) => {
-        const known = facts(item, index);
+        const known = itemFacts(item, index);
         return (
           <li
             key={item.id}
@@ -355,26 +296,5 @@ function DoneButton({ item }: { item: WorkItemResponse }) {
       </Button>
       <FormError error={update.error} fallback="Could not mark it done" />
     </span>
-  );
-}
-
-function RowAction({
-  label,
-  item,
-  onClick,
-}: {
-  label: string;
-  item: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`${label}: ${item}`}
-      className={cn(textLinkClass, "min-h-11 min-w-11 rounded-md px-2 text-sm")}
-    >
-      {label}
-    </button>
   );
 }

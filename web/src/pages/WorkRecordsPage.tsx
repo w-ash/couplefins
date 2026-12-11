@@ -7,10 +7,9 @@ import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { PartyForm, PlaceForm } from "@/components/work/RecordForms";
+import { RowAction } from "@/components/work/RowAction";
 import { useWorkData } from "@/hooks/useWorkData";
-import { cn } from "@/lib/cn";
 import { dotted } from "@/lib/format";
-import { textLinkClass } from "@/lib/input-styles";
 import { PARTY_KIND_LABELS, WORK_BACK } from "@/lib/work";
 
 type Editing =
@@ -20,9 +19,10 @@ type Editing =
 
 /** The parties and places the tracker names, each added or changed here. */
 export function WorkRecordsPage() {
-  const { tracker, persons, index, isLoading, error, refetch } = useWorkData();
+  const { tracker, index, isLoading, error, refetch } = useWorkData();
   const [editing, setEditing] = useState<Editing>(null);
   const close = () => setEditing(null);
+  const target = editing?.kind === "party" ? editing.party : editing?.place;
   const parties = [...(tracker?.parties ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -87,32 +87,15 @@ export function WorkRecordsPage() {
         )}
       </Loaded>
       <Dialog
-        open={editing?.kind === "party"}
+        open={editing !== null}
         onClose={close}
         title={
-          editing?.kind === "party" && editing.party
-            ? "Change the party"
-            : "Add a party"
+          editing ? `${target ? "Change" : "Add"} the ${editing.kind}` : ""
         }
       >
         {editing?.kind === "party" && (
-          <PartyForm
-            party={editing.party}
-            parties={parties}
-            persons={persons}
-            onDone={close}
-          />
+          <PartyForm party={editing.party} parties={parties} onDone={close} />
         )}
-      </Dialog>
-      <Dialog
-        open={editing?.kind === "place"}
-        onClose={close}
-        title={
-          editing?.kind === "place" && editing.place
-            ? "Change the place"
-            : "Add a place"
-        }
-      >
         {editing?.kind === "place" && (
           <PlaceForm place={editing.place} places={places} onDone={close} />
         )}
@@ -180,14 +163,7 @@ function RecordRow({
         </p>
         {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
       </div>
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label={`Change: ${name}`}
-        className={cn(textLinkClass, "min-h-8 text-xs")}
-      >
-        Change
-      </button>
+      <RowAction label="Change" item={name} onClick={onEdit} />
     </li>
   );
 }

@@ -18,22 +18,26 @@ import { StatePill } from "@/components/work/StatePill";
 import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
 import { dotted, formatDate } from "@/lib/format";
-import { useIdentityStore } from "@/lib/identity";
-import { itemPath, type TrackerIndex, WORK_BACK } from "@/lib/work";
+import {
+  DECIDER_LABELS,
+  itemPath,
+  PICK_LABELS,
+  type TrackerIndex,
+  WORK_BACK,
+} from "@/lib/work";
 
 type Editing = "change" | "option" | null;
 
 /** Who settles a decision, in words. */
 function decider(decision: WorkItemResponse, index: TrackerIndex): string {
-  if (!decision.decided_by) return "Either of us decides";
-  if (decision.decided_by === "both") return "Both of us decide";
+  if (!decision.decided_by) return `${DECIDER_LABELS.either} decides`;
+  if (decision.decided_by === "both") return `${DECIDER_LABELS.both} decide`;
   return `${index.names.get(decision.decided_by) ?? "One of us"} decides`;
 }
 
 export function WorkDecisionPage() {
   const { id = "" } = useParams();
-  const { tracker, persons, index, isLoading, error, refetch } = useWorkData();
-  const readerId = useIdentityStore((s) => s.currentPersonId);
+  const { index, isLoading, error, refetch } = useWorkData();
   const [editing, setEditing] = useState<Editing>(null);
   const [recorded, setRecorded] = useState<string | null>(null);
   const close = () => setEditing(null);
@@ -76,7 +80,7 @@ export function WorkDecisionPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <StatePill state={decision.state} />
                 <span className="text-sm text-muted-foreground">
-                  {decision.pick === "any" ? "Pick any" : "Pick one"}
+                  {PICK_LABELS[decision.pick ?? "one"]}
                 </span>
               </div>
               <p className="text-sm text-muted-foreground">
@@ -192,9 +196,6 @@ export function WorkDecisionPage() {
             item={editing === "change" ? decision : null}
             type={editing === "option" ? "option" : undefined}
             parentId={editing === "option" ? decision.id : null}
-            readerId={readerId}
-            persons={persons}
-            parties={tracker?.parties ?? []}
             options={options}
             onDone={close}
           />

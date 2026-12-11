@@ -9,7 +9,7 @@ import { IconButton } from "@/components/IconButton";
 import { cn } from "@/lib/cn";
 import { baseInputClass, selectInputClass } from "@/lib/input-styles";
 import { useSaved } from "@/lib/query-keys";
-import { isClosed } from "@/lib/work-visuals";
+import { isClosed } from "@/lib/work";
 
 interface StepDraft {
   key: number;

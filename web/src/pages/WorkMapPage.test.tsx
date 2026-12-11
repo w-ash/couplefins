@@ -33,7 +33,10 @@ describe("WorkMapPage", () => {
         within(map).getByRole("link", { name: new RegExp(`^${title},`) }),
       ).toBeInTheDocument();
     }
-    const links = screen.getByRole("list", { name: "Links", hidden: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: /Links in words/ }),
+    );
+    const links = screen.getByRole("list", { name: "Links" });
     expect(links).toHaveTextContent("Pour the pad waits on Fix the fence");
   });
 
@@ -51,7 +54,10 @@ describe("WorkMapPage", () => {
     expect(
       drawnEdge(map, V.fence, V.pad)?.querySelector("path"),
     ).not.toHaveClass("stroke-destructive");
-    const links = screen.getByRole("list", { name: "Links", hidden: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: /Links in words/ }),
+    );
+    const links = screen.getByRole("list", { name: "Links" });
     expect(links).toHaveTextContent(
       "Paint the shed waits on Order the old paint. Broken: Order the old paint is Dropped",
     );

@@ -11,7 +11,7 @@ import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
 import { Loaded, type QueryState } from "@/components/Page";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
-import { dotted, formatShortDate } from "@/lib/format";
+import { dotted, formatDateTime } from "@/lib/format";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
 import { changeAuthor, changeWords, valueText } from "@/lib/work";
 
@@ -34,7 +34,7 @@ function ChangeSummary({
         {dotted(
           changeAuthor(change, names),
           change.source,
-          formatShortDate(change.at),
+          formatDateTime(change.at),
         )}
       </p>
       <p className="text-xs text-muted-foreground">{change.why}</p>

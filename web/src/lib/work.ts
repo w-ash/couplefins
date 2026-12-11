@@ -5,6 +5,7 @@ import type {
   ItemStatus,
   ItemType,
   PartyKind,
+  Pick as PickKind,
   TrackerResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
@@ -12,6 +13,13 @@ import { dotted, formatDate, formatShortDate } from "@/lib/format";
 
 /** The link back to the Work page, above each page it opens. */
 export const WORK_BACK = { to: "/work", label: "Work" };
+
+/** Statuses that end an item. */
+const CLOSED = new Set<ItemStatus>(["done", "dropped", "merged"]);
+
+export function isClosed(item: WorkItemResponse): boolean {
+  return CLOSED.has(item.status);
+}
 
 export const STATUS_LABELS: Record<ItemStatus, string> = {
   proposed: "Proposed",
@@ -63,6 +71,14 @@ const FLAG_LABELS: Record<string, string> = {
   waiting_overdue: "waiting longer than expected",
   started_unchosen: "work started under an option not chosen",
 };
+
+export const PICK_LABELS: Record<PickKind, string> = {
+  one: "Pick one",
+  any: "Pick any",
+};
+
+/** Who may settle a decision, besides one named person. */
+export const DECIDER_LABELS = { either: "Either of us", both: "Both of us" };
 
 export const DATE_KIND_LABELS: Record<DateKind, string> = {
   start: "Start",
@@ -160,6 +176,38 @@ export function useTrackerIndex(
   }, [tracker, persons]);
 }
 
+/** A dated fact for the page, or null when the date is unset. */
+export function dated(label: string, value: string | null, source?: string) {
+  if (!value) return null;
+  return `${label} ${formatDate(value)}${source ? ` (${source})` : ""}`;
+}
+
+/** Everything known about an item, in short phrases. */
+export function itemFacts(item: WorkItemResponse, index: TrackerIndex): string {
+  const name = (id: string | null) => (id ? index.names.get(id) : undefined);
+  return dotted(
+    item.doer_party_id && `Done by ${name(item.doer_party_id)}`,
+    item.waiting_on_party_id &&
+      `Waiting on ${name(item.waiting_on_party_id)}${
+        item.asked_on ? `, asked ${formatDate(item.asked_on)}` : ""
+      }`,
+    dated("Expected", item.expect_by),
+    item.blocker_ids.length > 0 &&
+      `Blocked by ${item.blocker_ids.map((b) => name(b) ?? "an item").join(", ")}`,
+    item.place_ids.length > 0 &&
+      `At ${item.place_ids.map((p) => name(p) ?? "a place").join(", ")}`,
+    ...item.dates.map((d) =>
+      dated(DATE_KIND_LABELS[d.kind], d.value, d.source),
+    ),
+    dated("Target", item.target),
+    item.firm_due &&
+      `Firm due ${formatDate(item.firm_due)}, set by ${name(
+        item.firm_due_set_by_party_id,
+      )}; a miss costs ${item.miss_cost}`,
+    dated("Starts after", item.starts_after),
+  );
+}
+
 // -- The change log, in words --
 
 /** Fields the change log keeps that a page never shows: refs, and refs moved by a merge. */
@@ -225,8 +273,10 @@ export function valueText(
   names: Map<string, string>,
 ): string {
   if (value === null || value === "") return "none";
-  if (field === "decided_by" && value === "both") return "both of us";
-  if (field === "pick") return value === "any" ? "pick any" : "pick one";
+  if (field === "decided_by" && value === "both") {
+    return DECIDER_LABELS.both.toLowerCase();
+  }
+  if (field === "pick") return PICK_LABELS[value as PickKind].toLowerCase();
   if (field === "status" && value in STATUS_LABELS) {
     return STATUS_LABELS[value as ItemStatus];
   }

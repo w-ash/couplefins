@@ -5,23 +5,16 @@
 
 import dagre from "@dagrejs/dagre";
 import type {
-  Band,
   DateKind,
   PlaceResponse,
   TrendPointResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
 import { localISODate } from "@/lib/format";
-import { itemPath, type TrackerIndex } from "@/lib/work";
+import { isClosed, itemPath, type TrackerIndex } from "@/lib/work";
 
-/** Statuses that end an item. */
-const CLOSED = new Set(["done", "dropped", "merged"]);
 /** Statuses that make a link to the item a broken link. */
 const GONE = new Set(["dropped", "merged"]);
-
-export function isClosed(item: WorkItemResponse): boolean {
-  return CLOSED.has(item.status);
-}
 
 export function dateOf(item: WorkItemResponse, kind: DateKind): string | null {
   return item.dates.find((d) => d.kind === kind)?.value ?? null;
@@ -157,7 +150,7 @@ export function decisionItems(
 
 // -- Layout, by dagre --
 
-export const NODE_WIDTH = 156;
+const NODE_WIDTH = 156;
 const CHARS_PER_LINE = 21;
 const MAX_LINES = 3;
 const LINE_HEIGHT = 16;
@@ -207,7 +200,7 @@ export interface PlacedEdge extends MapEdge {
   points: { x: number; y: number }[];
 }
 
-export interface GraphLayout {
+interface GraphLayout {
   width: number;
   height: number;
   nodes: PlacedNode[];
@@ -468,14 +461,6 @@ function rank(state: string): number {
 }
 
 // -- Area trends --
-
-export const BAND_LABELS: Record<Band, string> = {
-  within: "Within budget",
-  watch: "Up to 5% over",
-  over: "5–10% over",
-  well_over: "More than 10% over",
-  unknown: "No budget to compare",
-};
 
 function money(value: string | null): number | null {
   return value === null ? null : Number(value);

@@ -1,6 +1,7 @@
 import { CheckCircle2, MapPin } from "lucide-react";
 import { Card } from "@/components/Card";
 import { Pill } from "@/components/Pill";
+import { ToneBadge } from "@/components/ToneBadge";
 import { stateLabel, type TrackerIndex } from "@/lib/work";
 import { openPath, type PlaceCard } from "@/lib/work-visuals";
 import { ItemTitle } from "./ItemTitle";
@@ -44,10 +45,9 @@ export function PlacesGrid({
                   )}
                 </div>
                 {open === 0 ? (
-                  <Pill className="inline-flex items-center gap-1 bg-primary-muted text-primary-muted-foreground">
-                    <CheckCircle2 className="size-3" aria-hidden />
+                  <ToneBadge tone="primary" icon={CheckCircle2}>
                     Clear
-                  </Pill>
+                  </ToneBadge>
                 ) : (
                   <Pill>{open} open</Pill>
                 )}

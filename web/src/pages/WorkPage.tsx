@@ -14,15 +14,13 @@ import { PriorityListForm } from "@/components/work/PriorityListForm";
 import { WorkLine } from "@/components/work/WorkLine";
 import { useWorkData } from "@/hooks/useWorkData";
 import { dotted, formatShortDate, plural } from "@/lib/format";
-import { useIdentityStore } from "@/lib/identity";
 import { actionLinkClass } from "@/lib/input-styles";
 
 type OpenForm = "list" | "project" | null;
 
 export function WorkPage() {
   const query = useGetFirstView();
-  const { tracker, persons, index } = useWorkData();
-  const readerId = useIdentityStore((s) => s.currentPersonId);
+  const { persons, index } = useWorkData();
   const [form, setForm] = useState<OpenForm>(null);
   const close = () => setForm(null);
 
@@ -104,27 +102,20 @@ export function WorkPage() {
       </Loaded>
 
       <Dialog
-        open={form === "list"}
+        open={form !== null}
         onClose={close}
-        title="Write a new priority list"
+        title={form === "list" ? "Write a new priority list" : "Add a project"}
       >
-        {query.data && (
+        {form === "list" && query.data && (
           <PriorityListForm
             shown={query.data.steps}
             projects={index.projects}
             onDone={close}
           />
         )}
-      </Dialog>
-      <Dialog open={form === "project"} onClose={close} title="Add a project">
-        <ItemForm
-          item={null}
-          type="project"
-          readerId={readerId}
-          persons={persons}
-          parties={tracker?.parties ?? []}
-          onDone={close}
-        />
+        {form === "project" && (
+          <ItemForm item={null} type="project" onDone={close} />
+        )}
       </Dialog>
     </Page>
   );

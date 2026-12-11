@@ -3,8 +3,6 @@ import type {
   ItemFields,
   ItemStatus,
   ItemType,
-  PartyResponse,
-  Pick as PickKind,
   WorkItemResponse,
 } from "@/api/generated/model";
 import { useCreateItem, useUpdateItem } from "@/api/generated/work/work";
@@ -17,9 +15,13 @@ import {
   Select,
   TextField,
 } from "@/components/form";
+import { useWorkData } from "@/hooks/useWorkData";
+import { useIdentityStore } from "@/lib/identity";
 import { useSaved } from "@/lib/query-keys";
 import {
+  DECIDER_LABELS,
   ITEM_DATE_FIELDS,
+  PICK_LABELS,
   SETTABLE_STATUSES,
   STATUS_LABELS,
   TYPE_LABELS,
@@ -104,10 +106,6 @@ interface ItemFormProps {
   /** The new item's type and where it sits, when adding. */
   type?: ItemType;
   parentId?: string | null;
-  /** The person filling the form: a new project or decision is theirs unless changed. */
-  readerId?: string | null;
-  persons: { id: string; name: string }[];
-  parties: PartyResponse[];
   /** A decision's own options, for its fallback. */
   options?: WorkItemResponse[];
   onDone: () => void;
@@ -118,12 +116,13 @@ export function ItemForm({
   item,
   type: newType = "task",
   parentId = null,
-  readerId = null,
-  persons,
-  parties,
   options = [],
   onDone,
 }: ItemFormProps) {
+  const { tracker, persons } = useWorkData();
+  const parties = tracker?.parties ?? [];
+  // A new project or decision is the reader's unless changed.
+  const readerId = useIdentityStore((s) => s.currentPersonId);
   const type = item?.type ?? newType;
   const original = draftOf(item, type, readerId);
   const [draft, setDraft] = useState<Draft>(original);
@@ -239,19 +238,15 @@ export function ItemForm({
       {type === "decision" && (
         <FieldGroup>
           <Select label="Pick" value={draft.pick} onChange={set("pick")}>
-            {(["one", "any"] as PickKind[]).map((p) => (
-              <option key={p} value={p}>
-                {p === "one" ? "Pick one" : "Pick any"}
-              </option>
-            ))}
+            <LabelOptions labels={PICK_LABELS} />
           </Select>
           <Select
             label="Who decides"
             value={draft.decided_by}
             onChange={set("decided_by")}
           >
-            <option value="">Either of us</option>
-            <option value="both">Both of us</option>
+            <option value="">{DECIDER_LABELS.either}</option>
+            <option value="both">{DECIDER_LABELS.both}</option>
             <NamedOptions records={persons} />
           </Select>
           {item && (

@@ -18,6 +18,7 @@ import {
   Select,
   TextField,
 } from "@/components/form";
+import { useWorkData } from "@/hooks/useWorkData";
 import { useSaved } from "@/lib/query-keys";
 import { PARTY_KIND_LABELS } from "@/lib/work";
 import { WhyField, whyOrDefault } from "./WhyField";
@@ -55,14 +56,13 @@ function withoutKeys<T extends object, K extends keyof T>(
 export function PartyForm({
   party,
   parties,
-  persons,
   onDone,
 }: {
   party: PartyResponse | null;
   parties: PartyResponse[];
-  persons: { id: string; name: string }[];
   onDone: () => void;
 }) {
+  const { persons } = useWorkData();
   const [name, setName] = useState(party?.name ?? "");
   const [kind, setKind] = useState<PartyKind>(party?.kind ?? "firm");
   const [trade, setTrade] = useState(party?.trade ?? "");

@@ -6,7 +6,7 @@ import {
   type LucideIcon,
   OctagonAlert,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Area,
   ComposedChart,
@@ -29,6 +29,7 @@ import {
   chartTooltip,
   LineSwatch,
 } from "@/components/charts";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { Section } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
@@ -41,30 +42,32 @@ import {
 } from "@/lib/format";
 import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
 import type { Tone } from "@/lib/tone";
-import {
-  BAND_LABELS,
-  overPercent,
-  type TrendRow,
-  trendChart,
-} from "@/lib/work-visuals";
+import { overPercent, type TrendRow, trendChart } from "@/lib/work-visuals";
 
 const FORECAST = "var(--chart-0)";
 const COMMITTED = "var(--chart-2)";
 
-const BAND_STYLE: Record<Band, { icon: LucideIcon; tone: Tone }> = {
-  within: { icon: CheckCircle2, tone: "primary" },
-  watch: { icon: AlertCircle, tone: "warning" },
-  over: { icon: AlertTriangle, tone: "warning" },
-  well_over: { icon: OctagonAlert, tone: "destructive" },
-  unknown: { icon: CircleHelp, tone: "muted" },
+const BAND_STYLE: Record<
+  Band,
+  { icon: LucideIcon; tone: Tone; label: string }
+> = {
+  within: { icon: CheckCircle2, tone: "primary", label: "Within budget" },
+  watch: { icon: AlertCircle, tone: "warning", label: "Up to 5% over" },
+  over: { icon: AlertTriangle, tone: "warning", label: "5–10% over" },
+  well_over: {
+    icon: OctagonAlert,
+    tone: "destructive",
+    label: "More than 10% over",
+  },
+  unknown: { icon: CircleHelp, tone: "muted", label: "No budget to compare" },
 };
 
 /** Where a forecast sits against its budget: an icon and words, never color alone. */
 function BandBadge({ band }: { band: Band }) {
-  const { icon, tone } = BAND_STYLE[band];
+  const { icon, tone, label } = BAND_STYLE[band];
   return (
     <ToneBadge tone={tone} icon={icon}>
-      {BAND_LABELS[band]}
+      {label}
     </ToneBadge>
   );
 }
@@ -119,6 +122,7 @@ export function AreaTrendCard({
   trend: AreaTrendResponse;
   area?: AreaLineResponse;
 }) {
+  const [figuresOpen, setFiguresOpen] = useState(false);
   const chart = useMemo(() => trendChart(trend.points), [trend.points]);
   const newest = trend.points.at(-1);
   const over = newest ? overPercent(newest) : null;
@@ -227,43 +231,48 @@ export function AreaTrendCard({
         </ResponsiveContainer>
       </div>
       <ChartLegend items={LEGEND} />
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">
+      <div>
+        <DisclosureButton
+          expanded={figuresOpen}
+          onToggle={() => setFiguresOpen(!figuresOpen)}
+        >
           Figures by date
-        </summary>
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className={tableHeaderRowClass}>
-                <th className={cellClass}>As of</th>
-                <th className={amountCellClass}>Budget</th>
-                <th className={amountCellClass}>Committed</th>
-                <th className={amountCellClass}>Forecast</th>
-                <th className={cellClass}>Band</th>
-              </tr>
-            </thead>
-            <tbody>
-              {trend.points.map((p) => (
-                <tr key={p.as_of} className="border-b border-border-muted">
-                  <td className={cn(cellClass, "whitespace-nowrap")}>
-                    {formatDate(p.as_of)}
-                  </td>
-                  {[p.budget, p.committed, p.forecast].map((v, i) => (
-                    <td
-                      // biome-ignore lint/suspicious/noArrayIndexKey: three fixed columns
-                      key={i}
-                      className={amountCellClass}
-                    >
-                      {formatMoney(v)}
-                    </td>
-                  ))}
-                  <td className={cellClass}>{BAND_LABELS[p.band]}</td>
+        </DisclosureButton>
+        {figuresOpen && (
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className={tableHeaderRowClass}>
+                  <th className={cellClass}>As of</th>
+                  <th className={amountCellClass}>Budget</th>
+                  <th className={amountCellClass}>Committed</th>
+                  <th className={amountCellClass}>Forecast</th>
+                  <th className={cellClass}>Band</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+              </thead>
+              <tbody>
+                {trend.points.map((p) => (
+                  <tr key={p.as_of} className="border-b border-border-muted">
+                    <td className={cn(cellClass, "whitespace-nowrap")}>
+                      {formatDate(p.as_of)}
+                    </td>
+                    {[p.budget, p.committed, p.forecast].map((v, i) => (
+                      <td
+                        // biome-ignore lint/suspicious/noArrayIndexKey: three fixed columns
+                        key={i}
+                        className={amountCellClass}
+                      >
+                        {formatMoney(v)}
+                      </td>
+                    ))}
+                    <td className={cellClass}>{BAND_STYLE[p.band].label}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </Section>
   );
 }

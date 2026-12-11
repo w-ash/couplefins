@@ -383,7 +383,7 @@ const NO_COSTS: CostLinesResponse = {
   forecast: "0",
 };
 
-export const NO_AREAS: AreaViewResponse = { as_of: null, areas: [] };
+const NO_AREAS: AreaViewResponse = { as_of: null, areas: [] };
 
 /** Serve the Work reads: the first view, the tracker, the people, and empty lists. */
 export function serveWork({

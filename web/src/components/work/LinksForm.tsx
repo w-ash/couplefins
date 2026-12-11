@@ -12,7 +12,7 @@ import { DialogActions } from "@/components/Dialog";
 import { FormError, NamedOptions, Select } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
 import { useSaved } from "@/lib/query-keys";
-import { isClosed } from "@/lib/work-visuals";
+import { isClosed } from "@/lib/work";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 /** What blocks an item and where it happens: add or end each. */
