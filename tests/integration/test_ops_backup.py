@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from urllib.parse import urlparse
@@ -74,12 +75,17 @@ def _exec_admin(statement: sql.Composable) -> None:
         conn.execute(statement)
 
 
-def _databases() -> set[str]:
+def _scratch_left(capsys: pytest.CaptureFixture[str]) -> bool:
+    """Whether the scratch database the run named as dropped is still on the server.
+
+    Other runs may create or drop databases on the same server meanwhile, so the check
+    looks at this run's database only.
+    """
+    (name,) = re.findall(r"dropped scratch database: (\S+)", capsys.readouterr().err)
     info = split_url(_admin_url())
     with psycopg.connect(info.url, password=info.password) as conn:
-        return {
-            r[0] for r in conn.execute("SELECT datname FROM pg_database").fetchall()
-        }
+        query = "SELECT 1 FROM pg_database WHERE datname = %s"
+        return conn.execute(query, (name,)).fetchone() is not None
 
 
 @pytest.fixture
@@ -184,26 +190,24 @@ class TestRestoreCheck:
         )
 
     def test_restore_matches_counts_and_drops_scratch(
-        self, settings: BackupSettings
+        self, settings: BackupSettings, capsys: pytest.CaptureFixture[str]
     ) -> None:
         dump(settings, datetime.now(UTC))
-        before = _databases()
         report = self._run(settings)
         assert any("tables match" in line for line in report)
-        assert _databases() == before
+        assert not _scratch_left(capsys)
 
     def test_missing_table_fails_naming_it_and_drops_scratch(
-        self, settings: BackupSettings
+        self, settings: BackupSettings, capsys: pytest.CaptureFixture[str]
     ) -> None:
         path = dump(settings, datetime.now(UTC))
         counts = counts_path(path)
         counts.write_text(counts.read_text() + "public.lost_table\t4\n")
-        before = _databases()
         with pytest.raises(
             BackupError, match=r"public\.lost_table: missing from the restore"
         ):
             self._run(settings)
-        assert _databases() == before
+        assert not _scratch_left(capsys)
 
     @pytest.mark.slow
     def test_app_boots_on_restore(self, settings: BackupSettings) -> None:
