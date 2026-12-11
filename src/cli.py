@@ -14,16 +14,15 @@ page. They run against ``DATABASE__URL`` and work while the app is down.
 
 import argparse
 import asyncio
+from collections.abc import Coroutine
 from datetime import UTC, date, datetime
 import getpass
 import json
 from pathlib import Path
 import sys
 from typing import cast
-from uuid import UUID
 
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.orm import Session
+from attrs import evolve
 
 from src.application.runner import execute_use_case
 from src.application.use_cases.service_tokens import (
@@ -39,51 +38,35 @@ from src.application.use_cases.work.checks import (
     run_checks,
 )
 from src.application.use_cases.work.held import undo_counts
-from src.config.settings import get_settings
 from src.domain.auth import validate_password_strength
+from src.domain.entities.person import Person
 from src.domain.exceptions import DomainError, ValidationError
+from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.service_tokens import EXPIRY_CHOICES, ROLES, is_long_lived
 from src.infrastructure.auth.password import hash_password
 from src.infrastructure.auth.service_token_secrets import new_service_token
-from src.infrastructure.persistence.models.person_model import PersonModel
 
 
-def _person_named(session: Session, name: str) -> PersonModel | None:
-    stmt = select(PersonModel).where(func.lower(PersonModel.name) == name.lower())
-    return session.execute(stmt).scalars().first()
+async def _person_named(uow: UnitOfWorkProtocol, name: str) -> Person:
+    person = await uow.persons.get_by_name(name)
+    if person is None:
+        raise ValidationError(f"No person named {name}")
+    return person
 
 
-def _reset_password(name: str) -> None:
-    settings = get_settings()
-    engine = create_engine(settings.database.sync_url)
-
-    with Session(engine) as session:
-        person = _person_named(session, name)
-        if person is None:
-            print(f"No person found with name '{name}'")
-            sys.exit(1)
-
-        password = getpass.getpass(f"New password for {person.name}: ")
-        try:
-            validate_password_strength(password)
-        except ValidationError as e:
-            print(f"Error: {e}")
-            sys.exit(1)
-
-        person.password_hash = hash_password(password)
-        session.commit()
-        print(f"Password reset for {person.name}")
+async def _save_password_hash(
+    uow: UnitOfWorkProtocol, person: Person, password_hash: str
+) -> None:
+    await uow.persons.save(evolve(person, password_hash=password_hash))
+    await uow.commit()
 
 
-def _person_id(name: str | None) -> str | None:
-    if name is None:
-        return None
-    engine = create_engine(get_settings().database.sync_url)
-    with Session(engine) as session:
-        person = _person_named(session, name)
-        if person is None:
-            raise ValidationError(f"No person named {name}")
-        return person.id
+async def _reset_password(name: str) -> None:
+    person = await execute_use_case(_person_named, name)
+    password = getpass.getpass(f"New password for {person.name}: ")
+    validate_password_strength(password)
+    await execute_use_case(_save_password_hash, person, hash_password(password))
+    print(f"Password reset for {person.name}")
 
 
 def _expires(raw: str) -> str | date:
@@ -91,13 +74,14 @@ def _expires(raw: str) -> str | date:
 
 
 async def _tokens_create(args: argparse.Namespace) -> None:
-    person = _person_id(cast(str | None, args.for_person))
+    for_person = cast(str | None, args.for_person)
+    person = await execute_use_case(_person_named, for_person) if for_person else None
     command = CreateTokenCommand(
         name=cast(str, args.name),
         role=cast(str, args.role),
         expires=_expires(cast(str, args.expires)),
         note=cast(str, args.note),
-        for_person_id=UUID(person) if person else None,
+        for_person_id=person.id if person else None,
         actor_id=None,
     )
     issued = await execute_use_case(create_token, command, new_secret=new_service_token)
@@ -126,6 +110,15 @@ async def _tokens_revoke(name: str) -> None:
     print(f"Revoked {name}")
 
 
+def _run(coroutine: Coroutine[object, object, None]) -> None:
+    """Run a command; print a domain error and exit 1."""
+    try:
+        asyncio.run(coroutine)
+    except DomainError as e:
+        print(f"Error: {e}")
+        sys.exit(1)
+
+
 def _tokens(args: argparse.Namespace) -> None:
     actions = {
         "create": lambda: _tokens_create(args),
@@ -136,11 +129,7 @@ def _tokens(args: argparse.Namespace) -> None:
     if run is None:
         print("tokens: create, list, or revoke")
         sys.exit(1)
-    try:
-        asyncio.run(run())
-    except DomainError as e:
-        print(f"Error: {e}")
-        sys.exit(1)
+    _run(run())
 
 
 def _add_token_parsers(tokens: argparse.ArgumentParser) -> None:
@@ -219,7 +208,7 @@ def main() -> None:
 
     command = cast(str | None, args.command)
     if command == "reset-password":
-        _reset_password(cast(str, args.name))
+        _run(_reset_password(cast(str, args.name)))
     elif command == "tokens":
         _tokens(args)
     elif command == "tracker" and cast(str | None, args.action) == "checks":
