@@ -18,7 +18,12 @@ import { Card } from "@/components/Card";
 import { InfoPopover } from "@/components/InfoPopover";
 import { Loaded } from "@/components/Page";
 import { cn } from "@/lib/cn";
-import { buildSettlementLabel, formatCurrency, plural } from "@/lib/format";
+import {
+  buildSettlementLabel,
+  formatCurrency,
+  MONTHS,
+  plural,
+} from "@/lib/format";
 import { textLinkClass } from "@/lib/input-styles";
 import { findMonth, settlementsTouching } from "@/lib/ledger";
 import {
@@ -62,7 +67,9 @@ export function TransactionsHeaderCards({
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <CardShell
-        label="Settlement"
+        label={
+          singleMonth ? `${MONTHS[singleMonth.month - 1]} balance` : "Balance"
+        }
         info={<SettlementInfo singleMonth={singleMonth !== null} />}
       >
         {singleMonth ? (

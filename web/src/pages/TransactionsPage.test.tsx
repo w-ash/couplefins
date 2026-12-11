@@ -180,14 +180,13 @@ describe("TransactionsPage", () => {
     );
   });
 
-  it("renders the three header cards (Settlement, Imported, In view)", async () => {
-    renderWithProviders(<TransactionsPage />);
+  it("renders the three header cards, the balance named for its month", async () => {
+    renderWithProviders(<TransactionsPage />, {
+      routerProps: { initialEntries: ["/transactions?year=2026&month=1"] },
+    });
 
     await waitFor(() => {
-      // "Settlement" appears as both card label and filter chip; allow both.
-      expect(screen.getAllByText("Settlement").length).toBeGreaterThanOrEqual(
-        1,
-      );
+      expect(screen.getByText("January balance")).toBeInTheDocument();
       expect(screen.getByText("Imported")).toBeInTheDocument();
       expect(screen.getByText("In view")).toBeInTheDocument();
     });
