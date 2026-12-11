@@ -1,9 +1,10 @@
 import { ArrowRight, Eye, Minus } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type {
   ChangedTransactionResponse,
   PreviewTransactionResponse,
 } from "@/api/generated/model";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { Section } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
@@ -124,16 +125,7 @@ function splitText(tx: PreviewTransactionResponse): string | null {
     : null;
 }
 
-function MoreLine({ count }: { count: number }) {
-  if (count <= 0) return null;
-  return (
-    <p className="mt-3 text-center text-sm text-muted-foreground">
-      and {plural("more transaction", count)}
-    </p>
-  );
-}
-
-/** The rows this file adds: a card per row on phones, a table from `sm` up. */
+/** The rows this file adds, the first few until asked for the rest: a card per row on phones, a table from `sm` up. */
 export function NewRowsCard({
   rows,
   unchangedCount,
@@ -143,7 +135,9 @@ export function NewRowsCard({
   unchangedCount: number;
   partner: Partner | null;
 }) {
-  const visible = rows.slice(0, PREVIEW_LIMIT);
+  const [showAll, setShowAll] = useState(false);
+  const hidden = rows.length - PREVIEW_LIMIT;
+  const visible = showAll ? rows : rows.slice(0, PREVIEW_LIMIT);
   const breakdown = typeBreakdown(rows);
   return (
     <Section icon={Eye} title="Preview">
@@ -228,7 +222,15 @@ export function NewRowsCard({
           </tbody>
         </table>
       </div>
-      <MoreLine count={rows.length - visible.length} />
+      {hidden > 0 && (
+        <DisclosureButton
+          expanded={showAll}
+          onToggle={() => setShowAll(!showAll)}
+          className="mx-auto mt-3 w-fit"
+        >
+          {showAll ? "Show fewer" : `Show ${hidden} more`}
+        </DisclosureButton>
+      )}
     </Section>
   );
 }
@@ -286,13 +288,12 @@ export function ReviewCard({
   );
 }
 
-/** Rows imported before that this file no longer has: confirming deletes them. */
+/** Rows imported before that this file no longer has, every one listed, since confirming deletes them. */
 export function RemovedCard({
   removed,
 }: {
   removed: PreviewTransactionResponse[];
 }) {
-  const visible = removed.slice(0, PREVIEW_LIMIT);
   return (
     <Section icon={Minus} title="No Longer in CSV">
       <p className="mb-4 text-sm text-muted-foreground">
@@ -301,7 +302,7 @@ export function RemovedCard({
         {removed.length === 1 ? "it" : "them"}.
       </p>
       <ul className="space-y-2">
-        {visible.map((tx, i) => (
+        {removed.map((tx, i) => (
           <li
             // biome-ignore lint/suspicious/noArrayIndexKey: static preview rows, never reordered
             key={i}
@@ -311,7 +312,6 @@ export function RemovedCard({
           </li>
         ))}
       </ul>
-      <MoreLine count={removed.length - visible.length} />
     </Section>
   );
 }

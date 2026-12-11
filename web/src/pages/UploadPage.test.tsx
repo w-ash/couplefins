@@ -195,6 +195,48 @@ describe("UploadPage", () => {
     expect(screen.getAllByText("Joint").length).toBeGreaterThanOrEqual(2);
   });
 
+  it("lists five new rows and shows the rest in place on request", async () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({
+      ...previewResponseAllNew.new_transactions[0],
+      merchant: `Shop ${i + 1}`,
+    }));
+    server.use(
+      http.post("/api/v1/uploads/preview", () =>
+        HttpResponse.json({ ...previewResponseAllNew, new_transactions: rows }),
+      ),
+    );
+    renderWithProviders(<UploadPage />);
+    setFileAndSubmit();
+
+    const more = await screen.findByRole("button", { name: "Show 2 more" });
+    expect(screen.queryByText("Shop 6")).not.toBeInTheDocument();
+    fireEvent.click(more);
+    // Each row shows twice: as a phone card and as a table row.
+    expect(screen.getAllByText("Shop 7")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(screen.queryByText("Shop 7")).not.toBeInTheDocument();
+  });
+
+  it("lists every row that confirming would remove", async () => {
+    const removed = Array.from({ length: 7 }, (_, i) => ({
+      ...previewResponseWithRemovals.removed_transactions[0],
+      merchant: `Gone ${i + 1}`,
+    }));
+    server.use(
+      http.post("/api/v1/uploads/preview", () =>
+        HttpResponse.json({
+          ...previewResponseWithRemovals,
+          removed_transactions: removed,
+        }),
+      ),
+    );
+    renderWithProviders(<UploadPage />);
+    setFileAndSubmit();
+
+    expect(await screen.findByText("Gone 7")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /more/ })).toBeNull();
+  });
+
   it("shows nothing-to-import message when all unchanged", async () => {
     server.use(
       http.post("/api/v1/uploads/preview", () =>
