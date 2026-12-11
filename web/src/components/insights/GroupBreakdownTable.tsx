@@ -11,7 +11,13 @@ import {
 } from "@/lib/format";
 import { textLinkClass } from "@/lib/input-styles";
 import type { GroupRow } from "@/lib/insights-data";
-import { tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+} from "@/lib/layout";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 import { MiniTrendLine } from "./MiniTrendLine";
 
@@ -27,7 +33,7 @@ function DeltaChip({ delta }: { delta: GroupRow["delta"] }) {
   const rounded = Math.round(delta.pct);
   return (
     <span
-      className={`text-xs tabular-nums ${getDeltaColorClass(delta.pct)}`}
+      className={cn("text-xs tabular-nums", getDeltaColorClass(delta.pct))}
       title={delta.label}
     >
       {rounded > 0 ? "+" : ""}
@@ -54,23 +60,35 @@ export function GroupBreakdownTable({
   selectedMonth: number;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
-  const cellClass = "py-2 pr-3";
   return (
     <div className="overflow-x-auto" data-testid="group-breakdown">
       <table className="w-full min-w-[560px] text-sm">
         <thead>
-          <tr className={`${tableHeaderRowClass} text-xs`}>
-            <th className={`${cellClass} font-medium`}>Group</th>
-            <th className={`${cellClass} w-28 font-medium`}>Trend</th>
-            <th className={`${cellClass} text-right font-medium`}>Amount</th>
-            <th className={`${cellClass} text-right font-medium`}>Share</th>
-            <th className={`${cellClass} text-right font-medium`}>Change</th>
+          <tr className={cn(tableHeaderRowClass, "text-xs")}>
+            <th scope="col" className={headerCellClass}>
+              Group
+            </th>
+            <th scope="col" className={cn(headerCellClass, "w-28")}>
+              Trend
+            </th>
+            <th scope="col" className={amountHeaderCellClass}>
+              Amount
+            </th>
+            <th scope="col" className={amountHeaderCellClass}>
+              Share
+            </th>
+            <th scope="col" className={amountHeaderCellClass}>
+              Change
+            </th>
             <th
-              className={`${cellClass} hidden text-right font-medium sm:table-cell`}
+              scope="col"
+              className={cn(amountHeaderCellClass, "hidden sm:table-cell")}
             >
               Txns
             </th>
-            <th className="py-2" />
+            <th scope="col" className={cellClass}>
+              <span className="sr-only">Transactions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -102,7 +120,7 @@ export function GroupBreakdownTable({
                     {row.name}
                   </button>
                 </td>
-                <td className={`${cellClass} w-28`}>
+                <td className={cn(cellClass, "w-28")}>
                   <MiniTrendLine
                     trend={row.trend}
                     priorTrend={row.priorTrend}
@@ -110,25 +128,24 @@ export function GroupBreakdownTable({
                     selectedMonth={selectedMonth}
                   />
                 </td>
-                <td
-                  className={`${cellClass} text-right tabular-nums text-foreground`}
-                >
+                <td className={cn(amountCellClass, "text-foreground")}>
                   {formatCurrency(row.amount)}
                 </td>
-                <td
-                  className={`${cellClass} text-right tabular-nums text-muted-foreground`}
-                >
+                <td className={cn(amountCellClass, "text-muted-foreground")}>
                   {formatPercent(row.share * 100, 0)}
                 </td>
-                <td className={`${cellClass} text-right`}>
+                <td className={cn(cellClass, "text-right")}>
                   <DeltaChip delta={row.delta} />
                 </td>
                 <td
-                  className={`${cellClass} hidden text-right tabular-nums text-muted-foreground sm:table-cell`}
+                  className={cn(
+                    amountCellClass,
+                    "hidden text-muted-foreground sm:table-cell",
+                  )}
                 >
                   {row.transactionCount}
                 </td>
-                <td className="py-2 text-right">
+                <td className={cn(cellClass, "text-right")}>
                   <Link
                     to={buildTransactionsUrl(row.link)}
                     className={cn(

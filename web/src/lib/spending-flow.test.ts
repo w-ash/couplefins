@@ -239,7 +239,7 @@ describe("slices", () => {
     const cells = Array.from({ length: 12 }, (_, i) =>
       cell({ category: `C${i}`, amount: 120 - i * 10 }),
     );
-    const slices = foldSlices(buildCategorySlices(cells, ctx), ctx, 8);
+    const slices = foldSlices(buildCategorySlices(cells, ctx), ctx);
     expect(slices).toHaveLength(9);
     const other = slices[8];
     expect(other?.name).toBe("Everything else (4)");
@@ -252,7 +252,7 @@ describe("slices", () => {
     const cells = Array.from({ length: 9 }, (_, i) =>
       cell({ category: `C${i}`, amount: 100 - i }),
     );
-    expect(foldSlices(buildCategorySlices(cells, ctx), ctx, 8)).toHaveLength(9);
+    expect(foldSlices(buildCategorySlices(cells, ctx), ctx)).toHaveLength(9);
   });
 });
 

@@ -26,13 +26,11 @@ export function MonthlyStackChart({
   year,
   selectedMonth,
   onSelectMonth,
-  height = 220,
 }: {
   stack: MonthlyStack;
   year: number;
   selectedMonth: number;
   onSelectMonth: (month: number) => void;
-  height?: number;
 }) {
   const hasPrior = stack.rows.some((r) => (r.priorYearTotal ?? 0) > 0);
   const Chart = hasPrior ? ComposedChart : BarChart;
@@ -42,7 +40,7 @@ export function MonthlyStackChart({
       role="img"
       aria-label={`Monthly spending in ${year} by category group`}
     >
-      <ResponsiveContainer width="100%" height={height}>
+      <ResponsiveContainer width="100%" height={220}>
         <Chart
           data={stack.rows}
           margin={{ top: 8, right: 4, bottom: 0, left: 4 }}

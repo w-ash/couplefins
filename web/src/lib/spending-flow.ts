@@ -3,7 +3,6 @@ import type {
   SpendingFlowCellItem,
   TopMerchantItem,
 } from "@/api/generated/model";
-import { getChartColor } from "@/lib/chart-colors";
 import type { PersonScope } from "@/lib/person-scope";
 import { getPersonChartColor } from "@/lib/persons";
 import { payerKey } from "@/lib/transaction-filters";
@@ -12,10 +11,12 @@ import type {
   TransactionsRange,
 } from "@/lib/transaction-links";
 
-export const UNCATEGORIZED_KEY = "uncategorized";
+const UNCATEGORIZED_KEY = "uncategorized";
 /** Joint-account sources belong to neither partner. */
 const NEUTRAL_COLOR = "var(--color-muted-foreground)";
 export const UNCATEGORIZED_COLOR = NEUTRAL_COLOR;
+/** The group palette: twelve theme colors (app.css), each tuned for contrast in light and dark. */
+const CHART_COLORS = Array.from({ length: 12 }, (_, i) => `var(--chart-${i})`);
 
 /** What the flow chart and the legend need to know about the viewer. */
 export interface FlowContext {
@@ -28,7 +29,7 @@ export interface FlowContext {
   groupColors: Map<string, string>;
 }
 
-export type FlowNodeKind = "source" | "group" | "category" | "other";
+type FlowNodeKind = "source" | "group" | "category" | "other";
 
 export interface FlowNodeDatum {
   /** Stable identity: `source:<kind>:<person>`, `group:<id>`, `category:<name>`, `other:<group id>`. */
@@ -43,7 +44,7 @@ export interface FlowNodeDatum {
   members?: string[];
 }
 
-export interface FlowLinkDatum {
+interface FlowLinkDatum {
   source: number;
   target: number;
   value: number;
@@ -56,19 +57,13 @@ export interface SankeyDataset {
   droppedRefundOnly: number;
 }
 
-export interface FoldOptions {
+const FOLD = {
   /** Categories with at least this share of the period total always stay. */
-  minShare: number;
+  minShare: 0.03,
   /** Per group, keep at most this many categories before folding the rest. */
-  maxPerGroup: number;
+  maxPerGroup: 3,
   /** Across all groups, draw at most this many category nodes; the smallest
    * beyond it fold into their group's "Everything else". */
-  maxCategories: number;
-}
-
-export const DEFAULT_FOLD: FoldOptions = {
-  minShare: 0.03,
-  maxPerGroup: 3,
   maxCategories: 14,
 };
 
@@ -89,7 +84,9 @@ export function assignGroupColors(
     if (colors.has(key)) continue;
     colors.set(
       key,
-      id === null ? UNCATEGORIZED_COLOR : getChartColor(colors.size),
+      id === null
+        ? UNCATEGORIZED_COLOR
+        : CHART_COLORS[colors.size % CHART_COLORS.length],
     );
   }
   return colors;
@@ -131,7 +128,7 @@ export function sourceLabel(
   }
 }
 
-export function sourceColor(
+function sourceColor(
   kind: FlowSourceKind,
   personId: string | null,
   ctx: FlowContext,
@@ -196,7 +193,7 @@ function categoryTotals(cells: SpendingFlowCellItem[]): CategoryTotal[] {
     .sort((a, b) => b.amount - a.amount);
 }
 
-export interface FoldedCategories {
+interface FoldedCategories {
   kept: CategoryTotal[];
   folded: CategoryTotal[];
 }
@@ -206,17 +203,16 @@ export interface FoldedCategories {
  * "Everything else" entry. A single leftover is never folded — the fold
  * would not save anything.
  */
-export function foldCategories(
+function foldCategories(
   totals: CategoryTotal[],
   periodTotal: number,
-  options: FoldOptions = DEFAULT_FOLD,
 ): FoldedCategories {
   const kept: CategoryTotal[] = [];
   const folded: CategoryTotal[] = [];
   for (const [i, total] of totals.entries()) {
     const bigEnough =
-      periodTotal > 0 && total.amount / periodTotal >= options.minShare;
-    if (i < options.maxPerGroup || bigEnough) kept.push(total);
+      periodTotal > 0 && total.amount / periodTotal >= FOLD.minShare;
+    if (i < FOLD.maxPerGroup || bigEnough) kept.push(total);
     else folded.push(total);
   }
   if (folded.length === 1) {
@@ -235,7 +231,6 @@ export function foldCategories(
 export function buildSankeyData(
   cells: SpendingFlowCellItem[],
   ctx: FlowContext,
-  options: FoldOptions = DEFAULT_FOLD,
 ): SankeyDataset {
   const positive = cells.filter((c) => c.amount > 0);
   const droppedRefundOnly = cells.length - positive.length;
@@ -302,11 +297,11 @@ export function buildSankeyData(
   // column never exceeds `maxCategories` nodes and labels keep their room.
   const folds = new Map<string, FoldedCategories>();
   for (const [key, totals] of groupOrder)
-    folds.set(key, foldCategories(totals, periodTotal, options));
+    folds.set(key, foldCategories(totals, periodTotal));
   const survivors = [...folds.entries()]
     .flatMap(([key, f]) => f.kept.map((c) => ({ key, c })))
     .sort((a, b) => a.c.amount - b.c.amount);
-  let excess = survivors.length - options.maxCategories;
+  let excess = survivors.length - FOLD.maxCategories;
   for (const { key, c } of survivors) {
     if (excess <= 0) break;
     const fold = folds.get(key);
@@ -378,8 +373,6 @@ export function buildSankeyData(
 
 // ─── Donut / bars slices ───
 
-export type SliceBy = "group" | "category" | "merchant";
-
 export interface SliceDatum {
   id: string;
   name: string;
@@ -394,26 +387,28 @@ export interface SliceDatum {
   members?: string[];
 }
 
-export const DEFAULT_MAX_SLICES = 8;
+/** Opens a slice's breakdown, or null for a slice that links to its rows instead. */
+export type DrillTo = (slice: SliceDatum) => (() => void) | null;
+
+const MAX_SLICES = 8;
 
 function withShares(slices: SliceDatum[]): SliceDatum[] {
   const total = slices.reduce((s, x) => s + x.amount, 0);
   return slices.map((s) => ({ ...s, share: total > 0 ? s.amount / total : 0 }));
 }
 
-/** Largest first; beyond `maxSlices` everything folds into one entry so
+/** Largest first; beyond `MAX_SLICES` everything folds into one entry so
  * the chart stays readable and the long tail stays visible as a number. */
 export function foldSlices(
   slices: SliceDatum[],
   ctx: FlowContext,
-  maxSlices = DEFAULT_MAX_SLICES,
 ): SliceDatum[] {
   const sorted = [...slices]
     .filter((s) => s.amount > 0)
     .sort((a, b) => b.amount - a.amount);
-  if (sorted.length <= maxSlices + 1) return withShares(sorted);
-  const kept = sorted.slice(0, maxSlices);
-  const rest = sorted.slice(maxSlices);
+  if (sorted.length <= MAX_SLICES + 1) return withShares(sorted);
+  const kept = sorted.slice(0, MAX_SLICES);
+  const rest = sorted.slice(MAX_SLICES);
   const members = rest.flatMap((s) => s.members ?? [s.name]);
   const categoryNames = rest.flatMap((s) => s.link.categoryNames ?? []);
   kept.push({

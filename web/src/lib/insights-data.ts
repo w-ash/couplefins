@@ -36,7 +36,7 @@ export function periodLabel(
 
 // ─── Headline ───
 
-export interface Headline {
+interface Headline {
   label: string;
   total: number;
   /** Spoken comparison to the previous period, when one exists. */
@@ -93,7 +93,7 @@ export function buildHeadline(
 
 // ─── Monthly stack ───
 
-export interface StackSeries {
+interface StackSeries {
   key: string;
   name: string;
   color: string;
@@ -171,7 +171,7 @@ export interface TrendPoint {
   amount: number;
 }
 
-export interface GroupCategoryRow {
+interface GroupCategoryRow {
   name: string;
   amount: number;
   transactionCount: number;
@@ -344,7 +344,7 @@ export function detectCreep(
   return null;
 }
 
-export const MAX_NOTABLE = 5;
+const MAX_NOTABLE = 5;
 
 export function buildNotable(
   data: SpendingTrendsResponse,

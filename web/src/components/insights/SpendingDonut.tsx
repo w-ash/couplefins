@@ -13,7 +13,7 @@ import {
   chartTooltip,
 } from "@/components/charts";
 import { dotted, formatCurrency, formatPercent, plural } from "@/lib/format";
-import type { SliceDatum } from "@/lib/spending-flow";
+import type { DrillTo, SliceDatum } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 
 const donutTooltip = chartTooltip<SliceDatum>((slice) => (
@@ -36,23 +36,20 @@ export function SpendingDonut({
   slices,
   centerLabel,
   total,
-  canDrill,
-  onDrill,
-  height = 280,
+  drill,
 }: {
   slices: SliceDatum[];
   centerLabel: string;
   total: number;
   /** A slice that can drill opens its breakdown instead of navigating. */
-  canDrill?: (slice: SliceDatum) => boolean;
-  onDrill?: (slice: SliceDatum) => void;
-  height?: number;
+  drill: DrillTo;
 }) {
   const navigate = useNavigate();
   const handleClick = (item: PieSectorDataItem) => {
     const slice = item.payload as SliceDatum | undefined;
     if (!slice) return;
-    if (canDrill?.(slice) && onDrill) onDrill(slice);
+    const open = drill(slice);
+    if (open) open();
     else navigate(buildTransactionsUrl(slice.link));
   };
 
@@ -72,7 +69,7 @@ export function SpendingDonut({
           {centerLabel}
         </span>
       </div>
-      <ResponsiveContainer width="100%" height={height}>
+      <ResponsiveContainer width="100%" height={280}>
         <PieChart margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
           <Pie
             data={slices}
