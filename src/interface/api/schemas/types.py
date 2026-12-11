@@ -3,7 +3,7 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, PlainSerializer, WithJsonSchema
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, WithJsonSchema
 
 
 class Response(BaseModel):
@@ -11,6 +11,9 @@ class Response(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+Year = Annotated[int, Field(ge=1, le=9999)]
+Month = Annotated[int, Field(ge=1, le=12)]
 
 # Decimal precision on input (JSON number → Decimal via str intermediary),
 # serialized as a JSON number on output (lossless for 2-decimal monetary values),

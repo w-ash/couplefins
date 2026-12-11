@@ -136,3 +136,10 @@ if TYPE_CHECKING:
     ReadMetaResponse.api_version
     ReadMetaResponse.app_version
     ReadTransaction.import_id
+
+    # --- TEMPORARY (F6): remove when the slices adopt these ---
+
+    from src.interface.api.schemas.types import Month, Year
+
+    Year  # S2/S4 adopt at year query params and schemas
+    Month
