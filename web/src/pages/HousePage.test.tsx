@@ -408,11 +408,11 @@ describe("HousePage", () => {
       ).toBeGreaterThan(0);
       expect(within(section).getByText("Interest only")).toBeInTheDocument();
       expect(
-        within(section).getByText("Balance").parentElement?.nextSibling,
+        within(section).getByRole("figure", { name: "Balance" }),
       ).toHaveTextContent("$250,000.00");
       expect(within(section).getByText("4.50%")).toBeInTheDocument();
       expect(
-        within(section).getByText("Payment").parentElement?.nextSibling,
+        within(section).getByRole("figure", { name: "Payment" }),
       ).toHaveTextContent("$937.50");
       expect(
         within(section).getByText(/Statement \$250,000.00 as of/),

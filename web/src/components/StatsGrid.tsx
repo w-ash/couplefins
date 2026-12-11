@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "@/lib/cn";
 
 interface Stat {
@@ -14,20 +15,23 @@ const COLUMNS: Record<number, string> = {
   4: "grid-cols-2 sm:grid-cols-4",
 };
 
+/** Figure tiles, each named by its label. */
 export function StatsGrid({ stats }: { stats: Stat[] }) {
+  const id = useId();
   return (
     <div className={cn("grid gap-3", COLUMNS[stats.length])}>
-      {stats.map((stat) => (
-        <div
+      {stats.map((stat, i) => (
+        <figure
           key={stat.label}
+          aria-labelledby={`${id}-${i}`}
           className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-sm"
         >
-          {/* HousePage.test reads the value as the label wrapper's next sibling. */}
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">
-              {stat.label}
-            </p>
-          </div>
+          <figcaption
+            id={`${id}-${i}`}
+            className="text-xs font-medium text-muted-foreground"
+          >
+            {stat.label}
+          </figcaption>
           <p
             className={cn(
               "mt-1 text-right text-lg font-semibold tabular-nums",
@@ -41,7 +45,7 @@ export function StatsGrid({ stats }: { stats: Stat[] }) {
               {stat.description}
             </p>
           )}
-        </div>
+        </figure>
       ))}
     </div>
   );
