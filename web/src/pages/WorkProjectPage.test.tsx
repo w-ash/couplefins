@@ -153,6 +153,9 @@ describe("WorkProjectPage", () => {
       await screen.findByRole("button", { name: "Change: Pour the pad" }),
     );
     const dialog = screen.getByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "More fields" }),
+    );
     await user.type(within(dialog).getByLabelText("Target"), "2027-02-01");
     const save = within(dialog).getByRole("button", { name: "Save changes" });
     expect(save).toBeDisabled();
@@ -191,6 +194,9 @@ describe("WorkProjectPage", () => {
       await screen.findByRole("button", { name: "Change: Pour the pad" }),
     );
     const dialog = screen.getByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "More fields" }),
+    );
     await user.type(within(dialog).getByLabelText("Lead time (days)"), "3");
     await user.click(
       within(dialog).getByRole("button", { name: "Save changes" }),
@@ -243,6 +249,55 @@ describe("WorkProjectPage", () => {
         why: "Shingles come first",
       }),
     );
+  });
+
+  it("marks an open task done in one tap", async () => {
+    let sent: UpdateItemRequest | undefined;
+    serveWork();
+    server.use(
+      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+        sent = (await request.json()) as UpdateItemRequest;
+        return HttpResponse.json(IDS.pad);
+      }),
+    );
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Done: Pour the pad" }),
+    );
+    await waitFor(() =>
+      expect(sent).toEqual({
+        changes: { status: "done" },
+        expect: { status: "open" },
+        why: "Marked done on the Work page",
+      }),
+    );
+    // Only open tasks offer it: not the project, a decision, or an option.
+    expect(screen.getAllByRole("button", { name: /^Done: / })).toHaveLength(3);
+  });
+
+  it("keeps the rarer fields behind More fields until one holds a value", async () => {
+    serveWork();
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(await screen.findByRole("button", { name: "Add a task" }));
+    let dialog = screen.getByRole("dialog");
+    const more = within(dialog).getByRole("button", { name: "More fields" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(within(dialog).queryByLabelText("Target")).toBeNull();
+    expect(within(dialog).getByLabelText("Doer")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await user.click(
+      screen.getByRole("button", { name: "Change the project" }),
+    );
+    dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByRole("button", { name: "More fields" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(within(dialog).getByLabelText("Target")).toHaveValue("2027-03-01");
   });
 
   it("adds a task under the project", async () => {

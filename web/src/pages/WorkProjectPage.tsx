@@ -1,7 +1,8 @@
-import { FolderKanban, Plus } from "lucide-react";
+import { Check, FolderKanban, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import type { ItemType, WorkItemResponse } from "@/api/generated/model";
+import { useUpdateItem } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,6 +11,7 @@ import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { BackLink } from "@/components/work/BackLink";
 import { DateForm } from "@/components/work/DateForm";
+import { RefusalError } from "@/components/work/fields";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { ItemTitle } from "@/components/work/ItemTitle";
@@ -29,6 +31,7 @@ import {
   staleText,
   type TrackerIndex,
   TYPE_LABELS,
+  useInvalidateWork,
 } from "@/lib/work";
 
 type Editing =
@@ -316,7 +319,7 @@ function ItemRows({
             {stale && (
               <p className="text-xs text-warning-muted-foreground">{stale}</p>
             )}
-            <div className="flex gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
               <RowAction
                 label="Change"
                 item={item.title}
@@ -332,11 +335,44 @@ function ItemRows({
                 item={item.title}
                 onClick={() => onEdit({ kind: "links", item })}
               />
+              {item.type === "task" && item.status === "open" && (
+                <DoneButton item={item} />
+              )}
             </div>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** Marks an open task done in one tap, with the default why. */
+function DoneButton({ item }: { item: WorkItemResponse }) {
+  const invalidate = useInvalidateWork();
+  const update = useUpdateItem({ mutation: { onSuccess: invalidate } });
+  return (
+    <span className="ml-auto flex flex-col items-end gap-1">
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={<Check className="size-4" />}
+        loading={update.isPending}
+        aria-label={`Done: ${item.title}`}
+        onClick={() =>
+          update.mutate({
+            itemId: item.id,
+            data: {
+              changes: { status: "done" },
+              expect: { status: item.status },
+              why: "Marked done on the Work page",
+            },
+          })
+        }
+      >
+        Done
+      </Button>
+      <RefusalError error={update.error} fallback="Could not mark it done" />
+    </span>
   );
 }
 

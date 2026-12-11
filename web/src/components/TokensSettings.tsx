@@ -30,7 +30,7 @@ import {
   useRotateToken,
 } from "@/api/generated/tokens/tokens";
 import { Button } from "@/components/Button";
-import { ExpandChevron } from "@/components/ExpandChevron";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { InlineError } from "@/components/InlineError";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
@@ -936,15 +936,12 @@ export function TokensSettings() {
           )}
           {ended.length > 0 && (
             <div>
-              <button
-                type="button"
-                aria-expanded={showEnded}
-                onClick={() => setShowEnded(!showEnded)}
-                className="flex items-center gap-1.5 rounded-md py-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <DisclosureButton
+                expanded={showEnded}
+                onToggle={() => setShowEnded(!showEnded)}
               >
-                <ExpandChevron expanded={showEnded} />
                 Revoked and superseded ({ended.length})
-              </button>
+              </DisclosureButton>
               {showEnded && (
                 <ul className="mt-2 space-y-2">{ended.map(renderRow)}</ul>
               )}

@@ -424,6 +424,7 @@ for (const vp of VIEWPORTS) {
         .getByRole("button", { name: `Change: ${data.t("Pour the pad")}` })
         .click();
       const form = page.getByRole("dialog");
+      await form.getByRole("button", { name: "More fields" }).click();
       await form.getByLabel("Target").fill(daysFromNow(30));
       const saveItem = form.getByRole("button", { name: "Save changes" });
       await expect(saveItem).toBeDisabled();

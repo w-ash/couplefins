@@ -8,6 +8,7 @@ import type {
   WorkItemResponse,
 } from "@/api/generated/model";
 import { useCreateItem, useUpdateItem } from "@/api/generated/work/work";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { cn } from "@/lib/cn";
 import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
 import {
@@ -47,6 +48,18 @@ const FIELDS = [
   "fallback_option_id",
 ] as const;
 type FormField = (typeof FIELDS)[number];
+/** Fields the form keeps behind "More fields" until one of them holds a value. */
+const MORE_FIELDS: readonly FormField[] = [
+  "target",
+  "lead_time_days",
+  "waiting_on_party_id",
+  "asked_on",
+  "expect_by",
+  "firm_due",
+  "firm_due_set_by_party_id",
+  "miss_cost",
+  "notes",
+];
 /** The form's fields, all as text; "" is none. */
 type Draft = Record<FormField, string>;
 
@@ -118,6 +131,9 @@ export function ItemForm({
   const original = draftOf(item, type, readerId);
   const [draft, setDraft] = useState<Draft>(original);
   const [why, setWhy] = useState("");
+  const [more, setMore] = useState(() =>
+    MORE_FIELDS.some((f) => original[f] !== ""),
+  );
   const saved = useWorkSaved(onDone);
   const create = useCreateItem(saved);
   const update = useUpdateItem(saved);
@@ -254,66 +270,75 @@ export function ItemForm({
           )}
         </div>
       )}
-      <Group title="Dates">
-        <DateInput
-          label="Target"
-          value={draft.target}
-          onChange={set("target")}
-        />
-        <TextField
-          label="Lead time (days)"
-          type="number"
-          value={draft.lead_time_days}
-          onChange={set("lead_time_days")}
-        />
-      </Group>
-      <Group title="Waiting on someone">
-        <Select
-          label="Waiting on"
-          value={draft.waiting_on_party_id}
-          onChange={set("waiting_on_party_id")}
-        >
-          {partyOptions}
-        </Select>
-        <DateInput
-          label="Asked on"
-          value={draft.asked_on}
-          onChange={set("asked_on")}
-        />
-        <DateInput
-          label="Expected by"
-          value={draft.expect_by}
-          onChange={set("expect_by")}
-        />
-      </Group>
-      <Group title="Firm due (a date someone outside set)">
-        <DateInput
-          label="Firm due"
-          value={draft.firm_due}
-          onChange={set("firm_due")}
-        />
-        <Select
-          label="Set by"
-          value={draft.firm_due_set_by_party_id}
-          onChange={set("firm_due_set_by_party_id")}
-        >
-          {partyOptions}
-        </Select>
-        <TextField
-          label="A miss costs"
-          value={draft.miss_cost}
-          onChange={set("miss_cost")}
-        />
-      </Group>
-      <label className={fieldLabelClass}>
-        Notes
-        <textarea
-          value={draft.notes}
-          onChange={(e) => set("notes")(e.target.value)}
-          rows={2}
-          className={cn("w-full", baseInputClass)}
-        />
-      </label>
+      <div>
+        <DisclosureButton expanded={more} onToggle={() => setMore(!more)}>
+          More fields
+        </DisclosureButton>
+        {more && (
+          <div className="mt-2 space-y-3">
+            <Group title="Dates">
+              <DateInput
+                label="Target"
+                value={draft.target}
+                onChange={set("target")}
+              />
+              <TextField
+                label="Lead time (days)"
+                type="number"
+                value={draft.lead_time_days}
+                onChange={set("lead_time_days")}
+              />
+            </Group>
+            <Group title="Waiting on someone">
+              <Select
+                label="Waiting on"
+                value={draft.waiting_on_party_id}
+                onChange={set("waiting_on_party_id")}
+              >
+                {partyOptions}
+              </Select>
+              <DateInput
+                label="Asked on"
+                value={draft.asked_on}
+                onChange={set("asked_on")}
+              />
+              <DateInput
+                label="Expected by"
+                value={draft.expect_by}
+                onChange={set("expect_by")}
+              />
+            </Group>
+            <Group title="Firm due (a date someone outside set)">
+              <DateInput
+                label="Firm due"
+                value={draft.firm_due}
+                onChange={set("firm_due")}
+              />
+              <Select
+                label="Set by"
+                value={draft.firm_due_set_by_party_id}
+                onChange={set("firm_due_set_by_party_id")}
+              >
+                {partyOptions}
+              </Select>
+              <TextField
+                label="A miss costs"
+                value={draft.miss_cost}
+                onChange={set("miss_cost")}
+              />
+            </Group>
+            <label className={fieldLabelClass}>
+              Notes
+              <textarea
+                value={draft.notes}
+                onChange={(e) => set("notes")(e.target.value)}
+                rows={2}
+                className={cn("w-full", baseInputClass)}
+              />
+            </label>
+          </div>
+        )}
+      </div>
       <WhyField
         value={why}
         onChange={setWhy}
