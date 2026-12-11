@@ -11,4 +11,5 @@ export interface AccountResponse {
   name: string;
   kind: AccountKind;
   owner_person_id: string | null;
+  hand_entered: boolean;
 }

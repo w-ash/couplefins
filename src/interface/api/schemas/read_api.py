@@ -40,7 +40,7 @@ class ReadMetaResponse(BaseModel):
             "api_version": API_VERSION,
             "app_version": AppConfig.APP_VERSION,
             "persons": result.persons,
-            "accounts": result.accounts,
+            "accounts": [AccountResponse.from_listed(a) for a in result.accounts],
         })
 
 

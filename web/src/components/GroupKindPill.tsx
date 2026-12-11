@@ -32,3 +32,12 @@ export function JointPill() {
     </Pill>
   );
 }
+
+/** Marks an account whose rows were all entered by hand on the House page. */
+export function HandEnteredPill() {
+  return (
+    <Pill title="Hand-entered on the House page — never marked joint or unmarked">
+      Hand-entered
+    </Pill>
+  );
+}

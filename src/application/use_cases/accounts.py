@@ -4,6 +4,8 @@ accounts whose rows both partners import."""
 from collections.abc import Sequence
 from uuid import UUID
 
+from attrs import define
+
 from src.application.use_cases._shared.transactions import (
     delete_transactions_with_links,
     load_rows_to_move,
@@ -50,10 +52,21 @@ async def _assert_no_settlement_legs(
         )
 
 
-async def list_accounts(uow: UnitOfWorkProtocol) -> list[Account]:
+@define(frozen=True, slots=True)
+class ListedAccount:
+    """An account, and whether it holds only hand-entered rows: such an account
+    is never marked joint or unmarked."""
+
+    account: Account
+    hand_entered: bool
+
+
+async def list_accounts(uow: UnitOfWorkProtocol) -> list[ListedAccount]:
     """Every account, by label: each partner's personal account and the
     joint accounts."""
-    return sorted(await uow.accounts.get_all(), key=lambda a: (a.name, a.kind))
+    accounts = sorted(await uow.accounts.get_all(), key=lambda a: (a.name, a.kind))
+    manual = {a.id for a in await manual_accounts(uow, accounts)}
+    return [ListedAccount(a, hand_entered=a.id in manual) for a in accounts]
 
 
 async def mark_account_joint(uow: UnitOfWorkProtocol, label: str) -> Account:

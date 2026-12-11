@@ -20,20 +20,36 @@ const accounts = {
       name: "Joint Checking",
       kind: "personal",
       owner_person_id: ALICE_ID,
+      hand_entered: false,
     },
     {
       id: "a2",
       name: "Joint Checking",
       kind: "personal",
       owner_person_id: BOB_ID,
+      hand_entered: false,
     },
     {
       id: "a3",
       name: "Alice Visa",
       kind: "personal",
       owner_person_id: ALICE_ID,
+      hand_entered: false,
     },
-    { id: "a4", name: "Household Pool", kind: "joint", owner_person_id: null },
+    {
+      id: "a4",
+      name: "Household Pool",
+      kind: "joint",
+      owner_person_id: null,
+      hand_entered: false,
+    },
+    {
+      id: "a5",
+      name: "Escrow",
+      kind: "joint",
+      owner_person_id: null,
+      hand_entered: true,
+    },
   ],
 };
 
@@ -235,7 +251,7 @@ describe("SettingsPage", () => {
       server.use(
         http.post("/api/v1/settings/accounts/joint", async ({ request }) => {
           body = await request.json();
-          return HttpResponse.json(accounts);
+          return HttpResponse.json(accounts.accounts[3], { status: 201 });
         }),
       );
       renderWithProviders(<SettingsPage />);
@@ -288,7 +304,7 @@ describe("SettingsPage", () => {
       server.use(
         http.delete("/api/v1/settings/accounts/joint/:label", ({ request }) => {
           url = new URL(request.url).pathname;
-          return HttpResponse.json(accounts);
+          return new HttpResponse(null, { status: 204 });
         }),
       );
       renderWithProviders(<SettingsPage />);
@@ -308,6 +324,16 @@ describe("SettingsPage", () => {
       );
     });
 
+    it("shows a hand-entered account with no action", async () => {
+      renderWithProviders(<SettingsPage />);
+      const section = await accountsSection();
+
+      expect(await section.findByText("Hand-entered")).toBeInTheDocument();
+      expect(
+        section.queryByRole("button", { name: /Escrow/ }),
+      ).not.toBeInTheDocument();
+    });
+
     it("encodes a label with a space and # in the unmark URL", async () => {
       let rawUrl = "";
       server.use(
@@ -319,6 +345,7 @@ describe("SettingsPage", () => {
                 name: "Pool #2",
                 kind: "joint",
                 owner_person_id: null,
+                hand_entered: false,
               },
             ],
           }),

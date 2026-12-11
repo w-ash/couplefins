@@ -46,9 +46,9 @@ async def put_category_group(
     command = UpdateCategoryGroupCommand(
         id=group_id, name=body.name, icon=body.icon, kind=body.kind
     )
-    group = await execute_use_case(categories.update_category_group, command)
+    result = await execute_use_case(categories.update_category_group, command)
     event_bus.broadcast("category_groups")
-    return CategoryGroupResponse.from_group(group)
+    return CategoryGroupResponse.from_group(result.group, result.categories)
 
 
 @router.delete("/category-groups/{group_id}", status_code=204)

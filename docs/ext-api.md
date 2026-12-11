@@ -240,13 +240,14 @@ Money is a decimal string with two places (`"-80.00"`). Ids are UUIDs.
 {"api_version": "1", "app_version": "1.15.6",
  "persons": [{"id": "<uuid>", "name": "Alice"}, {"id": "<uuid>", "name": "Bob"}],
  "accounts": [{"id": "<uuid>", "name": "Chase", "kind": "personal",
-               "owner_person_id": "<uuid>"},
+               "owner_person_id": "<uuid>", "hand_entered": false},
               {"id": "<uuid>", "name": "Joint Checking", "kind": "joint",
-               "owner_person_id": null}]}
+               "owner_person_id": null, "hand_entered": false}]}
 ```
 
-`kind` is `personal` (one owner) or `joint` (`owner_person_id` null). Accounts are
-sorted by name.
+`kind` is `personal` (one owner) or `joint` (`owner_person_id` null). `hand_entered`
+is true for a joint account whose rows were all entered by hand on the House page
+(closing costs paid through escrow, for example). Accounts are sorted by name.
 
 ### `GET /api/ext/v1/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD[&account_id=][&tag=][&tag_prefix=]` (scope `finance:read`)
 

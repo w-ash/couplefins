@@ -534,9 +534,10 @@ async def handle_get_accounts(
         "showing": len(shown),
         "accounts": [
             {
-                "name": UserData(a.name),
-                "kind": a.kind,
-                "owner": _person_name(a.owner_person_id, ctx.persons),
+                "name": UserData(a.account.name),
+                "kind": a.account.kind,
+                "owner": _person_name(a.account.owner_person_id, ctx.persons),
+                "hand_entered": a.hand_entered,
             }
             for a in shown
         ],

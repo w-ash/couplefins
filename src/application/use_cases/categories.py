@@ -147,9 +147,9 @@ async def create_category_group(
 
 async def update_category_group(
     uow: UnitOfWorkProtocol, command: UpdateCategoryGroupCommand
-) -> CategoryGroup:
-    """Rename a category group, or change its icon or kind. A group with
-    budgets stays a spending group."""
+) -> CategoryGroupWithCategories:
+    """Rename a category group, or change its icon or kind, and return it with its
+    categories. A group with budgets stays a spending group."""
     existing = await require_by_id(
         uow.category_groups.get_by_id, command.id, "Category group"
     )
@@ -171,8 +171,9 @@ async def update_category_group(
         existing, name=command.name, icon=command.icon, kind=command.kind
     )
     saved = await uow.category_groups.save(updated)
+    mapped = [c for c in await uow.categories.get_all() if c.group_id == saved.id]
     await uow.commit()
-    return saved
+    return CategoryGroupWithCategories(group=saved, categories=mapped)
 
 
 async def delete_category_group(

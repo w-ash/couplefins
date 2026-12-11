@@ -36,7 +36,7 @@ ALICE_FILE = monarch_csv(
 )
 
 META_KEYS = ["api_version", "app_version", "persons", "accounts"]
-ACCOUNT_KEYS = ["id", "name", "kind", "owner_person_id"]
+ACCOUNT_KEYS = ["id", "name", "kind", "owner_person_id", "hand_entered"]
 TRANSACTION_KEYS = [
     "id", "account_id", "date", "amount", "merchant", "category", "category_group",
     "group_kind", "original_statement", "notes", "tags", "payer_person_id",
@@ -135,7 +135,7 @@ class TestDocumentedFields:
         assert all(list(a) == ACCOUNT_KEYS for a in meta["accounts"])
         joint = next(a for a in meta["accounts"] if a["name"] == JOINT_LABEL)
         assert joint["kind"] == "joint"
-        assert joint["owner_person_id"] is None
+        assert (joint["owner_person_id"], joint["hand_entered"]) == (None, False)
         chase = [a for a in meta["accounts"] if a["name"] == "Chase"]
         assert {a["owner_person_id"] for a in chase} == {ledger.alice_id}
 

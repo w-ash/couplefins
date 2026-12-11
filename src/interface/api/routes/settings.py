@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import accounts, settlement_merchants
+from src.application.use_cases.accounts import ListedAccount
 from src.application.use_cases.settlement_merchants import (
     CreateSettlementMerchantCommand,
 )
@@ -50,16 +51,14 @@ async def delete_settlement_merchant(merchant_id: UUID) -> None:
 @router.get("/settings/accounts")
 async def get_accounts() -> AccountsResponse:
     result = await execute_use_case(accounts.list_accounts)
-    return AccountsResponse(
-        accounts=[AccountResponse.model_validate(a) for a in result]
-    )
+    return AccountsResponse(accounts=[AccountResponse.from_listed(a) for a in result])
 
 
 @router.post("/settings/accounts/joint", status_code=201)
 async def mark_account_joint(body: MarkAccountJointRequest) -> AccountResponse:
     account = await execute_use_case(accounts.mark_account_joint, body.label)
     event_bus.broadcast("accounts", "transactions")
-    return AccountResponse.model_validate(account)
+    return AccountResponse.from_listed(ListedAccount(account, hand_entered=False))
 
 
 # `path` lets a label hold a slash.

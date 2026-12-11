@@ -62,6 +62,23 @@ async def test_update_category_group(client: AsyncClient, couple: Couple) -> Non
     assert response.json()["name"] == "New Name"
 
 
+async def test_update_category_group_answers_its_categories(
+    client: AsyncClient, couple: Couple
+) -> None:
+    groups = (await client.get("/api/v1/category-groups", auth=couple.alice)).json()
+    food = next(g for g in groups if g["name"] == "Food & Dining")
+    assert food["categories"]
+
+    response = await client.put(
+        f"/api/v1/category-groups/{food['id']}",
+        json={"name": "Food", "icon": food["icon"], "kind": "expense"},
+        auth=couple.alice,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {**food, "name": "Food"}
+
+
 async def test_delete_category_group(client: AsyncClient, couple: Couple) -> None:
     create = await client.post(
         "/api/v1/category-groups",

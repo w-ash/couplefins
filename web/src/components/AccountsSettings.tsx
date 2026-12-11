@@ -8,7 +8,7 @@ import {
 } from "@/api/generated/settings/settings";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/Dialog";
-import { JointPill } from "@/components/GroupKindPill";
+import { HandEnteredPill, JointPill } from "@/components/GroupKindPill";
 import { Loaded } from "@/components/Page";
 import { PersonBadge } from "@/components/PersonBadge";
 import { SectionEmpty } from "@/components/Section";
@@ -18,6 +18,7 @@ import { useSaved } from "@/lib/query-keys";
 interface LabelGroup {
   name: string;
   joint: boolean;
+  handEntered: boolean;
   owners: string[];
 }
 
@@ -27,8 +28,10 @@ function groupByLabel(accounts: AccountResponse[]): LabelGroup[] {
     const group = groups.get(account.name) ?? {
       name: account.name,
       joint: false,
+      handEntered: false,
       owners: [],
     };
+    if (account.hand_entered) group.handEntered = true;
     if (account.kind === "joint") group.joint = true;
     else if (
       account.owner_person_id &&
@@ -86,7 +89,9 @@ export function AccountsSettings() {
                     <span className="truncate text-sm font-medium text-foreground">
                       {group.name}
                     </span>
-                    {group.joint ? (
+                    {group.handEntered ? (
+                      <HandEnteredPill />
+                    ) : group.joint ? (
                       <JointPill />
                     ) : (
                       group.owners.map((id) => (
@@ -99,14 +104,16 @@ export function AccountsSettings() {
                       ))
                     )}
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setPending(group)}
-                    aria-label={`${group.joint ? "Unmark" : "Mark joint"} ${group.name}`}
-                  >
-                    {group.joint ? "Unmark" : "Mark joint"}
-                  </Button>
+                  {!group.handEntered && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setPending(group)}
+                      aria-label={`${group.joint ? "Unmark" : "Mark joint"} ${group.name}`}
+                    >
+                      {group.joint ? "Unmark" : "Mark joint"}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

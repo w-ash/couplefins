@@ -25,10 +25,9 @@ from src.application.use_cases._shared.transaction_reads import (
     fetch_listed_rows,
     ledger_shares,
 )
-from src.application.use_cases.accounts import list_accounts
+from src.application.use_cases.accounts import ListedAccount, list_accounts
 from src.application.use_cases.persons import list_persons
 from src.domain.categories import build_category_lookup
-from src.domain.entities.account import Account
 from src.domain.entities.category_group import GroupKind
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
@@ -45,7 +44,7 @@ MAX_RANGE_DAYS = 366
 @define(frozen=True, slots=True)
 class ReadMetaResult:
     persons: list[Person]
-    accounts: list[Account]  # by name
+    accounts: list[ListedAccount]  # by name
 
 
 async def read_meta(uow: UnitOfWorkProtocol) -> ReadMetaResult:

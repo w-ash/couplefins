@@ -18,6 +18,7 @@ from src.application.use_cases._shared.settlement_math import LedgerSettlementRe
 from src.application.use_cases._shared.settlement_records import SettlementRecord
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases._shared.upload_status import UploadStatus
+from src.application.use_cases.accounts import ListedAccount
 from src.application.use_cases.adjustments import PreviewAdjustmentsResult
 from src.application.use_cases.budgets import GetBudgetOverviewResult
 from src.application.use_cases.categories import CategoryGroupWithCategories
@@ -602,8 +603,8 @@ async def test_get_house_summary_reports_loans_and_obligations_once_real(
 async def test_get_accounts_names_each_owner(stub: Stub) -> None:
 
     accounts = [
-        make_account(name="Chase", owner_person_id=ALICE.id),
-        make_joint_account("Joint Checking"),
+        ListedAccount(make_account(name="Chase", owner_person_id=ALICE.id), False),
+        ListedAccount(make_joint_account("Escrow"), True),
     ]
     stub("list_accounts", accounts)
     result = await execute_tool("get_accounts", {}, CTX)
@@ -612,8 +613,13 @@ async def test_get_accounts_names_each_owner(stub: Stub) -> None:
         "total_count": 2,
         "showing": 2,
         "accounts": [
-            {"name": "Chase", "kind": "personal", "owner": "Alice"},
-            {"name": "Joint Checking", "kind": "joint", "owner": "Joint"},
+            {
+                "name": "Chase",
+                "kind": "personal",
+                "owner": "Alice",
+                "hand_entered": False,
+            },
+            {"name": "Escrow", "kind": "joint", "owner": "Joint", "hand_entered": True},
         ],
     }
 

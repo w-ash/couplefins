@@ -275,6 +275,10 @@ async def test_a_recorded_credit_moves_the_shares_and_deleting_it_undoes_it(
         await client.get("/api/v1/house/manual-entries", auth=couple.alice)
     ).json()
     assert listed == [entry]
+    accounts = (await client.get("/api/v1/settings/accounts", auth=couple.alice)).json()
+    assert [
+        (a["name"], a["kind"], a["hand_entered"]) for a in accounts["accounts"]
+    ] == [("Escrow", "joint", True)]
     house = (await client.get("/api/v1/house", auth=couple.alice)).json()
     assert {"put_in", "shares", "set_aside"}.isdisjoint(house["example_sections"])
     assert house["asset"]["name"] == "Home"
