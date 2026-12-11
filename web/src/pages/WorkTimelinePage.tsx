@@ -24,7 +24,7 @@ export function WorkTimelinePage() {
       onRetry={() => refetch()}
     >
       {timeline && (
-        <Card as="section" aria-label="Six weeks" className="p-4 sm:p-6">
+        <Card as="section" aria-label="Six weeks" className="max-sm:p-4">
           <WorkTimeline timeline={timeline} index={index} />
         </Card>
       )}

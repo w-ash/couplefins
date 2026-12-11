@@ -23,7 +23,7 @@ export function DecisionTree({
     <Card
       as="section"
       aria-labelledby="work-tree"
-      className="space-y-3 p-4 sm:p-6"
+      className="space-y-3 max-sm:p-4"
     >
       <SectionHeader id="work-tree" title="Tree" />
       <WorkGraph

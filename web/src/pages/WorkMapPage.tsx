@@ -27,7 +27,7 @@ export function WorkMapPage() {
       error={error}
       onRetry={() => refetch()}
     >
-      <Card as="section" aria-label="Map" className="space-y-4 p-4 sm:p-6">
+      <Card as="section" aria-label="Map" className="space-y-4 max-sm:p-4">
         <label className="block max-w-sm space-y-1 text-sm">
           <span className="text-muted-foreground">Show</span>
           <select
