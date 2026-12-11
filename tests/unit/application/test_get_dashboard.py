@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from src.application.use_cases.dashboard import (
+    BudgetAlert,
     GetDashboardCommand,
     PersonalMonthHistoryEntry,
     _resolve_active_month,
@@ -17,6 +18,7 @@ from tests.fixtures.factories import (
     BOB,
     make_category,
     make_category_group,
+    make_category_group_budget,
     make_reconciliation_period,
     make_settlement,
     make_settlement_portion,
@@ -1011,3 +1013,51 @@ async def test_all_scope_nets_refunds_and_never_reads_below_household() -> None:
     march = next(m for m in result.month_history if m.month == 3)
     assert march.total_all_spending == Decimal("550.00")
     assert march.total_household_spending == Decimal("450.00")
+
+
+async def test_personal_budget_alerts_list_groups_over_or_near_budget() -> None:
+    """Alice's own budgets against her share: over budget first, then near."""
+    dining = make_category_group(name="Dining")
+    fun = make_category_group(name="Fun")
+    books = make_category_group(name="Books")
+    groups = [dining, fun, books]
+    categories = [make_category(name=g.name, group_id=g.id) for g in groups]
+    txs = [
+        make_transaction(
+            date=date(2026, 3, 5),
+            category=category,
+            amount=amount,
+            payer_person_id=ALICE.id,
+            payer_percentage=100,
+            household=False,
+            tags=(),
+        )
+        for category, amount in (
+            ("Dining", Decimal("-95.00")),
+            ("Fun", Decimal("-130.00")),
+            ("Books", Decimal("-10.00")),
+        )
+    ]
+    uow = make_mock_uow(
+        persons=[ALICE, BOB], groups=groups, categories=categories, transactions=txs
+    )
+    uow.transactions.get_by_year.return_value = txs
+    uow.category_group_budgets.get_by_year.return_value = [
+        make_category_group_budget(
+            group_id=g.id, monthly_amount=Decimal("100.00"), month=3, person_id=ALICE.id
+        )
+        for g in groups
+    ]
+
+    result = await get_dashboard(
+        uow,
+        GetDashboardCommand(year=2026, month=3, scope="personal", person_id=ALICE.id),
+    )
+
+    uow.category_group_budgets.get_by_year.assert_called_once_with(2026, ALICE.id)
+    assert result.budget_alerts == [
+        BudgetAlert(fun.id, "Fun", Decimal("100.00"), Decimal("130.00"), "over_budget"),
+        BudgetAlert(
+            dining.id, "Dining", Decimal("100.00"), Decimal("95.00"), "near_limit"
+        ),
+    ]

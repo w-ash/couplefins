@@ -6,6 +6,7 @@ from uuid import UUID
 from attrs import define, evolve, field
 from attrs.validators import optional
 
+from src.application.use_cases._shared.budget_overview import load_budget_overview
 from src.application.use_cases._shared.command_validators import (
     Scope,
     month_range,
@@ -23,14 +24,7 @@ from src.application.use_cases._shared.upload_status import (
     UploadStatus,
     build_upload_statuses,
 )
-from src.domain.budget import (
-    BudgetOverviewInputs,
-    HealthStatus,
-    compute_budget_overview,
-)
-from src.domain.categories import CategoryLookup, build_category_lookup
-from src.domain.entities.category_group import CategoryGroup
-from src.domain.entities.category_group_budget import CategoryGroupBudget
+from src.domain.budget import BudgetOverview, HealthStatus
 from src.domain.entities.person import Person
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.transaction import Transaction
@@ -237,14 +231,8 @@ def _resolve_active_month(
     Fallback chain: latest unfinalized month with transactions →
     latest month with transactions → current calendar month.
     """
-    if not months_with_data:
-        return fallback_month
-    unfinalized = sorted(
-        (m for m in months_with_data if m not in finalized_months), reverse=True
-    )
-    if unfinalized:
-        return unfinalized[0]
-    return max(months_with_data)
+    unfinalized = [m for m in months_with_data if m not in finalized_months]
+    return max(unfinalized or months_with_data, default=fallback_month)
 
 
 def _compute_personal_spending(
@@ -257,29 +245,8 @@ def _compute_personal_spending(
     return household_portion + own_spending, household_portion, own_spending
 
 
-def _build_budget_alerts(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
-    month_budgets: list[CategoryGroupBudget],
-    year_budgets: list[CategoryGroupBudget],
-    year_txs: list[Transaction],
-    category_lookup: CategoryLookup,
-    category_groups: list[CategoryGroup],
-    year: int,
-    month: int,
-    lens: PersonalLens,
-) -> list[BudgetAlert]:
-    """Compute personal budget overview and extract top alerts."""
-    overview = compute_budget_overview(
-        BudgetOverviewInputs(
-            month_budgets,
-            year_budgets,
-            year_txs,
-            category_lookup,
-            category_groups,
-            year,
-            month,
-        ),
-        lens,
-    )
+def _budget_alerts(overview: BudgetOverview) -> list[BudgetAlert]:
+    """The overview's top alerts: groups near or over their budget."""
     alert_statuses: set[HealthStatus] = {"near_limit", "over_budget"}
     alerts = [
         BudgetAlert(
@@ -341,15 +308,12 @@ def _compute_all_scope_data(
     )
 
 
-def _compute_personal_scope_data(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+def _compute_personal_scope_data(
     all_year_txs: list[Transaction],
     lens: PersonalLens,
     active_month: int,
     year: int,
-    month_budgets: list[CategoryGroupBudget],
-    year_budgets: list[CategoryGroupBudget],
-    category_lookup: CategoryLookup,
-    category_groups: list[CategoryGroup],
+    budget_alerts: list[BudgetAlert],
 ) -> _PersonalScopeData:
     # Compute once per month, derive active-month and YTD from the results
     by_month = by_month_number(all_year_txs, lambda tx: tx.date)
@@ -375,24 +339,13 @@ def _compute_personal_scope_data(  # ruff: ignore[too-many-arguments, too-many-p
         for total, household_portion, own in [month_results[m]]
     ]
 
-    alerts = _build_budget_alerts(
-        month_budgets,
-        year_budgets,
-        all_year_txs,
-        category_lookup,
-        category_groups,
-        year,
-        active_month,
-        lens,
-    )
-
     return _PersonalScopeData(
         spending_month=spending_month,
         household_share_month=household_share,
         personal_spending_month=personal_own,
         spending_ytd=spending_ytd,
         month_history=history,
-        budget_alerts=alerts,
+        budget_alerts=budget_alerts,
     )
 
 
@@ -496,22 +449,17 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
         all_data = _compute_all_scope_data(all_year_txs, active_month)
 
     if command.scope == "personal" and command.person_id is not None:
-        category_lookup = build_category_lookup(ctx.categories, ctx.category_groups)
-        personal_year_budgets = await uow.category_group_budgets.get_by_year(
-            command.year, command.person_id
-        )
-        personal_month_budgets = [
-            b for b in personal_year_budgets if b.month == active_month
-        ]
-        personal_data = _compute_personal_scope_data(
+        lens = PersonalLens(command.person_id, ctx.person_ids)
+        overview, _ = await load_budget_overview(
+            uow,
+            ctx,
+            (command.year, active_month),
+            command.person_id,
+            lens,
             all_year_txs,
-            PersonalLens(command.person_id, ctx.person_ids),
-            active_month,
-            command.year,
-            personal_month_budgets,
-            personal_year_budgets,
-            category_lookup,
-            ctx.category_groups,
+        )
+        personal_data = _compute_personal_scope_data(
+            all_year_txs, lens, active_month, command.year, _budget_alerts(overview)
         )
         upload_statuses = [
             us for us in upload_statuses if us.person_id == command.person_id

@@ -12,6 +12,7 @@ from attrs import Factory, define, field
 from attrs.validators import optional
 from structlog.stdlib import get_logger
 
+from src.application.use_cases._shared.budget_overview import load_budget_overview
 from src.application.use_cases._shared.command_validators import (
     PersonScope,
     Scope,
@@ -29,13 +30,10 @@ from src.application.use_cases._shared.transaction_reads import (
 )
 from src.domain.budget import (
     BudgetOverview,
-    BudgetOverviewInputs,
-    compute_budget_overview,
     find_copyable_source,
     has_budgets_for_month,
 )
 from src.domain.categories import (
-    build_category_lookup,
     get_personal_included_categories,
 )
 from src.domain.entities.category import Category
@@ -281,8 +279,6 @@ async def get_budget_overview(
         command.month,
         today=today or datetime.now(UTC).date(),
     )
-    category_lookup = build_category_lookup(ctx.categories, ctx.category_groups)
-
     if command.scope == "personal" and command.person_id is not None:
         lens: SpendingLens = PersonalLens(command.person_id, ctx.person_ids)
         fetch_scope: Scope = "personal"
@@ -293,22 +289,14 @@ async def get_budget_overview(
         fetch_scope = "all" if personal_cats else "household"
         budget_owner = None
 
-    year_budgets = await uow.category_group_budgets.get_by_year(year, budget_owner)
-    month_budgets = [b for b in year_budgets if b.month == month]
-    year_txs = await fetch_year_spending_rows(uow, year, fetch_scope, ctx)
-    overview = compute_budget_overview(
-        BudgetOverviewInputs(
-            month_budgets,
-            year_budgets,
-            year_txs,
-            category_lookup,
-            ctx.category_groups,
-            year,
-            month,
-        ),
+    overview, budgets = await load_budget_overview(
+        uow,
+        ctx,
+        (year, month),
+        budget_owner,
         lens,
+        await fetch_year_spending_rows(uow, year, fetch_scope, ctx),
     )
-    budgets = month_budgets
 
     if overview.spending_drift is not None:
         logger.warning(
