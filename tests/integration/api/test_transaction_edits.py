@@ -7,12 +7,11 @@ from sqlalchemy import text
 from src.infrastructure.persistence.database.db_connection import _get_engine
 from tests.fixtures.monarch import monarch_csv
 from tests.integration.api._joint import (
-    Couple,
-    couple_with_joint_exports,
     january,
     mark_joint,
+    upload_joint_exports,
 )
-from tests.integration.conftest import setup_and_login, upload_csv
+from tests.integration.conftest import CookieAuth, Couple, upload_csv
 
 SHARED_CSV = monarch_csv(
     '2026-01-15,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00","shared,s50"\n'
@@ -20,12 +19,11 @@ SHARED_CSV = monarch_csv(
 
 
 async def _setup_transaction(
-    client: AsyncClient,
-) -> tuple[str, dict, dict[str, str]]:
+    client: AsyncClient, couple: Couple
+) -> tuple[str, dict, CookieAuth]:
     """Upload CSV and return (person_id, transaction dict, cookies)."""
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    await upload_csv(client, alice_id, SHARED_CSV, auth=cookies)
+    cookies, alice_id = couple.alice, couple.alice_id
+    await upload_csv(client, SHARED_CSV, cookies)
 
     resp = await client.get("/api/v1/reconciliation?year=2026&month=1", auth=cookies)
     assert resp.status_code == 200
@@ -34,8 +32,8 @@ async def _setup_transaction(
     return alice_id, txs[0], cookies
 
 
-async def test_patch_updates_category(client: AsyncClient) -> None:
-    _, tx, cookies = await _setup_transaction(client)
+async def test_patch_updates_category(client: AsyncClient, couple: Couple) -> None:
+    _, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
 
     resp = await client.patch(
@@ -52,8 +50,10 @@ async def test_patch_updates_category(client: AsyncClient) -> None:
     assert body["edits"][0]["new_value"] == "Fast Food"
 
 
-async def test_patch_date_sets_original_date(client: AsyncClient) -> None:
-    _, tx, cookies = await _setup_transaction(client)
+async def test_patch_date_sets_original_date(
+    client: AsyncClient, couple: Couple
+) -> None:
+    _, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
 
     resp = await client.patch(
@@ -73,8 +73,10 @@ async def test_patch_date_sets_original_date(client: AsyncClient) -> None:
     assert updated_tx["date"] == "2026-01-20"
 
 
-async def test_patch_finalized_month_returns_409(client: AsyncClient) -> None:
-    _, tx, cookies = await _setup_transaction(client)
+async def test_patch_finalized_month_returns_409(
+    client: AsyncClient, couple: Couple
+) -> None:
+    _, tx, cookies = await _setup_transaction(client, couple)
 
     await client.post(
         "/api/v1/reconciliation/finalize",
@@ -90,8 +92,10 @@ async def test_patch_finalized_month_returns_409(client: AsyncClient) -> None:
     assert resp.status_code == 409
 
 
-async def test_patch_missing_transaction_returns_404(client: AsyncClient) -> None:
-    _, _, cookies = await _setup_transaction(client)
+async def test_patch_missing_transaction_returns_404(
+    client: AsyncClient, couple: Couple
+) -> None:
+    _, _, cookies = await _setup_transaction(client, couple)
     resp = await client.patch(
         "/api/v1/transactions/00000000-0000-0000-0000-000000000000",
         json={"category": "Fast Food"},
@@ -100,8 +104,8 @@ async def test_patch_missing_transaction_returns_404(client: AsyncClient) -> Non
     assert resp.status_code == 404
 
 
-async def test_get_edits_returns_history(client: AsyncClient) -> None:
-    _, tx, cookies = await _setup_transaction(client)
+async def test_get_edits_returns_history(client: AsyncClient, couple: Couple) -> None:
+    _, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
 
     # Make an edit
@@ -120,8 +124,8 @@ async def test_get_edits_returns_history(client: AsyncClient) -> None:
     assert edits[0]["field_name"] == "category"
 
 
-async def test_multiple_edits_accumulate(client: AsyncClient) -> None:
-    _, tx, cookies = await _setup_transaction(client)
+async def test_multiple_edits_accumulate(client: AsyncClient, couple: Couple) -> None:
+    _, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
 
     await client.patch(
@@ -143,8 +147,10 @@ async def test_multiple_edits_accumulate(client: AsyncClient) -> None:
     assert field_names == {"category", "amount"}
 
 
-async def test_edit_carries_person_attribution(client: AsyncClient) -> None:
-    alice_id, tx, cookies = await _setup_transaction(client)
+async def test_edit_carries_person_attribution(
+    client: AsyncClient, couple: Couple
+) -> None:
+    alice_id, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
 
     resp = await client.patch(
@@ -160,8 +166,10 @@ async def test_edit_carries_person_attribution(client: AsyncClient) -> None:
     assert resp.json()["edits"][0]["edited_by_person_id"] == alice_id
 
 
-async def test_get_edits_returns_import_event(client: AsyncClient) -> None:
-    alice_id, tx, cookies = await _setup_transaction(client)
+async def test_get_edits_returns_import_event(
+    client: AsyncClient, couple: Couple
+) -> None:
+    alice_id, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
 
     resp = await client.get(f"/api/v1/transactions/{tx_id}/edits", auth=cookies)
@@ -172,8 +180,10 @@ async def test_get_edits_returns_import_event(client: AsyncClient) -> None:
     assert body["import_event"]["imported_at"] is not None
 
 
-async def test_full_lifecycle_import_and_edits(client: AsyncClient) -> None:
-    alice_id, tx, cookies = await _setup_transaction(client)
+async def test_full_lifecycle_import_and_edits(
+    client: AsyncClient, couple: Couple
+) -> None:
+    alice_id, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
 
     await client.patch(
@@ -193,17 +203,18 @@ async def test_full_lifecycle_import_and_edits(client: AsyncClient) -> None:
 # --- Joint rows: owner shares and depositor (US-JOINT-1, US-JOINT-2) ---
 
 
-async def _joint_rows(client: AsyncClient) -> tuple[Couple, dict[str, dict]]:
-    couple = await couple_with_joint_exports(client)
+async def _joint_rows(client: AsyncClient, couple: Couple) -> dict[str, dict]:
+    await upload_joint_exports(client, couple)
     await mark_joint(client, couple.alice)
     recon = await january(client, couple.alice)
-    return couple, {tx["merchant"]: tx for tx in recon["transactions"]}
+    return {tx["merchant"]: tx for tx in recon["transactions"]}
 
 
 async def test_owner_shares_and_depositor_edit_a_joint_row(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    couple, rows = await _joint_rows(client)
+    rows = await _joint_rows(client, couple)
     grocery = rows["Grocery Store"]["id"]
     deposit = rows["Transfer From Alice"]["id"]
 
@@ -231,8 +242,9 @@ async def test_owner_shares_and_depositor_edit_a_joint_row(
 
 async def test_null_resets_owner_shares_and_omitted_keeps_them(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    couple, rows = await _joint_rows(client)
+    rows = await _joint_rows(client, couple)
     hardware = rows["Hardware Store"]["id"]
     assert rows["Hardware Store"]["owner_shares"] is not None
 
@@ -258,8 +270,9 @@ async def test_null_resets_owner_shares_and_omitted_keeps_them(
 
 async def test_joint_only_edits_are_rejected_on_a_personal_row(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    couple, rows = await _joint_rows(client)
+    rows = await _joint_rows(client, couple)
     dinner = rows["Restaurant"]["id"]
 
     shares = await client.patch(
@@ -278,8 +291,9 @@ async def test_joint_only_edits_are_rejected_on_a_personal_row(
 
 async def test_a_joint_row_rejects_a_payer_split_and_personal(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    couple, rows = await _joint_rows(client)
+    rows = await _joint_rows(client, couple)
     grocery = rows["Grocery Store"]["id"]
 
     split = await client.patch(
@@ -294,8 +308,10 @@ async def test_a_joint_row_rejects_a_payer_split_and_personal(
     assert (split.status_code, personal.status_code) == (422, 422)
 
 
-async def test_owner_shares_must_sum_to_100(client: AsyncClient) -> None:
-    couple, rows = await _joint_rows(client)
+async def test_owner_shares_must_sum_to_100(
+    client: AsyncClient, couple: Couple
+) -> None:
+    rows = await _joint_rows(client, couple)
 
     response = await client.patch(
         f"/api/v1/transactions/{rows['Grocery Store']['id']}",
@@ -308,9 +324,10 @@ async def test_owner_shares_must_sum_to_100(client: AsyncClient) -> None:
 
 async def test_a_row_naming_persons_outside_the_couple_lists_with_no_shares(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """Stale owner shares log a warning; the list still serves (no 500)."""
-    couple, rows = await _joint_rows(client)
+    rows = await _joint_rows(client, couple)
     grocery = rows["Grocery Store"]["id"]
     stale = json.dumps({couple.alice_id: 50, str(uuid.uuid4()): 50})
     async with _get_engine().begin() as conn:

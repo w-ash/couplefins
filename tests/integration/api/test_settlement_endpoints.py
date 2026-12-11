@@ -2,7 +2,7 @@ from httpx import AsyncClient
 import pytest
 
 from tests.fixtures.monarch import monarch_csv
-from tests.integration.conftest import setup_and_login, upload_csv
+from tests.integration.conftest import Couple, upload_csv
 
 SPLIT_CSV = monarch_csv(
     '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
@@ -17,11 +17,12 @@ def _year(data: dict, year: int) -> dict:
     return next(y for y in data["years"] if y["year"] == year)
 
 
-async def test_waive_persists_remaining_balance(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
-    await upload_csv(client, alice_id, SPLIT_CSV, auth=cookies)
+async def test_waive_persists_remaining_balance(
+    client: AsyncClient, couple: Couple
+) -> None:
+    alice_id = couple.alice_id
+    bob_id = couple.bob_id
+    await upload_csv(client, SPLIT_CSV, couple.alice)
 
     # Alice paid $100 at 50/50 → Bob owes Alice $50.
     response = await client.post(
@@ -31,7 +32,7 @@ async def test_waive_persists_remaining_balance(client: AsyncClient) -> None:
             "to_person_id": alice_id,
             "notes": "Waived",
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 201
     body = response.json()
@@ -43,7 +44,7 @@ async def test_waive_persists_remaining_balance(client: AsyncClient) -> None:
     settle_up = await client.get(
         "/api/v1/settle-up",
         params={"year": 2026, "month": 1},
-        auth=cookies,
+        auth=couple.alice,
     )
     data = settle_up.json()
     jan = _month(data, 2026, 1)
@@ -60,21 +61,22 @@ async def test_waive_persists_remaining_balance(client: AsyncClient) -> None:
     second = await client.post(
         "/api/v1/settlements/waive",
         json={"from_person_id": bob_id, "to_person_id": alice_id},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert second.status_code == 422
 
 
-async def test_multi_month_catch_up_settles_both_months(client: AsyncClient) -> None:
+async def test_multi_month_catch_up_settles_both_months(
+    client: AsyncClient, couple: Couple
+) -> None:
     """One payment covering two months stores one portion per month."""
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
+    alice_id = couple.alice_id
+    bob_id = couple.bob_id
     csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
         '2026-02-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-60.00",shared\n'
     )
-    await upload_csv(client, alice_id, csv, auth=cookies)
+    await upload_csv(client, csv, couple.alice)
 
     # Bob owes Alice $50 (Jan) + $30 (Feb) — one catch-up lump.
     record = await client.post(
@@ -89,14 +91,14 @@ async def test_multi_month_catch_up_settles_both_months(client: AsyncClient) -> 
                 {"year": 2026, "month": 2},
             ],
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     assert record.status_code == 201
 
     settle_up = await client.get(
         "/api/v1/settle-up",
         params={"year": 2026, "month": 2},
-        auth=cookies,
+        auth=couple.alice,
     )
     data = settle_up.json()
     statuses = {(m["year"], m["month"]): m["status"] for m in data["months"]}
@@ -111,17 +113,17 @@ async def test_multi_month_catch_up_settles_both_months(client: AsyncClient) -> 
 
 async def test_month_paid_past_charges_swings_and_flags_direction(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """A month paid past its charges shows its balance the other way, and
     the row is flagged as running against the year's direction."""
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
+    alice_id = couple.alice_id
+    bob_id = couple.bob_id
     csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
         '2026-02-10,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-300.00",shared\n'
     )
-    await upload_csv(client, alice_id, csv, auth=cookies)
+    await upload_csv(client, csv, couple.alice)
 
     # Bob owes Alice $50 (Jan) + $150 (Feb). He pays $80 covering January
     # only — January swings to Alice-owes-Bob $30 while the year still runs
@@ -135,14 +137,14 @@ async def test_month_paid_past_charges_swings_and_flags_direction(
             "method": "Venmo",
             "covered_months": [{"year": 2026, "month": 1}],
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     assert record.status_code == 201
 
     settle_up = await client.get(
         "/api/v1/settle-up",
         params={"year": 2026, "month": 1},
-        auth=cookies,
+        auth=couple.alice,
     )
     data = settle_up.json()
     jan = _month(data, 2026, 1)
@@ -162,30 +164,29 @@ async def test_month_paid_past_charges_swings_and_flags_direction(
 
 async def test_record_invalid_covered_month_is_422_not_500(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """An out-of-range covered month is bad input — reject at the boundary
     (422), not a bare ValueError surfacing as a 500."""
-    persons, cookies = await setup_and_login(client)
     response = await client.post(
         "/api/v1/settlements",
         json={
             "amount": 50.0,
-            "from_person_id": persons[1]["id"],
-            "to_person_id": persons[0]["id"],
+            "from_person_id": couple.bob_id,
+            "to_person_id": couple.alice_id,
             "method": "Venmo",
             "covered_months": [{"year": 2026, "month": 13}],
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 422
 
 
-async def test_candidates_returns_list(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_candidates_returns_list(client: AsyncClient, couple: Couple) -> None:
     response = await client.get(
         "/api/v1/settlements/candidates",
         params={"year": 2026, "month": 3, "amount": 100.0},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 200
     assert isinstance(response.json(), list)
@@ -208,11 +209,11 @@ async def test_unlink_requires_auth(client: AsyncClient) -> None:
 
 async def test_recording_the_gross_nets_month_to_exactly_zero(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
-    await upload_csv(client, alice_id, SPLIT_CSV, auth=cookies)
+    alice_id = couple.alice_id
+    bob_id = couple.bob_id
+    await upload_csv(client, SPLIT_CSV, couple.alice)
 
     # Bob owes Alice exactly $50 — pay with a float-dusty amount.
     record = await client.post(
@@ -224,7 +225,7 @@ async def test_recording_the_gross_nets_month_to_exactly_zero(
             "method": "Venmo",
             "covered_months": [{"year": 2026, "month": 1}],
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     assert record.status_code == 201
     assert record.json()["settlement"]["amount"] == pytest.approx(50.0)
@@ -232,7 +233,7 @@ async def test_recording_the_gross_nets_month_to_exactly_zero(
     settle_up = await client.get(
         "/api/v1/settle-up",
         params={"year": 2026, "month": 1},
-        auth=cookies,
+        auth=couple.alice,
     )
     data = settle_up.json()
     jan = _month(data, 2026, 1)
@@ -243,11 +244,11 @@ async def test_recording_the_gross_nets_month_to_exactly_zero(
 
 async def test_deleting_a_settlement_removes_its_portions(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
-    await upload_csv(client, alice_id, SPLIT_CSV, auth=cookies)
+    alice_id = couple.alice_id
+    bob_id = couple.bob_id
+    await upload_csv(client, SPLIT_CSV, couple.alice)
 
     record = await client.post(
         "/api/v1/settlements",
@@ -258,17 +259,19 @@ async def test_deleting_a_settlement_removes_its_portions(
             "method": "Venmo",
             "covered_months": [{"year": 2026, "month": 1}],
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     settlement_id = record.json()["settlement"]["id"]
 
-    delete = await client.delete(f"/api/v1/settlements/{settlement_id}", auth=cookies)
+    delete = await client.delete(
+        f"/api/v1/settlements/{settlement_id}", auth=couple.alice
+    )
     assert delete.status_code == 200
 
     settle_up = await client.get(
         "/api/v1/settle-up",
         params={"year": 2026, "month": 1},
-        auth=cookies,
+        auth=couple.alice,
     )
     data = settle_up.json()
     assert data["settlements"] == []
@@ -277,15 +280,18 @@ async def test_deleting_a_settlement_removes_its_portions(
     assert jan["status"] == "carried_forward"
 
 
-async def test_mark_transaction_link_hygiene(client: AsyncClient) -> None:
+async def test_mark_transaction_link_hygiene(
+    client: AsyncClient, couple: Couple
+) -> None:
     """Double-link returns a clean 422 (not an IntegrityError 500); unmark
     deletes the link so the transaction can be re-linked."""
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
-    await upload_csv(client, alice_id, SPLIT_CSV, auth=cookies)
+    alice_id = couple.alice_id
+    bob_id = couple.bob_id
+    await upload_csv(client, SPLIT_CSV, couple.alice)
 
-    recon = await client.get("/api/v1/reconciliation?year=2026&month=1", auth=cookies)
+    recon = await client.get(
+        "/api/v1/reconciliation?year=2026&month=1", auth=couple.alice
+    )
     tx_id = recon.json()["transactions"][0]["id"]
 
     # The linked leg is Alice's negative row, so Alice must be the sender —
@@ -299,7 +305,7 @@ async def test_mark_transaction_link_hygiene(client: AsyncClient) -> None:
             "method": "Venmo",
             "covered_months": [{"year": 2026, "month": 1}],
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     settlement_id = settlement.json()["settlement"]["id"]
 
@@ -312,14 +318,14 @@ async def test_mark_transaction_link_hygiene(client: AsyncClient) -> None:
     first = await client.post(
         "/api/v1/settlements/mark-transaction",
         json=mark_body(True),
-        auth=cookies,
+        auth=couple.alice,
     )
     assert first.status_code == 200
 
     second = await client.post(
         "/api/v1/settlements/mark-transaction",
         json=mark_body(True),
-        auth=cookies,
+        auth=couple.alice,
     )
     assert second.status_code == 422
     assert "already linked" in second.json()["error"]["message"]
@@ -327,13 +333,13 @@ async def test_mark_transaction_link_hygiene(client: AsyncClient) -> None:
     unmark = await client.post(
         "/api/v1/settlements/mark-transaction",
         json=mark_body(False),
-        auth=cookies,
+        auth=couple.alice,
     )
     assert unmark.status_code == 200
 
     relink = await client.post(
         "/api/v1/settlements/mark-transaction",
         json=mark_body(True),
-        auth=cookies,
+        auth=couple.alice,
     )
     assert relink.status_code == 200

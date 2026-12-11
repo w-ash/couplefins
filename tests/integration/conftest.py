@@ -1,10 +1,12 @@
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import asynccontextmanager
+import io
 import os
 
+from attrs import define
 from dotenv import load_dotenv
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient, Auth, Request
+from httpx import ASGITransport, AsyncClient, Auth, Request, Response
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import (
@@ -134,6 +136,27 @@ async def client() -> AsyncGenerator[AsyncClient]:
         yield ac
 
 
+@define(frozen=True, slots=True)
+class Couple:
+    """Alice and Bob, set up and logged in; ids are the API's strings."""
+
+    alice_id: str
+    bob_id: str
+    alice: CookieAuth
+    bob: CookieAuth
+
+
+@pytest.fixture
+async def couple(client: AsyncClient) -> Couple:
+    persons = await setup_couple(client)
+    return Couple(
+        persons[0]["id"],
+        persons[1]["id"],
+        await login_as(client),
+        await login_as_bob(client),
+    )
+
+
 async def setup_couple(
     client: AsyncClient,
     password1: str = ALICE_PASSWORD,
@@ -182,19 +205,52 @@ async def setup_and_login(
     return persons, auth
 
 
-async def upload_csv(
+async def _post_csv(
     client: AsyncClient,
-    person_id: str,
+    path: str,
     csv_text: str,
-    auth: CookieAuth | None = None,
-) -> dict:
-    """Upload a CSV string for a person and return the response JSON."""
-    import io
-
-    resp = await client.post(
-        "/api/v1/uploads/",
-        data={"person_id": person_id},
-        files={"file": ("test.csv", io.BytesIO(csv_text.encode()), "text/csv")},
+    auth: CookieAuth | None,
+    filename: str,
+    form: dict[str, str],
+) -> Response:
+    return await client.post(
+        path,
+        data=form,
+        files={"file": (filename, io.BytesIO(csv_text.encode()), "text/csv")},
         auth=auth,
     )
-    return resp.json()
+
+
+async def post_upload(
+    client: AsyncClient,
+    csv_text: str,
+    auth: CookieAuth | None = None,
+    *,
+    filename: str = "test.csv",
+    **form: str,
+) -> Response:
+    """POST a CSV string to the upload route; the uploader is the session's person."""
+    return await _post_csv(client, "/api/v1/uploads/", csv_text, auth, filename, form)
+
+
+async def preview_csv(
+    client: AsyncClient,
+    csv_text: str,
+    auth: CookieAuth | None = None,
+    *,
+    filename: str = "test.csv",
+    **form: str,
+) -> Response:
+    """POST a CSV string to the upload preview route."""
+    return await _post_csv(
+        client, "/api/v1/uploads/preview", csv_text, auth, filename, form
+    )
+
+
+async def upload_csv(
+    client: AsyncClient, csv_text: str, auth: CookieAuth | None = None
+) -> dict:
+    """Upload a CSV string, expect 201, and return the response JSON."""
+    response = await post_upload(client, csv_text, auth)
+    assert response.status_code == 201, response.text
+    return response.json()

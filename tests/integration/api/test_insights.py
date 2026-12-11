@@ -4,7 +4,7 @@ from httpx import AsyncClient
 import pytest
 
 from tests.fixtures.monarch import monarch_csv
-from tests.integration.conftest import login_as_bob, setup_and_login, upload_csv
+from tests.integration.conftest import Couple, login_as_bob, upload_csv
 
 ALICE_CSV = monarch_csv("""2026-01-10,Sushi Place,Restaurants & Bars,Chase,SUSHI PLACE,,-40.00,"shared"
 2026-01-20,Grocery Store,Groceries,Chase,GROCERY STORE,,-60.00,"shared"
@@ -22,13 +22,12 @@ BOB_CSV = monarch_csv("""2026-01-15,Gas Station,Gas,Chase,GAS STATION,,-50.00,"s
 """)
 
 
-async def test_spending_trends_with_data(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
-    await upload_csv(client, persons[1]["id"], BOB_CSV, auth=cookies)
+async def test_spending_trends_with_data(client: AsyncClient, couple: Couple) -> None:
+    await upload_csv(client, ALICE_CSV, couple.alice)
+    await upload_csv(client, BOB_CSV, couple.alice)
 
     resp = await client.get(
-        "/api/v1/insights/spending-trends", params={"year": 2026}, auth=cookies
+        "/api/v1/insights/spending-trends", params={"year": 2026}, auth=couple.alice
     )
     assert resp.status_code == 200
 
@@ -45,11 +44,10 @@ async def test_spending_trends_with_data(client: AsyncClient) -> None:
     assert len(data["persons"]) == 2
 
 
-async def test_spending_trends_empty_year(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_spending_trends_empty_year(client: AsyncClient, couple: Couple) -> None:
 
     resp = await client.get(
-        "/api/v1/insights/spending-trends", params={"year": 2025}, auth=cookies
+        "/api/v1/insights/spending-trends", params={"year": 2025}, auth=couple.alice
     )
     assert resp.status_code == 200
 
@@ -68,12 +66,12 @@ async def test_spending_trends_empty_year(client: AsyncClient) -> None:
 
 async def test_spending_trends_defaults_to_the_latest_month_with_spending(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
-    await upload_csv(client, persons[0]["id"], ALICE_2025_CSV, auth=cookies)
+    await upload_csv(client, ALICE_CSV, couple.alice)
+    await upload_csv(client, ALICE_2025_CSV, couple.alice)
 
-    resp = await client.get("/api/v1/insights/spending-trends", auth=cookies)
+    resp = await client.get("/api/v1/insights/spending-trends", auth=couple.alice)
     assert resp.status_code == 200
 
     data = resp.json()
@@ -84,28 +82,23 @@ async def test_spending_trends_defaults_to_the_latest_month_with_spending(
 
 async def test_spending_trends_default_ignores_transfer_rows(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """A March card payment must not open a month with no spending in it."""
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
-    await upload_csv(
-        client,
-        persons[0]["id"],
-        LATER_CARD_PAYMENT_CSV,
-        auth=cookies,
-    )
+    await upload_csv(client, ALICE_CSV, couple.alice)
+    await upload_csv(client, LATER_CARD_PAYMENT_CSV, couple.alice)
 
-    resp = await client.get("/api/v1/insights/spending-trends", auth=cookies)
+    resp = await client.get("/api/v1/insights/spending-trends", auth=couple.alice)
     assert resp.status_code == 200
     assert (resp.json()["year"], resp.json()["month"]) == (2026, 2)
 
 
 async def test_spending_trends_with_no_data_defaults_to_today(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    _, cookies = await setup_and_login(client)
 
-    resp = await client.get("/api/v1/insights/spending-trends", auth=cookies)
+    resp = await client.get("/api/v1/insights/spending-trends", auth=couple.alice)
     assert resp.status_code == 200
 
     now = datetime.now(UTC)
@@ -115,25 +108,26 @@ async def test_spending_trends_with_no_data_defaults_to_today(
 
 async def test_spending_trends_month_without_year_resolves_the_year(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
+    await upload_csv(client, ALICE_CSV, couple.alice)
 
     resp = await client.get(
-        "/api/v1/insights/spending-trends", params={"month": 1}, auth=cookies
+        "/api/v1/insights/spending-trends", params={"month": 1}, auth=couple.alice
     )
     assert resp.status_code == 200
     assert (resp.json()["year"], resp.json()["month"]) == (2026, 1)
 
 
-async def test_spending_trends_with_month_param(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
+async def test_spending_trends_with_month_param(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_csv(client, ALICE_CSV, couple.alice)
 
     resp = await client.get(
         "/api/v1/insights/spending-trends",
         params={"year": 2026, "month": 2},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert resp.status_code == 200
 
@@ -141,11 +135,12 @@ async def test_spending_trends_with_month_param(client: AsyncClient) -> None:
     assert data["month"] == 2
 
 
-async def test_spending_trends_includes_persons(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_spending_trends_includes_persons(
+    client: AsyncClient, couple: Couple
+) -> None:
 
     resp = await client.get(
-        "/api/v1/insights/spending-trends", params={"year": 2026}, auth=cookies
+        "/api/v1/insights/spending-trends", params={"year": 2026}, auth=couple.alice
     )
     assert resp.status_code == 200
 
@@ -155,15 +150,16 @@ async def test_spending_trends_includes_persons(client: AsyncClient) -> None:
     assert names == {"Alice", "Bob"}
 
 
-async def test_spending_trends_with_comparison_year(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
-    await upload_csv(client, persons[0]["id"], ALICE_2025_CSV, auth=cookies)
+async def test_spending_trends_with_comparison_year(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_csv(client, ALICE_CSV, couple.alice)
+    await upload_csv(client, ALICE_2025_CSV, couple.alice)
 
     resp = await client.get(
         "/api/v1/insights/spending-trends",
         params={"year": 2026, "comparison_year": 2025},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert resp.status_code == 200
 
@@ -173,14 +169,15 @@ async def test_spending_trends_with_comparison_year(client: AsyncClient) -> None
     assert data["comparison_monthly_group_spending"][0]["year"] == 2025
 
 
-async def test_spending_trends_comparison_year_no_data(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
+async def test_spending_trends_comparison_year_no_data(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_csv(client, ALICE_CSV, couple.alice)
 
     resp = await client.get(
         "/api/v1/insights/spending-trends",
         params={"year": 2026, "comparison_year": 2020},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert resp.status_code == 200
     assert resp.json()["comparison_monthly_group_spending"] == []
@@ -188,16 +185,16 @@ async def test_spending_trends_comparison_year_no_data(client: AsyncClient) -> N
 
 async def test_spending_trends_flow_household_sources_are_payers(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
+    await upload_csv(client, ALICE_CSV, couple.alice)
     bob = await login_as_bob(client)
-    await upload_csv(client, persons[1]["id"], BOB_CSV, auth=bob)
+    await upload_csv(client, BOB_CSV, bob)
 
     resp = await client.get(
         "/api/v1/insights/spending-trends",
         params={"year": 2026, "month": 1},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert resp.status_code == 200
     data = resp.json()
@@ -205,8 +202,8 @@ async def test_spending_trends_flow_household_sources_are_payers(
     cells = data["month_flow"]["cells"]
     assert {c["source_kind"] for c in cells} == {"payer"}
     assert {c["source_person_id"] for c in cells} == {
-        persons[0]["id"],
-        persons[1]["id"],
+        couple.alice_id,
+        couple.bob_id,
     }
     assert {c["category"] for c in cells} == {
         "Restaurants & Bars",
@@ -225,14 +222,15 @@ async def test_spending_trends_flow_household_sources_are_payers(
     ]
 
 
-async def test_spending_trends_category_comparisons(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=cookies)
+async def test_spending_trends_category_comparisons(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_csv(client, ALICE_CSV, couple.alice)
 
     resp = await client.get(
         "/api/v1/insights/spending-trends",
         params={"year": 2026, "month": 2},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert resp.status_code == 200
     comparisons = {c["category"]: c for c in resp.json()["category_comparisons"]}
@@ -255,14 +253,14 @@ ALICE_SCOPED_CSV = monarch_csv("""2026-01-10,Sushi Place,Restaurants & Bars,Chas
 
 async def test_spending_trends_personal_scope_is_the_users_share(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, alice = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_SCOPED_CSV, auth=alice)
+    await upload_csv(client, ALICE_SCOPED_CSV, couple.alice)
     bob = await login_as_bob(client)
     params = {"year": 2026, "month": 1, "scope": "personal"}
 
     alice_resp = await client.get(
-        "/api/v1/insights/spending-trends", params=params, auth=alice
+        "/api/v1/insights/spending-trends", params=params, auth=couple.alice
     )
     bob_resp = await client.get(
         "/api/v1/insights/spending-trends", params=params, auth=bob
@@ -297,14 +295,14 @@ async def test_spending_trends_personal_scope_is_the_users_share(
 
 async def test_spending_trends_default_scope_is_household(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, alice = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], ALICE_SCOPED_CSV, auth=alice)
+    await upload_csv(client, ALICE_SCOPED_CSV, couple.alice)
 
     resp = await client.get(
         "/api/v1/insights/spending-trends",
         params={"year": 2026, "month": 1},
-        auth=alice,
+        auth=couple.alice,
     )
     assert resp.status_code == 200
     data = resp.json()
@@ -312,12 +310,13 @@ async def test_spending_trends_default_scope_is_household(
     assert data["monthly_totals"] == [{"year": 2026, "month": 1, "total_amount": 100.0}]
 
 
-async def test_spending_trends_rejects_unknown_scope(client: AsyncClient) -> None:
-    _, alice = await setup_and_login(client)
+async def test_spending_trends_rejects_unknown_scope(
+    client: AsyncClient, couple: Couple
+) -> None:
     resp = await client.get(
         "/api/v1/insights/spending-trends",
         params={"year": 2026, "scope": "all"},
-        auth=alice,
+        auth=couple.alice,
     )
     assert resp.status_code == 422
 
@@ -329,15 +328,16 @@ CARD_PAYMENT_CSV = monarch_csv("""2026-01-10,Sushi Place,Restaurants & Bars,Chas
 """)
 
 
-async def test_credit_card_payments_are_not_spending(client: AsyncClient) -> None:
-    persons, alice = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], CARD_PAYMENT_CSV, auth=alice)
+async def test_credit_card_payments_are_not_spending(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_csv(client, CARD_PAYMENT_CSV, couple.alice)
 
     for scope, expected in (("household", 100.0), ("personal", 50.0)):
         resp = await client.get(
             "/api/v1/insights/spending-trends",
             params={"year": 2026, "month": 1, "scope": scope},
-            auth=alice,
+            auth=couple.alice,
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -352,14 +352,15 @@ PAYCHECK_CSV = monarch_csv("""2026-01-05,Employer,Paychecks,Chase,PAYROLL,,5000.
 """)
 
 
-async def test_paychecks_are_not_personal_spending(client: AsyncClient) -> None:
-    persons, alice = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], PAYCHECK_CSV, auth=alice)
+async def test_paychecks_are_not_personal_spending(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_csv(client, PAYCHECK_CSV, couple.alice)
 
     resp = await client.get(
         "/api/v1/insights/spending-trends",
         params={"year": 2026, "month": 1, "scope": "personal"},
-        auth=alice,
+        auth=couple.alice,
     )
     assert resp.status_code == 200
     data = resp.json()

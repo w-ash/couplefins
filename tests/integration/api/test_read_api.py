@@ -12,8 +12,7 @@ from tests.integration.api._joint import BOB_CSV, JOINT_LABEL, mark_joint
 from tests.integration.api._tokens import Bearer, create_token, effective_routes
 from tests.integration.conftest import (
     CookieAuth,
-    login_as_bob,
-    setup_and_login,
+    Couple,
     upload_csv,
 )
 
@@ -85,16 +84,18 @@ class Ledger:
 
 
 @pytest.fixture
-async def ledger(client: AsyncClient) -> Ledger:
+async def ledger(client: AsyncClient, couple: Couple) -> Ledger:
     """Alice and Bob's exports, the joint account marked, and a reader token."""
-    persons, alice = await setup_and_login(client)
-    bob = await login_as_bob(client)
-    await upload_csv(client, persons[0]["id"], ALICE_FILE, auth=alice)
-    await upload_csv(client, persons[1]["id"], BOB_CSV, auth=bob)
-    await mark_joint(client, alice)
-    _, reader = await create_token(client, alice, name="ledger-read", role="reader")
+    await upload_csv(client, ALICE_FILE, couple.alice)
+    await upload_csv(client, BOB_CSV, couple.bob)
+    await mark_joint(client, couple.alice)
+    _, reader = await create_token(
+        client, couple.alice, name="ledger-read", role="reader"
+    )
     client.cookies.clear()
-    return Ledger(client, persons[0]["id"], persons[1]["id"], alice, bob, reader)
+    return Ledger(
+        client, couple.alice_id, couple.bob_id, couple.alice, couple.bob, reader
+    )
 
 
 def _money(value: object) -> Decimal:
@@ -347,9 +348,7 @@ async def test_reimport_of_an_unchanged_file_adds_nothing_and_keeps_every_id(
     ledger: Ledger,
 ) -> None:
     before = [r["id"] for r in await ledger.january()]
-    summary = await upload_csv(
-        ledger.client, ledger.alice_id, ALICE_FILE, auth=ledger.alice
-    )
+    summary = await upload_csv(ledger.client, ALICE_FILE, ledger.alice)
     assert summary["new_count"] == 0
     assert summary["updated_count"] == 0
     assert summary["removed_count"] == 0

@@ -1,15 +1,14 @@
 from httpx import AsyncClient
 
 from tests.fixtures.monarch import monarch_csv
-from tests.integration.conftest import setup_and_login
+from tests.integration.conftest import Couple, post_upload
 
 
-async def test_finalize_creates_period(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_finalize_creates_period(client: AsyncClient, couple: Couple) -> None:
     response = await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 1, "notes": "Reviewed together"},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 200
     data = response.json()
@@ -18,33 +17,33 @@ async def test_finalize_creates_period(client: AsyncClient) -> None:
     assert data["notes"] == "Reviewed together"
 
 
-async def test_finalize_already_finalized_returns_422(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_finalize_already_finalized_returns_422(
+    client: AsyncClient, couple: Couple
+) -> None:
     await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 2},
-        auth=cookies,
+        auth=couple.alice,
     )
     response = await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 2},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-async def test_unfinalize_period(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_unfinalize_period(client: AsyncClient, couple: Couple) -> None:
     await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 3},
-        auth=cookies,
+        auth=couple.alice,
     )
     response = await client.post(
         "/api/v1/reconciliation/unfinalize",
         json={"year": 2026, "month": 3},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 200
     data = response.json()
@@ -52,21 +51,21 @@ async def test_unfinalize_period(client: AsyncClient) -> None:
     assert data["finalized_at"] is None
 
 
-async def test_unfinalize_not_finalized_returns_422(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_unfinalize_not_finalized_returns_422(
+    client: AsyncClient, couple: Couple
+) -> None:
     response = await client.post(
         "/api/v1/reconciliation/unfinalize",
         json={"year": 2026, "month": 4},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 422
 
 
-async def test_period_status_not_finalized(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_period_status_not_finalized(client: AsyncClient, couple: Couple) -> None:
     response = await client.get(
         "/api/v1/reconciliation/period-status?year=2026&month=5",
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 200
     data = response.json()
@@ -74,16 +73,15 @@ async def test_period_status_not_finalized(client: AsyncClient) -> None:
     assert data["finalized_at"] is None
 
 
-async def test_period_status_finalized(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_period_status_finalized(client: AsyncClient, couple: Couple) -> None:
     await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 6, "notes": "Done"},
-        auth=cookies,
+        auth=couple.alice,
     )
     response = await client.get(
         "/api/v1/reconciliation/period-status?year=2026&month=6",
-        auth=cookies,
+        auth=couple.alice,
     )
     assert response.status_code == 200
     data = response.json()
@@ -91,42 +89,36 @@ async def test_period_status_finalized(client: AsyncClient) -> None:
     assert data["notes"] == "Done"
 
 
-async def test_upload_to_finalized_month_returns_409(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
+async def test_upload_to_finalized_month_returns_409(
+    client: AsyncClient, couple: Couple
+) -> None:
 
     await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 1},
-        auth=cookies,
+        auth=couple.alice,
     )
 
     csv = monarch_csv(
         "2026-01-15,Restaurant,Restaurants & Bars,Chase,,,-50.00,shared\n"
     )
-    import io
 
-    response = await client.post(
-        "/api/v1/uploads/",
-        data={"person_id": alice_id},
-        files={"file": ("test.csv", io.BytesIO(csv.encode()), "text/csv")},
-        auth=cookies,
-    )
+    response = await post_upload(client, csv, couple.alice)
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "PERIOD_FINALIZED"
 
 
 async def test_reconciliation_includes_finalization_status(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    _, cookies = await setup_and_login(client)
     await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 7, "notes": "July done"},
-        auth=cookies,
+        auth=couple.alice,
     )
     response = await client.get(
-        "/api/v1/reconciliation?year=2026&month=7", auth=cookies
+        "/api/v1/reconciliation?year=2026&month=7", auth=couple.alice
     )
     assert response.status_code == 200
     data = response.json()
@@ -134,14 +126,17 @@ async def test_reconciliation_includes_finalization_status(
     assert data["finalized_at"] is not None
 
 
-async def test_dashboard_includes_finalization_status(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_dashboard_includes_finalization_status(
+    client: AsyncClient, couple: Couple
+) -> None:
     await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 8},
-        auth=cookies,
+        auth=couple.alice,
     )
-    response = await client.get("/api/v1/dashboard?year=2026&month=8", auth=cookies)
+    response = await client.get(
+        "/api/v1/dashboard?year=2026&month=8", auth=couple.alice
+    )
     assert response.status_code == 200
     data = response.json()
     assert data["is_finalized"] is True
@@ -150,21 +145,21 @@ async def test_dashboard_includes_finalization_status(client: AsyncClient) -> No
 
 async def test_finalized_month_locks_budgets_but_not_settlement_records(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """Lock Month freezes transactions and budgets. Settlement records post
     against the running ledger and stay allowed on locked months (v1.7.5)."""
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
+    alice_id = couple.alice_id
+    bob_id = couple.bob_id
 
-    groups = await client.get("/api/v1/category-groups", auth=cookies)
+    groups = await client.get("/api/v1/category-groups", auth=couple.alice)
     # The first seeded group is Income, which carries no budget.
     group_id = next(g["id"] for g in groups.json() if g["kind"] == "expense")
 
     finalize = await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 1, "notes": ""},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert finalize.status_code == 200
 
@@ -178,7 +173,7 @@ async def test_finalized_month_locks_budgets_but_not_settlement_records(
             "to_person_id": alice_id,
             "method": "Venmo",
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     assert record.status_code == 201
 
@@ -190,6 +185,6 @@ async def test_finalized_month_locks_budgets_but_not_settlement_records(
             "year": 2026,
             "month": 1,
         },
-        auth=cookies,
+        auth=couple.alice,
     )
     assert budget.status_code == 409

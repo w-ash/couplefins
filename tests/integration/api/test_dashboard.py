@@ -2,7 +2,7 @@ from httpx import AsyncClient
 import pytest
 
 from tests.fixtures.monarch import monarch_csv
-from tests.integration.conftest import login_as_bob, setup_and_login, upload_csv
+from tests.integration.conftest import Couple, login_as_bob, upload_csv
 
 SHARED_CSV_ALICE = monarch_csv(
     '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
@@ -15,16 +15,15 @@ SHARED_CSV_BOB = monarch_csv(
 )
 
 
-async def test_dashboard_with_data(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
+async def test_dashboard_with_data(client: AsyncClient, couple: Couple) -> None:
 
-    await upload_csv(client, alice_id, SHARED_CSV_ALICE, auth=cookies)
+    await upload_csv(client, SHARED_CSV_ALICE, couple.alice)
     bob_cookies = await login_as_bob(client)
-    await upload_csv(client, bob_id, SHARED_CSV_BOB, auth=bob_cookies)
+    await upload_csv(client, SHARED_CSV_BOB, bob_cookies)
 
-    response = await client.get("/api/v1/dashboard?year=2026&month=1", auth=cookies)
+    response = await client.get(
+        "/api/v1/dashboard?year=2026&month=1", auth=couple.alice
+    )
     assert response.status_code == 200
 
     data = response.json()
@@ -39,20 +38,21 @@ async def test_dashboard_with_data(client: AsyncClient) -> None:
 
 async def test_now_card_and_month_history_household_spending_agree(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """A household no-split row (household tag, no sXX) plus a shared split
     row in the same month: the now-card's household_spending_month and the
     Month History entry for that month must report the same figure."""
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
 
     csv = monarch_csv(
         '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-60.00",shared\n'
         '2026-01-16,Concert,Lifestyle,Amex,CONCERT,,"-40.00",household\n'
     )
-    await upload_csv(client, alice_id, csv, auth=cookies)
+    await upload_csv(client, csv, couple.alice)
 
-    response = await client.get("/api/v1/dashboard?year=2026&month=1", auth=cookies)
+    response = await client.get(
+        "/api/v1/dashboard?year=2026&month=1", auth=couple.alice
+    )
     assert response.status_code == 200
     data = response.json()
 
@@ -63,13 +63,13 @@ async def test_now_card_and_month_history_household_spending_agree(
     )
 
 
-async def test_dashboard_month_history(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
+async def test_dashboard_month_history(client: AsyncClient, couple: Couple) -> None:
 
-    await upload_csv(client, alice_id, SHARED_CSV_ALICE, auth=cookies)
+    await upload_csv(client, SHARED_CSV_ALICE, couple.alice)
 
-    response = await client.get("/api/v1/dashboard?year=2026&month=2", auth=cookies)
+    response = await client.get(
+        "/api/v1/dashboard?year=2026&month=2", auth=couple.alice
+    )
     assert response.status_code == 200
 
     data = response.json()
@@ -80,23 +80,24 @@ async def test_dashboard_month_history(client: AsyncClient) -> None:
     assert data["month_history"][1]["month"] == 1
 
 
-async def test_dashboard_ytd_aggregation(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
+async def test_dashboard_ytd_aggregation(client: AsyncClient, couple: Couple) -> None:
 
-    await upload_csv(client, alice_id, SHARED_CSV_ALICE, auth=cookies)
+    await upload_csv(client, SHARED_CSV_ALICE, couple.alice)
 
-    response = await client.get("/api/v1/dashboard?year=2026&month=2", auth=cookies)
+    response = await client.get(
+        "/api/v1/dashboard?year=2026&month=2", auth=couple.alice
+    )
     data = response.json()
 
     # YTD should include Jan ($100 + $60) + Feb ($20) = $180
     assert data["household_spending_ytd"] == pytest.approx(180.0)
 
 
-async def test_dashboard_defaults_to_current_month(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_dashboard_defaults_to_current_month(
+    client: AsyncClient, couple: Couple
+) -> None:
 
-    response = await client.get("/api/v1/dashboard", auth=cookies)
+    response = await client.get("/api/v1/dashboard", auth=couple.alice)
     assert response.status_code == 200
 
     data = response.json()
@@ -105,10 +106,11 @@ async def test_dashboard_defaults_to_current_month(client: AsyncClient) -> None:
     assert 1 <= data["current_month_month"] <= 12
 
 
-async def test_dashboard_empty_month(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_dashboard_empty_month(client: AsyncClient, couple: Couple) -> None:
 
-    response = await client.get("/api/v1/dashboard?year=2026&month=6", auth=cookies)
+    response = await client.get(
+        "/api/v1/dashboard?year=2026&month=6", auth=couple.alice
+    )
     assert response.status_code == 200
 
     data = response.json()

@@ -7,12 +7,11 @@ from tests.fixtures.monarch import monarch_csv
 from tests.integration.api._joint import (
     ALICE_CSV,
     JOINT_LABEL,
-    couple_with_joint_exports,
     mark_joint,
+    upload_joint_exports,
 )
 from tests.integration.conftest import (
-    login_as_bob,
-    setup_and_login,
+    Couple,
     setup_couple,
     upload_csv,
 )
@@ -31,10 +30,10 @@ _SECTIONS = (
 
 async def test_house_serves_the_example_with_every_section_filled(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    _, auth = await setup_and_login(client)
 
-    response = await client.get("/api/v1/house", auth=auth)
+    response = await client.get("/api/v1/house", auth=couple.alice)
 
     assert response.status_code == 200
     data = response.json()
@@ -57,9 +56,10 @@ async def test_house_requires_login(client: AsyncClient) -> None:
 
 async def test_recent_activity_is_real_once_an_account_is_joint(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """US-HOUSE-7: the joint account's rows replace the example activity."""
-    couple = await couple_with_joint_exports(client)
+    await upload_joint_exports(client, couple)
     await mark_joint(client, couple.alice)
 
     response = await client.get("/api/v1/house", auth=couple.bob)
@@ -91,10 +91,10 @@ async def test_recent_activity_is_real_once_an_account_is_joint(
 
 async def test_every_section_is_example_without_a_joint_account(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    _, auth = await setup_and_login(client)
 
-    data = (await client.get("/api/v1/house", auth=auth)).json()
+    data = (await client.get("/api/v1/house", auth=couple.alice)).json()
 
     assert sorted(data["example_sections"]) == sorted(_SECTIONS)
 
@@ -118,14 +118,14 @@ POTS_CSV = monarch_csv(
 
 async def test_set_aside_lists_the_pots_once_an_account_is_joint(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """v1.15.3: each pot's balance from the joint rows' `pot:` tags, and each
     owner's unspent deposits (deposits less their share of payments)."""
-    persons, alice = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], POTS_CSV, auth=alice)
-    await mark_joint(client, alice)
+    await upload_csv(client, POTS_CSV, couple.alice)
+    await mark_joint(client, couple.alice)
 
-    data = (await client.get("/api/v1/house", auth=alice)).json()
+    data = (await client.get("/api/v1/house", auth=couple.alice)).json()
 
     assert "set_aside" not in data["example_sections"]
     assert "put_in" in data["example_sections"]
@@ -150,8 +150,8 @@ async def test_set_aside_lists_the_pots_once_an_account_is_joint(
         )
         for o in set_aside["owners"]
     ] == [
-        (persons[0]["id"], 1500.0, 0.0, 630.0, 870.0),
-        (persons[1]["id"], 0.0, 800.0, 630.0, 170.0),
+        (couple.alice_id, 1500.0, 0.0, 630.0, 870.0),
+        (couple.bob_id, 0.0, 800.0, 630.0, 170.0),
     ]
 
 
@@ -166,7 +166,7 @@ ASSET_BODY = {
 }
 
 
-def _credit(persons: list[dict], **overrides: object) -> dict:
+def _credit(couple: Couple, **overrides: object) -> dict:
     """Closing costs Alice and Bob paid 70/30 through escrow."""
     return {
         "date": "2026-01-20",
@@ -174,20 +174,22 @@ def _credit(persons: list[dict], **overrides: object) -> dict:
         "description": "Closing costs",
         "document_ref": "Closing statement p. 2",
         "share_kind": "closing",
-        "owner_shares": {persons[0]["id"]: 70, persons[1]["id"]: 30},
+        "owner_shares": {couple.alice_id: 70, couple.bob_id: 30},
         **overrides,
     }
 
 
 async def test_the_asset_is_null_until_saved_then_updates_in_place(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """US-HOUSE-9: one asset per couple; saving again updates it."""
-    _, auth = await setup_and_login(client)
 
-    assert (await client.get("/api/v1/house/asset", auth=auth)).json() is None
+    assert (await client.get("/api/v1/house/asset", auth=couple.alice)).json() is None
 
-    created = await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
+    created = await client.put(
+        "/api/v1/house/asset", json=ASSET_BODY, auth=couple.alice
+    )
     assert created.status_code == 200, created.text
     asset = created.json()
     assert {k: asset[k] for k in ASSET_BODY} == {
@@ -201,10 +203,14 @@ async def test_the_asset_is_null_until_saved_then_updates_in_place(
         "bank_balance": None,
         "bank_balance_as_of": None,
     }
-    updated = (await client.put("/api/v1/house/asset", json=renamed, auth=auth)).json()
+    updated = (
+        await client.put("/api/v1/house/asset", json=renamed, auth=couple.alice)
+    ).json()
     assert (updated["id"], updated["created_at"]) == (asset["id"], asset["created_at"])
     assert (updated["name"], updated["bank_balance"]) == ("The house", None)
-    assert (await client.get("/api/v1/house/asset", auth=auth)).json() == updated
+    assert (
+        await client.get("/api/v1/house/asset", auth=couple.alice)
+    ).json() == updated
 
 
 @pytest.mark.parametrize(
@@ -217,13 +223,12 @@ async def test_the_asset_is_null_until_saved_then_updates_in_place(
     ],
 )
 async def test_an_invalid_asset_is_rejected(
-    client: AsyncClient, change: dict[str, object]
+    client: AsyncClient, couple: Couple, change: dict[str, object]
 ) -> None:
     """Each layer's check reaches the client as a 422."""
-    _, auth = await setup_and_login(client)
 
     response = await client.put(
-        "/api/v1/house/asset", json={**ASSET_BODY, **change}, auth=auth
+        "/api/v1/house/asset", json={**ASSET_BODY, **change}, auth=couple.alice
     )
 
     assert response.status_code == 422
@@ -245,14 +250,14 @@ async def test_the_new_house_routes_require_login(client: AsyncClient) -> None:
 
 async def test_a_recorded_credit_moves_the_shares_and_deleting_it_undoes_it(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """US-HOUSE-10, -11: a hand-entered credit counts in Put in and Shares;
     deleting it takes it back out."""
-    persons, auth = await setup_and_login(client)
-    await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
+    await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=couple.alice)
 
     posted = await client.post(
-        "/api/v1/house/manual-entries", json=_credit(persons), auth=auth
+        "/api/v1/house/manual-entries", json=_credit(couple), auth=couple.alice
     )
 
     assert posted.status_code == 201, posted.text
@@ -264,11 +269,13 @@ async def test_a_recorded_credit_moves_the_shares_and_deleting_it_undoes_it(
         "description": "Closing costs",
         "document_ref": "Closing statement p. 2",
         "share_kind": "closing",
-        "owner_shares": {persons[0]["id"]: 70, persons[1]["id"]: 30},
+        "owner_shares": {couple.alice_id: 70, couple.bob_id: 30},
     }
-    listed = (await client.get("/api/v1/house/manual-entries", auth=auth)).json()
+    listed = (
+        await client.get("/api/v1/house/manual-entries", auth=couple.alice)
+    ).json()
     assert listed == [entry]
-    house = (await client.get("/api/v1/house", auth=auth)).json()
+    house = (await client.get("/api/v1/house", auth=couple.alice)).json()
     assert {"put_in", "shares", "set_aside"}.isdisjoint(house["example_sections"])
     assert house["asset"]["name"] == "Home"
     # The credit is excluded, so it sits in no pot.
@@ -290,32 +297,34 @@ async def test_a_recorded_credit_moves_the_shares_and_deleting_it_undoes_it(
     ) == (2026, 1)
 
     deleted = await client.delete(
-        f"/api/v1/house/manual-entries/{entry['id']}", auth=auth
+        f"/api/v1/house/manual-entries/{entry['id']}", auth=couple.alice
     )
 
     assert deleted.json() == {"deleted": True}
-    house = (await client.get("/api/v1/house", auth=auth)).json()
+    house = (await client.get("/api/v1/house", auth=couple.alice)).json()
     assert [s["capital"] for s in house["shares"]["now"]] == [0.0, 0.0]
-    assert (await client.get("/api/v1/house/manual-entries", auth=auth)).json() == []
+    assert (
+        await client.get("/api/v1/house/manual-entries", auth=couple.alice)
+    ).json() == []
 
 
-async def test_a_tagged_import_credits_its_payer(client: AsyncClient) -> None:
+async def test_a_tagged_import_credits_its_payer(
+    client: AsyncClient, couple: Couple
+) -> None:
     """US-HOUSE-10: a personal `s100` row credits the payer in full; an
     untagged split credits nothing."""
-    persons, auth = await setup_and_login(client)
     await upload_csv(
         client,
-        persons[0]["id"],
         monarch_csv(
             '2026-02-01,Insurer,Insurance,Chase,INSURER,,"-1200.00",'
             '"s100, share:loan-interest"\n'
             '2026-02-02,Utility,Utilities,Chase,UTILITY,,"-80.00",shared\n'
         ),
-        auth=auth,
+        couple.alice,
     )
-    await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
+    await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=couple.alice)
 
-    house = (await client.get("/api/v1/house", auth=auth)).json()
+    house = (await client.get("/api/v1/house", auth=couple.alice)).json()
 
     assert [(s["capital"], s["percent"]) for s in house["shares"]["now"]] == [
         (1200.0, 100.0),
@@ -323,36 +332,40 @@ async def test_a_tagged_import_credits_its_payer(client: AsyncClient) -> None:
     ]
 
 
-async def test_recording_a_credit_is_validated(client: AsyncClient) -> None:
-    persons, auth = await setup_and_login(client)
+async def test_recording_a_credit_is_validated(
+    client: AsyncClient, couple: Couple
+) -> None:
 
     for change in (
         {"share_kind": "none"},  # the schema's type
         {"amount": 0},  # the command
-        {"owner_shares": {persons[0]["id"]: 70, str(UUID(int=7)): 30}},  # use case
+        {"owner_shares": {couple.alice_id: 70, str(UUID(int=7)): 30}},  # use case
     ):
         response = await client.post(
-            "/api/v1/house/manual-entries", json=_credit(persons, **change), auth=auth
+            "/api/v1/house/manual-entries",
+            json=_credit(couple, **change),
+            auth=couple.alice,
         )
         assert response.status_code == 422, change
 
 
-async def test_only_a_hand_entered_row_can_be_deleted(client: AsyncClient) -> None:
-    persons, auth = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], POTS_CSV, auth=auth)
+async def test_only_a_hand_entered_row_can_be_deleted(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_csv(client, POTS_CSV, couple.alice)
     rows = (
         await client.get(
             "/api/v1/reconciliation",
             params={"year": 2026, "month": 1, "scope": "all"},
-            auth=auth,
+            auth=couple.alice,
         )
     ).json()["transactions"]
 
     imported = await client.delete(
-        f"/api/v1/house/manual-entries/{rows[0]['id']}", auth=auth
+        f"/api/v1/house/manual-entries/{rows[0]['id']}", auth=couple.alice
     )
     missing = await client.delete(
-        f"/api/v1/house/manual-entries/{UUID(int=9)}", auth=auth
+        f"/api/v1/house/manual-entries/{UUID(int=9)}", auth=couple.alice
     )
 
     assert imported.status_code == 422
@@ -361,13 +374,12 @@ async def test_only_a_hand_entered_row_can_be_deleted(client: AsyncClient) -> No
 
 async def test_a_recorded_credit_moves_no_settlement_budget_or_upload_figure(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """THE PIN (US-HOUSE-11): Settle Up, the budgets, the dashboard,
     reconciliation, and Upload history read the same before and after a
     credit is recorded in a month the other partner never uploaded."""
-    persons, alice = await setup_and_login(client)
-    bob = await login_as_bob(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=alice)
+    await upload_csv(client, ALICE_CSV, couple.alice)
     month = {"year": 2026, "month": 1}
     reads = [
         ("/api/v1/settle-up", month),
@@ -380,13 +392,13 @@ async def test_a_recorded_credit_moves_no_settlement_budget_or_upload_figure(
 
     async def snapshot() -> list[dict]:
         return [
-            (await client.get(path, params=params, auth=bob)).json()
+            (await client.get(path, params=params, auth=couple.bob)).json()
             for path, params in reads
         ]
 
     before = await snapshot()
     posted = await client.post(
-        "/api/v1/house/manual-entries", json=_credit(persons), auth=bob
+        "/api/v1/house/manual-entries", json=_credit(couple), auth=couple.bob
     )
     assert posted.status_code == 201, posted.text
 
@@ -396,32 +408,35 @@ async def test_a_recorded_credit_moves_no_settlement_budget_or_upload_figure(
 
 async def test_the_hand_entered_account_stays_joint_and_out_of_imports(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """US-HOUSE-11: unmarking and marking refuse the hand-entered account,
     and a Monarch account of the same name imports as the uploader's own."""
-    persons, auth = await setup_and_login(client)
     posted = await client.post(
-        "/api/v1/house/manual-entries", json=_credit(persons), auth=auth
+        "/api/v1/house/manual-entries", json=_credit(couple), auth=couple.alice
     )
     assert posted.status_code == 201, posted.text
 
-    unmarked = await client.delete("/api/v1/settings/accounts/joint/Escrow", auth=auth)
+    unmarked = await client.delete(
+        "/api/v1/settings/accounts/joint/Escrow", auth=couple.alice
+    )
     marked = await client.post(
-        "/api/v1/settings/accounts/joint", json={"label": "Escrow"}, auth=auth
+        "/api/v1/settings/accounts/joint", json={"label": "Escrow"}, auth=couple.alice
     )
     await upload_csv(
         client,
-        persons[0]["id"],
         monarch_csv('2026-02-03,Title Co,Fees,Escrow,TITLE CO,,"-75.00",\n'),
-        auth=auth,
+        couple.alice,
     )
 
     assert unmarked.status_code == 422
     assert "hand-entered" in unmarked.json()["error"]["message"]
     assert marked.status_code == 422
-    accounts = (await client.get("/api/v1/settings/accounts", auth=auth)).json()
+    accounts = (await client.get("/api/v1/settings/accounts", auth=couple.alice)).json()
     assert sorted(
         (a["name"], a["kind"], a["owner_person_id"]) for a in accounts["accounts"]
-    ) == [("Escrow", "joint", None), ("Escrow", "personal", persons[0]["id"])]
-    listed = (await client.get("/api/v1/house/manual-entries", auth=auth)).json()
+    ) == [("Escrow", "joint", None), ("Escrow", "personal", couple.alice_id)]
+    listed = (
+        await client.get("/api/v1/house/manual-entries", auth=couple.alice)
+    ).json()
     assert [e["id"] for e in listed] == [posted.json()["id"]]

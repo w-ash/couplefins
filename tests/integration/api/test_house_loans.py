@@ -10,13 +10,13 @@ from src.domain.months import add_months
 from tests.fixtures.monarch import monarch_csv
 from tests.integration.api._joint import (
     JOINT_LABEL,
-    couple_with_joint_exports,
     january,
     mark_joint,
+    upload_joint_exports,
 )
 from tests.integration.conftest import (
     CookieAuth,
-    setup_and_login,
+    Couple,
     setup_couple,
     upload_csv,
 )
@@ -65,8 +65,8 @@ PAYMENT_CSV = monarch_csv(
 )
 
 
-async def _home(client: AsyncClient) -> CookieAuth:
-    _, auth = await setup_and_login(client)
+async def _home(client: AsyncClient, couple: Couple) -> CookieAuth:
+    auth = couple.alice
     response = await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
     assert response.status_code == 200, response.text
     return auth
@@ -115,23 +115,29 @@ async def test_the_loan_and_obligation_routes_require_login(
         assert response.status_code == 401, (method, path)
 
 
-async def test_loans_and_obligations_need_the_home_first(client: AsyncClient) -> None:
-    _, auth = await setup_and_login(client)
+async def test_loans_and_obligations_need_the_home_first(
+    client: AsyncClient, couple: Couple
+) -> None:
 
-    loan = await client.post("/api/v1/house/loans", json=MORTGAGE, auth=auth)
-    obligation = await client.post("/api/v1/house/obligations", json=TAX, auth=auth)
+    loan = await client.post("/api/v1/house/loans", json=MORTGAGE, auth=couple.alice)
+    obligation = await client.post(
+        "/api/v1/house/obligations", json=TAX, auth=couple.alice
+    )
 
     assert (loan.status_code, obligation.status_code) == (422, 422)
     assert "Settings" in loan.json()["error"]["message"]
-    assert (await client.get("/api/v1/house/loans", auth=auth)).json() == []
-    assert (await client.get("/api/v1/house/obligations", auth=auth)).json() == []
+    assert (await client.get("/api/v1/house/loans", auth=couple.alice)).json() == []
+    assert (
+        await client.get("/api/v1/house/obligations", auth=couple.alice)
+    ).json() == []
 
 
 async def test_a_recorded_loan_is_listed_and_real_on_the_house_page(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """US-HOUSE-8, -12: with the home set up, every section is real."""
-    auth = await _home(client)
+    auth = await _home(client, couple)
 
     loan = await _post(client, "/loans", MORTGAGE, auth)
 
@@ -177,9 +183,9 @@ async def test_a_recorded_loan_is_listed_and_real_on_the_house_page(
     ],
 )
 async def test_an_invalid_loan_is_rejected(
-    client: AsyncClient, change: dict[str, object]
+    client: AsyncClient, couple: Couple, change: dict[str, object]
 ) -> None:
-    auth = await _home(client)
+    auth = await _home(client, couple)
     await _post(client, "/loans", MORTGAGE, auth)
 
     response = await client.post(
@@ -191,8 +197,9 @@ async def test_an_invalid_loan_is_rejected(
 
 async def test_a_refinance_replaces_the_loan_and_keeps_its_history(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    auth = await _home(client)
+    auth = await _home(client, couple)
     bridge = await _post(client, "/loans", BRIDGE, auth)
 
     # The refinance pays the bridge loan off before its first due date.
@@ -255,22 +262,22 @@ async def test_a_refinance_replaces_the_loan_and_keeps_its_history(
 
 async def test_a_linked_payment_lowers_the_balance_until_a_statement_re_anchors(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """A payment from an owner's own account counts; its payer keeps it in
     full, so their part of the payment is all of it."""
-    persons, auth = await setup_and_login(client)
-    await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
-    await upload_csv(client, persons[0]["id"], PAYMENT_CSV, auth=auth)
-    loan = await _post(client, "/loans", MORTGAGE, auth)
+    await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=couple.alice)
+    await upload_csv(client, PAYMENT_CSV, couple.alice)
+    loan = await _post(client, "/loans", MORTGAGE, couple.alice)
 
-    [shown] = (await _house(client, auth))["loans"]
+    [shown] = (await _house(client, couple.alice))["loans"]
     assert shown["balance"] == pytest.approx(299701.35)
     assert [p["amount"] for p in shown["owner_parts"]] == [1798.65, 0.0]
 
     anchored = await client.put(
         f"/api/v1/house/loans/{loan['id']}/statement",
         json={"balance": 299500, "as_of": "2026-02-15"},
-        auth=auth,
+        auth=couple.alice,
     )
 
     assert anchored.status_code == 200, anchored.text
@@ -279,36 +286,40 @@ async def test_a_linked_payment_lowers_the_balance_until_a_statement_re_anchors(
         anchored.json()["statement_balance_as_of"],
     ) == (299500.0, "2026-02-15")
     # The payment is in the new statement, so it no longer counts.
-    [shown] = (await _house(client, auth))["loans"]
+    [shown] = (await _house(client, couple.alice))["loans"]
     assert shown["balance"] == pytest.approx(299500)
     negative = await client.put(
         f"/api/v1/house/loans/{loan['id']}/statement",
         json={"balance": -1, "as_of": "2026-02-15"},
-        auth=auth,
+        auth=couple.alice,
     )
     assert negative.status_code == 422
 
 
 async def test_a_loan_is_deleted_only_before_it_has_history(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, auth = await setup_and_login(client)
-    await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
-    await upload_csv(client, persons[0]["id"], PAYMENT_CSV, auth=auth)
-    tagged = await _post(client, "/loans", MORTGAGE, auth)
+    await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=couple.alice)
+    await upload_csv(client, PAYMENT_CSV, couple.alice)
+    tagged = await _post(client, "/loans", MORTGAGE, couple.alice)
     with_obligation = await _post(
-        client, "/loans", {**MORTGAGE, "name": "Second mortgage"}, auth
+        client, "/loans", {**MORTGAGE, "name": "Second mortgage"}, couple.alice
     )
     await _post(
         client,
         f"/loans/{with_obligation['id']}/payment-obligations",
         {"months": 1},
-        auth,
+        couple.alice,
     )
-    fresh = await _post(client, "/loans", {**MORTGAGE, "name": "Typo loan"}, auth)
+    fresh = await _post(
+        client, "/loans", {**MORTGAGE, "name": "Typo loan"}, couple.alice
+    )
 
     async def delete(loan_id: object) -> tuple[int, dict]:
-        response = await client.delete(f"/api/v1/house/loans/{loan_id}", auth=auth)
+        response = await client.delete(
+            f"/api/v1/house/loans/{loan_id}", auth=couple.alice
+        )
         return response.status_code, response.json()
 
     assert await delete(fresh["id"]) == (200, {"deleted": True})
@@ -316,14 +327,15 @@ async def test_a_loan_is_deleted_only_before_it_has_history(
     assert (status, "loan:mortgage" in body["error"]["message"]) == (422, True)
     assert (await delete(with_obligation["id"]))[0] == 422
     assert (await delete(UUID(int=9)))[0] == 404
-    listed = (await client.get("/api/v1/house/loans", auth=auth)).json()
+    listed = (await client.get("/api/v1/house/loans", auth=couple.alice)).json()
     assert {loan["id"] for loan in listed} == {tagged["id"], with_obligation["id"]}
 
 
 async def test_a_loans_next_payments_are_generated_as_obligations(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    auth = await _home(client)
+    auth = await _home(client, couple)
     loan = await _post(client, "/loans", MORTGAGE, auth)
     path = f"/loans/{loan['id']}/payment-obligations"
 
@@ -350,8 +362,9 @@ async def test_a_loans_next_payments_are_generated_as_obligations(
 
 async def test_an_obligation_is_entered_edited_and_deleted(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    auth = await _home(client)
+    auth = await _home(client, couple)
 
     tax = await _post(client, "/obligations", TAX, auth)
 
@@ -412,9 +425,9 @@ async def test_an_obligation_is_entered_edited_and_deleted(
     ],
 )
 async def test_an_invalid_obligation_is_rejected(
-    client: AsyncClient, change: dict[str, object]
+    client: AsyncClient, couple: Couple, change: dict[str, object]
 ) -> None:
-    auth = await _home(client)
+    auth = await _home(client, couple)
 
     response = await client.post(
         "/api/v1/house/obligations", json={**TAX, **change}, auth=auth
@@ -425,10 +438,11 @@ async def test_an_invalid_obligation_is_rejected(
 
 async def test_linking_its_payment_makes_an_obligation_paid(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """US-HOUSE-13: candidates near the due date and amount; a linked
     obligation leaves Upcoming; unlinking brings it back."""
-    couple = await couple_with_joint_exports(client)
+    await upload_joint_exports(client, couple)
     await mark_joint(client, couple.alice)
     auth = couple.alice
     await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
@@ -485,10 +499,12 @@ async def test_linking_its_payment_makes_an_obligation_paid(
     assert unknown.status_code == 404
 
 
-async def test_a_row_pays_one_obligation_at_most(client: AsyncClient) -> None:
+async def test_a_row_pays_one_obligation_at_most(
+    client: AsyncClient, couple: Couple
+) -> None:
     """US-HOUSE-13: once a row pays a bill, another bill is not offered it,
     and linking it there is refused."""
-    couple = await couple_with_joint_exports(client)
+    await upload_joint_exports(client, couple)
     await mark_joint(client, couple.alice)
     auth = couple.alice
     await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
@@ -520,11 +536,12 @@ async def test_a_row_pays_one_obligation_at_most(client: AsyncClient) -> None:
 
 async def test_loans_and_paid_obligations_move_no_settlement_budget_or_dashboard(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """THE PIN (US-HOUSE-12, -13): Settle Up, the budgets, and the dashboard
     read the same before and after a loan is recorded, a joint row is tagged
     as its interest, and an obligation is marked paid by that row."""
-    couple = await couple_with_joint_exports(client)
+    await upload_joint_exports(client, couple)
     await mark_joint(client, couple.alice)
     auth = couple.bob
     month = {"year": 2026, "month": 1}

@@ -3,7 +3,7 @@
 from httpx import AsyncClient
 
 from tests.integration.api._tokens import create_token
-from tests.integration.conftest import setup_and_login
+from tests.integration.conftest import Couple
 
 BATCH = {
     "parties": [{"key": "P1", "name": "Pat's Roofing", "kind": "firm"}],
@@ -57,14 +57,15 @@ BATCH = {
 }
 
 
-async def test_import_then_again_adds_nothing(client: AsyncClient) -> None:
-    persons, auth = await setup_and_login(client)
+async def test_import_then_again_adds_nothing(
+    client: AsyncClient, couple: Couple
+) -> None:
     batch = {**BATCH}
     batch["items"] = [dict(i) for i in BATCH["items"]]
-    batch["items"][0]["owner_person_id"] = persons[0]["id"]
-    batch["items"][2]["owner_person_id"] = persons[1]["id"]
+    batch["items"][0]["owner_person_id"] = couple.alice_id
+    batch["items"][2]["owner_person_id"] = couple.bob_id
     _, bearer = await create_token(
-        client, auth, name="importer", role="importer", expires="7d"
+        client, couple.alice, name="importer", role="importer", expires="7d"
     )
     client.cookies.clear()
     first = await client.post("/api/ext/v1/tracker/import", json=batch, auth=bearer)
@@ -92,8 +93,8 @@ async def test_import_then_again_adds_nothing(client: AsyncClient) -> None:
 
 async def test_a_later_batch_names_records_from_an_earlier_one(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, auth = await setup_and_login(client)
     first = {
         "items": [
             {
@@ -101,7 +102,7 @@ async def test_a_later_batch_names_records_from_an_earlier_one(
                 "type": "project",
                 "title": "Fence",
                 "status": "open",
-                "owner_person_id": persons[0]["id"],
+                "owner_person_id": couple.alice_id,
             },
         ],
         "parties": [{"key": "P9", "name": "A fencer", "kind": "firm"}],
@@ -119,7 +120,7 @@ async def test_a_later_batch_names_records_from_an_earlier_one(
         ],
     }
     _, bearer = await create_token(
-        client, auth, name="importer", role="importer", expires="7d"
+        client, couple.alice, name="importer", role="importer", expires="7d"
     )
     client.cookies.clear()
     assert (
@@ -132,8 +133,8 @@ async def test_a_later_batch_names_records_from_an_earlier_one(
 
 async def test_a_change_dated_by_day_reads_back_on_the_first_view(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    persons, auth = await setup_and_login(client)
     batch = {
         "items": [
             {
@@ -141,7 +142,7 @@ async def test_a_change_dated_by_day_reads_back_on_the_first_view(
                 "type": "project",
                 "title": "Gate",
                 "status": "open",
-                "owner_person_id": persons[0]["id"],
+                "owner_person_id": couple.alice_id,
             },
         ],
         "changes": [
@@ -164,16 +165,18 @@ async def test_a_change_dated_by_day_reads_back_on_the_first_view(
         ],
     }
     _, bearer = await create_token(
-        client, auth, name="importer", role="importer", expires="7d"
+        client, couple.alice, name="importer", role="importer", expires="7d"
     )
     imported = await client.post("/api/ext/v1/tracker/import", json=batch, auth=bearer)
     assert imported.status_code == 200, imported.text
     history = (
         await client.get(
-            f"/api/v1/work/records/{(await client.get('/api/v1/work/tracker', auth=auth)).json()['items'][0]['id']}/history",
-            auth=auth,
+            f"/api/v1/work/records/{(await client.get('/api/v1/work/tracker', auth=couple.alice)).json()['items'][0]['id']}/history",
+            auth=couple.alice,
         )
     ).json()
     assert {h["at"][:10] for h in history} >= {"2026-03-01", "2026-03-02"}
     assert all(h["at"].endswith("+00:00") or h["at"].endswith("Z") for h in history)
-    assert (await client.get("/api/v1/work/tracker", auth=auth)).status_code == 200
+    assert (
+        await client.get("/api/v1/work/tracker", auth=couple.alice)
+    ).status_code == 200

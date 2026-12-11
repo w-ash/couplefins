@@ -7,7 +7,8 @@ from httpx import AsyncClient
 
 from tests.integration.api._joint import january
 from tests.integration.api._tokens import Bearer, create_token
-from tests.integration.api.test_uploads import VALID_CSV, _upload
+from tests.integration.api.test_uploads import VALID_CSV
+from tests.integration.conftest import Couple, upload_csv
 from tests.integration.work._work import WorkApi
 
 PUSH = "/api/ext/v1/money/snapshots"
@@ -155,26 +156,24 @@ def test_the_area_view_reads_no_capital_accounts() -> None:
     assert "capital" not in source.lower()
 
 
-async def test_one_area_tag_per_row(client: AsyncClient) -> None:
-    from tests.integration.conftest import setup_and_login
+async def test_one_area_tag_per_row(client: AsyncClient, couple: Couple) -> None:
 
-    _, auth = await setup_and_login(client)
-    await _upload(client, VALID_CSV, auth)
-    [grocery] = (await january(client, auth))["transactions"]
+    await upload_csv(client, VALID_CSV, couple.alice)
+    [grocery] = (await january(client, couple.alice))["transactions"]
 
     def tag(*tags: str) -> dict[str, Any]:
         return {"transaction_ids": [grocery["id"]], "action": "add", "tags": list(tags)}
 
     ok = await client.post(
-        "/api/v1/transactions/bulk-tags", json=tag("area:yard"), auth=auth
+        "/api/v1/transactions/bulk-tags", json=tag("area:yard"), auth=couple.alice
     )
     assert ok.status_code == 200, ok.text
     second = await client.post(
-        "/api/v1/transactions/bulk-tags", json=tag("area:kitchen"), auth=auth
+        "/api/v1/transactions/bulk-tags", json=tag("area:kitchen"), auth=couple.alice
     )
     assert second.status_code == 422
-    await _upload(client, VALID_CSV, auth)
-    [grocery] = (await january(client, auth))["transactions"]
+    await upload_csv(client, VALID_CSV, couple.alice)
+    [grocery] = (await january(client, couple.alice))["transactions"]
     assert "area:yard" in grocery["tags"]
 
 

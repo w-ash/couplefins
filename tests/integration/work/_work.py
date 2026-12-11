@@ -12,7 +12,7 @@ from src.domain.entities.person import Person
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from tests.fixtures.fake_llm_client import make_tool_context
 from tests.integration.api._tokens import Bearer, create_token
-from tests.integration.conftest import CookieAuth
+from tests.integration.conftest import Couple
 
 WHY = "Testing the tracker"
 
@@ -20,13 +20,11 @@ WHY = "Testing the tracker"
 class WorkApi:
     """``/api/v1/work`` as Alice. Each write says why; creates return the new id."""
 
-    def __init__(
-        self, client: AsyncClient, auth: CookieAuth, persons: list[dict[str, Any]]
-    ) -> None:
+    def __init__(self, client: AsyncClient, couple: Couple) -> None:
         self.client = client
-        self.auth = auth
-        self.alice_id: str = persons[0]["id"]
-        self.bob_id: str = persons[1]["id"]
+        self.auth = couple.alice
+        self.alice_id = couple.alice_id
+        self.bob_id = couple.bob_id
 
     async def post(self, path: str, body: dict[str, Any]) -> Response:
         return await self.client.post(

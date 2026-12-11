@@ -5,11 +5,11 @@ import pytest
 
 from tests.integration.api._joint import (
     JOINT_LABEL,
-    couple_with_joint_exports,
     january,
     mark_joint,
+    upload_joint_exports,
 )
-from tests.integration.conftest import CookieAuth, setup_couple
+from tests.integration.conftest import CookieAuth, Couple, setup_couple
 
 _JOINT_PATH = "/api/v1/settings/accounts/joint"
 
@@ -25,8 +25,10 @@ async def _accounts(
     ]
 
 
-async def test_lists_each_label_seen_in_uploads(client: AsyncClient) -> None:
-    couple = await couple_with_joint_exports(client)
+async def test_lists_each_label_seen_in_uploads(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_joint_exports(client, couple)
 
     accounts = await _accounts(client, couple.alice)
 
@@ -42,8 +44,9 @@ async def test_lists_each_label_seen_in_uploads(client: AsyncClient) -> None:
 
 async def test_marking_moves_both_partners_rows_out_of_settlement(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    couple = await couple_with_joint_exports(client)
+    await upload_joint_exports(client, couple)
     before = await january(client, couple.alice)
     # Bob owes Alice half the dinner and half the hardware bill.
     assert before["settlement"]["amount"] == pytest.approx(100.0)
@@ -91,8 +94,10 @@ async def test_marking_moves_both_partners_rows_out_of_settlement(
     assert jan["balance"]["amount"] == pytest.approx(40.0)
 
 
-async def test_unmarking_returns_rows_to_their_uploader(client: AsyncClient) -> None:
-    couple = await couple_with_joint_exports(client)
+async def test_unmarking_returns_rows_to_their_uploader(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_joint_exports(client, couple)
     await mark_joint(client, couple.alice)
 
     response = await client.delete(f"{_JOINT_PATH}/{JOINT_LABEL}", auth=couple.alice)
@@ -110,8 +115,9 @@ async def test_unmarking_returns_rows_to_their_uploader(client: AsyncClient) -> 
 
 async def test_finalized_month_refuses_marking_and_unmarking(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
-    couple = await couple_with_joint_exports(client)
+    await upload_joint_exports(client, couple)
     await mark_joint(client, couple.alice)
     finalize = await client.post(
         "/api/v1/reconciliation/finalize",
@@ -126,8 +132,10 @@ async def test_finalized_month_refuses_marking_and_unmarking(
     assert (unmark.status_code, mark.status_code) == (409, 409)
 
 
-async def test_unknown_labels_are_not_found(client: AsyncClient) -> None:
-    couple = await couple_with_joint_exports(client)
+async def test_unknown_labels_are_not_found(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_joint_exports(client, couple)
 
     mark = await client.post(_JOINT_PATH, json={"label": "Nope"}, auth=couple.alice)
     unmark = await client.delete(f"{_JOINT_PATH}/Chase", auth=couple.alice)

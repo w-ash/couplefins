@@ -1,14 +1,12 @@
 """Both partners' exports of one joint bank account, for the joint-account
 route tests (v1.15.2)."""
 
-from attrs import define
 from httpx import AsyncClient
 
 from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import (
     CookieAuth,
-    login_as_bob,
-    setup_and_login,
+    Couple,
     upload_csv,
 )
 
@@ -34,21 +32,10 @@ BOB_CSV = monarch_csv(
 )
 
 
-@define(frozen=True, slots=True)
-class Couple:
-    alice_id: str
-    bob_id: str
-    alice: CookieAuth
-    bob: CookieAuth
-
-
-async def couple_with_joint_exports(client: AsyncClient) -> Couple:
-    """Both partners log in and upload their exports; Alice's is older."""
-    persons, alice = await setup_and_login(client)
-    bob = await login_as_bob(client)
-    await upload_csv(client, persons[0]["id"], ALICE_CSV, auth=alice)
-    await upload_csv(client, persons[1]["id"], BOB_CSV, auth=bob)
-    return Couple(persons[0]["id"], persons[1]["id"], alice, bob)
+async def upload_joint_exports(client: AsyncClient, couple: Couple) -> None:
+    """Both partners upload their exports; Alice's is older."""
+    await upload_csv(client, ALICE_CSV, couple.alice)
+    await upload_csv(client, BOB_CSV, couple.bob)
 
 
 async def mark_joint(client: AsyncClient, auth: CookieAuth) -> dict:

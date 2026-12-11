@@ -4,7 +4,7 @@ import io
 from httpx import AsyncClient
 
 from tests.fixtures.monarch import monarch_csv
-from tests.integration.conftest import login_as_bob, setup_and_login, upload_csv
+from tests.integration.conftest import CookieAuth, Couple, upload_csv
 
 SHARED_CSV_ALICE = monarch_csv(
     '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-100.00",shared\n'
@@ -17,32 +17,28 @@ SHARED_CSV_BOB = monarch_csv(
 
 
 async def _setup_with_accounts(
-    client: AsyncClient,
-) -> tuple[str, str, dict[str, str]]:
-    """Create couple, log in, set adjustment accounts. Returns (alice_id, bob_id, cookies)."""
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    bob_id = persons[1]["id"]
+    client: AsyncClient, couple: Couple
+) -> tuple[str, str, CookieAuth]:
+    """Set adjustment accounts. Returns (alice_id, bob_id, cookies)."""
+    cookies, alice_id, bob_id = couple.alice, couple.alice_id, couple.bob_id
 
     await client.patch(
         f"/api/v1/persons/{alice_id}",
         json={"adjustment_account": "Alice Adjustments"},
         auth=cookies,
     )
-    bob_cookies = await login_as_bob(client)
     await client.patch(
         f"/api/v1/persons/{bob_id}",
         json={"adjustment_account": "Bob Adjustments"},
-        auth=bob_cookies,
+        auth=couple.bob,
     )
     return alice_id, bob_id, cookies
 
 
-async def test_export_full_flow(client: AsyncClient) -> None:
-    alice_id, bob_id, cookies = await _setup_with_accounts(client)
-    await upload_csv(client, alice_id, SHARED_CSV_ALICE, auth=cookies)
-    bob_cookies = await login_as_bob(client)
-    await upload_csv(client, bob_id, SHARED_CSV_BOB, auth=bob_cookies)
+async def test_export_full_flow(client: AsyncClient, couple: Couple) -> None:
+    alice_id, _bob_id, cookies = await _setup_with_accounts(client, couple)
+    await upload_csv(client, SHARED_CSV_ALICE, cookies)
+    await upload_csv(client, SHARED_CSV_BOB, couple.bob)
 
     response = await client.get(
         f"/api/v1/persons/{alice_id}/export/2026/1", auth=cookies
@@ -68,11 +64,10 @@ async def test_export_full_flow(client: AsyncClient) -> None:
         assert row[6].startswith("[cf:")
 
 
-async def test_export_bob_perspective(client: AsyncClient) -> None:
-    alice_id, bob_id, cookies = await _setup_with_accounts(client)
-    await upload_csv(client, alice_id, SHARED_CSV_ALICE, auth=cookies)
-    bob_cookies = await login_as_bob(client)
-    await upload_csv(client, bob_id, SHARED_CSV_BOB, auth=bob_cookies)
+async def test_export_bob_perspective(client: AsyncClient, couple: Couple) -> None:
+    _alice_id, bob_id, cookies = await _setup_with_accounts(client, couple)
+    await upload_csv(client, SHARED_CSV_ALICE, cookies)
+    await upload_csv(client, SHARED_CSV_BOB, couple.bob)
 
     response = await client.get(f"/api/v1/persons/{bob_id}/export/2026/1", auth=cookies)
     assert response.status_code == 200
@@ -84,8 +79,8 @@ async def test_export_bob_perspective(client: AsyncClient) -> None:
         assert row[4] == "Bob Adjustments"
 
 
-async def test_export_person_not_found(client: AsyncClient) -> None:
-    _, _, cookies = await _setup_with_accounts(client)
+async def test_export_person_not_found(client: AsyncClient, couple: Couple) -> None:
+    _, _, cookies = await _setup_with_accounts(client, couple)
     response = await client.get(
         "/api/v1/persons/00000000-0000-0000-0000-000000000000/export/2026/1",
         auth=cookies,
@@ -93,19 +88,20 @@ async def test_export_person_not_found(client: AsyncClient) -> None:
     assert response.status_code == 404
 
 
-async def test_export_without_adjustment_account(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
+async def test_export_without_adjustment_account(
+    client: AsyncClient, couple: Couple
+) -> None:
+    alice_id = couple.alice_id
 
     response = await client.get(
-        f"/api/v1/persons/{alice_id}/export/2026/1", auth=cookies
+        f"/api/v1/persons/{alice_id}/export/2026/1", auth=couple.alice
     )
     assert response.status_code == 422
     assert "not configured" in response.json()["error"]["message"]
 
 
-async def test_export_empty_month(client: AsyncClient) -> None:
-    alice_id, _, cookies = await _setup_with_accounts(client)
+async def test_export_empty_month(client: AsyncClient, couple: Couple) -> None:
+    alice_id, _, cookies = await _setup_with_accounts(client, couple)
 
     response = await client.get(
         f"/api/v1/persons/{alice_id}/export/2026/3", auth=cookies
@@ -116,11 +112,10 @@ async def test_export_empty_month(client: AsyncClient) -> None:
     assert len(rows) == 1  # header only
 
 
-async def test_export_idempotent(client: AsyncClient) -> None:
-    alice_id, bob_id, cookies = await _setup_with_accounts(client)
-    await upload_csv(client, alice_id, SHARED_CSV_ALICE, auth=cookies)
-    bob_cookies = await login_as_bob(client)
-    await upload_csv(client, bob_id, SHARED_CSV_BOB, auth=bob_cookies)
+async def test_export_idempotent(client: AsyncClient, couple: Couple) -> None:
+    alice_id, _bob_id, cookies = await _setup_with_accounts(client, couple)
+    await upload_csv(client, SHARED_CSV_ALICE, cookies)
+    await upload_csv(client, SHARED_CSV_BOB, couple.bob)
 
     first = await client.get(f"/api/v1/persons/{alice_id}/export/2026/1", auth=cookies)
     second = await client.get(f"/api/v1/persons/{alice_id}/export/2026/1", auth=cookies)
@@ -130,11 +125,10 @@ async def test_export_idempotent(client: AsyncClient) -> None:
 # --- Preview endpoint tests ---
 
 
-async def test_preview_returns_json(client: AsyncClient) -> None:
-    alice_id, bob_id, cookies = await _setup_with_accounts(client)
-    await upload_csv(client, alice_id, SHARED_CSV_ALICE, auth=cookies)
-    bob_cookies = await login_as_bob(client)
-    await upload_csv(client, bob_id, SHARED_CSV_BOB, auth=bob_cookies)
+async def test_preview_returns_json(client: AsyncClient, couple: Couple) -> None:
+    alice_id, _bob_id, cookies = await _setup_with_accounts(client, couple)
+    await upload_csv(client, SHARED_CSV_ALICE, cookies)
+    await upload_csv(client, SHARED_CSV_BOB, couple.bob)
 
     response = await client.get(
         f"/api/v1/persons/{alice_id}/adjustments/2026/1", auth=cookies
@@ -153,8 +147,8 @@ async def test_preview_returns_json(client: AsyncClient) -> None:
     assert "amount" in adj
 
 
-async def test_preview_empty_month(client: AsyncClient) -> None:
-    alice_id, _, cookies = await _setup_with_accounts(client)
+async def test_preview_empty_month(client: AsyncClient, couple: Couple) -> None:
+    alice_id, _, cookies = await _setup_with_accounts(client, couple)
 
     response = await client.get(
         f"/api/v1/persons/{alice_id}/adjustments/2026/3", auth=cookies
@@ -166,12 +160,13 @@ async def test_preview_empty_month(client: AsyncClient) -> None:
     assert data["adjustments"] == []
 
 
-async def test_preview_without_adjustment_account(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
+async def test_preview_without_adjustment_account(
+    client: AsyncClient, couple: Couple
+) -> None:
+    alice_id = couple.alice_id
 
     response = await client.get(
-        f"/api/v1/persons/{alice_id}/adjustments/2026/1", auth=cookies
+        f"/api/v1/persons/{alice_id}/adjustments/2026/1", auth=couple.alice
     )
     assert response.status_code == 422
     assert "not configured" in response.json()["error"]["message"]

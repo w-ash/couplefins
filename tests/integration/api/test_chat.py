@@ -11,7 +11,7 @@ from src.domain.exceptions import ChatUnavailableError
 from src.interface.api.dependencies import get_llm_client
 from tests.fixtures.fake_llm_client import FakeLLMClient, FakeScript
 from tests.fixtures.monarch import monarch_csv
-from tests.integration.conftest import setup_and_login, upload_csv
+from tests.integration.conftest import Couple, upload_csv
 
 _SIMPLE_CSV = monarch_csv("""2026-03-01,Grocery Store,Groceries,Checking,,,-50.00,shared
 2026-03-02,Electric Co,Gas & Electric,Checking,,,-120.00,shared
@@ -99,11 +99,10 @@ async def _post_chat(
 # --- Test 1: Text-only response ---
 
 
-async def test_text_only_response(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_text_only_response(client: AsyncClient, couple: Couple) -> None:
     fake = FakeLLMClient([_text_only_script("Here is the answer.")])
 
-    events = await _post_chat(client, cookies, fake)
+    events = await _post_chat(client, couple.alice, fake)
 
     token_events = [e for e in events if e["type"] == "token"]
     assert len(token_events) >= 1
@@ -116,17 +115,15 @@ async def test_text_only_response(client: AsyncClient) -> None:
 # --- Test 2: Single tool_use → real execution ---
 
 
-async def test_single_tool_use(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    await upload_csv(client, alice_id, _SIMPLE_CSV, auth=cookies)
+async def test_single_tool_use(client: AsyncClient, couple: Couple) -> None:
+    await upload_csv(client, _SIMPLE_CSV, couple.alice)
 
     fake = FakeLLMClient([
         _tool_use_script("get_settlement_balance", {"year": 2026, "month": 3}),
         _text_only_script("The balance is settled."),
     ])
 
-    events = await _post_chat(client, cookies, fake)
+    events = await _post_chat(client, couple.alice, fake)
 
     tool_starts = [e for e in events if e["type"] == "tool_start"]
     assert len(tool_starts) == 1
@@ -144,17 +141,17 @@ async def test_single_tool_use(client: AsyncClient) -> None:
 # --- Test 2b: v1.8.1 read tool end-to-end against real uploaded data ---
 
 
-async def test_read_parity_tool_upload_history(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    await upload_csv(client, alice_id, _SIMPLE_CSV, auth=cookies)
+async def test_read_parity_tool_upload_history(
+    client: AsyncClient, couple: Couple
+) -> None:
+    await upload_csv(client, _SIMPLE_CSV, couple.alice)
 
     fake = FakeLLMClient([
         _tool_use_script("get_upload_history", {}),
         _text_only_script("One upload so far."),
     ])
 
-    events = await _post_chat(client, cookies, fake)
+    events = await _post_chat(client, couple.alice, fake)
 
     tool_results = [e for e in events if e["type"] == "tool_result"]
     assert len(tool_results) == 1
@@ -176,10 +173,8 @@ async def test_read_parity_tool_upload_history(client: AsyncClient) -> None:
 # --- Test 3: Parallel tool_use ---
 
 
-async def test_parallel_tool_use(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    await upload_csv(client, alice_id, _SIMPLE_CSV, auth=cookies)
+async def test_parallel_tool_use(client: AsyncClient, couple: Couple) -> None:
+    await upload_csv(client, _SIMPLE_CSV, couple.alice)
 
     tu1 = ToolUseBlock(
         id="tu_a",
@@ -212,7 +207,7 @@ async def test_parallel_tool_use(client: AsyncClient) -> None:
     )
     fake = FakeLLMClient([parallel_script, _text_only_script("Done.")])
 
-    events = await _post_chat(client, cookies, fake)
+    events = await _post_chat(client, couple.alice, fake)
 
     tool_results = [e for e in events if e["type"] == "tool_result"]
     assert len(tool_results) == 2
@@ -224,8 +219,9 @@ async def test_parallel_tool_use(client: AsyncClient) -> None:
 # --- Test: client_date drives "today" in the system prompt ---
 
 
-async def test_client_date_used_in_system_prompt(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_client_date_used_in_system_prompt(
+    client: AsyncClient, couple: Couple
+) -> None:
     fake = FakeLLMClient([_text_only_script("Hi there.")])
     _override_llm(client, fake)
     try:
@@ -235,7 +231,7 @@ async def test_client_date_used_in_system_prompt(client: AsyncClient) -> None:
                 "messages": [{"role": "user", "content": "What's today's date?"}],
                 "client_date": "2026-12-31",
             },
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 200
     finally:
@@ -251,18 +247,18 @@ async def test_client_date_used_in_system_prompt(client: AsyncClient) -> None:
 
 async def test_missing_client_date_falls_back_to_server_date(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """No client_date sent (headless caller) — the route must not error and
     should fall back to a real calendar date rather than leaving "today"
     unresolved."""
-    _, cookies = await setup_and_login(client)
     fake = FakeLLMClient([_text_only_script("Hi there.")])
     _override_llm(client, fake)
     try:
         resp = await client.post(
             "/api/v1/chat",
             json={"messages": [{"role": "user", "content": "Hello"}]},
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 200
     finally:
@@ -273,8 +269,9 @@ async def test_missing_client_date_falls_back_to_server_date(
     assert "Today is 20" in system_text  # any real 20xx calendar date
 
 
-async def test_effort_override_reaches_llm_request(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_effort_override_reaches_llm_request(
+    client: AsyncClient, couple: Couple
+) -> None:
     fake = FakeLLMClient([_text_only_script()])
     _override_llm(client, fake)
     try:
@@ -284,7 +281,7 @@ async def test_effort_override_reaches_llm_request(client: AsyncClient) -> None:
                 "messages": [{"role": "user", "content": "Hello"}],
                 "effort": "low",
             },
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 200
     finally:
@@ -293,18 +290,16 @@ async def test_effort_override_reaches_llm_request(client: AsyncClient) -> None:
     assert fake.captured_requests[0].effort == "low"
 
 
-async def test_effort_defaults_to_config(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_effort_defaults_to_config(client: AsyncClient, couple: Couple) -> None:
     fake = FakeLLMClient([_text_only_script()])
 
-    await _post_chat(client, cookies, fake)
+    await _post_chat(client, couple.alice, fake)
 
     assert fake.captured_requests[0].effort == "high"
 
 
-async def test_page_promotes_section_tools(client: AsyncClient) -> None:
+async def test_page_promotes_section_tools(client: AsyncClient, couple: Couple) -> None:
     """A page signal loads that section's deferred tools (v1.9.0 routing)."""
-    _, cookies = await setup_and_login(client)
     fake = FakeLLMClient([_text_only_script()])
     _override_llm(client, fake)
     try:
@@ -314,7 +309,7 @@ async def test_page_promotes_section_tools(client: AsyncClient) -> None:
                 "messages": [{"role": "user", "content": "How are we doing?"}],
                 "page": "budget",
             },
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 200
     finally:
@@ -329,9 +324,8 @@ async def test_page_promotes_section_tools(client: AsyncClient) -> None:
     assert "budget page" in str(fake.captured_system[-1]["text"])
 
 
-async def test_unknown_page_is_harmless(client: AsyncClient) -> None:
+async def test_unknown_page_is_harmless(client: AsyncClient, couple: Couple) -> None:
     """An unrecognized page promotes nothing and never errors."""
-    _, cookies = await setup_and_login(client)
     fake = FakeLLMClient([_text_only_script()])
     _override_llm(client, fake)
     try:
@@ -341,7 +335,7 @@ async def test_unknown_page_is_harmless(client: AsyncClient) -> None:
                 "messages": [{"role": "user", "content": "Hello"}],
                 "page": "not-a-page",
             },
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 200
     finally:
@@ -358,10 +352,10 @@ async def test_unknown_page_is_harmless(client: AsyncClient) -> None:
 
 async def test_overlong_page_degrades_instead_of_rejecting(
     client: AsyncClient,
+    couple: Couple,
 ) -> None:
     """page is an advisory hint — an overlong value must behave like any
     unknown page (no promotion, no <current_view>), never 422 the request."""
-    _, cookies = await setup_and_login(client)
     fake = FakeLLMClient([_text_only_script()])
     _override_llm(client, fake)
     try:
@@ -371,7 +365,7 @@ async def test_overlong_page_degrades_instead_of_rejecting(
                 "messages": [{"role": "user", "content": "Hello"}],
                 "page": "x" * 200,
             },
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 200
     finally:
@@ -382,8 +376,7 @@ async def test_overlong_page_degrades_instead_of_rejecting(
     assert "<current_view>" not in full_system
 
 
-async def test_invalid_effort_rejected(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_invalid_effort_rejected(client: AsyncClient, couple: Couple) -> None:
     _override_llm(client, FakeLLMClient([_text_only_script()]))
     try:
         resp = await client.post(
@@ -392,7 +385,7 @@ async def test_invalid_effort_rejected(client: AsyncClient) -> None:
                 "messages": [{"role": "user", "content": "Hello"}],
                 "effort": "turbo",
             },
-            auth=cookies,
+            auth=couple.alice,
         )
     finally:
         _clear_llm_override(client)
@@ -400,12 +393,13 @@ async def test_invalid_effort_rejected(client: AsyncClient) -> None:
     assert resp.status_code == 422
 
 
-async def test_empty_message_content_rejected(client: AsyncClient) -> None:
+async def test_empty_message_content_rejected(
+    client: AsyncClient, couple: Couple
+) -> None:
     """The web client appends an empty assistant placeholder before streaming;
     it must never reach the model. An empty trailing assistant turn is a
     prefill, which Opus 4.8 rejects, and an empty text block cannot carry the
     automatic cache breakpoint — both surface upstream as an opaque 400."""
-    _, cookies = await setup_and_login(client)
     _override_llm(client, FakeLLMClient([_text_only_script()]))
     try:
         resp = await client.post(
@@ -416,7 +410,7 @@ async def test_empty_message_content_rejected(client: AsyncClient) -> None:
                     {"role": "assistant", "content": ""},
                 ]
             },
-            auth=cookies,
+            auth=couple.alice,
         )
     finally:
         _clear_llm_override(client)
@@ -427,8 +421,7 @@ async def test_empty_message_content_rejected(client: AsyncClient) -> None:
 # --- Test 4: Unauthenticated → 401 ---
 
 
-async def test_unauthenticated(client: AsyncClient) -> None:
-    await setup_and_login(client)
+async def test_unauthenticated(client: AsyncClient, couple: Couple) -> None:
     _override_llm(client, FakeLLMClient())
     try:
         # Clear cookie jar so the request is truly unauthenticated
@@ -445,8 +438,7 @@ async def test_unauthenticated(client: AsyncClient) -> None:
 # --- Test 5: Missing API key → 503 ---
 
 
-async def test_missing_api_key(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_missing_api_key(client: AsyncClient, couple: Couple) -> None:
 
     def _raise_unavailable() -> None:
         raise ChatUnavailableError("Chat is not available")
@@ -457,7 +449,7 @@ async def test_missing_api_key(client: AsyncClient) -> None:
         resp = await client.post(
             "/api/v1/chat",
             json={"messages": [{"role": "user", "content": "Hello"}]},
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 503
     finally:
@@ -467,15 +459,14 @@ async def test_missing_api_key(client: AsyncClient) -> None:
 # --- Test 6: Tool execution error → is_error in stream ---
 
 
-async def test_tool_execution_error(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_tool_execution_error(client: AsyncClient, couple: Couple) -> None:
 
     fake = FakeLLMClient([
         _tool_use_script("search_transactions", {"bad_param": True}),
         _text_only_script("Sorry, that failed."),
     ])
 
-    events = await _post_chat(client, cookies, fake)
+    events = await _post_chat(client, couple.alice, fake)
 
     tool_results = [e for e in events if e["type"] == "tool_result"]
     assert len(tool_results) == 1
@@ -493,11 +484,12 @@ _LINES_CSV = monarch_csv("""2026-03-01,Lender,Groceries,Checking,,,-100.00,"shar
 """)
 
 
-async def test_search_transactions_by_tag_prefix(client: AsyncClient) -> None:
+async def test_search_transactions_by_tag_prefix(
+    client: AsyncClient, couple: Couple
+) -> None:
     """`tag_prefix` keeps the rows with a tag in the namespace; a prefix
     that is no namespace is a tool error."""
-    persons, cookies = await setup_and_login(client)
-    await upload_csv(client, persons[0]["id"], _LINES_CSV, auth=cookies)
+    await upload_csv(client, _LINES_CSV, couple.alice)
     month = {"year": 2026, "month": 3}
 
     fake = FakeLLMClient([
@@ -506,7 +498,7 @@ async def test_search_transactions_by_tag_prefix(client: AsyncClient) -> None:
         _text_only_script("One mortgage row."),
     ])
 
-    events = await _post_chat(client, cookies, fake)
+    events = await _post_chat(client, couple.alice, fake)
 
     found, rejected = [e for e in events if e["type"] == "tool_result"]
     assert found["is_error"] is False
@@ -518,10 +510,8 @@ async def test_search_transactions_by_tag_prefix(client: AsyncClient) -> None:
 # --- Test 7: Max rounds exceeded ---
 
 
-async def test_max_rounds_exceeded(client: AsyncClient) -> None:
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    await upload_csv(client, alice_id, _SIMPLE_CSV, auth=cookies)
+async def test_max_rounds_exceeded(client: AsyncClient, couple: Couple) -> None:
+    await upload_csv(client, _SIMPLE_CSV, couple.alice)
 
     infinite_tool = _tool_use_script(
         "get_settlement_balance", {"year": 2026, "month": 3}
@@ -534,7 +524,7 @@ async def test_max_rounds_exceeded(client: AsyncClient) -> None:
     original_max = settings.chat.max_turns
     settings.chat.max_turns = 2
     try:
-        events = await _post_chat(client, cookies, fake)
+        events = await _post_chat(client, couple.alice, fake)
     finally:
         settings.chat.max_turns = original_max
 
@@ -546,15 +536,14 @@ async def test_max_rounds_exceeded(client: AsyncClient) -> None:
 # --- Test 7b: max_tokens truncation → RESPONSE_TRUNCATED error ---
 
 
-async def test_max_tokens_truncation(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_max_tokens_truncation(client: AsyncClient, couple: Couple) -> None:
     truncated = FakeScript(
         events=[TextDelta(text="Half an ans")],
         response=LLMResponse(stop_reason="max_tokens", content=[], raw_content=[]),
     )
     fake = FakeLLMClient([truncated])
 
-    events = await _post_chat(client, cookies, fake)
+    events = await _post_chat(client, couple.alice, fake)
 
     error_events = [e for e in events if e["type"] == "error"]
     assert len(error_events) == 1
@@ -564,8 +553,7 @@ async def test_max_tokens_truncation(client: AsyncClient) -> None:
 # --- Test 8: Client disconnect → clean cancellation ---
 
 
-async def test_client_disconnect(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_client_disconnect(client: AsyncClient, couple: Couple) -> None:
     fake = FakeLLMClient([_text_only_script("Hello!")])
     _override_llm(client, fake)
 
@@ -574,7 +562,7 @@ async def test_client_disconnect(client: AsyncClient) -> None:
             "POST",
             "/api/v1/chat",
             json={"messages": [{"role": "user", "content": "Hello"}]},
-            auth=cookies,
+            auth=couple.alice,
         ) as resp:
             assert resp.status_code == 200
             async for line in resp.aiter_lines():
@@ -590,29 +578,27 @@ async def test_client_disconnect(client: AsyncClient) -> None:
 # --- Test: Input size enforcement ---
 
 
-async def test_message_too_large(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_message_too_large(client: AsyncClient, couple: Couple) -> None:
     _override_llm(client, FakeLLMClient())
     try:
         resp = await client.post(
             "/api/v1/chat",
             json={"messages": [{"role": "user", "content": "x" * 25_000}]},
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 422
     finally:
         _clear_llm_override(client)
 
 
-async def test_total_content_too_large(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_total_content_too_large(client: AsyncClient, couple: Couple) -> None:
     messages = [{"role": "user", "content": "x" * 20_000} for _ in range(6)]
     _override_llm(client, FakeLLMClient())
     try:
         resp = await client.post(
             "/api/v1/chat",
             json={"messages": messages},
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 422
     finally:
@@ -622,8 +608,7 @@ async def test_total_content_too_large(client: AsyncClient) -> None:
 # --- Test: Rate limiting ---
 
 
-async def test_rate_limit(client: AsyncClient) -> None:
-    _, cookies = await setup_and_login(client)
+async def test_rate_limit(client: AsyncClient, couple: Couple) -> None:
     fake = FakeLLMClient()
     _override_llm(client, fake)
 
@@ -636,14 +621,14 @@ async def test_rate_limit(client: AsyncClient) -> None:
             resp = await client.post(
                 "/api/v1/chat",
                 json={"messages": [{"role": "user", "content": f"msg {i}"}]},
-                auth=cookies,
+                auth=couple.alice,
             )
             assert resp.status_code == 200, f"Request {i} failed: {resp.status_code}"
 
         resp = await client.post(
             "/api/v1/chat",
             json={"messages": [{"role": "user", "content": "one too many"}]},
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 429
     finally:
@@ -654,13 +639,13 @@ async def test_rate_limit(client: AsyncClient) -> None:
 # --- v1.8.2: end-to-end propose → confirm flow for a write tool ---
 
 
-async def test_finalize_period_propose_confirm_flow(client: AsyncClient) -> None:
+async def test_finalize_period_propose_confirm_flow(
+    client: AsyncClient, couple: Couple
+) -> None:
     """The two-phase mutation contract end-to-end: the tool call proposes,
     the period stays open until the user confirms, and confirming locks it
     identically to the UI path."""
-    persons, cookies = await setup_and_login(client)
-    alice_id = persons[0]["id"]
-    await upload_csv(client, alice_id, _SIMPLE_CSV, auth=cookies)
+    await upload_csv(client, _SIMPLE_CSV, couple.alice)
 
     # Turn 1: the model proposes finalizing March.
     fake = FakeLLMClient([
@@ -669,7 +654,7 @@ async def test_finalize_period_propose_confirm_flow(client: AsyncClient) -> None
     ])
     events = await _post_chat(
         client,
-        cookies,
+        couple.alice,
         fake,
         messages=[{"role": "user", "content": "Lock March please"}],
     )
@@ -683,7 +668,7 @@ async def test_finalize_period_propose_confirm_flow(client: AsyncClient) -> None
     status = await client.get(
         "/api/v1/reconciliation/period-status",
         params={"year": 2026, "month": 3},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert status.json()["is_finalized"] is False
 
@@ -697,7 +682,7 @@ async def test_finalize_period_propose_confirm_flow(client: AsyncClient) -> None
                 "messages": [{"role": "user", "content": "Lock March please"}],
                 "confirmation": {"action_id": action_id, "approved": True},
             },
-            auth=cookies,
+            auth=couple.alice,
         )
         assert resp.status_code == 200
     finally:
@@ -706,6 +691,6 @@ async def test_finalize_period_propose_confirm_flow(client: AsyncClient) -> None
     status = await client.get(
         "/api/v1/reconciliation/period-status",
         params={"year": 2026, "month": 3},
-        auth=cookies,
+        auth=couple.alice,
     )
     assert status.json()["is_finalized"] is True
