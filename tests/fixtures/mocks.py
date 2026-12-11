@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from unittest.mock import AsyncMock
 
 from src.domain.entities.category import Category
@@ -101,3 +101,14 @@ def _mock_obligations() -> AsyncMock:
 def set_passthrough_save(uow_mock: AsyncMock) -> None:
     """Configure settlements.save to return the entity as-is."""
     uow_mock.settlements.save = AsyncMock(side_effect=lambda entity: entity)
+
+
+def run_on(uow: object) -> Callable[..., Awaitable[object]]:
+    """A stand-in for `execute_use_case` that runs each use case on `uow`."""
+
+    async def run(
+        use_case: Callable[..., Awaitable[object]], /, *args: object, **kwargs: object
+    ) -> object:
+        return await use_case(uow, *args, **kwargs)
+
+    return run

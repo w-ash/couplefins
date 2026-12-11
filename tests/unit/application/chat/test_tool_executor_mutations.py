@@ -27,7 +27,7 @@ from tests.fixtures.factories import (
     make_transaction,
 )
 from tests.fixtures.fake_llm_client import make_tool_context
-from tests.fixtures.mocks import make_mock_uow
+from tests.fixtures.mocks import make_mock_uow, run_on
 
 PERSONS = [ALICE, BOB]
 CTX = make_tool_context(ALICE, PERSONS)
@@ -58,7 +58,7 @@ async def test_update_budget_returns_pending_confirmation() -> None:
         _group_list_result(),  # _resolve_category_group_id
     ]
 
-    def side_effect(fn: object) -> object:
+    def side_effect(*_args: object) -> object:
         return mock_results.pop(0)
 
     with patch(
@@ -87,7 +87,7 @@ async def test_update_budget_unknown_group_raises() -> None:
         ListCategoryGroupsResult(items=[]),  # empty groups
     ]
 
-    def side_effect(fn: object) -> object:
+    def side_effect(*_args: object) -> object:
         return mock_results.pop(0)
 
     with (
@@ -234,13 +234,9 @@ async def test_bulk_update_returns_pending() -> None:
 
 def _patch_execute_with_uow(uow: AsyncMock):
     """Patch execute_use_case to run the handler's closure against a mock UoW."""
-
-    async def _run(factory):
-        return await factory(uow)
-
     return patch(
         "src.application.chat.tool_executor.execute_use_case",
-        side_effect=_run,
+        side_effect=run_on(uow),
     )
 
 

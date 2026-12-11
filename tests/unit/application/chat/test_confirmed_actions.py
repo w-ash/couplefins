@@ -15,7 +15,7 @@ from tests.fixtures.factories import (
     make_reconciliation_period,
     make_transaction,
 )
-from tests.fixtures.mocks import make_mock_uow
+from tests.fixtures.mocks import make_mock_uow, run_on
 
 
 async def test_confirmed_budget_update_rejected_when_month_finalized() -> None:
@@ -46,13 +46,10 @@ async def test_confirmed_budget_update_rejected_when_month_finalized() -> None:
         created_at=datetime.now(UTC),
     )
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     with (
         patch(
             "src.application.chat.confirmed_actions.execute_use_case",
-            run_with_mock_uow,
+            run_on(uow),
         ),
         pytest.raises(PeriodFinalizedError),
     ):
@@ -86,12 +83,9 @@ async def test_exec_bulk_runs_tags_and_fields_in_one_uow() -> None:
         created_at=datetime.now(UTC),
     )
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     with patch(
         "src.application.chat.confirmed_actions.execute_use_case",
-        run_with_mock_uow,
+        run_on(uow),
     ):
         result = await execute_confirmed_action(action, user)
 
@@ -127,13 +121,10 @@ async def test_exec_bulk_atomic_rollback_on_field_failure() -> None:
         created_at=datetime.now(UTC),
     )
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     with (
         patch(
             "src.application.chat.confirmed_actions.execute_use_case",
-            run_with_mock_uow,
+            run_on(uow),
         ),
         pytest.raises(ValidationError, match="Unknown category"),
     ):
@@ -167,15 +158,12 @@ async def test_exec_finalize_locks_open_period() -> None:
     saved = make_reconciliation_period(year=2026, month=3, is_finalized=True)
     uow.reconciliation_periods.save.return_value = saved
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     action = _action(
         "finalize_period", {"year": 2026, "month": 3, "notes": "", "warnings": []}
     )
     with patch(
         "src.application.chat.confirmed_actions.execute_use_case",
-        run_with_mock_uow,
+        run_on(uow),
     ):
         result, entity = await execute_confirmed_action(action, user)
 
@@ -193,14 +181,11 @@ async def test_exec_finalize_toctou_already_finalized() -> None:
         year=2026, month=3, is_finalized=True
     )
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     action = _action("finalize_period", {"year": 2026, "month": 3})
     with (
         patch(
             "src.application.chat.confirmed_actions.execute_use_case",
-            run_with_mock_uow,
+            run_on(uow),
         ),
         pytest.raises(ValidationError, match="already finalized"),
     ):
@@ -217,14 +202,11 @@ async def test_exec_delete_settlement_toctou_gone() -> None:
     uow = make_mock_uow()
     uow.settlements.get_by_id.return_value = None
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     action = _action("delete_settlement", {"settlement_id": str(uuid4())})
     with (
         patch(
             "src.application.chat.confirmed_actions.execute_use_case",
-            run_with_mock_uow,
+            run_on(uow),
         ),
         pytest.raises(NotFoundError),
     ):
@@ -247,9 +229,6 @@ async def test_exec_unlink_toctou_link_gone() -> None:
     uow.reconciliation_periods.get_by_period.return_value = None
     uow.settlement_transaction_links.delete_by_settlement_and_transaction.return_value = 0
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     action = _action(
         "unlink_settlement_transaction",
         {"settlement_id": str(settlement.id), "transaction_id": str(tx.id)},
@@ -257,7 +236,7 @@ async def test_exec_unlink_toctou_link_gone() -> None:
     with (
         patch(
             "src.application.chat.confirmed_actions.execute_use_case",
-            run_with_mock_uow,
+            run_on(uow),
         ),
         pytest.raises(ValidationError, match="no longer linked"),
     ):
@@ -271,9 +250,6 @@ async def test_exec_map_categories_uses_raw_details_values() -> None:
     group = make_category_group()
     uow = make_mock_uow()
     uow.category_groups.get_by_ids.return_value = [group]
-
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
 
     action = _action(
         "map_categories",
@@ -290,7 +266,7 @@ async def test_exec_map_categories_uses_raw_details_values() -> None:
     )
     with patch(
         "src.application.chat.confirmed_actions.execute_use_case",
-        run_with_mock_uow,
+        run_on(uow),
     ):
         result, entity = await execute_confirmed_action(action, user)
 
@@ -309,9 +285,6 @@ async def test_exec_split_batch_updates_every_entry() -> None:
     uow.transactions.get_by_ids.return_value = [tx_a, tx_b]
     uow.reconciliation_periods.get_by_period.return_value = None
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     action = _action(
         "update_transaction_split",
         {
@@ -324,7 +297,7 @@ async def test_exec_split_batch_updates_every_entry() -> None:
     )
     with patch(
         "src.application.chat.confirmed_actions.execute_use_case",
-        run_with_mock_uow,
+        run_on(uow),
     ):
         result, _entity = await execute_confirmed_action(action, user)
 
@@ -340,9 +313,6 @@ async def test_exec_rename_group_preserves_transfer_kind() -> None:
     uow.category_groups.get_all.return_value = [group]
     uow.category_groups.get_by_id.return_value = group
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     action = _action(
         "manage_category_group",
         {
@@ -354,7 +324,7 @@ async def test_exec_rename_group_preserves_transfer_kind() -> None:
     )
     with patch(
         "src.application.chat.confirmed_actions.execute_use_case",
-        run_with_mock_uow,
+        run_on(uow),
     ):
         await execute_confirmed_action(action, user)
 
@@ -386,12 +356,9 @@ async def test_exec_bulk_passes_joint_changes_by_id() -> None:
         created_at=datetime.now(UTC),
     )
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     with patch(
         "src.application.chat.confirmed_actions.execute_use_case",
-        run_with_mock_uow,
+        run_on(uow),
     ):
         await execute_confirmed_action(action, user)
 

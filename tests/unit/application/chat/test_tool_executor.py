@@ -47,7 +47,7 @@ from src.domain.reconciliation import (
 )
 from tests.fixtures.factories import ALICE, BOB, make_transaction
 from tests.fixtures.fake_llm_client import make_tool_context
-from tests.fixtures.mocks import make_mock_uow
+from tests.fixtures.mocks import make_mock_uow, run_on
 
 PERSONS = [ALICE, BOB]
 CTX = make_tool_context(ALICE, PERSONS)
@@ -434,13 +434,6 @@ async def test_search_transactions_happy_path() -> None:
     assert "id" in tx
 
 
-async def _run_factory_with_stub_uow(factory):
-    """Runs the lambda `execute_use_case` normally receives, against a stub
-    uow — safe here because these tests patch `SearchTransactionsUseCase.execute`
-    directly, so the uow itself is never touched."""
-    return await factory(None)
-
-
 async def test_search_transactions_default_scope_is_all() -> None:
     mock_execute = AsyncMock(
         return_value=SearchTransactionsResult(transactions=[], total_count=0)
@@ -448,7 +441,7 @@ async def test_search_transactions_default_scope_is_all() -> None:
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
-            side_effect=_run_factory_with_stub_uow,
+            side_effect=run_on(None),
         ),
         patch.object(SearchTransactionsUseCase, "execute", mock_execute),
     ):
@@ -466,7 +459,7 @@ async def test_search_transactions_household_scope() -> None:
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
-            side_effect=_run_factory_with_stub_uow,
+            side_effect=run_on(None),
         ),
         patch.object(SearchTransactionsUseCase, "execute", mock_execute),
     ):
@@ -487,7 +480,7 @@ async def test_search_transactions_personal_scope_uses_current_user() -> None:
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
-            side_effect=_run_factory_with_stub_uow,
+            side_effect=run_on(None),
         ),
         patch.object(SearchTransactionsUseCase, "execute", mock_execute),
     ):
@@ -509,7 +502,7 @@ async def test_search_transactions_filters_by_tag_and_tag_prefix() -> None:
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
-            side_effect=_run_factory_with_stub_uow,
+            side_effect=run_on(None),
         ),
         patch.object(SearchTransactionsUseCase, "execute", mock_execute),
     ):
@@ -554,13 +547,10 @@ async def test_bulk_update_transactions_rejects_unknown_category() -> None:
     uow.transactions.get_by_ids.return_value = [tx]
     uow.categories.get_by_name.return_value = None
 
-    async def run_with_mock_uow(factory):
-        return await factory(uow)
-
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_with_mock_uow,
+            side_effect=run_on(uow),
         ),
         pytest.raises(ToolExecutionError, match="Unknown category"),
     ):
@@ -1273,7 +1263,7 @@ async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
-            side_effect=_run_factory_with_stub_uow,
+            side_effect=run_on(None),
         ),
         patch.object(GetDashboardUseCase, "execute", mock_execute),
     ):
@@ -1316,7 +1306,7 @@ async def test_get_adjustments_preview_happy_path() -> None:
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
-            side_effect=_run_factory_with_stub_uow,
+            side_effect=run_on(None),
         ),
         patch.object(PreviewAdjustmentsUseCase, "execute", mock_execute),
     ):
@@ -1362,7 +1352,7 @@ async def test_spending_trends_scope_resolves_current_user(
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
-            side_effect=_run_factory_with_stub_uow,
+            side_effect=run_on(None),
         ),
         patch.object(GetSpendingTrendsUseCase, "execute", mock_execute),
     ):

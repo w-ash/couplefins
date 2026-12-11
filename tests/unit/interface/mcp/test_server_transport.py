@@ -209,7 +209,7 @@ class TestPersonsCache:
         collapse into a single remote persons query."""
         calls = 0
 
-        async def _fake_use_case(use_case: object) -> SimpleNamespace:
+        async def _fake_use_case(*_args: object) -> SimpleNamespace:
             nonlocal calls
             calls += 1
             await anyio.sleep(0.01)
@@ -237,7 +237,7 @@ class TestPersonsCache:
         calls = 0
         persons: list[Person] = []
 
-        async def _fake_use_case(use_case: object) -> SimpleNamespace:
+        async def _fake_use_case(*_args: object) -> SimpleNamespace:
             nonlocal calls
             calls += 1
             return SimpleNamespace(persons=list(persons))
