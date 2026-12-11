@@ -5,14 +5,14 @@ tracker records. The area view reads only the snapshots and the tracker, never t
 owners' share accounts or the House page's figures. Sums are computed here and served precomputed.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import cast
 from uuid import UUID, uuid4
 
-from attrs import define
+from attrs import asdict, define
 
+from src.application.use_cases._shared.command_validators import build_validated
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.area_trends import Band, band
 from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
@@ -85,37 +85,26 @@ async def push_snapshots(
 ) -> PushResult:
     """Store one push whole. Raise ValidationError for a repeated key or a line whose
     area is missing or not among the pushed areas."""
-    area_keys = [a.area_key for a in command.areas]
+    push, now = uuid4(), datetime.now(UTC)
+    stamp = {"push_id": push, "as_of": command.as_of, "received_at": now}
+    areas = tuple(
+        build_validated(AreaSnapshot, asdict(a, recurse=False), id=uuid4(), **stamp)
+        for a in command.areas
+    )
+    lines = tuple(
+        build_validated(CostLineSnapshot, asdict(x, recurse=False), id=uuid4(), **stamp)
+        for x in command.lines
+    )
+    area_keys = [a.area_key for a in areas]
     if len(set(area_keys)) != len(area_keys):
         raise ValidationError("Two areas share a key")
-    line_keys = [x.line_key for x in command.lines]
-    if len(set(line_keys)) != len(line_keys):
+    if len({x.line_key for x in lines}) != len(lines):
         raise ValidationError("Two cost lines share a key")
-    for line in command.lines:
-        if not line.area_key.strip():
-            raise ValidationError(f"Cost line {line.line_key} has no area")
+    for line in lines:
         if line.area_key not in area_keys:
             raise ValidationError(
                 f"Cost line {line.line_key} names area {line.area_key}, which this push lacks"
             )
-    push, now = uuid4(), datetime.now(UTC)
-    try:
-        areas = tuple(
-            AreaSnapshot(id=uuid4(), push_id=push, as_of=command.as_of, received_at=now,
-                         area_key=a.area_key, name=a.name, budget=a.budget,
-                         committed=a.committed, forecast=a.forecast, spent=a.spent)
-            for a in command.areas
-        )  # fmt: skip
-        lines = tuple(
-            CostLineSnapshot(id=uuid4(), push_id=push, as_of=command.as_of, received_at=now,
-                             line_key=x.line_key, area_key=x.area_key, item_ref=x.item_ref,
-                             label=x.label, low=x.low, high=x.high, basis=x.basis,
-                             committed=x.committed, paid=x.paid, forecast=x.forecast,
-                             payee=x.payee)
-            for x in command.lines
-        )  # fmt: skip
-    except ValueError as e:
-        raise ValidationError(str(e)) from e
     refs = await _resolver(uow)
     await uow.money_snapshots.add(list(areas), list(lines))
     await uow.commit()
@@ -174,16 +163,21 @@ class CostLinesView:
     forecast: Decimal
 
 
+def _total(values: Iterable[Decimal | None]) -> Decimal:
+    """The sum of the figures present."""
+    return sum((v for v in values if v is not None), ZERO)
+
+
 def _sums(
     lines: Sequence[CostLineSnapshot],
 ) -> tuple[Decimal, Decimal, Decimal, Decimal]:
     """The lines' low, high, committed, and forecast sums, a missing figure as zero."""
-
-    def total(field: str) -> Decimal:
-        values = [cast(Decimal | None, getattr(x, field)) for x in lines]
-        return sum((v for v in values if v is not None), ZERO)
-
-    return total("low"), total("high"), total("committed"), total("forecast")
+    return (
+        _total(x.low for x in lines),
+        _total(x.high for x in lines),
+        _total(x.committed for x in lines),
+        _total(x.forecast for x in lines),
+    )
 
 
 def _group(item: WorkItem, lines: Sequence[CostLineSnapshot]) -> LineGroup:
