@@ -291,7 +291,7 @@ function useSettleUpForMonth(
   });
   // Disabled queries stay pending forever, so this check must come first.
   if (!enabled) return { kind: "disabled" };
-  if (data?.status === 200) return { kind: "ready", data: data.data };
+  if (data) return { kind: "ready", data };
   // isPending (not isFetching) so background polls don't flash the card back to loading.
   if (isPending) return { kind: "loading" };
   return { kind: "error" };

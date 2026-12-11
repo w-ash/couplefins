@@ -11,6 +11,7 @@ export default defineConfig({
       mock: true,
       override: {
         mutator: { path: "src/api/client.ts", name: "customFetch" },
+        fetch: { includeHttpResponseReturnType: false },
         query: { useSuspenseQuery: false },
       },
     },

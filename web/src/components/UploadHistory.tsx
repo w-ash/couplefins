@@ -80,7 +80,7 @@ export function UploadHistory() {
     );
   }
 
-  const entries = response?.status === 200 ? response.data.entries : [];
+  const entries = response?.entries ?? [];
 
   if (entries.length === 0) {
     return (

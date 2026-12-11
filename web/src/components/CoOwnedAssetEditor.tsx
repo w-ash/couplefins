@@ -180,7 +180,8 @@ export function CoOwnedAssetEditor() {
     refetch,
   } = useGetCoOwnedAsset();
   if (isLoading) return <PageLoading label="Loading the house..." />;
-  if (isError || !res) {
+  // null is a saved answer: no asset yet.
+  if (isError || res === undefined) {
     return (
       <PageError
         error={
@@ -192,5 +193,5 @@ export function CoOwnedAssetEditor() {
       />
     );
   }
-  return <AssetForm key={res.data?.id ?? "new"} asset={res.data ?? null} />;
+  return <AssetForm key={res?.id ?? "new"} asset={res} />;
 }

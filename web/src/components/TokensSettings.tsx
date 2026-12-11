@@ -357,9 +357,7 @@ function CreateTokenForm({
 
   const mutation = useCreateToken({
     mutation: {
-      onSuccess: (res) => {
-        if (res.status === 201) onIssued(res.data);
-      },
+      onSuccess: onIssued,
     },
   });
 
@@ -549,9 +547,7 @@ function RotateTokenForm({
 
   const mutation = useRotateToken({
     mutation: {
-      onSuccess: (res) => {
-        if (res.status === 201) onIssued(res.data);
-      },
+      onSuccess: onIssued,
     },
   });
 
@@ -855,12 +851,10 @@ export function TokensSettings() {
   const queryClient = useQueryClient();
   const tokensQuery = useGetTokens();
   const rolesQuery = useGetTokenRoles();
-  const { data: personsResponse } = useGetPersons();
-  const persons =
-    personsResponse?.status === 200 ? personsResponse.data : undefined;
+  const { data: persons } = useGetPersons();
   const { getPersonName } = usePersonMaps(persons);
-  const tokens = tokensQuery.data?.status === 200 ? tokensQuery.data.data : [];
-  const roles = rolesQuery.data?.status === 200 ? rolesQuery.data.data : [];
+  const tokens = tokensQuery.data ?? [];
+  const roles = rolesQuery.data ?? [];
 
   const [panel, setPanel] = useState<Panel | null>(null);
   const [endingId, setEndingId] = useState<string | null>(null);

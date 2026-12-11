@@ -96,12 +96,12 @@ function GroupCard({
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Lazy-fetch budgets only when delete dialog is open
-  const { data: budgetsResponse } = useGetBudgets({
+  const { data: budgets } = useGetBudgets({
     query: { enabled: confirmDelete },
   });
   const groupBudgets = useMemo(
-    () => (budgetsResponse?.data ?? []).filter((b) => b.group_id === group.id),
-    [budgetsResponse, group.id],
+    () => (budgets ?? []).filter((b) => b.group_id === group.id),
+    [budgets, group.id],
   );
 
   // Combobox options: all groups except this one
@@ -474,20 +474,18 @@ function AddGroupForm() {
 
 export function CategoryMappingEditor() {
   const {
-    data: groupsResponse,
+    data: groups = [],
     isLoading: groupsLoading,
     isError: groupsError,
     refetch: refetchGroups,
   } = useGetCategoryGroups();
-  const groups = groupsResponse?.data ?? [];
 
   const {
-    data: unmappedResponse,
+    data: unmapped = [],
     isLoading: unmappedLoading,
     isError: unmappedError,
     refetch: refetchUnmapped,
   } = useGetUnmappedCategories();
-  const unmapped = unmappedResponse?.data ?? [];
   // Loading
   if (groupsLoading || unmappedLoading) {
     return <PageLoading label="Loading categories..." />;

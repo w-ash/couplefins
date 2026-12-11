@@ -78,7 +78,7 @@ export function InsightsPage() {
   );
 
   const {
-    data: response,
+    data,
     isLoading,
     error,
     refetch,
@@ -86,7 +86,6 @@ export function InsightsPage() {
     // with the latest month that has spending. The comparison year is the
     // server's to pick — always the year before the one it resolved.
   } = useGetSpendingTrends({ year: urlYear, month: urlMonth, scope });
-  const data = response?.status === 200 ? response.data : undefined;
   const { year, month, pickerValue } = useResolvedPeriod(data);
   const { personNames, personIndexMap } = usePersonMaps(data?.persons);
 

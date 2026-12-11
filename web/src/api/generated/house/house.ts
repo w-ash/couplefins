@@ -89,18 +89,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getHouseResponse200 = {
-  data: HouseResponse
-  status: 200
-}
-
-export type getHouseResponseSuccess = (getHouseResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getHouseResponse = (getHouseResponseSuccess)
-
 export const getGetHouseUrl = () => {
 
 
@@ -112,9 +100,9 @@ export const getGetHouseUrl = () => {
 /**
  * @summary Get House
  */
-export const getHouse = async ( options?: Parameters<typeof customFetch>[1]): Promise<getHouseResponse> => {
+export const getHouse = async ( options?: Parameters<typeof customFetch>[1]): Promise<HouseResponse> => {
 
-  return customFetch<getHouseResponse>(getGetHouseUrl(),
+  return customFetch<HouseResponse>(getGetHouseUrl(),
   {
     ...options,
     method: 'GET'
@@ -201,18 +189,6 @@ export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError
 
 
 
-export type getCoOwnedAssetResponse200 = {
-  data: CoOwnedAssetResponse | null
-  status: 200
-}
-
-export type getCoOwnedAssetResponseSuccess = (getCoOwnedAssetResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getCoOwnedAssetResponse = (getCoOwnedAssetResponseSuccess)
-
 export const getGetCoOwnedAssetUrl = () => {
 
 
@@ -224,9 +200,9 @@ export const getGetCoOwnedAssetUrl = () => {
 /**
  * @summary Get Co Owned Asset
  */
-export const getCoOwnedAsset = async ( options?: Parameters<typeof customFetch>[1]): Promise<getCoOwnedAssetResponse> => {
+export const getCoOwnedAsset = async ( options?: Parameters<typeof customFetch>[1]): Promise<CoOwnedAssetResponse | null> => {
 
-  return customFetch<getCoOwnedAssetResponse>(getGetCoOwnedAssetUrl(),
+  return customFetch<CoOwnedAssetResponse | null>(getGetCoOwnedAssetUrl(),
   {
     ...options,
     method: 'GET'
@@ -313,25 +289,6 @@ export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedA
 
 
 
-export type saveCoOwnedAssetResponse200 = {
-  data: CoOwnedAssetResponse
-  status: 200
-}
-
-export type saveCoOwnedAssetResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type saveCoOwnedAssetResponseSuccess = (saveCoOwnedAssetResponse200) & {
-  headers: Headers;
-};
-export type saveCoOwnedAssetResponseError = (saveCoOwnedAssetResponse422) & {
-  headers: Headers;
-};
-
-export type saveCoOwnedAssetResponse = (saveCoOwnedAssetResponseSuccess | saveCoOwnedAssetResponseError)
-
 export const getSaveCoOwnedAssetUrl = () => {
 
 
@@ -343,9 +300,9 @@ export const getSaveCoOwnedAssetUrl = () => {
 /**
  * @summary Save Co Owned Asset
  */
-export const saveCoOwnedAsset = async (saveCoOwnedAssetRequest: SaveCoOwnedAssetRequest, options?: Parameters<typeof customFetch>[1]): Promise<saveCoOwnedAssetResponse> => {
+export const saveCoOwnedAsset = async (saveCoOwnedAssetRequest: SaveCoOwnedAssetRequest, options?: Parameters<typeof customFetch>[1]): Promise<CoOwnedAssetResponse> => {
 
-  return customFetch<saveCoOwnedAssetResponse>(getSaveCoOwnedAssetUrl(),
+  return customFetch<CoOwnedAssetResponse>(getSaveCoOwnedAssetUrl(),
   {
     ...options,
     method: 'PUT',
@@ -403,19 +360,7 @@ export const useSaveCoOwnedAsset = <TError = HTTPValidationError,
       > => {
       return useMutation(getSaveCoOwnedAssetMutationOptions(options), queryClient);
     }
-    export type listManualEntriesResponse200 = {
-  data: ManualEntryResponse[]
-  status: 200
-}
-
-export type listManualEntriesResponseSuccess = (listManualEntriesResponse200) & {
-  headers: Headers;
-};
-;
-
-export type listManualEntriesResponse = (listManualEntriesResponseSuccess)
-
-export const getListManualEntriesUrl = () => {
+    export const getListManualEntriesUrl = () => {
 
 
 
@@ -426,9 +371,9 @@ export const getListManualEntriesUrl = () => {
 /**
  * @summary List Manual Entries
  */
-export const listManualEntries = async ( options?: Parameters<typeof customFetch>[1]): Promise<listManualEntriesResponse> => {
+export const listManualEntries = async ( options?: Parameters<typeof customFetch>[1]): Promise<ManualEntryResponse[]> => {
 
-  return customFetch<listManualEntriesResponse>(getListManualEntriesUrl(),
+  return customFetch<ManualEntryResponse[]>(getListManualEntriesUrl(),
   {
     ...options,
     method: 'GET'
@@ -515,25 +460,6 @@ export function useListManualEntries<TData = Awaited<ReturnType<typeof listManua
 
 
 
-export type recordManualEntryResponse201 = {
-  data: ManualEntryResponse
-  status: 201
-}
-
-export type recordManualEntryResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type recordManualEntryResponseSuccess = (recordManualEntryResponse201) & {
-  headers: Headers;
-};
-export type recordManualEntryResponseError = (recordManualEntryResponse422) & {
-  headers: Headers;
-};
-
-export type recordManualEntryResponse = (recordManualEntryResponseSuccess | recordManualEntryResponseError)
-
 export const getRecordManualEntryUrl = () => {
 
 
@@ -545,9 +471,9 @@ export const getRecordManualEntryUrl = () => {
 /**
  * @summary Record Manual Entry
  */
-export const recordManualEntry = async (recordManualTransactionRequest: RecordManualTransactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<recordManualEntryResponse> => {
+export const recordManualEntry = async (recordManualTransactionRequest: RecordManualTransactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<ManualEntryResponse> => {
 
-  return customFetch<recordManualEntryResponse>(getRecordManualEntryUrl(),
+  return customFetch<ManualEntryResponse>(getRecordManualEntryUrl(),
   {
     ...options,
     method: 'POST',
@@ -605,26 +531,7 @@ export const useRecordManualEntry = <TError = HTTPValidationError,
       > => {
       return useMutation(getRecordManualEntryMutationOptions(options), queryClient);
     }
-    export type deleteManualEntryResponse200 = {
-  data: DeleteManualEntry200
-  status: 200
-}
-
-export type deleteManualEntryResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type deleteManualEntryResponseSuccess = (deleteManualEntryResponse200) & {
-  headers: Headers;
-};
-export type deleteManualEntryResponseError = (deleteManualEntryResponse422) & {
-  headers: Headers;
-};
-
-export type deleteManualEntryResponse = (deleteManualEntryResponseSuccess | deleteManualEntryResponseError)
-
-export const getDeleteManualEntryUrl = (transactionId: string,) => {
+    export const getDeleteManualEntryUrl = (transactionId: string,) => {
 
 
 
@@ -635,9 +542,9 @@ export const getDeleteManualEntryUrl = (transactionId: string,) => {
 /**
  * @summary Delete Manual Entry
  */
-export const deleteManualEntry = async (transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteManualEntryResponse> => {
+export const deleteManualEntry = async (transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteManualEntry200> => {
 
-  return customFetch<deleteManualEntryResponse>(getDeleteManualEntryUrl(transactionId),
+  return customFetch<DeleteManualEntry200>(getDeleteManualEntryUrl(transactionId),
   {
     ...options,
     method: 'DELETE'
@@ -695,19 +602,7 @@ export const useDeleteManualEntry = <TError = HTTPValidationError,
       > => {
       return useMutation(getDeleteManualEntryMutationOptions(options), queryClient);
     }
-    export type listLoansResponse200 = {
-  data: LoanRecordResponse[]
-  status: 200
-}
-
-export type listLoansResponseSuccess = (listLoansResponse200) & {
-  headers: Headers;
-};
-;
-
-export type listLoansResponse = (listLoansResponseSuccess)
-
-export const getListLoansUrl = () => {
+    export const getListLoansUrl = () => {
 
 
 
@@ -718,9 +613,9 @@ export const getListLoansUrl = () => {
 /**
  * @summary List Loans
  */
-export const listLoans = async ( options?: Parameters<typeof customFetch>[1]): Promise<listLoansResponse> => {
+export const listLoans = async ( options?: Parameters<typeof customFetch>[1]): Promise<LoanRecordResponse[]> => {
 
-  return customFetch<listLoansResponse>(getListLoansUrl(),
+  return customFetch<LoanRecordResponse[]>(getListLoansUrl(),
   {
     ...options,
     method: 'GET'
@@ -807,25 +702,6 @@ export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TErr
 
 
 
-export type createLoanResponse201 = {
-  data: LoanRecordResponse
-  status: 201
-}
-
-export type createLoanResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type createLoanResponseSuccess = (createLoanResponse201) & {
-  headers: Headers;
-};
-export type createLoanResponseError = (createLoanResponse422) & {
-  headers: Headers;
-};
-
-export type createLoanResponse = (createLoanResponseSuccess | createLoanResponseError)
-
 export const getCreateLoanUrl = () => {
 
 
@@ -837,9 +713,9 @@ export const getCreateLoanUrl = () => {
 /**
  * @summary Create Loan
  */
-export const createLoan = async (createLoanRequest: CreateLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<createLoanResponse> => {
+export const createLoan = async (createLoanRequest: CreateLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<LoanRecordResponse> => {
 
-  return customFetch<createLoanResponse>(getCreateLoanUrl(),
+  return customFetch<LoanRecordResponse>(getCreateLoanUrl(),
   {
     ...options,
     method: 'POST',
@@ -897,26 +773,7 @@ export const useCreateLoan = <TError = HTTPValidationError,
       > => {
       return useMutation(getCreateLoanMutationOptions(options), queryClient);
     }
-    export type replaceLoanResponse201 = {
-  data: ReplaceLoanResponse
-  status: 201
-}
-
-export type replaceLoanResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type replaceLoanResponseSuccess = (replaceLoanResponse201) & {
-  headers: Headers;
-};
-export type replaceLoanResponseError = (replaceLoanResponse422) & {
-  headers: Headers;
-};
-
-export type replaceLoanResponse = (replaceLoanResponseSuccess | replaceLoanResponseError)
-
-export const getReplaceLoanUrl = (loanId: string,) => {
+    export const getReplaceLoanUrl = (loanId: string,) => {
 
 
 
@@ -928,9 +785,9 @@ export const getReplaceLoanUrl = (loanId: string,) => {
  * @summary Replace Loan
  */
 export const replaceLoan = async (loanId: string,
-    replaceLoanRequest: ReplaceLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<replaceLoanResponse> => {
+    replaceLoanRequest: ReplaceLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<ReplaceLoanResponse> => {
 
-  return customFetch<replaceLoanResponse>(getReplaceLoanUrl(loanId),
+  return customFetch<ReplaceLoanResponse>(getReplaceLoanUrl(loanId),
   {
     ...options,
     method: 'POST',
@@ -988,26 +845,7 @@ export const useReplaceLoan = <TError = HTTPValidationError,
       > => {
       return useMutation(getReplaceLoanMutationOptions(options), queryClient);
     }
-    export type closeLoanResponse200 = {
-  data: LoanRecordResponse
-  status: 200
-}
-
-export type closeLoanResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type closeLoanResponseSuccess = (closeLoanResponse200) & {
-  headers: Headers;
-};
-export type closeLoanResponseError = (closeLoanResponse422) & {
-  headers: Headers;
-};
-
-export type closeLoanResponse = (closeLoanResponseSuccess | closeLoanResponseError)
-
-export const getCloseLoanUrl = (loanId: string,) => {
+    export const getCloseLoanUrl = (loanId: string,) => {
 
 
 
@@ -1019,9 +857,9 @@ export const getCloseLoanUrl = (loanId: string,) => {
  * @summary Close Loan
  */
 export const closeLoan = async (loanId: string,
-    closeLoanRequest: CloseLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<closeLoanResponse> => {
+    closeLoanRequest: CloseLoanRequest, options?: Parameters<typeof customFetch>[1]): Promise<LoanRecordResponse> => {
 
-  return customFetch<closeLoanResponse>(getCloseLoanUrl(loanId),
+  return customFetch<LoanRecordResponse>(getCloseLoanUrl(loanId),
   {
     ...options,
     method: 'POST',
@@ -1079,26 +917,7 @@ export const useCloseLoan = <TError = HTTPValidationError,
       > => {
       return useMutation(getCloseLoanMutationOptions(options), queryClient);
     }
-    export type updateLoanStatementResponse200 = {
-  data: LoanRecordResponse
-  status: 200
-}
-
-export type updateLoanStatementResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type updateLoanStatementResponseSuccess = (updateLoanStatementResponse200) & {
-  headers: Headers;
-};
-export type updateLoanStatementResponseError = (updateLoanStatementResponse422) & {
-  headers: Headers;
-};
-
-export type updateLoanStatementResponse = (updateLoanStatementResponseSuccess | updateLoanStatementResponseError)
-
-export const getUpdateLoanStatementUrl = (loanId: string,) => {
+    export const getUpdateLoanStatementUrl = (loanId: string,) => {
 
 
 
@@ -1110,9 +929,9 @@ export const getUpdateLoanStatementUrl = (loanId: string,) => {
  * @summary Update Loan Statement
  */
 export const updateLoanStatement = async (loanId: string,
-    loanStatementRequest: LoanStatementRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateLoanStatementResponse> => {
+    loanStatementRequest: LoanStatementRequest, options?: Parameters<typeof customFetch>[1]): Promise<LoanRecordResponse> => {
 
-  return customFetch<updateLoanStatementResponse>(getUpdateLoanStatementUrl(loanId),
+  return customFetch<LoanRecordResponse>(getUpdateLoanStatementUrl(loanId),
   {
     ...options,
     method: 'PUT',
@@ -1170,26 +989,7 @@ export const useUpdateLoanStatement = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdateLoanStatementMutationOptions(options), queryClient);
     }
-    export type deleteLoanResponse200 = {
-  data: DeleteLoan200
-  status: 200
-}
-
-export type deleteLoanResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type deleteLoanResponseSuccess = (deleteLoanResponse200) & {
-  headers: Headers;
-};
-export type deleteLoanResponseError = (deleteLoanResponse422) & {
-  headers: Headers;
-};
-
-export type deleteLoanResponse = (deleteLoanResponseSuccess | deleteLoanResponseError)
-
-export const getDeleteLoanUrl = (loanId: string,) => {
+    export const getDeleteLoanUrl = (loanId: string,) => {
 
 
 
@@ -1200,9 +1000,9 @@ export const getDeleteLoanUrl = (loanId: string,) => {
 /**
  * @summary Delete Loan
  */
-export const deleteLoan = async (loanId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteLoanResponse> => {
+export const deleteLoan = async (loanId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteLoan200> => {
 
-  return customFetch<deleteLoanResponse>(getDeleteLoanUrl(loanId),
+  return customFetch<DeleteLoan200>(getDeleteLoanUrl(loanId),
   {
     ...options,
     method: 'DELETE'
@@ -1260,26 +1060,7 @@ export const useDeleteLoan = <TError = HTTPValidationError,
       > => {
       return useMutation(getDeleteLoanMutationOptions(options), queryClient);
     }
-    export type addLoanPaymentObligationsResponse201 = {
-  data: ObligationRecordResponse[]
-  status: 201
-}
-
-export type addLoanPaymentObligationsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type addLoanPaymentObligationsResponseSuccess = (addLoanPaymentObligationsResponse201) & {
-  headers: Headers;
-};
-export type addLoanPaymentObligationsResponseError = (addLoanPaymentObligationsResponse422) & {
-  headers: Headers;
-};
-
-export type addLoanPaymentObligationsResponse = (addLoanPaymentObligationsResponseSuccess | addLoanPaymentObligationsResponseError)
-
-export const getAddLoanPaymentObligationsUrl = (loanId: string,) => {
+    export const getAddLoanPaymentObligationsUrl = (loanId: string,) => {
 
 
 
@@ -1291,9 +1072,9 @@ export const getAddLoanPaymentObligationsUrl = (loanId: string,) => {
  * @summary Add Loan Payment Obligations
  */
 export const addLoanPaymentObligations = async (loanId: string,
-    loanPaymentObligationsRequest: LoanPaymentObligationsRequest, options?: Parameters<typeof customFetch>[1]): Promise<addLoanPaymentObligationsResponse> => {
+    loanPaymentObligationsRequest: LoanPaymentObligationsRequest, options?: Parameters<typeof customFetch>[1]): Promise<ObligationRecordResponse[]> => {
 
-  return customFetch<addLoanPaymentObligationsResponse>(getAddLoanPaymentObligationsUrl(loanId),
+  return customFetch<ObligationRecordResponse[]>(getAddLoanPaymentObligationsUrl(loanId),
   {
     ...options,
     method: 'POST',
@@ -1351,19 +1132,7 @@ export const useAddLoanPaymentObligations = <TError = HTTPValidationError,
       > => {
       return useMutation(getAddLoanPaymentObligationsMutationOptions(options), queryClient);
     }
-    export type listObligationsResponse200 = {
-  data: ObligationRecordResponse[]
-  status: 200
-}
-
-export type listObligationsResponseSuccess = (listObligationsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type listObligationsResponse = (listObligationsResponseSuccess)
-
-export const getListObligationsUrl = () => {
+    export const getListObligationsUrl = () => {
 
 
 
@@ -1374,9 +1143,9 @@ export const getListObligationsUrl = () => {
 /**
  * @summary List Obligations
  */
-export const listObligations = async ( options?: Parameters<typeof customFetch>[1]): Promise<listObligationsResponse> => {
+export const listObligations = async ( options?: Parameters<typeof customFetch>[1]): Promise<ObligationRecordResponse[]> => {
 
-  return customFetch<listObligationsResponse>(getListObligationsUrl(),
+  return customFetch<ObligationRecordResponse[]>(getListObligationsUrl(),
   {
     ...options,
     method: 'GET'
@@ -1463,25 +1232,6 @@ export function useListObligations<TData = Awaited<ReturnType<typeof listObligat
 
 
 
-export type createObligationResponse201 = {
-  data: ObligationRecordResponse
-  status: 201
-}
-
-export type createObligationResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type createObligationResponseSuccess = (createObligationResponse201) & {
-  headers: Headers;
-};
-export type createObligationResponseError = (createObligationResponse422) & {
-  headers: Headers;
-};
-
-export type createObligationResponse = (createObligationResponseSuccess | createObligationResponseError)
-
 export const getCreateObligationUrl = () => {
 
 
@@ -1493,9 +1243,9 @@ export const getCreateObligationUrl = () => {
 /**
  * @summary Create Obligation
  */
-export const createObligation = async (createObligationRequest: CreateObligationRequest, options?: Parameters<typeof customFetch>[1]): Promise<createObligationResponse> => {
+export const createObligation = async (createObligationRequest: CreateObligationRequest, options?: Parameters<typeof customFetch>[1]): Promise<ObligationRecordResponse> => {
 
-  return customFetch<createObligationResponse>(getCreateObligationUrl(),
+  return customFetch<ObligationRecordResponse>(getCreateObligationUrl(),
   {
     ...options,
     method: 'POST',
@@ -1553,26 +1303,7 @@ export const useCreateObligation = <TError = HTTPValidationError,
       > => {
       return useMutation(getCreateObligationMutationOptions(options), queryClient);
     }
-    export type updateObligationResponse200 = {
-  data: ObligationRecordResponse
-  status: 200
-}
-
-export type updateObligationResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type updateObligationResponseSuccess = (updateObligationResponse200) & {
-  headers: Headers;
-};
-export type updateObligationResponseError = (updateObligationResponse422) & {
-  headers: Headers;
-};
-
-export type updateObligationResponse = (updateObligationResponseSuccess | updateObligationResponseError)
-
-export const getUpdateObligationUrl = (obligationId: string,) => {
+    export const getUpdateObligationUrl = (obligationId: string,) => {
 
 
 
@@ -1584,9 +1315,9 @@ export const getUpdateObligationUrl = (obligationId: string,) => {
  * @summary Update Obligation
  */
 export const updateObligation = async (obligationId: string,
-    updateObligationRequest: UpdateObligationRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateObligationResponse> => {
+    updateObligationRequest: UpdateObligationRequest, options?: Parameters<typeof customFetch>[1]): Promise<ObligationRecordResponse> => {
 
-  return customFetch<updateObligationResponse>(getUpdateObligationUrl(obligationId),
+  return customFetch<ObligationRecordResponse>(getUpdateObligationUrl(obligationId),
   {
     ...options,
     method: 'PUT',
@@ -1644,26 +1375,7 @@ export const useUpdateObligation = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdateObligationMutationOptions(options), queryClient);
     }
-    export type deleteObligationResponse200 = {
-  data: DeleteObligation200
-  status: 200
-}
-
-export type deleteObligationResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type deleteObligationResponseSuccess = (deleteObligationResponse200) & {
-  headers: Headers;
-};
-export type deleteObligationResponseError = (deleteObligationResponse422) & {
-  headers: Headers;
-};
-
-export type deleteObligationResponse = (deleteObligationResponseSuccess | deleteObligationResponseError)
-
-export const getDeleteObligationUrl = (obligationId: string,) => {
+    export const getDeleteObligationUrl = (obligationId: string,) => {
 
 
 
@@ -1674,9 +1386,9 @@ export const getDeleteObligationUrl = (obligationId: string,) => {
 /**
  * @summary Delete Obligation
  */
-export const deleteObligation = async (obligationId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteObligationResponse> => {
+export const deleteObligation = async (obligationId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteObligation200> => {
 
-  return customFetch<deleteObligationResponse>(getDeleteObligationUrl(obligationId),
+  return customFetch<DeleteObligation200>(getDeleteObligationUrl(obligationId),
   {
     ...options,
     method: 'DELETE'
@@ -1734,26 +1446,7 @@ export const useDeleteObligation = <TError = HTTPValidationError,
       > => {
       return useMutation(getDeleteObligationMutationOptions(options), queryClient);
     }
-    export type markObligationPaidResponse200 = {
-  data: ObligationRecordResponse
-  status: 200
-}
-
-export type markObligationPaidResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type markObligationPaidResponseSuccess = (markObligationPaidResponse200) & {
-  headers: Headers;
-};
-export type markObligationPaidResponseError = (markObligationPaidResponse422) & {
-  headers: Headers;
-};
-
-export type markObligationPaidResponse = (markObligationPaidResponseSuccess | markObligationPaidResponseError)
-
-export const getMarkObligationPaidUrl = (obligationId: string,) => {
+    export const getMarkObligationPaidUrl = (obligationId: string,) => {
 
 
 
@@ -1765,9 +1458,9 @@ export const getMarkObligationPaidUrl = (obligationId: string,) => {
  * @summary Mark Obligation Paid
  */
 export const markObligationPaid = async (obligationId: string,
-    obligationPaymentRequest: ObligationPaymentRequest, options?: Parameters<typeof customFetch>[1]): Promise<markObligationPaidResponse> => {
+    obligationPaymentRequest: ObligationPaymentRequest, options?: Parameters<typeof customFetch>[1]): Promise<ObligationRecordResponse> => {
 
-  return customFetch<markObligationPaidResponse>(getMarkObligationPaidUrl(obligationId),
+  return customFetch<ObligationRecordResponse>(getMarkObligationPaidUrl(obligationId),
   {
     ...options,
     method: 'PUT',
@@ -1825,26 +1518,7 @@ export const useMarkObligationPaid = <TError = HTTPValidationError,
       > => {
       return useMutation(getMarkObligationPaidMutationOptions(options), queryClient);
     }
-    export type findObligationPaymentCandidatesResponse200 = {
-  data: ObligationCandidateResponse[]
-  status: 200
-}
-
-export type findObligationPaymentCandidatesResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type findObligationPaymentCandidatesResponseSuccess = (findObligationPaymentCandidatesResponse200) & {
-  headers: Headers;
-};
-export type findObligationPaymentCandidatesResponseError = (findObligationPaymentCandidatesResponse422) & {
-  headers: Headers;
-};
-
-export type findObligationPaymentCandidatesResponse = (findObligationPaymentCandidatesResponseSuccess | findObligationPaymentCandidatesResponseError)
-
-export const getFindObligationPaymentCandidatesUrl = (obligationId: string,) => {
+    export const getFindObligationPaymentCandidatesUrl = (obligationId: string,) => {
 
 
 
@@ -1855,9 +1529,9 @@ export const getFindObligationPaymentCandidatesUrl = (obligationId: string,) => 
 /**
  * @summary Find Obligation Payment Candidates
  */
-export const findObligationPaymentCandidates = async (obligationId: string, options?: Parameters<typeof customFetch>[1]): Promise<findObligationPaymentCandidatesResponse> => {
+export const findObligationPaymentCandidates = async (obligationId: string, options?: Parameters<typeof customFetch>[1]): Promise<ObligationCandidateResponse[]> => {
 
-  return customFetch<findObligationPaymentCandidatesResponse>(getFindObligationPaymentCandidatesUrl(obligationId),
+  return customFetch<ObligationCandidateResponse[]>(getFindObligationPaymentCandidatesUrl(obligationId),
   {
     ...options,
     method: 'GET'

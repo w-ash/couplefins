@@ -238,8 +238,7 @@ export function App() {
   const { setTheme, resetToSystem } = useTheme();
 
   const healthQuery = useHealthCheck({ query: { retry: false } });
-  const health =
-    healthQuery.data?.status === 200 ? healthQuery.data.data : undefined;
+  const health = healthQuery.data;
   const schemaOk = health?.schema_ok ?? false;
 
   const meQuery = useGetMe({ query: { retry: false, enabled: schemaOk } });
@@ -250,8 +249,8 @@ export function App() {
 
   // Populate identity + theme from /auth/me response
   useEffect(() => {
-    if (meQuery.data?.data) {
-      const person = meQuery.data.data;
+    if (meQuery.data) {
+      const person = meQuery.data;
       useIdentityStore.getState().setFromAuthResponse(person);
       const pref = person.theme_preference;
       if (isValidTheme(pref)) {
@@ -299,7 +298,7 @@ export function App() {
   if (meQuery.isError && is401(meQuery.error)) {
     if (authPersonsQuery.isLoading) return <LoadingScreen />;
 
-    const persons = authPersonsQuery.data?.data ?? [];
+    const persons = authPersonsQuery.data ?? [];
 
     if (persons.length < 2) {
       return <SetupPage />;

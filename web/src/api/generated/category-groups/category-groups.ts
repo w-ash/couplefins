@@ -77,18 +77,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getCategoryGroupsResponse200 = {
-  data: CategoryGroupResponse[]
-  status: 200
-}
-
-export type getCategoryGroupsResponseSuccess = (getCategoryGroupsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getCategoryGroupsResponse = (getCategoryGroupsResponseSuccess)
-
 export const getGetCategoryGroupsUrl = () => {
 
 
@@ -100,9 +88,9 @@ export const getGetCategoryGroupsUrl = () => {
 /**
  * @summary Get Category Groups
  */
-export const getCategoryGroups = async ( options?: Parameters<typeof customFetch>[1]): Promise<getCategoryGroupsResponse> => {
+export const getCategoryGroups = async ( options?: Parameters<typeof customFetch>[1]): Promise<CategoryGroupResponse[]> => {
 
-  return customFetch<getCategoryGroupsResponse>(getGetCategoryGroupsUrl(),
+  return customFetch<CategoryGroupResponse[]>(getGetCategoryGroupsUrl(),
   {
     ...options,
     method: 'GET'
@@ -189,25 +177,6 @@ export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCatego
 
 
 
-export type postCategoryGroupResponse201 = {
-  data: CategoryGroupResponse
-  status: 201
-}
-
-export type postCategoryGroupResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type postCategoryGroupResponseSuccess = (postCategoryGroupResponse201) & {
-  headers: Headers;
-};
-export type postCategoryGroupResponseError = (postCategoryGroupResponse422) & {
-  headers: Headers;
-};
-
-export type postCategoryGroupResponse = (postCategoryGroupResponseSuccess | postCategoryGroupResponseError)
-
 export const getPostCategoryGroupUrl = () => {
 
 
@@ -219,9 +188,9 @@ export const getPostCategoryGroupUrl = () => {
 /**
  * @summary Post Category Group
  */
-export const postCategoryGroup = async (createCategoryGroupRequest: CreateCategoryGroupRequest, options?: Parameters<typeof customFetch>[1]): Promise<postCategoryGroupResponse> => {
+export const postCategoryGroup = async (createCategoryGroupRequest: CreateCategoryGroupRequest, options?: Parameters<typeof customFetch>[1]): Promise<CategoryGroupResponse> => {
 
-  return customFetch<postCategoryGroupResponse>(getPostCategoryGroupUrl(),
+  return customFetch<CategoryGroupResponse>(getPostCategoryGroupUrl(),
   {
     ...options,
     method: 'POST',
@@ -279,26 +248,7 @@ export const usePostCategoryGroup = <TError = HTTPValidationError,
       > => {
       return useMutation(getPostCategoryGroupMutationOptions(options), queryClient);
     }
-    export type putCategoryGroupResponse200 = {
-  data: CategoryGroupResponse
-  status: 200
-}
-
-export type putCategoryGroupResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type putCategoryGroupResponseSuccess = (putCategoryGroupResponse200) & {
-  headers: Headers;
-};
-export type putCategoryGroupResponseError = (putCategoryGroupResponse422) & {
-  headers: Headers;
-};
-
-export type putCategoryGroupResponse = (putCategoryGroupResponseSuccess | putCategoryGroupResponseError)
-
-export const getPutCategoryGroupUrl = (groupId: string,) => {
+    export const getPutCategoryGroupUrl = (groupId: string,) => {
 
 
 
@@ -310,9 +260,9 @@ export const getPutCategoryGroupUrl = (groupId: string,) => {
  * @summary Put Category Group
  */
 export const putCategoryGroup = async (groupId: string,
-    updateCategoryGroupRequest: UpdateCategoryGroupRequest, options?: Parameters<typeof customFetch>[1]): Promise<putCategoryGroupResponse> => {
+    updateCategoryGroupRequest: UpdateCategoryGroupRequest, options?: Parameters<typeof customFetch>[1]): Promise<CategoryGroupResponse> => {
 
-  return customFetch<putCategoryGroupResponse>(getPutCategoryGroupUrl(groupId),
+  return customFetch<CategoryGroupResponse>(getPutCategoryGroupUrl(groupId),
   {
     ...options,
     method: 'PUT',
@@ -370,26 +320,7 @@ export const usePutCategoryGroup = <TError = HTTPValidationError,
       > => {
       return useMutation(getPutCategoryGroupMutationOptions(options), queryClient);
     }
-    export type deleteCategoryGroupResponse204 = {
-  data: void
-  status: 204
-}
-
-export type deleteCategoryGroupResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type deleteCategoryGroupResponseSuccess = (deleteCategoryGroupResponse204) & {
-  headers: Headers;
-};
-export type deleteCategoryGroupResponseError = (deleteCategoryGroupResponse422) & {
-  headers: Headers;
-};
-
-export type deleteCategoryGroupResponse = (deleteCategoryGroupResponseSuccess | deleteCategoryGroupResponseError)
-
-export const getDeleteCategoryGroupUrl = (groupId: string,
+    export const getDeleteCategoryGroupUrl = (groupId: string,
     params?: DeleteCategoryGroupParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -409,9 +340,9 @@ export const getDeleteCategoryGroupUrl = (groupId: string,
  * @summary Delete Category Group
  */
 export const deleteCategoryGroup = async (groupId: string,
-    params?: DeleteCategoryGroupParams, options?: Parameters<typeof customFetch>[1]): Promise<deleteCategoryGroupResponse> => {
+    params?: DeleteCategoryGroupParams, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<deleteCategoryGroupResponse>(getDeleteCategoryGroupUrl(groupId,params),
+  return customFetch<void>(getDeleteCategoryGroupUrl(groupId,params),
   {
     ...options,
     method: 'DELETE'
@@ -469,26 +400,7 @@ export const useDeleteCategoryGroup = <TError = HTTPValidationError,
       > => {
       return useMutation(getDeleteCategoryGroupMutationOptions(options), queryClient);
     }
-    export type putCategoryMappingsResponse200 = {
-  data: PutCategoryMappings200
-  status: 200
-}
-
-export type putCategoryMappingsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type putCategoryMappingsResponseSuccess = (putCategoryMappingsResponse200) & {
-  headers: Headers;
-};
-export type putCategoryMappingsResponseError = (putCategoryMappingsResponse422) & {
-  headers: Headers;
-};
-
-export type putCategoryMappingsResponse = (putCategoryMappingsResponseSuccess | putCategoryMappingsResponseError)
-
-export const getPutCategoryMappingsUrl = () => {
+    export const getPutCategoryMappingsUrl = () => {
 
 
 
@@ -499,9 +411,9 @@ export const getPutCategoryMappingsUrl = () => {
 /**
  * @summary Put Category Mappings
  */
-export const putCategoryMappings = async (bulkUpdateMappingsRequest: BulkUpdateMappingsRequest, options?: Parameters<typeof customFetch>[1]): Promise<putCategoryMappingsResponse> => {
+export const putCategoryMappings = async (bulkUpdateMappingsRequest: BulkUpdateMappingsRequest, options?: Parameters<typeof customFetch>[1]): Promise<PutCategoryMappings200> => {
 
-  return customFetch<putCategoryMappingsResponse>(getPutCategoryMappingsUrl(),
+  return customFetch<PutCategoryMappings200>(getPutCategoryMappingsUrl(),
   {
     ...options,
     method: 'PUT',
@@ -559,19 +471,7 @@ export const usePutCategoryMappings = <TError = HTTPValidationError,
       > => {
       return useMutation(getPutCategoryMappingsMutationOptions(options), queryClient);
     }
-    export type getUnmappedCategoriesResponse200 = {
-  data: string[]
-  status: 200
-}
-
-export type getUnmappedCategoriesResponseSuccess = (getUnmappedCategoriesResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getUnmappedCategoriesResponse = (getUnmappedCategoriesResponseSuccess)
-
-export const getGetUnmappedCategoriesUrl = () => {
+    export const getGetUnmappedCategoriesUrl = () => {
 
 
 
@@ -582,9 +482,9 @@ export const getGetUnmappedCategoriesUrl = () => {
 /**
  * @summary Get Unmapped Categories
  */
-export const getUnmappedCategories = async ( options?: Parameters<typeof customFetch>[1]): Promise<getUnmappedCategoriesResponse> => {
+export const getUnmappedCategories = async ( options?: Parameters<typeof customFetch>[1]): Promise<string[]> => {
 
-  return customFetch<getUnmappedCategoriesResponse>(getGetUnmappedCategoriesUrl(),
+  return customFetch<string[]>(getGetUnmappedCategoriesUrl(),
   {
     ...options,
     method: 'GET'
@@ -671,25 +571,6 @@ export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUn
 
 
 
-export type patchCategoryResponse200 = {
-  data: CategoryResponse
-  status: 200
-}
-
-export type patchCategoryResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type patchCategoryResponseSuccess = (patchCategoryResponse200) & {
-  headers: Headers;
-};
-export type patchCategoryResponseError = (patchCategoryResponse422) & {
-  headers: Headers;
-};
-
-export type patchCategoryResponse = (patchCategoryResponseSuccess | patchCategoryResponseError)
-
 export const getPatchCategoryUrl = (categoryName: string,) => {
 
 
@@ -702,9 +583,9 @@ export const getPatchCategoryUrl = (categoryName: string,) => {
  * @summary Patch Category
  */
 export const patchCategory = async (categoryName: string,
-    updateCategoryRequest: UpdateCategoryRequest, options?: Parameters<typeof customFetch>[1]): Promise<patchCategoryResponse> => {
+    updateCategoryRequest: UpdateCategoryRequest, options?: Parameters<typeof customFetch>[1]): Promise<CategoryResponse> => {
 
-  return customFetch<patchCategoryResponse>(getPatchCategoryUrl(categoryName),
+  return customFetch<CategoryResponse>(getPatchCategoryUrl(categoryName),
   {
     ...options,
     method: 'PATCH',

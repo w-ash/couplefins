@@ -738,19 +738,12 @@ export function BudgetPage() {
   );
   const queryKey = getGetBudgetOverviewQueryKey(budgetOverviewParams);
 
-  const {
-    data: budgetResponse,
-    isLoading,
-    error,
-    refetch,
-  } = useGetBudgetOverview(budgetOverviewParams);
-  const data = budgetResponse?.status === 200 ? budgetResponse.data : undefined;
+  const { data, isLoading, error, refetch } =
+    useGetBudgetOverview(budgetOverviewParams);
   const { year, month, pickerValue } = useResolvedPeriod(data);
 
   const groupIconMap = useGroupIconMap();
-  const { data: personsResponse } = useGetPersons();
-  const persons =
-    personsResponse?.status === 200 ? personsResponse.data : undefined;
+  const { data: persons } = useGetPersons();
   const { getPersonIndex } = usePersonMaps(persons);
 
   const saveMutation = usePostBudget({

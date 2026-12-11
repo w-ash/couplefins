@@ -20,9 +20,7 @@ export function SettingsPage() {
     target?.scrollIntoView?.({ block: "start" });
   }, [hash]);
 
-  const { data: healthResponse } = useHealthCheck();
-  const health =
-    healthResponse?.status === 200 ? healthResponse.data : undefined;
+  const { data: health } = useHealthCheck();
 
   return (
     <div className={`mx-auto max-w-3xl ${PAGE_PADDING}`}>

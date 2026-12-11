@@ -542,13 +542,9 @@ export function DashboardPage() {
     [scope],
   );
 
-  const {
-    data: response,
-    isLoading,
-    error,
-    refetch,
-  } = useGetDashboard(params, { query: { refetchInterval: 5_000 } });
-  const data = response?.status === 200 ? response.data : undefined;
+  const { data, isLoading, error, refetch } = useGetDashboard(params, {
+    query: { refetchInterval: 5_000 },
+  });
 
   const { personNames, getPersonName, getPersonColor } = usePersonMaps(
     data?.persons,

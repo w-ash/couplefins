@@ -46,7 +46,7 @@ export function useAppleOutcome(): AppleOutcome | null {
 
 export function useAppleEnabled(): boolean {
   const providers = useListAuthProviders();
-  return providers.data?.status === 200 && providers.data.data.apple;
+  return providers.data?.apple === true;
 }
 
 /**
@@ -87,7 +87,7 @@ export function AppleIdSettings() {
   const outcome = useAppleOutcome();
   const queryClient = useQueryClient();
   const me = useGetMe();
-  const linked = me.data?.status === 200 && me.data.data.apple_linked;
+  const linked = me.data?.apple_linked;
 
   const unlink = useUnlinkAppleId({
     mutation: {

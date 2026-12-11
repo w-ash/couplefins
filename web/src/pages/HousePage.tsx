@@ -17,13 +17,9 @@ import { PAGE_PADDING } from "@/lib/layout";
 import { usePersonMaps } from "@/lib/persons";
 
 export function HousePage() {
-  const {
-    data: res,
-    isLoading,
-    error,
-    refetch,
-  } = useGetHouse({ query: { staleTime: 60_000 } });
-  const data = res?.status === 200 ? res.data : undefined;
+  const { data, isLoading, error, refetch } = useGetHouse({
+    query: { staleTime: 60_000 },
+  });
   const { getPersonName, getPersonColor, getPersonIndex } = usePersonMaps(
     data?.persons,
   );

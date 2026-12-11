@@ -78,18 +78,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getTagsResponse200 = {
-  data: string[]
-  status: 200
-}
-
-export type getTagsResponseSuccess = (getTagsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getTagsResponse = (getTagsResponseSuccess)
-
 export const getGetTagsUrl = () => {
 
 
@@ -101,9 +89,9 @@ export const getGetTagsUrl = () => {
 /**
  * @summary Get Tags
  */
-export const getTags = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTagsResponse> => {
+export const getTags = async ( options?: Parameters<typeof customFetch>[1]): Promise<string[]> => {
 
-  return customFetch<getTagsResponse>(getGetTagsUrl(),
+  return customFetch<string[]>(getGetTagsUrl(),
   {
     ...options,
     method: 'GET'
@@ -190,25 +178,6 @@ export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError =
 
 
 
-export type updateSplitsResponse200 = {
-  data: UpdateSplitsResponse
-  status: 200
-}
-
-export type updateSplitsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type updateSplitsResponseSuccess = (updateSplitsResponse200) & {
-  headers: Headers;
-};
-export type updateSplitsResponseError = (updateSplitsResponse422) & {
-  headers: Headers;
-};
-
-export type updateSplitsResponse = (updateSplitsResponseSuccess | updateSplitsResponseError)
-
 export const getUpdateSplitsUrl = () => {
 
 
@@ -220,9 +189,9 @@ export const getUpdateSplitsUrl = () => {
 /**
  * @summary Update Splits
  */
-export const updateSplits = async (updateSplitsRequest: UpdateSplitsRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateSplitsResponse> => {
+export const updateSplits = async (updateSplitsRequest: UpdateSplitsRequest, options?: Parameters<typeof customFetch>[1]): Promise<UpdateSplitsResponse> => {
 
-  return customFetch<updateSplitsResponse>(getUpdateSplitsUrl(),
+  return customFetch<UpdateSplitsResponse>(getUpdateSplitsUrl(),
   {
     ...options,
     method: 'PATCH',
@@ -280,26 +249,7 @@ export const useUpdateSplits = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdateSplitsMutationOptions(options), queryClient);
     }
-    export type bulkUpdateTransactionsResponse200 = {
-  data: BulkUpdateResponse
-  status: 200
-}
-
-export type bulkUpdateTransactionsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type bulkUpdateTransactionsResponseSuccess = (bulkUpdateTransactionsResponse200) & {
-  headers: Headers;
-};
-export type bulkUpdateTransactionsResponseError = (bulkUpdateTransactionsResponse422) & {
-  headers: Headers;
-};
-
-export type bulkUpdateTransactionsResponse = (bulkUpdateTransactionsResponseSuccess | bulkUpdateTransactionsResponseError)
-
-export const getBulkUpdateTransactionsUrl = () => {
+    export const getBulkUpdateTransactionsUrl = () => {
 
 
 
@@ -310,9 +260,9 @@ export const getBulkUpdateTransactionsUrl = () => {
 /**
  * @summary Bulk Update Transactions
  */
-export const bulkUpdateTransactions = async (bulkUpdateRequest: BulkUpdateRequest, options?: Parameters<typeof customFetch>[1]): Promise<bulkUpdateTransactionsResponse> => {
+export const bulkUpdateTransactions = async (bulkUpdateRequest: BulkUpdateRequest, options?: Parameters<typeof customFetch>[1]): Promise<BulkUpdateResponse> => {
 
-  return customFetch<bulkUpdateTransactionsResponse>(getBulkUpdateTransactionsUrl(),
+  return customFetch<BulkUpdateResponse>(getBulkUpdateTransactionsUrl(),
   {
     ...options,
     method: 'PATCH',
@@ -370,26 +320,7 @@ export const useBulkUpdateTransactions = <TError = HTTPValidationError,
       > => {
       return useMutation(getBulkUpdateTransactionsMutationOptions(options), queryClient);
     }
-    export type bulkModifyTagsResponse200 = {
-  data: BulkModifyTagsResponse
-  status: 200
-}
-
-export type bulkModifyTagsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type bulkModifyTagsResponseSuccess = (bulkModifyTagsResponse200) & {
-  headers: Headers;
-};
-export type bulkModifyTagsResponseError = (bulkModifyTagsResponse422) & {
-  headers: Headers;
-};
-
-export type bulkModifyTagsResponse = (bulkModifyTagsResponseSuccess | bulkModifyTagsResponseError)
-
-export const getBulkModifyTagsUrl = () => {
+    export const getBulkModifyTagsUrl = () => {
 
 
 
@@ -400,9 +331,9 @@ export const getBulkModifyTagsUrl = () => {
 /**
  * @summary Bulk Modify Tags
  */
-export const bulkModifyTags = async (bulkModifyTagsRequest: BulkModifyTagsRequest, options?: Parameters<typeof customFetch>[1]): Promise<bulkModifyTagsResponse> => {
+export const bulkModifyTags = async (bulkModifyTagsRequest: BulkModifyTagsRequest, options?: Parameters<typeof customFetch>[1]): Promise<BulkModifyTagsResponse> => {
 
-  return customFetch<bulkModifyTagsResponse>(getBulkModifyTagsUrl(),
+  return customFetch<BulkModifyTagsResponse>(getBulkModifyTagsUrl(),
   {
     ...options,
     method: 'POST',
@@ -460,26 +391,7 @@ export const useBulkModifyTags = <TError = HTTPValidationError,
       > => {
       return useMutation(getBulkModifyTagsMutationOptions(options), queryClient);
     }
-    export type updateTransactionResponse200 = {
-  data: UpdateTransactionResponse
-  status: 200
-}
-
-export type updateTransactionResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type updateTransactionResponseSuccess = (updateTransactionResponse200) & {
-  headers: Headers;
-};
-export type updateTransactionResponseError = (updateTransactionResponse422) & {
-  headers: Headers;
-};
-
-export type updateTransactionResponse = (updateTransactionResponseSuccess | updateTransactionResponseError)
-
-export const getUpdateTransactionUrl = (transactionId: string,) => {
+    export const getUpdateTransactionUrl = (transactionId: string,) => {
 
 
 
@@ -491,9 +403,9 @@ export const getUpdateTransactionUrl = (transactionId: string,) => {
  * @summary Update Transaction
  */
 export const updateTransaction = async (transactionId: string,
-    updateTransactionRequest: UpdateTransactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateTransactionResponse> => {
+    updateTransactionRequest: UpdateTransactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<UpdateTransactionResponse> => {
 
-  return customFetch<updateTransactionResponse>(getUpdateTransactionUrl(transactionId),
+  return customFetch<UpdateTransactionResponse>(getUpdateTransactionUrl(transactionId),
   {
     ...options,
     method: 'PATCH',
@@ -551,26 +463,7 @@ export const useUpdateTransaction = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdateTransactionMutationOptions(options), queryClient);
     }
-    export type getTransactionEditsResponse200 = {
-  data: TransactionEditHistoryResponse
-  status: 200
-}
-
-export type getTransactionEditsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getTransactionEditsResponseSuccess = (getTransactionEditsResponse200) & {
-  headers: Headers;
-};
-export type getTransactionEditsResponseError = (getTransactionEditsResponse422) & {
-  headers: Headers;
-};
-
-export type getTransactionEditsResponse = (getTransactionEditsResponseSuccess | getTransactionEditsResponseError)
-
-export const getGetTransactionEditsUrl = (transactionId: string,) => {
+    export const getGetTransactionEditsUrl = (transactionId: string,) => {
 
 
 
@@ -581,9 +474,9 @@ export const getGetTransactionEditsUrl = (transactionId: string,) => {
 /**
  * @summary Get Transaction Edits
  */
-export const getTransactionEdits = async (transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<getTransactionEditsResponse> => {
+export const getTransactionEdits = async (transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<TransactionEditHistoryResponse> => {
 
-  return customFetch<getTransactionEditsResponse>(getGetTransactionEditsUrl(transactionId),
+  return customFetch<TransactionEditHistoryResponse>(getGetTransactionEditsUrl(transactionId),
   {
     ...options,
     method: 'GET'

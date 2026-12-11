@@ -77,18 +77,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type listAuthPersonsResponse200 = {
-  data: AuthPersonResponse[]
-  status: 200
-}
-
-export type listAuthPersonsResponseSuccess = (listAuthPersonsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type listAuthPersonsResponse = (listAuthPersonsResponseSuccess)
-
 export const getListAuthPersonsUrl = () => {
 
 
@@ -100,9 +88,9 @@ export const getListAuthPersonsUrl = () => {
 /**
  * @summary List Auth Persons
  */
-export const listAuthPersons = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAuthPersonsResponse> => {
+export const listAuthPersons = async ( options?: Parameters<typeof customFetch>[1]): Promise<AuthPersonResponse[]> => {
 
-  return customFetch<listAuthPersonsResponse>(getListAuthPersonsUrl(),
+  return customFetch<AuthPersonResponse[]>(getListAuthPersonsUrl(),
   {
     ...options,
     method: 'GET'
@@ -189,18 +177,6 @@ export function useListAuthPersons<TData = Awaited<ReturnType<typeof listAuthPer
 
 
 
-export type listAuthProvidersResponse200 = {
-  data: AuthProvidersResponse
-  status: 200
-}
-
-export type listAuthProvidersResponseSuccess = (listAuthProvidersResponse200) & {
-  headers: Headers;
-};
-;
-
-export type listAuthProvidersResponse = (listAuthProvidersResponseSuccess)
-
 export const getListAuthProvidersUrl = () => {
 
 
@@ -212,9 +188,9 @@ export const getListAuthProvidersUrl = () => {
 /**
  * @summary List Auth Providers
  */
-export const listAuthProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAuthProvidersResponse> => {
+export const listAuthProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<AuthProvidersResponse> => {
 
-  return customFetch<listAuthProvidersResponse>(getListAuthProvidersUrl(),
+  return customFetch<AuthProvidersResponse>(getListAuthProvidersUrl(),
   {
     ...options,
     method: 'GET'
@@ -301,25 +277,6 @@ export function useListAuthProviders<TData = Awaited<ReturnType<typeof listAuthP
 
 
 
-export type loginResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type loginResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type loginResponseSuccess = (loginResponse200) & {
-  headers: Headers;
-};
-export type loginResponseError = (loginResponse422) & {
-  headers: Headers;
-};
-
-export type loginResponse = (loginResponseSuccess | loginResponseError)
-
 export const getLoginUrl = () => {
 
 
@@ -331,9 +288,9 @@ export const getLoginUrl = () => {
 /**
  * @summary Login
  */
-export const login = async (loginRequest: LoginRequest, options?: Parameters<typeof customFetch>[1]): Promise<loginResponse> => {
+export const login = async (loginRequest: LoginRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<loginResponse>(getLoginUrl(),
+  return customFetch<unknown>(getLoginUrl(),
   {
     ...options,
     method: 'POST',
@@ -391,19 +348,7 @@ export const useLogin = <TError = HTTPValidationError,
       > => {
       return useMutation(getLoginMutationOptions(options), queryClient);
     }
-    export type logoutResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type logoutResponseSuccess = (logoutResponse200) & {
-  headers: Headers;
-};
-;
-
-export type logoutResponse = (logoutResponseSuccess)
-
-export const getLogoutUrl = () => {
+    export const getLogoutUrl = () => {
 
 
 
@@ -414,9 +359,9 @@ export const getLogoutUrl = () => {
 /**
  * @summary Logout
  */
-export const logout = async ( options?: Parameters<typeof customFetch>[1]): Promise<logoutResponse> => {
+export const logout = async ( options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<logoutResponse>(getLogoutUrl(),
+  return customFetch<unknown>(getLogoutUrl(),
   {
     ...options,
     method: 'POST'
@@ -474,26 +419,7 @@ export const useLogout = <TError = unknown,
       > => {
       return useMutation(getLogoutMutationOptions(options), queryClient);
     }
-    export type setInitialPasswordResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type setInitialPasswordResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type setInitialPasswordResponseSuccess = (setInitialPasswordResponse200) & {
-  headers: Headers;
-};
-export type setInitialPasswordResponseError = (setInitialPasswordResponse422) & {
-  headers: Headers;
-};
-
-export type setInitialPasswordResponse = (setInitialPasswordResponseSuccess | setInitialPasswordResponseError)
-
-export const getSetInitialPasswordUrl = () => {
+    export const getSetInitialPasswordUrl = () => {
 
 
 
@@ -504,9 +430,9 @@ export const getSetInitialPasswordUrl = () => {
 /**
  * @summary Set Initial Password
  */
-export const setInitialPassword = async (setInitialPasswordRequest: SetInitialPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<setInitialPasswordResponse> => {
+export const setInitialPassword = async (setInitialPasswordRequest: SetInitialPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<setInitialPasswordResponse>(getSetInitialPasswordUrl(),
+  return customFetch<unknown>(getSetInitialPasswordUrl(),
   {
     ...options,
     method: 'POST',
@@ -564,19 +490,7 @@ export const useSetInitialPassword = <TError = HTTPValidationError,
       > => {
       return useMutation(getSetInitialPasswordMutationOptions(options), queryClient);
     }
-    export type getMeResponse200 = {
-  data: PersonResponse
-  status: 200
-}
-
-export type getMeResponseSuccess = (getMeResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getMeResponse = (getMeResponseSuccess)
-
-export const getGetMeUrl = () => {
+    export const getGetMeUrl = () => {
 
 
 
@@ -587,9 +501,9 @@ export const getGetMeUrl = () => {
 /**
  * @summary Get Me
  */
-export const getMe = async ( options?: Parameters<typeof customFetch>[1]): Promise<getMeResponse> => {
+export const getMe = async ( options?: Parameters<typeof customFetch>[1]): Promise<PersonResponse> => {
 
-  return customFetch<getMeResponse>(getGetMeUrl(),
+  return customFetch<PersonResponse>(getGetMeUrl(),
   {
     ...options,
     method: 'GET'
@@ -676,25 +590,6 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = unk
 
 
 
-export type changePasswordResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type changePasswordResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type changePasswordResponseSuccess = (changePasswordResponse200) & {
-  headers: Headers;
-};
-export type changePasswordResponseError = (changePasswordResponse422) & {
-  headers: Headers;
-};
-
-export type changePasswordResponse = (changePasswordResponseSuccess | changePasswordResponseError)
-
 export const getChangePasswordUrl = () => {
 
 
@@ -706,9 +601,9 @@ export const getChangePasswordUrl = () => {
 /**
  * @summary Change Password
  */
-export const changePassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<changePasswordResponse> => {
+export const changePassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<changePasswordResponse>(getChangePasswordUrl(),
+  return customFetch<unknown>(getChangePasswordUrl(),
   {
     ...options,
     method: 'POST',
@@ -766,26 +661,7 @@ export const useChangePassword = <TError = HTTPValidationError,
       > => {
       return useMutation(getChangePasswordMutationOptions(options), queryClient);
     }
-    export type resetPartnerPasswordResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type resetPartnerPasswordResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type resetPartnerPasswordResponseSuccess = (resetPartnerPasswordResponse200) & {
-  headers: Headers;
-};
-export type resetPartnerPasswordResponseError = (resetPartnerPasswordResponse422) & {
-  headers: Headers;
-};
-
-export type resetPartnerPasswordResponse = (resetPartnerPasswordResponseSuccess | resetPartnerPasswordResponseError)
-
-export const getResetPartnerPasswordUrl = () => {
+    export const getResetPartnerPasswordUrl = () => {
 
 
 
@@ -796,9 +672,9 @@ export const getResetPartnerPasswordUrl = () => {
 /**
  * @summary Reset Partner Password
  */
-export const resetPartnerPassword = async (resetPartnerPasswordRequest: ResetPartnerPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<resetPartnerPasswordResponse> => {
+export const resetPartnerPassword = async (resetPartnerPasswordRequest: ResetPartnerPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<resetPartnerPasswordResponse>(getResetPartnerPasswordUrl(),
+  return customFetch<unknown>(getResetPartnerPasswordUrl(),
   {
     ...options,
     method: 'POST',
@@ -856,19 +732,7 @@ export const useResetPartnerPassword = <TError = HTTPValidationError,
       > => {
       return useMutation(getResetPartnerPasswordMutationOptions(options), queryClient);
     }
-    export type startAppleLoginResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type startAppleLoginResponseSuccess = (startAppleLoginResponse200) & {
-  headers: Headers;
-};
-;
-
-export type startAppleLoginResponse = (startAppleLoginResponseSuccess)
-
-export const getStartAppleLoginUrl = () => {
+    export const getStartAppleLoginUrl = () => {
 
 
 
@@ -879,9 +743,9 @@ export const getStartAppleLoginUrl = () => {
 /**
  * @summary Start Apple Login
  */
-export const startAppleLogin = async ( options?: Parameters<typeof customFetch>[1]): Promise<startAppleLoginResponse> => {
+export const startAppleLogin = async ( options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<startAppleLoginResponse>(getStartAppleLoginUrl(),
+  return customFetch<unknown>(getStartAppleLoginUrl(),
   {
     ...options,
     method: 'GET'
@@ -968,18 +832,6 @@ export function useStartAppleLogin<TData = Awaited<ReturnType<typeof startAppleL
 
 
 
-export type startAppleLinkResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type startAppleLinkResponseSuccess = (startAppleLinkResponse200) & {
-  headers: Headers;
-};
-;
-
-export type startAppleLinkResponse = (startAppleLinkResponseSuccess)
-
 export const getStartAppleLinkUrl = () => {
 
 
@@ -991,9 +843,9 @@ export const getStartAppleLinkUrl = () => {
 /**
  * @summary Start Apple Link
  */
-export const startAppleLink = async ( options?: Parameters<typeof customFetch>[1]): Promise<startAppleLinkResponse> => {
+export const startAppleLink = async ( options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<startAppleLinkResponse>(getStartAppleLinkUrl(),
+  return customFetch<unknown>(getStartAppleLinkUrl(),
   {
     ...options,
     method: 'GET'
@@ -1080,25 +932,6 @@ export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLi
 
 
 
-export type appleCallbackResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type appleCallbackResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type appleCallbackResponseSuccess = (appleCallbackResponse200) & {
-  headers: Headers;
-};
-export type appleCallbackResponseError = (appleCallbackResponse422) & {
-  headers: Headers;
-};
-
-export type appleCallbackResponse = (appleCallbackResponseSuccess | appleCallbackResponseError)
-
 export const getAppleCallbackUrl = (params?: AppleCallbackParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -1117,9 +950,9 @@ export const getAppleCallbackUrl = (params?: AppleCallbackParams,) => {
 /**
  * @summary Apple Callback
  */
-export const appleCallback = async (params?: AppleCallbackParams, options?: Parameters<typeof customFetch>[1]): Promise<appleCallbackResponse> => {
+export const appleCallback = async (params?: AppleCallbackParams, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<appleCallbackResponse>(getAppleCallbackUrl(params),
+  return customFetch<unknown>(getAppleCallbackUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1206,18 +1039,6 @@ export function useAppleCallback<TData = Awaited<ReturnType<typeof appleCallback
 
 
 
-export type unlinkAppleIdResponse200 = {
-  data: PersonResponse
-  status: 200
-}
-
-export type unlinkAppleIdResponseSuccess = (unlinkAppleIdResponse200) & {
-  headers: Headers;
-};
-;
-
-export type unlinkAppleIdResponse = (unlinkAppleIdResponseSuccess)
-
 export const getUnlinkAppleIdUrl = () => {
 
 
@@ -1229,9 +1050,9 @@ export const getUnlinkAppleIdUrl = () => {
 /**
  * @summary Unlink Apple Id
  */
-export const unlinkAppleId = async ( options?: Parameters<typeof customFetch>[1]): Promise<unlinkAppleIdResponse> => {
+export const unlinkAppleId = async ( options?: Parameters<typeof customFetch>[1]): Promise<PersonResponse> => {
 
-  return customFetch<unlinkAppleIdResponse>(getUnlinkAppleIdUrl(),
+  return customFetch<PersonResponse>(getUnlinkAppleIdUrl(),
   {
     ...options,
     method: 'DELETE'

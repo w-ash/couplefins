@@ -119,12 +119,11 @@ export function SettlementMerchantsEditor() {
   const queryClient = useQueryClient();
 
   const {
-    data: merchantsResponse,
+    data: merchants = [],
     isLoading,
     isError,
     refetch,
   } = useGetSettlementMerchants();
-  const merchants = merchantsResponse?.data ?? [];
 
   function invalidate() {
     queryClient.invalidateQueries({

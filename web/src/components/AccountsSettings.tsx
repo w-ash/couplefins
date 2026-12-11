@@ -43,18 +43,15 @@ function groupByLabel(accounts: AccountResponse[]): LabelGroup[] {
 
 export function AccountsSettings() {
   const queryClient = useQueryClient();
-  const { data: personsResponse } = useGetPersons();
-  const { getPersonName, getPersonColor } = usePersonMaps(
-    personsResponse?.data,
-  );
+  const { data: persons } = useGetPersons();
+  const { getPersonName, getPersonColor } = usePersonMaps(persons);
   const {
     data: accountsResponse,
     isLoading,
     isError,
     refetch,
   } = useGetAccounts();
-  const accounts =
-    accountsResponse?.status === 200 ? accountsResponse.data.accounts : [];
+  const accounts = accountsResponse?.accounts ?? [];
   const groups = useMemo(() => groupByLabel(accounts), [accounts]);
 
   const [pending, setPending] = useState<LabelGroup | null>(null);

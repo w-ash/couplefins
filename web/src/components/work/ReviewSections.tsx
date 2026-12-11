@@ -80,7 +80,7 @@ function ReviewCard({
 export function HeldChanges({ names }: { names: Map<string, string> }) {
   const invalidate = useInvalidateWork();
   const { data } = useGetHeld();
-  const held = data?.status === 200 ? data.data : [];
+  const held = data ?? [];
   const settle = useSettleChange({ mutation: { onSuccess: invalidate } });
   return (
     <ReviewCard
@@ -154,14 +154,12 @@ export function HeldChanges({ names }: { names: Map<string, string> }) {
 export function AgentChanges({ names }: { names: Map<string, string> }) {
   const invalidate = useInvalidateWork();
   const { data } = useGetAgentChanges();
-  const changes = data?.status === 200 ? data.data : [];
+  const changes = data ?? [];
   const [kept, setKept] = useState<Record<string, UndoResponse>>({});
   const undo = useUndoChange({
     mutation: {
       onSuccess: (res, { changeId }) => {
-        if (res.status === 200 && !res.data.undone) {
-          setKept((k) => ({ ...k, [changeId]: res.data }));
-        }
+        if (!res.undone) setKept((k) => ({ ...k, [changeId]: res }));
         invalidate();
       },
     },

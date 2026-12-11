@@ -74,18 +74,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getTokensResponse200 = {
-  data: TokenResponse[]
-  status: 200
-}
-
-export type getTokensResponseSuccess = (getTokensResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getTokensResponse = (getTokensResponseSuccess)
-
 export const getGetTokensUrl = () => {
 
 
@@ -97,9 +85,9 @@ export const getGetTokensUrl = () => {
 /**
  * @summary Get Tokens
  */
-export const getTokens = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTokensResponse> => {
+export const getTokens = async ( options?: Parameters<typeof customFetch>[1]): Promise<TokenResponse[]> => {
 
-  return customFetch<getTokensResponse>(getGetTokensUrl(),
+  return customFetch<TokenResponse[]>(getGetTokensUrl(),
   {
     ...options,
     method: 'GET'
@@ -186,25 +174,6 @@ export function useGetTokens<TData = Awaited<ReturnType<typeof getTokens>>, TErr
 
 
 
-export type createTokenResponse201 = {
-  data: IssuedTokenResponse
-  status: 201
-}
-
-export type createTokenResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type createTokenResponseSuccess = (createTokenResponse201) & {
-  headers: Headers;
-};
-export type createTokenResponseError = (createTokenResponse422) & {
-  headers: Headers;
-};
-
-export type createTokenResponse = (createTokenResponseSuccess | createTokenResponseError)
-
 export const getCreateTokenUrl = () => {
 
 
@@ -216,9 +185,9 @@ export const getCreateTokenUrl = () => {
 /**
  * @summary Create Token
  */
-export const createToken = async (createTokenRequest: CreateTokenRequest, options?: Parameters<typeof customFetch>[1]): Promise<createTokenResponse> => {
+export const createToken = async (createTokenRequest: CreateTokenRequest, options?: Parameters<typeof customFetch>[1]): Promise<IssuedTokenResponse> => {
 
-  return customFetch<createTokenResponse>(getCreateTokenUrl(),
+  return customFetch<IssuedTokenResponse>(getCreateTokenUrl(),
   {
     ...options,
     method: 'POST',
@@ -276,19 +245,7 @@ export const useCreateToken = <TError = HTTPValidationError,
       > => {
       return useMutation(getCreateTokenMutationOptions(options), queryClient);
     }
-    export type getTokenWarningsResponse200 = {
-  data: TokenResponse[]
-  status: 200
-}
-
-export type getTokenWarningsResponseSuccess = (getTokenWarningsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getTokenWarningsResponse = (getTokenWarningsResponseSuccess)
-
-export const getGetTokenWarningsUrl = () => {
+    export const getGetTokenWarningsUrl = () => {
 
 
 
@@ -300,9 +257,9 @@ export const getGetTokenWarningsUrl = () => {
  * Tokens within 14 days of expiry, for the banner on every page.
  * @summary Get Token Warnings
  */
-export const getTokenWarnings = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTokenWarningsResponse> => {
+export const getTokenWarnings = async ( options?: Parameters<typeof customFetch>[1]): Promise<TokenResponse[]> => {
 
-  return customFetch<getTokenWarningsResponse>(getGetTokenWarningsUrl(),
+  return customFetch<TokenResponse[]>(getGetTokenWarningsUrl(),
   {
     ...options,
     method: 'GET'
@@ -401,18 +358,6 @@ export function useGetTokenWarnings<TData = Awaited<ReturnType<typeof getTokenWa
 
 
 
-export type getTokenRolesResponse200 = {
-  data: RoleResponse[]
-  status: 200
-}
-
-export type getTokenRolesResponseSuccess = (getTokenRolesResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getTokenRolesResponse = (getTokenRolesResponseSuccess)
-
 export const getGetTokenRolesUrl = () => {
 
 
@@ -424,9 +369,9 @@ export const getGetTokenRolesUrl = () => {
 /**
  * @summary Get Token Roles
  */
-export const getTokenRoles = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTokenRolesResponse> => {
+export const getTokenRoles = async ( options?: Parameters<typeof customFetch>[1]): Promise<RoleResponse[]> => {
 
-  return customFetch<getTokenRolesResponse>(getGetTokenRolesUrl(),
+  return customFetch<RoleResponse[]>(getGetTokenRolesUrl(),
   {
     ...options,
     method: 'GET'
@@ -513,25 +458,6 @@ export function useGetTokenRoles<TData = Awaited<ReturnType<typeof getTokenRoles
 
 
 
-export type rotateTokenResponse201 = {
-  data: IssuedTokenResponse
-  status: 201
-}
-
-export type rotateTokenResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type rotateTokenResponseSuccess = (rotateTokenResponse201) & {
-  headers: Headers;
-};
-export type rotateTokenResponseError = (rotateTokenResponse422) & {
-  headers: Headers;
-};
-
-export type rotateTokenResponse = (rotateTokenResponseSuccess | rotateTokenResponseError)
-
 export const getRotateTokenUrl = (tokenId: string,) => {
 
 
@@ -544,9 +470,9 @@ export const getRotateTokenUrl = (tokenId: string,) => {
  * @summary Rotate Token
  */
 export const rotateToken = async (tokenId: string,
-    rotateTokenRequest: RotateTokenRequest, options?: Parameters<typeof customFetch>[1]): Promise<rotateTokenResponse> => {
+    rotateTokenRequest: RotateTokenRequest, options?: Parameters<typeof customFetch>[1]): Promise<IssuedTokenResponse> => {
 
-  return customFetch<rotateTokenResponse>(getRotateTokenUrl(tokenId),
+  return customFetch<IssuedTokenResponse>(getRotateTokenUrl(tokenId),
   {
     ...options,
     method: 'POST',
@@ -604,26 +530,7 @@ export const useRotateToken = <TError = HTTPValidationError,
       > => {
       return useMutation(getRotateTokenMutationOptions(options), queryClient);
     }
-    export type revokeTokenResponse200 = {
-  data: TokenResponse
-  status: 200
-}
-
-export type revokeTokenResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type revokeTokenResponseSuccess = (revokeTokenResponse200) & {
-  headers: Headers;
-};
-export type revokeTokenResponseError = (revokeTokenResponse422) & {
-  headers: Headers;
-};
-
-export type revokeTokenResponse = (revokeTokenResponseSuccess | revokeTokenResponseError)
-
-export const getRevokeTokenUrl = (tokenId: string,) => {
+    export const getRevokeTokenUrl = (tokenId: string,) => {
 
 
 
@@ -634,9 +541,9 @@ export const getRevokeTokenUrl = (tokenId: string,) => {
 /**
  * @summary Revoke Token
  */
-export const revokeToken = async (tokenId: string, options?: Parameters<typeof customFetch>[1]): Promise<revokeTokenResponse> => {
+export const revokeToken = async (tokenId: string, options?: Parameters<typeof customFetch>[1]): Promise<TokenResponse> => {
 
-  return customFetch<revokeTokenResponse>(getRevokeTokenUrl(tokenId),
+  return customFetch<TokenResponse>(getRevokeTokenUrl(tokenId),
   {
     ...options,
     method: 'POST'
@@ -694,26 +601,7 @@ export const useRevokeToken = <TError = HTTPValidationError,
       > => {
       return useMutation(getRevokeTokenMutationOptions(options), queryClient);
     }
-    export type endTokenOverlapResponse200 = {
-  data: TokenResponse
-  status: 200
-}
-
-export type endTokenOverlapResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type endTokenOverlapResponseSuccess = (endTokenOverlapResponse200) & {
-  headers: Headers;
-};
-export type endTokenOverlapResponseError = (endTokenOverlapResponse422) & {
-  headers: Headers;
-};
-
-export type endTokenOverlapResponse = (endTokenOverlapResponseSuccess | endTokenOverlapResponseError)
-
-export const getEndTokenOverlapUrl = (tokenId: string,) => {
+    export const getEndTokenOverlapUrl = (tokenId: string,) => {
 
 
 
@@ -724,9 +612,9 @@ export const getEndTokenOverlapUrl = (tokenId: string,) => {
 /**
  * @summary End Token Overlap
  */
-export const endTokenOverlap = async (tokenId: string, options?: Parameters<typeof customFetch>[1]): Promise<endTokenOverlapResponse> => {
+export const endTokenOverlap = async (tokenId: string, options?: Parameters<typeof customFetch>[1]): Promise<TokenResponse> => {
 
-  return customFetch<endTokenOverlapResponse>(getEndTokenOverlapUrl(tokenId),
+  return customFetch<TokenResponse>(getEndTokenOverlapUrl(tokenId),
   {
     ...options,
     method: 'POST'

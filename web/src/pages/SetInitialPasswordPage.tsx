@@ -27,7 +27,7 @@ export function SetInitialPasswordPage({
   const mutation = useSetInitialPassword({
     mutation: {
       onSuccess: (response) => {
-        const person = response.data as { id: string; name: string };
+        const person = response as { id: string; name: string };
         useIdentityStore.getState().setFromAuthResponse(person);
         onSuccess();
       },

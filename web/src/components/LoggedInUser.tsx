@@ -14,8 +14,8 @@ export function LoggedInUser({
 }) {
   const currentPersonId = useIdentityStore((s) => s.currentPersonId);
   const currentPersonName = useIdentityStore((s) => s.currentPersonName);
-  const { data: personsResponse } = useGetPersons();
-  const { getPersonColor } = usePersonMaps(personsResponse?.data);
+  const { data: persons } = useGetPersons();
+  const { getPersonColor } = usePersonMaps(persons);
   const queryClient = useQueryClient();
 
   const logoutMutation = useLogout({

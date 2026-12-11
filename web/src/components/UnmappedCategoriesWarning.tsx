@@ -15,8 +15,7 @@ export function UnmappedCategoriesWarning({
   /** Show a plain list with a Settings link instead of inline Combobox assignment. */
   compact?: boolean;
 }) {
-  const { data: groupsResponse } = useGetCategoryGroups();
-  const groups = groupsResponse?.data ?? [];
+  const { data: groups = [] } = useGetCategoryGroups();
   const groupOptions = useGroupOptions(groups);
 
   // Track locally assigned categories so they disappear immediately

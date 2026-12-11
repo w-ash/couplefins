@@ -5,6 +5,7 @@
  * Uses fetch + ReadableStream (not EventSource) because the endpoint is POST.
  */
 
+import { apiError } from "@/api/client";
 import type { ToolKind } from "@/lib/chat";
 import { localISODate } from "@/lib/format";
 
@@ -161,20 +162,12 @@ export async function sendChatMessage(
   });
 
   if (!response.ok) {
-    let code = "REQUEST_FAILED";
-    let message = `HTTP ${response.status}`;
-    try {
-      const body = (await response.json()) as {
-        error?: { code?: string; message?: string };
-      };
-      if (body.error) {
-        code = body.error.code ?? code;
-        message = body.error.message ?? message;
-      }
-    } catch {
-      // ignore parse errors
-    }
-    callbacks.onError(code, message);
+    const error = await apiError(
+      response,
+      "REQUEST_FAILED",
+      `HTTP ${response.status}`,
+    );
+    callbacks.onError(error.code, error.message);
     return;
   }
 

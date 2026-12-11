@@ -9,9 +9,8 @@ import { WorkViewShell } from "@/components/work/WorkViewShell";
 export function WorkAreasPage() {
   const areas = useGetAreas();
   const trendsQuery = useGetAreaTrends();
-  const view = areas.data?.status === 200 ? areas.data.data : undefined;
-  const trends =
-    trendsQuery.data?.status === 200 ? trendsQuery.data.data : undefined;
+  const view = areas.data;
+  const trends = trendsQuery.data;
   return (
     <WorkViewShell
       icon={<ChartLine className="size-6" />}

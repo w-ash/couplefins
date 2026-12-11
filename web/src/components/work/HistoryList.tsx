@@ -43,7 +43,7 @@ export function HistoryList({
   names: Map<string, string>;
 }) {
   const { data } = useGetHistory(recordId);
-  const changes = data?.status === 200 ? data.data : [];
+  const changes = data ?? [];
   const list = entries(changes, names);
   return (
     <Card as="section" aria-labelledby="work-history">

@@ -47,25 +47,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getDashboardResponse200 = {
-  data: DashboardResponse
-  status: 200
-}
-
-export type getDashboardResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getDashboardResponseSuccess = (getDashboardResponse200) & {
-  headers: Headers;
-};
-export type getDashboardResponseError = (getDashboardResponse422) & {
-  headers: Headers;
-};
-
-export type getDashboardResponse = (getDashboardResponseSuccess | getDashboardResponseError)
-
 export const getGetDashboardUrl = (params?: GetDashboardParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -84,9 +65,9 @@ export const getGetDashboardUrl = (params?: GetDashboardParams,) => {
 /**
  * @summary Get Dashboard
  */
-export const getDashboard = async (params?: GetDashboardParams, options?: Parameters<typeof customFetch>[1]): Promise<getDashboardResponse> => {
+export const getDashboard = async (params?: GetDashboardParams, options?: Parameters<typeof customFetch>[1]): Promise<DashboardResponse> => {
 
-  return customFetch<getDashboardResponse>(getGetDashboardUrl(params),
+  return customFetch<DashboardResponse>(getGetDashboardUrl(params),
   {
     ...options,
     method: 'GET'

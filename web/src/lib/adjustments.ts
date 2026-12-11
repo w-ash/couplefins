@@ -1,4 +1,4 @@
-import { ApiError } from "@/api/client";
+import { apiError } from "@/api/client";
 
 export async function downloadAdjustmentCsv(
   personId: string,
@@ -10,16 +10,7 @@ export async function downloadAdjustmentCsv(
   );
 
   if (!response.ok) {
-    let code = "UNKNOWN_ERROR";
-    let message = "Download failed";
-    try {
-      const body = await response.json();
-      code = body?.error?.code ?? code;
-      message = body?.error?.message ?? message;
-    } catch {
-      // Non-JSON error response (e.g. gateway error)
-    }
-    throw new ApiError(response.status, code, message);
+    throw await apiError(response, "UNKNOWN_ERROR", "Download failed");
   }
 
   const text = await response.text();

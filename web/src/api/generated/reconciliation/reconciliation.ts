@@ -75,25 +75,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getReconciliationResponse200 = {
-  data: ReconciliationResponse
-  status: 200
-}
-
-export type getReconciliationResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getReconciliationResponseSuccess = (getReconciliationResponse200) & {
-  headers: Headers;
-};
-export type getReconciliationResponseError = (getReconciliationResponse422) & {
-  headers: Headers;
-};
-
-export type getReconciliationResponse = (getReconciliationResponseSuccess | getReconciliationResponseError)
-
 export const getGetReconciliationUrl = (params?: GetReconciliationParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -120,9 +101,9 @@ export const getGetReconciliationUrl = (params?: GetReconciliationParams,) => {
 /**
  * @summary Get Reconciliation
  */
-export const getReconciliation = async (params?: GetReconciliationParams, options?: Parameters<typeof customFetch>[1]): Promise<getReconciliationResponse> => {
+export const getReconciliation = async (params?: GetReconciliationParams, options?: Parameters<typeof customFetch>[1]): Promise<ReconciliationResponse> => {
 
-  return customFetch<getReconciliationResponse>(getGetReconciliationUrl(params),
+  return customFetch<ReconciliationResponse>(getGetReconciliationUrl(params),
   {
     ...options,
     method: 'GET'
@@ -209,25 +190,6 @@ export function useGetReconciliation<TData = Awaited<ReturnType<typeof getReconc
 
 
 
-export type finalizePeriodResponse200 = {
-  data: PeriodStatusResponse
-  status: 200
-}
-
-export type finalizePeriodResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type finalizePeriodResponseSuccess = (finalizePeriodResponse200) & {
-  headers: Headers;
-};
-export type finalizePeriodResponseError = (finalizePeriodResponse422) & {
-  headers: Headers;
-};
-
-export type finalizePeriodResponse = (finalizePeriodResponseSuccess | finalizePeriodResponseError)
-
 export const getFinalizePeriodUrl = () => {
 
 
@@ -239,9 +201,9 @@ export const getFinalizePeriodUrl = () => {
 /**
  * @summary Finalize Period
  */
-export const finalizePeriod = async (finalizePeriodRequest: FinalizePeriodRequest, options?: Parameters<typeof customFetch>[1]): Promise<finalizePeriodResponse> => {
+export const finalizePeriod = async (finalizePeriodRequest: FinalizePeriodRequest, options?: Parameters<typeof customFetch>[1]): Promise<PeriodStatusResponse> => {
 
-  return customFetch<finalizePeriodResponse>(getFinalizePeriodUrl(),
+  return customFetch<PeriodStatusResponse>(getFinalizePeriodUrl(),
   {
     ...options,
     method: 'POST',
@@ -299,26 +261,7 @@ export const useFinalizePeriod = <TError = HTTPValidationError,
       > => {
       return useMutation(getFinalizePeriodMutationOptions(options), queryClient);
     }
-    export type unfinalizePeriodResponse200 = {
-  data: PeriodStatusResponse
-  status: 200
-}
-
-export type unfinalizePeriodResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type unfinalizePeriodResponseSuccess = (unfinalizePeriodResponse200) & {
-  headers: Headers;
-};
-export type unfinalizePeriodResponseError = (unfinalizePeriodResponse422) & {
-  headers: Headers;
-};
-
-export type unfinalizePeriodResponse = (unfinalizePeriodResponseSuccess | unfinalizePeriodResponseError)
-
-export const getUnfinalizePeriodUrl = () => {
+    export const getUnfinalizePeriodUrl = () => {
 
 
 
@@ -329,9 +272,9 @@ export const getUnfinalizePeriodUrl = () => {
 /**
  * @summary Unfinalize Period
  */
-export const unfinalizePeriod = async (unfinalizePeriodRequest: UnfinalizePeriodRequest, options?: Parameters<typeof customFetch>[1]): Promise<unfinalizePeriodResponse> => {
+export const unfinalizePeriod = async (unfinalizePeriodRequest: UnfinalizePeriodRequest, options?: Parameters<typeof customFetch>[1]): Promise<PeriodStatusResponse> => {
 
-  return customFetch<unfinalizePeriodResponse>(getUnfinalizePeriodUrl(),
+  return customFetch<PeriodStatusResponse>(getUnfinalizePeriodUrl(),
   {
     ...options,
     method: 'POST',
@@ -389,26 +332,7 @@ export const useUnfinalizePeriod = <TError = HTTPValidationError,
       > => {
       return useMutation(getUnfinalizePeriodMutationOptions(options), queryClient);
     }
-    export type getPeriodStatusResponse200 = {
-  data: PeriodStatusResponse
-  status: 200
-}
-
-export type getPeriodStatusResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getPeriodStatusResponseSuccess = (getPeriodStatusResponse200) & {
-  headers: Headers;
-};
-export type getPeriodStatusResponseError = (getPeriodStatusResponse422) & {
-  headers: Headers;
-};
-
-export type getPeriodStatusResponse = (getPeriodStatusResponseSuccess | getPeriodStatusResponseError)
-
-export const getGetPeriodStatusUrl = (params: GetPeriodStatusParams,) => {
+    export const getGetPeriodStatusUrl = (params: GetPeriodStatusParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -426,9 +350,9 @@ export const getGetPeriodStatusUrl = (params: GetPeriodStatusParams,) => {
 /**
  * @summary Get Period Status
  */
-export const getPeriodStatus = async (params: GetPeriodStatusParams, options?: Parameters<typeof customFetch>[1]): Promise<getPeriodStatusResponse> => {
+export const getPeriodStatus = async (params: GetPeriodStatusParams, options?: Parameters<typeof customFetch>[1]): Promise<PeriodStatusResponse> => {
 
-  return customFetch<getPeriodStatusResponse>(getGetPeriodStatusUrl(params),
+  return customFetch<PeriodStatusResponse>(getGetPeriodStatusUrl(params),
   {
     ...options,
     method: 'GET'

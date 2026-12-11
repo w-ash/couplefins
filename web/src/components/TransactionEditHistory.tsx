@@ -33,11 +33,9 @@ export function TransactionEditHistory({
   transactionId,
   personNames,
 }: TransactionEditHistoryProps) {
-  const { data: response, isLoading } = useGetTransactionEdits(transactionId, {
+  const { data, isLoading } = useGetTransactionEdits(transactionId, {
     query: { staleTime: 30_000 },
   });
-
-  const data = response?.status === 200 ? response.data : undefined;
   const importEvent = data?.import_event ?? null;
   const edits = data?.edits ?? [];
 

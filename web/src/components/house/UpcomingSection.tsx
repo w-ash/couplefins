@@ -204,8 +204,7 @@ export function UpcomingSection({
   loans: LoanResponse[];
 }) {
   const invalidate = useInvalidateHouse();
-  const { data: res } = useListObligations();
-  const records = res?.status === 200 ? res.data : [];
+  const { data: records = [] } = useListObligations();
   const [recording, setRecording] = useState(false);
   const [editing, setEditing] = useState<EditingObligation | null>(null);
   const [marking, setMarking] = useState<ObligationResponse | null>(null);

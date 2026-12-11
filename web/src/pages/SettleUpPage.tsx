@@ -357,7 +357,7 @@ function WaiveAction({
     mutation: {
       onSuccess: (response) => {
         setConfirmOpen(false);
-        onSuccess(response.status === 201 ? response.data.warnings : []);
+        onSuccess(response.warnings);
       },
     },
   });
@@ -760,19 +760,12 @@ export function SettleUpPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const {
-    data: settleUpResponse,
-    isLoading,
-    error,
-    refetch,
-  } = useGetSettleUpData(
+  const { data, isLoading, error, refetch } = useGetSettleUpData(
     { year, month },
     // keepPreviousData: drilling into a month refetches with new params —
     // the year-level sections must not flash back to a loading state.
     { query: { refetchInterval: 5_000, placeholderData: keepPreviousData } },
   );
-  const data =
-    settleUpResponse?.status === 200 ? settleUpResponse.data : undefined;
 
   const invalidateAll = useCallback(() => {
     queryClient.invalidateQueries({

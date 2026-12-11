@@ -24,8 +24,7 @@ export function AppLayout() {
   const healthQuery = useHealthCheck({
     query: { refetchInterval: DB_KEEPALIVE_MS },
   });
-  const health =
-    healthQuery.data?.status === 200 ? healthQuery.data.data : undefined;
+  const health = healthQuery.data;
   const chatAvailable = health?.chat_available ?? false;
 
   const isPanelOpen = useChatStore((s) => s.isPanelOpen);

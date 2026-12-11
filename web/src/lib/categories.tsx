@@ -11,8 +11,7 @@ import { ENTITY_QUERY_KEYS } from "@/hooks/useRealtimeSync";
 import { getCategoryGroupIcon } from "@/lib/category-icons";
 
 export function useGroupIconMap(): Map<string, string | null> {
-  const { data: response } = useGetCategoryGroups();
-  const categoryGroups = response?.data;
+  const { data: categoryGroups } = useGetCategoryGroups();
   return useMemo(
     () => new Map((categoryGroups ?? []).map((g) => [g.id, g.icon])),
     [categoryGroups],

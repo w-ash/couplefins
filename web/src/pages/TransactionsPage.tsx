@@ -617,32 +617,21 @@ export function TransactionsPage() {
   const hasExplicitDateParams =
     searchParams.has("startDate") || searchParams.has("year");
 
-  const { data: personsResponse } = useGetPersons();
-  const persons = personsResponse?.data;
-
-  const { data: categoryGroupsResponse } = useGetCategoryGroups();
-  const categoryGroups = categoryGroupsResponse?.data;
-
-  const { data: tagsResponse } = useGetTags();
-  const availableTags = tagsResponse?.data ?? [];
+  const { data: persons } = useGetPersons();
+  const { data: categoryGroups } = useGetCategoryGroups();
+  const { data: availableTags = [] } = useGetTags();
 
   // Scope filtering is client-side for instant switching
   const reconciliationParams = useMemo(
     () => ({ start_date: startDate, end_date: endDate, scope: "all" as const }),
     [startDate, endDate],
   );
-  const {
-    data: reconciliationResponse,
-    isLoading,
-    error,
-    refetch,
-  } = useGetReconciliation(reconciliationParams, {
-    query: { refetchInterval: 5_000 },
-  });
-  const data =
-    reconciliationResponse?.status === 200
-      ? reconciliationResponse.data
-      : undefined;
+  const { data, isLoading, error, refetch } = useGetReconciliation(
+    reconciliationParams,
+    {
+      query: { refetchInterval: 5_000 },
+    },
+  );
 
   // Auto-redirect to the most recent month with data when landing without date params
   const latestMonth = data?.latest_transaction_month;

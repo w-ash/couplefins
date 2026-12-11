@@ -80,25 +80,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type recordSettlementResponse201 = {
-  data: RecordSettlementResponse
-  status: 201
-}
-
-export type recordSettlementResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type recordSettlementResponseSuccess = (recordSettlementResponse201) & {
-  headers: Headers;
-};
-export type recordSettlementResponseError = (recordSettlementResponse422) & {
-  headers: Headers;
-};
-
-export type recordSettlementResponse = (recordSettlementResponseSuccess | recordSettlementResponseError)
-
 export const getRecordSettlementUrl = () => {
 
 
@@ -110,9 +91,9 @@ export const getRecordSettlementUrl = () => {
 /**
  * @summary Record Settlement
  */
-export const recordSettlement = async (recordSettlementRequest: RecordSettlementRequest, options?: Parameters<typeof customFetch>[1]): Promise<recordSettlementResponse> => {
+export const recordSettlement = async (recordSettlementRequest: RecordSettlementRequest, options?: Parameters<typeof customFetch>[1]): Promise<RecordSettlementResponse> => {
 
-  return customFetch<recordSettlementResponse>(getRecordSettlementUrl(),
+  return customFetch<RecordSettlementResponse>(getRecordSettlementUrl(),
   {
     ...options,
     method: 'POST',
@@ -170,26 +151,7 @@ export const useRecordSettlement = <TError = HTTPValidationError,
       > => {
       return useMutation(getRecordSettlementMutationOptions(options), queryClient);
     }
-    export type waiveSettlementResponse201 = {
-  data: RecordSettlementResponse
-  status: 201
-}
-
-export type waiveSettlementResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type waiveSettlementResponseSuccess = (waiveSettlementResponse201) & {
-  headers: Headers;
-};
-export type waiveSettlementResponseError = (waiveSettlementResponse422) & {
-  headers: Headers;
-};
-
-export type waiveSettlementResponse = (waiveSettlementResponseSuccess | waiveSettlementResponseError)
-
-export const getWaiveSettlementUrl = () => {
+    export const getWaiveSettlementUrl = () => {
 
 
 
@@ -200,9 +162,9 @@ export const getWaiveSettlementUrl = () => {
 /**
  * @summary Waive Settlement
  */
-export const waiveSettlement = async (recordWaivedSettlementRequest: RecordWaivedSettlementRequest, options?: Parameters<typeof customFetch>[1]): Promise<waiveSettlementResponse> => {
+export const waiveSettlement = async (recordWaivedSettlementRequest: RecordWaivedSettlementRequest, options?: Parameters<typeof customFetch>[1]): Promise<RecordSettlementResponse> => {
 
-  return customFetch<waiveSettlementResponse>(getWaiveSettlementUrl(),
+  return customFetch<RecordSettlementResponse>(getWaiveSettlementUrl(),
   {
     ...options,
     method: 'POST',
@@ -260,26 +222,7 @@ export const useWaiveSettlement = <TError = HTTPValidationError,
       > => {
       return useMutation(getWaiveSettlementMutationOptions(options), queryClient);
     }
-    export type getSettleUpDataResponse200 = {
-  data: SettleUpDataResponse
-  status: 200
-}
-
-export type getSettleUpDataResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getSettleUpDataResponseSuccess = (getSettleUpDataResponse200) & {
-  headers: Headers;
-};
-export type getSettleUpDataResponseError = (getSettleUpDataResponse422) & {
-  headers: Headers;
-};
-
-export type getSettleUpDataResponse = (getSettleUpDataResponseSuccess | getSettleUpDataResponseError)
-
-export const getGetSettleUpDataUrl = (params: GetSettleUpDataParams,) => {
+    export const getGetSettleUpDataUrl = (params: GetSettleUpDataParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -297,9 +240,9 @@ export const getGetSettleUpDataUrl = (params: GetSettleUpDataParams,) => {
 /**
  * @summary Get Settle Up Data
  */
-export const getSettleUpData = async (params: GetSettleUpDataParams, options?: Parameters<typeof customFetch>[1]): Promise<getSettleUpDataResponse> => {
+export const getSettleUpData = async (params: GetSettleUpDataParams, options?: Parameters<typeof customFetch>[1]): Promise<SettleUpDataResponse> => {
 
-  return customFetch<getSettleUpDataResponse>(getGetSettleUpDataUrl(params),
+  return customFetch<SettleUpDataResponse>(getGetSettleUpDataUrl(params),
   {
     ...options,
     method: 'GET'
@@ -386,25 +329,6 @@ export function useGetSettleUpData<TData = Awaited<ReturnType<typeof getSettleUp
 
 
 
-export type deleteSettlementResponse200 = {
-  data: DeleteSettlementResponse
-  status: 200
-}
-
-export type deleteSettlementResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type deleteSettlementResponseSuccess = (deleteSettlementResponse200) & {
-  headers: Headers;
-};
-export type deleteSettlementResponseError = (deleteSettlementResponse422) & {
-  headers: Headers;
-};
-
-export type deleteSettlementResponse = (deleteSettlementResponseSuccess | deleteSettlementResponseError)
-
 export const getDeleteSettlementUrl = (settlementId: string,) => {
 
 
@@ -416,9 +340,9 @@ export const getDeleteSettlementUrl = (settlementId: string,) => {
 /**
  * @summary Delete Settlement
  */
-export const deleteSettlement = async (settlementId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteSettlementResponse> => {
+export const deleteSettlement = async (settlementId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteSettlementResponse> => {
 
-  return customFetch<deleteSettlementResponse>(getDeleteSettlementUrl(settlementId),
+  return customFetch<DeleteSettlementResponse>(getDeleteSettlementUrl(settlementId),
   {
     ...options,
     method: 'DELETE'
@@ -476,26 +400,7 @@ export const useDeleteSettlement = <TError = HTTPValidationError,
       > => {
       return useMutation(getDeleteSettlementMutationOptions(options), queryClient);
     }
-    export type markTransactionAsSettlementResponse200 = {
-  data: MarkTransactionResponse
-  status: 200
-}
-
-export type markTransactionAsSettlementResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type markTransactionAsSettlementResponseSuccess = (markTransactionAsSettlementResponse200) & {
-  headers: Headers;
-};
-export type markTransactionAsSettlementResponseError = (markTransactionAsSettlementResponse422) & {
-  headers: Headers;
-};
-
-export type markTransactionAsSettlementResponse = (markTransactionAsSettlementResponseSuccess | markTransactionAsSettlementResponseError)
-
-export const getMarkTransactionAsSettlementUrl = () => {
+    export const getMarkTransactionAsSettlementUrl = () => {
 
 
 
@@ -506,9 +411,9 @@ export const getMarkTransactionAsSettlementUrl = () => {
 /**
  * @summary Mark Transaction As Settlement
  */
-export const markTransactionAsSettlement = async (markTransactionRequest: MarkTransactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<markTransactionAsSettlementResponse> => {
+export const markTransactionAsSettlement = async (markTransactionRequest: MarkTransactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<MarkTransactionResponse> => {
 
-  return customFetch<markTransactionAsSettlementResponse>(getMarkTransactionAsSettlementUrl(),
+  return customFetch<MarkTransactionResponse>(getMarkTransactionAsSettlementUrl(),
   {
     ...options,
     method: 'POST',
@@ -566,26 +471,7 @@ export const useMarkTransactionAsSettlement = <TError = HTTPValidationError,
       > => {
       return useMutation(getMarkTransactionAsSettlementMutationOptions(options), queryClient);
     }
-    export type getSettlementCandidatesResponse200 = {
-  data: SettlementCandidateResponse[]
-  status: 200
-}
-
-export type getSettlementCandidatesResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getSettlementCandidatesResponseSuccess = (getSettlementCandidatesResponse200) & {
-  headers: Headers;
-};
-export type getSettlementCandidatesResponseError = (getSettlementCandidatesResponse422) & {
-  headers: Headers;
-};
-
-export type getSettlementCandidatesResponse = (getSettlementCandidatesResponseSuccess | getSettlementCandidatesResponseError)
-
-export const getGetSettlementCandidatesUrl = (params: GetSettlementCandidatesParams,) => {
+    export const getGetSettlementCandidatesUrl = (params: GetSettlementCandidatesParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -603,9 +489,9 @@ export const getGetSettlementCandidatesUrl = (params: GetSettlementCandidatesPar
 /**
  * @summary Get Settlement Candidates
  */
-export const getSettlementCandidates = async (params: GetSettlementCandidatesParams, options?: Parameters<typeof customFetch>[1]): Promise<getSettlementCandidatesResponse> => {
+export const getSettlementCandidates = async (params: GetSettlementCandidatesParams, options?: Parameters<typeof customFetch>[1]): Promise<SettlementCandidateResponse[]> => {
 
-  return customFetch<getSettlementCandidatesResponse>(getGetSettlementCandidatesUrl(params),
+  return customFetch<SettlementCandidateResponse[]>(getGetSettlementCandidatesUrl(params),
   {
     ...options,
     method: 'GET'
@@ -692,25 +578,6 @@ export function useGetSettlementCandidates<TData = Awaited<ReturnType<typeof get
 
 
 
-export type unlinkSettlementTransactionResponse200 = {
-  data: UnlinkSettlementTransaction200
-  status: 200
-}
-
-export type unlinkSettlementTransactionResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type unlinkSettlementTransactionResponseSuccess = (unlinkSettlementTransactionResponse200) & {
-  headers: Headers;
-};
-export type unlinkSettlementTransactionResponseError = (unlinkSettlementTransactionResponse422) & {
-  headers: Headers;
-};
-
-export type unlinkSettlementTransactionResponse = (unlinkSettlementTransactionResponseSuccess | unlinkSettlementTransactionResponseError)
-
 export const getUnlinkSettlementTransactionUrl = (settlementId: string,
     transactionId: string,) => {
 
@@ -724,9 +591,9 @@ export const getUnlinkSettlementTransactionUrl = (settlementId: string,
  * @summary Unlink Settlement Transaction
  */
 export const unlinkSettlementTransaction = async (settlementId: string,
-    transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<unlinkSettlementTransactionResponse> => {
+    transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<UnlinkSettlementTransaction200> => {
 
-  return customFetch<unlinkSettlementTransactionResponse>(getUnlinkSettlementTransactionUrl(settlementId,transactionId),
+  return customFetch<UnlinkSettlementTransaction200>(getUnlinkSettlementTransactionUrl(settlementId,transactionId),
   {
     ...options,
     method: 'DELETE'

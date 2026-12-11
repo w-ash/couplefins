@@ -46,25 +46,6 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
 };
 
 
-export type postChatResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type postChatResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type postChatResponseSuccess = (postChatResponse200) & {
-  headers: Headers;
-};
-export type postChatResponseError = (postChatResponse422) & {
-  headers: Headers;
-};
-
-export type postChatResponse = (postChatResponseSuccess | postChatResponseError)
-
 export const getPostChatUrl = () => {
 
 
@@ -76,9 +57,9 @@ export const getPostChatUrl = () => {
 /**
  * @summary Post Chat
  */
-export const postChat = async (chatRequest: ChatRequest, options?: Parameters<typeof customFetch>[1]): Promise<postChatResponse> => {
+export const postChat = async (chatRequest: ChatRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<postChatResponse>(getPostChatUrl(),
+  return customFetch<unknown>(getPostChatUrl(),
   {
     ...options,
     method: 'POST',

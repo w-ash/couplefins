@@ -78,9 +78,8 @@ function DeleteConfirm({
 
 /** Credits recorded by hand, each with a delete action. */
 export function ManualEntriesList({ owners }: { owners: Owner[] }) {
-  const { data: res, isLoading } = useListManualEntries();
+  const { data: entries = [], isLoading } = useListManualEntries();
   const [pending, setPending] = useState<ManualEntryResponse | null>(null);
-  const entries = res?.status === 200 ? res.data : [];
 
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">Loading credits...</p>;

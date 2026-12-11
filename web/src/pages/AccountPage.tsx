@@ -21,7 +21,7 @@ export function AccountPage() {
   const { data: persons } = useGetPersons();
 
   const currentVoice =
-    persons?.data?.find((p) => p.id === personId)?.chat_voice ?? "fiona";
+    persons?.find((p) => p.id === personId)?.chat_voice ?? "fiona";
 
   function persistTheme(theme: Theme) {
     if (!personId) return;

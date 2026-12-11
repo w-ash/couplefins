@@ -129,8 +129,7 @@ function ChangeMyPassword() {
 
 function ResetPartnerPassword() {
   const currentPersonId = useIdentityStore((s) => s.currentPersonId);
-  const { data: personsResponse } = useGetPersons();
-  const persons = personsResponse?.data;
+  const { data: persons } = useGetPersons();
 
   const partner = persons?.find((p) => p.id !== currentPersonId);
   const [newPassword, setNewPassword] = useState("");

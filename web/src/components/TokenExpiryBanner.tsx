@@ -9,7 +9,7 @@ import { actionLinkClass } from "@/lib/input-styles";
 /** Names each token within 14 days of expiry, with a link to rotate it. */
 export function TokenExpiryBanner() {
   const { data } = useGetTokenWarnings();
-  const tokens = data?.status === 200 ? data.data : [];
+  const tokens = data ?? [];
   if (tokens.length === 0) return null;
   return (
     <div className="mx-auto max-w-4xl px-4 pt-4 md:px-6">

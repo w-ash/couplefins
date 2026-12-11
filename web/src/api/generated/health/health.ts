@@ -45,18 +45,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type healthCheckResponse200 = {
-  data: HealthResponse
-  status: 200
-}
-
-export type healthCheckResponseSuccess = (healthCheckResponse200) & {
-  headers: Headers;
-};
-;
-
-export type healthCheckResponse = (healthCheckResponseSuccess)
-
 export const getHealthCheckUrl = () => {
 
 
@@ -68,9 +56,9 @@ export const getHealthCheckUrl = () => {
 /**
  * @summary Health Check
  */
-export const healthCheck = async ( options?: Parameters<typeof customFetch>[1]): Promise<healthCheckResponse> => {
+export const healthCheck = async ( options?: Parameters<typeof customFetch>[1]): Promise<HealthResponse> => {
 
-  return customFetch<healthCheckResponse>(getHealthCheckUrl(),
+  return customFetch<HealthResponse>(getHealthCheckUrl(),
   {
     ...options,
     method: 'GET'

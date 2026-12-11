@@ -100,8 +100,7 @@ export function PersonAccountSettings({
 }: {
   filterToPersonId?: string;
 }) {
-  const { data: response, isLoading, isError } = useGetPersons();
-  const allPersons = response?.data ?? [];
+  const { data: allPersons = [], isLoading, isError } = useGetPersons();
   const persons = filterToPersonId
     ? allPersons.filter((p) => p.id === filterToPersonId)
     : allPersons;

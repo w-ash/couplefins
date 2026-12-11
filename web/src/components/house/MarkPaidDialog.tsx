@@ -21,12 +21,11 @@ function MarkPaidForm({
   const invalidate = useInvalidateHouse();
   const [picked, setPicked] = useState<string | null>(null);
   const {
-    data: res,
+    data: candidates = [],
     isLoading,
     isError,
     error,
   } = useFindObligationPaymentCandidates(obligation.id);
-  const candidates = res?.status === 200 ? res.data : [];
   const mutation = useMarkObligationPaid({
     mutation: {
       onSuccess: () => {
@@ -56,7 +55,7 @@ function MarkPaidForm({
       <div className="mt-4 min-h-0 flex-1 overflow-y-auto p-1">
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Finding rows...</p>
-        ) : isError || (res && res.status !== 200) ? (
+        ) : isError ? (
           <InlineError>
             {errorMessage(error, "Failed to find matching rows")}
           </InlineError>

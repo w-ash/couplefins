@@ -623,19 +623,16 @@ export function UploadPage() {
     clear: clearAccepted,
   } = useSetToggle();
 
-  const { data: personsResponse } = useGetPersons();
-  const persons = personsResponse?.data;
+  const { data: persons } = useGetPersons();
   const partnerIndex = persons?.findIndex((p) => p.id !== personId) ?? -1;
   const partnerName =
     partnerIndex >= 0 ? (persons?.[partnerIndex]?.name ?? null) : null;
   const partnerAccentClass = getPersonAccentColor(partnerIndex);
-  const { data: historyResponse } = useUploadHistory();
+  const { data: history } = useUploadHistory();
 
   const previewMutation = usePostUploadPreview({
     mutation: {
-      onSuccess: (response) => {
-        if (response.status !== 200) return;
-        const data = response.data;
+      onSuccess: (data) => {
         if (data.changed_transactions.length > 0) {
           setAllAccepted(
             data.changed_transactions.map(
@@ -727,12 +724,8 @@ export function UploadPage() {
   }
 
   const isFormDisabled = step !== "form";
-  const preview =
-    previewMutation.data?.status === 200
-      ? previewMutation.data.data
-      : undefined;
-  const summary =
-    uploadMutation.data?.status === 201 ? uploadMutation.data.data : undefined;
+  const preview = previewMutation.data;
+  const summary = uploadMutation.data;
   const error = previewMutation.error || uploadMutation.error;
 
   const hasNewTransactions = preview && preview.new_transactions.length > 0;
@@ -931,9 +924,7 @@ export function UploadPage() {
           preview={preview}
           personId={personId}
           persons={persons}
-          historyEntries={
-            historyResponse?.status === 200 ? historyResponse.data.entries : []
-          }
+          historyEntries={history?.entries ?? []}
           onReset={handleReset}
         />
       )}

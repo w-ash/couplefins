@@ -143,7 +143,7 @@ export function CandidateChecklist({
   );
 
   const {
-    data: candidatesResponse,
+    data: candidates = [],
     isLoading,
     isError,
   } = useGetSettlementCandidates(
@@ -157,8 +157,6 @@ export function CandidateChecklist({
     },
     { query: { enabled: isValidAmount, staleTime: 30_000 } },
   );
-  const candidates =
-    candidatesResponse?.status === 200 ? candidatesResponse.data : [];
 
   const { getPersonName } = usePersonMaps(persons);
 

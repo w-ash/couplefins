@@ -24,8 +24,7 @@ import { PAGE_PADDING } from "@/lib/layout";
 type OpenForm = "list" | "project" | null;
 
 export function WorkPage() {
-  const { data: res, isLoading, error, refetch } = useGetFirstView();
-  const view = res?.status === 200 ? res.data : undefined;
+  const { data: view, isLoading, error, refetch } = useGetFirstView();
   const { tracker, persons, index } = useWorkData();
   const readerId = useIdentityStore((s) => s.currentPersonId);
   const [form, setForm] = useState<OpenForm>(null);

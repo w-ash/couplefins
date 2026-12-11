@@ -47,25 +47,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getSpendingTrendsResponse200 = {
-  data: SpendingTrendsResponse
-  status: 200
-}
-
-export type getSpendingTrendsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getSpendingTrendsResponseSuccess = (getSpendingTrendsResponse200) & {
-  headers: Headers;
-};
-export type getSpendingTrendsResponseError = (getSpendingTrendsResponse422) & {
-  headers: Headers;
-};
-
-export type getSpendingTrendsResponse = (getSpendingTrendsResponseSuccess | getSpendingTrendsResponseError)
-
 export const getGetSpendingTrendsUrl = (params?: GetSpendingTrendsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -84,9 +65,9 @@ export const getGetSpendingTrendsUrl = (params?: GetSpendingTrendsParams,) => {
 /**
  * @summary Get Spending Trends
  */
-export const getSpendingTrends = async (params?: GetSpendingTrendsParams, options?: Parameters<typeof customFetch>[1]): Promise<getSpendingTrendsResponse> => {
+export const getSpendingTrends = async (params?: GetSpendingTrendsParams, options?: Parameters<typeof customFetch>[1]): Promise<SpendingTrendsResponse> => {
 
-  return customFetch<getSpendingTrendsResponse>(getGetSpendingTrendsUrl(params),
+  return customFetch<SpendingTrendsResponse>(getGetSpendingTrendsUrl(params),
   {
     ...options,
     method: 'GET'

@@ -96,18 +96,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getPriorityListsResponse200 = {
-  data: PriorityListResponse[]
-  status: 200
-}
-
-export type getPriorityListsResponseSuccess = (getPriorityListsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getPriorityListsResponse = (getPriorityListsResponseSuccess)
-
 export const getGetPriorityListsUrl = () => {
 
 
@@ -120,9 +108,9 @@ export const getGetPriorityListsUrl = () => {
  * Every priority list, newest first; the first is the one that orders the first view.
  * @summary Get Priority Lists
  */
-export const getPriorityLists = async ( options?: Parameters<typeof customFetch>[1]): Promise<getPriorityListsResponse> => {
+export const getPriorityLists = async ( options?: Parameters<typeof customFetch>[1]): Promise<PriorityListResponse[]> => {
 
-  return customFetch<getPriorityListsResponse>(getGetPriorityListsUrl(),
+  return customFetch<PriorityListResponse[]>(getGetPriorityListsUrl(),
   {
     ...options,
     method: 'GET'
@@ -221,25 +209,6 @@ export function useGetPriorityLists<TData = Awaited<ReturnType<typeof getPriorit
 
 
 
-export type createPriorityListResponse201 = {
-  data: PriorityListResponse
-  status: 201
-}
-
-export type createPriorityListResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type createPriorityListResponseSuccess = (createPriorityListResponse201) & {
-  headers: Headers;
-};
-export type createPriorityListResponseError = (createPriorityListResponse422) & {
-  headers: Headers;
-};
-
-export type createPriorityListResponse = (createPriorityListResponseSuccess | createPriorityListResponseError)
-
 export const getCreatePriorityListUrl = () => {
 
 
@@ -251,9 +220,9 @@ export const getCreatePriorityListUrl = () => {
 /**
  * @summary Create Priority List
  */
-export const createPriorityList = async (createPriorityListRequest: CreatePriorityListRequest, options?: Parameters<typeof customFetch>[1]): Promise<createPriorityListResponse> => {
+export const createPriorityList = async (createPriorityListRequest: CreatePriorityListRequest, options?: Parameters<typeof customFetch>[1]): Promise<PriorityListResponse> => {
 
-  return customFetch<createPriorityListResponse>(getCreatePriorityListUrl(),
+  return customFetch<PriorityListResponse>(getCreatePriorityListUrl(),
   {
     ...options,
     method: 'POST',
@@ -311,19 +280,7 @@ export const useCreatePriorityList = <TError = HTTPValidationError,
       > => {
       return useMutation(getCreatePriorityListMutationOptions(options), queryClient);
     }
-    export type getFirstViewResponse200 = {
-  data: FirstViewResponse
-  status: 200
-}
-
-export type getFirstViewResponseSuccess = (getFirstViewResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getFirstViewResponse = (getFirstViewResponseSuccess)
-
-export const getGetFirstViewUrl = () => {
+    export const getGetFirstViewUrl = () => {
 
 
 
@@ -335,9 +292,9 @@ export const getGetFirstViewUrl = () => {
  * The first view for the person reading it, with every line of each section.
  * @summary Get First View
  */
-export const getFirstView = async ( options?: Parameters<typeof customFetch>[1]): Promise<getFirstViewResponse> => {
+export const getFirstView = async ( options?: Parameters<typeof customFetch>[1]): Promise<FirstViewResponse> => {
 
-  return customFetch<getFirstViewResponse>(getGetFirstViewUrl(),
+  return customFetch<FirstViewResponse>(getGetFirstViewUrl(),
   {
     ...options,
     method: 'GET'
@@ -436,18 +393,6 @@ export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>
 
 
 
-export type getTrackerResponse200 = {
-  data: TrackerResponse
-  status: 200
-}
-
-export type getTrackerResponseSuccess = (getTrackerResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getTrackerResponse = (getTrackerResponseSuccess)
-
 export const getGetTrackerUrl = () => {
 
 
@@ -460,9 +405,9 @@ export const getGetTrackerUrl = () => {
  * Every current item with its computed state, links, parties, and places.
  * @summary Get Tracker
  */
-export const getTracker = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTrackerResponse> => {
+export const getTracker = async ( options?: Parameters<typeof customFetch>[1]): Promise<TrackerResponse> => {
 
-  return customFetch<getTrackerResponse>(getGetTrackerUrl(),
+  return customFetch<TrackerResponse>(getGetTrackerUrl(),
   {
     ...options,
     method: 'GET'
@@ -561,25 +506,6 @@ export function useGetTracker<TData = Awaited<ReturnType<typeof getTracker>>, TE
 
 
 
-export type getHistoryResponse200 = {
-  data: ChangeResponse[]
-  status: 200
-}
-
-export type getHistoryResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getHistoryResponseSuccess = (getHistoryResponse200) & {
-  headers: Headers;
-};
-export type getHistoryResponseError = (getHistoryResponse422) & {
-  headers: Headers;
-};
-
-export type getHistoryResponse = (getHistoryResponseSuccess | getHistoryResponseError)
-
 export const getGetHistoryUrl = (recordId: string,) => {
 
 
@@ -591,9 +517,9 @@ export const getGetHistoryUrl = (recordId: string,) => {
 /**
  * @summary Get History
  */
-export const getHistory = async (recordId: string, options?: Parameters<typeof customFetch>[1]): Promise<getHistoryResponse> => {
+export const getHistory = async (recordId: string, options?: Parameters<typeof customFetch>[1]): Promise<ChangeResponse[]> => {
 
-  return customFetch<getHistoryResponse>(getGetHistoryUrl(recordId),
+  return customFetch<ChangeResponse[]>(getGetHistoryUrl(recordId),
   {
     ...options,
     method: 'GET'
@@ -680,25 +606,6 @@ export function useGetHistory<TData = Awaited<ReturnType<typeof getHistory>>, TE
 
 
 
-export type createItemResponse201 = {
-  data: string
-  status: 201
-}
-
-export type createItemResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type createItemResponseSuccess = (createItemResponse201) & {
-  headers: Headers;
-};
-export type createItemResponseError = (createItemResponse422) & {
-  headers: Headers;
-};
-
-export type createItemResponse = (createItemResponseSuccess | createItemResponseError)
-
 export const getCreateItemUrl = () => {
 
 
@@ -710,9 +617,9 @@ export const getCreateItemUrl = () => {
 /**
  * @summary Create Item
  */
-export const createItem = async (createItemRequest: CreateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<createItemResponse> => {
+export const createItem = async (createItemRequest: CreateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<createItemResponse>(getCreateItemUrl(),
+  return customFetch<string>(getCreateItemUrl(),
   {
     ...options,
     method: 'POST',
@@ -770,26 +677,7 @@ export const useCreateItem = <TError = HTTPValidationError,
       > => {
       return useMutation(getCreateItemMutationOptions(options), queryClient);
     }
-    export type updateItemResponse200 = {
-  data: string
-  status: 200
-}
-
-export type updateItemResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type updateItemResponseSuccess = (updateItemResponse200) & {
-  headers: Headers;
-};
-export type updateItemResponseError = (updateItemResponse422) & {
-  headers: Headers;
-};
-
-export type updateItemResponse = (updateItemResponseSuccess | updateItemResponseError)
-
-export const getUpdateItemUrl = (itemId: string,) => {
+    export const getUpdateItemUrl = (itemId: string,) => {
 
 
 
@@ -801,9 +689,9 @@ export const getUpdateItemUrl = (itemId: string,) => {
  * @summary Update Item
  */
 export const updateItem = async (itemId: string,
-    updateItemRequest: UpdateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateItemResponse> => {
+    updateItemRequest: UpdateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<updateItemResponse>(getUpdateItemUrl(itemId),
+  return customFetch<string>(getUpdateItemUrl(itemId),
   {
     ...options,
     method: 'PATCH',
@@ -861,26 +749,7 @@ export const useUpdateItem = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdateItemMutationOptions(options), queryClient);
     }
-    export type moveItemResponse200 = {
-  data: string
-  status: 200
-}
-
-export type moveItemResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type moveItemResponseSuccess = (moveItemResponse200) & {
-  headers: Headers;
-};
-export type moveItemResponseError = (moveItemResponse422) & {
-  headers: Headers;
-};
-
-export type moveItemResponse = (moveItemResponseSuccess | moveItemResponseError)
-
-export const getMoveItemUrl = (itemId: string,) => {
+    export const getMoveItemUrl = (itemId: string,) => {
 
 
 
@@ -892,9 +761,9 @@ export const getMoveItemUrl = (itemId: string,) => {
  * @summary Move Item
  */
 export const moveItem = async (itemId: string,
-    moveItemRequest: MoveItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<moveItemResponse> => {
+    moveItemRequest: MoveItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<moveItemResponse>(getMoveItemUrl(itemId),
+  return customFetch<string>(getMoveItemUrl(itemId),
   {
     ...options,
     method: 'POST',
@@ -952,26 +821,7 @@ export const useMoveItem = <TError = HTTPValidationError,
       > => {
       return useMutation(getMoveItemMutationOptions(options), queryClient);
     }
-    export type mergeItemResponse200 = {
-  data: string
-  status: 200
-}
-
-export type mergeItemResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type mergeItemResponseSuccess = (mergeItemResponse200) & {
-  headers: Headers;
-};
-export type mergeItemResponseError = (mergeItemResponse422) & {
-  headers: Headers;
-};
-
-export type mergeItemResponse = (mergeItemResponseSuccess | mergeItemResponseError)
-
-export const getMergeItemUrl = (itemId: string,) => {
+    export const getMergeItemUrl = (itemId: string,) => {
 
 
 
@@ -983,9 +833,9 @@ export const getMergeItemUrl = (itemId: string,) => {
  * @summary Merge Item
  */
 export const mergeItem = async (itemId: string,
-    mergeItemRequest: MergeItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<mergeItemResponse> => {
+    mergeItemRequest: MergeItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<mergeItemResponse>(getMergeItemUrl(itemId),
+  return customFetch<string>(getMergeItemUrl(itemId),
   {
     ...options,
     method: 'POST',
@@ -1043,26 +893,7 @@ export const useMergeItem = <TError = HTTPValidationError,
       > => {
       return useMutation(getMergeItemMutationOptions(options), queryClient);
     }
-    export type addLinkResponse201 = {
-  data: string
-  status: 201
-}
-
-export type addLinkResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type addLinkResponseSuccess = (addLinkResponse201) & {
-  headers: Headers;
-};
-export type addLinkResponseError = (addLinkResponse422) & {
-  headers: Headers;
-};
-
-export type addLinkResponse = (addLinkResponseSuccess | addLinkResponseError)
-
-export const getAddLinkUrl = (itemId: string,) => {
+    export const getAddLinkUrl = (itemId: string,) => {
 
 
 
@@ -1074,9 +905,9 @@ export const getAddLinkUrl = (itemId: string,) => {
  * @summary Add Link
  */
 export const addLink = async (itemId: string,
-    addLinkRequest: AddLinkRequest, options?: Parameters<typeof customFetch>[1]): Promise<addLinkResponse> => {
+    addLinkRequest: AddLinkRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<addLinkResponse>(getAddLinkUrl(itemId),
+  return customFetch<string>(getAddLinkUrl(itemId),
   {
     ...options,
     method: 'POST',
@@ -1134,26 +965,7 @@ export const useAddLink = <TError = HTTPValidationError,
       > => {
       return useMutation(getAddLinkMutationOptions(options), queryClient);
     }
-    export type endLinkResponse200 = {
-  data: string
-  status: 200
-}
-
-export type endLinkResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type endLinkResponseSuccess = (endLinkResponse200) & {
-  headers: Headers;
-};
-export type endLinkResponseError = (endLinkResponse422) & {
-  headers: Headers;
-};
-
-export type endLinkResponse = (endLinkResponseSuccess | endLinkResponseError)
-
-export const getEndLinkUrl = (linkId: string,) => {
+    export const getEndLinkUrl = (linkId: string,) => {
 
 
 
@@ -1165,9 +977,9 @@ export const getEndLinkUrl = (linkId: string,) => {
  * @summary End Link
  */
 export const endLink = async (linkId: string,
-    addLinkRequestNull: AddLinkRequest | null, options?: Parameters<typeof customFetch>[1]): Promise<endLinkResponse> => {
+    addLinkRequestNull: AddLinkRequest | null, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<endLinkResponse>(getEndLinkUrl(linkId),
+  return customFetch<string>(getEndLinkUrl(linkId),
   {
     ...options,
     method: 'POST',
@@ -1225,26 +1037,7 @@ export const useEndLink = <TError = HTTPValidationError,
       > => {
       return useMutation(getEndLinkMutationOptions(options), queryClient);
     }
-    export type setDateResponse200 = {
-  data: ItemDateResponse
-  status: 200
-}
-
-export type setDateResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type setDateResponseSuccess = (setDateResponse200) & {
-  headers: Headers;
-};
-export type setDateResponseError = (setDateResponse422) & {
-  headers: Headers;
-};
-
-export type setDateResponse = (setDateResponseSuccess | setDateResponseError)
-
-export const getSetDateUrl = (itemId: string,
+    export const getSetDateUrl = (itemId: string,
     kind: 'start' | 'finish' | 'booked' | 'started',) => {
 
 
@@ -1258,9 +1051,9 @@ export const getSetDateUrl = (itemId: string,
  */
 export const setDate = async (itemId: string,
     kind: 'start' | 'finish' | 'booked' | 'started',
-    setDateRequest: SetDateRequest, options?: Parameters<typeof customFetch>[1]): Promise<setDateResponse> => {
+    setDateRequest: SetDateRequest, options?: Parameters<typeof customFetch>[1]): Promise<ItemDateResponse> => {
 
-  return customFetch<setDateResponse>(getSetDateUrl(itemId,kind),
+  return customFetch<ItemDateResponse>(getSetDateUrl(itemId,kind),
   {
     ...options,
     method: 'PUT',
@@ -1318,26 +1111,7 @@ export const useSetDate = <TError = HTTPValidationError,
       > => {
       return useMutation(getSetDateMutationOptions(options), queryClient);
     }
-    export type addItemPlaceResponse201 = {
-  data: string
-  status: 201
-}
-
-export type addItemPlaceResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type addItemPlaceResponseSuccess = (addItemPlaceResponse201) & {
-  headers: Headers;
-};
-export type addItemPlaceResponseError = (addItemPlaceResponse422) & {
-  headers: Headers;
-};
-
-export type addItemPlaceResponse = (addItemPlaceResponseSuccess | addItemPlaceResponseError)
-
-export const getAddItemPlaceUrl = (itemId: string,) => {
+    export const getAddItemPlaceUrl = (itemId: string,) => {
 
 
 
@@ -1349,9 +1123,9 @@ export const getAddItemPlaceUrl = (itemId: string,) => {
  * @summary Add Item Place
  */
 export const addItemPlace = async (itemId: string,
-    itemPlaceRequest: ItemPlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<addItemPlaceResponse> => {
+    itemPlaceRequest: ItemPlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<addItemPlaceResponse>(getAddItemPlaceUrl(itemId),
+  return customFetch<string>(getAddItemPlaceUrl(itemId),
   {
     ...options,
     method: 'POST',
@@ -1409,26 +1183,7 @@ export const useAddItemPlace = <TError = HTTPValidationError,
       > => {
       return useMutation(getAddItemPlaceMutationOptions(options), queryClient);
     }
-    export type endItemPlaceResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type endItemPlaceResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type endItemPlaceResponseSuccess = (endItemPlaceResponse200) & {
-  headers: Headers;
-};
-export type endItemPlaceResponseError = (endItemPlaceResponse422) & {
-  headers: Headers;
-};
-
-export type endItemPlaceResponse = (endItemPlaceResponseSuccess | endItemPlaceResponseError)
-
-export const getEndItemPlaceUrl = (itemId: string,) => {
+    export const getEndItemPlaceUrl = (itemId: string,) => {
 
 
 
@@ -1440,9 +1195,9 @@ export const getEndItemPlaceUrl = (itemId: string,) => {
  * @summary End Item Place
  */
 export const endItemPlace = async (itemId: string,
-    itemPlaceRequest: ItemPlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<endItemPlaceResponse> => {
+    itemPlaceRequest: ItemPlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<endItemPlaceResponse>(getEndItemPlaceUrl(itemId),
+  return customFetch<unknown>(getEndItemPlaceUrl(itemId),
   {
     ...options,
     method: 'POST',
@@ -1500,26 +1255,7 @@ export const useEndItemPlace = <TError = HTTPValidationError,
       > => {
       return useMutation(getEndItemPlaceMutationOptions(options), queryClient);
     }
-    export type chooseOptionsResponse200 = {
-  data: string
-  status: 200
-}
-
-export type chooseOptionsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type chooseOptionsResponseSuccess = (chooseOptionsResponse200) & {
-  headers: Headers;
-};
-export type chooseOptionsResponseError = (chooseOptionsResponse422) & {
-  headers: Headers;
-};
-
-export type chooseOptionsResponse = (chooseOptionsResponseSuccess | chooseOptionsResponseError)
-
-export const getChooseOptionsUrl = (decisionId: string,) => {
+    export const getChooseOptionsUrl = (decisionId: string,) => {
 
 
 
@@ -1531,9 +1267,9 @@ export const getChooseOptionsUrl = (decisionId: string,) => {
  * @summary Choose Options
  */
 export const chooseOptions = async (decisionId: string,
-    chooseRequest: ChooseRequest, options?: Parameters<typeof customFetch>[1]): Promise<chooseOptionsResponse> => {
+    chooseRequest: ChooseRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<chooseOptionsResponse>(getChooseOptionsUrl(decisionId),
+  return customFetch<string>(getChooseOptionsUrl(decisionId),
   {
     ...options,
     method: 'POST',
@@ -1591,26 +1327,7 @@ export const useChooseOptions = <TError = HTTPValidationError,
       > => {
       return useMutation(getChooseOptionsMutationOptions(options), queryClient);
     }
-    export type confirmDecisionResponse200 = {
-  data: string
-  status: 200
-}
-
-export type confirmDecisionResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type confirmDecisionResponseSuccess = (confirmDecisionResponse200) & {
-  headers: Headers;
-};
-export type confirmDecisionResponseError = (confirmDecisionResponse422) & {
-  headers: Headers;
-};
-
-export type confirmDecisionResponse = (confirmDecisionResponseSuccess | confirmDecisionResponseError)
-
-export const getConfirmDecisionUrl = (decisionId: string,) => {
+    export const getConfirmDecisionUrl = (decisionId: string,) => {
 
 
 
@@ -1622,9 +1339,9 @@ export const getConfirmDecisionUrl = (decisionId: string,) => {
  * @summary Confirm Decision
  */
 export const confirmDecision = async (decisionId: string,
-    chooseRequest: ChooseRequest, options?: Parameters<typeof customFetch>[1]): Promise<confirmDecisionResponse> => {
+    chooseRequest: ChooseRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<confirmDecisionResponse>(getConfirmDecisionUrl(decisionId),
+  return customFetch<string>(getConfirmDecisionUrl(decisionId),
   {
     ...options,
     method: 'POST',
@@ -1682,26 +1399,7 @@ export const useConfirmDecision = <TError = HTTPValidationError,
       > => {
       return useMutation(getConfirmDecisionMutationOptions(options), queryClient);
     }
-    export type reopenDecisionResponse200 = {
-  data: string
-  status: 200
-}
-
-export type reopenDecisionResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type reopenDecisionResponseSuccess = (reopenDecisionResponse200) & {
-  headers: Headers;
-};
-export type reopenDecisionResponseError = (reopenDecisionResponse422) & {
-  headers: Headers;
-};
-
-export type reopenDecisionResponse = (reopenDecisionResponseSuccess | reopenDecisionResponseError)
-
-export const getReopenDecisionUrl = (decisionId: string,) => {
+    export const getReopenDecisionUrl = (decisionId: string,) => {
 
 
 
@@ -1713,9 +1411,9 @@ export const getReopenDecisionUrl = (decisionId: string,) => {
  * @summary Reopen Decision
  */
 export const reopenDecision = async (decisionId: string,
-    chooseRequest: ChooseRequest, options?: Parameters<typeof customFetch>[1]): Promise<reopenDecisionResponse> => {
+    chooseRequest: ChooseRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<reopenDecisionResponse>(getReopenDecisionUrl(decisionId),
+  return customFetch<string>(getReopenDecisionUrl(decisionId),
   {
     ...options,
     method: 'POST',
@@ -1773,26 +1471,7 @@ export const useReopenDecision = <TError = HTTPValidationError,
       > => {
       return useMutation(getReopenDecisionMutationOptions(options), queryClient);
     }
-    export type createPartyResponse201 = {
-  data: PartyResponse
-  status: 201
-}
-
-export type createPartyResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type createPartyResponseSuccess = (createPartyResponse201) & {
-  headers: Headers;
-};
-export type createPartyResponseError = (createPartyResponse422) & {
-  headers: Headers;
-};
-
-export type createPartyResponse = (createPartyResponseSuccess | createPartyResponseError)
-
-export const getCreatePartyUrl = () => {
+    export const getCreatePartyUrl = () => {
 
 
 
@@ -1803,9 +1482,9 @@ export const getCreatePartyUrl = () => {
 /**
  * @summary Create Party
  */
-export const createParty = async (createPartyRequest: CreatePartyRequest, options?: Parameters<typeof customFetch>[1]): Promise<createPartyResponse> => {
+export const createParty = async (createPartyRequest: CreatePartyRequest, options?: Parameters<typeof customFetch>[1]): Promise<PartyResponse> => {
 
-  return customFetch<createPartyResponse>(getCreatePartyUrl(),
+  return customFetch<PartyResponse>(getCreatePartyUrl(),
   {
     ...options,
     method: 'POST',
@@ -1863,26 +1542,7 @@ export const useCreateParty = <TError = HTTPValidationError,
       > => {
       return useMutation(getCreatePartyMutationOptions(options), queryClient);
     }
-    export type updatePartyResponse200 = {
-  data: PartyResponse
-  status: 200
-}
-
-export type updatePartyResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type updatePartyResponseSuccess = (updatePartyResponse200) & {
-  headers: Headers;
-};
-export type updatePartyResponseError = (updatePartyResponse422) & {
-  headers: Headers;
-};
-
-export type updatePartyResponse = (updatePartyResponseSuccess | updatePartyResponseError)
-
-export const getUpdatePartyUrl = (partyId: string,) => {
+    export const getUpdatePartyUrl = (partyId: string,) => {
 
 
 
@@ -1894,9 +1554,9 @@ export const getUpdatePartyUrl = (partyId: string,) => {
  * @summary Update Party
  */
 export const updateParty = async (partyId: string,
-    updatePartyRequest: UpdatePartyRequest, options?: Parameters<typeof customFetch>[1]): Promise<updatePartyResponse> => {
+    updatePartyRequest: UpdatePartyRequest, options?: Parameters<typeof customFetch>[1]): Promise<PartyResponse> => {
 
-  return customFetch<updatePartyResponse>(getUpdatePartyUrl(partyId),
+  return customFetch<PartyResponse>(getUpdatePartyUrl(partyId),
   {
     ...options,
     method: 'PATCH',
@@ -1954,26 +1614,7 @@ export const useUpdateParty = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdatePartyMutationOptions(options), queryClient);
     }
-    export type createPlaceResponse201 = {
-  data: PlaceResponse
-  status: 201
-}
-
-export type createPlaceResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type createPlaceResponseSuccess = (createPlaceResponse201) & {
-  headers: Headers;
-};
-export type createPlaceResponseError = (createPlaceResponse422) & {
-  headers: Headers;
-};
-
-export type createPlaceResponse = (createPlaceResponseSuccess | createPlaceResponseError)
-
-export const getCreatePlaceUrl = () => {
+    export const getCreatePlaceUrl = () => {
 
 
 
@@ -1984,9 +1625,9 @@ export const getCreatePlaceUrl = () => {
 /**
  * @summary Create Place
  */
-export const createPlace = async (createPlaceRequest: CreatePlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<createPlaceResponse> => {
+export const createPlace = async (createPlaceRequest: CreatePlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<PlaceResponse> => {
 
-  return customFetch<createPlaceResponse>(getCreatePlaceUrl(),
+  return customFetch<PlaceResponse>(getCreatePlaceUrl(),
   {
     ...options,
     method: 'POST',
@@ -2044,26 +1685,7 @@ export const useCreatePlace = <TError = HTTPValidationError,
       > => {
       return useMutation(getCreatePlaceMutationOptions(options), queryClient);
     }
-    export type updatePlaceResponse200 = {
-  data: PlaceResponse
-  status: 200
-}
-
-export type updatePlaceResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type updatePlaceResponseSuccess = (updatePlaceResponse200) & {
-  headers: Headers;
-};
-export type updatePlaceResponseError = (updatePlaceResponse422) & {
-  headers: Headers;
-};
-
-export type updatePlaceResponse = (updatePlaceResponseSuccess | updatePlaceResponseError)
-
-export const getUpdatePlaceUrl = (placeId: string,) => {
+    export const getUpdatePlaceUrl = (placeId: string,) => {
 
 
 
@@ -2075,9 +1697,9 @@ export const getUpdatePlaceUrl = (placeId: string,) => {
  * @summary Update Place
  */
 export const updatePlace = async (placeId: string,
-    updatePlaceRequest: UpdatePlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<updatePlaceResponse> => {
+    updatePlaceRequest: UpdatePlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<PlaceResponse> => {
 
-  return customFetch<updatePlaceResponse>(getUpdatePlaceUrl(placeId),
+  return customFetch<PlaceResponse>(getUpdatePlaceUrl(placeId),
   {
     ...options,
     method: 'PATCH',
@@ -2135,19 +1757,7 @@ export const useUpdatePlace = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdatePlaceMutationOptions(options), queryClient);
     }
-    export type getHeldResponse200 = {
-  data: ChangeResponse[]
-  status: 200
-}
-
-export type getHeldResponseSuccess = (getHeldResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getHeldResponse = (getHeldResponseSuccess)
-
-export const getGetHeldUrl = () => {
+    export const getGetHeldUrl = () => {
 
 
 
@@ -2159,9 +1769,9 @@ export const getGetHeldUrl = () => {
  * Agent changes held for this person, newest first.
  * @summary Get Held
  */
-export const getHeld = async ( options?: Parameters<typeof customFetch>[1]): Promise<getHeldResponse> => {
+export const getHeld = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChangeResponse[]> => {
 
-  return customFetch<getHeldResponse>(getGetHeldUrl(),
+  return customFetch<ChangeResponse[]>(getGetHeldUrl(),
   {
     ...options,
     method: 'GET'
@@ -2260,25 +1870,6 @@ export function useGetHeld<TData = Awaited<ReturnType<typeof getHeld>>, TError =
 
 
 
-export type settleChangeResponse200 = {
-  data: ChangeResponse
-  status: 200
-}
-
-export type settleChangeResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type settleChangeResponseSuccess = (settleChangeResponse200) & {
-  headers: Headers;
-};
-export type settleChangeResponseError = (settleChangeResponse422) & {
-  headers: Headers;
-};
-
-export type settleChangeResponse = (settleChangeResponseSuccess | settleChangeResponseError)
-
 export const getSettleChangeUrl = (changeId: string,) => {
 
 
@@ -2291,9 +1882,9 @@ export const getSettleChangeUrl = (changeId: string,) => {
  * @summary Settle Change
  */
 export const settleChange = async (changeId: string,
-    settleRequest: SettleRequest, options?: Parameters<typeof customFetch>[1]): Promise<settleChangeResponse> => {
+    settleRequest: SettleRequest, options?: Parameters<typeof customFetch>[1]): Promise<ChangeResponse> => {
 
-  return customFetch<settleChangeResponse>(getSettleChangeUrl(changeId),
+  return customFetch<ChangeResponse>(getSettleChangeUrl(changeId),
   {
     ...options,
     method: 'POST',
@@ -2351,19 +1942,7 @@ export const useSettleChange = <TError = HTTPValidationError,
       > => {
       return useMutation(getSettleChangeMutationOptions(options), queryClient);
     }
-    export type getAgentChangesResponse200 = {
-  data: ChangeResponse[]
-  status: 200
-}
-
-export type getAgentChangesResponseSuccess = (getAgentChangesResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getAgentChangesResponse = (getAgentChangesResponseSuccess)
-
-export const getGetAgentChangesUrl = () => {
+    export const getGetAgentChangesUrl = () => {
 
 
 
@@ -2375,9 +1954,9 @@ export const getGetAgentChangesUrl = () => {
  * Agent changes applied to items this person owns, newest first; each can be undone.
  * @summary Get Agent Changes
  */
-export const getAgentChanges = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAgentChangesResponse> => {
+export const getAgentChanges = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChangeResponse[]> => {
 
-  return customFetch<getAgentChangesResponse>(getGetAgentChangesUrl(),
+  return customFetch<ChangeResponse[]>(getGetAgentChangesUrl(),
   {
     ...options,
     method: 'GET'
@@ -2476,25 +2055,6 @@ export function useGetAgentChanges<TData = Awaited<ReturnType<typeof getAgentCha
 
 
 
-export type undoChangeResponse200 = {
-  data: UndoResponse
-  status: 200
-}
-
-export type undoChangeResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type undoChangeResponseSuccess = (undoChangeResponse200) & {
-  headers: Headers;
-};
-export type undoChangeResponseError = (undoChangeResponse422) & {
-  headers: Headers;
-};
-
-export type undoChangeResponse = (undoChangeResponseSuccess | undoChangeResponseError)
-
 export const getUndoChangeUrl = (changeId: string,) => {
 
 
@@ -2506,9 +2066,9 @@ export const getUndoChangeUrl = (changeId: string,) => {
 /**
  * @summary Undo Change
  */
-export const undoChange = async (changeId: string, options?: Parameters<typeof customFetch>[1]): Promise<undoChangeResponse> => {
+export const undoChange = async (changeId: string, options?: Parameters<typeof customFetch>[1]): Promise<UndoResponse> => {
 
-  return customFetch<undoChangeResponse>(getUndoChangeUrl(changeId),
+  return customFetch<UndoResponse>(getUndoChangeUrl(changeId),
   {
     ...options,
     method: 'POST'
@@ -2566,19 +2126,7 @@ export const useUndoChange = <TError = HTTPValidationError,
       > => {
       return useMutation(getUndoChangeMutationOptions(options), queryClient);
     }
-    export type getAreasResponse200 = {
-  data: AreaViewResponse
-  status: 200
-}
-
-export type getAreasResponseSuccess = (getAreasResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getAreasResponse = (getAreasResponseSuccess)
-
-export const getGetAreasUrl = () => {
+    export const getGetAreasUrl = () => {
 
 
 
@@ -2590,9 +2138,9 @@ export const getGetAreasUrl = () => {
  * Each area's figures from the plan model's newest snapshot, as of its date.
  * @summary Get Areas
  */
-export const getAreas = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAreasResponse> => {
+export const getAreas = async ( options?: Parameters<typeof customFetch>[1]): Promise<AreaViewResponse> => {
 
-  return customFetch<getAreasResponse>(getGetAreasUrl(),
+  return customFetch<AreaViewResponse>(getGetAreasUrl(),
   {
     ...options,
     method: 'GET'
@@ -2691,25 +2239,6 @@ export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError
 
 
 
-export type getCostLinesResponse200 = {
-  data: CostLinesResponse
-  status: 200
-}
-
-export type getCostLinesResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getCostLinesResponseSuccess = (getCostLinesResponse200) & {
-  headers: Headers;
-};
-export type getCostLinesResponseError = (getCostLinesResponse422) & {
-  headers: Headers;
-};
-
-export type getCostLinesResponse = (getCostLinesResponseSuccess | getCostLinesResponseError)
-
 export const getGetCostLinesUrl = (itemId: string,) => {
 
 
@@ -2722,9 +2251,9 @@ export const getGetCostLinesUrl = (itemId: string,) => {
  * An item's cost lines from the newest snapshot, with their sums.
  * @summary Get Cost Lines
  */
-export const getCostLines = async (itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<getCostLinesResponse> => {
+export const getCostLines = async (itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<CostLinesResponse> => {
 
-  return customFetch<getCostLinesResponse>(getGetCostLinesUrl(itemId),
+  return customFetch<CostLinesResponse>(getGetCostLinesUrl(itemId),
   {
     ...options,
     method: 'GET'
@@ -2823,25 +2352,6 @@ export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>
 
 
 
-export type fileCaptureResponse201 = {
-  data: string
-  status: 201
-}
-
-export type fileCaptureResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type fileCaptureResponseSuccess = (fileCaptureResponse201) & {
-  headers: Headers;
-};
-export type fileCaptureResponseError = (fileCaptureResponse422) & {
-  headers: Headers;
-};
-
-export type fileCaptureResponse = (fileCaptureResponseSuccess | fileCaptureResponseError)
-
 export const getFileCaptureUrl = (captureId: string,) => {
 
 
@@ -2855,9 +2365,9 @@ export const getFileCaptureUrl = (captureId: string,) => {
  * @summary File Capture
  */
 export const fileCapture = async (captureId: string,
-    fileCaptureRequest: FileCaptureRequest, options?: Parameters<typeof customFetch>[1]): Promise<fileCaptureResponse> => {
+    fileCaptureRequest: FileCaptureRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<fileCaptureResponse>(getFileCaptureUrl(captureId),
+  return customFetch<string>(getFileCaptureUrl(captureId),
   {
     ...options,
     method: 'POST',
@@ -2918,26 +2428,7 @@ export const useFileCapture = <TError = HTTPValidationError,
       > => {
       return useMutation(getFileCaptureMutationOptions(options), queryClient);
     }
-    export type dismissCaptureResponse200 = {
-  data: string
-  status: 200
-}
-
-export type dismissCaptureResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type dismissCaptureResponseSuccess = (dismissCaptureResponse200) & {
-  headers: Headers;
-};
-export type dismissCaptureResponseError = (dismissCaptureResponse422) & {
-  headers: Headers;
-};
-
-export type dismissCaptureResponse = (dismissCaptureResponseSuccess | dismissCaptureResponseError)
-
-export const getDismissCaptureUrl = (captureId: string,) => {
+    export const getDismissCaptureUrl = (captureId: string,) => {
 
 
 
@@ -2949,9 +2440,9 @@ export const getDismissCaptureUrl = (captureId: string,) => {
  * @summary Dismiss Capture
  */
 export const dismissCapture = async (captureId: string,
-    dismissCaptureRequest: DismissCaptureRequest, options?: Parameters<typeof customFetch>[1]): Promise<dismissCaptureResponse> => {
+    dismissCaptureRequest: DismissCaptureRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<dismissCaptureResponse>(getDismissCaptureUrl(captureId),
+  return customFetch<string>(getDismissCaptureUrl(captureId),
   {
     ...options,
     method: 'POST',
@@ -3009,19 +2500,7 @@ export const useDismissCapture = <TError = HTTPValidationError,
       > => {
       return useMutation(getDismissCaptureMutationOptions(options), queryClient);
     }
-    export type getAreaTrendsResponse200 = {
-  data: AreaTrendResponse[]
-  status: 200
-}
-
-export type getAreaTrendsResponseSuccess = (getAreaTrendsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getAreaTrendsResponse = (getAreaTrendsResponseSuccess)
-
-export const getGetAreaTrendsUrl = () => {
+    export const getGetAreaTrendsUrl = () => {
 
 
 
@@ -3033,9 +2512,9 @@ export const getGetAreaTrendsUrl = () => {
  * Each area's budget, committed, and forecast over the snapshot dates, with bands.
  * @summary Get Area Trends
  */
-export const getAreaTrends = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAreaTrendsResponse> => {
+export const getAreaTrends = async ( options?: Parameters<typeof customFetch>[1]): Promise<AreaTrendResponse[]> => {
 
-  return customFetch<getAreaTrendsResponse>(getGetAreaTrendsUrl(),
+  return customFetch<AreaTrendResponse[]>(getGetAreaTrendsUrl(),
   {
     ...options,
     method: 'GET'

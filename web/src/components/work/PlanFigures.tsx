@@ -49,8 +49,7 @@ export function CostLines({
   itemId: string;
   empty: string;
 }) {
-  const { data } = useGetCostLines(itemId);
-  const view = data?.status === 200 ? data.data : undefined;
+  const { data: view } = useGetCostLines(itemId);
   if (!view) return null;
   return (
     <Card as="section" aria-labelledby="work-costs" className="space-y-4">

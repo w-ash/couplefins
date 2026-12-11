@@ -57,18 +57,16 @@ export function AdjustmentExportDialog({
 }) {
   const personId = useIdentityStore((s) => s.currentPersonId);
 
-  const { data: personsResponse } = useGetPersons();
-  const person = personsResponse?.data?.find((p) => p.id === personId);
+  const { data: persons } = useGetPersons();
+  const person = persons?.find((p) => p.id === personId);
 
   const {
-    data: previewResponse,
+    data: preview,
     isLoading,
     error,
   } = usePreviewAdjustments(personId ?? "", year, month, {
     query: { enabled: open && personId != null },
   });
-  const preview =
-    previewResponse?.status === 200 ? previewResponse.data : undefined;
 
   const [isDownloading, setIsDownloading] = useState(false);
   const [successMessage, setSuccessMessage] = useTemporary<string | null>(null);

@@ -41,7 +41,7 @@ function AddPaymentsControl({ loan }: { loan: LoanResponse }) {
     mutation: {
       onSuccess: (res) => {
         invalidate();
-        setAdded(res.status === 201 ? res.data.length : 0);
+        setAdded(res.length);
       },
     },
   });
@@ -144,8 +144,7 @@ export function LoansSection({
   owners: Owner[];
   getPersonColor: (id: string) => string;
 }) {
-  const { data: res } = useListLoans();
-  const records = res?.status === 200 ? res.data : [];
+  const { data: records = [] } = useListLoans();
   const [recording, setRecording] = useState(false);
   const [replacing, setReplacing] = useState<LoanResponse | null>(null);
   const [action, setAction] = useState<{
