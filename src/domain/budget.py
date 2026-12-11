@@ -52,7 +52,7 @@ class CategoryGroupBudgetStatus:
     personal_spending: Decimal | None = None
     # Same per-category breakdown as `categories`, but computed over the YTD
     # window — includes categories with spend in earlier months that have
-    # none in the currently viewed month (v1.7.2).
+    # none in the currently viewed month.
     ytd_categories: list[CategoryBreakdown] = Factory(list[CategoryBreakdown])
 
 
@@ -218,7 +218,7 @@ def _uncategorized_status_if_present(
 ) -> CategoryGroupBudgetStatus | None:
     """Synthesize the Uncategorized row when spending exists in categories
     with no group mapping — otherwise that spend vanishes from every status
-    and grand total (v1.7.2). Never budgetable: group_id=None has no
+    and grand total. Never budgetable: group_id=None has no
     CategoryGroup entity behind it."""
     if None not in ctx.month_by_group and None not in ctx.ytd_by_group:
         return None

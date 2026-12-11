@@ -28,8 +28,6 @@ _TOKEN_SHAPE: Final = re.compile(
 
 DEFAULT_LIFETIME: Final = timedelta(days=90)
 MAX_LIFETIME: Final = timedelta(days=365)
-# A lifetime above the default is the explicit long-lived choice, named on the list.
-LONG_LIVED_ABOVE: Final = DEFAULT_LIFETIME
 EXPIRY_CHOICES: Final = {"7d": 7, "30d": 30, "90d": 90, "365d": 365}
 DEFAULT_OVERLAP: Final = timedelta(days=7)
 WARNING_WINDOW: Final = timedelta(days=14)
@@ -174,7 +172,8 @@ def expiry(choice: str | date | None, now: datetime) -> datetime:
 
 
 def is_long_lived(created_at: datetime, expires_at: datetime) -> bool:
-    return expires_at - created_at > LONG_LIVED_ABOVE + timedelta(days=1)
+    """A lifetime above the default: the explicit long-lived choice."""
+    return expires_at - created_at > DEFAULT_LIFETIME + timedelta(days=1)
 
 
 def expiring_soon(expires_at: datetime, now: datetime, created_at: datetime) -> bool:

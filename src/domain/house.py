@@ -1,4 +1,4 @@
-"""House figures — every number the House page shows (v1.15.1).
+"""House figures — every number the House page shows.
 
 The records, and the pure functions that derive their totals, percents, and
 differences. The page renders the records and derives nothing. Money is
