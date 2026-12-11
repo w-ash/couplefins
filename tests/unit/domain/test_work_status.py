@@ -250,3 +250,24 @@ def test_a_project_with_only_undated_decisions_is_not_known() -> None:
     d = item("decision", parent=p.id)
     v = views([p, d])(p)
     assert (v.health, v.undated) == ("not_known", 0)
+
+
+def test_a_settled_project_with_no_dated_open_task_is_on_track() -> None:
+    p = item("project")
+    d = item("decision", parent=p.id, status="final")
+    chosen = item("option", parent=d.id, status="decided")
+    done = item("task", parent=chosen.id, status="done")
+    dropped = item("option", parent=d.id, status="dropped")
+    idle = item("task", parent=dropped.id)
+    v = views([p, d, chosen, done, dropped, idle])(p)
+    assert (v.health, v.undated) == ("on_track", 0)
+
+
+def test_an_open_option_under_a_decided_decision_is_not_open_work() -> None:
+    p = item("project")
+    d = item("decision", parent=p.id, status="decided")
+    chosen = item("option", parent=d.id, status="decided")
+    other = item("option", parent=d.id)
+    held = item("task", parent=other.id)
+    v = views([p, d, chosen, other, held])(p)
+    assert v.health == "on_track"

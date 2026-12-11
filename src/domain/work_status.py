@@ -10,7 +10,9 @@ today's date, so it stays true with no one keeping it.
   passed; else ready.
 - A project is not started, underway, or done (done only by its status, which needs
   nothing open under it). Its health is late, at risk (forecast past target), "not
-  known" (with the count of undated open tasks), or on track.
+  known" (with the count of undated open tasks, or live open work with no finish date
+  under it; settled decisions, chosen options, and work under options not chosen do not
+  count), or on track.
 - A decision's decide-by is the earliest date something after it needs it: its own firm
   due, or the start (or firm due) of what it blocks or turns on, less that work's lead
   time.
@@ -220,8 +222,15 @@ def decide_by(tracker: Tracker, decision: WorkItem) -> date | None:
 
 
 def _has_open_work(tracker: Tracker, project: WorkItem) -> bool:
+    """Whether anything open or on hold is live under the project.
+
+    Settled records (decided, final, done, dropped, merged), an option not chosen, and
+    anything under an option pending or not chosen do not count.
+    """
     return any(
-        not i.is_closed and i.status != "proposed"
+        i.status in {"open", "on_hold"}
+        and not (i.type == "option" and i.status == "open")
+        and not _inactive(tracker, i)
         for i in tracker.descendants(project.id)
     )
 
