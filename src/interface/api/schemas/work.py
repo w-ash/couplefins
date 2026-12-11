@@ -14,16 +14,13 @@ from src.domain.entities.work import (
     DateKind,
     ItemStatus,
     ItemType,
-    Party,
     PartyKind,
     Pick,
-    Place,
-    PriorityList,
     SettledOutcome,
     SharedWith,
-    TrackerChange,
     WorkItem,
 )
+from src.interface.api.schemas.types import Response
 
 
 class PriorityStepIn(BaseModel):
@@ -35,37 +32,23 @@ class CreatePriorityListRequest(BaseModel):
     steps: list[PriorityStepIn] = Field(min_length=1, max_length=30)
 
 
-class PriorityStepResponse(BaseModel):
+class PriorityStepResponse(Response):
     position: int
     text: str
     item_ids: list[UUID]
 
 
-class PriorityListResponse(BaseModel):
+class PriorityListResponse(Response):
     id: UUID
     writer_person_id: UUID
     written_at: datetime
     steps: list[PriorityStepResponse]
 
-    @classmethod
-    def from_domain(cls, lst: PriorityList) -> PriorityListResponse:
-        return cls(
-            id=lst.id,
-            writer_person_id=lst.writer_person_id,
-            written_at=lst.written_at,
-            steps=[
-                PriorityStepResponse(
-                    position=s.position, text=s.text, item_ids=list(s.item_ids)
-                )
-                for s in lst.steps
-            ],
-        )
-
 
 # --- Reads ---------------------------------------------------------------
 
 
-class ItemDateResponse(BaseModel):
+class ItemDateResponse(Response):
     kind: DateKind
     value: date | None
     source: str
@@ -153,14 +136,8 @@ class WorkItemResponse(BaseModel):
             fallback_option_id=item.fallback_option_id,
             merged_into_id=item.merged_into_id,
             dates=[
-                ItemDateResponse(
-                    kind=d.kind,
-                    value=d.value,
-                    source=d.source,
-                    confirmed_on=d.confirmed_on,
-                )
-                for d in read.dates
-                if d.item_id == item.id
+                ItemDateResponse.model_validate(d)
+                for d in read.tracker.dates.get(item.id, {}).values()
             ],
             blocker_ids=[x.blocker_id for x in read.links if x.item_id == item.id],
             place_ids=[p.place_id for p in read.item_places if p.item_id == item.id],
@@ -168,7 +145,7 @@ class WorkItemResponse(BaseModel):
         )
 
 
-class PartyResponse(BaseModel):
+class PartyResponse(Response):
     id: UUID
     name: str
     kind: PartyKind
@@ -180,41 +157,16 @@ class PartyResponse(BaseModel):
     referred_by_id: UUID | None
     person_id: UUID | None
 
-    @classmethod
-    def from_domain(cls, p: Party) -> PartyResponse:
-        return cls(
-            id=p.id,
-            name=p.name,
-            kind=p.kind,
-            other_names=list(p.other_names),
-            member_of_id=p.member_of_id,
-            reach_by_id=p.reach_by_id,
-            trade=p.trade,
-            license=p.license,
-            referred_by_id=p.referred_by_id,
-            person_id=p.person_id,
-        )
 
-
-class PlaceResponse(BaseModel):
+class PlaceResponse(Response):
     id: UUID
     name: str
     other_names: list[str]
     part_of_id: UUID | None
     area_key: str | None
 
-    @classmethod
-    def from_domain(cls, p: Place) -> PlaceResponse:
-        return cls(
-            id=p.id,
-            name=p.name,
-            other_names=list(p.other_names),
-            part_of_id=p.part_of_id,
-            area_key=p.area_key,
-        )
 
-
-class WorkLinkResponse(BaseModel):
+class WorkLinkResponse(Response):
     id: UUID
     item_id: UUID
     blocker_id: UUID
@@ -234,16 +186,13 @@ class TrackerResponse(BaseModel):
         return cls(
             as_of=read.now,
             items=[WorkItemResponse.build(read, i) for i in read.items.values()],
-            links=[
-                WorkLinkResponse(id=x.id, item_id=x.item_id, blocker_id=x.blocker_id)
-                for x in read.links
-            ],
-            parties=[PartyResponse.from_domain(p) for p in read.parties.values()],
-            places=[PlaceResponse.from_domain(p) for p in read.places.values()],
+            links=[WorkLinkResponse.model_validate(x) for x in read.links],
+            parties=[PartyResponse.model_validate(p) for p in read.parties.values()],
+            places=[PlaceResponse.model_validate(p) for p in read.places.values()],
         )
 
 
-class ChangeResponse(BaseModel):
+class ChangeResponse(Response):
     id: UUID
     record_table: str
     record_id: UUID
@@ -266,32 +215,6 @@ class ChangeResponse(BaseModel):
     settled_by_person_id: UUID | None
     settled_at: datetime | None
     settled_outcome: SettledOutcome | None
-
-    @classmethod
-    def from_domain(cls, c: TrackerChange) -> ChangeResponse:
-        return cls(
-            id=c.id,
-            record_table=c.record_table,
-            record_id=c.record_id,
-            at=c.at,
-            actor_kind=c.actor_kind,
-            person_id=c.person_id,
-            for_person_id=c.for_person_id,
-            token_name=c.token_name,
-            agent_label=c.agent_label,
-            channel=c.channel,
-            field=c.field,
-            value_read=c.value_read,
-            old_value=c.old_value,
-            new_value=c.new_value,
-            why=c.why,
-            source=c.source,
-            state=c.state,
-            reverses_change_id=c.reverses_change_id,
-            settled_by_person_id=c.settled_by_person_id,
-            settled_at=c.settled_at,
-            settled_outcome=c.settled_outcome,
-        )
 
 
 # --- Writes: every one says why ------------------------------------------
@@ -480,7 +403,7 @@ class FirstViewStep(BaseModel):
     projects: list[FirstViewLine]
 
 
-class CaptureOut(BaseModel):
+class CaptureOut(Response):
     id: UUID
     text: str
     captured_at: datetime
@@ -533,8 +456,5 @@ class FirstViewResponse(BaseModel):
             firm_dues=FirstViewSection.from_domain(view.firm_dues),
             held=view.held,
             agent_changes=view.agent_changes,
-            captures=[
-                CaptureOut(id=c.id, text=c.text, captured_at=c.captured_at)
-                for c in view.captures
-            ],
+            captures=[CaptureOut.model_validate(c) for c in view.captures],
         )

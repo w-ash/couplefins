@@ -10,12 +10,12 @@ from src.application.use_cases._shared.command_validators import as_validation_e
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     ITEMS,
-    UPDATABLE,
     ChangeRecorder,
     WriteContext,
     apply_item_changes,
     built,
     check_no_loop,
+    check_updatable,
     field_value,
     patched,
     require_fallback,
@@ -62,9 +62,7 @@ class CreateItemCommand:
 async def create_item(uow: UnitOfWorkProtocol, command: CreateItemCommand) -> WorkItem:
     """Create an item with a new ref; record a change per field set."""
     recorder = ChangeRecorder.start(command.ctx)
-    unknown = set(command.fields) - UPDATABLE
-    if unknown:
-        raise ValidationError(f"Cannot set {', '.join(sorted(unknown))} here")
+    check_updatable(command.fields)
     await _check_parent(uow, command.type, command.parent_id)
     pick: Pick | None = "one" if command.type == "decision" else None
     base = {"pick": pick, **command.fields}

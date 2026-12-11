@@ -80,9 +80,6 @@ class Tracker:
     def descendants(self, item_id: UUID) -> list[WorkItem]:
         return descendants(item_id, self.items.values())
 
-    def ancestors(self, item: WorkItem) -> list[WorkItem]:
-        return ancestors(item, self.items)
-
     def date_of(self, item_id: UUID, kind: DateKind) -> date | None:
         found = self.dates.get(item_id, {}).get(kind)
         return found.value if found else None
@@ -116,7 +113,7 @@ def _resolved(tracker: Tracker, blocker_id: UUID) -> bool:
 
 def unresolved_blockers(tracker: Tracker, item: WorkItem) -> list[UUID]:
     """Blockers on the item or on anything above it that still block."""
-    chain = {item.id, *(a.id for a in tracker.ancestors(item))}
+    chain = {item.id, *(a.id for a in ancestors(item, tracker.items))}
     return [
         link.blocker_id
         for link in tracker.links
@@ -129,7 +126,7 @@ def unresolved_blockers(tracker: Tracker, item: WorkItem) -> list[UUID]:
 def _inactive(tracker: Tracker, item: WorkItem) -> bool:
     return any(
         a.type == "option" and a.status in {"open", "dropped"}
-        for a in tracker.ancestors(item)
+        for a in ancestors(item, tracker.items)
     )
 
 
@@ -300,7 +297,7 @@ def item_view(tracker: Tracker, item: WorkItem, now: datetime) -> ItemStatusView
             undated=view.undated,
         )
     if item.type == "decision":
-        state: ItemState = item.status if item.status != "on_hold" else "on_hold"
+        state: ItemState = item.status
         if item.status == "open" and unresolved_blockers(tracker, item):
             state = "blocked"
         return ItemStatusView(

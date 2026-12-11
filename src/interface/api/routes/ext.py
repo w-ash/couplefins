@@ -28,7 +28,6 @@ from src.application.use_cases.work.checks import run_checks
 from src.application.use_cases.work.export import export_tracker, newest_change_id
 from src.application.use_cases.work.import_batch import IMPORTED, import_batch
 from src.application.use_cases.work.notices import TickKind
-from src.domain.entities.work import OPEN_STATUSES
 from src.infrastructure.events.event_bus import event_bus
 from src.infrastructure.events.tracker_version import tracker_version
 from src.interface.api.dependencies import (
@@ -36,6 +35,7 @@ from src.interface.api.dependencies import (
     refuse_undeclared_scope,
     require_scope,
 )
+from src.interface.api.routes.work import run_and_broadcast
 from src.interface.api.schemas.ext import TokenSelfResponse
 from src.interface.api.schemas.money import SnapshotPushRequest, SnapshotPushResponse
 from src.interface.api.schemas.read_api import (
@@ -94,7 +94,11 @@ async def import_tracker_batch(
     result = await execute_use_case(import_batch, ctx, body.to_domain())
     if any(result.added.values()):
         event_bus.broadcast("work")
-    return ImportResponse.from_domain(result)
+    return ImportResponse(
+        added=dict(result.added),
+        unchanged=dict(result.unchanged),
+        refs=dict(result.refs),
+    )
 
 
 @router.get("/tracker/checks", dependencies=[Depends(TRACKER_READ)])
@@ -159,8 +163,7 @@ async def put_money_snapshots(
     command = PushSnapshotsCommand(
         as_of=body.as_of, areas=body.area_inputs(), lines=body.line_inputs()
     )
-    result = await execute_use_case(push_snapshots, command)
-    event_bus.broadcast("work")
+    result = await run_and_broadcast(push_snapshots, command)
     return SnapshotPushResponse.from_domain(result)
 
 
@@ -189,11 +192,10 @@ async def get_tracker_notices(
 
 
 async def _tick(ref: str, body: TickRequest, kind: TickKind) -> TickResponse:
-    reply = await execute_use_case(
+    reply = await run_and_broadcast(
         notices.tick, body.event_id, body.person_id, ref, kind, body.at
     )
-    event_bus.broadcast("work")
-    return TickResponse(ref=reply.ref, status=reply.status, state=reply.state)
+    return TickResponse.model_validate(reply)
 
 
 @router.post("/tracker/items/{ref}/done", dependencies=[Depends(NOTICES_REPLY)])
@@ -219,17 +221,13 @@ async def capture(
     body: CaptureRequest,
 ) -> CaptureResponse:
     """A thought captured on a phone, to file later."""
-    saved = await execute_use_case(
+    saved = await run_and_broadcast(
         notices.capture, body.event_id, body.person_id, body.text, body.at
     )
-    event_bus.broadcast("work")
     return CaptureResponse(id=saved.id)
 
 
 @router.get("/tracker/open-items", dependencies=[Depends(TRACKER_READ)])
 async def get_open_items() -> OpenItemsResponse:
     """Open items with what would show progress, for the morning check."""
-    export = ExportResponse.build(await execute_use_case(export_tracker))
-    return OpenItemsResponse(
-        items=[i for i in export.items if i.status in OPEN_STATUSES]
-    )
+    return OpenItemsResponse.build(await execute_use_case(export_tracker))

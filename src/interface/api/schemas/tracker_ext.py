@@ -16,7 +16,6 @@ from src.application.use_cases.work.import_batch import (
     ImportLink,
     ImportParty,
     ImportPlace,
-    ImportResult,
 )
 from src.domain.entities.work import (
     DateKind,
@@ -173,14 +172,6 @@ class ImportResponse(BaseModel):
     added: dict[str, int]
     unchanged: dict[str, int]
     refs: dict[str, str]
-
-    @classmethod
-    def from_domain(cls, result: ImportResult) -> ImportResponse:
-        return cls(
-            added=dict(result.added),
-            unchanged=dict(result.unchanged),
-            refs=dict(result.refs),
-        )
 
 
 class LinkRefs(BaseModel):

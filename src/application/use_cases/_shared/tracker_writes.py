@@ -6,7 +6,7 @@ and the value read (rule 8), and, for writes that change the graph, takes the ad
 lock and runs the loop check (rule 1).
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Final, cast
 from uuid import UUID, uuid4
@@ -341,6 +341,13 @@ async def require_fallback(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
         as_validation_error(check_fallback, item, option)
 
 
+def check_updatable(names: Iterable[str]) -> None:
+    """Raise ValidationError for a field a plain write may not set."""
+    bad = set(names) - UPDATABLE
+    if bad:
+        raise ValidationError(f"Cannot change {', '.join(sorted(bad))} here")
+
+
 async def apply_item_changes(
     uow: UnitOfWorkProtocol,
     recorder: ChangeRecorder,
@@ -353,9 +360,7 @@ async def apply_item_changes(
 
     ``reverses`` names the change these undo.
     """
-    bad = set(changes) - UPDATABLE
-    if bad:
-        raise ValidationError(f"Cannot change {', '.join(sorted(bad))} here")
+    check_updatable(changes)
     new_status = changes.get("status")
     if new_status in {"decided", "final"}:
         raise ValidationError("Record a decision's choice with Choose")
