@@ -1,7 +1,8 @@
 from abc import abstractmethod
+from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import CursorResult, delete as sa_delete, func, select
+from sqlalchemy import CursorResult, Select, delete as sa_delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import Executable
 
@@ -24,6 +25,21 @@ def optional_uuid(value: str | None) -> UUID | None:
 def optional_str(value: UUID | None) -> str | None:
     """A nullable id as its column string, or None."""
     return str(value) if value else None
+
+
+def optional_date(value: str | None) -> date | None:
+    """A nullable ISO date column as a date, or None."""
+    return date.fromisoformat(value) if value else None
+
+
+def optional_datetime(value: str | None) -> datetime | None:
+    """A nullable ISO time column as a datetime, or None."""
+    return datetime.fromisoformat(value) if value else None
+
+
+def optional_iso(value: date | None) -> str | None:
+    """A nullable date or datetime as its ISO column string, or None."""
+    return value.isoformat() if value else None
 
 
 class NoDeleteRepository[TEntity, TModel: Base]:
@@ -53,12 +69,21 @@ class NoDeleteRepository[TEntity, TModel: Base]:
         stmt = select(self._model_class).where(
             self._model_class.id.in_([str(i) for i in ids])  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownArgumentType]
         )
-        result = await self._session.execute(stmt)
-        return [self._to_domain(row) for row in result.scalars().all()]
+        return await self._many(stmt)
 
     async def get_all(self) -> list[TEntity]:
-        result = await self._session.execute(select(self._model_class))
-        return [self._to_domain(row) for row in result.scalars().all()]
+        return await self._many(select(self._model_class))
+
+    async def _many(self, stmt: Select[TModel]) -> list[TEntity]:
+        """Every row ``stmt`` selects, in its order."""
+        return [
+            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
+        ]
+
+    async def _one(self, stmt: Select[TModel]) -> TEntity | None:
+        """The one row ``stmt`` selects, or None."""
+        model = (await self._session.execute(stmt)).scalar_one_or_none()
+        return self._to_domain(model) if model else None
 
     async def save(self, entity: TEntity) -> TEntity:
         model = self._to_model(entity)

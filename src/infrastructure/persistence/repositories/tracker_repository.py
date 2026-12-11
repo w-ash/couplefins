@@ -1,9 +1,9 @@
 """SQLAlchemy repositories of the work tracker. None has a delete (rule 7)."""
 
-from datetime import date, datetime
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.work import (
@@ -49,20 +49,15 @@ from src.infrastructure.persistence.models.work_models import (
 )
 from src.infrastructure.persistence.repositories.base import (
     NoDeleteRepository,
+    optional_date,
+    optional_datetime,
+    optional_iso,
     optional_str,
     optional_uuid,
 )
 
 # The one advisory lock key for tracker graph writes ("cfwg" in ASCII).
 GRAPH_LOCK_KEY = 0x63667767
-
-
-def _d(value: str | None) -> date | None:
-    return date.fromisoformat(value) if value else None
-
-
-def _ds(value: date | None) -> str | None:
-    return value.isoformat() if value else None
 
 
 def _maybe[S: str](raw: str | None, allowed: tuple[S, ...], what: str) -> S | None:
@@ -88,10 +83,10 @@ class WorkItemRepository(NoDeleteRepository[WorkItem, WorkItemModel]):
             owner_person_id=optional_uuid(model.owner_person_id),
             doer_party_id=optional_uuid(model.doer_party_id),
             waiting_on_party_id=optional_uuid(model.waiting_on_party_id),
-            asked_on=_d(model.asked_on),
-            expect_by=_d(model.expect_by),
-            target=_d(model.target),
-            firm_due=_d(model.firm_due),
+            asked_on=optional_date(model.asked_on),
+            expect_by=optional_date(model.expect_by),
+            target=optional_date(model.target),
+            firm_due=optional_date(model.firm_due),
             firm_due_set_by_party_id=optional_uuid(model.firm_due_set_by_party_id),
             miss_cost=model.miss_cost,
             lead_time_days=model.lead_time_days,
@@ -119,10 +114,10 @@ class WorkItemRepository(NoDeleteRepository[WorkItem, WorkItemModel]):
             owner_person_id=optional_str(entity.owner_person_id),
             doer_party_id=optional_str(entity.doer_party_id),
             waiting_on_party_id=optional_str(entity.waiting_on_party_id),
-            asked_on=_ds(entity.asked_on),
-            expect_by=_ds(entity.expect_by),
-            target=_ds(entity.target),
-            firm_due=_ds(entity.firm_due),
+            asked_on=optional_iso(entity.asked_on),
+            expect_by=optional_iso(entity.expect_by),
+            target=optional_iso(entity.target),
+            firm_due=optional_iso(entity.firm_due),
             firm_due_set_by_party_id=optional_str(entity.firm_due_set_by_party_id),
             miss_cost=entity.miss_cost,
             lead_time_days=entity.lead_time_days,
@@ -140,14 +135,11 @@ class WorkItemRepository(NoDeleteRepository[WorkItem, WorkItemModel]):
 
     async def get_by_ref(self, ref: int) -> WorkItem | None:
         stmt = select(WorkItemModel).where(WorkItemModel.ref == ref)
-        model = (await self._session.execute(stmt)).scalar_one_or_none()
-        return self._to_domain(model) if model else None
+        return await self._one(stmt)
 
     async def list_all(self) -> list[WorkItem]:
         stmt = select(WorkItemModel).order_by(WorkItemModel.ref)
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._many(stmt)
 
     async def next_ref(self) -> int:
         return int(
@@ -163,8 +155,7 @@ class WorkItemRepository(NoDeleteRepository[WorkItem, WorkItemModel]):
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        model = (await self._session.execute(stmt)).scalar_one_or_none()
-        return self._to_domain(model) if model else None
+        return await self._one(stmt)
 
     async def lock_graph(self) -> None:
         await self._session.execute(
@@ -181,9 +172,9 @@ class ItemDateRepository(NoDeleteRepository[ItemDate, WorkItemDateModel]):
             id=UUID(model.id),
             item_id=UUID(model.item_id),
             kind=parse_literal(model.kind, DATE_KINDS, "date kind"),
-            value=_d(model.value),
+            value=optional_date(model.value),
             source=model.source,
-            confirmed_on=_d(model.confirmed_on),
+            confirmed_on=optional_date(model.confirmed_on),
         )
 
     @staticmethod
@@ -192,9 +183,9 @@ class ItemDateRepository(NoDeleteRepository[ItemDate, WorkItemDateModel]):
             id=str(entity.id),
             item_id=str(entity.item_id),
             kind=entity.kind,
-            value=_ds(entity.value),
+            value=optional_iso(entity.value),
             source=entity.source,
-            confirmed_on=_ds(entity.confirmed_on),
+            confirmed_on=optional_iso(entity.confirmed_on),
         )
 
     async def list_all(self) -> list[ItemDate]:
@@ -204,9 +195,7 @@ class ItemDateRepository(NoDeleteRepository[ItemDate, WorkItemDateModel]):
         stmt = select(WorkItemDateModel).where(
             WorkItemDateModel.item_id == str(item_id)
         )
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._many(stmt)
 
 
 class WorkLinkRepository(NoDeleteRepository[WorkLink, WorkLinkModel]):
@@ -232,14 +221,9 @@ class WorkLinkRepository(NoDeleteRepository[WorkLink, WorkLinkModel]):
             ended_change_id=optional_str(entity.ended_change_id),
         )
 
-    async def list_all(self) -> list[WorkLink]:
-        return await self.get_all()
-
     async def list_active(self) -> list[WorkLink]:
         stmt = select(WorkLinkModel).where(WorkLinkModel.ended_change_id.is_(None))
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._many(stmt)
 
 
 class ItemPlaceRepository(NoDeleteRepository[ItemPlace, WorkItemPlaceModel]):
@@ -267,9 +251,7 @@ class ItemPlaceRepository(NoDeleteRepository[ItemPlace, WorkItemPlaceModel]):
         stmt = select(WorkItemPlaceModel).where(
             WorkItemPlaceModel.ended_change_id.is_(None)
         )
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._many(stmt)
 
 
 class FormerIdRepository:
@@ -338,9 +320,7 @@ class PartyRepository(NoDeleteRepository[Party, PartyModel]):
 
     async def list_all(self) -> list[Party]:
         stmt = select(PartyModel).order_by(func.lower(PartyModel.name), PartyModel.id)
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._many(stmt)
 
 
 class PlaceRepository(NoDeleteRepository[Place, PlaceModel]):
@@ -368,9 +348,7 @@ class PlaceRepository(NoDeleteRepository[Place, PlaceModel]):
 
     async def list_all(self) -> list[Place]:
         stmt = select(PlaceModel).order_by(func.lower(PlaceModel.name), PlaceModel.id)
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._many(stmt)
 
 
 class PriorityListRepository:
@@ -488,9 +466,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
             state=parse_literal(model.state, CHANGE_STATES, "change state"),
             reverses_change_id=optional_uuid(model.reverses_change_id),
             settled_by_person_id=optional_uuid(model.settled_by_person_id),
-            settled_at=datetime.fromisoformat(model.settled_at)
-            if model.settled_at
-            else None,
+            settled_at=optional_datetime(model.settled_at),
             settled_outcome=_maybe(model.settled_outcome, SETTLED_OUTCOMES, "outcome"),
         )
 
@@ -516,7 +492,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
             state=entity.state,
             reverses_change_id=optional_str(entity.reverses_change_id),
             settled_by_person_id=optional_str(entity.settled_by_person_id),
-            settled_at=entity.settled_at.isoformat() if entity.settled_at else None,
+            settled_at=optional_iso(entity.settled_at),
             settled_outcome=entity.settled_outcome,
         )
 
@@ -539,45 +515,33 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
+    async def _newest_first(
+        self, condition: ColumnElement[bool]
+    ) -> list[TrackerChange]:
+        return await self._many(
+            select(TrackerChangeModel)
+            .where(condition)
+            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.seq.desc())
+        )
+
     async def list_for_records(self, record_ids: list[UUID]) -> list[TrackerChange]:
         if not record_ids:
             return []
-        stmt = (
-            select(TrackerChangeModel)
-            .where(TrackerChangeModel.record_id.in_([str(r) for r in record_ids]))
-            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.seq.desc())
+        return await self._newest_first(
+            TrackerChangeModel.record_id.in_([str(r) for r in record_ids])
         )
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
 
     async def list_all(self) -> list[TrackerChange]:
         stmt = select(TrackerChangeModel).order_by(
             TrackerChangeModel.at, TrackerChangeModel.seq
         )
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._many(stmt)
 
     async def list_by_state(self, state: str) -> list[TrackerChange]:
-        stmt = (
-            select(TrackerChangeModel)
-            .where(TrackerChangeModel.state == state)
-            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.seq.desc())
-        )
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._newest_first(TrackerChangeModel.state == state)
 
     async def list_by_actor(self, actor_kind: str) -> list[TrackerChange]:
-        stmt = (
-            select(TrackerChangeModel)
-            .where(TrackerChangeModel.actor_kind == actor_kind)
-            .order_by(TrackerChangeModel.at.desc(), TrackerChangeModel.seq.desc())
-        )
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._newest_first(TrackerChangeModel.actor_kind == actor_kind)
 
     async def last_change_times(self) -> dict[UUID, datetime]:
         stmt = select(
@@ -642,9 +606,7 @@ class CaptureRepository(NoDeleteRepository[WorkCapture, WorkCaptureModel]):
         stmt = select(WorkCaptureModel).order_by(
             WorkCaptureModel.captured_at, WorkCaptureModel.id
         )
-        return [
-            self._to_domain(m) for m in (await self._session.execute(stmt)).scalars()
-        ]
+        return await self._many(stmt)
 
 
 class NoticeEventRepository:
