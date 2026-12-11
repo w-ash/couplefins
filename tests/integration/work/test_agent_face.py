@@ -593,6 +593,54 @@ class TestChangeRecordsAndTiers:
             )
             assert task["status"] == "open"
 
+    async def test_proposed_task_stays_out_of_open_counts(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            parent = await _ref(client, writer, "Shed")
+            dry = await call(
+                client,
+                writer,
+                "add_work_item",
+                type="task",
+                title="Maybe paint it",
+                parent=parent,
+                proposed=True,
+                why="a guess from a chat",
+                source="text 4",
+            )
+            assert dry == {
+                "dry_run": True,
+                "would_create": "task",
+                "status": "proposed",
+            }
+            made = await call(
+                client,
+                writer,
+                "add_work_item",
+                type="task",
+                title="Maybe paint it",
+                parent=parent,
+                proposed=True,
+                why="a guess from a chat",
+                source="text 4",
+                agent_label="planner",
+                dry_run=False,
+            )
+            assert made["status"] == "proposed"
+            checks = (
+                await client.get("/api/ext/v1/tracker/checks", auth=writer)
+            ).json()
+            assert checks["counts"]["task"] == {"open": 1, "proposed": 1}
+            view = (await client.get("/api/v1/work", auth=auth)).json()
+            assert "Maybe paint it" not in {x["title"] for x in view["mine"]["lines"]}
+            item = await call(client, writer, "get_work_item", item=made["ref"])
+            assert item["status"] == "proposed"
+            assert "checker (self-declared: planner)" in {
+                h["by"] for h in item["history"]
+            }
+
     async def test_held_change_survives_a_restart_and_settles(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)

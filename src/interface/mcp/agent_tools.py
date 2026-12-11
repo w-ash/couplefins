@@ -106,7 +106,8 @@ CREATE_SCHEMA = tool_schema(
     "add_work_item",
     (
         "Add an item. A task applies at once under its parent; a project, decision, or "
-        "option lands Proposed until an owner says yes."
+        "option lands Proposed until an owner says yes. Set proposed for a task the "
+        "source does not state plainly: it lands Proposed too."
     ),
     {
         "type": {"type": "string", "enum": list(ITEM_TYPES)},
@@ -118,6 +119,14 @@ CREATE_SCHEMA = tool_schema(
         "fields": {
             "type": "object",
             "description": "Other fields, as update_work_item.",
+        },
+        "proposed": {
+            "type": "boolean",
+            "description": (
+                "Default false: a task applies at once. True when the source does not "
+                "state the task plainly: it lands Proposed, out of open counts until an "
+                "owner says yes."
+            ),
         },
         **_WRITE_PROPS,
     },
@@ -260,6 +269,7 @@ async def _create(
         else {},
         ctx=_ctx(args, principal),
         dry_run=_dry(args),
+        proposed=args.get("proposed") is True,
     )
     result = await execute_use_case(agent_create_item, command)
     if result.item is None:

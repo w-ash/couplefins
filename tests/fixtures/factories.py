@@ -6,6 +6,8 @@ import uuid
 
 import attrs
 
+from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.constants import DEFAULT_MANUAL_ACCOUNT, HOUSE_CONTRIBUTION_CATEGORY
 from src.domain.entities.account import (
     Account,
@@ -32,7 +34,7 @@ from src.domain.entities.settlement_transaction_link import SettlementTransactio
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.transaction_edit import TransactionEdit
 from src.domain.entities.upload import Upload
-from src.domain.entities.work import WorkItem
+from src.domain.entities.work import WorkCapture, WorkItem
 from src.domain.house import (
     ObligationFigures,
     OwnerAmount,
@@ -555,3 +557,39 @@ def make_work_item(**changes: Any) -> WorkItem:
         ),
         **changes,
     )
+
+
+def make_capture(**changes: Any) -> WorkCapture:
+    """Alice's open capture; `changes` replace any field."""
+    return attrs.evolve(
+        WorkCapture(
+            id=uuid.uuid4(),
+            person_id=ALICE.id,
+            text="Ask about the gate",
+            captured_at=datetime(2026, 12, 9, 15, tzinfo=UTC),
+        ),
+        **changes,
+    )
+
+
+def make_agent_context(
+    for_person: Person = ALICE, label: str | None = None
+) -> WriteContext:
+    """A write by the agent-write token "checker", acting for ``for_person``."""
+    principal = ServicePrincipal(
+        token_id=uuid.uuid4(),
+        name="checker",
+        role="agent-write",
+        scopes=("tracker:read", "tracker:write"),
+        for_person_id=for_person.id,
+        expires_at=datetime(2027, 6, 1, tzinfo=UTC),
+        expiring_soon=False,
+    )
+    return WriteContext(
+        actor=Actor.agent(principal, label), why="From a source", source="mail 7"
+    )
+
+
+def make_person_context(person: Person = ALICE) -> WriteContext:
+    """A write by ``person`` on the Work pages."""
+    return WriteContext(actor=Actor.person(person.id), why="On the Work page")

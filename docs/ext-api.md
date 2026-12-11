@@ -140,7 +140,7 @@ error="invalid_token"`. The sync job does not use it.
 | `search_work` | `tracker:read` | Items with their computed state; filter by text, type, state, open only |
 | `get_work_item` | `tracker:read` | One item in full, with dates, blockers, places, children, history |
 | `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, agent_label, dry_run}`; each field applied, held, or refused by tier |
-| `add_work_item` | `tracker:write` | `{type, title, parent, fields, why, source, agent_label, dry_run}`; a task applies, a project, decision, or option lands Proposed |
+| `add_work_item` | `tracker:write` | `{type, title, parent, fields, proposed, why, source, agent_label, dry_run}`; a task applies, or lands Proposed with `proposed`; a project, decision, or option lands Proposed |
 | `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; a stale date is held |
 | `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, agent_label, dry_run}` |
 
@@ -149,6 +149,10 @@ A token sees only the tools its scopes allow: `agent-read` the two read tools,
 error and writes nothing. `dry_run` defaults to true. Every write
 needs `why` and `source`; `item` is a ref (`W-12`) or a former ID. `add_work_item`
 refuses a field given both beside `fields` and in it (`title` beside `fields.title`).
+`proposed` (default false) is for a task whose source does not state it plainly: the
+task lands Proposed, out of open counts and the first view until an owner sets it open,
+like an agent's project, decision, or option. A task a source states plainly leaves it
+out and applies at once.
 
 `agent_label` is optional: a short name the agent gives itself, 1 to 40 letters, digits,
 spaces, dots, dashes, or underscores, starting with a letter or digit (trimmed; empty

@@ -6,8 +6,8 @@ acts for, or is refused (the "who may change what" table in docs/backlog/v1.17.x
   from the party that set it, lead time, and new tasks.
 - Held: owner; type and parent; merge; drop; a decision's outcome and settings; area;
   title, target, and sharing; and any stale write (the agent read a value that has since
-  changed). New projects, decisions, and options land Proposed, outside counts until an
-  owner says yes.
+  changed). New projects, decisions, and options, and a new task whose source is
+  unclear, land Proposed, outside counts until an owner says yes.
 - Never: choosing an option, a person's notes, and deletes.
 
 Every agent write carries why, source, and the values the agent read (``expect``), and
@@ -168,6 +168,8 @@ class AgentCreateCommand:
     ctx: WriteContext
     fields: Mapping[str, object] = {}
     dry_run: bool = True
+    # The source does not state the work plainly: the item lands Proposed.
+    proposed: bool = False
 
 
 @define(frozen=True, slots=True)
@@ -176,9 +178,10 @@ class AgentCreateResult:
     status: ItemStatus
 
 
-def agent_create_status(item_type: ItemType) -> ItemStatus:
-    """New tasks land open; new projects, decisions, and options land Proposed."""
-    return "open" if item_type == "task" else "proposed"
+def agent_create_status(item_type: ItemType, proposed: bool = False) -> ItemStatus:
+    """A new task lands open unless ``proposed``; a new project, decision, or option
+    lands Proposed."""
+    return "open" if item_type == "task" and not proposed else "proposed"
 
 
 async def agent_create_item(
@@ -191,7 +194,7 @@ async def agent_create_item(
         raise ValidationError(
             f"An agent does not set {', '.join(sorted(refused))} on a new item"
         )
-    status = agent_create_status(command.type)
+    status = agent_create_status(command.type, command.proposed)
     if command.dry_run:
         return AgentCreateResult(item=None, status=status)
     item = await create_item(
