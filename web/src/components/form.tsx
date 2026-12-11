@@ -27,7 +27,7 @@ export function Field({
   inline = false,
   children,
 }: {
-  label: ReactNode;
+  label: string;
   hint?: ReactNode;
   inline?: boolean;
   children: Control;
