@@ -97,27 +97,16 @@ async def _apply_value(
         )
         return
     value = parse_field(field, text)
-    if field == "type":
+    if field in {"type", "parent_id"}:
         item = await uow.work_items.get_by_id(item_id)
         assert item is not None  # ruff: ignore[assert] (held changes name existing items)
         await MoveItemUseCase().execute(
             MoveItemCommand(
                 item_id=item_id,
-                type=item_type(text or ""),
-                parent_id=item.parent_id,
-                ctx=ctx,
-            ),  # pyright: ignore[reportArgumentType]
-            uow,
-        )
-        return
-    if field == "parent_id":
-        item = await uow.work_items.get_by_id(item_id)
-        assert item is not None  # ruff: ignore[assert] (held changes name existing items)
-        await MoveItemUseCase().execute(
-            MoveItemCommand(
-                item_id=item_id,
-                type=item.type,
-                parent_id=cast(UUID | None, value),
+                type=item_type(text or "") if field == "type" else item.type,
+                parent_id=cast(UUID | None, value)
+                if field == "parent_id"
+                else item.parent_id,
                 ctx=ctx,
             ),
             uow,
