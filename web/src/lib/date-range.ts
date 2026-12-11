@@ -111,7 +111,7 @@ export function useDateRange() {
     const sd = searchParams.get("startDate");
     const ed = searchParams.get("endDate");
     if (sd && ed) return { startDate: sd, endDate: ed };
-    // Fall back to year/month params for backward compat
+    // A link may name one month as year and month instead.
     const y = searchParams.get("year");
     const m = searchParams.get("month");
     if (y && m) return monthStartEnd(Number(y), Number(m));

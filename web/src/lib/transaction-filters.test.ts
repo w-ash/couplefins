@@ -10,7 +10,6 @@ import {
   isInHouseholdScope,
   isInPersonalScope,
   isInSpottedScope,
-  isSettlementLinked,
   isSpendingRow,
   isUnassignedDeposit,
   myPercentage,
@@ -453,25 +452,9 @@ describe("bucketTransactions", () => {
     expect(b.total).toEqual({ count: 6, amount: 240 });
     expect(b.household).toEqual({ count: 2, amount: 160 });
     expect(b.personal).toEqual({ count: 2, amount: 65 });
-    expect(b.personalSplit).toEqual({ count: 1, amount: 40 });
     expect(b.spotted).toEqual({ count: 1, amount: 10 });
     expect(b.excluded).toEqual({ count: 1, amount: 5 });
     expect(b.partnerPaid).toEqual({ count: 0, amount: 0 });
-  });
-
-  it("counts a positive household amount as a refund sub-bucket", () => {
-    const txs = [
-      makeTx({
-        id: "r",
-        amount: 30,
-        household: true,
-        payer_person_id: me,
-        payer_percentage: 50,
-      }),
-    ];
-    const b = bucketTransactions(txs, me);
-    expect(b.householdRefunds).toEqual({ count: 1, amount: 30 });
-    expect(b.household).toEqual({ count: 1, amount: 30 });
   });
 
   it("routes non-household partner-paid rows to partnerPaid", () => {
@@ -662,18 +645,6 @@ describe("previewScopeKind", () => {
     expect(previewScopeKind({ household: true, payer_percentage: 0 })).toBe(
       "spotted",
     );
-  });
-});
-
-// ─── isSettlementLinked ───
-
-describe("isSettlementLinked", () => {
-  it("returns true when tx.is_settlement is true", () => {
-    expect(isSettlementLinked(makeTx({ is_settlement: true }))).toBe(true);
-  });
-
-  it("returns false for the default fixture (is_settlement=false)", () => {
-    expect(isSettlementLinked(makeTx({}))).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { subscribe } from "@/lib/event-source";
 
-export interface UploadProgress {
+interface UploadProgress {
   current: number;
   total: number;
   detail: string;

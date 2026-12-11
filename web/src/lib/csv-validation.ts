@@ -1,4 +1,4 @@
-export const MONARCH_COLUMNS = [
+const MONARCH_COLUMNS = [
   "Date",
   "Merchant",
   "Category",

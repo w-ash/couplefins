@@ -34,7 +34,7 @@ export function myPercentage(
 
 // The current user's signed share of a row's amount (the same sign convention
 // as `amount`: expense negative, refund positive).
-export function myShareAmount(
+function myShareAmount(
   tx: TransactionResponse,
   currentPersonId: string,
 ): number {
@@ -92,10 +92,6 @@ export function payerKey(isJoint: boolean, personId: string | null): string {
   return isJoint ? JOINT_PAYER : (personId ?? "");
 }
 
-export function txPayerKey(tx: TransactionResponse): string {
-  return payerKey(tx.is_joint, tx.payer_person_id);
-}
-
 /** Payer-filter choices: every person plus the joint pseudo-payer. */
 export function payerFilterEntries(
   persons: Array<{ id: string; name: string }>,
@@ -110,19 +106,12 @@ export function payerFilterLabel(
   return id === JOINT_PAYER ? "Joint" : (names.get(id) ?? id);
 }
 
-export function isSettlementLinked(tx: TransactionResponse): boolean {
-  return tx.is_settlement === true;
-}
-
 /** A row that counts toward spending totals: not a linked settlement leg,
  * not excluded, not money movement or income (the server marks those from
  * the category's group kind). */
 export function isSpendingRow(tx: TransactionResponse): boolean {
   return (
-    !isSettlementLinked(tx) &&
-    !tx.is_excluded &&
-    !tx.is_transfer &&
-    !tx.is_income
+    !tx.is_settlement && !tx.is_excluded && !tx.is_transfer && !tx.is_income
   );
 }
 
@@ -179,17 +168,15 @@ const VALID_SCOPES = new Set<string>(
   Object.keys(SCOPE_LABELS) as TransactionScope[],
 );
 
-export interface BucketStat {
+interface BucketStat {
   count: number;
   amount: number;
 }
 
-export interface ReconciliationBuckets {
+interface ReconciliationBuckets {
   total: BucketStat;
   household: BucketStat;
-  householdRefunds: BucketStat;
   personal: BucketStat;
-  personalSplit: BucketStat;
   spotted: BucketStat;
   partnerPaid: BucketStat;
   settlement: BucketStat;
@@ -216,9 +203,7 @@ export function bucketTransactions(
   const buckets: ReconciliationBuckets = {
     total: emptyStat(),
     household: emptyStat(),
-    householdRefunds: emptyStat(),
     personal: emptyStat(),
-    personalSplit: emptyStat(),
     spotted: emptyStat(),
     partnerPaid: emptyStat(),
     settlement: emptyStat(),
@@ -265,7 +250,6 @@ export function bucketTransactions(
 
     if (tx.household) {
       add(buckets.household, abs);
-      if (tx.amount > 0) add(buckets.householdRefunds, abs);
       continue;
     }
 
@@ -278,13 +262,12 @@ export function bucketTransactions(
     // Spotted was already handled above; anything reaching here is the current
     // user's own personal spending (defensively personal without an identity).
     add(buckets.personal, abs);
-    if (tx.payer_percentage < 100) add(buckets.personalSplit, abs);
   }
 
   return buckets;
 }
 
-export interface ScopeCounts {
+interface ScopeCounts {
   all: number;
   household: number;
   personal: number;
@@ -307,7 +290,7 @@ export function computeScopeCounts(
 }
 
 export type SortField = "date" | "merchant" | "amount" | "group";
-export type SortDir = "asc" | "desc";
+type SortDir = "asc" | "desc";
 
 export interface SortState {
   field: SortField;
@@ -579,7 +562,9 @@ export function useTransactionFilters(
     // Payer filter (OR within group)
     if (state.payers.length > 0) {
       const payerSet = new Set(state.payers);
-      result = result.filter((tx) => payerSet.has(txPayerKey(tx)));
+      result = result.filter((tx) =>
+        payerSet.has(payerKey(tx.is_joint, tx.payer_person_id)),
+      );
     }
 
     // Category filter (OR within group)
@@ -602,7 +587,7 @@ export function useTransactionFilters(
       result = result.filter((tx) => hasDiscussTag(tx));
     }
     if (state.settlement) {
-      result = result.filter((tx) => isSettlementLinked(tx));
+      result = result.filter((tx) => tx.is_settlement);
     }
     if (state.unassigned) {
       result = result.filter((tx) => isUnassignedDeposit(tx));
@@ -630,7 +615,7 @@ export function useTransactionFilters(
       for (const tx of transactions) {
         if (tx.notes !== "") notes++;
         if (hasDiscussTag(tx)) discuss++;
-        if (isSettlementLinked(tx)) settlement++;
+        if (tx.is_settlement) settlement++;
         if (isUnassignedDeposit(tx)) unassigned++;
       }
       return {
@@ -645,18 +630,6 @@ export function useTransactionFilters(
     () => computeScopeCounts(transactions, currentPersonId),
     [transactions, currentPersonId],
   );
-
-  const activeFilterCount =
-    (state.scope !== "all" ? 1 : 0) +
-    (state.query ? 1 : 0) +
-    (state.payers.length > 0 ? 1 : 0) +
-    (state.categories.length > 0 ? 1 : 0) +
-    (state.tags.length > 0 ? 1 : 0) +
-    (state.minAmount != null || state.maxAmount != null ? 1 : 0) +
-    (state.hasNotes ? 1 : 0) +
-    (state.discuss ? 1 : 0) +
-    (state.settlement ? 1 : 0) +
-    (state.unassigned ? 1 : 0);
 
   return {
     filtered,
@@ -690,7 +663,6 @@ export function useTransactionFilters(
     setUnassigned,
     setSort,
     clearAll,
-    activeFilterCount,
     availableTags,
   };
 }
