@@ -17,6 +17,7 @@ from src.application.chat.protocols import ToolContext
 from src.application.chat.tracker_tools import (
     GET_WORK_ITEM_SCHEMA,
     SEARCH_WORK_SCHEMA,
+    find_work_item,
     handle_get_work_item,
     handle_search_work,
 )
@@ -34,7 +35,6 @@ from src.application.use_cases.work.agent_writes import (
 from src.application.use_cases.work.held import parse_field
 from src.application.use_cases.work.items import UPDATABLE
 from src.application.use_cases.work.links import AddLinkCommand, AddLinkUseCase
-from src.application.use_cases.work.reads import find_item
 from src.domain.entities.work import (
     DATE_KINDS,
     ITEM_TYPES,
@@ -187,7 +187,7 @@ def _dry(args: Mapping[str, object]) -> bool:
 
 
 async def _item_id(key: object) -> UUID:
-    return (await execute_use_case(lambda uow: find_item(uow, str(key)))).id
+    return (await find_work_item(key)).id
 
 
 def _typed(changes: Mapping[str, object]) -> dict[str, object]:

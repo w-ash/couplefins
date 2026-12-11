@@ -153,6 +153,14 @@ def _person_id(persons: Sequence[Person], name: str) -> UUID:
     return found
 
 
+async def find_work_item(key: object) -> WorkItem:
+    """The item a ref, former ID, or id names; a miss is a ToolExecutionError."""
+    try:
+        return await execute_use_case(lambda uow: find_item(uow, str(key)))
+    except DomainError as e:
+        raise ToolExecutionError(str(e)) from e
+
+
 def item_summary(
     read: TrackerRead, item: WorkItem, persons: Sequence[Person]
 ) -> dict[str, object]:
@@ -199,11 +207,7 @@ async def handle_search_work(
 async def handle_get_work_item(
     tool_input: dict[str, object], ctx: ToolContext
 ) -> dict[str, object]:
-    key = str(tool_input["item"])
-    try:
-        item = await execute_use_case(lambda uow: find_item(uow, key))
-    except DomainError as e:
-        raise ToolExecutionError(str(e)) from e
+    item = await find_work_item(tool_input["item"])
     read = await execute_use_case(read_tracker)
     history = await execute_use_case(lambda uow: record_history(uow, item.id))
     view = read.views[item.id]
@@ -269,11 +273,7 @@ def _propose(
 async def handle_update_work_item(
     tool_input: dict[str, object], ctx: ToolContext
 ) -> dict[str, object]:
-    key = str(tool_input["item"])
-    try:
-        item = await execute_use_case(lambda uow: find_item(uow, key))
-    except DomainError as e:
-        raise ToolExecutionError(str(e)) from e
+    item = await find_work_item(tool_input["item"])
     changes: dict[str, object] = {}
     for name in _UPDATABLE_FIELDS:
         if name not in tool_input:
@@ -304,12 +304,7 @@ async def handle_add_work_item(
 ) -> dict[str, object]:
     parent_id: str | None = None
     if tool_input.get("parent"):
-        key = str(tool_input["parent"])
-        try:
-            parent = await execute_use_case(lambda uow: find_item(uow, key))
-        except DomainError as e:
-            raise ToolExecutionError(str(e)) from e
-        parent_id = str(parent.id)
+        parent_id = str((await find_work_item(tool_input["parent"])).id)
     owner = tool_input.get("owner")
     details: dict[str, object] = {
         "type": str(tool_input["type"]),
