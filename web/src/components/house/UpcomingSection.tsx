@@ -1,5 +1,5 @@
 import { AlertTriangle, Plus } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   useDeleteObligation,
   useListObligations,
@@ -20,22 +20,14 @@ import {
   ObligationDialog,
 } from "@/components/house/ObligationDialog";
 import { Pill } from "@/components/Pill";
-import { Section, SectionEmpty } from "@/components/Section";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
-import { cn } from "@/lib/cn";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { dotted, formatCurrency, formatDate } from "@/lib/format";
 import {
   detailsSummaryClass,
   OBLIGATION_KIND_LABELS,
   OBLIGATION_STATUS_LABELS,
 } from "@/lib/house";
-import {
-  amountCellClass,
-  amountHeaderCellClass,
-  cellClass,
-  headerCellClass,
-  tableHeaderRowClass,
-} from "@/lib/layout";
 import { useSaved } from "@/lib/query-keys";
 import type { Tone } from "@/lib/tone";
 
@@ -80,15 +72,46 @@ function DeleteObligationDialog({
   );
 }
 
-function WhatCell({ o }: { o: ObligationResponse }) {
+/** One obligation: what and when, its amount, then its actions. */
+function ObligationRow({
+  o,
+  children,
+}: {
+  o: ObligationResponse;
+  children?: ReactNode;
+}) {
   return (
-    <td className={cellClass}>
-      <span className="font-medium">{o.name}</span>
-      <span className="ml-2 text-xs text-muted-foreground">
-        {OBLIGATION_KIND_LABELS[o.kind]}
-      </span>
-      {o.is_estimate && <Pill className="ml-2">estimate</Pill>}
-    </td>
+    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-start justify-between gap-3 text-sm">
+        <div className="min-w-0 space-y-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-foreground">{o.name}</span>
+            <span className="text-xs text-muted-foreground">
+              {OBLIGATION_KIND_LABELS[o.kind]}
+            </span>
+            {o.is_estimate && <Pill>estimate</Pill>}
+            <StatusPill status={o.status} />
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {dotted(
+              `Due ${formatDate(o.due)}`,
+              o.late_after && `late after ${formatDate(o.late_after)}`,
+              o.pays_from && `paid from ${o.pays_from}`,
+            )}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-medium tabular-nums">{formatCurrency(o.amount)}</p>
+          {o.shortfall != null && (
+            <p className="mt-0.5 flex items-center justify-end gap-1 text-xs font-medium text-warning-muted-foreground">
+              <AlertTriangle className="size-3.5" aria-hidden />
+              Short by {formatCurrency(o.shortfall)}
+            </p>
+          )}
+        </div>
+      </div>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    </li>
   );
 }
 
@@ -111,61 +134,24 @@ function RecentlyPaid({
       <summary className={detailsSummaryClass}>
         Recently paid ({paid.length})
       </summary>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className={tableHeaderRowClass}>
-              <th scope="col" className={headerCellClass}>
-                What
-              </th>
-              <th scope="col" className={headerCellClass}>
-                Status
-              </th>
-              <th scope="col" className={headerCellClass}>
-                Due
-              </th>
-              <th scope="col" className={amountHeaderCellClass}>
-                Amount
-              </th>
-              <th scope="col" className={amountHeaderCellClass}>
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {paid.map((o) => (
-              <tr key={o.id} className="border-b border-border-muted align-top">
-                <WhatCell o={o} />
-                <td className={cellClass}>
-                  <StatusPill status={o.status} />
-                </td>
-                <td className={cn(cellClass, "whitespace-nowrap")}>
-                  {formatDate(o.due)}
-                </td>
-                <td className={amountCellClass}>{formatCurrency(o.amount)}</td>
-                <td className={cn(cellClass, "text-right")}>
-                  {!example && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={unmarking}
-                      aria-label={`Unmark ${o.name}`}
-                      onClick={() => onUnmark(o)}
-                    >
-                      Unmark
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {error != null && (
-        <div className="mt-2">
-          <FormError error={error} fallback="Failed to unmark" />
-        </div>
-      )}
+      <SectionList className="mt-2">
+        {paid.map((o) => (
+          <ObligationRow key={o.id} o={o}>
+            {!example && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={unmarking}
+                aria-label={`Unmark ${o.name}`}
+                onClick={() => onUnmark(o)}
+              >
+                Unmark
+              </Button>
+            )}
+          </ObligationRow>
+        ))}
+      </SectionList>
+      <FormError error={error} fallback="Failed to unmark" />
     </details>
   );
 }
@@ -208,99 +194,45 @@ export function UpcomingSection({
       {upcoming.length === 0 ? (
         <SectionEmpty>Nothing coming due.</SectionEmpty>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className={tableHeaderRowClass}>
-                <th scope="col" className={headerCellClass}>
-                  What
-                </th>
-                <th scope="col" className={headerCellClass}>
-                  Status
-                </th>
-                <th scope="col" className={headerCellClass}>
-                  Due
-                </th>
-                <th scope="col" className={headerCellClass}>
-                  Late after
-                </th>
-                <th scope="col" className={headerCellClass}>
-                  Paid from
-                </th>
-                <th scope="col" className={amountHeaderCellClass}>
-                  Amount
-                </th>
-                <th scope="col" className={amountHeaderCellClass}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {upcoming.map((o) => (
-                <tr
-                  key={o.id}
-                  className="border-b border-border-muted align-top"
-                >
-                  <WhatCell o={o} />
-                  <td className={cellClass}>
-                    <StatusPill status={o.status} />
-                  </td>
-                  <td className={cn(cellClass, "whitespace-nowrap")}>
-                    {formatDate(o.due)}
-                  </td>
-                  <td className={cn(cellClass, "whitespace-nowrap")}>
-                    {o.late_after ? formatDate(o.late_after) : "—"}
-                  </td>
-                  <td className={cellClass}>{o.pays_from ?? "—"}</td>
-                  <td className={amountCellClass}>
-                    {formatCurrency(o.amount)}
-                    {o.shortfall != null && (
-                      <p className="mt-0.5 flex items-center justify-end gap-1 text-xs font-medium text-warning-muted-foreground">
-                        <AlertTriangle className="size-3.5" aria-hidden />
-                        Short by {formatCurrency(o.shortfall)}
-                      </p>
-                    )}
-                  </td>
-                  <td className={cn(cellClass, "text-right")}>
-                    {!example && (
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-label={`Mark ${o.name} paid`}
-                          onClick={() => setMarking(o)}
-                        >
-                          Mark paid
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-label={`Edit ${o.name}`}
-                          onClick={() =>
-                            setForm({
-                              obligation: o,
-                              record: records.find((r) => r.id === o.id),
-                            })
-                          }
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-label={`Delete ${o.name}`}
-                          onClick={() => setDeleting(o)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <SectionList>
+          {upcoming.map((o) => (
+            <ObligationRow key={o.id} o={o}>
+              {!example && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Mark ${o.name} paid`}
+                    onClick={() => setMarking(o)}
+                  >
+                    Mark paid
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Edit ${o.name}`}
+                    onClick={() =>
+                      setForm({
+                        obligation: o,
+                        record: records.find((r) => r.id === o.id),
+                      })
+                    }
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Delete ${o.name}`}
+                    onClick={() => setDeleting(o)}
+                  >
+                    Delete
+                  </Button>
+                </>
+              )}
+            </ObligationRow>
+          ))}
+        </SectionList>
       )}
       <RecentlyPaid
         paid={recentPaid}

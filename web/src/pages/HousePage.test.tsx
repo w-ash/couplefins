@@ -683,7 +683,7 @@ describe("HousePage", () => {
       await screen.findByRole("heading", { name: "Upcoming" });
       const section = upcomingSection();
 
-      const rows = within(section).getAllByRole("row");
+      const rows = within(section).getAllByRole("listitem");
       const late = rows.find((r) =>
         r.textContent?.includes("Family loan payment"),
       );
