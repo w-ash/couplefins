@@ -45,10 +45,10 @@ def require_person_for_personal_scope(scope: Scope, person_id: UUID | None) -> N
 
 
 def person_for_scope(scope: Scope, user: Person) -> UUID | None:
-    """The person a scoped request is about: the caller for `personal`,
-    nobody for the couple-level scopes. Entry points derive it here so the
-    rule guarded by `require_person_for_personal_scope` lives once."""
-    return user.id if scope == "personal" else None
+    """The person a scoped request is about: the caller for `personal` and
+    `all`, nobody for `household`. Entry points derive it here so the rule
+    guarded by `require_person_for_personal_scope` lives once."""
+    return None if scope == "household" else user.id
 
 
 def bounded_int(lo: int, hi: int) -> Callable[[object, Attribute[int], int], None]:

@@ -29,12 +29,7 @@ from src.application.use_cases._shared.settlement_records import (
     assert_legs_match_direction,
     assert_transactions_not_linked,
     build_settlement,
-    derive_direction_from_legs,
     validate_settlement_persons,
-)
-from src.application.use_cases._shared.transaction_pipeline import (
-    NOT_A_SETTLEMENT_LEG,
-    reject_joint_rows,
 )
 from src.application.use_cases._shared.transaction_reads import fetch_payer_rows
 from src.application.use_cases._shared.upload_status import load_upload_statuses
@@ -44,12 +39,16 @@ from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_transaction_link import SettlementTransactionLink
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ValidationError
+from src.domain.joint import NOT_A_SETTLEMENT_LEG, reject_joint_rows
 from src.domain.ledger import MonthKey, SettlementLedger, year_row
 from src.domain.money import to_cents
 from src.domain.months import month_bounds, month_of
 from src.domain.reconciliation import SettlementResult
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.settlement_matching import SettlementCandidate
+from src.domain.settlement_matching import (
+    SettlementCandidate,
+    derive_direction_from_legs,
+)
 from src.domain.validators import positive
 
 

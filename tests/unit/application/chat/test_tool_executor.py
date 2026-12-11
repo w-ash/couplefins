@@ -395,7 +395,7 @@ async def test_search_transactions_happy_path(stub: Stub) -> None:
 @pytest.mark.parametrize(
     ("scope", "expected_scope", "expected_person_id"),
     [
-        (None, "all", None),
+        (None, "all", ALICE.id),
         ("household", "household", None),
         ("personal", "personal", ALICE.id),
     ],

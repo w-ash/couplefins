@@ -25,10 +25,6 @@ from src.application.use_cases._shared.reconciliation_context import (
     ReconciliationContext,
     load_reconciliation_context,
 )
-from src.application.use_cases._shared.transaction_pipeline import (
-    NO_PAYER_SPLIT,
-    reject_joint_rows,
-)
 from src.application.use_cases._shared.transaction_reads import (
     ANY_TAGS,
     TagFilter,
@@ -41,6 +37,7 @@ from src.domain.entities.transaction_edit import TransactionEdit, edit_row
 from src.domain.exceptions import ValidationError
 from src.domain.filters import is_joint_row
 from src.domain.formatting import FieldValue
+from src.domain.joint import NO_PAYER_SPLIT, reject_joint_rows
 from src.domain.months import month_bounds, month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_owner_shares, check_payer_percentage

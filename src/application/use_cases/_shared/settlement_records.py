@@ -7,10 +7,6 @@ from uuid import UUID, uuid4
 from attrs import define, field
 
 from src.application.use_cases._shared.entity_lookup import require_all
-from src.application.use_cases._shared.transaction_pipeline import (
-    NOT_A_SETTLEMENT_LEG,
-    reject_joint_rows,
-)
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_portion import SettlementPortion
 from src.domain.entities.transaction import Transaction
@@ -42,41 +38,6 @@ def build_settlement(  # ruff: ignore[too-many-arguments]
         settled_at=settled_at or now,
         created_at=now,
     )
-
-
-def derive_direction_from_legs(
-    legs: Iterable[Transaction], person_ids: Iterable[UUID]
-) -> tuple[UUID, UUID]:
-    """Derive a settlement's (from, to) from its linked transfer legs.
-
-    A negative leg names its payer as the sender; a positive leg names its
-    payer as the recipient. A single leg fills the missing side with the
-    other member of the couple. Contradictory or joint legs raise
-    ValidationError.
-    """
-    legs = list(legs)
-    reject_joint_rows(legs, NOT_A_SETTLEMENT_LEG)
-    senders = {tx.payer_person_id for tx in legs if tx.amount < 0}
-    recipients = {tx.payer_person_id for tx in legs if tx.amount > 0}
-    if len(senders) > 1 or len(recipients) > 1 or (senders and senders == recipients):
-        raise ValidationError(
-            "Linked transactions imply contradictory settlement directions"
-        )
-    sender = next(iter(senders), None)
-    recipient = next(iter(recipients), None)
-    if sender is None and recipient is None:
-        raise ValidationError(
-            "Cannot derive settlement direction from the linked transactions"
-        )
-    if sender is None:
-        sender = next((pid for pid in person_ids if pid != recipient), None)
-    if recipient is None:
-        recipient = next((pid for pid in person_ids if pid != sender), None)
-    if sender is None or recipient is None:
-        raise ValidationError(
-            "Cannot derive settlement direction from the linked transactions"
-        )
-    return sender, recipient
 
 
 def assert_legs_match_direction(

@@ -6,6 +6,7 @@ from src.application.use_cases.reconciliation import (
     GetReconciliationCommand,
     get_reconciliation,
 )
+from src.domain.months import month_bounds
 from tests.fixtures.factories import (
     ALICE,
     BOB,
@@ -19,7 +20,7 @@ from tests.fixtures.mocks import make_mock_uow
 
 
 def _make_command(year: int = 2026, month: int = 1) -> GetReconciliationCommand:
-    return GetReconciliationCommand.from_month(year, month)
+    return GetReconciliationCommand(*month_bounds(year, month))
 
 
 async def test_happy_path_both_uploaded() -> None:
@@ -107,8 +108,8 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
         ("all", BOB.id),
         ("personal", BOB.id),
     ):
-        command = GetReconciliationCommand.from_month(
-            2026, 1, scope=scope, person_id=person_id
+        command = GetReconciliationCommand(
+            *month_bounds(2026, 1), scope=scope, person_id=person_id
         )
         result = await get_reconciliation(uow, command)
         assert result.summary.settlement is not None, scope
@@ -192,7 +193,7 @@ async def test_multi_month_range_finalization_is_none() -> None:
     uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_household_by_date_range.return_value = []
 
-    command = GetReconciliationCommand.from_range(date(2026, 1, 1), date(2026, 3, 31))
+    command = GetReconciliationCommand(date(2026, 1, 1), date(2026, 3, 31))
     result = await get_reconciliation(uow, command)
 
     assert result.is_finalized is None
@@ -207,8 +208,8 @@ async def test_tags_passed_to_repository() -> None:
     uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_household_by_date_range.return_value = []
 
-    command = GetReconciliationCommand.from_month(
-        2026, 1, tag_filter=TagFilter(tags=("shared",))
+    command = GetReconciliationCommand(
+        *month_bounds(2026, 1), tag_filter=TagFilter(tags=("shared",))
     )
     await get_reconciliation(uow, command)
 
@@ -220,20 +221,20 @@ async def test_no_tags_passes_none_to_repository() -> None:
     uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_household_by_date_range.return_value = []
 
-    command = GetReconciliationCommand.from_month(2026, 1)
+    command = GetReconciliationCommand(*month_bounds(2026, 1))
     await get_reconciliation(uow, command)
 
     call_kwargs = uow.transactions.get_household_by_date_range.call_args
     assert call_kwargs[1]["tags"] is None
 
 
-def test_from_range_detects_single_month() -> None:
-    command = GetReconciliationCommand.from_range(date(2026, 2, 1), date(2026, 2, 28))
+def test_a_whole_month_window_is_a_single_month() -> None:
+    command = GetReconciliationCommand(date(2026, 2, 1), date(2026, 2, 28))
     assert command.single_month == (2026, 2)
 
 
-def test_from_range_multi_month_no_single() -> None:
-    command = GetReconciliationCommand.from_range(date(2026, 1, 15), date(2026, 2, 15))
+def test_a_window_across_months_is_no_single_month() -> None:
+    command = GetReconciliationCommand(date(2026, 1, 15), date(2026, 2, 15))
     assert command.single_month is None
 
 
@@ -294,8 +295,8 @@ async def test_tag_prefix_filters_the_rows_and_the_settlement() -> None:
         dinner,
     ]
 
-    command = GetReconciliationCommand.from_month(
-        2026, 1, tag_filter=TagFilter(prefix="line:")
+    command = GetReconciliationCommand(
+        *month_bounds(2026, 1), tag_filter=TagFilter(prefix="line:")
     )
     result = await get_reconciliation(uow, command)
 

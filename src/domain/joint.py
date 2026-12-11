@@ -1,7 +1,8 @@
 """A row as a joint account's, and back: the transforms behind importing a
-row on a joint label and marking or unmarking a label joint."""
+row on a joint label and marking or unmarking a label joint, and the refusal
+of a joint row where a payer is needed."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from uuid import UUID
 
 from attrs import evolve
@@ -10,8 +11,20 @@ from src.domain.constants import SplitDefaults
 from src.domain.entities.account import personal_account_id
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
+from src.domain.exceptions import ValidationError
+from src.domain.filters import is_joint_row
 from src.domain.parsing.depositor import match_depositor
 from src.domain.splits import owner_shares
+
+# Why an edit or a link refuses a joint row, as `reject_joint_rows` reasons.
+NO_PAYER_SPLIT = "A joint-account row has no payer split — set its owner shares"
+NOT_A_SETTLEMENT_LEG = "A joint-account row cannot be a settlement leg"
+
+
+def reject_joint_rows(transactions: Iterable[Transaction], reason: str) -> None:
+    """Raise ValidationError(reason) if any row is a joint account's."""
+    if any(is_joint_row(tx) for tx in transactions):
+        raise ValidationError(reason)
 
 
 def as_joint_row(

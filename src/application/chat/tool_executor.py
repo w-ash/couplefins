@@ -35,13 +35,6 @@ from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
 from src.application.use_cases._shared.settlement_math import load_ledger
-from src.application.use_cases._shared.settlement_records import (
-    derive_direction_from_legs,
-)
-from src.application.use_cases._shared.transaction_pipeline import (
-    NO_PAYER_SPLIT,
-    reject_joint_rows,
-)
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases.accounts import list_accounts
 from src.application.use_cases.adjustments import (
@@ -155,10 +148,12 @@ from src.domain.house import (
     SetAsideSection,
     SharesSection,
 )
+from src.domain.joint import NO_PAYER_SPLIT, reject_joint_rows
 from src.domain.ledger import MonthKey, SettlementLedger
-from src.domain.months import assert_month_key, month_label, month_of
+from src.domain.months import assert_month_key, month_bounds, month_label, month_of
 from src.domain.reconciliation import SettlementResult
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.settlement_matching import derive_direction_from_legs
 from src.domain.split_rules import check_payer_percentage
 
 
@@ -833,7 +828,7 @@ async def handle_get_reconciliation_report(
     month = cast(int, tool_input["month"])
     response_format = cast(str, tool_input.get("response_format", "concise"))
 
-    command = GetReconciliationCommand.from_month(year, month)
+    command = GetReconciliationCommand(*month_bounds(year, month))
     result: GetReconciliationResult = await execute_use_case(
         get_reconciliation, command
     )

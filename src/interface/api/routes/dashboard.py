@@ -4,7 +4,10 @@ from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import dashboard
-from src.application.use_cases._shared.command_validators import Scope
+from src.application.use_cases._shared.command_validators import (
+    Scope,
+    person_for_scope,
+)
 from src.application.use_cases.dashboard import GetDashboardCommand
 from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.dashboard import DashboardResponse
@@ -20,9 +23,11 @@ async def get_dashboard(
     scope: Scope = Query("household"),
 ) -> DashboardResponse:
     now = datetime.now(UTC)
-    person_id = current_user.id if scope != "household" else None
     command = GetDashboardCommand(
-        year=year or now.year, month=month, scope=scope, person_id=person_id
+        year=year or now.year,
+        month=month,
+        scope=scope,
+        person_id=person_for_scope(scope, current_user),
     )
     result = await execute_use_case(dashboard.get_dashboard, command)
     return DashboardResponse.from_result(result)

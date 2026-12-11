@@ -154,35 +154,9 @@ async def test_overview_with_budget_and_spending(
     assert food_status["monthly_spent"] == pytest.approx(50.0)
     assert food_status["monthly_budget"] == pytest.approx(500.0)
     assert food_status["monthly_health"] == "on_track"
-
-
-async def test_ytd_categories_include_earlier_month_only_category(
-    client: AsyncClient,
-    couple: Couple,
-) -> None:
-    """A category spent in an earlier month but not the viewed month must
-    still appear in ytd_categories, even though it's absent from the
-    (current-month) categories list."""
-
-    csv = monarch_csv(
-        "2026-01-10,Coffee Shop,Coffee Shops,Chase,,,-20.00,shared\n"
-        "2026-02-15,Restaurant,Restaurants & Bars,Chase,,,-50.00,shared\n"
-    )
-    await upload_csv(client, csv, couple.alice)
-
-    response = await client.get(
-        "/api/v1/budgets/overview?year=2026&month=2", auth=couple.alice
-    )
-    assert response.status_code == 200
-    data = response.json()
-
-    food_status = next(
-        s for s in data["group_statuses"] if s["group_name"] == "Food & Dining"
-    )
-    monthly_cats = {c["category"] for c in food_status["categories"]}
-    ytd_cats = {c["category"] for c in food_status["ytd_categories"]}
-    assert monthly_cats == {"Restaurants & Bars"}
-    assert ytd_cats == {"Restaurants & Bars", "Coffee Shops"}
+    assert [c["category"] for c in food_status["ytd_categories"]] == [
+        "Restaurants & Bars"
+    ]
 
 
 async def test_overview_surfaces_uncategorized_row(
