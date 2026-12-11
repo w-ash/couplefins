@@ -70,3 +70,13 @@ async def test_bob_sees_his_own_list_first(work: WorkApi) -> None:
         for s in (await work.client.get("/api/v1/work", auth=bob)).json()["steps"]
     ] == ["Bob's step"]
     assert [s["text"] for s in (await work.get(""))["steps"]] == ["Alice's step"]
+
+
+async def test_the_page_gets_every_line_of_a_long_section(work: WorkApi) -> None:
+    roof = await work.create("project", "Roof")
+    for n in range(7):
+        await work.create("task", f"Job {n}", roof)
+
+    view = await work.get("")
+    assert len(view["mine"]["lines"]) == 7
+    assert view["mine"]["more"] == 0

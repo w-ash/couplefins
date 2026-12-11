@@ -159,8 +159,10 @@ async def _run[T](use_case: Callable[[UnitOfWorkProtocol], Awaitable[T]]) -> T:
 
 @router.get("/work")
 async def get_first_view(user: CurrentUser) -> FirstViewResponse:
-    """The first view for the person reading it."""
-    view = await execute_use_case(lambda uow: first_view(uow, user.id))
+    """The first view for the person reading it, with every line of each section."""
+    view = await execute_use_case(
+        lambda uow: first_view(uow, user.id, section_limit=None)
+    )
     return FirstViewResponse.from_domain(view)
 
 

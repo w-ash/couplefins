@@ -77,6 +77,18 @@ async def test_one_notice_per_person_with_firm_dues_first(work: WorkApi) -> None
     assert shown <= noticed
 
 
+async def test_notice_keeps_five_lines_and_counts_the_rest(work: WorkApi) -> None:
+    project = await work.create("project", "Fence")
+    for n in range(7):
+        await work.create("task", f"Job {n}", project)
+    bearer = await sync_token(work)
+    alice = await _notice(work, bearer, work.alice_id)
+    mine = next(s for s in alice["sections"] if s["heading"].startswith("Yours"))
+    assert len(mine["lines"]) == 6
+    assert mine["lines"][-1] == "and 2 more"
+    assert len((await work.get(""))["mine"]["lines"]) == 7
+
+
 async def test_notice_names_a_token_near_expiry(work: WorkApi) -> None:
     await create_token_at(days_ago(80), name="old-sync", role="sync")
     bearer = await sync_token(work)

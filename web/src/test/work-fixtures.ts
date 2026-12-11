@@ -105,7 +105,18 @@ export function makeFirstView(
       ],
       more: 0,
     },
-    mine: { lines: [makeLine()], more: 2 },
+    mine: {
+      lines: [
+        makeLine(),
+        ...Array.from({ length: 6 }, (_, n) =>
+          makeLine({
+            id: `50000000-0000-0000-0000-00000000000${n + 1}`,
+            title: `Extra job ${n + 1}`,
+          }),
+        ),
+      ],
+      more: 0,
+    },
     waiting: {
       lines: [
         makeLine({

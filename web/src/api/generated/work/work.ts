@@ -332,7 +332,7 @@ export const getGetFirstViewUrl = () => {
 }
 
 /**
- * The first view for the person reading it.
+ * The first view for the person reading it, with every line of each section.
  * @summary Get First View
  */
 export const getFirstView = async ( options?: Parameters<typeof customFetch>[1]): Promise<getFirstViewResponse> => {
@@ -380,7 +380,7 @@ export type GetFirstViewQueryError = unknown
 
 
 /**
- * The first view for the person reading it.
+ * The first view for the person reading it, with every line of each section.
  * @summary Get First View
  */
 export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>(
@@ -394,7 +394,7 @@ export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view for the person reading it.
+ * The first view for the person reading it, with every line of each section.
  * @summary Get First View
  */
 export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>(
@@ -408,7 +408,7 @@ export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view for the person reading it.
+ * The first view for the person reading it, with every line of each section.
  * @summary Get First View
  */
 export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>(
@@ -416,7 +416,7 @@ export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view for the person reading it.
+ * The first view for the person reading it, with every line of each section.
  * @summary Get First View
  */
 export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>, TError = unknown>(

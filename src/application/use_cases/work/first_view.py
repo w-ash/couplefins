@@ -4,7 +4,8 @@ In order: the reader's newest priority list (else the newest by anyone) with eac
 projects; decisions due, with decide-by and what each changes; what the reader owns that
 is ready or late; what waits on someone; and firm dues, with who set them and what a miss
 costs. Each line carries the source and date of its status, and says when it is stale.
-Sections are short (``SECTION_LIMIT`` lines) and say how many more there are.
+Sections are short (``SECTION_LIMIT`` lines) and say how many more there are. A caller
+that shows its own fold passes ``section_limit=None`` to get every line.
 """
 
 from collections.abc import Sequence
@@ -75,10 +76,10 @@ class FirstView:
     captures: tuple[WorkCapture, ...] = ()
 
 
-def _section(lines: Sequence[Line]) -> Section:
-    return Section(
-        lines=tuple(lines[:SECTION_LIMIT]), more=max(len(lines) - SECTION_LIMIT, 0)
-    )
+def _section(lines: Sequence[Line], limit: int | None) -> Section:
+    if limit is None:
+        return Section(lines=tuple(lines), more=0)
+    return Section(lines=tuple(lines[:limit]), more=max(len(lines) - limit, 0))
 
 
 class _Lines:
@@ -144,7 +145,12 @@ def _party_name(read: TrackerRead, party_id: UUID | None) -> str | None:
     return party.name if party else None
 
 
-async def first_view(uow: UnitOfWorkProtocol, person_id: UUID) -> FirstView:
+async def first_view(
+    uow: UnitOfWorkProtocol,
+    person_id: UUID,
+    section_limit: int | None = SECTION_LIMIT,
+) -> FirstView:
+    """The first view for one person. ``section_limit=None`` keeps every line."""
     read = await read_tracker(uow)
     async with uow:
         changes = await uow.tracker_changes.list_all()
@@ -234,10 +240,10 @@ async def first_view(uow: UnitOfWorkProtocol, person_id: UUID) -> FirstView:
         as_of=read.now,
         priority_list=newest,
         steps=steps,
-        decisions_due=_section(decisions),
-        mine=_section(mine),
-        waiting=_section(waiting),
-        firm_dues=_section(firm),
+        decisions_due=_section(decisions, section_limit),
+        mine=_section(mine, section_limit),
+        waiting=_section(waiting, section_limit),
+        firm_dues=_section(firm, section_limit),
         held=len(held),
         agent_changes=len(agent),
         captures=tuple(captures),

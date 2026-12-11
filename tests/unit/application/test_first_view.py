@@ -7,7 +7,7 @@ from uuid import uuid4
 from attrs import evolve
 import pytest
 
-from src.application.use_cases.work.first_view import first_view
+from src.application.use_cases.work.first_view import SECTION_LIMIT, first_view
 from src.domain.entities.work import ChangeState, TrackerChange, WorkItem
 from tests.fixtures.factories import make_person
 from tests.fixtures.mocks import make_mock_uow
@@ -73,11 +73,13 @@ def _agent(state: ChangeState, **kw: object) -> TrackerChange:
     )  # fmt: skip
 
 
-def _uow(changes: list[TrackerChange]) -> AsyncMock:
+def _uow(
+    changes: list[TrackerChange], extra: list[WorkItem] | None = None
+) -> AsyncMock:
     uow = make_mock_uow()
     uow.persons.get_all.return_value = [ALICE]
     lists = {
-        "work_items": [PROJECT, TASK],
+        "work_items": [PROJECT, TASK, *(extra or [])],
         "work_dates": [],
         "places": [],
         "parties": [],
@@ -149,3 +151,25 @@ async def test_a_held_change_applied_on_settle_is_credited_to_the_settler() -> N
         None,
         applied_at,
     )
+
+
+def _more_tasks(count: int) -> list[WorkItem]:
+    return [
+        evolve(TASK, id=uuid4(), ref=10 + n, title=f"Job {n:02}") for n in range(count)
+    ]
+
+
+async def test_a_section_stops_at_the_limit_and_counts_the_rest_by_default() -> None:
+    extra = _more_tasks(SECTION_LIMIT + 2)
+    view = await first_view(_uow([BASE], extra), ALICE.id)
+    assert len(view.mine.lines) == SECTION_LIMIT
+    assert view.mine.more == 3
+
+
+async def test_no_section_limit_keeps_every_line_in_the_same_order() -> None:
+    extra = _more_tasks(SECTION_LIMIT + 2)
+    capped = await first_view(_uow([BASE], extra), ALICE.id)
+    full = await first_view(_uow([BASE], extra), ALICE.id, section_limit=None)
+    assert len(full.mine.lines) == SECTION_LIMIT + 3
+    assert full.mine.more == 0
+    assert full.mine.lines[:SECTION_LIMIT] == capped.mine.lines

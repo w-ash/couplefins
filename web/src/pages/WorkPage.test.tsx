@@ -56,7 +56,7 @@ describe("WorkPage", () => {
     }
     expect(region("Decisions due")).toHaveTextContent("Shed roof");
     expect(region("Decisions due")).toHaveTextContent("Decide by Dec 15");
-    expect(region("Yours to do")).toHaveTextContent("And 2 more");
+    expect(region("Yours to do")).toHaveTextContent("Show 2 more");
     expect(region("Firm dues")).toHaveTextContent("No firm dues.");
     expect(
       within(region("Decisions due")).getByRole("link", { name: "Shed roof" }),
@@ -65,6 +65,32 @@ describe("WorkPage", () => {
       "href",
       "/work/map",
     );
+  });
+
+  it("opens and closes a section's hidden lines in place", async () => {
+    serveWork();
+    renderWithProviders(<WorkPage />);
+    await screen.findByText("Get the shed going");
+    const mine = within(region("Yours to do"));
+
+    expect(mine.getAllByRole("listitem")).toHaveLength(5);
+    expect(mine.queryByText("Extra job 6")).not.toBeInTheDocument();
+    const button = mine.getByRole("button", { name: "Show 2 more" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(button);
+    expect(mine.getAllByRole("listitem")).toHaveLength(7);
+    expect(mine.getByText("Extra job 6")).toBeInTheDocument();
+    expect(mine.getByRole("button", { name: "Show fewer" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+
+    await userEvent.click(mine.getByRole("button", { name: "Show fewer" }));
+    expect(mine.getAllByRole("listitem")).toHaveLength(5);
+    expect(
+      within(region("Decisions due")).queryByRole("button", { name: /more/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows each status's source and date, says a stale one is so, and shows no ref", async () => {
