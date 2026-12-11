@@ -1,8 +1,6 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
-
 from src.domain.entities.service_token import ServiceToken
 from src.infrastructure.persistence.models.service_token_model import (
     ServiceTokenModel,
@@ -70,21 +68,18 @@ class ServiceTokenRepository(NoDeleteRepository[ServiceToken, ServiceTokenModel]
         )
 
     async def get_by_hash(self, token_hash: str) -> ServiceToken | None:
-        stmt = select(ServiceTokenModel).where(
-            ServiceTokenModel.token_hash == token_hash
-        )
-        return await self._one(stmt)
+        return await self._one(self._select(ServiceTokenModel.token_hash == token_hash))
 
     async def get_current_by_name(self, name: str) -> list[ServiceToken]:
-        stmt = select(ServiceTokenModel).where(
+        return await self._where(
             ServiceTokenModel.name == name,
             ServiceTokenModel.revoked_at.is_(None),
             ServiceTokenModel.overlap_ends_at.is_(None),
         )
-        return await self._many(stmt)
 
     async def list_all(self) -> list[ServiceToken]:
-        stmt = select(ServiceTokenModel).order_by(
-            ServiceTokenModel.created_at.desc(), ServiceTokenModel.id
+        return await self._many(
+            self._select().order_by(
+                ServiceTokenModel.created_at.desc(), ServiceTokenModel.id
+            )
         )
-        return await self._many(stmt)

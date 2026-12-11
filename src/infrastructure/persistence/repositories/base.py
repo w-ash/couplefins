@@ -86,7 +86,7 @@ class NoDeleteRepository[TEntity, TModel: Base]:
         return await self._where(self._id.in_(id_strs(ids)))
 
     async def get_all(self) -> list[TEntity]:
-        return await self._many(select(self._model_class))
+        return await self._where()
 
     async def _many(self, stmt: Select[TModel]) -> list[TEntity]:
         """Every row ``stmt`` selects, in its order."""

@@ -21,7 +21,7 @@ from tests.fixtures.factories import (
     make_transaction,
     make_upload,
 )
-from tests.integration.seed import save_transactions, seed_person
+from tests.integration.seed import save_transactions, seed_person, seed_upload
 
 
 async def test_uploads_with_transactions_in_range(db_session: AsyncSession) -> None:
@@ -58,10 +58,7 @@ async def test_uploads_with_transactions_in_range(db_session: AsyncSession) -> N
 async def test_excludes_out_of_range(db_session: AsyncSession) -> None:
     up_repo = UploadRepository(db_session)
 
-    await seed_person(db_session)
-
-    upload = make_upload(person_id=ALICE.id)
-    await up_repo.save(upload)
+    upload = await seed_upload(db_session)
 
     tx = make_transaction(
         upload_id=upload.id,
@@ -183,10 +180,7 @@ async def test_get_all_with_transaction_counts_empty_upload(
 async def test_no_duplicate_uploads(db_session: AsyncSession) -> None:
     up_repo = UploadRepository(db_session)
 
-    await seed_person(db_session)
-
-    upload = make_upload(person_id=ALICE.id)
-    await up_repo.save(upload)
+    upload = await seed_upload(db_session)
 
     tx1 = make_transaction(
         upload_id=upload.id,
