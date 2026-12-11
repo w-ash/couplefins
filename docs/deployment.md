@@ -120,6 +120,11 @@ A failed migration fails startup, the health check never passes, and Fly aborts
 the release with the previous machine still serving — the same protection as a
 release command, without a second migration path to keep in step.
 
+Migrations 0020 to 0026 are new in this version, and production has never run them.
+One of them was edited in place while it was unreleased, so a development or scratch
+database that reached 0021 or later before the cutover is rebuilt from a fresh dump
+(`scripts/restore-test.sh --keep`), not upgraded.
+
 There is deliberately no `sqlalchemy.url` in `alembic.ini`: `alembic/env.py`
 prefers that value and falls back to settings only when it is empty, so a value
 there would send every CLI `alembic upgrade` to localhost regardless of
@@ -197,7 +202,8 @@ the identity file in the password manager, since a lost key loses every copy.
 plans page (read 2026-12-09), 6 hours on Free, default 1 day on paid plans, up to 7 days
 on Launch and 30 days on Scale, set per project in the console under Settings, Postgres,
 History window. The nightly dumps cover what falls outside that window. Record the
-project's setting here when it changes: _not recorded yet_.
+project's setting here when it changes: 6 hours (21,600 seconds), as read with
+`neonctl projects list` on 2026-12-11.
 
 **Restore test.** Monthly, and before each version with a tracker migration ships:
 
