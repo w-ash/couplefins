@@ -77,14 +77,13 @@ class LLMClientProtocol(Protocol):
 class ToolContext:
     """Everything a tool handler may need beyond its own input.
 
-    Carries the LLM client so agentic tools (delegate_analysis) can run a
-    sub-loop without the registry importing the use case — the context flows
-    down from the loop that already owns the client.
+    The chat loop passes its LLM client so delegate_analysis can run a
+    sub-loop without the registry importing the use case. MCP passes none.
     """
 
     current_user: Person
     persons: list[Person]
-    llm: LLMClientProtocol
+    llm: LLMClientProtocol | None = None
 
 
 type ToolExecutorFn = Callable[

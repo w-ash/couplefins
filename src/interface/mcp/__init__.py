@@ -1,21 +1,16 @@
-"""Couplefins' MCP server — the second consumer of the shared tool registry.
+"""Couplefins' MCP servers.
 
-``src/application/chat/registry.py`` is the single capability surface. The
-in-app chat executor drives it today; this package exposes the same
-``REGISTRY`` tuple over the Model Context Protocol (stdio) so any MCP-aware
-client (Claude Code, Claude Desktop, Cursor) can read from and act on the
-couple's Couplefins data.
+The stdio server exposes the chat registry's read and write tools to an
+MCP client (Claude Code, Claude Desktop, Cursor) acting as one named person.
+It derives tool metadata from the registry and dispatches through
+``execute_tool`` and ``execute_confirmed_action``, so it adds no tool logic of
+its own and keeps the two-phase confirmation of writes. Agentic tools stay in
+the chat's own loop.
 
-The server is pure transport: it derives tool metadata + annotations from
-the registry and dispatches through the existing ``execute_tool`` /
-``execute_confirmed_action`` paths, inheriting handler validation and
-two-phase mutation confirmation unchanged. It adds no tool logic of its own.
+It runs in its own process, so a confirmed write cannot broadcast on the web
+app's in-memory event bus; the 5-second polling on together-session pages
+picks the change up.
 
-Scope (v1.9.3): read + write tools. ``agentic`` tools (sandbox, subagent,
-tool search) are chat-executor concerns and are filtered out — an MCP
-client brings its own agentic loop.
-
-Accepted limitation: the server runs in its own process, so confirmed
-writes cannot broadcast on the web app's in-memory EventBus — the 5-second
-polling fallback on together-session pages picks the changes up instead.
+The remote endpoint (``remote.py``) serves the tracker tools to agents that
+hold a service token.
 """

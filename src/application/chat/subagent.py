@@ -20,7 +20,11 @@ from src.application.chat.protocols import ToolContext, ToolExecutorFn
 from src.application.chat.use_case import ChatCommand, ChatEvent, ChatUseCase
 from src.application.chat.user_data import UserData
 from src.config.settings import ChatConfig
-from src.domain.exceptions import MaxRoundsExceededError, ResponseTruncatedError
+from src.domain.exceptions import (
+    MaxRoundsExceededError,
+    ResponseTruncatedError,
+    ToolExecutionError,
+)
 
 logger = get_logger()
 
@@ -110,6 +114,8 @@ async def run_subagent(
         current_user=ctx.current_user,
         persons=ctx.persons,
     )
+    if ctx.llm is None:
+        raise ToolExecutionError("Delegation runs only inside the chat")
     use_case = ChatUseCase(ctx.llm, execute_fn)
 
     final_parts: list[str] = []  # text since the last tool call
@@ -135,6 +141,5 @@ async def run_subagent(
     # The summary re-enters the write-capable main model, and it is built
     # from untrusted library text — mark the whole payload as UserData so
     # the model boundary wraps it (neutralizing embedded tag literals) and
-    # the SSE boundary strips it. Closes the residual documented in
-    # user_data.py before v1.9.1.
+    # the SSE boundary strips it.
     return {"summary": UserData(text)}

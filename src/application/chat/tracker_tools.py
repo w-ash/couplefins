@@ -8,9 +8,9 @@ stdio MCP server, which acts as one named person (``src/interface/mcp/exposure.p
 from collections.abc import Sequence
 from datetime import date
 from typing import Final, cast
-from uuid import UUID
 
 from src.application.chat.pending_actions import PendingAction, propose
+from src.application.chat.persons import name_of, person_named
 from src.application.chat.protocols import ToolContext
 from src.application.chat.user_data import UserData, mark, wrap, wrap_for_model
 from src.application.runner import execute_use_case
@@ -36,7 +36,7 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import ToolExecutionError
 
-_ITEM_PROP: Final = {
+ITEM_PROP: Final = {
     "type": "string",
     "description": "The item's ref (W-12) or a former ID from the old tracker.",
 }
@@ -75,7 +75,7 @@ GET_WORK_ITEM_SCHEMA: dict[str, object] = {
     "input_schema": {
         "type": "object",
         "additionalProperties": False,
-        "properties": {"item": _ITEM_PROP},
+        "properties": {"item": ITEM_PROP},
         "required": ["item"],
     },
 }
@@ -93,7 +93,7 @@ UPDATE_WORK_ITEM_SCHEMA: dict[str, object] = {
         "type": "object",
         "additionalProperties": False,
         "properties": {
-            "item": _ITEM_PROP,
+            "item": ITEM_PROP,
             "title": {"type": "string"},
             "status": {
                 "type": "string",
@@ -126,7 +126,7 @@ ADD_WORK_ITEM_SCHEMA: dict[str, object] = {
             "type": {"type": "string", "enum": list(ITEM_TYPES)},
             "title": {"type": "string"},
             "parent": {
-                **_ITEM_PROP,
+                **ITEM_PROP,
                 "description": "The parent's ref; none for a project.",
             },
             "owner": {
@@ -138,17 +138,6 @@ ADD_WORK_ITEM_SCHEMA: dict[str, object] = {
         "required": ["type", "title", "why"],
     },
 }
-
-
-def _person_name(persons: Sequence[Person], person_id: UUID | None) -> str | None:
-    return next((p.name for p in persons if p.id == person_id), None)
-
-
-def _person(persons: Sequence[Person], name: str) -> Person:
-    found = next((p for p in persons if p.name.lower() == name.strip().lower()), None)
-    if found is None:
-        raise ToolExecutionError(f"No person named {name}")
-    return found
 
 
 async def find_work_item(key: object) -> WorkItem:
@@ -171,7 +160,7 @@ def item_summary(
         "parent": UserData(f"{format_ref(parent.ref)} {parent.title}")
         if parent
         else None,
-        "owner": _person_name(persons, item.owner_person_id),
+        "owner": name_of(persons, item.owner_person_id),
         "target": item.target.isoformat() if item.target else None,
         "firm_due": item.firm_due.isoformat() if item.firm_due else None,
         "former_ids": [UserData(f) for f in read.former_ids.get(item.id, [])],
@@ -239,7 +228,7 @@ async def handle_get_work_item(
                 "old": mark(c.old_value),
                 "new": mark(c.new_value),
                 "why": UserData(c.why),
-                "by": UserData(c.author(_person_name(ctx.persons, c.person_id))),
+                "by": UserData(c.author(name_of(ctx.persons, c.person_id))),
             }
             for c in history[:20]
         ],
@@ -261,7 +250,7 @@ async def handle_update_work_item(
             continue
         value = str(tool_input[name])
         if name == "owner":
-            owner = _person(ctx.persons, value)
+            owner = person_named(ctx.persons, value)
             changes["owner_person_id"] = owner.id
             shown[name] = owner.name
         elif name == "target":
@@ -301,7 +290,7 @@ async def handle_add_work_item(
         await find_work_item(tool_input["parent"]) if tool_input.get("parent") else None
     )
     owner_name = tool_input.get("owner")
-    owner = _person(ctx.persons, str(owner_name)) if owner_name else None
+    owner = person_named(ctx.persons, str(owner_name)) if owner_name else None
     item_type, title, why = (str(tool_input[k]) for k in ("type", "title", "why"))
     command = CreateItemCommand(
         type=cast(ItemType, item_type),

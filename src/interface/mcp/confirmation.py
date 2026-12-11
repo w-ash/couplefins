@@ -6,14 +6,14 @@ with ``confirm=true`` and that token commits. This reuses the shared
 confirmation machinery exactly as the in-app chat route does — no duplicate
 store, one preview renderer:
 
-- Preview → ``execute_tool`` runs the write handler's propose path, which
-  stores a ``PendingAction`` in ``pending_action_store`` and returns the
-  ``pending_confirmation`` payload. We reshape it to ``needs_confirmation``
-  with the ``action_id`` as the ``confirm_token``.
+- Preview → ``execute_tool`` runs the write handler, which stores a
+  ``PendingAction`` with its commit and returns the ``pending_confirmation``
+  payload. We reshape it to ``needs_confirmation`` with the ``action_id`` as
+  the ``confirm_token``.
 - Commit → ``pending_action_store.claim`` (owner-checked, 5-min TTL) then
-  ``execute_confirmed_action`` runs the same executor the web UI confirms
-  through. The broadcast entity it returns is dropped: the MCP server is a
-  separate process from the web app's in-memory EventBus, and the
+  ``execute_confirmed_action`` runs the stored commit, as the web UI's
+  confirm does. The broadcast entity it returns is dropped: the MCP server is
+  a separate process from the web app's in-memory EventBus, and the
   together-session pages' 5-second polling covers the invalidation.
 
 Guarantees:

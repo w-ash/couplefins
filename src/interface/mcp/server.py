@@ -1,8 +1,7 @@
 """Low-level MCP server built from the shared tool registry.
 
-Verified against ``mcp==2.0.0b1`` / ``mcp-types==2.0.0b1`` (v2, stateless
-core), the same pin mixd's server was live-verified on. RE-VERIFY on the
-2026-07-28 stable-v2 bump — the low-level API below is beta:
+Written against the beta low-level API of ``mcp`` / ``mcp-types`` v2
+(stateless core):
 
 - Types live in the separate ``mcp_types`` package (v2 removed
   ``mcp.types``): ``Tool``, ``ToolAnnotations``, ``TextContent``,
@@ -28,11 +27,8 @@ couplefins' ``ToolContext`` carries a full ``Person`` plus the persons
 list, not a bare id. Resolution failures surface as actionable tool errors.
 """
 
-from collections.abc import Mapping
-from contextlib import AbstractAsyncContextManager
-import json
 import time
-from typing import Final, cast
+from typing import Final
 
 import anyio
 from mcp.server.context import ServerRequestContext
@@ -43,31 +39,24 @@ from mcp_types import (
     CallToolResult,
     ListToolsResult,
     PaginatedRequestParams,
-    TextContent,
-    Tool,
     ToolAnnotations,
 )
 from structlog.stdlib import get_logger
 
-from src.application.chat.protocols import (
-    LLMRequest,
-    LLMStream,
-    ToolContext,
-)
+from src.application.chat.persons import person_named
+from src.application.chat.protocols import ToolContext
 from src.application.chat.registry import REGISTRY, ToolSpec, execute_tool
-from src.application.chat.tool_executor import resolve_person
-from src.application.chat.user_data import strip_user_data
 from src.application.runner import execute_use_case
 from src.application.use_cases.persons import list_persons
 from src.domain.entities.person import Person
-from src.domain.exceptions import DomainError, ToolExecutionError
+from src.domain.exceptions import ToolExecutionError
 from src.interface.mcp.confirmation import (
     CONFIRM_FIELD,
     CONFIRM_TOKEN_FIELD,
     handle_write_call,
 )
-from src.interface.mcp.exposure import mcp_exposure
 from src.interface.mcp.install import ENV_PERSON
+from src.interface.mcp.wire import call, result, to_tool
 
 logger = get_logger()
 
@@ -92,18 +81,6 @@ _CONFIRM_PROPERTIES: dict[str, object] = {
 }
 
 
-class UnavailableLLM:
-    """LLMClientProtocol stand-in — agentic tools are not exposed over MCP.
-
-    ``ToolContext`` requires an LLM client so chat's delegate_analysis can
-    run a sub-loop; no MCP-exposed tool ever touches it. If one somehow
-    does, fail loudly instead of making silent API calls.
-    """
-
-    def stream(self, request: LLMRequest) -> AbstractAsyncContextManager[LLMStream]:
-        raise ToolExecutionError("Agentic tools are not available over MCP")
-
-
 def mcp_annotations(spec: ToolSpec) -> ToolAnnotations:
     """Derive MCP tool annotations from the registry ``kind``.
 
@@ -121,67 +98,23 @@ def mcp_annotations(spec: ToolSpec) -> ToolAnnotations:
     )
 
 
-def exposed_specs() -> list[ToolSpec]:
-    """Registry tools exposed over MCP — reads + writes, never agentic."""
-    return [spec for spec in REGISTRY if mcp_exposure(spec) == "exposed"]
-
-
-def _to_mcp_tool(spec: ToolSpec) -> Tool:
-    """Build the MCP ``Tool`` for a registry spec, augmenting write schemas."""
-    input_schema: dict[str, object] = dict(
-        cast(Mapping[str, object], spec.schema["input_schema"])
-    )
-    if spec.kind == "write":
-        existing = input_schema.get("properties")
-        properties: dict[str, object] = (
-            dict(cast(Mapping[str, object], existing))
-            if isinstance(existing, Mapping)
-            else {}
-        )
-        properties.update(_CONFIRM_PROPERTIES)
-        input_schema["properties"] = properties
-    return Tool(
-        name=spec.name,
-        description=str(spec.schema["description"]),
-        input_schema=input_schema,
-        annotations=mcp_annotations(spec),
-    )
-
-
-def _validate_no_confirm_collisions() -> None:
-    """Fail at import if a write tool declares the injected field names.
-
-    ``properties.update(_CONFIRM_PROPERTIES)`` would silently replace such a
-    property and ``handle_write_call`` would consume its value before the
-    handler ran — the tool would keep working in chat and break only over
-    MCP, with no test to catch the divergence.
-    """
-    for spec in exposed_specs():
-        if spec.kind != "write":
-            continue
-        schema = cast(Mapping[str, object], spec.schema["input_schema"])
-        props = cast(Mapping[str, object], schema.get("properties") or {})
-        overlap = _CONFIRM_PROPERTIES.keys() & props.keys()
-        if overlap:
-            raise ValueError(
-                f"{spec.name}: input_schema declares reserved MCP confirmation "
-                f"field(s) {sorted(overlap)}"
-            )
-
-
-_validate_no_confirm_collisions()
-
+# Reads and writes. Agentic tools belong to the chat's own loop, and tracker
+# tools stay off this server: it acts as one named person, so an agent here
+# would be recorded as that person and its writes would miss the web app's
+# event bus. Agents reach the tracker through the app's own endpoint.
+EXPOSED: Final = {
+    spec.name: spec for spec in REGISTRY if not spec.tracker and spec.kind != "agentic"
+}
 # The registry is immutable for the process lifetime — build the wire-format
 # tool list once, not on every tools/list request.
-_MCP_TOOLS: Final[list[Tool]] = [_to_mcp_tool(spec) for spec in exposed_specs()]
-
-
-def _text_result(payload: object, *, is_error: bool = False) -> CallToolResult:
-    """Wrap a JSON-serialisable result as a single-text-block CallToolResult."""
-    text = json.dumps(payload, ensure_ascii=False, default=str)
-    return CallToolResult(
-        content=[TextContent(type="text", text=text)], is_error=is_error
+_MCP_TOOLS: Final = [
+    to_tool(
+        spec.schema,
+        mcp_annotations(spec),
+        _CONFIRM_PROPERTIES if spec.kind == "write" else None,
     )
+    for spec in EXPOSED.values()
+]
 
 
 class _PersonsCache:
@@ -197,8 +130,9 @@ class _PersonsCache:
     untouched, so the next call retries.
     """
 
-    def __init__(self, ttl_seconds: float = 60.0) -> None:
-        self._ttl = ttl_seconds
+    _TTL_SECONDS = 60.0
+
+    def __init__(self) -> None:
         self._loaded_at: float | None = None
         self._persons: list[Person] = []
         self._refresh_lock = anyio.Lock()
@@ -206,7 +140,7 @@ class _PersonsCache:
     def _fresh(self) -> bool:
         return (
             self._loaded_at is not None
-            and time.monotonic() - self._loaded_at < self._ttl
+            and time.monotonic() - self._loaded_at < self._TTL_SECONDS
         )
 
     async def get(self) -> list[Person]:
@@ -232,10 +166,10 @@ async def _resolve_context(person_name: str) -> ToolContext:
     """Resolve the acting person (by name, case-insensitive) from the DB."""
     persons = await _persons_cache.get()
     try:
-        match = resolve_person(person_name, persons)
+        match = person_named(persons, person_name)
     except ToolExecutionError as e:
         raise ToolExecutionError(f"{e} (check {ENV_PERSON})") from e
-    return ToolContext(current_user=match, persons=persons, llm=UnavailableLLM())
+    return ToolContext(current_user=match, persons=persons)
 
 
 async def _handle_list_tools(
@@ -248,48 +182,23 @@ async def _handle_list_tools(
 
 def _build_call_handler(person_name: str):
     """Bind the acting person name into the tools/call handler."""
-    exposed = {spec.name: spec for spec in exposed_specs()}
 
     async def _handle_call_tool(
         _context: ServerRequestContext[object, CallToolRequestParams],
         params: CallToolRequestParams,
     ) -> CallToolResult:
         arguments: dict[str, object] = dict(params.arguments or {})
-        spec = exposed.get(params.name)
+        spec = EXPOSED.get(params.name)
         if spec is None:
-            return _text_result(
-                {"error": f"Unknown tool: {params.name}"}, is_error=True
-            )
-        try:
+            return result({"error": f"Unknown tool: {params.name}"}, is_error=True)
+
+        async def run() -> dict[str, object]:
             ctx = await _resolve_context(person_name)
             if spec.kind == "write":
-                result: dict[str, object] = await handle_write_call(
-                    spec, arguments, ctx
-                )
-            else:
-                result = await execute_tool(spec.name, arguments, ctx)
-        except DomainError as e:
-            # Actionable error as a tool result (the client's model
-            # self-corrects in-turn), not a protocol error. Covers
-            # ToolExecutionError AND the domain errors executors raise
-            # directly on the commit path (ValidationError,
-            # PeriodFinalizedError, ...) — the web route maps those via
-            # FastAPI exception handlers; MCP has only this except.
-            return _text_result({"error": str(e)}, is_error=True)
-        except Exception:
-            # A bug must not escape as a protocol-level failure in a
-            # long-lived stdio session (and on the commit path the confirm
-            # token is already consumed) — log it, answer in-band. Same
-            # posture as the chat loop's broad catch (use_case.py).
-            logger.exception("mcp_tool_call_failed", tool=params.name)
-            return _text_result(
-                {"error": f"Internal error executing {params.name}"}, is_error=True
-            )
-        # Strip <user_data> tags before they reach the client (covers read
-        # results and the write-preview payload). The tags are a chat-side
-        # prompt-injection defense the chat model is taught to read; an MCP
-        # client is untaught, so here they are noise, not defense.
-        return _text_result(strip_user_data(result))
+                return await handle_write_call(spec, arguments, ctx)
+            return await execute_tool(spec.name, arguments, ctx)
+
+        return await call(params.name, run)
 
     return _handle_call_tool
 

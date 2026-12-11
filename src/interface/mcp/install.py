@@ -35,7 +35,6 @@ CLIENTS: dict[str, tuple[str, str]] = {
     ),
     "cursor": ("Cursor", "~/.cursor/mcp.json"),
 }
-SUPPORTED_CLIENTS: tuple[str, ...] = tuple(CLIENTS)
 
 
 def _resolve_uv_command() -> str:

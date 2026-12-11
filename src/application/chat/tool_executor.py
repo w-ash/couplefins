@@ -21,6 +21,7 @@ from typing import Concatenate, Protocol, cast, get_args
 from uuid import UUID
 
 from src.application.chat.pending_actions import Commit, propose
+from src.application.chat.persons import name_of, person_named
 from src.application.chat.protocols import ToolContext
 from src.application.chat.user_data import UserData, wrap
 from src.application.runner import execute_use_case
@@ -170,10 +171,7 @@ from src.domain.split_rules import check_payer_percentage
 
 def _person_name(person_id: UUID | None, persons: list[Person]) -> str:
     """The person's name; "Joint" for a joint row, which has no payer."""
-    for p in persons:
-        if p.id == person_id:
-            return p.name
-    return "Joint" if person_id is None else "Unknown"
+    return name_of(persons, person_id) or ("Joint" if person_id is None else "Unknown")
 
 
 _MAX_BULK_TRANSACTIONS = 100
@@ -1253,12 +1251,12 @@ def _resolve_joint_changes(
             resolved["depositor_person_id"] = None
             parts.append("depositor unassigned")
         else:
-            depositor = resolve_person(name, persons)
+            depositor = person_named(persons, name)
             resolved["depositor_person_id"] = depositor.id
             parts.append(f"depositor to {depositor.name}")
     if "owner_shares" in changes:
         by_name = cast(dict[str, int], changes["owner_shares"])
-        shares = {resolve_person(name, persons): pct for name, pct in by_name.items()}
+        shares = {person_named(persons, name): pct for name, pct in by_name.items()}
         resolved["owner_shares"] = {p.id: pct for p, pct in shares.items()} or None
         parts.append(
             "owner shares " + " / ".join(f"{p.name} {pct}" for p, pct in shares.items())
@@ -1410,20 +1408,6 @@ async def handle_bulk_update_transactions(
         _bulk_commit(transaction_ids, ctx.current_user.id, changes, joint_changes),
         tool="bulk_update_transactions",
     )
-
-
-def resolve_person(name: str, persons: list[Person]) -> Person:
-    """The person matching ``name`` (case-insensitive), or a tool error.
-
-    The single person-by-name rule — chat tool handlers and the MCP
-    server's identity resolution both go through it so the matching
-    behavior can never drift between surfaces.
-    """
-    match = next((p for p in persons if p.name.lower() == name.lower()), None)
-    if match is None:
-        valid = ", ".join(p.name for p in persons) or "(none configured)"
-        raise ToolExecutionError(f"Unknown person: {name}. The couple is: {valid}")
-    return match
 
 
 async def handle_delete_budget(
@@ -1810,8 +1794,8 @@ async def handle_record_settlement(
     tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    from_person = resolve_person(cast(str, tool_input["from_person"]), ctx.persons)
-    to_person = resolve_person(cast(str, tool_input["to_person"]), ctx.persons)
+    from_person = person_named(ctx.persons, cast(str, tool_input["from_person"]))
+    to_person = person_named(ctx.persons, cast(str, tool_input["to_person"]))
     if from_person.id == to_person.id:
         raise ToolExecutionError("from_person and to_person must differ")
 

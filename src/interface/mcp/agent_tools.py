@@ -17,6 +17,7 @@ from attrs import define
 from src.application.chat.protocols import ToolContext
 from src.application.chat.tracker_tools import (
     GET_WORK_ITEM_SCHEMA,
+    ITEM_PROP,
     SEARCH_WORK_SCHEMA,
     find_work_item,
     handle_get_work_item,
@@ -46,15 +47,10 @@ from src.domain.entities.work import (
     format_ref,
 )
 from src.domain.exceptions import ToolExecutionError
-from src.infrastructure.events.event_bus import event_bus
 
 READ: Final = "tracker:read"
 WRITE: Final = "tracker:write"
 
-_ITEM: Final = {
-    "type": "string",
-    "description": "The item's ref (W-12) or a former ID.",
-}
 _WRITE_PROPS: Final[dict[str, object]] = {
     "why": {"type": "string", "description": "Why the change is made."},
     "source": {
@@ -94,7 +90,7 @@ UPDATE_SCHEMA: dict[str, object] = {
         "type": "object",
         "additionalProperties": False,
         "properties": {
-            "item": _ITEM,
+            "item": ITEM_PROP,
             "changes": {
                 "type": "object",
                 "description": f"Field to new value. Fields: {', '.join(sorted(UPDATABLE))}.",
@@ -121,7 +117,10 @@ CREATE_SCHEMA: dict[str, object] = {
         "properties": {
             "type": {"type": "string", "enum": list(ITEM_TYPES)},
             "title": {"type": "string"},
-            "parent": {**_ITEM, "description": "The parent's ref; none for a project."},
+            "parent": {
+                **ITEM_PROP,
+                "description": "The parent's ref; none for a project.",
+            },
             "fields": {
                 "type": "object",
                 "description": "Other fields, as update_work_item.",
@@ -142,7 +141,7 @@ DATE_SCHEMA: dict[str, object] = {
         "type": "object",
         "additionalProperties": False,
         "properties": {
-            "item": _ITEM,
+            "item": ITEM_PROP,
             "kind": {"type": "string", "enum": list(DATE_KINDS)},
             "value": {"type": ["string", "null"], "description": "YYYY-MM-DD or null."},
             "expect": {"type": ["string", "null"], "description": "The date you read."},
@@ -159,8 +158,8 @@ BLOCKER_SCHEMA: dict[str, object] = {
         "type": "object",
         "additionalProperties": False,
         "properties": {
-            "item": _ITEM,
-            "blocker": {**_ITEM, "description": "The item that blocks it."},
+            "item": ITEM_PROP,
+            "blocker": {**ITEM_PROP, "description": "The item that blocks it."},
             **_WRITE_PROPS,
         },
         "required": ["item", "blocker", "why", "source"],
@@ -250,8 +249,6 @@ async def _update(
         _texts(args.get("expect")),
         dry_run,
     )
-    if not dry_run:
-        event_bus.broadcast("work")
     return {
         "ref": format_ref(result.item.ref),
         "dry_run": dry_run,
@@ -289,7 +286,6 @@ async def _create(
     result = await execute_use_case(agent_create_item, command)
     if result.item is None:
         return {"dry_run": True, "would_create": item_type, "status": result.status}
-    event_bus.broadcast("work")
     return {
         "dry_run": False,
         "ref": format_ref(result.item.ref),
@@ -312,8 +308,6 @@ async def _date(
         dry_run=_dry(args),
     )
     result = await execute_use_case(agent_set_date, command)
-    if not command.dry_run:
-        event_bus.broadcast("work")
     return {
         "dry_run": command.dry_run,
         "kind": kind,
@@ -331,7 +325,6 @@ async def _blocker(
     if _dry(args):
         return {"dry_run": True, "would_link": True}
     await execute_use_case(add_link, _ctx(args, principal), item_id, blocker_id)
-    event_bus.broadcast("work")
     return {"dry_run": False, "linked": True}
 
 
