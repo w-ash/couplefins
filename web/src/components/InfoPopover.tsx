@@ -13,6 +13,8 @@ export function InfoPopover({
     <ResponsivePopover
       title={label}
       triggerLabel={label}
+      // A 44px target that takes the icon's own space in the layout.
+      triggerClassName="-m-3.5 inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       trigger={
         <Info
           aria-hidden="true"

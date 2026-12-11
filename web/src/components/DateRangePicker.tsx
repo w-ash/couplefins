@@ -267,7 +267,7 @@ export function DateRangePicker({
           {formatRangeLabel(startDate, endDate)}
         </>
       }
-      triggerClassName={triggerButtonClass}
+      triggerClassName={cn(triggerButtonClass, "min-h-11")}
       align="end"
       variant="fullscreen"
       title="Choose date range"
