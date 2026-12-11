@@ -10,6 +10,19 @@ import {
 } from "@/lib/input-styles";
 import { refusalText } from "@/lib/work";
 
+/** One option per record, its id as the value and its name as the text. */
+export function NamedOptions({
+  records,
+}: {
+  records: { id: string; name: string }[];
+}) {
+  return records.map((r) => (
+    <option key={r.id} value={r.id}>
+      {r.name}
+    </option>
+  ));
+}
+
 /** A refused write in plain words; nothing while there is none. */
 export function RefusalError({
   error,

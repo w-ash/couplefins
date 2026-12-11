@@ -65,7 +65,7 @@ function facts(item: WorkItemResponse, index: TrackerIndex): string[] {
       `Firm due ${formatDate(item.firm_due)}, set by ${name(
         item.firm_due_set_by_party_id,
       )}; a miss costs ${item.miss_cost}`,
-    item.starts_after && dated("Starts after", item.starts_after),
+    dated("Starts after", item.starts_after),
   ].filter((f): f is string => Boolean(f));
 }
 
@@ -256,6 +256,7 @@ function ItemRows({
     <ul className="mt-1 divide-y divide-border-muted">
       {rows.map(({ item, depth }) => {
         const stale = staleText(item.flags);
+        const known = facts(item, index);
         return (
           <li
             key={item.id}
@@ -275,9 +276,9 @@ function ItemRows({
               </span>
               <StatePill state={item.state} />
             </div>
-            {facts(item, index).length > 0 && (
+            {known.length > 0 && (
               <p className="text-sm text-muted-foreground">
-                {facts(item, index).join(" · ")}
+                {known.join(" · ")}
               </p>
             )}
             {stale && (

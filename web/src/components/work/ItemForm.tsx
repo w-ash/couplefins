@@ -21,6 +21,7 @@ import {
   DateInput,
   FormActions,
   Group,
+  NamedOptions,
   RefusalError,
   Select,
   TextField,
@@ -180,11 +181,7 @@ export function ItemForm({
   const partyOptions = (
     <>
       <option value="">No one</option>
-      {parties.map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.name}
-        </option>
-      ))}
+      <NamedOptions records={parties} />
     </>
   );
 
@@ -211,11 +208,7 @@ export function ItemForm({
             onChange={set("owner_person_id")}
           >
             <option value="">No owner yet</option>
-            {persons.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            <NamedOptions records={persons} />
           </Select>
         ) : (
           <Select
@@ -243,11 +236,7 @@ export function ItemForm({
           >
             <option value="">Either of us</option>
             <option value="both">Both of us</option>
-            {persons.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            <NamedOptions records={persons} />
           </Select>
           {item && (
             <Select

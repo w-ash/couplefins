@@ -11,7 +11,13 @@ import {
   useUpdatePlace,
 } from "@/api/generated/work/work";
 import { PARTY_KIND_LABELS, useWorkSaved } from "@/lib/work";
-import { FormActions, RefusalError, Select, TextField } from "./fields";
+import {
+  FormActions,
+  NamedOptions,
+  RefusalError,
+  Select,
+  TextField,
+} from "./fields";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 const PARTY_KINDS = Object.keys(PARTY_KIND_LABELS) as PartyKind[];
@@ -121,21 +127,11 @@ export function PartyForm({
         <TextField label="License" value={license} onChange={setLicense} />
         <Select label="Part of" value={memberOf} onChange={setMemberOf}>
           <option value="">None</option>
-          {parties
-            .filter((p) => p.id !== party?.id)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+          <NamedOptions records={parties.filter((p) => p.id !== party?.id)} />
         </Select>
         <Select label="Is one of us" value={personId} onChange={setPersonId}>
           <option value="">No</option>
-          {persons.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
+          <NamedOptions records={persons} />
         </Select>
       </div>
       <TextField
@@ -213,13 +209,7 @@ export function PlaceForm({
         <TextField label="Name" value={name} onChange={setName} />
         <Select label="Part of" value={partOf} onChange={setPartOf}>
           <option value="">None</option>
-          {places
-            .filter((p) => p.id !== place?.id)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+          <NamedOptions records={places.filter((p) => p.id !== place?.id)} />
         </Select>
         <TextField label="Area key" value={area} onChange={setArea} />
         <TextField

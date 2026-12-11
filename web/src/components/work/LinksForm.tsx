@@ -11,7 +11,7 @@ import { Button } from "@/components/Button";
 import { DialogActions } from "@/components/ResponsiveDialog";
 import { useInvalidateWork } from "@/lib/work";
 import { isClosed } from "@/lib/work-visuals";
-import { RefusalError, Select } from "./fields";
+import { NamedOptions, RefusalError, Select } from "./fields";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 /** What blocks an item and where it happens: add or end each. */
@@ -122,11 +122,7 @@ export function LinksForm({
           <div className="flex-1">
             <Select label="Add a place" value={place} onChange={setPlace}>
               <option value="">Choose a place</option>
-              {placeChoices.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
+              <NamedOptions records={placeChoices} />
             </Select>
           </div>
           <Button

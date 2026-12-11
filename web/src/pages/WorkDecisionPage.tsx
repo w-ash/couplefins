@@ -47,6 +47,7 @@ export function WorkDecisionPage() {
   const choosing =
     decision && ["open", "on_hold", "decided"].includes(decision.status);
   const settled = decision && ["decided", "final"].includes(decision.status);
+  const stale = decision && staleText(decision.flags);
 
   return (
     <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
@@ -97,10 +98,8 @@ export function WorkDecisionPage() {
                   Outcome: {decision.outcome}
                 </p>
               )}
-              {staleText(decision.flags) && (
-                <p className="text-xs text-warning-muted-foreground">
-                  {staleText(decision.flags)}
-                </p>
+              {stale && (
+                <p className="text-xs text-warning-muted-foreground">{stale}</p>
               )}
               <div className="flex flex-wrap gap-2">
                 <Button
