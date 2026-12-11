@@ -4,21 +4,15 @@ import uuid
 
 import pytest
 
-from src.application.use_cases.update_transaction_splits import (
-    SplitEntry,
-    UpdateTransactionSplitsCommand,
-    UpdateTransactionSplitsUseCase,
-)
+from src.application.use_cases.transactions import SplitEntry, update_transaction_splits
 from src.domain.exceptions import NotFoundError, PeriodFinalizedError, ValidationError
 from tests.fixtures.factories import make_reconciliation_period, make_transaction
 from tests.fixtures.mocks import make_mock_uow
 
 
-def _make_command(
-    splits: list[SplitEntry] | None = None,
-) -> UpdateTransactionSplitsCommand:
-    return UpdateTransactionSplitsCommand(
-        splits=splits
+def _splits(splits: list[SplitEntry] | None = None) -> list[SplitEntry]:
+    return (
+        splits
         if splits is not None
         else [SplitEntry(transaction_id=uuid.uuid4(), payer_percentage=70)]
     )
@@ -28,11 +22,11 @@ async def test_updates_single_transaction_split() -> None:
     uow = make_mock_uow()
     tx = make_transaction(payer_percentage=50)
     uow.transactions.get_by_ids.return_value = [tx]
-    command = _make_command([SplitEntry(transaction_id=tx.id, payer_percentage=70)])
+    splits = _splits([SplitEntry(transaction_id=tx.id, payer_percentage=70)])
 
-    result = await UpdateTransactionSplitsUseCase().execute(command, uow)
+    result = await update_transaction_splits(uow, splits)
 
-    assert result.updated_count == 1
+    assert result == 1
     uow.transactions.update_mutable_fields.assert_called_once()
     updated_tx = uow.transactions.update_mutable_fields.call_args[0][0]
     assert updated_tx.payer_percentage == 70
@@ -46,56 +40,50 @@ async def test_updates_multiple_transactions_in_bulk() -> None:
     tx2 = make_transaction(payer_percentage=50, amount=Decimal("-100.00"))
 
     uow.transactions.get_by_ids.return_value = [tx1, tx2]
-    command = _make_command([
+    splits = _splits([
         SplitEntry(transaction_id=tx1.id, payer_percentage=60),
         SplitEntry(transaction_id=tx2.id, payer_percentage=80),
     ])
 
-    result = await UpdateTransactionSplitsUseCase().execute(command, uow)
+    result = await update_transaction_splits(uow, splits)
 
-    assert result.updated_count == 2
+    assert result == 2
     assert uow.transactions.update_mutable_fields.call_count == 2
     uow.commit.assert_called_once()
 
 
 async def test_rejects_empty_splits() -> None:
     uow = make_mock_uow()
-    command = _make_command(splits=[])
+    splits = _splits(splits=[])
 
     with pytest.raises(ValidationError, match="At least one"):
-        await UpdateTransactionSplitsUseCase().execute(command, uow)
+        await update_transaction_splits(uow, splits)
 
 
 async def test_rejects_invalid_payer_percentage() -> None:
     uow = make_mock_uow()
-    command = _make_command([
-        SplitEntry(transaction_id=uuid.uuid4(), payer_percentage=150)
-    ])
+    splits = _splits([SplitEntry(transaction_id=uuid.uuid4(), payer_percentage=150)])
 
     with pytest.raises(ValidationError, match="payer_percentage"):
-        await UpdateTransactionSplitsUseCase().execute(command, uow)
+        await update_transaction_splits(uow, splits)
 
 
 async def test_rejects_negative_payer_percentage() -> None:
     uow = make_mock_uow()
-    command = _make_command([
-        SplitEntry(transaction_id=uuid.uuid4(), payer_percentage=-1)
-    ])
+    splits = _splits([SplitEntry(transaction_id=uuid.uuid4(), payer_percentage=-1)])
 
     with pytest.raises(ValidationError, match="payer_percentage"):
-        await UpdateTransactionSplitsUseCase().execute(command, uow)
+        await update_transaction_splits(uow, splits)
 
 
 async def test_raises_not_found_for_missing_transaction() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_ids.return_value = []
     missing_id = uuid.uuid4()
-    command = _make_command([
-        SplitEntry(transaction_id=missing_id, payer_percentage=70)
-    ])
+    splits = _splits([SplitEntry(transaction_id=missing_id, payer_percentage=70)])
 
     with pytest.raises(NotFoundError, match=str(missing_id)):
-        await UpdateTransactionSplitsUseCase().execute(command, uow)
+        await update_transaction_splits(uow, splits)
 
 
 async def test_rejects_update_to_finalized_period() -> None:
@@ -110,10 +98,10 @@ async def test_rejects_update_to_finalized_period() -> None:
             finalized_at=datetime.now(UTC),
         )
     ]
-    command = _make_command([SplitEntry(transaction_id=tx.id, payer_percentage=70)])
+    splits = _splits([SplitEntry(transaction_id=tx.id, payer_percentage=70)])
 
     with pytest.raises(PeriodFinalizedError):
-        await UpdateTransactionSplitsUseCase().execute(command, uow)
+        await update_transaction_splits(uow, splits)
 
 
 async def test_allows_boundary_percentages() -> None:
@@ -122,14 +110,14 @@ async def test_allows_boundary_percentages() -> None:
     tx100 = make_transaction(payer_percentage=50)
 
     uow.transactions.get_by_ids.return_value = [tx0, tx100]
-    command = _make_command([
+    splits = _splits([
         SplitEntry(transaction_id=tx0.id, payer_percentage=0),
         SplitEntry(transaction_id=tx100.id, payer_percentage=100),
     ])
 
-    result = await UpdateTransactionSplitsUseCase().execute(command, uow)
+    result = await update_transaction_splits(uow, splits)
 
-    assert result.updated_count == 2
+    assert result == 2
     calls = uow.transactions.update_mutable_fields.call_args_list
     percentages = {call[0][0].payer_percentage for call in calls}
     assert percentages == {0, 100}
@@ -145,9 +133,9 @@ async def test_preserves_other_transaction_fields() -> None:
         payer_percentage=50,
     )
     uow.transactions.get_by_ids.return_value = [tx]
-    command = _make_command([SplitEntry(transaction_id=tx.id, payer_percentage=70)])
+    splits = _splits([SplitEntry(transaction_id=tx.id, payer_percentage=70)])
 
-    await UpdateTransactionSplitsUseCase().execute(command, uow)
+    await update_transaction_splits(uow, splits)
 
     updated_tx = uow.transactions.update_mutable_fields.call_args[0][0]
     assert updated_tx.merchant == "Original Merchant"
@@ -165,12 +153,12 @@ async def test_edits_carry_edited_by_person_id() -> None:
     tx = make_transaction(payer_percentage=50)
     uow.transactions.get_by_ids.return_value = [tx]
     person_id = uuid.uuid4()
-    command = UpdateTransactionSplitsCommand(
+
+    await update_transaction_splits(
+        uow,
         splits=[SplitEntry(transaction_id=tx.id, payer_percentage=70)],
         edited_by_person_id=person_id,
     )
-
-    await UpdateTransactionSplitsUseCase().execute(command, uow)
 
     edits = uow.transaction_edits.save_batch.call_args[0][0]
     assert len(edits) == 1
@@ -184,9 +172,8 @@ async def test_rejects_a_joint_row() -> None:
     uow.transactions.get_by_ids.return_value = [joint]
 
     with pytest.raises(ValidationError, match="no payer split"):
-        await UpdateTransactionSplitsUseCase().execute(
-            _make_command([SplitEntry(transaction_id=joint.id, payer_percentage=50)]),
-            uow,
+        await update_transaction_splits(
+            uow, _splits([SplitEntry(transaction_id=joint.id, payer_percentage=50)])
         )
 
     uow.transactions.update_mutable_fields.assert_not_called()

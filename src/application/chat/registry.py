@@ -164,7 +164,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="search_transactions",
         schema=tools.SEARCH_TRANSACTIONS_SCHEMA,
         handler=tool_executor.handle_search_transactions,
-        use_cases=("SearchTransactionsUseCase",),
+        use_cases=("search_transactions",),
         defer_loading=False,
     ),
     ToolSpec(
@@ -189,7 +189,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_tags",
         schema=tools.GET_TAGS_SCHEMA,
         handler=tool_executor.handle_get_tags,
-        use_cases=("GetTagsUseCase",),
+        use_cases=("get_tags",),
     ),
     ToolSpec(
         name="get_house_summary",
@@ -215,7 +215,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_transaction_history",
         schema=tools.GET_TRANSACTION_HISTORY_SCHEMA,
         handler=tool_executor.handle_get_transaction_history,
-        use_cases=("GetTransactionEditsUseCase",),
+        use_cases=("get_transaction_edits",),
     ),
     ToolSpec(
         name="get_budgets",
@@ -278,7 +278,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="update_transaction_split",
         schema=tools.UPDATE_TRANSACTION_SPLIT_SCHEMA,
         handler=tool_executor.handle_update_transaction_split,
-        use_cases=("UpdateTransactionSplitsUseCase",),
+        use_cases=("update_transaction_splits",),
         kind="write",
         executor=confirmed_actions.exec_split,
         broadcast_entity="transactions",
@@ -287,7 +287,13 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="bulk_update_transactions",
         schema=tools.BULK_UPDATE_TRANSACTIONS_SCHEMA,
         handler=tool_executor.handle_bulk_update_transactions,
-        use_cases=("BulkUpdateTransactionsUseCase", "BulkModifyTagsUseCase"),
+        # The confirm step composes the apply_ functions in one unit of work.
+        use_cases=(
+            "bulk_update_transactions",
+            "bulk_modify_tags",
+            "apply_bulk_transaction_updates",
+            "apply_bulk_tag_changes",
+        ),
         kind="write",
         executor=confirmed_actions.exec_bulk,
         broadcast_entity="transactions",

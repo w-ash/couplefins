@@ -55,7 +55,6 @@ from src.application.use_cases.adjustments import (
     preview_adjustments,
 )
 from src.application.use_cases.budgets import list_budgets
-from src.application.use_cases.bulk_update_transactions import validate_bulk_changes
 from src.application.use_cases.categories import (
     CategoryGroupWithCategories,
     list_category_groups,
@@ -81,12 +80,6 @@ from src.application.use_cases.get_spending_trends import (
     GetSpendingTrendsResult,
     GetSpendingTrendsUseCase,
 )
-from src.application.use_cases.get_tags import GetTagsResult, GetTagsUseCase
-from src.application.use_cases.get_transaction_edits import (
-    GetTransactionEditsCommand,
-    GetTransactionEditsResult,
-    GetTransactionEditsUseCase,
-)
 from src.application.use_cases.get_upload_history import (
     GetUploadHistoryCommand,
     GetUploadHistoryResult,
@@ -97,11 +90,6 @@ from src.application.use_cases.house import (
     GetHouseResult,
     get_house,
 )
-from src.application.use_cases.search_transactions import (
-    SearchTransactionsCommand,
-    SearchTransactionsResult,
-    SearchTransactionsUseCase,
-)
 from src.application.use_cases.settle_up import (
     GetSettleUpDataCommand,
     GetSettleUpDataResult,
@@ -111,6 +99,15 @@ from src.application.use_cases.settlement_merchants import list_settlement_merch
 from src.application.use_cases.settlements import (
     FindSettlementCandidatesCommand,
     find_settlement_candidates,
+)
+from src.application.use_cases.transactions import (
+    GetTransactionEditsResult,
+    SearchTransactionsCommand,
+    SearchTransactionsResult,
+    get_tags,
+    get_transaction_edits,
+    search_transactions,
+    validate_bulk_changes,
 )
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.co_owned_asset import CoOwnedAsset, ordered_kinds
@@ -352,7 +349,7 @@ async def handle_search_transactions(
         person_id=person_for_scope(scope, ctx.current_user),
     )
     result: SearchTransactionsResult = await execute_use_case(
-        lambda uow: SearchTransactionsUseCase().execute(command, uow)
+        search_transactions, command
     )
 
     txns: list[dict[str, object]] = []
@@ -487,12 +484,10 @@ async def handle_get_tags(
     _tool_input: dict[str, object],
     _ctx: ToolContext,
 ) -> dict[str, object]:
-    result: GetTagsResult = await execute_use_case(
-        lambda uow: GetTagsUseCase().execute(uow)
-    )
-    shown = result.tags[:_MAX_LIST_ROWS]
+    tags = await execute_use_case(get_tags)
+    shown = tags[:_MAX_LIST_ROWS]
     return {
-        "total_count": len(result.tags),
+        "total_count": len(tags),
         "showing": len(shown),
         "tags": [UserData(t) for t in shown],
     }
@@ -673,9 +668,8 @@ async def handle_get_transaction_history(
             f"Invalid transaction ID: {tool_input['transaction_id']}"
         ) from e
 
-    command = GetTransactionEditsCommand(transaction_id=transaction_id)
     result: GetTransactionEditsResult = await execute_use_case(
-        lambda uow: GetTransactionEditsUseCase().execute(command, uow)
+        get_transaction_edits, transaction_id
     )
 
     shown = result.edits[:_MAX_LIST_ROWS]

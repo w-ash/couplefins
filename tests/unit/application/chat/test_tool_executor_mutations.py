@@ -307,7 +307,7 @@ async def test_bulk_update_payer_percentage_out_of_range_raises() -> None:
 
 async def test_search_transactions_includes_id() -> None:
     """Regression: search_transactions must return transaction IDs."""
-    from src.application.use_cases.search_transactions import SearchTransactionsResult
+    from src.application.use_cases.transactions import SearchTransactionsResult
 
     tx = make_transaction(merchant="Test Store", payer_person_id=ALICE.id)
     search_result = SearchTransactionsResult(transactions=[tx], total_count=1)

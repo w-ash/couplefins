@@ -18,16 +18,6 @@ from src.application.use_cases.budgets import (
     delete_budget,
     save_budget,
 )
-from src.application.use_cases.bulk_modify_tags import (
-    BulkModifyTagsCommand,
-    TagAction,
-    apply_bulk_tag_changes,
-)
-from src.application.use_cases.bulk_update_transactions import (
-    BulkUpdateTransactionsCommand,
-    Unset,
-    apply_bulk_transaction_updates,
-)
 from src.application.use_cases.categories import (
     CreateCategoryGroupCommand,
     MappingEntry,
@@ -59,10 +49,15 @@ from src.application.use_cases.settlements import (
     record_waived_settlement,
     unlink_settlement_transaction,
 )
-from src.application.use_cases.update_transaction_splits import (
+from src.application.use_cases.transactions import (
+    BulkModifyTagsCommand,
+    BulkUpdateTransactionsCommand,
     SplitEntry,
-    UpdateTransactionSplitsCommand,
-    UpdateTransactionSplitsUseCase,
+    TagAction,
+    Unset,
+    apply_bulk_tag_changes,
+    apply_bulk_transaction_updates,
+    update_transaction_splits,
 )
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
@@ -94,23 +89,21 @@ async def exec_budget(
 
 async def exec_split(action: PendingAction, current_user: Person) -> dict[str, object]:
     splits = cast(list[dict[str, object]], action.details["splits"])
-    command = UpdateTransactionSplitsCommand(
-        splits=[
+    updated_count = await execute_use_case(
+        update_transaction_splits,
+        [
             SplitEntry(
                 transaction_id=UUID(cast(str, entry["transaction_id"])),
                 payer_percentage=cast(int, entry["payer_percentage"]),
             )
             for entry in splits
         ],
-        edited_by_person_id=current_user.id,
-    )
-    result = await execute_use_case(
-        lambda uow: UpdateTransactionSplitsUseCase().execute(command, uow)
+        current_user.id,
     )
     return {
         "status": "confirmed",
         "description": action.description,
-        "updated_count": result.updated_count,
+        "updated_count": updated_count,
     }
 
 
@@ -180,8 +173,7 @@ async def exec_bulk(action: PendingAction, current_user: Person) -> dict[str, ob
             tags_updated = 0
             fields_updated = 0
             if tag_command is not None:
-                tag_result = await apply_bulk_tag_changes(tag_command, uow)
-                tags_updated = tag_result.updated_count
+                tags_updated = await apply_bulk_tag_changes(uow, tag_command)
             if field_command is not None:
                 # Re-check category existence at confirm time (TOCTOU guard
                 # mirroring the propose-time check in
@@ -194,7 +186,7 @@ async def exec_bulk(action: PendingAction, current_user: Person) -> dict[str, ob
                         raise ValidationError(
                             f"Unknown category: {field_command.category}"
                         )
-                field_result = await apply_bulk_transaction_updates(field_command, uow)
+                field_result = await apply_bulk_transaction_updates(uow, field_command)
                 fields_updated = field_result.updated_count
             await uow.commit()
             return tags_updated, fields_updated

@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, field_validator
 
-from src.application.use_cases.bulk_modify_tags import TagAction
+from src.application.use_cases.transactions import TagAction
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
 from src.interface.api.schemas.types import MoneyField
 

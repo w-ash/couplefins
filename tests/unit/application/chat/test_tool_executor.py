@@ -25,11 +25,8 @@ from src.application.use_cases.get_spending_trends import (
     GetSpendingTrendsResult,
     GetSpendingTrendsUseCase,
 )
-from src.application.use_cases.search_transactions import (
-    SearchTransactionsResult,
-    SearchTransactionsUseCase,
-)
 from src.application.use_cases.settle_up import GetSettleUpDataResult
+from src.application.use_cases.transactions import SearchTransactionsResult
 from src.domain.budget import BudgetOverview, CategoryGroupBudgetStatus
 from src.domain.categories import CategoryGroupBreakdown
 from src.domain.exceptions import ToolExecutionError, ValidationError
@@ -443,11 +440,11 @@ async def test_search_transactions_default_scope_is_all() -> None:
             "src.application.chat.tool_executor.execute_use_case",
             side_effect=run_on(None),
         ),
-        patch.object(SearchTransactionsUseCase, "execute", mock_execute),
+        patch("src.application.chat.tool_executor.search_transactions", mock_execute),
     ):
         await execute_tool("search_transactions", {"year": 2026, "month": 3}, CTX)
 
-    command = mock_execute.call_args.args[0]
+    command = mock_execute.call_args.args[1]
     assert command.scope == "all"
     assert command.person_id is None
 
@@ -461,7 +458,7 @@ async def test_search_transactions_household_scope() -> None:
             "src.application.chat.tool_executor.execute_use_case",
             side_effect=run_on(None),
         ),
-        patch.object(SearchTransactionsUseCase, "execute", mock_execute),
+        patch("src.application.chat.tool_executor.search_transactions", mock_execute),
     ):
         await execute_tool(
             "search_transactions",
@@ -469,7 +466,7 @@ async def test_search_transactions_household_scope() -> None:
             CTX,
         )
 
-    command = mock_execute.call_args.args[0]
+    command = mock_execute.call_args.args[1]
     assert command.scope == "household"
 
 
@@ -482,7 +479,7 @@ async def test_search_transactions_personal_scope_uses_current_user() -> None:
             "src.application.chat.tool_executor.execute_use_case",
             side_effect=run_on(None),
         ),
-        patch.object(SearchTransactionsUseCase, "execute", mock_execute),
+        patch("src.application.chat.tool_executor.search_transactions", mock_execute),
     ):
         await execute_tool(
             "search_transactions",
@@ -490,7 +487,7 @@ async def test_search_transactions_personal_scope_uses_current_user() -> None:
             CTX,
         )
 
-    command = mock_execute.call_args.args[0]
+    command = mock_execute.call_args.args[1]
     assert command.scope == "personal"
     assert command.person_id == ALICE.id
 
@@ -504,7 +501,7 @@ async def test_search_transactions_filters_by_tag_and_tag_prefix() -> None:
             "src.application.chat.tool_executor.execute_use_case",
             side_effect=run_on(None),
         ),
-        patch.object(SearchTransactionsUseCase, "execute", mock_execute),
+        patch("src.application.chat.tool_executor.search_transactions", mock_execute),
     ):
         await execute_tool(
             "search_transactions",
@@ -512,7 +509,7 @@ async def test_search_transactions_filters_by_tag_and_tag_prefix() -> None:
             CTX,
         )
 
-    assert mock_execute.call_args.args[0].tag_filter == TagFilter(
+    assert mock_execute.call_args.args[1].tag_filter == TagFilter(
         tags=("discuss",), prefix="line:"
     )
 
@@ -608,13 +605,12 @@ def _recon_summary(**overrides: object) -> ReconciliationSummary:
 
 
 async def test_get_tags_wraps_and_truncates() -> None:
-    from src.application.use_cases.get_tags import GetTagsResult
 
     tags = [f"tag{i}" for i in range(25)]
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,
-        return_value=GetTagsResult(tags=tags),
+        return_value=tags,
     ):
         result = await execute_tool("get_tags", {}, CTX)
 
@@ -624,12 +620,11 @@ async def test_get_tags_wraps_and_truncates() -> None:
 
 
 async def test_get_tags_empty() -> None:
-    from src.application.use_cases.get_tags import GetTagsResult
 
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,
-        return_value=GetTagsResult(tags=[]),
+        return_value=[],
     ):
         result = await execute_tool("get_tags", {}, CTX)
 
@@ -764,7 +759,7 @@ async def test_get_accounts_names_each_owner() -> None:
 async def test_get_transaction_history_happy_path() -> None:
     from datetime import UTC, datetime
 
-    from src.application.use_cases.get_transaction_edits import (
+    from src.application.use_cases.transactions import (
         GetTransactionEditsResult,
     )
     from src.domain.entities.import_event import ImportEvent

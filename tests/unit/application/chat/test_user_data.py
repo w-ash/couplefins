@@ -110,7 +110,7 @@ class TestInputBoundary:
             name="get_tags",
             schema=GET_TAGS_SCHEMA,
             handler=AsyncMock(side_effect=record_input),
-            use_cases=("GetTagsUseCase",),
+            use_cases=("get_tags",),
         )
         monkeypatch.setitem(registry._SPECS_BY_NAME, "get_tags", stub_spec)
 

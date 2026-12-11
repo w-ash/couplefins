@@ -6,9 +6,9 @@ import uuid
 import attrs
 import pytest
 
-from src.application.use_cases.bulk_update_transactions import (
+from src.application.use_cases.transactions import (
     BulkUpdateTransactionsCommand,
-    BulkUpdateTransactionsUseCase,
+    bulk_update_transactions,
 )
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import NotFoundError, PeriodFinalizedError, ValidationError
@@ -43,7 +43,7 @@ async def test_updates_category_for_multiple_transactions() -> None:
     uow.transactions.get_by_ids.return_value = [tx1, tx2]
 
     command = _make_command(transaction_ids=[tx1.id, tx2.id], category="Fast Food")
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_count == 2
     assert uow.transactions.update_mutable_fields.call_count == 2
@@ -63,7 +63,7 @@ async def test_updates_payer_percentage_for_multiple_transactions() -> None:
     uow.transactions.get_by_ids.return_value = [tx1, tx2]
 
     command = _make_command(transaction_ids=[tx1.id, tx2.id], payer_percentage=70)
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_count == 2
     for call in uow.transactions.update_mutable_fields.call_args_list:
@@ -78,7 +78,7 @@ async def test_updates_both_category_and_payer_percentage() -> None:
     command = _make_command(
         transaction_ids=[tx.id], category="Fast Food", payer_percentage=70
     )
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_count == 1
     updated = uow.transactions.update_mutable_fields.call_args[0][0]
@@ -96,7 +96,7 @@ async def test_skips_unchanged_transactions() -> None:
     uow.transactions.get_by_ids.return_value = [tx]
 
     command = _make_command(transaction_ids=[tx.id], category="Dining Out")
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_count == 0
     uow.transactions.update_mutable_fields.assert_not_called()
@@ -109,7 +109,7 @@ async def test_rejects_empty_transaction_ids() -> None:
     command = _make_command(transaction_ids=[])
 
     with pytest.raises(ValidationError, match="At least one transaction ID"):
-        await BulkUpdateTransactionsUseCase().execute(command, uow)
+        await bulk_update_transactions(uow, command)
 
 
 async def test_rejects_no_fields_to_update() -> None:
@@ -117,7 +117,7 @@ async def test_rejects_no_fields_to_update() -> None:
     command = _make_command(transaction_ids=[uuid.uuid4()])
 
     with pytest.raises(ValidationError, match="At least one field"):
-        await BulkUpdateTransactionsUseCase().execute(command, uow)
+        await bulk_update_transactions(uow, command)
 
 
 async def test_rejects_invalid_payer_percentage() -> None:
@@ -125,7 +125,7 @@ async def test_rejects_invalid_payer_percentage() -> None:
     command = _make_command(transaction_ids=[uuid.uuid4()], payer_percentage=150)
 
     with pytest.raises(ValidationError, match="payer_percentage"):
-        await BulkUpdateTransactionsUseCase().execute(command, uow)
+        await bulk_update_transactions(uow, command)
 
 
 async def test_raises_not_found_for_missing_transaction() -> None:
@@ -135,7 +135,7 @@ async def test_raises_not_found_for_missing_transaction() -> None:
     command = _make_command(transaction_ids=[missing_id], category="Fast Food")
 
     with pytest.raises(NotFoundError, match=str(missing_id)):
-        await BulkUpdateTransactionsUseCase().execute(command, uow)
+        await bulk_update_transactions(uow, command)
 
 
 async def test_rejects_update_to_finalized_period() -> None:
@@ -153,7 +153,7 @@ async def test_rejects_update_to_finalized_period() -> None:
     command = _make_command(transaction_ids=[tx.id], category="Fast Food")
 
     with pytest.raises(PeriodFinalizedError):
-        await BulkUpdateTransactionsUseCase().execute(command, uow)
+        await bulk_update_transactions(uow, command)
 
 
 async def test_preserves_other_fields() -> None:
@@ -167,7 +167,7 @@ async def test_preserves_other_fields() -> None:
     uow.transactions.get_by_ids.return_value = [tx]
     command = _make_command(transaction_ids=[tx.id], category="Fast Food")
 
-    await BulkUpdateTransactionsUseCase().execute(command, uow)
+    await bulk_update_transactions(uow, command)
 
     updated = uow.transactions.update_mutable_fields.call_args[0][0]
     assert updated.merchant == "Test Merchant"
@@ -184,7 +184,7 @@ async def test_creates_correct_audit_edits() -> None:
         transaction_ids=[tx.id], category="Fast Food", payer_percentage=70
     )
 
-    await BulkUpdateTransactionsUseCase().execute(command, uow)
+    await bulk_update_transactions(uow, command)
 
     edits = uow.transaction_edits.save_batch.call_args[0][0]
     cat_edit = next(e for e in edits if e.field_name == "category")
@@ -209,7 +209,7 @@ async def test_single_field_update_creates_one_edit() -> None:
         category="Fast Food",
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert len(result.edits) == 1
     assert result.edits[0].field_name == "category"
@@ -230,7 +230,7 @@ async def test_multi_field_update_creates_multiple_edits() -> None:
         tags=("shared", "s70"),
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert len(result.edits) == 2
     field_names = {e.field_name for e in result.edits}
@@ -246,7 +246,7 @@ async def test_noop_when_values_unchanged() -> None:
         category="Dining Out",
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert len(result.edits) == 0
     uow.transaction_edits.save_batch.assert_not_called()
@@ -269,7 +269,7 @@ async def test_finalization_guard_on_new_period_when_date_changes() -> None:
     command = BulkUpdateTransactionsCommand(transaction_ids=[tx.id], date=new_date)
 
     with pytest.raises(PeriodFinalizedError):
-        await BulkUpdateTransactionsUseCase().execute(command, uow)
+        await bulk_update_transactions(uow, command)
 
 
 async def test_original_date_set_on_first_date_edit() -> None:
@@ -280,7 +280,7 @@ async def test_original_date_set_on_first_date_edit() -> None:
     new_date = date(2026, 1, 20)
     command = BulkUpdateTransactionsCommand(transaction_ids=[tx.id], date=new_date)
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_transactions[0].date == new_date
     assert result.updated_transactions[0].original_date == original_date
@@ -295,7 +295,7 @@ async def test_original_date_preserved_on_subsequent_edit() -> None:
         transaction_ids=[tx.id], date=date(2026, 1, 25)
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_transactions[0].original_date == first_original
 
@@ -309,7 +309,7 @@ async def test_original_amount_set_on_first_amount_edit() -> None:
         transaction_ids=[tx.id], amount=Decimal("-75.00")
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_transactions[0].amount == Decimal("-75.00")
     assert result.updated_transactions[0].original_amount == original_amount
@@ -324,7 +324,7 @@ async def test_original_amount_preserved_on_subsequent_edit() -> None:
         transaction_ids=[tx.id], amount=Decimal("-99.00")
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_transactions[0].original_amount == first_original
 
@@ -337,7 +337,7 @@ async def test_date_change_uses_update_all_fields() -> None:
         transaction_ids=[tx.id], date=date(2026, 1, 20)
     )
 
-    await BulkUpdateTransactionsUseCase().execute(command, uow)
+    await bulk_update_transactions(uow, command)
 
     uow.transactions.update_all_fields.assert_called_once()
     uow.transactions.update_mutable_fields.assert_not_called()
@@ -351,7 +351,7 @@ async def test_category_change_uses_update_mutable_fields() -> None:
         transaction_ids=[tx.id], category="Fast Food"
     )
 
-    await BulkUpdateTransactionsUseCase().execute(command, uow)
+    await bulk_update_transactions(uow, command)
 
     uow.transactions.update_mutable_fields.assert_called_once()
     uow.transactions.update_all_fields.assert_not_called()
@@ -365,7 +365,7 @@ async def test_payer_percentage_update() -> None:
         transaction_ids=[tx.id], payer_percentage=70
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_transactions[0].payer_percentage == 70
     assert len(result.edits) == 1
@@ -381,7 +381,7 @@ async def test_payer_percentage_sentinel_means_no_change() -> None:
         transaction_ids=[tx.id], category="Fast Food"
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_transactions[0].payer_percentage == 50
     assert all(e.field_name != "payer_percentage" for e in result.edits)
@@ -401,7 +401,7 @@ async def test_preserves_single_item_other_fields() -> None:
         transaction_ids=[tx.id], category="Fast Food"
     )
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     updated = result.updated_transactions[0]
     assert updated.merchant == "Original Merchant"
@@ -422,7 +422,7 @@ async def test_rejects_date_for_multi_item() -> None:
     )
 
     with pytest.raises(ValidationError, match="single transaction"):
-        await BulkUpdateTransactionsUseCase().execute(command, uow)
+        await bulk_update_transactions(uow, command)
 
 
 async def test_rejects_amount_for_multi_item() -> None:
@@ -433,7 +433,7 @@ async def test_rejects_amount_for_multi_item() -> None:
     )
 
     with pytest.raises(ValidationError, match="single transaction"):
-        await BulkUpdateTransactionsUseCase().execute(command, uow)
+        await bulk_update_transactions(uow, command)
 
 
 async def test_result_includes_updated_transactions() -> None:
@@ -443,7 +443,7 @@ async def test_result_includes_updated_transactions() -> None:
     uow.transactions.get_by_ids.return_value = [tx1, tx2]
 
     command = _make_command(transaction_ids=[tx1.id, tx2.id], category="Fast Food")
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert len(result.updated_transactions) == 2
     assert all(t.category == "Fast Food" for t in result.updated_transactions)
@@ -458,7 +458,7 @@ async def test_updates_notes_for_single_transaction() -> None:
     uow.transactions.get_by_ids.return_value = [tx]
     command = BulkUpdateTransactionsCommand(transaction_ids=[tx.id], notes="new note")
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_count == 1
     updated = uow.transactions.update_mutable_fields.call_args[0][0]
@@ -476,7 +476,7 @@ async def test_notes_no_edit_when_unchanged() -> None:
     uow.transactions.get_by_ids.return_value = [tx]
     command = BulkUpdateTransactionsCommand(transaction_ids=[tx.id], notes="same note")
 
-    result = await BulkUpdateTransactionsUseCase().execute(command, uow)
+    result = await bulk_update_transactions(uow, command)
 
     assert result.updated_count == 0
     uow.transactions.update_mutable_fields.assert_not_called()
@@ -497,7 +497,7 @@ async def test_edits_carry_edited_by_person_id() -> None:
         edited_by_person_id=person_id,
     )
 
-    await BulkUpdateTransactionsUseCase().execute(command, uow)
+    await bulk_update_transactions(uow, command)
 
     edits = uow.transaction_edits.save_batch.call_args[0][0]
     assert all(e.edited_by_person_id == person_id for e in edits)
@@ -513,7 +513,7 @@ def _joint_uow(*rows: Transaction) -> AsyncMock:
 
 
 async def _apply(uow: AsyncMock, command: BulkUpdateTransactionsCommand) -> None:
-    await BulkUpdateTransactionsUseCase().execute(command, uow)
+    await bulk_update_transactions(uow, command)
 
 
 async def test_sets_owner_shares_and_depositor_on_a_joint_row() -> None:

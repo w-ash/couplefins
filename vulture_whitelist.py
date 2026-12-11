@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     # --- StrEnum members: consumed via Pydantic serialization/deserialization ---
 
-    from src.application.use_cases.bulk_modify_tags import TagAction
+    from src.application.use_cases.transactions import TagAction
 
     TagAction.REMOVE  # deserialized from API request body
 

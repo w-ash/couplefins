@@ -3,10 +3,10 @@ import uuid
 
 import pytest
 
-from src.application.use_cases.bulk_modify_tags import (
+from src.application.use_cases.transactions import (
     BulkModifyTagsCommand,
-    BulkModifyTagsUseCase,
     TagAction,
+    bulk_modify_tags,
 )
 from src.domain.exceptions import NotFoundError, PeriodFinalizedError, ValidationError
 from tests.fixtures.factories import make_reconciliation_period, make_transaction
@@ -38,9 +38,9 @@ async def test_adds_tags_to_transactions() -> None:
         action=TagAction.ADD,
         tags=["dinner"],
     )
-    result = await BulkModifyTagsUseCase().execute(command, uow)
+    result = await bulk_modify_tags(uow, command)
 
-    assert result.updated_count == 2
+    assert result == 2
     calls = uow.transactions.update_mutable_fields.call_args_list
     assert calls[0][0][0].tags == ("shared", "dinner")
     assert calls[1][0][0].tags == ("shared", "food", "dinner")
@@ -57,9 +57,9 @@ async def test_add_deduplicates_existing_tags() -> None:
         action=TagAction.ADD,
         tags=["dinner", "new-tag"],
     )
-    result = await BulkModifyTagsUseCase().execute(command, uow)
+    result = await bulk_modify_tags(uow, command)
 
-    assert result.updated_count == 1
+    assert result == 1
     updated = uow.transactions.update_mutable_fields.call_args[0][0]
     assert updated.tags == ("shared", "dinner", "new-tag")
 
@@ -74,9 +74,9 @@ async def test_add_skips_when_all_tags_exist() -> None:
         action=TagAction.ADD,
         tags=["shared", "dinner"],
     )
-    result = await BulkModifyTagsUseCase().execute(command, uow)
+    result = await bulk_modify_tags(uow, command)
 
-    assert result.updated_count == 0
+    assert result == 0
     uow.transactions.update_mutable_fields.assert_not_called()
 
 
@@ -91,9 +91,9 @@ async def test_removes_tags_from_transactions() -> None:
         action=TagAction.REMOVE,
         tags=["dinner"],
     )
-    result = await BulkModifyTagsUseCase().execute(command, uow)
+    result = await bulk_modify_tags(uow, command)
 
-    assert result.updated_count == 2
+    assert result == 2
     calls = uow.transactions.update_mutable_fields.call_args_list
     assert calls[0][0][0].tags == ("shared", "food")
     assert calls[1][0][0].tags == ("shared",)
@@ -109,9 +109,9 @@ async def test_remove_skips_when_tags_not_present() -> None:
         action=TagAction.REMOVE,
         tags=["nonexistent"],
     )
-    result = await BulkModifyTagsUseCase().execute(command, uow)
+    result = await bulk_modify_tags(uow, command)
 
-    assert result.updated_count == 0
+    assert result == 0
     uow.transactions.update_mutable_fields.assert_not_called()
 
 
@@ -125,7 +125,7 @@ async def test_creates_audit_edits_for_tag_changes() -> None:
         action=TagAction.ADD,
         tags=["dinner"],
     )
-    await BulkModifyTagsUseCase().execute(command, uow)
+    await bulk_modify_tags(uow, command)
 
     edits = uow.transaction_edits.save_batch.call_args[0][0]
     assert len(edits) == 1
@@ -140,7 +140,7 @@ async def test_rejects_empty_transaction_ids() -> None:
     command = _make_command(transaction_ids=[])
 
     with pytest.raises(ValidationError, match="At least one transaction ID"):
-        await BulkModifyTagsUseCase().execute(command, uow)
+        await bulk_modify_tags(uow, command)
 
 
 async def test_rejects_empty_tags() -> None:
@@ -148,7 +148,7 @@ async def test_rejects_empty_tags() -> None:
     command = _make_command(tags=[])
 
     with pytest.raises(ValidationError, match="At least one tag"):
-        await BulkModifyTagsUseCase().execute(command, uow)
+        await bulk_modify_tags(uow, command)
 
 
 async def test_raises_not_found_for_missing_transaction() -> None:
@@ -158,7 +158,7 @@ async def test_raises_not_found_for_missing_transaction() -> None:
     command = _make_command(transaction_ids=[missing_id])
 
     with pytest.raises(NotFoundError, match=str(missing_id)):
-        await BulkModifyTagsUseCase().execute(command, uow)
+        await bulk_modify_tags(uow, command)
 
 
 async def test_rejects_update_to_finalized_period() -> None:
@@ -176,7 +176,7 @@ async def test_rejects_update_to_finalized_period() -> None:
     command = _make_command(transaction_ids=[tx.id], tags=["new-tag"])
 
     with pytest.raises(PeriodFinalizedError):
-        await BulkModifyTagsUseCase().execute(command, uow)
+        await bulk_modify_tags(uow, command)
 
 
 async def test_preserves_tag_order_on_add() -> None:
@@ -189,7 +189,7 @@ async def test_preserves_tag_order_on_add() -> None:
         action=TagAction.ADD,
         tags=["d"],
     )
-    await BulkModifyTagsUseCase().execute(command, uow)
+    await bulk_modify_tags(uow, command)
 
     updated = uow.transactions.update_mutable_fields.call_args[0][0]
     assert updated.tags == ("c", "a", "b", "d")
@@ -205,7 +205,7 @@ async def test_preserves_tag_order_on_remove() -> None:
         action=TagAction.REMOVE,
         tags=["a", "d"],
     )
-    await BulkModifyTagsUseCase().execute(command, uow)
+    await bulk_modify_tags(uow, command)
 
     updated = uow.transactions.update_mutable_fields.call_args[0][0]
     assert updated.tags == ("c", "b")
@@ -226,7 +226,7 @@ async def test_edits_carry_edited_by_person_id() -> None:
         edited_by_person_id=person_id,
     )
 
-    await BulkModifyTagsUseCase().execute(command, uow)
+    await bulk_modify_tags(uow, command)
 
     edits = uow.transaction_edits.save_batch.call_args[0][0]
     assert len(edits) == 1

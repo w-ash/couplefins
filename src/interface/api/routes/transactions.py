@@ -5,24 +5,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.bulk_modify_tags import (
+from src.application.use_cases import transactions
+from src.application.use_cases.transactions import (
     BulkModifyTagsCommand,
-    BulkModifyTagsUseCase,
-)
-from src.application.use_cases.bulk_update_transactions import (
     BulkUpdateTransactionsCommand,
-    BulkUpdateTransactionsUseCase,
-    Unset,
-)
-from src.application.use_cases.get_tags import GetTagsUseCase
-from src.application.use_cases.get_transaction_edits import (
-    GetTransactionEditsCommand,
-    GetTransactionEditsUseCase,
-)
-from src.application.use_cases.update_transaction_splits import (
     SplitEntry,
-    UpdateTransactionSplitsCommand,
-    UpdateTransactionSplitsUseCase,
+    Unset,
 )
 from src.domain.entities.person import Person
 from src.infrastructure.events.event_bus import event_bus
@@ -80,8 +68,7 @@ def _command_fields(body: TransactionChangesRequest) -> _CommandFields:
 
 @router.get("/tags")
 async def get_tags() -> list[str]:
-    result = await execute_use_case(lambda uow: GetTagsUseCase().execute(uow))
-    return result.tags
+    return await execute_use_case(transactions.get_tags)
 
 
 @router.patch("/transactions/splits")
@@ -89,21 +76,19 @@ async def update_splits(
     body: UpdateSplitsRequest,
     current_user: Person = Depends(get_current_user),
 ) -> UpdateSplitsResponse:
-    command = UpdateTransactionSplitsCommand(
-        splits=[
+    updated_count = await execute_use_case(
+        transactions.update_transaction_splits,
+        [
             SplitEntry(
                 transaction_id=entry.transaction_id,
                 payer_percentage=entry.payer_percentage,
             )
             for entry in body.splits
         ],
-        edited_by_person_id=current_user.id,
-    )
-    result = await execute_use_case(
-        lambda uow: UpdateTransactionSplitsUseCase().execute(command, uow)
+        current_user.id,
     )
     event_bus.broadcast("transactions")
-    return UpdateSplitsResponse(updated_count=result.updated_count)
+    return UpdateSplitsResponse(updated_count=updated_count)
 
 
 @router.patch("/transactions/bulk-update")
@@ -116,9 +101,7 @@ async def bulk_update_transactions(
         edited_by_person_id=current_user.id,
         **_command_fields(body),
     )
-    result = await execute_use_case(
-        lambda uow: BulkUpdateTransactionsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(transactions.bulk_update_transactions, command)
     event_bus.broadcast("transactions")
     return BulkUpdateResponse(updated_count=result.updated_count)
 
@@ -134,11 +117,9 @@ async def bulk_modify_tags(
         tags=list(body.tags),
         edited_by_person_id=current_user.id,
     )
-    result = await execute_use_case(
-        lambda uow: BulkModifyTagsUseCase().execute(command, uow)
-    )
+    updated_count = await execute_use_case(transactions.bulk_modify_tags, command)
     event_bus.broadcast("transactions")
-    return BulkModifyTagsResponse(updated_count=result.updated_count)
+    return BulkModifyTagsResponse(updated_count=updated_count)
 
 
 @router.patch("/transactions/{transaction_id}")
@@ -155,9 +136,7 @@ async def update_transaction(
         edited_by_person_id=current_user.id,
         **_command_fields(body),
     )
-    result = await execute_use_case(
-        lambda uow: BulkUpdateTransactionsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(transactions.bulk_update_transactions, command)
     event_bus.broadcast("transactions")
     return UpdateTransactionResponse(
         id=transaction_id,
@@ -169,10 +148,7 @@ async def update_transaction(
 async def get_transaction_edits(
     transaction_id: UUID,
 ) -> TransactionEditHistoryResponse:
-    command = GetTransactionEditsCommand(transaction_id=transaction_id)
-    result = await execute_use_case(
-        lambda uow: GetTransactionEditsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(transactions.get_transaction_edits, transaction_id)
     return TransactionEditHistoryResponse(
         import_event=ImportEventResponse.model_validate(result.import_event)
         if result.import_event

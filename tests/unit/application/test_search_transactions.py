@@ -4,9 +4,9 @@ import uuid
 import pytest
 
 from src.application.use_cases._shared.transaction_reads import TagFilter
-from src.application.use_cases.search_transactions import (
+from src.application.use_cases.transactions import (
     SearchTransactionsCommand,
-    SearchTransactionsUseCase,
+    search_transactions,
 )
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import (
@@ -28,7 +28,7 @@ async def test_default_scope_is_all() -> None:
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3)
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 1
     uow.transactions.get_by_date_range.assert_called_once()
@@ -42,7 +42,7 @@ async def test_household_scope_uses_household_fetch() -> None:
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3, scope="household")
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 1
     uow.transactions.get_household_by_date_range.assert_called_once()
@@ -60,7 +60,7 @@ async def test_personal_scope_reads_the_window_and_keeps_my_share() -> None:
     command = SearchTransactionsCommand(
         year=2026, month=3, scope="personal", person_id=ALICE.id
     )
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 1
     uow.transactions.get_by_date_range.assert_called_once()
@@ -86,7 +86,7 @@ async def test_personal_scope_is_every_row_where_my_share_is_positive() -> None:
     command = SearchTransactionsCommand(
         year=2026, month=3, scope="personal", person_id=ALICE.id
     )
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 2
     assert {t.merchant for t in result.transactions} == {"Rent", "Hobby"}
@@ -112,7 +112,7 @@ async def test_household_scope_drops_transfer_rows() -> None:
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3, scope="household")
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert [t.merchant for t in result.transactions] == ["Whole Foods"]
 
@@ -125,7 +125,7 @@ async def test_all_scope_keeps_transfer_rows() -> None:
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3)
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 1
     uow.category_groups.get_all.assert_not_called()
@@ -140,7 +140,7 @@ async def test_filters_by_merchant_substring() -> None:
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3, merchant="whole foods")
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 2
     assert all("Whole Foods" in t.merchant for t in result.transactions)
@@ -158,7 +158,7 @@ async def test_filters_by_category_group() -> None:
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3, category_group_id=GROUP_ID)
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 1
     assert result.transactions[0].category == "Groceries"
@@ -172,7 +172,7 @@ async def test_limits_results() -> None:
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3, limit=5)
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 30
     assert len(result.transactions) == 5
@@ -183,7 +183,7 @@ async def test_empty_results() -> None:
     uow.transactions.get_by_date_range.return_value = []
 
     command = SearchTransactionsCommand(year=2026, month=3, merchant="Nothing")
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 0
     assert result.transactions == []
@@ -201,7 +201,7 @@ async def test_filters_by_tag() -> None:
     command = SearchTransactionsCommand(
         year=2026, month=3, tag_filter=TagFilter(tags=("discuss",))
     )
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 2
     # The tag is pushed down to the repo query, not filtered in memory.
@@ -218,7 +218,7 @@ async def test_tag_filter_pushed_to_repo_per_scope() -> None:
     command = SearchTransactionsCommand(
         year=2026, month=3, scope="household", tag_filter=TagFilter(tags=("discuss",))
     )
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert result.total_count == 1
     assert result.transactions[0].merchant == "Coffee Shop"
@@ -236,7 +236,7 @@ async def test_tag_prefix_keeps_rows_with_a_tag_in_the_namespace() -> None:
     command = SearchTransactionsCommand(
         year=2026, month=3, tag_filter=TagFilter(prefix="line:")
     )
-    result = await SearchTransactionsUseCase().execute(command, uow)
+    result = await search_transactions(uow, command)
 
     assert [t.merchant for t in result.transactions] == ["Lender"]
     assert result.total_count == 1
