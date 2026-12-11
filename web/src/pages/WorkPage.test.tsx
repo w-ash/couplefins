@@ -1,6 +1,11 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { CreatePriorityListRequest } from "@/api/generated/model";
+import type {
+  CaptureOut,
+  CreatePriorityListRequest,
+  DismissCaptureRequest,
+  FileCaptureRequest,
+} from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
 import { server } from "@/test/server";
 import {
@@ -19,6 +24,12 @@ import {
   serveWork,
 } from "@/test/work-fixtures";
 import { WorkPage } from "./WorkPage";
+
+const CAPTURE: CaptureOut = {
+  id: "70000000-0000-0000-0000-000000000001",
+  text: "Call the roofer about gutters",
+  captured_at: "2026-12-09T15:00:00Z",
+};
 
 function region(name: string): HTMLElement {
   return screen.getByRole("region", { name });
@@ -195,5 +206,89 @@ describe("WorkPage", () => {
         ],
       }),
     );
+  });
+
+  it("files a capture from the daily notice as a task under a project", async () => {
+    let filed: FileCaptureRequest | undefined;
+    serveWork({ firstView: makeFirstView({ captures: [CAPTURE] }) });
+    server.use(
+      http.post(
+        "/api/v1/work/captures/:id/file",
+        async ({ request, params }) => {
+          expect(params.id).toBe(CAPTURE.id);
+          filed = (await request.json()) as FileCaptureRequest;
+          serveWork();
+          return HttpResponse.json("new-id", { status: 201 });
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkPage />);
+
+    const captured = await screen.findByRole("region", { name: "Captured" });
+    expect(captured).toHaveTextContent("Call the roofer about gutters");
+    expect(captured).toHaveTextContent("Captured Dec 9");
+    await user.click(
+      within(captured).getByRole("button", { name: "File as a task" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText("Title")).toHaveValue(
+      "Call the roofer about gutters",
+    );
+    const save = within(dialog).getByRole("button", { name: "File the task" });
+    expect(save).toBeDisabled();
+    await user.selectOptions(
+      within(dialog).getByLabelText("Project"),
+      "Build the shed",
+    );
+    await user.click(save);
+
+    await waitFor(() =>
+      expect(filed).toEqual({
+        type: "task",
+        title: "Call the roofer about gutters",
+        parent_id: IDS.shed,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Captured" })).toBeNull(),
+    );
+  });
+
+  it("dismisses a capture only with a reason", async () => {
+    let dismissed: DismissCaptureRequest | undefined;
+    serveWork({ firstView: makeFirstView({ captures: [CAPTURE] }) });
+    server.use(
+      http.post("/api/v1/work/captures/:id/dismiss", async ({ request }) => {
+        dismissed = (await request.json()) as DismissCaptureRequest;
+        return HttpResponse.json(CAPTURE.id);
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkPage />);
+
+    const captured = await screen.findByRole("region", { name: "Captured" });
+    await user.click(within(captured).getByRole("button", { name: "Dismiss" }));
+    const dialog = screen.getByRole("dialog");
+    const save = within(dialog).getByRole("button", {
+      name: "Dismiss the capture",
+    });
+    expect(save).toBeDisabled();
+    await user.type(
+      within(dialog).getByLabelText(/^Reason/),
+      "The gutters are fine",
+    );
+    await user.click(save);
+    await waitFor(() =>
+      expect(dismissed).toEqual({ reason: "The gutters are fine" }),
+    );
+  });
+
+  it("shows no Captured section when nothing waits to be filed", async () => {
+    serveWork();
+    renderWithProviders(<WorkPage />);
+
+    await screen.findByText("Get the shed going");
+    expect(screen.queryByRole("region", { name: "Captured" })).toBeNull();
   });
 });

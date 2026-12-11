@@ -8,6 +8,7 @@ import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { CaptureList } from "@/components/work/CaptureList";
 import { FirstViewSection } from "@/components/work/FirstViewSection";
 import { ItemForm } from "@/components/work/ItemForm";
 import { PriorityListForm } from "@/components/work/PriorityListForm";
@@ -51,6 +52,7 @@ export function WorkPage() {
       {view && (
         <div className="space-y-4 sm:space-y-6">
           <ReviewNotice view={view} />
+          <CaptureList captures={view.captures} projects={index.projects} />
           <Priorities
             view={view}
             writer={
