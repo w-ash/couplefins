@@ -11,12 +11,6 @@ TypedDict keys) raise AttributeError on class-level access at runtime.
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    # --- StrEnum members: consumed via Pydantic serialization/deserialization ---
-
-    from src.application.use_cases.transactions import TagAction
-
-    TagAction.REMOVE  # deserialized from API request body
-
     # --- Pydantic BaseModel fields: serialized to JSON by FastAPI ---
 
     from src.interface.api.schemas.dashboard import DashboardResponse
