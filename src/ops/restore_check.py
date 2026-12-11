@@ -13,7 +13,7 @@ Run it with ``scripts/restore-test.sh``. The steps:
 """
 
 import argparse
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -44,6 +44,10 @@ from src.ops.backup import (
 )
 
 BOOT_TIMEOUT_SECONDS = 120
+# A new Neon database can take seconds to apply its config after the create returns.
+READY_TIMEOUT_SECONDS = 60
+READY_PAUSE_SECONDS = 1
+READY_CONNECT_TIMEOUT_SECONDS = 5
 
 
 class RestoreSettings(BaseSettings):
@@ -149,10 +153,50 @@ def _neonctl(args: list[str]) -> str:
     return result.stdout
 
 
+def wait_until_reachable(
+    url: str,
+    *,
+    timeout: float = READY_TIMEOUT_SECONDS,
+    pause: float = READY_PAUSE_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Connect to the database in ``url``, retrying every ``pause`` seconds for up to ``timeout``.
+
+    A connection that fails, such as "database does not exist", counts as not ready yet.
+    """
+    info = split_url(url)
+    deadline = clock() + timeout
+    while True:
+        try:
+            with psycopg.connect(
+                info.url,
+                password=info.password,
+                connect_timeout=READY_CONNECT_TIMEOUT_SECONDS,
+            ):
+                return
+        except psycopg.OperationalError as e:
+            error = str(e).strip()
+        if clock() + pause > deadline:
+            database = urlparse(info.url).path.lstrip("/")
+            raise BackupError(
+                f"database {database!r} not reachable after {timeout:g}s: {error}"
+            )
+        sleep(pause)
+
+
 @contextmanager
-def neon_scratch(settings: RestoreSettings, name: str, *, keep: bool) -> Generator[str]:
+def neon_scratch(
+    settings: RestoreSettings,
+    name: str,
+    *,
+    keep: bool,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> Generator[str]:
     """Create a scratch Neon branch with an empty database; delete it on exit unless ``keep``.
 
+    Waits until the database accepts a connection before it yields.
     The branch also expires after a day, so a crashed run cannot leave it behind for long.
     """
     if not settings.neon_project_id:
@@ -190,6 +234,7 @@ def neon_scratch(settings: RestoreSettings, name: str, *, keep: bool) -> Generat
             raise BackupError(
                 "neonctl connection-string did not print a connection string"
             )
+        wait_until_reachable(url, sleep=sleep, clock=clock)
         yield url
     finally:
         if keep:

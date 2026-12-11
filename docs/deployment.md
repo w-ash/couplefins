@@ -209,7 +209,7 @@ scripts/restore-test.sh backups/couplefins-<timestamp>.dump   # a given dump
 scripts/restore-test.sh --keep            # leave it for a rehearsal import, then drop it yourself
 ```
 
-It passes when every table's count equals the counts file (a table missing on either
+On Neon it first waits up to 60 seconds for the new database to accept connections. It passes when every table's count equals the counts file (a table missing on either
 side is named) and the app, booted against the copy, reports `schema_ok: true` on
 `/api/v1/health`. Booting applies newer migrations, so the test also rehearses them on
 real data. The scratch database is deleted after a pass and after a failure; a Neon

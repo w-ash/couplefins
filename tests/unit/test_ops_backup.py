@@ -1,9 +1,11 @@
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 import re
 import shutil
 import subprocess
 
+import psycopg
 import pytest
 
 from src.ops.backup import (
@@ -20,6 +22,8 @@ from src.ops.backup import (
     to_prune,
 )
 from src.ops.restore_check import (
+    READY_PAUSE_SECONDS,
+    READY_TIMEOUT_SECONDS,
     CountDiff,
     RestoreSettings,
     compare_counts,
@@ -194,7 +198,22 @@ class TestNeonScratch:
             return subprocess.CompletedProcess(cmd, 0, out, "")
 
         monkeypatch.setattr(subprocess, "run", run)
+        monkeypatch.setattr(psycopg, "connect", lambda *_a, **_k: nullcontext())
         return calls
+
+    @staticmethod
+    def _probe(monkeypatch: pytest.MonkeyPatch, failures: int | None) -> list[str]:
+        """Fake the probe: fail ``failures`` times (always when None), then connect."""
+        events: list[str] = []
+
+        def connect(*_a: object, **_k: object) -> AbstractContextManager[None]:
+            events.append("probe")
+            if failures is None or events.count("probe") <= failures:
+                raise psycopg.OperationalError('database "db" does not exist')
+            return nullcontext()
+
+        monkeypatch.setattr(psycopg, "connect", connect)
+        return events
 
     @staticmethod
     def _settings() -> RestoreSettings:
@@ -219,3 +238,54 @@ class TestNeonScratch:
         ):
             pytest.fail("body must not run")
         assert calls[-1][1:3] == ["branches", "delete"]
+
+    def test_waits_for_the_database_before_the_restore(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls = self._fake(monkeypatch, self.URL)
+        events = self._probe(monkeypatch, failures=2)
+        sleeps: list[float] = []
+        with neon_scratch(
+            self._settings(), "scratch", keep=False, sleep=sleeps.append
+        ) as url:
+            events.append("restore")
+            assert url == self.URL
+        assert events == ["probe", "probe", "probe", "restore"]
+        assert sleeps == [READY_PAUSE_SECONDS] * 2
+        assert calls[-1][1:3] == ["branches", "delete"]
+
+    def test_database_never_ready_raises_and_branch_is_deleted(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls = self._fake(monkeypatch, self.URL)
+        events = self._probe(monkeypatch, failures=None)
+        now = [0.0]
+
+        def sleep(seconds: float) -> None:
+            now[0] += seconds
+
+        with (
+            pytest.raises(BackupError, match=r"database 'db' not reachable after 60s"),
+            neon_scratch(
+                self._settings(),
+                "scratch",
+                keep=False,
+                sleep=sleep,
+                clock=lambda: now[0],
+            ),
+        ):
+            pytest.fail("body must not run")
+        assert now[0] == READY_TIMEOUT_SECONDS
+        assert len(events) == READY_TIMEOUT_SECONDS // READY_PAUSE_SECONDS + 1
+        assert calls[-1][1:3] == ["branches", "delete"]
+
+    def test_ready_database_does_not_sleep(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._fake(monkeypatch, self.URL)
+        events = self._probe(monkeypatch, failures=0)
+        sleeps: list[float] = []
+        with neon_scratch(self._settings(), "scratch", keep=False, sleep=sleeps.append):
+            pass
+        assert events == ["probe"]
+        assert sleeps == []
