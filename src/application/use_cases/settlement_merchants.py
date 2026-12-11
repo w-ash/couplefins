@@ -6,7 +6,7 @@ import uuid
 from attrs import define, field
 from structlog.stdlib import get_logger
 
-from src.application.use_cases._shared.entity_lookup import require_by_id
+from src.application.use_cases._shared.entity_lookup import require_deleted
 from src.domain.entities.settlement_merchant import SettlementMerchant
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.validators import not_blank
@@ -67,8 +67,7 @@ async def delete_settlement_merchant(
 ) -> None:
     """Delete a settlement merchant. Raise NotFoundError when it does not
     exist."""
-    await require_by_id(
-        uow.settlement_merchants.get_by_id, merchant_id, "Settlement merchant"
+    await require_deleted(
+        uow.settlement_merchants.delete, merchant_id, "Settlement merchant"
     )
-    await uow.settlement_merchants.delete(merchant_id)
     await uow.commit()

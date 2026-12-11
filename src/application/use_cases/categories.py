@@ -16,7 +16,7 @@ from src.domain.entities.category_group import (
     GroupKind,
     is_spending_kind,
 )
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.validators import not_blank
 
@@ -237,9 +237,7 @@ async def update_category(
     uow: UnitOfWorkProtocol, name: str, include_personal: bool
 ) -> Category:
     """Set whether a category counts personal spending toward the budget."""
-    existing = await uow.categories.get_by_name(name)
-    if existing is None:
-        raise NotFoundError(f"Category '{name}' not found")
+    existing = await require_by_id(uow.categories.get_by_name, name, "Category")
     saved = await uow.categories.save(
         attrs.evolve(existing, include_personal=include_personal)
     )

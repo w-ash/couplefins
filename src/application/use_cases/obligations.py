@@ -12,10 +12,14 @@ from src.application.use_cases._shared.command_validators import (
     as_validation_error,
     build_validated,
 )
-from src.application.use_cases._shared.entity_lookup import require_asset, require_by_id
+from src.application.use_cases._shared.entity_lookup import (
+    require_asset,
+    require_by_id,
+    require_deleted,
+)
 from src.application.use_cases._shared.transaction_reads import fetch_listed_rows
 from src.domain.entities.obligation import Obligation, ObligationKind
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import ValidationError
 from src.domain.money import to_cents
 from src.domain.obligations import (
     PaymentCandidate,
@@ -121,8 +125,7 @@ async def update_obligation(
 async def delete_obligation(uow: UnitOfWorkProtocol, obligation_id: uuid.UUID) -> None:
     """Delete an obligation. The row that paid it stays. Raise
     NotFoundError when it does not exist."""
-    if not await uow.obligations.delete(obligation_id):
-        raise NotFoundError(f"Obligation {obligation_id} not found")
+    await require_deleted(uow.obligations.delete, obligation_id, "Obligation")
     await uow.commit()
 
 

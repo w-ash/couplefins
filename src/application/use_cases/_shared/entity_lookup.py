@@ -12,16 +12,22 @@ class HasId(Protocol):
     def id(self) -> UUID: ...
 
 
-async def require_by_id[T](
-    fetch: Callable[[UUID], Awaitable[T | None]],
-    id: UUID,
-    label: str,
+async def require_by_id[T, K](
+    fetch: Callable[[K], Awaitable[T | None]], id: K, label: str
 ) -> T:
-    """Fetch an entity by ID or raise NotFoundError."""
+    """Fetch an entity by its key or raise NotFoundError."""
     entity = await fetch(id)
     if entity is None:
         raise NotFoundError(f"{label} {id} not found")
     return entity
+
+
+async def require_deleted(
+    delete: Callable[[UUID], Awaitable[bool]], id: UUID, label: str
+) -> None:
+    """Delete an entity by ID or raise NotFoundError."""
+    if not await delete(id):
+        raise NotFoundError(f"{label} {id} not found")
 
 
 async def require_all[T: HasId](
