@@ -609,7 +609,7 @@ for (const vp of VIEWPORTS) {
       await page.goto(`/work/projects/${data.shed}`);
       await page
         .getByRole("button", {
-          name: `Blockers and places: ${data.t("Order metal sheets")}`,
+          name: `Links: ${data.t("Order metal sheets")}`,
         })
         .click();
       const links = page.getByRole("dialog");

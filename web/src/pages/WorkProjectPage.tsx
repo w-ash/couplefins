@@ -319,7 +319,7 @@ function ItemRows({
             {stale && (
               <p className="text-xs text-warning-muted-foreground">{stale}</p>
             )}
-            <div className="flex flex-wrap items-center gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-1">
               <RowAction
                 label="Change"
                 item={item.title}
@@ -331,7 +331,7 @@ function ItemRows({
                 onClick={() => onEdit({ kind: "dates", item })}
               />
               <RowAction
-                label="Blockers and places"
+                label="Links"
                 item={item.title}
                 onClick={() => onEdit({ kind: "links", item })}
               />
@@ -355,6 +355,7 @@ function DoneButton({ item }: { item: WorkItemResponse }) {
       <Button
         size="sm"
         variant="secondary"
+        className="min-h-11"
         icon={<Check className="size-4" />}
         loading={update.isPending}
         aria-label={`Done: ${item.title}`}
@@ -390,7 +391,7 @@ function RowAction({
       type="button"
       onClick={onClick}
       aria-label={`${label}: ${item}`}
-      className="min-h-8 font-medium text-primary hover:underline"
+      className="min-h-11 min-w-11 rounded-md px-2 text-sm font-medium text-primary hover:underline"
     >
       {label}
     </button>

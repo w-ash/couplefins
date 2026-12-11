@@ -230,7 +230,7 @@ describe("WorkProjectPage", () => {
 
     await user.click(
       await screen.findByRole("button", {
-        name: "Blockers and places: Pour the pad",
+        name: "Links: Pour the pad",
       }),
     );
     const dialog = screen.getByRole("dialog");

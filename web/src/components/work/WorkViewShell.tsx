@@ -24,7 +24,7 @@ function WorkViewsNav() {
               to={view.path}
               className={({ isActive }) =>
                 cn(
-                  "block rounded-md px-2 py-1.5 text-center text-sm font-medium transition-colors duration-150",
+                  "flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium transition-colors duration-150",
                   isActive
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
