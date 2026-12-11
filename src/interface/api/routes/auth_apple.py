@@ -2,12 +2,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.auth.apple_id import (
-    AppleLoginCommand,
-    AppleLoginUseCase,
-    LinkAppleIdCommand,
-    link_apple_id,
-)
+from src.application.use_cases.auth import apple_login, link_apple_id
 from src.config.settings import get_settings
 from src.domain.entities.person import Person
 from src.domain.exceptions import AuthenticationError, DuplicateError
@@ -46,22 +41,19 @@ def _start(apple: AppleSignIn, flow: AppleFlow) -> RedirectResponse:
 async def _finish(request: Request, flow: AppleFlow, sub: str) -> RedirectResponse:
     """Log in or link with a verified Apple `sub`, and redirect back into the app."""
     if flow.link_person_id is None:
-        auth = get_settings().auth
+        config = get_settings().auth
         result = await execute_use_case(
-            lambda uow: AppleLoginUseCase(
-                create_token=make_token_factory(auth)
-            ).execute(AppleLoginCommand(apple_sub=sub), uow)
+            apple_login, sub, create_token=make_token_factory(config)
         )
         response = RedirectResponse("/", status_code=_SEE_OTHER)
-        set_session_cookie(response, result.token, auth)
+        set_session_cookie(response, result.token, config)
         return response
 
     # The person who started the link must still be the one logged in.
     current = await get_current_user(request)
     if current.id != flow.link_person_id:
         raise AuthenticationError("Session changed during Apple sign-in")
-    command = LinkAppleIdCommand(person_id=current.id, apple_sub=sub)
-    await execute_use_case(lambda uow: link_apple_id(command, uow))
+    await execute_use_case(link_apple_id, current.id, sub)
     return RedirectResponse("/account?apple=linked", status_code=_SEE_OTHER)
 
 
@@ -117,6 +109,5 @@ async def apple_callback(
 async def unlink_apple_id(
     current_user: Person = Depends(get_current_user),
 ) -> PersonResponse:
-    command = LinkAppleIdCommand(person_id=current_user.id, apple_sub=None)
-    person = await execute_use_case(lambda uow: link_apple_id(command, uow))
+    person = await execute_use_case(link_apple_id, current_user.id, None)
     return PersonResponse.from_domain(person)

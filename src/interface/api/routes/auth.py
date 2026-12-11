@@ -5,19 +5,8 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, Response
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.auth.change_password import (
-    ChangePasswordCommand,
-    ChangePasswordUseCase,
-)
-from src.application.use_cases.auth.login import LoginCommand, LoginUseCase
-from src.application.use_cases.auth.reset_partner_password import (
-    ResetPartnerPasswordCommand,
-    ResetPartnerPasswordUseCase,
-)
-from src.application.use_cases.auth.set_initial_password import (
-    SetInitialPasswordCommand,
-    SetInitialPasswordUseCase,
-)
+from src.application.use_cases import auth
+from src.application.use_cases.auth import LoginCommand, SetInitialPasswordCommand
 from src.application.use_cases.persons import list_persons
 from src.config.settings import AuthConfig, get_settings
 from src.domain.entities.person import Person
@@ -37,25 +26,33 @@ from src.interface.api.schemas.persons import PersonResponse
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def make_token_factory(auth: AuthConfig) -> Callable[[UUID], str]:
+def make_token_factory(config: AuthConfig) -> Callable[[UUID], str]:
     def _create(person_id: UUID) -> str:
         return create_access_token(
-            person_id, auth.jwt_secret, auth.token_expiry_minutes
+            person_id, config.jwt_secret, config.token_expiry_minutes
         )
 
     return _create
 
 
-def set_session_cookie(response: Response, token: str, auth: AuthConfig) -> None:
+def set_session_cookie(response: Response, token: str, config: AuthConfig) -> None:
     response.set_cookie(
-        key=auth.cookie_name,
+        key=config.cookie_name,
         value=token,
         httponly=True,
-        secure=auth.cookie_secure,
-        samesite=auth.cookie_samesite,
-        max_age=auth.token_expiry_minutes * 60,
+        secure=config.cookie_secure,
+        samesite=config.cookie_samesite,
+        max_age=config.token_expiry_minutes * 60,
         path="/",
     )
+
+
+def _logged_in(result: auth.LoginResult, config: AuthConfig) -> JSONResponse:
+    """Answer a login with the person and set the session cookie."""
+    data = PersonResponse.from_domain(result.person)
+    response = JSONResponse(content=data.model_dump(mode="json"))
+    set_session_cookie(response, result.token, config)
+    return response
 
 
 @router.get("/persons")
@@ -73,18 +70,14 @@ async def list_auth_providers() -> AuthProvidersResponse:
 
 @router.post("/login")
 async def login(body: LoginRequest) -> JSONResponse:
-    auth = get_settings().auth
-    command = LoginCommand(name=body.name, password=body.password)
+    config = get_settings().auth
     result = await execute_use_case(
-        lambda uow: LoginUseCase(
-            verify_password=verify_password,
-            create_token=make_token_factory(auth),
-        ).execute(command, uow)
+        auth.login,
+        LoginCommand(name=body.name, password=body.password),
+        verify_password=verify_password,
+        create_token=make_token_factory(config),
     )
-    data = PersonResponse.from_domain(result.person)
-    response = JSONResponse(content=data.model_dump(mode="json"))
-    set_session_cookie(response, result.token, auth)
-    return response
+    return _logged_in(result, config)
 
 
 @router.post("/logout")
@@ -97,18 +90,14 @@ async def logout() -> JSONResponse:
 
 @router.post("/set-initial-password")
 async def set_initial_password(body: SetInitialPasswordRequest) -> JSONResponse:
-    auth = get_settings().auth
-    command = SetInitialPasswordCommand(name=body.name, new_password=body.new_password)
+    config = get_settings().auth
     result = await execute_use_case(
-        lambda uow: SetInitialPasswordUseCase(
-            hash_password=hash_password,
-            create_token=make_token_factory(auth),
-        ).execute(command, uow)
+        auth.set_initial_password,
+        SetInitialPasswordCommand(name=body.name, new_password=body.new_password),
+        hash_password=hash_password,
+        create_token=make_token_factory(config),
     )
-    data = PersonResponse.from_domain(result.person)
-    response = JSONResponse(content=data.model_dump(mode="json"))
-    set_session_cookie(response, result.token, auth)
-    return response
+    return _logged_in(result, config)
 
 
 @router.get("/me")
@@ -123,16 +112,13 @@ async def change_password(
     body: ChangePasswordRequest,
     current_user: Person = Depends(get_current_user),
 ) -> JSONResponse:
-    command = ChangePasswordCommand(
-        person_id=current_user.id,
-        current_password=body.current_password,
-        new_password=body.new_password,
-    )
     await execute_use_case(
-        lambda uow: ChangePasswordUseCase(
-            verify_password=verify_password,
-            hash_password=hash_password,
-        ).execute(command, uow)
+        auth.change_password,
+        current_user.id,
+        body.current_password,
+        body.new_password,
+        verify_password=verify_password,
+        hash_password=hash_password,
     )
     return JSONResponse(content={"ok": True})
 
@@ -142,13 +128,10 @@ async def reset_partner_password(
     body: ResetPartnerPasswordRequest,
     current_user: Person = Depends(get_current_user),
 ) -> JSONResponse:
-    command = ResetPartnerPasswordCommand(
-        requester_person_id=current_user.id,
-        new_password=body.new_password,
-    )
     await execute_use_case(
-        lambda uow: ResetPartnerPasswordUseCase(
-            hash_password=hash_password,
-        ).execute(command, uow)
+        auth.reset_partner_password,
+        current_user.id,
+        body.new_password,
+        hash_password=hash_password,
     )
     return JSONResponse(content={"ok": True})

@@ -1,11 +1,6 @@
 import pytest
 
-from src.application.use_cases.auth.apple_id import (
-    AppleLoginCommand,
-    AppleLoginUseCase,
-    LinkAppleIdCommand,
-    link_apple_id,
-)
+from src.application.use_cases.auth import apple_login, link_apple_id
 from src.domain.exceptions import AuthenticationError, DuplicateError, NotFoundError
 from tests.fixtures.factories import ALICE, make_person
 from tests.fixtures.mocks import make_mock_uow
@@ -25,9 +20,7 @@ async def test_apple_login_returns_linked_person_and_token() -> None:
     alice = make_person(name="Alice", apple_sub=_SUB)
     uow.persons.get_by_apple_sub.return_value = alice
 
-    result = await AppleLoginUseCase(create_token=lambda _pid: "tok").execute(
-        AppleLoginCommand(apple_sub=_SUB), uow
-    )
+    result = await apple_login(uow, _SUB, create_token=lambda _pid: "tok")
 
     assert result.person == alice
     assert result.token == "tok"
@@ -39,9 +32,7 @@ async def test_apple_login_rejects_unlinked_apple_id() -> None:
     uow.persons.get_by_apple_sub.return_value = None
 
     with pytest.raises(AuthenticationError, match="not linked"):
-        await AppleLoginUseCase(create_token=lambda _pid: "tok").execute(
-            AppleLoginCommand(apple_sub=_SUB), uow
-        )
+        await apple_login(uow, _SUB, create_token=lambda _pid: "tok")
 
 
 async def test_link_sets_apple_sub_and_commits() -> None:
@@ -51,9 +42,7 @@ async def test_link_sets_apple_sub_and_commits() -> None:
     uow.persons.get_by_apple_sub.return_value = None
     _echo_save(uow)
 
-    person = await link_apple_id(
-        LinkAppleIdCommand(person_id=alice.id, apple_sub=_SUB), uow
-    )
+    person = await link_apple_id(uow, alice.id, _SUB)
 
     assert person.apple_sub == _SUB
     uow.commit.assert_awaited_once()
@@ -66,9 +55,7 @@ async def test_relinking_the_same_apple_id_is_allowed() -> None:
     uow.persons.get_by_apple_sub.return_value = alice
     _echo_save(uow)
 
-    person = await link_apple_id(
-        LinkAppleIdCommand(person_id=alice.id, apple_sub=_SUB), uow
-    )
+    person = await link_apple_id(uow, alice.id, _SUB)
 
     assert person.apple_sub == _SUB
 
@@ -81,7 +68,7 @@ async def test_link_rejects_apple_id_held_by_partner() -> None:
     uow.persons.get_by_apple_sub.return_value = bob
 
     with pytest.raises(DuplicateError):
-        await link_apple_id(LinkAppleIdCommand(person_id=alice.id, apple_sub=_SUB), uow)
+        await link_apple_id(uow, alice.id, _SUB)
 
     uow.persons.save.assert_not_awaited()
     uow.commit.assert_not_awaited()
@@ -93,9 +80,7 @@ async def test_unlink_clears_apple_sub() -> None:
     uow.persons.get_by_id.return_value = alice
     _echo_save(uow)
 
-    person = await link_apple_id(
-        LinkAppleIdCommand(person_id=alice.id, apple_sub=None), uow
-    )
+    person = await link_apple_id(uow, alice.id, None)
 
     assert person.apple_sub is None
     uow.persons.get_by_apple_sub.assert_not_awaited()
@@ -107,6 +92,4 @@ async def test_link_unknown_person_raises() -> None:
     person = make_person()
 
     with pytest.raises(NotFoundError):
-        await link_apple_id(
-            LinkAppleIdCommand(person_id=person.id, apple_sub=_SUB), uow
-        )
+        await link_apple_id(uow, person.id, _SUB)

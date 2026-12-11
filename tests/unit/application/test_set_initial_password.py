@@ -1,9 +1,11 @@
+from unittest.mock import AsyncMock
+
 import pytest
 
-from src.application.use_cases.auth.set_initial_password import (
+from src.application.use_cases.auth import (
+    LoginResult,
     SetInitialPasswordCommand,
-    SetInitialPasswordResult,
-    SetInitialPasswordUseCase,
+    set_initial_password,
 )
 from src.domain.exceptions import AuthenticationError, ValidationError
 from tests.fixtures.factories import make_person
@@ -13,8 +15,10 @@ _TOKEN = "test-token"
 _HASHED = "$argon2id$fake-hash"
 
 
-def _make_use_case() -> SetInitialPasswordUseCase:
-    return SetInitialPasswordUseCase(
+async def _set(uow: AsyncMock, name: str, new_password: str) -> LoginResult:
+    return await set_initial_password(
+        uow,
+        SetInitialPasswordCommand(name=name, new_password=new_password),
         hash_password=lambda _plain: _HASHED,
         create_token=lambda _pid: _TOKEN,
     )
@@ -25,11 +29,9 @@ async def test_set_initial_password_success() -> None:
     alice = make_person(name="Alice", password_hash="")
     uow.persons.get_by_name.return_value = alice
 
-    result = await _make_use_case().execute(
-        SetInitialPasswordCommand(name="Alice", new_password="longpassword"), uow
-    )
+    result = await _set(uow, "Alice", "longpassword")
 
-    assert isinstance(result, SetInitialPasswordResult)
+    assert isinstance(result, LoginResult)
     assert result.person.name == "Alice"
     assert result.person.password_hash == _HASHED
     assert result.token == _TOKEN
@@ -42,9 +44,7 @@ async def test_set_initial_password_person_not_found() -> None:
     uow.persons.get_by_name.return_value = None
 
     with pytest.raises(AuthenticationError, match="Person not found"):
-        await _make_use_case().execute(
-            SetInitialPasswordCommand(name="Nobody", new_password="longpassword"), uow
-        )
+        await _set(uow, "Nobody", "longpassword")
 
 
 async def test_set_initial_password_already_set() -> None:
@@ -53,9 +53,7 @@ async def test_set_initial_password_already_set() -> None:
     uow.persons.get_by_name.return_value = alice
 
     with pytest.raises(ValidationError, match="Password is already set"):
-        await _make_use_case().execute(
-            SetInitialPasswordCommand(name="Alice", new_password="longpassword"), uow
-        )
+        await _set(uow, "Alice", "longpassword")
 
 
 async def test_set_initial_password_too_short() -> None:
@@ -64,6 +62,4 @@ async def test_set_initial_password_too_short() -> None:
     uow.persons.get_by_name.return_value = alice
 
     with pytest.raises(ValidationError, match="at least 8 characters"):
-        await _make_use_case().execute(
-            SetInitialPasswordCommand(name="Alice", new_password="short"), uow
-        )
+        await _set(uow, "Alice", "short")

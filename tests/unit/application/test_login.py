@@ -1,6 +1,8 @@
+from unittest.mock import AsyncMock
+
 import pytest
 
-from src.application.use_cases.auth.login import LoginCommand, LoginResult, LoginUseCase
+from src.application.use_cases.auth import LoginCommand, LoginResult, login
 from src.domain.exceptions import AuthenticationError
 from tests.fixtures.factories import make_person
 from tests.fixtures.mocks import make_mock_uow
@@ -8,13 +10,14 @@ from tests.fixtures.mocks import make_mock_uow
 _HASHED = "$argon2id$fake-hash"
 
 
-def _make_use_case(
-    verify_result: bool = True,
-    token: str = "test-token",
-) -> LoginUseCase:
-    return LoginUseCase(
+async def _login(
+    uow: AsyncMock, name: str, password: str, *, verify_result: bool = True
+) -> LoginResult:
+    return await login(
+        uow,
+        LoginCommand(name=name, password=password),
         verify_password=lambda _plain, _hashed: verify_result,
-        create_token=lambda _pid: token,
+        create_token=lambda _pid: "test-token",
     )
 
 
@@ -23,9 +26,7 @@ async def test_login_success() -> None:
     alice = make_person(name="Alice", password_hash=_HASHED)
     uow.persons.get_by_name.return_value = alice
 
-    result = await _make_use_case().execute(
-        LoginCommand(name="Alice", password="secret123"), uow
-    )
+    result = await _login(uow, "Alice", "secret123")
 
     assert isinstance(result, LoginResult)
     assert result.person.name == "Alice"
@@ -37,9 +38,7 @@ async def test_login_wrong_name() -> None:
     uow.persons.get_by_name.return_value = None
 
     with pytest.raises(AuthenticationError, match="Invalid name or password"):
-        await _make_use_case().execute(
-            LoginCommand(name="Nobody", password="secret123"), uow
-        )
+        await _login(uow, "Nobody", "secret123")
 
 
 async def test_login_wrong_password() -> None:
@@ -48,9 +47,7 @@ async def test_login_wrong_password() -> None:
     uow.persons.get_by_name.return_value = alice
 
     with pytest.raises(AuthenticationError, match="Invalid name or password"):
-        await _make_use_case(verify_result=False).execute(
-            LoginCommand(name="Alice", password="wrongpass"), uow
-        )
+        await _login(uow, "Alice", "wrongpass", verify_result=False)
 
 
 async def test_login_no_password_set() -> None:
@@ -59,6 +56,4 @@ async def test_login_no_password_set() -> None:
     uow.persons.get_by_name.return_value = alice
 
     with pytest.raises(AuthenticationError, match="Invalid name or password"):
-        await _make_use_case().execute(
-            LoginCommand(name="Alice", password="secret123"), uow
-        )
+        await _login(uow, "Alice", "secret123")

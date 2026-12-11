@@ -726,11 +726,12 @@ async def execute_confirmed_action(
 # Human-only by product decision: authentication, account lifecycle, and
 # person preferences are never chatbot-operable.
 BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
-    "LoginUseCase",
-    "AppleLoginUseCase",
-    "SetInitialPasswordUseCase",
-    "ChangePasswordUseCase",
-    "ResetPartnerPasswordUseCase",
+    "login",
+    "apple_login",
+    "link_apple_id",
+    "set_initial_password",
+    "change_password",
+    "reset_partner_password",
     "setup_couple",
     "update_person",
     # 2026-10-16: the home's share settings and hand-entered credits are
