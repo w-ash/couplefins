@@ -2,7 +2,7 @@ import { ChartLine } from "lucide-react";
 import { useGetAreas, useGetAreaTrends } from "@/api/generated/work/work";
 import { Card } from "@/components/Card";
 import { AreaTrendCard } from "@/components/work/AreaTrendCard";
-import { AreaFigures } from "@/components/work/PlanFigures";
+import { AsOf } from "@/components/work/PlanFigures";
 import { WorkViewShell } from "@/components/work/WorkViewShell";
 
 /** Each area's plan figures now, beside its open work, and its trend over the snapshot dates. */
@@ -24,18 +24,25 @@ export function WorkAreasPage() {
         void trendsQuery.refetch();
       }}
     >
-      {view && <AreaFigures view={view} />}
-      {trends?.length === 0 ? (
+      {trends?.length === 0 || !view?.as_of ? (
         <Card>
           <p className="text-sm text-muted-foreground">
-            No trend yet: it starts with the plan model's first push.
+            No figures from the plan model yet. They show here after its first
+            push.
           </p>
         </Card>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {trends?.map((trend) => (
-            <AreaTrendCard key={trend.area_key} trend={trend} />
-          ))}
+        <div className="space-y-4">
+          <AsOf asOf={view.as_of} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            {trends?.map((trend) => (
+              <AreaTrendCard
+                key={trend.area_key}
+                trend={trend}
+                area={view.areas.find((a) => a.area_key === trend.area_key)}
+              />
+            ))}
+          </div>
         </div>
       )}
     </WorkViewShell>

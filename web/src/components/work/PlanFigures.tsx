@@ -1,75 +1,19 @@
-import type {
-  AreaLineResponse,
-  AreaViewResponse,
-  LineGroupResponse,
-} from "@/api/generated/model";
+import type { LineGroupResponse } from "@/api/generated/model";
 import { useGetCostLines } from "@/api/generated/work/work";
 import { Card } from "@/components/Card";
 import { Pill } from "@/components/Pill";
 import { SectionHeader } from "@/components/SectionHeader";
 import { cn } from "@/lib/cn";
-import { formatFullDate, formatMoney, plural } from "@/lib/format";
+import { formatFullDate, formatMoney } from "@/lib/format";
 
 const NO_SNAPSHOT = "No figures from the plan model yet.";
 
 /** The label every plan figure carries: where it comes from and how old it is. */
-function AsOf({ asOf }: { asOf: string }) {
+export function AsOf({ asOf }: { asOf: string }) {
   return (
     <p className="text-xs text-muted-foreground">
       From the plan model, as of {formatFullDate(`${asOf}T00:00:00`)}
     </p>
-  );
-}
-
-/** Each area's budget, committed, forecast, and spent, from the newest snapshot. */
-export function AreaFigures({ view }: { view: AreaViewResponse }) {
-  return (
-    <Card as="section" aria-labelledby="work-areas" className="space-y-2">
-      <div>
-        <SectionHeader id="work-areas" title="Plan figures" />
-        {view.as_of && <AsOf asOf={view.as_of} />}
-      </div>
-      {!view.as_of ? (
-        <p className="text-sm text-muted-foreground">
-          {NO_SNAPSHOT} They show here after its first push.
-        </p>
-      ) : (
-        <ul className="divide-y divide-border-muted">
-          {view.areas.map((area) => (
-            <AreaRow key={area.area_key} area={area} />
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
-function AreaRow({ area }: { area: AreaLineResponse }) {
-  const figures: [string, string | null][] = [
-    ["Budget", area.budget],
-    ["Committed", area.committed],
-    ["Forecast", area.forecast],
-  ];
-  if (area.spent !== null) figures.push(["Spent", area.spent]);
-  return (
-    <li aria-label={area.name} className="space-y-1.5 py-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-medium text-foreground">{area.name}</span>
-        <span className="text-xs text-muted-foreground">
-          {plural("open item", area.open_items)}
-        </span>
-      </div>
-      <dl className="grid grid-cols-3 gap-x-3 gap-y-1 sm:grid-cols-4">
-        {figures.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="text-sm tabular-nums text-foreground">
-              {formatMoney(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </li>
   );
 }
 

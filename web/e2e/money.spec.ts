@@ -254,9 +254,8 @@ for (const vp of VIEWPORTS) {
       await page.getByRole("link", { name: "Views" }).click();
       await page.getByRole("link", { name: "Areas", exact: true }).click();
       await expect(page).toHaveURL(/\/work\/areas$/);
-      const areas = page.getByRole("region", { name: "Plan figures" });
-      await expect(areas).toContainText(AS_OF_LABEL);
-      const yard = areas.getByRole("listitem", { name: `Yard (${vp.name})` });
+      await expect(page.getByText(AS_OF_LABEL)).toHaveCount(1);
+      const yard = page.getByRole("region", { name: `Yard (${vp.name})` });
       await expect(yard).toContainText("Budget$10,000.00");
       await expect(yard).toContainText("Committed$2,500.50");
       await expect(yard).toContainText("Forecast$10,700.00");
@@ -271,7 +270,7 @@ for (const vp of VIEWPORTS) {
       await expect(yard).toContainText(
         `${open(`Yard (${vp.name})`)} open item`,
       );
-      const kitchen = areas.getByRole("listitem", {
+      const kitchen = page.getByRole("region", {
         name: `Kitchen (${vp.name})`,
       });
       await expect(kitchen).toContainText("Spent$1,250.00");

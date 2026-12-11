@@ -4,22 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { AreaViewResponse } from "@/api/generated/model";
 import { server } from "@/test/server";
 import { renderWithProviders, screen, within } from "@/test/test-utils";
-import { NO_AREAS, serveWork } from "@/test/work-fixtures";
 import { makeAreaTrends } from "@/test/work-visual-fixtures";
 import { WorkAreasPage } from "./WorkAreasPage";
-
-function renderAreas(trends = makeAreaTrends()) {
-  server.use(
-    http.get("/api/v1/work/areas/trends", () => HttpResponse.json(trends)),
-    http.get("/api/v1/work/areas", () => HttpResponse.json(NO_AREAS)),
-  );
-  return renderWithProviders(
-    <Routes>
-      <Route path="/work/areas" element={<WorkAreasPage />} />
-    </Routes>,
-    { routerProps: { initialEntries: ["/work/areas"] } },
-  );
-}
 
 const AREAS: AreaViewResponse = {
   as_of: "2026-12-01",
@@ -45,6 +31,19 @@ const AREAS: AreaViewResponse = {
   ],
 };
 
+function renderAreas(trends = makeAreaTrends()) {
+  server.use(
+    http.get("/api/v1/work/areas/trends", () => HttpResponse.json(trends)),
+    http.get("/api/v1/work/areas", () => HttpResponse.json(AREAS)),
+  );
+  return renderWithProviders(
+    <Routes>
+      <Route path="/work/areas" element={<WorkAreasPage />} />
+    </Routes>,
+    { routerProps: { initialEntries: ["/work/areas"] } },
+  );
+}
+
 function figure(area: HTMLElement, label: string): string | null {
   return within(area).getByText(label).nextElementSibling?.textContent ?? null;
 }
@@ -59,7 +58,10 @@ describe("WorkAreasPage", () => {
       "Nov 15$10,000.00$2,500.50$10,300.00Up to 5% over",
       "Dec 1$10,000.00$4,000.00$10,700.005–10% over",
     ]);
-    expect(yard).toHaveTextContent("From the plan model, as of Dec 1");
+    expect(yard).toHaveTextContent("3 open items");
+    expect(
+      screen.getAllByText("From the plan model, as of Dec 1, 2026"),
+    ).toHaveLength(1);
   });
 
   it("puts a forecast 7% over budget in the 5-10% band", async () => {
@@ -77,48 +79,15 @@ describe("WorkAreasPage", () => {
     expect(
       await screen.findByText(/No figures from the plan model yet/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/No trend yet/)).toBeInTheDocument();
   });
-});
 
-describe("WorkAreasPage plan figures", () => {
-  it("shows each area's figures as the newest snapshot sends them, labeled with its date", async () => {
-    serveWork({ areas: AREAS });
-    server.use(
-      http.get("/api/v1/work/areas/trends", () => HttpResponse.json([])),
-    );
-    renderWithProviders(<WorkAreasPage />);
-
-    const yard = await screen.findByRole("listitem", { name: "Yard" });
-    expect(figure(yard, "Budget")).toBe("$10,000.00");
-    expect(figure(yard, "Committed")).toBe("$2,500.50");
-    expect(figure(yard, "Forecast")).toBe("$10,700.00");
-    expect(within(yard).queryByText("Spent")).not.toBeInTheDocument();
-    expect(yard).toHaveTextContent("3 open items");
-
-    const kitchen = screen.getByRole("listitem", { name: "Kitchen" });
-    expect(figure(kitchen, "Committed")).toBe("—");
-    expect(figure(kitchen, "Spent")).toBe("$1,250.00");
+  it("shows each area's open items and spent figure on its card, once", async () => {
+    renderAreas();
+    const kitchen = await screen.findByRole("region", { name: "Kitchen" });
     expect(kitchen).toHaveTextContent("1 open item");
-
-    expect(
-      screen.getByText("From the plan model, as of Dec 1, 2026"),
-    ).toBeInTheDocument();
-  });
-
-  it("says so when the plan model has sent nothing yet", async () => {
-    serveWork();
-    server.use(
-      http.get("/api/v1/work/areas/trends", () => HttpResponse.json([])),
-    );
-    renderWithProviders(<WorkAreasPage />);
-
-    expect(
-      await screen.findByText(/No figures from the plan model yet/),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/as of/)).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("listitem", { name: "Yard" }),
-    ).not.toBeInTheDocument();
+    expect(figure(kitchen, "Spent")).toBe("$1,250.00");
+    const yard = screen.getByRole("region", { name: "Yard" });
+    expect(within(yard).queryByText("Spent")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Plan figures" })).toBeNull();
   });
 });

@@ -16,7 +16,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { AreaTrendResponse, Band } from "@/api/generated/model";
+import type {
+  AreaLineResponse,
+  AreaTrendResponse,
+  Band,
+} from "@/api/generated/model";
 import { Card } from "@/components/Card";
 import {
   ChartTooltipRow,
@@ -29,6 +33,7 @@ import {
   formatDate,
   formatMoney,
   formatPercent,
+  plural,
 } from "@/lib/format";
 import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
 import {
@@ -158,33 +163,46 @@ function Legend() {
  * One area's budget, committed, and forecast at each snapshot date, with bands at 5% and
  * 10% over budget, the newest figures, and a table of every point.
  */
-export function AreaTrendCard({ trend }: { trend: AreaTrendResponse }) {
+export function AreaTrendCard({
+  trend,
+  area,
+}: {
+  trend: AreaTrendResponse;
+  area?: AreaLineResponse;
+}) {
   const chart = useMemo(() => trendChart(trend.points), [trend.points]);
   const newest = trend.points.at(-1);
   const over = newest ? overPercent(newest) : null;
   const headingId = `area-${trend.area_key}`;
+  const figures: [string, string | null][] = newest
+    ? [
+        ["Budget", newest.budget],
+        ["Committed", newest.committed],
+        ["Forecast", newest.forecast],
+      ]
+    : [];
+  if (area?.spent != null) figures.push(["Spent", area.spent]);
   return (
     <Card as="section" aria-labelledby={headingId} className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <SectionHeader id={headingId} title={trend.name} />
-          {newest && (
+          {area && (
             <p className="text-xs text-muted-foreground">
-              From the plan model, as of {formatDate(newest.as_of)}
+              {plural("open item", area.open_items)}
             </p>
           )}
         </div>
         {newest && <BandBadge band={newest.band} />}
       </div>
       {newest && (
-        <dl className="grid grid-cols-3 gap-2 text-sm">
-          {(
-            [
-              ["Budget", newest.budget],
-              ["Committed", newest.committed],
-              ["Forecast", newest.forecast],
-            ] as const
-          ).map(([label, value]) => (
+        <dl
+          className={cn(
+            "grid gap-2 text-sm",
+            figures.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3",
+          )}
+        >
+          {figures.map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="font-medium tabular-nums text-foreground">
