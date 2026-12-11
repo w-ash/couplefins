@@ -11,7 +11,7 @@ The tracker stores no money figures (rule 9). ``area_key`` names an area of the 
 plan model.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import Final, Literal, get_args
 from uuid import UUID
@@ -179,6 +179,17 @@ def owner_of(item: WorkItem, items: Mapping[UUID, WorkItem]) -> UUID | None:
             return node.owner_person_id
         node = items.get(node.parent_id) if node.parent_id else None
     return None
+
+
+def descendants(root_id: UUID, items: Sequence[WorkItem]) -> list[WorkItem]:
+    """Every item under ``root_id``, level by level, each level in ``items`` order."""
+    found: list[WorkItem] = []
+    frontier = [root_id]
+    while frontier:
+        kids = [i for i in items if i.parent_id in frontier]
+        found.extend(kids)
+        frontier = [k.id for k in kids]
+    return found
 
 
 @define(frozen=True, slots=True, kw_only=True)

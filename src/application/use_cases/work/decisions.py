@@ -18,7 +18,7 @@ from src.application.use_cases._shared.tracker_writes import (
     WriteContext,
     require_item,
 )
-from src.domain.entities.work import OPEN_STATUSES, ItemStatus, WorkItem
+from src.domain.entities.work import OPEN_STATUSES, ItemStatus, WorkItem, descendants
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -31,17 +31,6 @@ def landing_status(decision: WorkItem, chooser: UUID) -> ItemStatus:
     if decision.decided_by == BOTH:
         return "decided"
     return "final" if decision.decided_by == str(chooser) else "decided"
-
-
-async def _under(uow: UnitOfWorkProtocol, root_id: UUID) -> list[WorkItem]:
-    items = await uow.work_items.list_all()
-    found: list[WorkItem] = []
-    frontier = [root_id]
-    while frontier:
-        kids = [i for i in items if i.parent_id in frontier]
-        found.extend(kids)
-        frontier = [k.id for k in kids]
-    return found
 
 
 async def _set(
@@ -107,7 +96,7 @@ class ChooseOptionsUseCase:
                     await _set(uow, recorder, option, "decided")
                     continue
                 await _set(uow, recorder, option, "dropped")
-                for work in await _under(uow, option.id):
+                for work in descendants(option.id, items):
                     if work.status in {"open", "on_hold", "proposed"}:
                         await _set(uow, recorder, work, "dropped")
             status = landing_status(decision, chooser)
@@ -186,7 +175,7 @@ class ReopenDecisionUseCase:
                 i for i in items if i.parent_id == decision.id and i.type == "option"
             ]:
                 await _set(uow, recorder, option, "open")
-                for work in await _under(uow, option.id):
+                for work in descendants(option.id, items):
                     if work.status == "dropped" and work.id not in started:
                         await _set(uow, recorder, work, "open")
             saved = await _set(uow, recorder, decision, "open")

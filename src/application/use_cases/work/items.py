@@ -23,6 +23,7 @@ from src.domain.entities.work import (
     ItemType,
     Pick,
     WorkItem,
+    descendants,
     format_ref,
 )
 from src.domain.exceptions import ValidationError
@@ -76,11 +77,7 @@ async def check_parent(
 async def check_done(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
     """An item is done only when nothing under it is still open."""
     items = await uow.work_items.list_all()
-    frontier, open_under = [item.id], 0
-    while frontier:
-        kids = [i for i in items if i.parent_id in frontier]
-        open_under += sum(1 for k in kids if k.status in _STILL_OPEN)
-        frontier = [k.id for k in kids]
+    open_under = sum(1 for k in descendants(item.id, items) if k.status in _STILL_OPEN)
     if open_under:
         raise ValidationError(
             f"{open_under} item(s) under this one are still open; finish or drop them first"
