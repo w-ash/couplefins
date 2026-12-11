@@ -32,6 +32,7 @@ from src.application.use_cases._shared.tracker_writes import (
     Actor,
     ChangeRecorder,
     WriteContext,
+    apply_item_changes,
     require_item_for_update,
     require_open,
 )
@@ -42,11 +43,7 @@ from src.application.use_cases.work.first_view import (
     Section,
     first_view,
 )
-from src.application.use_cases.work.items import (
-    CreateItemCommand,
-    CreateItemUseCase,
-    apply_item_changes,
-)
+from src.application.use_cases.work.items import CreateItemCommand, create_item
 from src.application.use_cases.work.reads import read_tracker
 from src.domain.entities.work import (
     ItemType,
@@ -127,9 +124,8 @@ def compose_notice(
 
 async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
     """One notice per person, for ``day``."""
-    async with uow:
-        persons = await uow.persons.get_all()
-        captures = await uow.captures.list_all()
+    persons = await uow.persons.get_all()
+    captures = await uow.captures.list_all()
     read = await read_tracker(uow)
     items = dict(read.items)
     now = datetime.combine(day, datetime.min.time(), tzinfo=UTC)
@@ -194,219 +190,171 @@ async def _doer_people(uow: UnitOfWorkProtocol, party_id: UUID | None) -> set[UU
     }
 
 
-@define(frozen=True, slots=True)
-class TickCommand:
-    event_id: str
-    person_id: UUID
-    ref: str
-    kind: TickKind
-    at: datetime
+async def tick(
+    uow: UnitOfWorkProtocol,
+    event_id: str,
+    person_id: UUID,
+    ref: str,
+    kind: TickKind,
+    at: datetime,
+) -> TickReply:
+    """Mark done (tick) or reverse that person's own tick (untick)."""
+    stored = await uow.notice_events.reply_for(event_id)
+    if stored is not None:
+        return TickReply.from_json(stored)
+    number = parse_ref(ref)
+    item = await uow.work_items.get_by_ref(number) if number is not None else None
+    if item is None:
+        raise NotFoundError(f"No item {ref}")
+    items = {i.id: i for i in await uow.work_items.list_all()}
+    people = await _doer_people(uow, item.doer_party_id)
+    if person_id != owner_of(item, items) and person_id not in people:
+        raise ForbiddenError("Only the item's owner or doer ticks it")
+    item = await require_item_for_update(uow, item.id)
+    reply = await (_tick if kind == "done" else _untick)(uow, person_id, item)
+    await uow.notice_events.add(event_id, kind, person_id, ref, at, reply.to_json())
+    await uow.commit()
+    return reply
 
 
-@define(slots=True)
-class TickUseCase:
-    async def execute(self, command: TickCommand, uow: UnitOfWorkProtocol) -> TickReply:
-        """Mark done (tick) or reverse that person's own tick (untick)."""
-        async with uow:
-            stored = await uow.notice_events.reply_for(command.event_id)
-            if stored is not None:
-                return TickReply.from_json(stored)
-            number = parse_ref(command.ref)
-            item = (
-                await uow.work_items.get_by_ref(number) if number is not None else None
-            )
-            if item is None:
-                raise NotFoundError(f"No item {command.ref}")
-            items = {i.id: i for i in await uow.work_items.list_all()}
-            people = await _doer_people(uow, item.doer_party_id)
-            if (
-                command.person_id != owner_of(item, items)
-                and command.person_id not in people
-            ):
-                raise ForbiddenError("Only the item's owner or doer ticks it")
-            item = await require_item_for_update(uow, item.id)
-            reply = await (self._tick if command.kind == "done" else self._untick)(
-                uow, command, item
-            )
-            await uow.notice_events.add(
-                command.event_id, command.kind, command.person_id, command.ref, command.at,
-                reply.to_json(),
-            )  # fmt: skip
-            await uow.commit()
-            return reply
+async def _tick(uow: UnitOfWorkProtocol, person_id: UUID, item: WorkItem) -> TickReply:
+    recorder = ChangeRecorder.start(_ctx(person_id, TICKED))
+    saved = await apply_item_changes(uow, recorder, item, {"status": "done"}, {})
+    await recorder.save(uow)
+    return TickReply(format_ref(saved.ref), saved.status, "applied")
 
-    @staticmethod
-    async def _tick(
-        uow: UnitOfWorkProtocol, command: TickCommand, item: WorkItem
-    ) -> TickReply:
-        recorder = ChangeRecorder.start(_ctx(command.person_id, TICKED))
-        saved = await apply_item_changes(uow, recorder, item, {"status": "done"}, {})
-        await recorder.save(uow)
-        return TickReply(format_ref(saved.ref), saved.status, "applied")
 
-    @staticmethod
-    async def _untick(
-        uow: UnitOfWorkProtocol, command: TickCommand, item: WorkItem
-    ) -> TickReply:
-        history = await uow.tracker_changes.list_for_records([item.id])
-        last = history[0] if history else None
-        tick = next(
-            (
-                c
-                for c in history
-                if c.field == "status"
-                and c.new_value == "done"
-                and c.channel == "notice"
-                and c.person_id == command.person_id
-                and c.state == "applied"
-            ),
-            None,
+async def _untick(
+    uow: UnitOfWorkProtocol, person_id: UUID, item: WorkItem
+) -> TickReply:
+    history = await uow.tracker_changes.list_for_records([item.id])
+    last = history[0] if history else None
+    own_tick = next(
+        (
+            c
+            for c in history
+            if c.field == "status"
+            and c.new_value == "done"
+            and c.channel == "notice"
+            and c.person_id == person_id
+            and c.state == "applied"
+        ),
+        None,
+    )
+    recorder = ChangeRecorder.start(_ctx(person_id, UNTICKED))
+    if (
+        own_tick is not None
+        and last is not None
+        and last.id == own_tick.id
+        and item.status == "done"
+    ):
+        restore = own_tick.old_value or "open"
+        saved = await apply_item_changes(
+            uow, recorder, item, {"status": restore}, {}, reverses=own_tick.id
         )
-        recorder = ChangeRecorder.start(_ctx(command.person_id, UNTICKED))
-        if (
-            tick is not None
-            and last is not None
-            and last.id == tick.id
-            and item.status == "done"
-        ):
-            restore = tick.old_value or "open"
-            saved = await apply_item_changes(
-                uow, recorder, item, {"status": restore}, {}, reverses=tick.id
-            )
-            await recorder.save(uow)
-            await uow.tracker_changes.save(evolve(tick, state="undone"))
-            return TickReply(format_ref(saved.ref), saved.status, "applied")
-        recorder.record(
-            ITEMS, item.id, "status", item.status, tick.old_value if tick else "open",
-            value_read="done", state="held",
-        )  # fmt: skip
-        held = recorder.changes[-1]
-        recorder.changes[-1] = evolve(held, for_person_id=command.person_id)
         await recorder.save(uow)
-        return TickReply(format_ref(item.ref), item.status, "held")
+        await uow.tracker_changes.save(evolve(own_tick, state="undone"))
+        return TickReply(format_ref(saved.ref), saved.status, "applied")
+    recorder.record(
+        ITEMS,
+        item.id,
+        "status",
+        item.status,
+        own_tick.old_value if own_tick else "open",
+        value_read="done",
+        state="held",
+    )
+    held = recorder.changes[-1]
+    recorder.changes[-1] = evolve(held, for_person_id=person_id)
+    await recorder.save(uow)
+    return TickReply(format_ref(item.ref), item.status, "held")
 
 
-@define(frozen=True, slots=True)
-class CaptureCommand:
-    event_id: str
-    person_id: UUID
-    text: str
-    at: datetime
-
-
-@define(slots=True)
-class CaptureUseCase:
-    async def execute(
-        self, command: CaptureCommand, uow: UnitOfWorkProtocol
-    ) -> WorkCapture:
-        async with uow:
-            stored = await uow.notice_events.reply_for(command.event_id)
-            if stored is not None:
-                capture = await uow.captures.get_by_id(
-                    UUID(cast(dict[str, str], json.loads(stored))["id"])
-                )
-                assert capture is not None  # ruff: ignore[assert] (stored with its capture)
-                return capture
-            try:
-                capture = WorkCapture(
-                    id=uuid4(),
-                    person_id=command.person_id,
-                    text=command.text.strip(),
-                    captured_at=command.at,
-                    event_id=command.event_id,
-                )
-            except ValueError as e:
-                raise ValidationError(str(e)) from e
-            recorder = ChangeRecorder.start(
-                _ctx(command.person_id, "Captured on the daily notice")
-            )
-            await uow.captures.save(capture)
-            recorder.record(CAPTURES, capture.id, "text", None, capture.text)
-            await recorder.save(uow)
-            await uow.notice_events.add(
-                command.event_id, "capture", command.person_id, None, command.at,
-                json.dumps({"id": str(capture.id)}),
-            )  # fmt: skip
-            await uow.commit()
-            return capture
+async def capture(
+    uow: UnitOfWorkProtocol, event_id: str, person_id: UUID, text: str, at: datetime
+) -> WorkCapture:
+    """Record a thought from the daily notice; a retried send returns the same capture."""
+    stored = await uow.notice_events.reply_for(event_id)
+    if stored is not None:
+        found = await uow.captures.get_by_id(
+            UUID(cast(dict[str, str], json.loads(stored))["id"])
+        )
+        assert found is not None  # ruff: ignore[assert] (stored with its capture)
+        return found
+    try:
+        new = WorkCapture(
+            id=uuid4(),
+            person_id=person_id,
+            text=text.strip(),
+            captured_at=at,
+            event_id=event_id,
+        )
+    except ValueError as e:
+        raise ValidationError(str(e)) from e
+    recorder = ChangeRecorder.start(_ctx(person_id, "Captured on the daily notice"))
+    await uow.captures.save(new)
+    recorder.record(CAPTURES, new.id, "text", None, new.text)
+    await recorder.save(uow)
+    await uow.notice_events.add(
+        event_id, "capture", person_id, None, at, json.dumps({"id": str(new.id)})
+    )
+    await uow.commit()
+    return new
 
 
 async def _open_capture(uow: UnitOfWorkProtocol, capture_id: UUID) -> WorkCapture:
-    capture = await require_by_id(uow.captures.get_by_id, capture_id, "Capture")
-    if not capture.is_open:
+    found = await require_by_id(uow.captures.get_by_id, capture_id, "Capture")
+    if not found.is_open:
         raise ValidationError("This capture was already filed or dismissed")
-    return capture
+    return found
 
 
-@define(frozen=True, slots=True)
-class FileCaptureCommand:
-    capture_id: UUID
-    type: ItemType
-    title: str
-    parent_id: UUID | None
-    ctx: WriteContext
+async def file_capture(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    capture_id: UUID,
+    item_type: ItemType,
+    title: str,
+    parent_id: UUID | None,
+) -> WorkItem:
+    """File a capture as a new item: open when a person files it, Proposed when an
+    agent proposes where it goes."""
+    require_open(ctx)
+    filed = await _open_capture(uow, capture_id)
+    status = "open" if ctx.actor.kind == "person" else "proposed"
+    if item_type in {"project", "decision"} and status == "open":
+        fields: dict[str, object] = {"owner_person_id": filed.person_id}
+    else:
+        fields = {}
+    item = await create_item(
+        uow,
+        CreateItemCommand(
+            type=item_type,
+            title=title,
+            parent_id=parent_id,
+            ctx=ctx,
+            status=status,
+            fields=fields,
+        ),
+    )
+    recorder = ChangeRecorder.start(ctx)
+    await uow.captures.save(evolve(filed, filed_item_id=item.id))
+    recorder.record(CAPTURES, filed.id, "filed_as", None, format_ref(item.ref))
+    await recorder.save(uow)
+    await uow.commit()
+    return item
 
 
-@define(slots=True)
-class FileCaptureUseCase:
-    async def execute(
-        self, command: FileCaptureCommand, uow: UnitOfWorkProtocol
-    ) -> WorkItem:
-        """File a capture as a new item: open when a person files it, Proposed when an
-        agent proposes where it goes."""
-        require_open(command.ctx)
-        async with uow:
-            capture = await _open_capture(uow, command.capture_id)
-        status = "open" if command.ctx.actor.kind == "person" else "proposed"
-        if command.type in {"project", "decision"} and status == "open":
-            fields: dict[str, object] = {"owner_person_id": capture.person_id}
-        else:
-            fields = {}
-        item = await CreateItemUseCase().execute(
-            CreateItemCommand(
-                type=command.type,
-                title=command.title,
-                parent_id=command.parent_id,
-                ctx=command.ctx,
-                status=status,
-                fields=fields,
-            ),
-            uow,
-        )
-        recorder = ChangeRecorder.start(command.ctx)
-        async with uow:
-            await uow.captures.save(evolve(capture, filed_item_id=item.id))
-            recorder.record(
-                CAPTURES, capture.id, "filed_as", None, format_ref(item.ref)
-            )
-            await recorder.save(uow)
-            await uow.commit()
-        return item
-
-
-@define(frozen=True, slots=True)
-class DismissCaptureCommand:
-    capture_id: UUID
-    reason: str
-    ctx: WriteContext
-
-
-@define(slots=True)
-class DismissCaptureUseCase:
-    async def execute(
-        self, command: DismissCaptureCommand, uow: UnitOfWorkProtocol
-    ) -> WorkCapture:
-        if not command.reason.strip():
-            raise ValidationError("Say why it is dismissed")
-        recorder = ChangeRecorder.start(command.ctx)
-        async with uow:
-            capture = await _open_capture(uow, command.capture_id)
-            saved = await uow.captures.save(
-                evolve(capture, dismissed_reason=command.reason.strip())
-            )
-            recorder.record(
-                CAPTURES, capture.id, "dismissed", None, command.reason.strip()
-            )
-            await recorder.save(uow)
-            await uow.commit()
-            return saved
+async def dismiss_capture(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, capture_id: UUID, reason: str
+) -> WorkCapture:
+    """Dismiss a capture with a reason."""
+    if not reason.strip():
+        raise ValidationError("Say why it is dismissed")
+    recorder = ChangeRecorder.start(ctx)
+    found = await _open_capture(uow, capture_id)
+    saved = await uow.captures.save(evolve(found, dismissed_reason=reason.strip()))
+    recorder.record(CAPTURES, found.id, "dismissed", None, reason.strip())
+    await recorder.save(uow)
+    await uow.commit()
+    return saved

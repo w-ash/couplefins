@@ -17,6 +17,7 @@ writing anything.
 
 from collections.abc import Mapping
 from datetime import date
+from types import MappingProxyType
 from typing import Final, Literal
 from uuid import UUID
 
@@ -25,19 +26,16 @@ from attrs import define
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
     ITEMS,
+    UPDATABLE,
     ChangeRecorder,
     WriteContext,
+    apply_item_changes,
     as_text,
     field_value,
     require_item_for_update,
 )
-from src.application.use_cases.work.items import (
-    UPDATABLE,
-    CreateItemCommand,
-    CreateItemUseCase,
-    apply_item_changes,
-)
-from src.application.use_cases.work.links import SetDateCommand, SetDateUseCase
+from src.application.use_cases.work.items import CreateItemCommand, create_item
+from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import DateKind, ItemStatus, ItemType, WorkItem
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -83,15 +81,6 @@ class FieldOutcome:
 
 
 @define(frozen=True, slots=True)
-class AgentUpdateCommand:
-    item_id: UUID
-    changes: Mapping[str, object]
-    ctx: WriteContext
-    expect: Mapping[str, str | None] = {}
-    dry_run: bool = True
-
-
-@define(frozen=True, slots=True)
 class AgentUpdateResult:
     item: WorkItem
     fields: tuple[FieldOutcome, ...]
@@ -104,91 +93,73 @@ def _require_agent(ctx: WriteContext) -> None:
         )
 
 
-@define(slots=True)
-class AgentUpdateItemUseCase:
-    async def execute(
-        self, command: AgentUpdateCommand, uow: UnitOfWorkProtocol
-    ) -> AgentUpdateResult:
-        """Apply, hold, or refuse each field change by tier; a stale field is held.
+async def agent_update_item(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    item_id: UUID,
+    changes: Mapping[str, object],
+    expect: Mapping[str, str | None] = MappingProxyType({}),
+    dry_run: bool = True,
+) -> AgentUpdateResult:
+    """Apply, hold, or refuse each field change by tier; a stale field is held.
 
-        Raise ValidationError when every change is refused, naming why.
-        """
-        ctx = command.ctx
-        _require_agent(ctx)
-        recorder = ChangeRecorder.start(ctx)
-        unknown = set(command.changes) - UPDATABLE
-        if unknown:
-            raise ValidationError(f"Cannot change {', '.join(sorted(unknown))}")
-        async with uow:
-            item = await require_item_for_update(uow, command.item_id)
-            outcomes: list[FieldOutcome] = []
-            apply: dict[str, object] = {}
-            for name, value in command.changes.items():
-                current = as_text(field_value(item, name))
-                new = as_text(value)
-                tier = tier_of(name, value)
-                read = command.expect.get(name, current)
-                if tier == "refuse":
-                    reason = (
-                        "a person's notes" if name in NEVER else "not an agent's to set"
-                    )
-                    outcomes.append(FieldOutcome(name, "refused", current, new, reason))
-                    continue
-                if read != current:
-                    tier = "hold"
-                    reason = f"stale: read {read!r}, now {current!r}"
-                else:
-                    reason = "" if tier == "apply" else "held for the owner"
-                if tier == "apply":
-                    apply[name] = value
-                    outcomes.append(
-                        FieldOutcome(
-                            name,
-                            "would apply" if command.dry_run else "applied",
-                            current,
-                            new,
-                        )
-                    )
-                    continue
-                outcomes.append(
-                    FieldOutcome(
-                        name,
-                        "would hold" if command.dry_run else "held",
-                        current,
-                        new,
-                        reason,
-                    )
+    Raise ValidationError when every change is refused, naming why.
+    """
+    _require_agent(ctx)
+    recorder = ChangeRecorder.start(ctx)
+    unknown = set(changes) - UPDATABLE
+    if unknown:
+        raise ValidationError(f"Cannot change {', '.join(sorted(unknown))}")
+    item = await require_item_for_update(uow, item_id)
+    outcomes: list[FieldOutcome] = []
+    apply: dict[str, object] = {}
+    for name, value in changes.items():
+        current = as_text(field_value(item, name))
+        new = as_text(value)
+        tier = tier_of(name, value)
+        read = expect.get(name, current)
+        if tier == "refuse":
+            reason = "a person's notes" if name in NEVER else "not an agent's to set"
+            outcomes.append(FieldOutcome(name, "refused", current, new, reason))
+            continue
+        if read != current:
+            tier = "hold"
+            reason = f"stale: read {read!r}, now {current!r}"
+        else:
+            reason = "" if tier == "apply" else "held for the owner"
+        if tier == "apply":
+            apply[name] = value
+            outcomes.append(
+                FieldOutcome(
+                    name, "would apply" if dry_run else "applied", current, new
                 )
-                if not command.dry_run:
-                    recorder.record(
-                        ITEMS,
-                        item.id,
-                        name,
-                        current,
-                        new,
-                        value_read=read,
-                        state="held",
-                    )
-            if outcomes and all(o.outcome == "refused" for o in outcomes):
-                raise ValidationError(
-                    "Refused: " + "; ".join(f"{o.field} ({o.reason})" for o in outcomes)
-                )
-            if command.dry_run:
-                return AgentUpdateResult(item=item, fields=tuple(outcomes))
-            saved = (
-                await apply_item_changes(
-                    uow,
-                    recorder,
-                    item,
-                    apply,
-                    {k: command.expect.get(k) for k in apply},
-                )
-                if apply
-                else item
             )
-            await recorder.save(uow)
-            await uow.commit()
-            return AgentUpdateResult(item=saved, fields=tuple(outcomes))
+            continue
+        outcomes.append(
+            FieldOutcome(
+                name, "would hold" if dry_run else "held", current, new, reason
+            )
+        )
+        if not dry_run:
+            recorder.record(
+                ITEMS, item.id, name, current, new, value_read=read, state="held"
+            )
+    if outcomes and all(o.outcome == "refused" for o in outcomes):
+        raise ValidationError(
+            "Refused: " + "; ".join(f"{o.field} ({o.reason})" for o in outcomes)
+        )
+    if dry_run:
+        return AgentUpdateResult(item=item, fields=tuple(outcomes))
+    saved = (
+        await apply_item_changes(
+            uow, recorder, item, apply, {k: expect.get(k) for k in apply}
+        )
+        if apply
+        else item
+    )
+    await recorder.save(uow)
+    await uow.commit()
+    return AgentUpdateResult(item=saved, fields=tuple(outcomes))
 
 
 @define(frozen=True, slots=True)
@@ -212,32 +183,31 @@ def agent_create_status(item_type: ItemType) -> ItemStatus:
     return "open" if item_type == "task" else "proposed"
 
 
-@define(slots=True)
-class AgentCreateItemUseCase:
-    async def execute(
-        self, command: AgentCreateCommand, uow: UnitOfWorkProtocol
-    ) -> AgentCreateResult:
-        _require_agent(command.ctx)
-        refused = set(command.fields) & ({"owner_person_id"} | NEVER)
-        if refused:
-            raise ValidationError(
-                f"An agent does not set {', '.join(sorted(refused))} on a new item"
-            )
-        status = agent_create_status(command.type)
-        if command.dry_run:
-            return AgentCreateResult(item=None, status=status)
-        item = await CreateItemUseCase().execute(
-            CreateItemCommand(
-                type=command.type,
-                title=command.title,
-                parent_id=command.parent_id,
-                ctx=command.ctx,
-                status=status,
-                fields=command.fields,
-            ),
-            uow,
+async def agent_create_item(
+    uow: UnitOfWorkProtocol, command: AgentCreateCommand
+) -> AgentCreateResult:
+    """Create an item at the status its type lands at; owner and notes are refused."""
+    _require_agent(command.ctx)
+    refused = set(command.fields) & ({"owner_person_id"} | NEVER)
+    if refused:
+        raise ValidationError(
+            f"An agent does not set {', '.join(sorted(refused))} on a new item"
         )
-        return AgentCreateResult(item=item, status=status)
+    status = agent_create_status(command.type)
+    if command.dry_run:
+        return AgentCreateResult(item=None, status=status)
+    item = await create_item(
+        uow,
+        CreateItemCommand(
+            type=command.type,
+            title=command.title,
+            parent_id=command.parent_id,
+            ctx=command.ctx,
+            status=status,
+            fields=command.fields,
+        ),
+    )
+    return AgentCreateResult(item=item, status=status)
 
 
 @define(frozen=True, slots=True)
@@ -257,47 +227,42 @@ class AgentDateResult:
     new: str | None
 
 
-@define(slots=True)
-class AgentSetDateUseCase:
-    async def execute(
-        self, command: AgentDateCommand, uow: UnitOfWorkProtocol
-    ) -> AgentDateResult:
-        """Dates with a why apply at once; a stale date (the agent read another) is held."""
-        ctx = command.ctx
-        _require_agent(ctx)
-        async with uow:
-            await require_item_for_update(uow, command.item_id)
-            current = await uow.work_dates.get_for(command.item_id, command.kind)
-            old = as_text(current.value if current else None)
-            new = as_text(command.value)
-            stale = command.expect is not None and command.expect != old
-            if command.dry_run:
-                return AgentDateResult(
-                    "would hold" if stale else "would apply", old, new
-                )
-            if stale:
-                recorder = ChangeRecorder.start(ctx)
-                recorder.record(
-                    DATES,
-                    command.item_id,
-                    command.kind,
-                    old,
-                    new,
-                    value_read=command.expect,
-                    state="held",
-                )
-                await recorder.save(uow)
-                await uow.commit()
-                return AgentDateResult("held", old, new)
-        await SetDateUseCase().execute(
-            SetDateCommand(
-                item_id=command.item_id,
-                kind=command.kind,
-                value=command.value,
-                source=ctx.source or "",
-                expect=command.expect,
-                ctx=ctx,
-            ),
-            uow,
+async def agent_set_date(
+    uow: UnitOfWorkProtocol, command: AgentDateCommand
+) -> AgentDateResult:
+    """Dates with a why apply at once; a stale date (the agent read another) is held."""
+    ctx = command.ctx
+    _require_agent(ctx)
+    await require_item_for_update(uow, command.item_id)
+    current = await uow.work_dates.get_for(command.item_id, command.kind)
+    old = as_text(current.value if current else None)
+    new = as_text(command.value)
+    stale = command.expect is not None and command.expect != old
+    if command.dry_run:
+        return AgentDateResult("would hold" if stale else "would apply", old, new)
+    if stale:
+        recorder = ChangeRecorder.start(ctx)
+        recorder.record(
+            DATES,
+            command.item_id,
+            command.kind,
+            old,
+            new,
+            value_read=command.expect,
+            state="held",
         )
-        return AgentDateResult("applied", old, new)
+        await recorder.save(uow)
+        await uow.commit()
+        return AgentDateResult("held", old, new)
+    await set_date(
+        uow,
+        SetDateCommand(
+            item_id=command.item_id,
+            kind=command.kind,
+            value=command.value,
+            source=ctx.source or "",
+            expect=command.expect,
+            ctx=ctx,
+        ),
+    )
+    return AgentDateResult("applied", old, new)

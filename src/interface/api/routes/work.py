@@ -1,7 +1,7 @@
 """``/api/v1/work``: the Work pages, on a person's session."""
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated, cast
+from typing import Annotated, Concatenate, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -14,66 +14,20 @@ from src.application.use_cases.money.snapshots import (
     area_view,
     cost_lines_for,
 )
-from src.application.use_cases.work.decisions import (
-    ChooseOptionsCommand,
-    ChooseOptionsUseCase,
-    ConfirmDecisionUseCase,
-    DecisionActionCommand,
-    ReopenDecisionUseCase,
+from src.application.use_cases.work import (
+    decisions,
+    held,
+    items,
+    links,
+    notices,
+    priority_lists,
+    records,
 )
 from src.application.use_cases.work.first_view import first_view
-from src.application.use_cases.work.held import (
-    SettleChangeUseCase,
-    SettleCommand,
-    UndoChangeUseCase,
-    UndoCommand,
-    agent_changes_for,
-    held_for,
-)
-from src.application.use_cases.work.items import (
-    CreateItemCommand,
-    CreateItemUseCase,
-    MergeItemsCommand,
-    MergeItemsUseCase,
-    MoveItemCommand,
-    MoveItemUseCase,
-    UpdateItemCommand,
-    UpdateItemUseCase,
-)
-from src.application.use_cases.work.links import (
-    AddItemPlaceUseCase,
-    AddLinkCommand,
-    AddLinkUseCase,
-    EndItemPlaceUseCase,
-    EndLinkCommand,
-    EndLinkUseCase,
-    ItemPlaceCommand,
-    SetDateCommand,
-    SetDateUseCase,
-)
-from src.application.use_cases.work.notices import (
-    DismissCaptureCommand,
-    DismissCaptureUseCase,
-    FileCaptureCommand,
-    FileCaptureUseCase,
-)
-from src.application.use_cases.work.priority_lists import (
-    CreatePriorityListCommand,
-    CreatePriorityListUseCase,
-    StepInput,
-    list_priority_lists,
-)
+from src.application.use_cases.work.items import CreateItemCommand
+from src.application.use_cases.work.links import SetDateCommand
+from src.application.use_cases.work.priority_lists import StepInput
 from src.application.use_cases.work.reads import read_tracker, record_history
-from src.application.use_cases.work.records import (
-    CreatePartyCommand,
-    CreatePartyUseCase,
-    CreatePlaceCommand,
-    CreatePlaceUseCase,
-    UpdatePartyCommand,
-    UpdatePartyUseCase,
-    UpdatePlaceCommand,
-    UpdatePlaceUseCase,
-)
 from src.domain.entities.person import Person
 from src.domain.entities.work import DateKind
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -118,7 +72,7 @@ type CurrentUser = Annotated[Person, Depends(get_current_user)]
 @router.get("/work/priority-lists")
 async def get_priority_lists(_user: CurrentUser) -> list[PriorityListResponse]:
     """Every priority list, newest first; the first is the one that orders the first view."""
-    lists = await execute_use_case(list_priority_lists)
+    lists = await execute_use_case(priority_lists.list_priority_lists)
     return [PriorityListResponse.from_domain(lst) for lst in lists]
 
 
@@ -126,15 +80,12 @@ async def get_priority_lists(_user: CurrentUser) -> list[PriorityListResponse]:
 async def create_priority_list(
     body: CreatePriorityListRequest, user: CurrentUser
 ) -> PriorityListResponse:
-    command = CreatePriorityListCommand(
-        writer_person_id=user.id,
-        steps=[StepInput(text=s.text, item_ids=tuple(s.item_ids)) for s in body.steps],
-        ctx=WriteContext(actor=Actor.person(user.id), why="Wrote a new priority list"),
+    created = await _run(
+        priority_lists.create_priority_list,
+        _ctx(user, "Wrote a new priority list"),
+        user.id,
+        [StepInput(text=s.text, item_ids=tuple(s.item_ids)) for s in body.steps],
     )
-    created = await execute_use_case(
-        lambda uow: CreatePriorityListUseCase().execute(command, uow)
-    )
-    event_bus.broadcast("work")
     return PriorityListResponse.from_domain(created)
 
 
@@ -151,8 +102,14 @@ def _sent(model: BaseModel) -> dict[str, object]:
     }
 
 
-async def _run[T](use_case: Callable[[UnitOfWorkProtocol], Awaitable[T]]) -> T:
-    result = await execute_use_case(use_case)
+async def _run[**P, T](
+    use_case: Callable[Concatenate[UnitOfWorkProtocol, P], Awaitable[T]],
+    /,
+    *args: P.args,
+    **kwargs: P.kwargs,
+) -> T:
+    """Run a tracker write and tell open pages that the tracker changed."""
+    result = await execute_use_case(use_case, *args, **kwargs)
     event_bus.broadcast("work")
     return result
 
@@ -160,9 +117,7 @@ async def _run[T](use_case: Callable[[UnitOfWorkProtocol], Awaitable[T]]) -> T:
 @router.get("/work")
 async def get_first_view(user: CurrentUser) -> FirstViewResponse:
     """The first view for the person reading it, with every line of each section."""
-    view = await execute_use_case(
-        lambda uow: first_view(uow, user.id, section_limit=None)
-    )
+    view = await execute_use_case(first_view, user.id, section_limit=None)
     return FirstViewResponse.from_domain(view)
 
 
@@ -174,7 +129,7 @@ async def get_tracker(_user: CurrentUser) -> TrackerResponse:
 
 @router.get("/work/records/{record_id}/history")
 async def get_history(record_id: UUID, _user: CurrentUser) -> list[ChangeResponse]:
-    changes = await execute_use_case(lambda uow: record_history(uow, record_id))
+    changes = await execute_use_case(record_history, record_id)
     return [ChangeResponse.from_domain(c) for c in changes]
 
 
@@ -188,48 +143,37 @@ async def create_item(body: CreateItemRequest, user: CurrentUser) -> UUID:
         fields=_sent(body.fields),
         ctx=_ctx(user, body.why),
     )
-    return (await _run(lambda uow: CreateItemUseCase().execute(command, uow))).id
+    return (await _run(items.create_item, command)).id
 
 
 @router.patch("/work/items/{item_id}")
 async def update_item(
     item_id: UUID, body: UpdateItemRequest, user: CurrentUser
 ) -> UUID:
-    command = UpdateItemCommand(
-        item_id=item_id,
-        changes=_sent(body.changes),
-        expect=body.expect,
-        ctx=_ctx(user, body.why),
-    )
-    return (await _run(lambda uow: UpdateItemUseCase().execute(command, uow))).id
+    ctx = _ctx(user, body.why)
+    changes = _sent(body.changes)
+    return (await _run(items.update_item, ctx, item_id, changes, body.expect)).id
 
 
 @router.post("/work/items/{item_id}/move")
 async def move_item(item_id: UUID, body: MoveItemRequest, user: CurrentUser) -> UUID:
-    command = MoveItemCommand(
-        item_id=item_id,
-        type=body.type,
-        parent_id=body.parent_id,
-        pick=body.pick,
-        ctx=_ctx(user, body.why),
+    ctx = _ctx(user, body.why)
+    moved = await _run(
+        items.move_item, ctx, item_id, body.type, body.parent_id, body.pick
     )
-    return (await _run(lambda uow: MoveItemUseCase().execute(command, uow))).id
+    return moved.id
 
 
 @router.post("/work/items/{item_id}/merge")
 async def merge_item(item_id: UUID, body: MergeItemRequest, user: CurrentUser) -> UUID:
-    command = MergeItemsCommand(
-        absorbed_id=item_id, survivor_id=body.into_id, ctx=_ctx(user, body.why)
-    )
-    return (await _run(lambda uow: MergeItemsUseCase().execute(command, uow))).id
+    ctx = _ctx(user, body.why)
+    return (await _run(items.merge_items, ctx, item_id, body.into_id)).id
 
 
 @router.post("/work/items/{item_id}/links", status_code=201)
 async def add_link(item_id: UUID, body: AddLinkRequest, user: CurrentUser) -> UUID:
-    command = AddLinkCommand(
-        item_id=item_id, blocker_id=body.blocker_id, ctx=_ctx(user, body.why)
-    )
-    return (await _run(lambda uow: AddLinkUseCase().execute(command, uow))).id
+    ctx = _ctx(user, body.why)
+    return (await _run(links.add_link, ctx, item_id, body.blocker_id)).id
 
 
 @router.post("/work/links/{link_id}/end")
@@ -237,8 +181,7 @@ async def end_link(
     link_id: UUID, body: AddLinkRequest | None, user: CurrentUser
 ) -> UUID:
     why = body.why if body else "Ended the link"
-    command = EndLinkCommand(link_id=link_id, ctx=_ctx(user, why))
-    return (await _run(lambda uow: EndLinkUseCase().execute(command, uow))).id
+    return (await _run(links.end_link, _ctx(user, why), link_id)).id
 
 
 @router.put("/work/items/{item_id}/dates/{kind}")
@@ -253,7 +196,7 @@ async def set_date(
         confirmed_on=body.confirmed_on,
         ctx=_ctx(user, body.why),
     )
-    saved = await _run(lambda uow: SetDateUseCase().execute(command, uow))
+    saved = await _run(links.set_date, command)
     return ItemDateResponse(
         kind=saved.kind,
         value=saved.value,
@@ -266,60 +209,56 @@ async def set_date(
 async def add_item_place(
     item_id: UUID, body: ItemPlaceRequest, user: CurrentUser
 ) -> UUID:
-    command = ItemPlaceCommand(
-        item_id=item_id, place_id=body.place_id, ctx=_ctx(user, body.why)
-    )
-    return (await _run(lambda uow: AddItemPlaceUseCase().execute(command, uow))).id
+    ctx = _ctx(user, body.why)
+    return (await _run(links.add_item_place, ctx, item_id, body.place_id)).id
 
 
 @router.post("/work/items/{item_id}/places/end")
 async def end_item_place(
     item_id: UUID, body: ItemPlaceRequest, user: CurrentUser
 ) -> None:
-    command = ItemPlaceCommand(
-        item_id=item_id, place_id=body.place_id, ctx=_ctx(user, body.why)
-    )
-    await _run(lambda uow: EndItemPlaceUseCase().execute(command, uow))
+    await _run(links.end_item_place, _ctx(user, body.why), item_id, body.place_id)
 
 
 @router.post("/work/decisions/{decision_id}/choose")
 async def choose_options(
     decision_id: UUID, body: ChooseRequest, user: CurrentUser
 ) -> UUID:
-    command = ChooseOptionsCommand(
-        decision_id=decision_id,
-        option_ids=tuple(body.option_ids),
-        outcome=body.outcome,
-        ctx=_ctx(user, body.why),
+    decision = await _run(
+        decisions.choose_options,
+        _ctx(user, body.why),
+        decision_id,
+        tuple(body.option_ids),
+        body.outcome,
     )
-    return (await _run(lambda uow: ChooseOptionsUseCase().execute(command, uow))).id
+    return decision.id
 
 
 @router.post("/work/decisions/{decision_id}/confirm")
 async def confirm_decision(
     decision_id: UUID, body: ChooseRequest, user: CurrentUser
 ) -> UUID:
-    command = DecisionActionCommand(decision_id=decision_id, ctx=_ctx(user, body.why))
-    return (await _run(lambda uow: ConfirmDecisionUseCase().execute(command, uow))).id
+    ctx = _ctx(user, body.why)
+    return (await _run(decisions.confirm_decision, ctx, decision_id)).id
 
 
 @router.post("/work/decisions/{decision_id}/reopen")
 async def reopen_decision(
     decision_id: UUID, body: ChooseRequest, user: CurrentUser
 ) -> UUID:
-    command = DecisionActionCommand(decision_id=decision_id, ctx=_ctx(user, body.why))
-    return (await _run(lambda uow: ReopenDecisionUseCase().execute(command, uow))).id
+    ctx = _ctx(user, body.why)
+    return (await _run(decisions.reopen_decision, ctx, decision_id)).id
 
 
 @router.post("/work/parties", status_code=201)
 async def create_party(body: CreatePartyRequest, user: CurrentUser) -> PartyResponse:
-    command = CreatePartyCommand(
-        name=body.name,
-        kind=body.kind,
-        fields=_sent(body.fields),
-        ctx=_ctx(user, body.why),
+    party = await _run(
+        records.create_party,
+        _ctx(user, body.why),
+        body.name,
+        body.kind,
+        _sent(body.fields),
     )
-    party = await _run(lambda uow: CreatePartyUseCase().execute(command, uow))
     return PartyResponse.from_domain(party)
 
 
@@ -327,19 +266,15 @@ async def create_party(body: CreatePartyRequest, user: CurrentUser) -> PartyResp
 async def update_party(
     party_id: UUID, body: UpdatePartyRequest, user: CurrentUser
 ) -> PartyResponse:
-    command = UpdatePartyCommand(
-        party_id=party_id, changes=_sent(body.changes), ctx=_ctx(user, body.why)
-    )
-    party = await _run(lambda uow: UpdatePartyUseCase().execute(command, uow))
+    ctx = _ctx(user, body.why)
+    party = await _run(records.update_party, ctx, party_id, _sent(body.changes))
     return PartyResponse.from_domain(party)
 
 
 @router.post("/work/places", status_code=201)
 async def create_place(body: CreatePlaceRequest, user: CurrentUser) -> PlaceResponse:
-    command = CreatePlaceCommand(
-        name=body.name, fields=_sent(body.fields), ctx=_ctx(user, body.why)
-    )
-    place = await _run(lambda uow: CreatePlaceUseCase().execute(command, uow))
+    ctx = _ctx(user, body.why)
+    place = await _run(records.create_place, ctx, body.name, _sent(body.fields))
     return PlaceResponse.from_domain(place)
 
 
@@ -347,17 +282,15 @@ async def create_place(body: CreatePlaceRequest, user: CurrentUser) -> PlaceResp
 async def update_place(
     place_id: UUID, body: UpdatePlaceRequest, user: CurrentUser
 ) -> PlaceResponse:
-    command = UpdatePlaceCommand(
-        place_id=place_id, changes=_sent(body.changes), ctx=_ctx(user, body.why)
-    )
-    place = await _run(lambda uow: UpdatePlaceUseCase().execute(command, uow))
+    ctx = _ctx(user, body.why)
+    place = await _run(records.update_place, ctx, place_id, _sent(body.changes))
     return PlaceResponse.from_domain(place)
 
 
 @router.get("/work/held")
 async def get_held(user: CurrentUser) -> list[ChangeResponse]:
     """Agent changes held for this person, newest first."""
-    changes = await execute_use_case(lambda uow: held_for(uow, user.id))
+    changes = await execute_use_case(held.held_for, user.id)
     return [ChangeResponse.from_domain(c) for c in changes]
 
 
@@ -366,24 +299,21 @@ async def settle_change(
     change_id: UUID, body: SettleRequest, user: CurrentUser
 ) -> ChangeResponse:
     why = "Applied a held change" if body.apply else "Refused a held change"
-    command = SettleCommand(change_id=change_id, apply=body.apply, ctx=_ctx(user, why))
-    settled = await _run(lambda uow: SettleChangeUseCase().execute(command, uow))
+    settled = await _run(held.settle_change, _ctx(user, why), change_id, body.apply)
     return ChangeResponse.from_domain(settled)
 
 
 @router.get("/work/agent-changes")
 async def get_agent_changes(user: CurrentUser) -> list[ChangeResponse]:
     """Agent changes applied to items this person owns, newest first; each can be undone."""
-    changes = await execute_use_case(lambda uow: agent_changes_for(uow, user.id))
+    changes = await execute_use_case(held.agent_changes_for, user.id)
     return [ChangeResponse.from_domain(c) for c in changes]
 
 
 @router.post("/work/changes/{change_id}/undo")
 async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
-    command = UndoCommand(
-        change_id=change_id, ctx=_ctx(user, "Undid an agent's change")
-    )
-    result = await _run(lambda uow: UndoChangeUseCase().execute(command, uow))
+    ctx = _ctx(user, "Undid an agent's change")
+    result = await _run(held.undo_change, ctx, change_id)
     return UndoResponse(
         undone=result.undone,
         agent_value=result.agent_value,
@@ -401,7 +331,7 @@ async def get_areas(_user: CurrentUser) -> AreaViewResponse:
 @router.get("/work/items/{item_id}/cost-lines")
 async def get_cost_lines(item_id: UUID, _user: CurrentUser) -> CostLinesResponse:
     """An item's cost lines from the newest snapshot, with their sums."""
-    view = await execute_use_case(lambda uow: cost_lines_for(uow, item_id))
+    view = await execute_use_case(cost_lines_for, item_id)
     return CostLinesResponse.from_domain(view)
 
 
@@ -410,24 +340,23 @@ async def file_capture(
     capture_id: UUID, body: FileCaptureRequest, user: CurrentUser
 ) -> UUID:
     """File a capture as a new item, open at once."""
-    command = FileCaptureCommand(
-        capture_id=capture_id,
-        type=body.type,
-        title=body.title,
-        parent_id=body.parent_id,
-        ctx=_ctx(user, body.why),
+    item = await _run(
+        notices.file_capture,
+        _ctx(user, body.why),
+        capture_id,
+        body.type,
+        body.title,
+        body.parent_id,
     )
-    return (await _run(lambda uow: FileCaptureUseCase().execute(command, uow))).id
+    return item.id
 
 
 @router.post("/work/captures/{capture_id}/dismiss")
 async def dismiss_capture(
     capture_id: UUID, body: DismissCaptureRequest, user: CurrentUser
 ) -> UUID:
-    command = DismissCaptureCommand(
-        capture_id=capture_id, reason=body.reason, ctx=_ctx(user, "Dismissed a capture")
-    )
-    return (await _run(lambda uow: DismissCaptureUseCase().execute(command, uow))).id
+    ctx = _ctx(user, "Dismissed a capture")
+    return (await _run(notices.dismiss_capture, ctx, capture_id, body.reason)).id
 
 
 @router.get("/work/areas/trends")

@@ -23,21 +23,11 @@ from src.application.use_cases.read_api import (
     read_transactions,
 )
 from src.application.use_cases.service_tokens import ServicePrincipal
+from src.application.use_cases.work import notices
 from src.application.use_cases.work.checks import run_checks
 from src.application.use_cases.work.export import export_tracker, newest_change_id
-from src.application.use_cases.work.import_batch import (
-    IMPORTED,
-    ImportBatchCommand,
-    ImportBatchUseCase,
-)
-from src.application.use_cases.work.notices import (
-    CaptureCommand,
-    CaptureUseCase,
-    TickCommand,
-    TickKind,
-    TickUseCase,
-    compose_notices,
-)
+from src.application.use_cases.work.import_batch import IMPORTED, import_batch
+from src.application.use_cases.work.notices import TickKind
 from src.domain.entities.work import OPEN_STATUSES
 from src.infrastructure.events.event_bus import event_bus
 from src.infrastructure.events.tracker_version import tracker_version
@@ -101,10 +91,7 @@ async def import_tracker_batch(
     ctx = WriteContext(
         actor=Actor.importer(principal.name, principal.role), why=IMPORTED
     )
-    command = ImportBatchCommand(batch=body.to_domain(), ctx=ctx)
-    result = await execute_use_case(
-        lambda uow: ImportBatchUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(import_batch, ctx, body.to_domain())
     if any(result.added.values()):
         event_bus.broadcast("work")
     return ImportResponse.from_domain(result)
@@ -184,7 +171,7 @@ async def get_tracker_notices(
 ) -> NoticesResponse:
     """One notice per person for the day: firm dues first, then what only they can do."""
     when = day or datetime.now(UTC).date()
-    notices = await execute_use_case(lambda uow: compose_notices(uow, when))
+    composed = await execute_use_case(notices.compose_notices, when)
     return NoticesResponse(
         date=when,
         notices=[
@@ -196,16 +183,15 @@ async def get_tracker_notices(
                     for s in n.sections
                 ],
             )
-            for n in notices
+            for n in composed
         ],
     )
 
 
 async def _tick(ref: str, body: TickRequest, kind: TickKind) -> TickResponse:
-    command = TickCommand(
-        event_id=body.event_id, person_id=body.person_id, ref=ref, kind=kind, at=body.at
+    reply = await execute_use_case(
+        notices.tick, body.event_id, body.person_id, ref, kind, body.at
     )
-    reply = await execute_use_case(lambda uow: TickUseCase().execute(command, uow))
     event_bus.broadcast("work")
     return TickResponse(ref=reply.ref, status=reply.status, state=reply.state)
 
@@ -233,10 +219,9 @@ async def capture(
     body: CaptureRequest,
 ) -> CaptureResponse:
     """A thought captured on a phone, to file later."""
-    command = CaptureCommand(
-        event_id=body.event_id, person_id=body.person_id, text=body.text, at=body.at
+    saved = await execute_use_case(
+        notices.capture, body.event_id, body.person_id, body.text, body.at
     )
-    saved = await execute_use_case(lambda uow: CaptureUseCase().execute(command, uow))
     event_bus.broadcast("work")
     return CaptureResponse(id=saved.id)
 

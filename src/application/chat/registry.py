@@ -130,7 +130,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="update_work_item",
         schema=tracker_tools.UPDATE_WORK_ITEM_SCHEMA,
         handler=tracker_tools.handle_update_work_item,
-        use_cases=("UpdateItemUseCase",),
+        use_cases=("update_item",),
         kind="write",
         executor=tracker_tools.exec_update_work_item,
         broadcast_entity="work",
@@ -140,7 +140,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="add_work_item",
         schema=tracker_tools.ADD_WORK_ITEM_SCHEMA,
         handler=tracker_tools.handle_add_work_item,
-        use_cases=("CreateItemUseCase",),
+        use_cases=("create_item",),
         kind="write",
         executor=tracker_tools.exec_add_work_item,
         broadcast_entity="work",
@@ -775,30 +775,34 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     # pages, where the rules and the history show beside them. Chat reads every
     # record and changes an item's fields or adds one (update_work_item,
     # add_work_item); agents write through the app's own endpoint (v1.17.3).
-    "AddLinkUseCase",
-    "EndLinkUseCase",
-    "SetDateUseCase",
-    "AddItemPlaceUseCase",
-    "EndItemPlaceUseCase",
-    "CreatePartyUseCase",
-    "UpdatePartyUseCase",
-    "CreatePlaceUseCase",
-    "UpdatePlaceUseCase",
-    "MoveItemUseCase",
-    "MergeItemsUseCase",
-    "ChooseOptionsUseCase",
-    "ConfirmDecisionUseCase",
-    "ReopenDecisionUseCase",
-    "CreatePriorityListUseCase",
+    "add_link",
+    "end_link",
+    "set_date",
+    "add_item_place",
+    "end_item_place",
+    "create_party",
+    "update_party",
+    "create_place",
+    "update_place",
+    "move_item",
+    "merge_items",
+    "choose_options",
+    "confirm_decision",
+    "reopen_decision",
+    "create_priority_list",
     # 2026-12-10: a person settles an agent's held change, or undoes an agent's
     # change, on the Work page, where both values show side by side.
-    "SettleChangeUseCase",
-    "UndoChangeUseCase",
+    "settle_change",
+    "undo_change",
+    "held_for",
+    "agent_changes_for",
     # 2026-12-10: a capture from the daily notice is filed or dismissed on the Work page.
-    "FileCaptureUseCase",
-    "DismissCaptureUseCase",
-    # The Work page's first view; chat answers the same questions with search_work.
+    "file_capture",
+    "dismiss_capture",
+    # The Work page's first view and its priority lists; chat answers the same
+    # questions with search_work.
     "first_view",
+    "list_priority_lists",
     # The Work pages' views of the plan model's pushed figures.
     "area_view",
     "area_trends",
@@ -822,7 +826,7 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     # Resolves a bearer token on each /api/ext request; no person calls it.
     "authenticate_token",
     # The importer's batch and its checks, on the importer's token only.
-    "ImportBatchUseCase",
+    "import_batch",
     "run_checks",
     # The read-only copy's version and export, on sync and importer tokens.
     "export_tracker",
@@ -830,12 +834,15 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     # The outside plan model's push, on the sync job's token only.
     "push_snapshots",
     # The daily notice and what the sync job sends back from it (notices scopes).
-    "TickUseCase",
-    "CaptureUseCase",
+    "compose_notices",
+    "tick",
+    "capture",
     # Agents' tiered writes, on the remote MCP endpoint only (agent tokens).
-    "AgentUpdateItemUseCase",
-    "AgentCreateItemUseCase",
-    "AgentSetDateUseCase",
+    "agent_update_item",
+    "agent_create_item",
+    "agent_set_date",
+    # The CLI's count of undone agent changes per token, beside the token list.
+    "undo_counts",
     # 2026-12-10: the Read API's finance reads, on sync tokens only. Chat
     # reads the same figures through its own transaction and settlement tools.
     "read_meta",

@@ -25,19 +25,14 @@ from src.application.use_cases._shared.tracker_writes import (
     ITEMS,
     ChangeRecorder,
     WriteContext,
+    apply_item_changes,
     as_text,
     field_value,
     require_item_for_update,
     require_open,
 )
-from src.application.use_cases.work.items import (
-    MergeItemsCommand,
-    MergeItemsUseCase,
-    MoveItemCommand,
-    MoveItemUseCase,
-    apply_item_changes,
-)
-from src.application.use_cases.work.links import SetDateCommand, SetDateUseCase
+from src.application.use_cases.work.items import merge_items, move_item
+from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import (
     DATE_KINDS,
     ITEM_TYPES,
@@ -85,7 +80,8 @@ async def _apply_value(
     """Apply a held change's value as the settling person, through the usual rules."""
     item_id, field, text = change.record_id, change.field, change.new_value
     if change.record_table == DATES:
-        await SetDateUseCase().execute(
+        await set_date(
+            uow,
             SetDateCommand(
                 item_id=item_id,
                 kind=date_kind(field),
@@ -93,79 +89,51 @@ async def _apply_value(
                 source=change.source or "",
                 ctx=ctx,
             ),
-            uow,
         )
         return
     value = parse_field(field, text)
     if field in {"type", "parent_id"}:
         item = await uow.work_items.get_by_id(item_id)
         assert item is not None  # ruff: ignore[assert] (held changes name existing items)
-        await MoveItemUseCase().execute(
-            MoveItemCommand(
-                item_id=item_id,
-                type=item_type(text or "") if field == "type" else item.type,
-                parent_id=cast(UUID | None, value)
-                if field == "parent_id"
-                else item.parent_id,
-                ctx=ctx,
-            ),
+        await move_item(
             uow,
+            ctx,
+            item_id,
+            item_type(text or "") if field == "type" else item.type,
+            cast(UUID | None, value) if field == "parent_id" else item.parent_id,
         )
         return
     if field == "merged_into_id":
-        await MergeItemsUseCase().execute(
-            MergeItemsCommand(
-                absorbed_id=item_id, survivor_id=cast(UUID, value), ctx=ctx
-            ),
-            uow,
-        )
+        await merge_items(uow, ctx, item_id, cast(UUID, value))
         return
     recorder = ChangeRecorder.start(ctx)
-    async with uow:
-        item = await require_item_for_update(uow, item_id)
-        await apply_item_changes(uow, recorder, item, {field: value}, {})
-        await recorder.save(uow)
-        await uow.commit()
+    item = await require_item_for_update(uow, item_id)
+    await apply_item_changes(uow, recorder, item, {field: value}, {})
+    await recorder.save(uow)
+    await uow.commit()
 
 
-@define(frozen=True, slots=True)
-class SettleCommand:
-    change_id: UUID
-    apply: bool
-    ctx: WriteContext
-
-
-@define(slots=True)
-class SettleChangeUseCase:
-    async def execute(
-        self, command: SettleCommand, uow: UnitOfWorkProtocol
-    ) -> TrackerChange:
-        """Apply or refuse a held change, as the person it is held for."""
-        require_open(command.ctx)
-        async with uow:
-            change = await _change(uow, command.change_id)
-            if change.state != "held":
-                raise ValidationError("Only a held change is settled")
-            person = _settler(command.ctx, change)
-        if command.apply:
-            await _apply_value(uow, command.ctx, change)
-        async with uow:
-            settled = evolve(
-                change,
-                state="settled",
-                settled_by_person_id=person,
-                settled_at=command.ctx.at,
-                settled_outcome="applied" if command.apply else "refused",
-            )
-            await uow.tracker_changes.save(settled)
-            await uow.commit()
-            return settled
-
-
-@define(frozen=True, slots=True)
-class UndoCommand:
-    change_id: UUID
-    ctx: WriteContext
+async def settle_change(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID, apply: bool
+) -> TrackerChange:
+    """Apply or refuse a held change, as the person it is held for."""
+    require_open(ctx)
+    change = await _change(uow, change_id)
+    if change.state != "held":
+        raise ValidationError("Only a held change is settled")
+    person = _settler(ctx, change)
+    if apply:
+        await _apply_value(uow, ctx, change)
+    settled = evolve(
+        change,
+        state="settled",
+        settled_by_person_id=person,
+        settled_at=ctx.at,
+        settled_outcome="applied" if apply else "refused",
+    )
+    await uow.tracker_changes.save(settled)
+    await uow.commit()
+    return settled
 
 
 @define(frozen=True, slots=True)
@@ -178,57 +146,51 @@ class UndoResult:
     restored_value: str | None
 
 
-@define(slots=True)
-class UndoChangeUseCase:
-    async def execute(
-        self, command: UndoCommand, uow: UnitOfWorkProtocol
-    ) -> UndoResult:
-        recorder = ChangeRecorder.start(command.ctx)
-        if command.ctx.actor.kind != "person":
-            raise ForbiddenError("A person undoes an agent's change")
-        async with uow:
-            change = await _change(uow, command.change_id)
-            if change.actor_kind != "agent" or change.state != "applied":
-                raise ValidationError("Only an agent's applied change can be undone")
-            if change.record_table != ITEMS:
-                raise ValidationError(
-                    "Only a change to an item's field can be undone here"
-                )
-            item = await require_item_for_update(uow, change.record_id)
-            made_by_agent = change.field == "ref" and change.old_value is None
-            field = "status" if made_by_agent else change.field
-            current = as_text(field_value(item, field))
-            if not made_by_agent and current != change.new_value:
-                return UndoResult(False, change.new_value, current, None)
-            restore: object = (
-                "dropped" if made_by_agent else parse_field(field, change.old_value)
-            )
-            await apply_item_changes(
-                uow, recorder, item, {field: restore}, {}, reverses=change.id
-            )
-            await recorder.save(uow)
-            await uow.tracker_changes.save(evolve(change, state="undone"))
-            await uow.commit()
-            return UndoResult(True, change.new_value, current, as_text(restore))
+async def undo_change(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID
+) -> UndoResult:
+    """Undo an agent's applied change to an item's field, unless the field changed since."""
+    recorder = ChangeRecorder.start(ctx)
+    if ctx.actor.kind != "person":
+        raise ForbiddenError("A person undoes an agent's change")
+    change = await _change(uow, change_id)
+    if change.actor_kind != "agent" or change.state != "applied":
+        raise ValidationError("Only an agent's applied change can be undone")
+    if change.record_table != ITEMS:
+        raise ValidationError("Only a change to an item's field can be undone here")
+    item = await require_item_for_update(uow, change.record_id)
+    made_by_agent = change.field == "ref" and change.old_value is None
+    field = "status" if made_by_agent else change.field
+    current = as_text(field_value(item, field))
+    if not made_by_agent and current != change.new_value:
+        return UndoResult(False, change.new_value, current, None)
+    restore: object = (
+        "dropped" if made_by_agent else parse_field(field, change.old_value)
+    )
+    await apply_item_changes(
+        uow, recorder, item, {field: restore}, {}, reverses=change.id
+    )
+    await recorder.save(uow)
+    await uow.tracker_changes.save(evolve(change, state="undone"))
+    await uow.commit()
+    return UndoResult(True, change.new_value, current, as_text(restore))
 
 
 async def held_for(uow: UnitOfWorkProtocol, person_id: UUID) -> list[TrackerChange]:
     """Changes held for this person, newest first."""
-    async with uow:
-        return [
-            c
-            for c in await uow.tracker_changes.list_by_state("held")
-            if c.for_person_id in {person_id, None}
-        ]
+    return [
+        c
+        for c in await uow.tracker_changes.list_by_state("held")
+        if c.for_person_id in {person_id, None}
+    ]
 
 
 async def agent_changes_for(
     uow: UnitOfWorkProtocol, person_id: UUID
 ) -> list[TrackerChange]:
     """Agent changes applied to items this person owns, newest first, with an Undo."""
-    async with uow:
-        items = {i.id: i for i in await uow.work_items.list_all()}
-        changes = await uow.tracker_changes.list_by_actor("agent")
+    items = {i.id: i for i in await uow.work_items.list_all()}
+    changes = await uow.tracker_changes.list_by_actor("agent")
     return [
         c
         for c in changes
@@ -241,8 +203,7 @@ async def agent_changes_for(
 
 async def undo_counts(uow: UnitOfWorkProtocol) -> dict[str, int]:
     """Undone agent changes per token name."""
-    async with uow:
-        changes = await uow.tracker_changes.list_by_state("undone")
+    changes = await uow.tracker_changes.list_by_state("undone")
     return dict(Counter(c.token_name or "?" for c in changes))
 
 

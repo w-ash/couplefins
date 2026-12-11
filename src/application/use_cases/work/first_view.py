@@ -150,14 +150,13 @@ async def first_view(
 ) -> FirstView:
     """The first view for one person. ``section_limit=None`` keeps every line."""
     read = await read_tracker(uow)
-    async with uow:
-        changes = await uow.tracker_changes.list_all()
-        names = {p.id: p.name for p in await uow.persons.get_all()}
-        captures = [
-            c
-            for c in await uow.captures.list_all()
-            if c.person_id == person_id and c.is_open
-        ]
+    changes = await uow.tracker_changes.list_all()
+    names = {p.id: p.name for p in await uow.persons.get_all()}
+    captures = [
+        c
+        for c in await uow.captures.list_all()
+        if c.person_id == person_id and c.is_open
+    ]
     held = await held_for(uow, person_id)
     agent = await agent_changes_for(uow, person_id)
     lines = _Lines(read, changes, names)

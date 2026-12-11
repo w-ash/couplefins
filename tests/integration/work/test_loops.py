@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
-from src.application.use_cases.work.links import AddLinkCommand, AddLinkUseCase
+from src.application.use_cases.work.links import add_link
 from src.domain.entities.work import WorkLink
 from src.domain.exceptions import LoopError
 from src.infrastructure.persistence.repositories.unit_of_work import UnitOfWork
@@ -95,14 +95,9 @@ async def test_two_concurrent_writes_closing_a_loop_one_is_refused(
             second = UUID(await work.create("task", "Second", project))
 
             async def add(item: UUID, blocker: UUID) -> WorkLink:
-                command = AddLinkCommand(
-                    item_id=item,
-                    blocker_id=blocker,
-                    ctx=WriteContext(actor=Actor.person(alice), why="Race"),
-                )
-                async with sessions() as session:
-                    uow = UnitOfWork(session)
-                    return await AddLinkUseCase().execute(command, uow)
+                ctx = WriteContext(actor=Actor.person(alice), why="Race")
+                async with sessions() as session, UnitOfWork(session) as uow:
+                    return await add_link(uow, ctx, item, blocker)
 
             results = await asyncio.gather(
                 add(first, second), add(second, first), return_exceptions=True

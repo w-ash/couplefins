@@ -16,9 +16,8 @@ from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.work.items import (
     CreateItemCommand,
-    CreateItemUseCase,
-    UpdateItemCommand,
-    UpdateItemUseCase,
+    create_item,
+    update_item,
 )
 from src.application.use_cases.work.reads import (
     TrackerRead,
@@ -156,7 +155,7 @@ def _person_id(persons: Sequence[Person], name: str) -> UUID:
 async def find_work_item(key: object) -> WorkItem:
     """The item a ref, former ID, or id names; a miss is a ToolExecutionError."""
     try:
-        return await execute_use_case(lambda uow: find_item(uow, str(key)))
+        return await execute_use_case(find_item, str(key))
     except DomainError as e:
         raise ToolExecutionError(str(e)) from e
 
@@ -209,7 +208,7 @@ async def handle_get_work_item(
 ) -> dict[str, object]:
     item = await find_work_item(tool_input["item"])
     read = await execute_use_case(read_tracker)
-    history = await execute_use_case(lambda uow: record_history(uow, item.id))
+    history = await execute_use_case(record_history, item.id)
     view = read.views[item.id]
     blockers = [read.items[x.blocker_id] for x in read.links if x.item_id == item.id]
     return {
@@ -338,12 +337,12 @@ def _coerce(changes: Mapping[str, object]) -> dict[str, object]:
 async def exec_update_work_item(
     action: PendingAction, user: Person
 ) -> dict[str, object]:
-    command = UpdateItemCommand(
-        item_id=UUID(str(action.details["item_id"])),
-        changes=_coerce(cast(Mapping[str, object], action.details["changes"])),
-        ctx=_ctx(action, user),
+    item = await execute_use_case(
+        update_item,
+        _ctx(action, user),
+        UUID(str(action.details["item_id"])),
+        _coerce(cast(Mapping[str, object], action.details["changes"])),
     )
-    item = await execute_use_case(lambda uow: UpdateItemUseCase().execute(command, uow))
     return {
         "status": "confirmed",
         "description": action.description,
@@ -361,7 +360,7 @@ async def exec_add_work_item(action: PendingAction, user: Person) -> dict[str, o
         ctx=_ctx(action, user),
         fields={"owner_person_id": UUID(str(owner))} if owner else {},
     )
-    item = await execute_use_case(lambda uow: CreateItemUseCase().execute(command, uow))
+    item = await execute_use_case(create_item, command)
     return {
         "status": "confirmed",
         "description": action.description,

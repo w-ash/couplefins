@@ -23,19 +23,21 @@ from src.application.chat.tracker_tools import (
     handle_search_work,
 )
 from src.application.runner import execute_use_case
-from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases._shared.tracker_writes import (
+    UPDATABLE,
+    Actor,
+    WriteContext,
+)
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work.agent_writes import (
     AgentCreateCommand,
-    AgentCreateItemUseCase,
     AgentDateCommand,
-    AgentSetDateUseCase,
-    AgentUpdateCommand,
-    AgentUpdateItemUseCase,
+    agent_create_item,
+    agent_set_date,
+    agent_update_item,
 )
 from src.application.use_cases.work.held import parse_field
-from src.application.use_cases.work.items import UPDATABLE
-from src.application.use_cases.work.links import AddLinkCommand, AddLinkUseCase
+from src.application.use_cases.work.links import add_link
 from src.domain.entities.work import (
     AGENT_LABEL_MAX,
     DATE_KINDS,
@@ -239,21 +241,20 @@ async def _update(
     changes = args.get("changes")
     if not isinstance(changes, dict) or not changes:
         raise ToolExecutionError("changes names at least one field")
-    command = AgentUpdateCommand(
-        item_id=await _item_id(args["item"]),
-        changes=_typed(cast(dict[str, object], changes)),
-        expect=_texts(args.get("expect")),
-        ctx=_ctx(args, principal),
-        dry_run=_dry(args),
-    )
+    dry_run = _dry(args)
     result = await execute_use_case(
-        lambda uow: AgentUpdateItemUseCase().execute(command, uow)
+        agent_update_item,
+        _ctx(args, principal),
+        await _item_id(args["item"]),
+        _typed(cast(dict[str, object], changes)),
+        _texts(args.get("expect")),
+        dry_run,
     )
-    if not command.dry_run:
+    if not dry_run:
         event_bus.broadcast("work")
     return {
         "ref": format_ref(result.item.ref),
-        "dry_run": command.dry_run,
+        "dry_run": dry_run,
         "fields": [
             {
                 "field": f.field,
@@ -285,9 +286,7 @@ async def _create(
         ctx=_ctx(args, principal),
         dry_run=_dry(args),
     )
-    result = await execute_use_case(
-        lambda uow: AgentCreateItemUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(agent_create_item, command)
     if result.item is None:
         return {"dry_run": True, "would_create": item_type, "status": result.status}
     event_bus.broadcast("work")
@@ -312,9 +311,7 @@ async def _date(
         ctx=_ctx(args, principal),
         dry_run=_dry(args),
     )
-    result = await execute_use_case(
-        lambda uow: AgentSetDateUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(agent_set_date, command)
     if not command.dry_run:
         event_bus.broadcast("work")
     return {
@@ -333,10 +330,7 @@ async def _blocker(
     blocker_id = await _item_id(args["blocker"])
     if _dry(args):
         return {"dry_run": True, "would_link": True}
-    command = AddLinkCommand(
-        item_id=item_id, blocker_id=blocker_id, ctx=_ctx(args, principal)
-    )
-    await execute_use_case(lambda uow: AddLinkUseCase().execute(command, uow))
+    await execute_use_case(add_link, _ctx(args, principal), item_id, blocker_id)
     event_bus.broadcast("work")
     return {"dry_run": False, "linked": True}
 

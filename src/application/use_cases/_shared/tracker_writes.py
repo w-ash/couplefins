@@ -23,6 +23,7 @@ from src.domain.entities.work import (
     ItemDate,
     TrackerChange,
     WorkItem,
+    descendants,
     format_ref,
 )
 from src.domain.exceptions import (
@@ -40,6 +41,33 @@ ITEM_PLACES: Final = "work_item_places"
 PARTIES: Final = "parties"
 PLACES: Final = "places"
 PRIORITY_LISTS: Final = "priority_lists"
+
+# Fields a plain update may change. Type and parent move with move_item, merging with
+# merge_items, and a decision's choice with choose_options.
+UPDATABLE: Final = frozenset({
+    "title",
+    "status",
+    "owner_person_id",
+    "doer_party_id",
+    "waiting_on_party_id",
+    "asked_on",
+    "expect_by",
+    "target",
+    "firm_due",
+    "firm_due_set_by_party_id",
+    "miss_cost",
+    "lead_time_days",
+    "area_key",
+    "shared_with",
+    "notes",
+    "pick",
+    "decided_by",
+    "outcome",
+    "fallback_option_id",
+    "replaces_id",
+})
+# Statuses that keep a parent from being done.
+_STILL_OPEN: Final = frozenset({"open", "on_hold"})
 
 
 @define(frozen=True, slots=True)
@@ -250,3 +278,59 @@ def new_date(
         source=source,
         confirmed_on=confirmed,
     )
+
+
+async def _check_done(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
+    """An item is done only when nothing under it is still open."""
+    items = await uow.work_items.list_all()
+    open_under = sum(1 for k in descendants(item.id, items) if k.status in _STILL_OPEN)
+    if open_under:
+        raise ValidationError(
+            f"{open_under} item(s) under this one are still open; finish or drop them first"
+        )
+
+
+async def check_fallback(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
+    if item.fallback_option_id is None:
+        return
+    option = await uow.work_items.get_by_id(item.fallback_option_id)
+    if option is None or option.parent_id != item.id or option.type != "option":
+        raise ValidationError("A fallback is one of the decision's own options")
+
+
+async def apply_item_changes(
+    uow: UnitOfWorkProtocol,
+    recorder: ChangeRecorder,
+    item: WorkItem,
+    changes: Mapping[str, object],
+    expect: Mapping[str, str | None],
+    reverses: UUID | None = None,
+) -> WorkItem:
+    """Apply plain field changes to a locked item, under every rule, and record them.
+
+    ``reverses`` names the change these undo.
+    """
+    bad = set(changes) - UPDATABLE
+    if bad:
+        raise ValidationError(f"Cannot change {', '.join(sorted(bad))} here")
+    new_status = changes.get("status")
+    if new_status in {"decided", "final"}:
+        raise ValidationError("Record a decision's choice with Choose")
+    if new_status == "merged":
+        raise ValidationError("Merge an item with Merge")
+    updated = patched(item, changes)
+    if updated.status == "done" and item.status != "done":
+        await _check_done(uow, updated)
+    await check_fallback(uow, updated)
+    saved = await uow.work_items.save(updated)
+    for name in changes:
+        recorder.record(
+            ITEMS,
+            item.id,
+            name,
+            field_value(item, name),
+            field_value(saved, name),
+            value_read=expect.get(name),
+            reverses=reverses,
+        )
+    return saved

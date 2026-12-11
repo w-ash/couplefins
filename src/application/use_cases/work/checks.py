@@ -35,10 +35,9 @@ def _chain(item: WorkItem, by_id: Mapping[UUID, WorkItem]) -> list[WorkItem]:
 
 
 async def run_checks(uow: UnitOfWorkProtocol) -> TrackerChecks:
-    async with uow:
-        items = await uow.work_items.list_all()
-        links = await uow.work_links.list_active()
-        formers = await uow.former_ids.list_all()
+    items = await uow.work_items.list_all()
+    links = await uow.work_links.list_active()
+    formers = await uow.former_ids.list_all()
     by_id = {i.id: i for i in items}
     ref = {i.id: format_ref(i.ref) for i in items}
     counts: dict[str, dict[str, int]] = {}
