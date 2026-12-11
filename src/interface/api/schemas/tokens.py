@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from src.application.use_cases.service_tokens.manage import IssuedToken
 from src.domain.entities.service_token import ServiceToken, TokenState
-from src.domain.service_tokens import RoleSpec, expiring_soon, is_long_lived
+from src.domain.service_tokens import RoleSpec, is_long_lived
 
 type ExpiryChoice = Literal["7d", "30d", "90d", "365d"]
 
@@ -53,8 +53,7 @@ class TokenResponse(BaseModel):
             expires_at=t.expires_at,
             long_lived=is_long_lived(t.created_at, t.expires_at),
             state=state,
-            expiring_soon=state == "live"
-            and expiring_soon(t.expires_at, now, t.created_at),
+            expiring_soon=t.expiring_soon(now),
             last_used_at=t.last_used_at,
             last_used_route=t.last_used_route,
             rotated_from_id=t.rotated_from_id,

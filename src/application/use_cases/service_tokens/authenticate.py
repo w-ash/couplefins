@@ -13,7 +13,7 @@ from attrs import define
 from src.application.use_cases.service_tokens.manage import Clock, utc_now
 from src.domain.exceptions import AuthenticationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.service_tokens import expiring_soon, token_hash, well_formed
+from src.domain.service_tokens import token_hash, well_formed
 
 
 @define(frozen=True, slots=True)
@@ -67,6 +67,5 @@ class AuthenticateTokenUseCase:
                 scopes=token.scopes,
                 for_person_id=token.for_person_id,
                 expires_at=token.expires_at,
-                expiring_soon=state == "live"
-                and expiring_soon(token.expires_at, now, token.created_at),
+                expiring_soon=token.expiring_soon(now),
             )

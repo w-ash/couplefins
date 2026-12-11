@@ -12,6 +12,8 @@ from uuid import UUID
 
 from attrs import define, evolve
 
+from src.domain.service_tokens import expiring_soon as in_warning_window
+
 type TokenState = Literal["live", "overlap", "expired", "revoked", "superseded"]
 
 
@@ -63,6 +65,12 @@ class ServiceToken:
         if self.overlap_ends_at is not None:
             return "overlap"
         return "live"
+
+    def expiring_soon(self, now: datetime) -> bool:
+        """Live and inside the warning window."""
+        return self.state(now) == "live" and in_warning_window(
+            self.expires_at, now, self.created_at
+        )
 
     def works(self, now: datetime) -> bool:
         return self.state(now) in {"live", "overlap"}

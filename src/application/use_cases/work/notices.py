@@ -53,7 +53,6 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.service_tokens import expiring_soon
 
 CAPTURES: Final = "work_captures"
 TICKED: Final = "Ticked on the daily notice"
@@ -142,11 +141,7 @@ async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
     read = await read_tracker(uow)
     items = dict(read.items)
     now = datetime.combine(day, datetime.min.time(), tzinfo=UTC)
-    warnings = [
-        t.name
-        for t in await list_tokens(uow)
-        if t.state(now) == "live" and expiring_soon(t.expires_at, now, t.created_at)
-    ]
+    warnings = [t.name for t in await list_tokens(uow) if t.expiring_soon(now)]
     notices: list[Notice] = []
     for person in sorted(persons, key=lambda p: p.name):
         view = await first_view(uow, person.id)
