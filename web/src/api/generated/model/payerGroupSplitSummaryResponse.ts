@@ -10,11 +10,11 @@
  */
 export interface PayerGroupSplitSummaryResponse {
   payer_person_id: string;
-  group_id: string | null;
-  group_name: string;
   fronted: number;
   their_share: number;
   partner_share: number;
   transaction_count: number;
+  group_id: string | null;
+  group_name: string;
   categories: string[];
 }

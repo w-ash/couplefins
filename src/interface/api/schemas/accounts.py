@@ -10,6 +10,7 @@ class AccountResponse(Response):
     id: UUID
     name: str
     kind: AccountKind
+    # None on a joint account.
     owner_person_id: UUID | None
 
 

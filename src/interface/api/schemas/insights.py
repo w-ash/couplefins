@@ -2,7 +2,7 @@ from uuid import UUID
 
 from src.application.use_cases.insights import GetSpendingTrendsResult
 from src.domain.spending_lens import FlowSourceKind
-from src.interface.api.schemas.persons import PersonResponse
+from src.interface.api.schemas.persons import PersonName
 from src.interface.api.schemas.types import MoneyField, Response
 
 
@@ -81,7 +81,7 @@ class SpendingTrendsResponse(Response):
     category_comparisons: list[CategoryComparisonItem]
     month_flow: SpendingFlowItem
     ytd_flow: SpendingFlowItem
-    persons: list[PersonResponse]
+    persons: list[PersonName]
     comparison_monthly_group_spending: list[MonthlyGroupSpendingItem]
 
     @classmethod
@@ -96,7 +96,7 @@ class SpendingTrendsResponse(Response):
             "category_comparisons": result.category_comparisons,
             "month_flow": result.month_flow,
             "ytd_flow": result.ytd_flow,
-            "persons": [PersonResponse.from_domain(p) for p in result.persons],
+            "persons": result.persons,
             "comparison_monthly_group_spending": (
                 result.comparison_monthly_group_spending
             ),

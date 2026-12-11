@@ -5,7 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface ReadPerson {
+/**
+ * A person by id and name.
+ */
+export interface PersonName {
   id: string;
   name: string;
 }

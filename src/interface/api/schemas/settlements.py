@@ -13,11 +13,11 @@ from src.domain.reconciliation import (
     PayerSplitSummary,
 )
 from src.domain.settlement_matching import SettlementCandidate
-from src.interface.api.schemas.dashboard import DashboardPersonResponse
 from src.interface.api.schemas.ledger import (
     LedgerMonthResponse,
     LedgerYearResponse,
 )
+from src.interface.api.schemas.persons import PersonName
 from src.interface.api.schemas.reconciliation import (
     MonthReference,
     UploadStatusResponse,
@@ -150,6 +150,16 @@ class SettlementCandidateResponse(BaseModel):
         )
 
 
+def _payer_split(ps: PayerSplitSummary | PayerGroupSummary) -> dict[str, object]:
+    return {
+        "payer_person_id": ps.payer_person_id,
+        "fronted": ps.total_paid,
+        "their_share": ps.total_share,
+        "partner_share": ps.total_paid - ps.total_share,
+        "transaction_count": ps.transaction_count,
+    }
+
+
 class PayerSplitSummaryResponse(BaseModel):
     """Per-payer aggregate over split transactions for the audit table."""
 
@@ -161,39 +171,24 @@ class PayerSplitSummaryResponse(BaseModel):
 
     @classmethod
     def from_domain(cls, ps: PayerSplitSummary) -> PayerSplitSummaryResponse:
-        return cls(
-            payer_person_id=ps.payer_person_id,
-            fronted=ps.total_paid,
-            their_share=ps.total_share,
-            partner_share=ps.total_paid - ps.total_share,
-            transaction_count=ps.transaction_count,
-        )
+        return cls.model_validate(_payer_split(ps))
 
 
-class PayerGroupSplitSummaryResponse(BaseModel):
+class PayerGroupSplitSummaryResponse(PayerSplitSummaryResponse):
     """Per-(payer x category-group) aggregate for the audit table."""
 
-    payer_person_id: UUID
     group_id: UUID | None
     group_name: str
-    fronted: MoneyField
-    their_share: MoneyField
-    partner_share: MoneyField
-    transaction_count: int
     categories: list[str]
 
     @classmethod
-    def from_domain(cls, ps: PayerGroupSummary) -> PayerGroupSplitSummaryResponse:
-        return cls(
-            payer_person_id=ps.payer_person_id,
-            group_id=ps.group_id,
-            group_name=ps.group_name,
-            fronted=ps.total_paid,
-            their_share=ps.total_share,
-            partner_share=ps.total_paid - ps.total_share,
-            transaction_count=ps.transaction_count,
-            categories=ps.categories,
-        )
+    def from_group(cls, ps: PayerGroupSummary) -> PayerGroupSplitSummaryResponse:
+        return cls.model_validate({
+            **_payer_split(ps),
+            "group_id": ps.group_id,
+            "group_name": ps.group_name,
+            "categories": ps.categories,
+        })
 
 
 class SettleUpDataResponse(BaseModel):
@@ -209,7 +204,7 @@ class SettleUpDataResponse(BaseModel):
     months: list[LedgerMonthResponse]
     settlements: list[LedgerSettlementResponse]
     upload_statuses: list[UploadStatusResponse]
-    persons: list[DashboardPersonResponse]
+    persons: list[PersonName]
     is_finalized: bool
     finalized_at: datetime.datetime | None
     transaction_count: int
@@ -240,7 +235,7 @@ class SettleUpDataResponse(BaseModel):
                 PayerSplitSummaryResponse.from_domain(ps) for ps in result.payer_splits
             ],
             "payer_group_splits": [
-                PayerGroupSplitSummaryResponse.from_domain(ps)
+                PayerGroupSplitSummaryResponse.from_group(ps)
                 for ps in result.payer_group_splits
             ],
         })

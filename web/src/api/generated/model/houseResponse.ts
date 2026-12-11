@@ -6,10 +6,10 @@
  */
 import type { ActivityRowResponse } from './activityRowResponse.ts';
 import type { CoOwnedAssetResponse } from './coOwnedAssetResponse.ts';
-import type { DashboardPersonResponse } from './dashboardPersonResponse.ts';
 import type { LoanResponse } from './loanResponse.ts';
 import type { ObligationResponse } from './obligationResponse.ts';
 import type { PastLoanResponse } from './pastLoanResponse.ts';
+import type { PersonName } from './personName.ts';
 import type { PutInSectionResponse } from './putInSectionResponse.ts';
 import type { SetAsideSectionResponse } from './setAsideSectionResponse.ts';
 import type { SharesSectionResponse } from './sharesSectionResponse.ts';
@@ -25,7 +25,7 @@ export interface HouseResponse {
   example_sections: string[];
   asset: CoOwnedAssetResponse | null;
   as_of: string;
-  persons: DashboardPersonResponse[];
+  persons: PersonName[];
   put_in: PutInSectionResponse;
   shares: SharesSectionResponse;
   loans: LoanResponse[];

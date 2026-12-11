@@ -28,7 +28,7 @@ from src.domain.entities.obligation import ObligationKind, ObligationStatus
 from src.domain.entities.transaction import Transaction
 from src.domain.house import ActivityKind
 from src.domain.obligations import PaymentCandidate
-from src.interface.api.schemas.dashboard import DashboardPersonResponse
+from src.interface.api.schemas.persons import PersonName
 from src.interface.api.schemas.types import (
     MoneyField,
     MoneyInput,
@@ -265,7 +265,7 @@ class HouseResponse(Response):
     example_sections: list[str]
     asset: CoOwnedAssetResponse | None
     as_of: datetime.date
-    persons: list[DashboardPersonResponse]
+    persons: list[PersonName]
     put_in: PutInSectionResponse
     shares: SharesSectionResponse
     loans: list[LoanResponse]  # the open loans

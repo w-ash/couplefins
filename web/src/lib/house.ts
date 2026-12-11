@@ -1,11 +1,11 @@
 import type {
   ActivityKind,
   ContributionKind,
-  DashboardPersonResponse,
   LoanKind,
   ObligationKind,
   ObligationStatus,
   OwnerAmountResponse,
+  PersonName,
 } from "@/api/generated/model";
 
 /** The account name a hand-entered contribution goes to unless changed. */
@@ -16,7 +16,7 @@ export const detailsSummaryClass =
   "cursor-pointer text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** One owner of the house, as the House response names them. */
-export type Owner = DashboardPersonResponse;
+export type Owner = PersonName;
 
 export const CONTRIBUTION_KIND_LABELS: Record<ContributionKind, string> = {
   closing: "Closing",

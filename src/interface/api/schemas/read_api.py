@@ -19,32 +19,20 @@ from src.application.use_cases.read_api import (
     ReadTransactionsCommand,
 )
 from src.config.constants import AppConfig
-from src.domain.entities.account import AccountKind
 from src.domain.entities.category_group import GroupKind
 from src.domain.ledger import MonthSettlementStatus
+from src.interface.api.schemas.accounts import AccountResponse
+from src.interface.api.schemas.persons import PersonName
 from src.interface.api.schemas.types import DecimalString, Response
 
 API_VERSION: Final = "1"
 
 
-class ReadPerson(Response):
-    id: UUID
-    name: str
-
-
-class ReadAccount(Response):
-    id: UUID
-    name: str
-    kind: AccountKind
-    # None on a joint account.
-    owner_person_id: UUID | None
-
-
 class ReadMetaResponse(BaseModel):
     api_version: str
     app_version: str
-    persons: list[ReadPerson]
-    accounts: list[ReadAccount]
+    persons: list[PersonName]
+    accounts: list[AccountResponse]
 
     @classmethod
     def from_result(cls, result: ReadMetaResult) -> ReadMetaResponse:

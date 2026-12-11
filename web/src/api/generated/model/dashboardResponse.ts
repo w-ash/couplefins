@@ -5,12 +5,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BudgetAlertResponse } from './budgetAlertResponse.ts';
-import type { DashboardPersonResponse } from './dashboardPersonResponse.ts';
 import type { DashboardResponseScope } from './dashboardResponseScope.ts';
 import type { LedgerYearResponse } from './ledgerYearResponse.ts';
 import type { MonthHistoryEntryResponse } from './monthHistoryEntryResponse.ts';
 import type { OwedAmountResponse } from './owedAmountResponse.ts';
 import type { PersonalMonthHistoryEntryResponse } from './personalMonthHistoryEntryResponse.ts';
+import type { PersonName } from './personName.ts';
 import type { UploadStatusResponse } from './uploadStatusResponse.ts';
 
 export interface DashboardResponse {
@@ -26,7 +26,7 @@ export interface DashboardResponse {
   ytd_total_settled: number;
   settlement_year: LedgerYearResponse;
   month_history: MonthHistoryEntryResponse[];
-  persons: DashboardPersonResponse[];
+  persons: PersonName[];
   unmapped_categories: string[];
   is_finalized: boolean;
   finalized_at: string | null;

@@ -4,12 +4,12 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { ReadAccount } from './readAccount.ts';
-import type { ReadPerson } from './readPerson.ts';
+import type { AccountResponse } from './accountResponse.ts';
+import type { PersonName } from './personName.ts';
 
 export interface ReadMetaResponse {
   api_version: string;
   app_version: string;
-  persons: ReadPerson[];
-  accounts: ReadAccount[];
+  persons: PersonName[];
+  accounts: AccountResponse[];
 }

@@ -8,6 +8,42 @@
         ],
         "type": "string"
       },
+      "AccountResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AccountKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Person Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "owner_person_id"
+        ],
+        "title": "AccountResponse",
+        "type": "object"
+      },
       "ActorKind": {
         "enum": [
           "person",
@@ -2269,6 +2305,26 @@
         "title": "PartyRef",
         "type": "object"
       },
+      "PersonName": {
+        "description": "A person by id and name.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PersonName",
+        "type": "object"
+      },
       "PersonRef": {
         "properties": {
           "name": {
@@ -2294,42 +2350,6 @@
           "any"
         ],
         "type": "string"
-      },
-      "ReadAccount": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AccountKind"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "owner_person_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Person Id"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "owner_person_id"
-        ],
-        "title": "ReadAccount",
-        "type": "object"
       },
       "ReadBalanceMonth": {
         "description": "One month as Settle Up shows it; null means zero.",
@@ -2453,7 +2473,7 @@
         "properties": {
           "accounts": {
             "items": {
-              "$ref": "#/components/schemas/ReadAccount"
+              "$ref": "#/components/schemas/AccountResponse"
             },
             "title": "Accounts",
             "type": "array"
@@ -2468,7 +2488,7 @@
           },
           "persons": {
             "items": {
-              "$ref": "#/components/schemas/ReadPerson"
+              "$ref": "#/components/schemas/PersonName"
             },
             "title": "Persons",
             "type": "array"
@@ -2511,25 +2531,6 @@
           "to_person_id"
         ],
         "title": "ReadOwed",
-        "type": "object"
-      },
-      "ReadPerson": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "ReadPerson",
         "type": "object"
       },
       "ReadPortion": {

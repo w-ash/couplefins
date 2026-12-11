@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 from src.application.chat.voices import VOICE_NAMES
 from src.application.use_cases.adjustments import PreviewAdjustmentsResult
 from src.domain.entities.person import Person, ThemePreference
-from src.interface.api.schemas.types import MoneyField
+from src.interface.api.schemas.types import MoneyField, Response
 
 _NAME_MAX = 50
 
@@ -44,6 +44,13 @@ class UpdatePersonRequest(BaseModel):
                 f"chat_voice must be one of: {', '.join(sorted(VOICE_NAMES))}"
             )
         return v
+
+
+class PersonName(Response):
+    """A person by id and name."""
+
+    id: UUID
+    name: str
 
 
 class PersonResponse(BaseModel):

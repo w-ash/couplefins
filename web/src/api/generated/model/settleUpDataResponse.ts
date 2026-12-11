@@ -4,13 +4,13 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { DashboardPersonResponse } from './dashboardPersonResponse.ts';
 import type { LedgerMonthResponse } from './ledgerMonthResponse.ts';
 import type { LedgerSettlementResponse } from './ledgerSettlementResponse.ts';
 import type { LedgerYearResponse } from './ledgerYearResponse.ts';
 import type { MonthReference } from './monthReference.ts';
 import type { PayerGroupSplitSummaryResponse } from './payerGroupSplitSummaryResponse.ts';
 import type { PayerSplitSummaryResponse } from './payerSplitSummaryResponse.ts';
+import type { PersonName } from './personName.ts';
 import type { UploadStatusResponse } from './uploadStatusResponse.ts';
 
 /**
@@ -26,7 +26,7 @@ export interface SettleUpDataResponse {
   months: LedgerMonthResponse[];
   settlements: LedgerSettlementResponse[];
   upload_statuses: UploadStatusResponse[];
-  persons: DashboardPersonResponse[];
+  persons: PersonName[];
   is_finalized: boolean;
   finalized_at: string | null;
   transaction_count: number;

@@ -6,6 +6,7 @@ from src.application.use_cases.dashboard import GetDashboardResult
 from src.domain.budget import HealthStatus
 from src.domain.ledger import MonthSettlementStatus
 from src.interface.api.schemas.ledger import LedgerYearResponse
+from src.interface.api.schemas.persons import PersonName
 from src.interface.api.schemas.reconciliation import (
     OwedAmountResponse,
     UploadStatusResponse,
@@ -43,11 +44,6 @@ class BudgetAlertResponse(Response):
     health: HealthStatus
 
 
-class DashboardPersonResponse(Response):
-    id: UUID
-    name: str
-
-
 class DashboardResponse(Response):
     scope: Scope
     current_person_id: UUID | None
@@ -63,7 +59,7 @@ class DashboardResponse(Response):
     # same numbers as the Settle Up hero for that year.
     settlement_year: LedgerYearResponse
     month_history: list[MonthHistoryEntryResponse]
-    persons: list[DashboardPersonResponse]
+    persons: list[PersonName]
     unmapped_categories: list[str]
     is_finalized: bool
     finalized_at: datetime | None

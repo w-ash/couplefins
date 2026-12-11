@@ -9,7 +9,7 @@ import type { GroupComparisonItem } from './groupComparisonItem.ts';
 import type { GroupSummaryItem } from './groupSummaryItem.ts';
 import type { MonthlyGroupSpendingItem } from './monthlyGroupSpendingItem.ts';
 import type { MonthlyTotalItem } from './monthlyTotalItem.ts';
-import type { PersonResponse } from './personResponse.ts';
+import type { PersonName } from './personName.ts';
 import type { SpendingFlowItem } from './spendingFlowItem.ts';
 
 export interface SpendingTrendsResponse {
@@ -22,6 +22,6 @@ export interface SpendingTrendsResponse {
   category_comparisons: CategoryComparisonItem[];
   month_flow: SpendingFlowItem;
   ytd_flow: SpendingFlowItem;
-  persons: PersonResponse[];
+  persons: PersonName[];
   comparison_monthly_group_spending: MonthlyGroupSpendingItem[];
 }
