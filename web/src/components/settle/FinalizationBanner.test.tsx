@@ -13,6 +13,7 @@ describe("FinalizationBanner", () => {
         onFinalize={noop}
         onUnfinalize={noop}
         isPending={false}
+        warnings={[]}
       />,
     );
     expect(
@@ -31,6 +32,7 @@ describe("FinalizationBanner", () => {
         onFinalize={noop}
         onUnfinalize={noop}
         isPending={false}
+        warnings={[]}
       />,
     );
     expect(screen.getByText("Month locked")).toBeInTheDocument();
@@ -50,6 +52,7 @@ describe("FinalizationBanner", () => {
         onFinalize={onFinalize}
         onUnfinalize={noop}
         isPending={false}
+        warnings={[]}
       />,
     );
     await user.click(screen.getByRole("button", { name: /lock month/i }));
@@ -66,6 +69,7 @@ describe("FinalizationBanner", () => {
         onFinalize={noop}
         onUnfinalize={onUnfinalize}
         isPending={false}
+        warnings={[]}
       />,
     );
     await user.click(screen.getByRole("button", { name: /unlock month/i }));
@@ -80,6 +84,7 @@ describe("FinalizationBanner", () => {
         onFinalize={noop}
         onUnfinalize={noop}
         isPending={true}
+        warnings={[]}
       />,
     );
     expect(screen.getByRole("button", { name: /locking/i })).toBeDisabled();

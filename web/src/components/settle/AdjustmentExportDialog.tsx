@@ -14,6 +14,7 @@ import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded } from "@/components/Page";
 import { useTemporary } from "@/hooks/useTemporary";
 import { downloadAdjustmentCsv } from "@/lib/adjustments";
+import { cn } from "@/lib/cn";
 import {
   formatCurrency,
   formatDate,
@@ -21,21 +22,32 @@ import {
   plural,
 } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
-import { tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+} from "@/lib/layout";
 
 function AdjustmentRow({ adj }: { adj: AdjustmentResponse }) {
   const isCredit = adj.amount >= 0;
   return (
     <tr className="border-b border-border-muted">
-      <td className="py-2 pr-4 text-muted-foreground tabular-nums">
+      <td className={cn(cellClass, "text-muted-foreground tabular-nums")}>
         {formatDate(adj.date)}
       </td>
-      <td className="py-2 pr-4 text-foreground">{adj.merchant}</td>
-      <td className="hidden py-2 pr-4 text-muted-foreground sm:table-cell">
+      <td className={cn(cellClass, "text-foreground")}>{adj.merchant}</td>
+      <td
+        className={cn(cellClass, "hidden text-muted-foreground sm:table-cell")}
+      >
         {adj.category}
       </td>
       <td
-        className={`py-2 text-right tabular-nums ${isCredit ? "text-positive" : "text-negative"}`}
+        className={cn(
+          amountCellClass,
+          isCredit ? "text-positive" : "text-negative",
+        )}
       >
         <span className="inline-flex items-center gap-1">
           {isCredit ? (
@@ -129,22 +141,24 @@ export function AdjustmentExportDialog({
             ) : (
               <>
                 <p className="mb-3 text-sm text-muted-foreground">
-                  {preview.adjustment_count}{" "}
                   {plural("adjustment", preview.adjustment_count)} for your
                   Monarch account
                 </p>
-                <div className="max-h-64 overflow-y-auto overflow-x-auto rounded-lg border border-border">
+                <div className="max-h-64 overflow-auto rounded-lg border border-border px-3">
                   <table className="w-full text-sm">
                     <thead className="sticky top-0 bg-card">
                       <tr className={tableHeaderRowClass}>
-                        <th className="px-3 py-2 font-medium">Date</th>
-                        <th className="px-3 py-2 font-medium">Merchant</th>
-                        <th className="hidden px-3 py-2 font-medium sm:table-cell">
+                        <th className={headerCellClass}>Date</th>
+                        <th className={headerCellClass}>Merchant</th>
+                        <th
+                          className={cn(
+                            headerCellClass,
+                            "hidden sm:table-cell",
+                          )}
+                        >
                           Category
                         </th>
-                        <th className="px-3 py-2 text-right font-medium">
-                          Amount
-                        </th>
+                        <th className={amountHeaderCellClass}>Amount</th>
                       </tr>
                     </thead>
                     <tbody>

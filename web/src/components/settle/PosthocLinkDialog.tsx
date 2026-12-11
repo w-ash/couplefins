@@ -1,47 +1,41 @@
+import { useMutation } from "@tanstack/react-query";
 import { Link2, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type {
   LedgerSettlementResponse,
   LinkedTransactionResponse,
   MonthReference,
 } from "@/api/generated/model";
 import {
-  useMarkTransactionAsSettlement,
+  markTransactionAsSettlement,
   useUnlinkSettlementTransaction,
 } from "@/api/generated/settlements/settlements";
 import { Button } from "@/components/Button";
-import { CandidateChecklist } from "@/components/CandidateChecklist";
 import { Dialog, DialogActions } from "@/components/Dialog";
 import { FormError } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
-import { PersonBadge } from "@/components/PersonBadge";
+import { CandidateChecklist } from "@/components/settle/CandidateChecklist";
+import { type People, Person } from "@/components/settle/people";
 import { formatCurrency, plural } from "@/lib/format";
 import { attributedMonth } from "@/lib/ledger";
+import { useInvalidate, useSaved } from "@/lib/query-keys";
 
 function LinkedRow({
   tx,
   settlementId,
-  getPersonName,
-  getPersonColor,
-  onSuccess,
+  people,
 }: {
   tx: LinkedTransactionResponse;
   settlementId: string;
-  getPersonName: (id: string) => string;
-  getPersonColor: (id: string) => string;
-  onSuccess: () => void;
+  people: People;
 }) {
-  const unlinkMutation = useUnlinkSettlementTransaction({
-    mutation: { onSuccess },
-  });
+  const unlinkMutation = useUnlinkSettlementTransaction(
+    useSaved("settlements"),
+  );
 
   return (
-    <div className="flex items-center gap-2 rounded-md bg-muted/30 px-3 py-1.5 text-sm">
-      <PersonBadge
-        name={getPersonName(tx.payer_person_id ?? "")}
-        accentColor={getPersonColor(tx.payer_person_id ?? "")}
-        size="xs"
-      />
+    <li className="flex flex-wrap items-center gap-2 rounded-md bg-muted/30 px-3 py-1.5 text-sm">
+      <Person people={people} id={tx.payer_person_id ?? ""} />
       <span className="min-w-0 truncate text-foreground">{tx.merchant}</span>
       <span className="ml-auto shrink-0 tabular-nums text-foreground">
         {formatCurrency(tx.amount)}
@@ -58,82 +52,60 @@ function LinkedRow({
           })
         }
       />
-    </div>
+      <FormError
+        error={unlinkMutation.error}
+        fallback="Failed to unlink transaction"
+      />
+    </li>
   );
 }
 
+/** Links bank transfers to a recorded settlement, or unlinks them. */
 export function PosthocLinkDialog({
-  open,
   onClose,
   settlement,
   persons,
-  getPersonName,
-  getPersonColor,
-  onSuccess,
+  people,
   latestTransactionMonth,
 }: {
-  open: boolean;
   onClose: () => void;
   settlement: LedgerSettlementResponse;
   persons: Array<{ id: string; name: string }>;
-  getPersonName: (id: string) => string;
-  getPersonColor: (id: string) => string;
-  onSuccess: () => void;
+  people: People;
   latestTransactionMonth: MonthReference | null;
 }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [isLinking, setIsLinking] = useState(false);
-  const [linkError, setLinkError] = useState<unknown>(null);
-
-  const markMutation = useMarkTransactionAsSettlement();
-
-  const handleLink = useCallback(async () => {
-    if (selectedIds.length === 0) return;
-    setIsLinking(true);
-    setLinkError(null);
-
-    try {
-      await Promise.all(
-        selectedIds.map((txId) =>
-          markMutation.mutateAsync({
-            data: {
-              transaction_id: txId,
-              settlement_id: settlement.id,
-              is_settlement: true,
-            },
+  const invalidate = useInvalidate("settlements");
+  const link = useMutation({
+    mutationFn: (ids: string[]) =>
+      Promise.all(
+        ids.map((transaction_id) =>
+          markTransactionAsSettlement({
+            transaction_id,
+            settlement_id: settlement.id,
+            is_settlement: true,
           }),
         ),
-      );
+      ),
+    onSuccess: () => {
       setSelectedIds([]);
-      onSuccess();
-    } catch (err) {
-      setLinkError(err);
-    } finally {
-      setIsLinking(false);
-    }
-  }, [selectedIds, settlement.id, markMutation.mutateAsync, onSuccess]);
+      invalidate();
+    },
+  });
 
   const linked = settlement.linked_transactions ?? [];
 
   return (
     <Dialog
-      open={open}
+      open
       onClose={onClose}
       title="Link bank transactions"
       subtitle={
         <>
           <p className="flex flex-wrap items-center gap-1.5">
-            <PersonBadge
-              name={getPersonName(settlement.from_person_id)}
-              accentColor={getPersonColor(settlement.from_person_id)}
-              size="xs"
-            />
+            <Person people={people} id={settlement.from_person_id} />
             <span>paid</span>
-            <PersonBadge
-              name={getPersonName(settlement.to_person_id)}
-              accentColor={getPersonColor(settlement.to_person_id)}
-              size="xs"
-            />
+            <Person people={people} id={settlement.to_person_id} />
             <span className="tabular-nums">
               {formatCurrency(settlement.amount)}
             </span>
@@ -144,29 +116,26 @@ export function PosthocLinkDialog({
         </>
       }
     >
-      {linked.length > 0 && (
-        <div className="mb-4">
-          <p className="mb-2 text-xs font-medium text-muted-foreground">
-            Already linked
-          </p>
-          <div className="space-y-1.5">
-            {linked.map((tx) => (
-              <LinkedRow
-                key={tx.id}
-                tx={tx}
-                settlementId={settlement.id}
-                getPersonName={getPersonName}
-                getPersonColor={getPersonColor}
-                onSuccess={onSuccess}
-              />
-            ))}
+      <div className="space-y-4">
+        {linked.length > 0 && (
+          <div>
+            <p className="mb-2 text-xs font-medium text-muted-foreground">
+              Already linked
+            </p>
+            <ul className="space-y-1.5">
+              {linked.map((tx) => (
+                <LinkedRow
+                  key={tx.id}
+                  tx={tx}
+                  settlementId={settlement.id}
+                  people={people}
+                />
+              ))}
+            </ul>
           </div>
-        </div>
-      )}
-
-      <div>
+        )}
         <CandidateChecklist
-          amount={settlement.amount.toFixed(2)}
+          amount={settlement.amount}
           // Start the search where the payment's oldest recorded portion
           // points — the month it actually settles.
           initialSearchMonth={attributedMonth(settlement)}
@@ -176,13 +145,8 @@ export function PosthocLinkDialog({
           onSelectionChange={(ids) => setSelectedIds(ids)}
           latestTransactionMonth={latestTransactionMonth}
         />
+        <FormError error={link.error} fallback="Failed to link transactions" />
       </div>
-
-      {linkError != null && (
-        <div className="mt-3">
-          <FormError error={linkError} fallback="Failed to link transactions" />
-        </div>
-      )}
 
       <DialogActions>
         <Button variant="secondary" size="sm" onClick={onClose}>
@@ -191,8 +155,8 @@ export function PosthocLinkDialog({
         {selectedIds.length > 0 && (
           <Button
             size="sm"
-            onClick={handleLink}
-            loading={isLinking}
+            onClick={() => link.mutate(selectedIds)}
+            loading={link.isPending}
             loadingText="Linking..."
             icon={<Link2 className="size-4" />}
           >

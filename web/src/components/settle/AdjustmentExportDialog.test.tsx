@@ -107,7 +107,7 @@ describe("AdjustmentExportDialog", () => {
     expect(within(table).getByText("Grocer")).toBeInTheDocument();
     expect(within(table).getByText("Cinema")).toBeInTheDocument();
     expect(
-      screen.getByText(/adjustments for your Monarch account/),
+      screen.getByText("2 adjustments for your Monarch account"),
     ).toBeInTheDocument();
 
     await userEvent

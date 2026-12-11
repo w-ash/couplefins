@@ -1,9 +1,10 @@
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type {
   MarkTransactionRequest,
   SettlementCandidateResponse,
 } from "@/api/generated/model";
+import { usePersonMaps } from "@/lib/persons";
 import { makeLedgerSettlement } from "@/test/ledger-fixtures";
 import { ALICE_ID, BOB_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
@@ -56,7 +57,18 @@ const CANDIDATES: SettlementCandidateResponse[] = [
   },
 ];
 
-const NAMES = new Map(PERSONS.map((p) => [p.id, p.name]));
+function Harness() {
+  const people = usePersonMaps(PERSONS);
+  return (
+    <PosthocLinkDialog
+      onClose={() => {}}
+      settlement={SETTLEMENT}
+      persons={PERSONS}
+      people={people}
+      latestTransactionMonth={{ year: 2026, month: 3 }}
+    />
+  );
+}
 
 function renderDialog() {
   server.use(
@@ -64,20 +76,7 @@ function renderDialog() {
       HttpResponse.json(CANDIDATES),
     ),
   );
-  const onSuccess = vi.fn();
-  renderWithProviders(
-    <PosthocLinkDialog
-      open
-      onClose={() => {}}
-      settlement={SETTLEMENT}
-      persons={PERSONS}
-      getPersonName={(id) => NAMES.get(id) ?? "Unknown"}
-      getPersonColor={() => "var(--person-0)"}
-      onSuccess={onSuccess}
-      latestTransactionMonth={{ year: 2026, month: 3 }}
-    />,
-  );
-  return onSuccess;
+  renderWithProviders(<Harness />);
 }
 
 describe("PosthocLinkDialog", () => {
@@ -101,12 +100,29 @@ describe("PosthocLinkDialog", () => {
         },
       ),
     );
-    const onSuccess = renderDialog();
+    renderDialog();
     await userEvent
       .setup()
       .click(await screen.findByRole("button", { name: "Unlink Zelle" }));
-    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
-    expect(unlinked).toBe("s1/t-linked");
+    await waitFor(() => expect(unlinked).toBe("s1/t-linked"));
+  });
+
+  it("shows why an unlink failed", async () => {
+    server.use(
+      http.delete(
+        "/api/v1/settlements/:settlementId/links/:transactionId",
+        () =>
+          HttpResponse.json(
+            { error: { code: "LOCKED", message: "The month is locked." } },
+            { status: 409 },
+          ),
+      ),
+    );
+    renderDialog();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Unlink Zelle" }));
+    expect(await screen.findByText("The month is locked.")).toBeInTheDocument();
   });
 
   it("links a picked candidate to the payment", async () => {
@@ -117,13 +133,18 @@ describe("PosthocLinkDialog", () => {
         return HttpResponse.json({});
       }),
     );
-    const onSuccess = renderDialog();
+    renderDialog();
     const user = userEvent.setup();
     await user.click((await screen.findAllByRole("checkbox"))[0]);
     await user.click(
       screen.getByRole("button", { name: "Link 1 transaction" }),
     );
-    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    // A landed link clears the pick.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Link 1 transaction" }),
+      ).not.toBeInTheDocument(),
+    );
     expect(bodies).toEqual([
       { transaction_id: "t-venmo", settlement_id: "s1", is_settlement: true },
     ]);
@@ -138,7 +159,7 @@ describe("PosthocLinkDialog", () => {
         ),
       ),
     );
-    const onSuccess = renderDialog();
+    renderDialog();
     const user = userEvent.setup();
     await user.click((await screen.findAllByRole("checkbox"))[0]);
     await user.click(
@@ -147,6 +168,8 @@ describe("PosthocLinkDialog", () => {
     expect(
       await screen.findByText("Already linked elsewhere."),
     ).toBeInTheDocument();
-    expect(onSuccess).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Link 1 transaction" }),
+    ).toBeInTheDocument();
   });
 });

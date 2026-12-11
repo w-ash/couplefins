@@ -1,5 +1,6 @@
 import { Lock, LockOpen } from "lucide-react";
 import { Button } from "@/components/Button";
+import { WarningList } from "@/components/settle/WarningList";
 import { formatFullDate } from "@/lib/format";
 
 interface FinalizationBannerProps {
@@ -8,7 +9,7 @@ interface FinalizationBannerProps {
   onFinalize: () => void;
   onUnfinalize: () => void;
   isPending: boolean;
-  warnings?: string[];
+  warnings: string[];
 }
 
 export function FinalizationBanner({
@@ -59,19 +60,15 @@ export function FinalizationBanner({
         <p className="text-xs text-muted-foreground/70">
           Lock it once you've both reviewed and settled up.
         </p>
-        {warnings && warnings.length > 0 && (
-          <ul className="mt-1 space-y-0.5">
-            {warnings.map((w) => (
-              <li key={w} className="text-xs text-warning-muted-foreground">
-                {w}
-              </li>
-            ))}
-          </ul>
+        {warnings.length > 0 && (
+          <div className="mt-1">
+            <WarningList warnings={warnings} />
+          </div>
         )}
       </div>
       <Button
         size="sm"
-        icon={<LockOpen className="size-3" strokeWidth={2.5} />}
+        icon={<Lock className="size-3" strokeWidth={2.5} />}
         onClick={onFinalize}
         loading={isPending}
         loadingText="Locking"

@@ -1,22 +1,31 @@
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   MonthReference,
   SettlementCandidateResponse,
 } from "@/api/generated/model";
 import { useGetSettlementCandidates } from "@/api/generated/settlements/settlements";
+import { Button } from "@/components/Button";
 import { DisclosureButton } from "@/components/ExpandChevron";
+import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
-import { monthAtOrAfter, stepMonth } from "@/lib/date-range";
+import { cn } from "@/lib/cn";
+import { stepMonth } from "@/lib/date-range";
 import {
   formatCurrency,
   formatDate,
   formatMonthYear,
   plural,
 } from "@/lib/format";
+import type { SelectedCandidate } from "@/lib/ledger";
 import { usePersonMaps } from "@/lib/persons";
 
 const MAX_LINKED = 2;
+
+function step(m: MonthReference, delta: 1 | -1): MonthReference {
+  const [year, month] = stepMonth(m.year, m.month, delta);
+  return { year, month };
+}
 
 function CandidateRow({
   candidate,
@@ -35,7 +44,12 @@ function CandidateRow({
 
   return (
     <label
-      className={`flex items-start gap-3 rounded-lg border border-border-muted px-3 py-2.5 transition-colors has-[:checked]:border-primary/40 has-[:checked]:bg-primary/5 ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-muted/40"}`}
+      className={cn(
+        "flex items-start gap-3 rounded-lg border border-border-muted px-3 py-2.5 transition-colors has-[:checked]:border-primary/40 has-[:checked]:bg-primary/5",
+        disabled
+          ? "cursor-not-allowed opacity-50"
+          : "cursor-pointer hover:bg-muted/40",
+      )}
     >
       <input
         type="checkbox"
@@ -69,52 +83,6 @@ function CandidateRow({
   );
 }
 
-export type SelectedCandidate = Pick<
-  SettlementCandidateResponse,
-  "id" | "amount" | "merchant" | "payer_person_id"
->;
-
-// Integer-cents arithmetic — a float sum of two transfers would persist
-// dust like 20.369999999999997 and the month would never net to zero.
-export function computeSettlementAmount(
-  candidates: SelectedCandidate[],
-): number {
-  if (candidates.length === 0) return 0;
-  const cents = (n: number) => Math.round(n * 100);
-  const sumPositive = candidates
-    .filter((c) => c.amount >= 0)
-    .reduce((sum, c) => sum + cents(c.amount), 0);
-  const sumAbsNegative = candidates
-    .filter((c) => c.amount < 0)
-    .reduce((sum, c) => sum + cents(Math.abs(c.amount)), 0);
-  return Math.max(sumPositive, sumAbsNegative) / 100;
-}
-
-// The legs are the authority on who paid whom: a negative leg's payer is
-// the sender, a positive leg's payer the recipient. A single leg fills the
-// other side with the other member of the couple. Contradictory legs
-// (two senders, two recipients, or the same person on both sides) yield
-// null — never a guess from the outstanding-balance direction.
-export function deriveSettlementDirection(
-  candidates: SelectedCandidate[],
-  persons: Array<{ id: string }>,
-): { from_person_id: string; to_person_id: string } | null {
-  const senders = new Set(
-    candidates.filter((c) => c.amount < 0).map((c) => c.payer_person_id),
-  );
-  const recipients = new Set(
-    candidates.filter((c) => c.amount > 0).map((c) => c.payer_person_id),
-  );
-  if (senders.size > 1 || recipients.size > 1) return null;
-  let from = senders.values().next().value ?? null;
-  let to = recipients.values().next().value ?? null;
-  if (from === null && to === null) return null;
-  if (from === null) from = persons.find((p) => p.id !== to)?.id ?? null;
-  if (to === null) to = persons.find((p) => p.id !== from)?.id ?? null;
-  if (from === null || to === null || from === to) return null;
-  return { from_person_id: from, to_person_id: to };
-}
-
 export function CandidateChecklist({
   amount,
   initialSearchMonth,
@@ -125,7 +93,7 @@ export function CandidateChecklist({
   latestTransactionMonth,
   defaultExpanded = true,
 }: {
-  amount: string;
+  amount: number;
   // Concrete → the stepper starts on that month (post-hoc linking).
   // null → search the whole outstanding span; the stepper narrows on demand.
   initialSearchMonth: MonthReference | null;
@@ -135,14 +103,11 @@ export function CandidateChecklist({
   persons: Array<{ id: string; name: string }>;
   selectedIds: string[];
   onSelectionChange: (ids: string[], selected: SelectedCandidate[]) => void;
-  latestTransactionMonth?: MonthReference | null;
+  latestTransactionMonth: MonthReference | null;
   // Collapsed start keeps the search out of the way until it is wanted —
   // the dialog, which exists to pick a transfer, opens expanded.
   defaultExpanded?: boolean;
 }) {
-  const parsedAmount = Number.parseFloat(amount);
-  const isValidAmount = !Number.isNaN(parsedAmount) && parsedAmount > 0;
-
   const [search, setSearch] = useState<MonthReference | null>(
     initialSearchMonth,
   );
@@ -153,20 +118,20 @@ export function CandidateChecklist({
     isError,
   } = useGetSettlementCandidates(
     {
-      amount: parsedAmount,
+      amount,
       // Omitting the search month lets the backend search the whole
       // outstanding span.
       ...(search
         ? { search_year: search.year, search_month: search.month }
         : {}),
     },
-    { query: { enabled: isValidAmount, staleTime: 30_000 } },
+    { query: { enabled: amount > 0, staleTime: 30_000 } },
   );
 
   const { getPersonName } = usePersonMaps(persons);
 
   const floor = searchFloor ?? initialSearchMonth;
-  const ceiling = latestTransactionMonth ?? null;
+  const ceiling = latestTransactionMonth;
   const isAtFloor =
     search !== null &&
     (floor === null ||
@@ -179,18 +144,12 @@ export function CandidateChecklist({
   // Stepping down from "all months" lands on the newest month in range.
   const narrowTarget = ceiling ?? floor;
 
-  const prevAmountRef = useRef(amount);
-  useEffect(() => {
-    if (prevAmountRef.current !== amount) {
-      prevAmountRef.current = amount;
-      onSelectionChange([], []);
-      setShowAll(false);
-      setSearch(initialSearchMonth);
-    }
-  }, [amount, onSelectionChange, initialSearchMonth]);
-
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const goTo = (next: MonthReference | null) => {
+    setSearch(next);
+    setShowAll(false);
+  };
 
   const { paired, unpaired } = useMemo(() => {
     const sorted = [...candidates].sort(
@@ -222,7 +181,7 @@ export function CandidateChecklist({
         ? `${plural("transfer", unpaired.length)} found`
         : "No matching transfers found";
 
-  if (!isValidAmount) return null;
+  if (amount <= 0) return null;
 
   return (
     <fieldset className="space-y-3">
@@ -248,75 +207,31 @@ export function CandidateChecklist({
 
       {expanded && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1">
             <span className="text-xs text-muted-foreground">Searching:</span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={
-                  isAtFloor || (search === null && narrowTarget === null)
-                }
-                onClick={() => {
-                  if (search === null) {
-                    if (narrowTarget) {
-                      setSearch(narrowTarget);
-                      setShowAll(false);
-                    }
-                    return;
-                  }
-                  const [ny, nm] = stepMonth(search.year, search.month, -1);
-                  if (
-                    floor === null ||
-                    monthAtOrAfter(ny, nm, floor.year, floor.month)
-                  ) {
-                    setSearch({ year: ny, month: nm });
-                    setShowAll(false);
-                  }
-                }}
-                className="rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
-                aria-label="Previous month"
-              >
-                <ChevronLeft className="size-3.5" />
-              </button>
-              <span className="min-w-24 text-center text-xs font-medium text-foreground">
-                {search
-                  ? formatMonthYear(search.year, search.month, "long")
-                  : "All months"}
-              </span>
-              <button
-                type="button"
-                // Bounded when the latest transaction month is known; unbounded
-                // otherwise — the ceiling only covers household rows, so it can
-                // be null while later-dated settlement candidates still exist.
-                disabled={search === null || isAtCeiling}
-                onClick={() => {
-                  if (search === null) return;
-                  const [ny, nm] = stepMonth(search.year, search.month, 1);
-                  if (
-                    ceiling === null ||
-                    monthAtOrAfter(ceiling.year, ceiling.month, ny, nm)
-                  ) {
-                    setSearch({ year: ny, month: nm });
-                    setShowAll(false);
-                  }
-                }}
-                className="rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
-                aria-label="Next month"
-              >
-                <ChevronRight className="size-3.5" />
-              </button>
-            </div>
+            <IconButton
+              label="Previous month"
+              icon={ChevronLeft}
+              disabled={search === null ? narrowTarget === null : isAtFloor}
+              onClick={() => goTo(search ? step(search, -1) : narrowTarget)}
+            />
+            <span className="min-w-24 text-center text-xs font-medium text-foreground">
+              {search
+                ? formatMonthYear(search.year, search.month, "long")
+                : "All months"}
+            </span>
+            <IconButton
+              label="Next month"
+              icon={ChevronRight}
+              // Unbounded when the latest transaction month is unknown: it
+              // covers household rows only, so later transfers may still exist.
+              disabled={search === null || isAtCeiling}
+              onClick={() => search && goTo(step(search, 1))}
+            />
             {initialSearchMonth === null && search !== null && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch(null);
-                  setShowAll(false);
-                }}
-                className="rounded text-xs text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <Button variant="quiet" tone="primary" onClick={() => goTo(null)}>
                 All months
-              </button>
+              </Button>
             )}
           </div>
 
@@ -334,8 +249,8 @@ export function CandidateChecklist({
                       const nextIds = isChecked
                         ? selectedIds.filter((id) => id !== c.id)
                         : [...selectedIds, c.id];
-                      const nextCandidates = candidates.filter((cn) =>
-                        nextIds.includes(cn.id),
+                      const nextCandidates = candidates.filter((other) =>
+                        nextIds.includes(other.id),
                       );
                       onSelectionChange(nextIds, nextCandidates);
                     }}

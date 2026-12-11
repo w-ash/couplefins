@@ -6,16 +6,13 @@ import type {
   MonthSettlementStatus,
 } from "@/api/generated/model";
 import { ExpandChevron } from "@/components/ExpandChevron";
-import { PersonBadge } from "@/components/PersonBadge";
 import { Section } from "@/components/Section";
+import { type People, Person } from "@/components/settle/people";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatMonthYear, formatShortDate } from "@/lib/format";
+import { ledgerMonthKey } from "@/lib/ledger";
 import type { Tone } from "@/lib/tone";
-
-export function ledgerMonthKey(m: { year: number; month: number }): string {
-  return `${m.year}-${m.month}`;
-}
 
 const STATUS_CHIP: Record<
   MonthSettlementStatus,
@@ -60,8 +57,7 @@ export function LedgerMonthList({
   settlements,
   expandedKey,
   onToggle,
-  getPersonName,
-  getPersonColor,
+  people,
   renderExpanded,
   emptyLabel,
 }: {
@@ -72,8 +68,7 @@ export function LedgerMonthList({
   settlements: LedgerSettlementResponse[];
   expandedKey: string | null;
   onToggle: (month: LedgerMonthResponse) => void;
-  getPersonName: (id: string) => string;
-  getPersonColor: (id: string) => string;
+  people: People;
   // Month-scoped drill-down content — supplied by the page, which owns the
   // month-scoped data fetch.
   renderExpanded: (month: LedgerMonthResponse) => ReactNode;
@@ -136,11 +131,7 @@ export function LedgerMonthList({
                           names its person only when it runs the other way. */}
                       {m.runs_against_year && (
                         <>
-                          <PersonBadge
-                            name={getPersonName(balance.from_person_id)}
-                            accentColor={getPersonColor(balance.from_person_id)}
-                            size="xs"
-                          />{" "}
+                          <Person people={people} id={balance.from_person_id} />{" "}
                           owes{" "}
                         </>
                       )}

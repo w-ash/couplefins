@@ -10,6 +10,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { Section } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { cn } from "@/lib/cn";
 import {
   buildSettlementLabel,
   formatCurrency,
@@ -17,7 +18,13 @@ import {
   formatSignedCurrency,
   plural,
 } from "@/lib/format";
-import { tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+} from "@/lib/layout";
 import { attributedMonth, findMonth, settlementsTouching } from "@/lib/ledger";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 
@@ -173,42 +180,25 @@ export function SettleUpAuditTable({ data, personNames }: Props) {
             <table className="w-full border-spacing-0 text-sm">
               <thead>
                 <tr className={tableHeaderRowClass}>
-                  <th
-                    scope="col"
-                    className="pb-2 pr-4 font-medium whitespace-nowrap"
-                  >
-                    Activity
-                  </th>
-                  <th
-                    scope="col"
-                    className="pb-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums"
-                  >
-                    Amount
-                  </th>
-                  <th
-                    scope="col"
-                    className="pb-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums"
-                  >
-                    Txns
-                  </th>
-                  <th
-                    scope="col"
-                    className="pb-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums"
-                  >
-                    {p0Name}'s share
-                  </th>
-                  <th
-                    scope="col"
-                    className="pb-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums"
-                  >
-                    {p1Name}'s share
-                  </th>
-                  <th
-                    scope="col"
-                    className="pb-2 text-right font-medium whitespace-nowrap tabular-nums"
-                  >
-                    Net
-                  </th>
+                  {[
+                    "Activity",
+                    "Amount",
+                    "Txns",
+                    `${p0Name}'s share`,
+                    `${p1Name}'s share`,
+                    "Net",
+                  ].map((label, i) => (
+                    <th
+                      key={label}
+                      scope="col"
+                      className={cn(
+                        i === 0 ? headerCellClass : amountHeaderCellClass,
+                        "whitespace-nowrap",
+                      )}
+                    >
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -220,13 +210,7 @@ export function SettleUpAuditTable({ data, personNames }: Props) {
                 {rows.settlements.map((r) => (
                   <LedgerRowTr key={r.key} row={r} />
                 ))}
-                <TotalRow
-                  totalAmount={totals.amount}
-                  totalTxns={totals.txns}
-                  p0Share={totals.p0Share}
-                  p1Share={totals.p1Share}
-                  totalNet={totals.net}
-                />
+                <TotalRow totals={totals} />
               </tbody>
             </table>
           </div>
@@ -280,10 +264,13 @@ function signedForP0(amount: number, favoredId: string, p0Id: string): number {
   return favoredId === p0Id ? amount : -amount;
 }
 
+const moneyOrDash = (value: number | null) =>
+  value == null ? DASH : formatCurrency(value);
+
 function LedgerRowTr({ row }: { row: LedgerRow }) {
   return (
     <tr className="border-b border-border-muted">
-      <td className="py-2 pr-4">
+      <td className={cellClass}>
         <Link
           to={row.href}
           className="text-foreground underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
@@ -291,21 +278,11 @@ function LedgerRowTr({ row }: { row: LedgerRow }) {
           {row.activity}
         </Link>
       </td>
-      <td className="py-2 pr-4 text-right tabular-nums">
-        {row.amount == null ? DASH : formatCurrency(row.amount)}
-      </td>
-      <td className="py-2 pr-4 text-right tabular-nums">
-        {row.txns == null ? DASH : row.txns}
-      </td>
-      <td className="py-2 pr-4 text-right tabular-nums">
-        {row.p0Share == null ? DASH : formatCurrency(row.p0Share)}
-      </td>
-      <td className="py-2 pr-4 text-right tabular-nums">
-        {row.p1Share == null ? DASH : formatCurrency(row.p1Share)}
-      </td>
-      <td className="py-2 text-right tabular-nums">
-        {formatSignedCurrency(row.net)}
-      </td>
+      <td className={amountCellClass}>{moneyOrDash(row.amount)}</td>
+      <td className={amountCellClass}>{row.txns ?? DASH}</td>
+      <td className={amountCellClass}>{moneyOrDash(row.p0Share)}</td>
+      <td className={amountCellClass}>{moneyOrDash(row.p1Share)}</td>
+      <td className={amountCellClass}>{formatSignedCurrency(row.net)}</td>
     </tr>
   );
 }
@@ -323,37 +300,16 @@ function EmptyRow({ message }: { message: string }) {
   );
 }
 
-function TotalRow({
-  totalAmount,
-  totalTxns,
-  p0Share,
-  p1Share,
-  totalNet,
-}: {
-  totalAmount: number;
-  totalTxns: number;
-  p0Share: number;
-  p1Share: number;
-  totalNet: number;
-}) {
+function TotalRow({ totals }: { totals: AuditTotals }) {
+  const cell = cn(amountCellClass, "font-medium");
   return (
     <tr>
-      <td className="pt-3 pr-4 font-medium text-foreground">Total</td>
-      <td className="pt-3 pr-4 text-right font-medium tabular-nums">
-        {formatCurrency(totalAmount)}
-      </td>
-      <td className="pt-3 pr-4 text-right font-medium tabular-nums">
-        {totalTxns}
-      </td>
-      <td className="pt-3 pr-4 text-right font-medium tabular-nums">
-        {formatCurrency(p0Share)}
-      </td>
-      <td className="pt-3 pr-4 text-right font-medium tabular-nums">
-        {formatCurrency(p1Share)}
-      </td>
-      <td className="pt-3 text-right font-medium tabular-nums">
-        {formatSignedCurrency(totalNet)}
-      </td>
+      <td className={cn(cellClass, "font-medium text-foreground")}>Total</td>
+      <td className={cell}>{formatCurrency(totals.amount)}</td>
+      <td className={cell}>{totals.txns}</td>
+      <td className={cell}>{formatCurrency(totals.p0Share)}</td>
+      <td className={cell}>{formatCurrency(totals.p1Share)}</td>
+      <td className={cell}>{formatSignedCurrency(totals.net)}</td>
     </tr>
   );
 }
