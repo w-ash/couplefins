@@ -10,6 +10,7 @@ from src.application.use_cases._shared.tracker_writes import (
     ITEMS,
     ChangeRecorder,
     WriteContext,
+    built,
     check_no_loop,
     field_value,
     patched,
@@ -119,19 +120,17 @@ class CreateItemUseCase:
             await check_parent(uow, command.type, command.parent_id)
             pick: Pick | None = "one" if command.type == "decision" else None
             base = {"pick": pick, **command.fields}
-            try:
-                item = WorkItem(
-                    id=uuid4(),
-                    ref=await uow.work_items.next_ref(),
-                    type=command.type,
-                    title=command.title.strip(),
-                    parent_id=command.parent_id,
-                    status=command.status,
-                    created_at=command.ctx.when,
-                    **base,  # pyright: ignore[reportArgumentType]
-                )
-            except (TypeError, ValueError) as e:
-                raise ValidationError(str(e)) from e
+            item = built(
+                WorkItem,
+                id=uuid4(),
+                ref=await uow.work_items.next_ref(),
+                type=command.type,
+                title=command.title.strip(),
+                parent_id=command.parent_id,
+                status=command.status,
+                created_at=command.ctx.at,
+                **base,  # pyright: ignore[reportArgumentType]
+            )
             await check_fallback(uow, item)
             saved = await uow.work_items.save(item)
             recorder.record(ITEMS, item.id, "ref", None, format_ref(item.ref))

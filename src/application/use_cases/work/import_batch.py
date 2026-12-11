@@ -373,7 +373,7 @@ class ImportBatchUseCase:
         links = _unique(batch.links, lambda r: r.stable_key, "links")
         changes = _unique(batch.changes, lambda r: r.stable_key, "changes")
         added: dict[str, int] = dict.fromkeys(KINDS, 0)
-        now = ctx.when
+        now = ctx.at
         async with uow:
             imports = uow.tracker_imports
             # Keys this batch sends or names; a key from an earlier batch resolves too.

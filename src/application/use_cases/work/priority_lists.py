@@ -40,7 +40,7 @@ class CreatePriorityListUseCase:
             new = PriorityList(
                 id=uuid4(),
                 writer_person_id=command.writer_person_id,
-                written_at=command.ctx.when,
+                written_at=command.ctx.at,
                 steps=tuple(
                     PriorityStep(
                         id=uuid4(),

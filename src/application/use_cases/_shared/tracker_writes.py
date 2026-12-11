@@ -6,7 +6,7 @@ and the value read (rule 8), and, for writes that change the graph, takes the ad
 lock and runs the loop check (rule 1).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from itertools import starmap
 from typing import Final, cast
@@ -76,10 +76,6 @@ class WriteContext:
         if self.actor.kind == "agent" and not (self.source or "").strip():
             raise ValidationError("An agent's change names its source")
 
-    @property
-    def when(self) -> datetime:
-        return self.at
-
 
 def tracker_is_open() -> bool:
     return get_settings().tracker.open
@@ -146,7 +142,7 @@ class ChangeRecorder:
         actor = self.ctx.actor
         change = TrackerChange(
             id=uuid4(),
-            at=at or self.ctx.when,
+            at=at or self.ctx.at,
             actor_kind=actor.kind,
             person_id=actor.person_id,
             for_person_id=actor.for_person_id,
@@ -194,12 +190,17 @@ def field_value(record: object, name: str) -> object:
     return cast(object, getattr(record, name))
 
 
-def patched[T](record: T, patch: Mapping[str, object]) -> T:
-    """``record`` with ``patch`` applied; a broken rule becomes a ValidationError."""
+def built[**P, R](make: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs) -> R:
+    """Build a record; an unknown field or a broken rule becomes a ValidationError."""
     try:
-        return evolve(record, **patch)  # pyright: ignore[reportArgumentType]
+        return make(*args, **kwargs)
     except (TypeError, ValueError) as e:
         raise ValidationError(str(e)) from e
+
+
+def patched[T](record: T, patch: Mapping[str, object]) -> T:
+    """``record`` with ``patch`` applied; a broken rule becomes a ValidationError."""
+    return built(evolve, record, **patch)  # pyright: ignore[reportArgumentType]
 
 
 async def require_item(uow: UnitOfWorkProtocol, item_id: UUID) -> WorkItem:

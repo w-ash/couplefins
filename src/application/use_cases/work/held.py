@@ -167,7 +167,7 @@ class SettleChangeUseCase:
                 change,
                 state="settled",
                 settled_by_person_id=person,
-                settled_at=command.ctx.when,
+                settled_at=command.ctx.at,
                 settled_outcome="applied" if command.apply else "refused",
             )
             await uow.tracker_changes.save(settled)

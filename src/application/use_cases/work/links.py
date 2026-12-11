@@ -126,7 +126,7 @@ class SetDateUseCase:
                 ),
                 None,
             )
-            confirmed = command.confirmed_on or command.ctx.when.date()
+            confirmed = command.confirmed_on or command.ctx.at.date()
             updated = (
                 evolve(
                     current,

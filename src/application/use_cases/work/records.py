@@ -10,6 +10,7 @@ from src.application.use_cases._shared.tracker_writes import (
     PLACES,
     ChangeRecorder,
     WriteContext,
+    built,
     patched,
 )
 from src.domain.entities.work import Party, PartyKind, Place
@@ -31,15 +32,13 @@ class CreatePartyUseCase:
         self, command: CreatePartyCommand, uow: UnitOfWorkProtocol
     ) -> Party:
         recorder = ChangeRecorder.start(command.ctx)
-        try:
-            party = Party(
-                id=uuid4(),
-                name=command.name.strip(),
-                kind=command.kind,
-                **command.fields,  # pyright: ignore[reportArgumentType]
-            )
-        except (TypeError, ValueError) as e:
-            raise ValidationError(str(e)) from e
+        party = built(
+            Party,
+            id=uuid4(),
+            name=command.name.strip(),
+            kind=command.kind,
+            **command.fields,  # pyright: ignore[reportArgumentType]
+        )
         async with uow:
             saved = await uow.parties.save(party)
             recorder.record_entity(PARTIES, None, saved, saved.id)
@@ -87,14 +86,12 @@ class CreatePlaceUseCase:
         self, command: CreatePlaceCommand, uow: UnitOfWorkProtocol
     ) -> Place:
         recorder = ChangeRecorder.start(command.ctx)
-        try:
-            place = Place(
-                id=uuid4(),
-                name=command.name.strip(),
-                **command.fields,  # pyright: ignore[reportArgumentType]
-            )
-        except (TypeError, ValueError) as e:
-            raise ValidationError(str(e)) from e
+        place = built(
+            Place,
+            id=uuid4(),
+            name=command.name.strip(),
+            **command.fields,  # pyright: ignore[reportArgumentType]
+        )
         async with uow:
             if (
                 place.part_of_id is not None
