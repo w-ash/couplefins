@@ -1,12 +1,12 @@
 """The couple's settlements: payments between the partners, waivers, and the
 rows that carry them."""
 
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 import uuid
 from uuid import UUID
 
-import attrs
 from attrs import Factory, define, evolve, field
 
 from src.application.use_cases._shared.command_validators import (
@@ -38,14 +38,14 @@ from src.application.use_cases._shared.transaction_pipeline import (
     reject_joint_rows,
 )
 from src.application.use_cases._shared.transaction_reads import fetch_payer_rows
-from src.application.use_cases._shared.upload_status import build_upload_statuses
+from src.application.use_cases._shared.upload_status import load_upload_statuses
 from src.domain import settlement_matching
 from src.domain.constants import CoupleDefaults
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_transaction_link import SettlementTransactionLink
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ValidationError
-from src.domain.ledger import MonthKey, SettlementLedger
+from src.domain.ledger import MonthKey, SettlementLedger, year_row
 from src.domain.money import to_cents
 from src.domain.months import month_bounds, month_of
 from src.domain.reconciliation import SettlementResult
@@ -69,6 +69,29 @@ class RecordSettlementCommand:
 
 
 _AMOUNT_MISMATCH_THRESHOLD = Decimal("0.20")
+
+
+async def _link_legs(
+    uow: UnitOfWorkProtocol, settlement_id: UUID, transaction_ids: Iterable[UUID]
+) -> None:
+    """Link the rows to the settlement as its transfer legs."""
+    await uow.settlement_transaction_links.save_batch([
+        SettlementTransactionLink(
+            id=uuid.uuid4(), settlement_id=settlement_id, transaction_id=tx_id
+        )
+        for tx_id in transaction_ids
+    ])
+
+
+async def _set_settlement_flag(
+    uow: UnitOfWorkProtocol, rows: Iterable[Transaction], value: bool
+) -> None:
+    """Set `is_settlement` to `value` on each row that differs."""
+    for tx in rows:
+        if tx.is_settlement != value:
+            await uow.transactions.update_mutable_fields(
+                evolve(tx, is_settlement=value)
+            )
 
 
 @define(frozen=True, slots=True)
@@ -149,20 +172,8 @@ async def record_settlement(
     await allocate_and_save_portions(uow, saved, ledger.months, command.covered_months)
 
     if linked_txs:
-        links = [
-            SettlementTransactionLink(
-                id=uuid.uuid4(),
-                settlement_id=saved.id,
-                transaction_id=tx_id,
-            )
-            for tx_id in command.linked_transaction_ids
-        ]
-        await uow.settlement_transaction_links.save_batch(links)
-
-        for tx in linked_txs:
-            if not tx.is_settlement:
-                updated = attrs.evolve(tx, is_settlement=True)
-                await uow.transactions.update_mutable_fields(updated)
+        await _link_legs(uow, saved.id, command.linked_transaction_ids)
+        await _set_settlement_flag(uow, linked_txs, True)
 
     await uow.commit()
     return RecordSettlementResult(settlement=saved, warnings=warnings)
@@ -192,13 +203,7 @@ async def _missing_upload_warnings(
     amount may be premature."""
     if not open_months:
         return []
-    start, end = month_bounds(*max(open_months))
-    statuses = build_upload_statuses(
-        ctx.persons,
-        await uow.uploads.get_by_person_ids_with_transactions_in_date_range(
-            ctx.person_ids, start, end
-        ),
-    )
+    statuses = await load_upload_statuses(uow, ctx, month_bounds(*max(open_months)))
     return [
         f"No upload from {us.person_name} yet — the waived amount may be premature"
         for us in statuses
@@ -217,8 +222,7 @@ def _waive_scope(
     ]
     if waive_year is None:
         return ledger.outstanding, open_months
-    year_row = next((row for row in ledger.years if row.year == waive_year), None)
-    return (year_row.balance if year_row else None), open_months
+    return year_row(ledger.years, waive_year).balance, open_months
 
 
 async def record_waived_settlement(
@@ -285,11 +289,7 @@ async def delete_settlement(uow: UnitOfWorkProtocol, settlement_id: uuid.UUID) -
     # exist via the candidate window).
     await assert_months_open(uow, months_of(linked_txs))
 
-    for tx in linked_txs:
-        if tx.is_settlement:
-            await uow.transactions.update_mutable_fields(
-                evolve(tx, is_settlement=False)
-            )
+    await _set_settlement_flag(uow, linked_txs, False)
 
     await uow.settlement_transaction_links.delete_by_settlement_id(settlement.id)
     await uow.settlement_portions.delete_by_settlement_id(settlement.id)
@@ -319,7 +319,7 @@ async def mark_transaction_as_settlement(
     if is_settlement:
         reject_joint_rows([tx], NOT_A_SETTLEMENT_LEG)
 
-    if is_settlement and settlement_id and settlement:
+    if settlement:
         await assert_transactions_not_linked(uow, [transaction_id])
         # A leg whose sign and payer contradict the settlement's
         # stored direction is the same corruption the record path
@@ -327,12 +327,7 @@ async def mark_transaction_as_settlement(
         assert_legs_match_direction(
             [tx], settlement.from_person_id, settlement.to_person_id
         )
-        link = SettlementTransactionLink(
-            id=uuid.uuid4(),
-            settlement_id=settlement_id,
-            transaction_id=transaction_id,
-        )
-        await uow.settlement_transaction_links.save_batch([link])
+        await _link_legs(uow, settlement.id, [transaction_id])
 
     if not is_settlement:
         # Unmarking must drop any stale links, or the transaction
@@ -340,10 +335,7 @@ async def mark_transaction_as_settlement(
         # outstanding split.
         await uow.settlement_transaction_links.delete_by_transaction_id(transaction_id)
 
-    if tx.is_settlement != is_settlement:
-        updated = attrs.evolve(tx, is_settlement=is_settlement)
-        await uow.transactions.update_mutable_fields(updated)
-
+    await _set_settlement_flag(uow, [tx], is_settlement)
     await uow.commit()
 
 
@@ -368,9 +360,8 @@ async def unlink_settlement_transaction(
         remaining = await uow.settlement_transaction_links.get_by_transaction_id(
             transaction_id
         )
-        if not remaining and tx.is_settlement:
-            updated = attrs.evolve(tx, is_settlement=False)
-            await uow.transactions.update_mutable_fields(updated)
+        if not remaining:
+            await _set_settlement_flag(uow, [tx], False)
 
     await uow.commit()
     return deleted > 0

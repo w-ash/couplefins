@@ -477,10 +477,12 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
     )
     household_spending_ytd = total_spending(HouseholdLens(), ytd_household_txs)
 
-    uploads = await uow.uploads.get_by_person_ids_with_transactions_in_period(
-        ctx.person_ids, command.year, active_month
+    upload_statuses = build_upload_statuses(
+        ctx.persons,
+        await uow.uploads.get_by_person_ids_with_transactions_in_period(
+            ctx.person_ids, command.year, active_month
+        ),
     )
-    upload_statuses = build_upload_statuses(ctx.persons, uploads)
 
     current_period = next((p for p in year_periods if p.month == active_month), None)
 

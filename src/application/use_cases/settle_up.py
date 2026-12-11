@@ -12,7 +12,6 @@ from src.application.use_cases._shared.reconciliation_context import (
 )
 from src.application.use_cases._shared.settlement_math import (
     LedgerSettlementRecord,
-    load_month_audit_snapshot,
     load_settlement_ledger,
 )
 from src.application.use_cases._shared.transaction_reads import (
@@ -21,18 +20,22 @@ from src.application.use_cases._shared.transaction_reads import (
 from src.application.use_cases._shared.transactions import (
     find_all_unmapped_categories,
 )
-from src.application.use_cases._shared.upload_status import UploadStatus
+from src.application.use_cases._shared.upload_status import (
+    UploadStatus,
+    load_upload_statuses,
+)
 from src.domain.entities.category import Category
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
 from src.domain.ledger import LedgerMonth, LedgerYear, year_row
+from src.domain.months import month_bounds
 from src.domain.reconciliation import (
     PayerGroupSummary,
     PayerSplitSummary,
-    ReconciliationSummary,
     SettlementResult,
     compute_payer_group_summaries,
     compute_payer_split_summaries,
+    reconcile,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -73,19 +76,6 @@ def _pad_years(years: list[LedgerYear], ensure: set[int]) -> list[LedgerYear]:
     return [year_row(years, year) for year in sorted(wanted)]
 
 
-def _compute_audit_splits(
-    summary: ReconciliationSummary,
-    persons: list[Person],
-) -> tuple[list[PayerSplitSummary], list[PayerGroupSummary]]:
-    person_ids = [p.id for p in persons]
-    return (
-        compute_payer_split_summaries(summary.split_transactions, person_ids),
-        compute_payer_group_summaries(
-            summary.split_transactions, person_ids, summary.category_lookup
-        ),
-    )
-
-
 def _build_finalization_warnings(
     is_finalized: bool,
     upload_statuses: list[UploadStatus],
@@ -122,9 +112,18 @@ async def get_settle_up_data(
     ctx = await load_reconciliation_context(uow)
 
     bundle = await load_settlement_ledger(uow, ctx)
-    snapshot = await load_month_audit_snapshot(
-        uow, command.year, command.month, ctx, bundle.transactions
+    # The month's audit, scoped from the rows the ledger was computed from.
+    start, end = window = month_bounds(command.year, command.month)
+    transactions = [tx for tx in bundle.transactions if start <= tx.date <= end]
+    summary = reconcile(
+        transactions,
+        ctx.persons,
+        ctx.categories,
+        ctx.category_groups,
+        start_date=start,
+        end_date=end,
     )
+    upload_statuses = await load_upload_statuses(uow, ctx, window)
 
     years = _pad_years(
         list(bundle.ledger.years),
@@ -132,10 +131,6 @@ async def get_settle_up_data(
     )
     # _pad_years guarantees the selected year is present.
     selected_year = year_row(years, command.year)
-
-    payer_splits, payer_group_splits = _compute_audit_splits(
-        snapshot.summary, ctx.persons
-    )
 
     is_finalized, finalized_at = await load_period_status(
         uow, command.year, command.month
@@ -145,10 +140,10 @@ async def get_settle_up_data(
     # that year's balance, not an all-time figure.
     warnings = _build_finalization_warnings(
         is_finalized,
-        snapshot.upload_statuses,
+        upload_statuses,
         command.year,
         selected_year.balance,
-        snapshot.transactions,
+        transactions,
         ctx.categories,
     )
 
@@ -158,13 +153,17 @@ async def get_settle_up_data(
         years=years,
         months=list(bundle.ledger.months),
         settlements=bundle.records,
-        upload_statuses=snapshot.upload_statuses,
+        upload_statuses=upload_statuses,
         persons=ctx.persons,
         is_finalized=is_finalized,
         finalized_at=finalized_at,
-        transaction_count=snapshot.summary.transaction_count,
+        transaction_count=summary.transaction_count,
         latest_transaction_month=await fetch_latest_spending_month(uow, ctx),
         finalization_warnings=warnings,
-        payer_splits=payer_splits,
-        payer_group_splits=payer_group_splits,
+        payer_splits=compute_payer_split_summaries(
+            summary.split_transactions, ctx.person_ids
+        ),
+        payer_group_splits=compute_payer_group_summaries(
+            summary.split_transactions, ctx.person_ids, summary.category_lookup
+        ),
     )

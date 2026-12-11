@@ -24,7 +24,7 @@ from src.application.use_cases._shared.transactions import (
 )
 from src.application.use_cases._shared.upload_status import (
     UploadStatus,
-    build_upload_statuses,
+    load_upload_statuses,
 )
 from src.domain.entities.category_group import GroupKind
 from src.domain.entities.person import Person
@@ -129,9 +129,6 @@ async def get_reconciliation(
         tag_filter=command.tag_filter,
     )
     transactions = rows.listed
-    uploads = await uow.uploads.get_by_person_ids_with_transactions_in_date_range(
-        ctx.person_ids, command.start_date, command.end_date
-    )
 
     is_finalized: bool | None = None
     finalized_at: datetime | None = None
@@ -161,7 +158,7 @@ async def get_reconciliation(
         settlement=compute_gross_settlement(settlement_txs, ctx.person_ids),
     )
 
-    upload_statuses = build_upload_statuses(ctx.persons, uploads)
+    upload_statuses = await load_upload_statuses(uow, ctx, window)
     tx_categories = {tx.category for tx in transactions}
     unmapped = find_all_unmapped_categories(ctx.categories, tx_categories)
 
