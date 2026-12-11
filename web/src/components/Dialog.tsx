@@ -1,15 +1,25 @@
 import { X } from "lucide-react";
-import { type FormEvent, type ReactNode, useId } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
 import { useDialogSync } from "@/hooks/useDialogSync";
 import { cn } from "@/lib/cn";
 
+const FIELD =
+  "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)";
+
 /**
  * A modal with a title and a close button: a bottom sheet on phones, a centered card from `sm` up.
  * The body scrolls under the title, and renders only while open, so a form in it starts fresh.
- * The close button comes last in focus order, so focus opens on the body.
+ * Opening focuses the body's element marked `data-autofocus`, else its first field.
+ * The close button comes last in focus order.
  */
 export function Dialog({
   open,
@@ -27,7 +37,18 @@ export function Dialog({
   children: ReactNode;
 }) {
   const dialogRef = useDialogSync(open);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+
+  // Runs after useDialogSync's effect, so after showModal() has set its own focus.
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!open || !body) return;
+    (
+      body.querySelector<HTMLElement>("[data-autofocus]") ??
+      body.querySelector<HTMLElement>(FIELD)
+    )?.focus();
+  }, [open]);
 
   return (
     <dialog
@@ -52,7 +73,9 @@ export function Dialog({
               </div>
             )}
           </div>
-          <div className="min-h-0 overflow-y-auto px-6 py-1">{children}</div>
+          <div ref={bodyRef} className="min-h-0 overflow-y-auto px-6 py-1">
+            {children}
+          </div>
           <IconButton
             label="Close"
             icon={X}
