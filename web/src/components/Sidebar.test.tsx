@@ -18,7 +18,10 @@ describe("Sidebar", () => {
       currentPersonName: "Alice",
     });
     server.use(
-      http.post("/api/v1/auth/logout", () => HttpResponse.json({ ok: true })),
+      http.post(
+        "/api/v1/auth/logout",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     );
   });
 

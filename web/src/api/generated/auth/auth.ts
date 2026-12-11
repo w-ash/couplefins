@@ -288,9 +288,9 @@ export const getLoginUrl = () => {
 /**
  * @summary Login
  */
-export const login = async (loginRequest: LoginRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+export const login = async (loginRequest: LoginRequest, options?: Parameters<typeof customFetch>[1]): Promise<PersonResponse> => {
 
-  return customFetch<unknown>(getLoginUrl(),
+  return customFetch<PersonResponse>(getLoginUrl(),
   {
     ...options,
     method: 'POST',
@@ -359,9 +359,9 @@ export const useLogin = <TError = HTTPValidationError,
 /**
  * @summary Logout
  */
-export const logout = async ( options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+export const logout = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<unknown>(getLogoutUrl(),
+  return customFetch<void>(getLogoutUrl(),
   {
     ...options,
     method: 'POST'
@@ -430,9 +430,9 @@ export const useLogout = <TError = unknown,
 /**
  * @summary Set Initial Password
  */
-export const setInitialPassword = async (setInitialPasswordRequest: SetInitialPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+export const setInitialPassword = async (setInitialPasswordRequest: SetInitialPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<PersonResponse> => {
 
-  return customFetch<unknown>(getSetInitialPasswordUrl(),
+  return customFetch<PersonResponse>(getSetInitialPasswordUrl(),
   {
     ...options,
     method: 'POST',
@@ -601,9 +601,9 @@ export const getChangePasswordUrl = () => {
 /**
  * @summary Change Password
  */
-export const changePassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+export const changePassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<unknown>(getChangePasswordUrl(),
+  return customFetch<void>(getChangePasswordUrl(),
   {
     ...options,
     method: 'POST',
@@ -672,9 +672,9 @@ export const useChangePassword = <TError = HTTPValidationError,
 /**
  * @summary Reset Partner Password
  */
-export const resetPartnerPassword = async (resetPartnerPasswordRequest: ResetPartnerPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+export const resetPartnerPassword = async (resetPartnerPasswordRequest: ResetPartnerPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<unknown>(getResetPartnerPasswordUrl(),
+  return customFetch<void>(getResetPartnerPasswordUrl(),
   {
     ...options,
     method: 'POST',

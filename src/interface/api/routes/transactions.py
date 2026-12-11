@@ -9,7 +9,6 @@ from src.application.use_cases import transactions
 from src.application.use_cases.transactions import (
     BulkModifyTagsCommand,
     BulkUpdateTransactionsCommand,
-    SplitEntry,
     Unset,
 )
 from src.infrastructure.events.event_bus import event_bus
@@ -23,8 +22,6 @@ from src.interface.api.schemas.transactions import (
     TransactionChangesRequest,
     TransactionEditHistoryResponse,
     TransactionEditResponse,
-    UpdateSplitsRequest,
-    UpdateSplitsResponse,
     UpdateTransactionRequest,
     UpdateTransactionResponse,
 )
@@ -68,26 +65,6 @@ def _command_fields(body: TransactionChangesRequest) -> _CommandFields:
 @router.get("/tags")
 async def get_tags() -> list[str]:
     return await execute_use_case(transactions.get_tags)
-
-
-@router.patch("/transactions/splits")
-async def update_splits(
-    body: UpdateSplitsRequest,
-    current_user: CurrentUser,
-) -> UpdateSplitsResponse:
-    updated_count = await execute_use_case(
-        transactions.update_transaction_splits,
-        [
-            SplitEntry(
-                transaction_id=entry.transaction_id,
-                payer_percentage=entry.payer_percentage,
-            )
-            for entry in body.splits
-        ],
-        current_user.id,
-    )
-    event_bus.broadcast("transactions")
-    return UpdateSplitsResponse(updated_count=updated_count)
 
 
 @router.patch("/transactions/bulk-update")

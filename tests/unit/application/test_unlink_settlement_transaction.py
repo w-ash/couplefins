@@ -23,11 +23,10 @@ class TestUnlinkSettlementTransaction:
         uow.settlement_transaction_links.delete_by_settlement_and_transaction.return_value = 1
         uow.settlement_transaction_links.get_by_transaction_id.return_value = []
         uow.transactions.update_mutable_fields.return_value = tx
-        result = await unlink_settlement_transaction(
+        await unlink_settlement_transaction(
             uow, settlement_id=settlement.id, transaction_id=tx.id
         )
 
-        assert result is True
         uow.transactions.update_mutable_fields.assert_called_once()
         updated_tx = uow.transactions.update_mutable_fields.call_args.args[0]
         assert updated_tx.is_settlement is False
@@ -43,12 +42,25 @@ class TestUnlinkSettlementTransaction:
         uow.settlement_transaction_links.get_by_transaction_id.return_value = [
             remaining_link
         ]
-        result = await unlink_settlement_transaction(
+        await unlink_settlement_transaction(
             uow, settlement_id=settlement.id, transaction_id=tx.id
         )
 
-        assert result is True
         uow.transactions.update_mutable_fields.assert_not_called()
+
+    async def test_a_row_not_linked_raises_not_found(self) -> None:
+        settlement = make_settlement()
+        tx = make_transaction(is_settlement=True)
+        uow = make_mock_uow()
+        uow.settlements.get_by_id.return_value = settlement
+        uow.transactions.get_by_id.return_value = tx
+        uow.settlement_transaction_links.delete_by_settlement_and_transaction.return_value = 0
+        with pytest.raises(NotFoundError, match="not linked"):
+            await unlink_settlement_transaction(
+                uow, settlement_id=settlement.id, transaction_id=tx.id
+            )
+        uow.transactions.update_mutable_fields.assert_not_called()
+        uow.commit.assert_not_called()
 
     async def test_settlement_not_found_raises(self) -> None:
         uow = make_mock_uow()

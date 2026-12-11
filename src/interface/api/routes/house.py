@@ -66,13 +66,12 @@ async def record_manual_entry(
     return ManualEntryResponse.from_domain(row)
 
 
-@router.delete("/house/manual-entries/{transaction_id}")
-async def delete_manual_entry(transaction_id: UUID) -> dict[str, bool]:
+@router.delete("/house/manual-entries/{transaction_id}", status_code=204)
+async def delete_manual_entry(transaction_id: UUID) -> None:
     await execute_use_case(
         manual_transactions.delete_manual_transaction, transaction_id
     )
     event_bus.broadcast("house", "transactions")
-    return {"deleted": True}
 
 
 @router.get("/house/loans")
@@ -113,11 +112,10 @@ async def update_loan_statement(
     return LoanRecordResponse.model_validate(loan)
 
 
-@router.delete("/house/loans/{loan_id}")
-async def delete_loan(loan_id: UUID) -> dict[str, bool]:
+@router.delete("/house/loans/{loan_id}", status_code=204)
+async def delete_loan(loan_id: UUID) -> None:
     await execute_use_case(loans.delete_loan, loan_id)
     event_bus.broadcast("house")
-    return {"deleted": True}
 
 
 @router.post("/house/loans/{loan_id}/payment-obligations", status_code=201)
@@ -155,11 +153,10 @@ async def update_obligation(
     return ObligationRecordResponse.model_validate(obligation)
 
 
-@router.delete("/house/obligations/{obligation_id}")
-async def delete_obligation(obligation_id: UUID) -> dict[str, bool]:
+@router.delete("/house/obligations/{obligation_id}", status_code=204)
+async def delete_obligation(obligation_id: UUID) -> None:
     await execute_use_case(obligations.delete_obligation, obligation_id)
     event_bus.broadcast("house")
-    return {"deleted": True}
 
 
 @router.put("/house/obligations/{obligation_id}/payment")

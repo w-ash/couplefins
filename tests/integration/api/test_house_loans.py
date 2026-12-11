@@ -316,13 +316,13 @@ async def test_a_loan_is_deleted_only_before_it_has_history(
         client, "/loans", {**MORTGAGE, "name": "Typo loan"}, couple.alice
     )
 
-    async def delete(loan_id: object) -> tuple[int, dict]:
+    async def delete(loan_id: object) -> tuple[int, dict | None]:
         response = await client.delete(
             f"/api/v1/house/loans/{loan_id}", auth=couple.alice
         )
-        return response.status_code, response.json()
+        return response.status_code, response.json() if response.content else None
 
-    assert await delete(fresh["id"]) == (200, {"deleted": True})
+    assert await delete(fresh["id"]) == (204, None)
     status, body = await delete(tagged["id"])
     assert (status, "loan:mortgage" in body["error"]["message"]) == (422, True)
     assert (await delete(with_obligation["id"]))[0] == 422
@@ -397,7 +397,7 @@ async def test_an_obligation_is_entered_edited_and_deleted(
 
     deleted = await client.delete(f"/api/v1/house/obligations/{tax['id']}", auth=auth)
 
-    assert deleted.json() == {"deleted": True}
+    assert deleted.status_code == 204
     assert (await client.get("/api/v1/house/obligations", auth=auth)).json() == []
     for method, path, body in [
         ("PUT", f"/obligations/{tax['id']}", TAX),

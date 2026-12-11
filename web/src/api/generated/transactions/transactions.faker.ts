@@ -12,14 +12,11 @@ import type {
   BulkModifyTagsResponse,
   BulkUpdateResponse,
   TransactionEditHistoryResponse,
-  UpdateSplitsResponse,
   UpdateTransactionResponse
 } from '../model';
 
 
 export const getGetTagsResponseMock = (overrideResponse?: string[]): string[] => (overrideResponse ?? Array.from({length: faker.number.int({min: 1, max: 10})}, () => faker.word.sample()))
-
-export const getUpdateSplitsResponseMock = (overrideResponse: Partial<Extract<UpdateSplitsResponse, object>> = {}): UpdateSplitsResponse => ({updated_count: faker.number.int(), ...overrideResponse})
 
 export const getBulkUpdateTransactionsResponseMock = (overrideResponse: Partial<Extract<BulkUpdateResponse, object>> = {}): BulkUpdateResponse => ({updated_count: faker.number.int(), ...overrideResponse})
 

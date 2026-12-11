@@ -44,10 +44,9 @@ async def post_settlement_merchant(
     return SettlementMerchantResponse.model_validate(merchant)
 
 
-@router.delete("/settings/settlement-merchants/{merchant_id}")
-async def delete_settlement_merchant(merchant_id: UUID) -> dict[str, bool]:
+@router.delete("/settings/settlement-merchants/{merchant_id}", status_code=204)
+async def delete_settlement_merchant(merchant_id: UUID) -> None:
     await execute_use_case(settlement_merchants.delete_settlement_merchant, merchant_id)
-    return {"deleted": True}
 
 
 @router.get("/settings/accounts")

@@ -26,7 +26,6 @@ import type {
 import type {
   AccountsResponse,
   CreateSettlementMerchantRequest,
-  DeleteSettlementMerchant200,
   HTTPValidationError,
   MarkAccountJointRequest,
   MarkAccountJointResponse,
@@ -258,9 +257,9 @@ export const usePostSettlementMerchant = <TError = HTTPValidationError,
 /**
  * @summary Delete Settlement Merchant
  */
-export const deleteSettlementMerchant = async (merchantId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteSettlementMerchant200> => {
+export const deleteSettlementMerchant = async (merchantId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<DeleteSettlementMerchant200>(getDeleteSettlementMerchantUrl(merchantId),
+  return customFetch<void>(getDeleteSettlementMerchantUrl(merchantId),
   {
     ...options,
     method: 'DELETE'

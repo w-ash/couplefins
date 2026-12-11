@@ -42,8 +42,7 @@ async def test_delete_merchant(client: AsyncClient, couple: Couple) -> None:
     response = await client.delete(
         f"/api/v1/settings/settlement-merchants/{merchant_id}", auth=couple.alice
     )
-    assert response.status_code == 200
-    assert response.json()["deleted"] is True
+    assert response.status_code == 204
 
 
 async def test_requires_auth(client: AsyncClient) -> None:

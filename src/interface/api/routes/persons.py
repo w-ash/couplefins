@@ -7,7 +7,7 @@ from src.application.runner import execute_use_case
 from src.application.use_cases import adjustments, persons
 from src.application.use_cases.adjustments import ExportAdjustmentsCommand
 from src.application.use_cases.persons import SetupCoupleCommand
-from src.domain.exceptions import ValidationError
+from src.domain.exceptions import ForbiddenError
 from src.infrastructure.auth.password import hash_password
 from src.interface.api.dependencies import CurrentUser
 from src.interface.api.schemas.persons import (
@@ -49,7 +49,7 @@ async def update_person(
     current_user: CurrentUser,
 ) -> PersonResponse:
     if person_id != current_user.id:
-        raise ValidationError("You can only update your own profile")
+        raise ForbiddenError("You can only update your own profile")
     person = await execute_use_case(
         persons.update_person,
         person_id,

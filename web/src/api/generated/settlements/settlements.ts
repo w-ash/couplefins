@@ -24,7 +24,6 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  DeleteSettlementResponse,
   GetSettleUpDataParams,
   GetSettlementCandidatesParams,
   HTTPValidationError,
@@ -34,8 +33,7 @@ import type {
   RecordSettlementResponse,
   RecordWaivedSettlementRequest,
   SettleUpDataResponse,
-  SettlementCandidateResponse,
-  UnlinkSettlementTransaction200
+  SettlementCandidateResponse
 } from '../model';
 
 import { customFetch } from '../../client.ts';
@@ -340,9 +338,9 @@ export const getDeleteSettlementUrl = (settlementId: string,) => {
 /**
  * @summary Delete Settlement
  */
-export const deleteSettlement = async (settlementId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteSettlementResponse> => {
+export const deleteSettlement = async (settlementId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<DeleteSettlementResponse>(getDeleteSettlementUrl(settlementId),
+  return customFetch<void>(getDeleteSettlementUrl(settlementId),
   {
     ...options,
     method: 'DELETE'
@@ -591,9 +589,9 @@ export const getUnlinkSettlementTransactionUrl = (settlementId: string,
  * @summary Unlink Settlement Transaction
  */
 export const unlinkSettlementTransaction = async (settlementId: string,
-    transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<UnlinkSettlementTransaction200> => {
+    transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<UnlinkSettlementTransaction200>(getUnlinkSettlementTransactionUrl(settlementId,transactionId),
+  return customFetch<void>(getUnlinkSettlementTransactionUrl(settlementId,transactionId),
   {
     ...options,
     method: 'DELETE'

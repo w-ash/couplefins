@@ -23,12 +23,11 @@ import type {
 
 import {
   getFinalizePeriodResponseMock,
-  getGetPeriodStatusResponseMock,
   getGetReconciliationResponseMock,
   getUnfinalizePeriodResponseMock
 } from './reconciliation.faker.ts';
 
-export { getGetReconciliationResponseMock, getFinalizePeriodResponseMock, getUnfinalizePeriodResponseMock, getGetPeriodStatusResponseMock } from './reconciliation.faker.ts';
+export { getGetReconciliationResponseMock, getFinalizePeriodResponseMock, getUnfinalizePeriodResponseMock } from './reconciliation.faker.ts';
 
 
 export const getGetReconciliationMockHandler = (overrideResponse?: ReconciliationResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReconciliationResponse> | ReconciliationResponse), options?: RequestHandlerOptions) => {
@@ -66,21 +65,8 @@ export const getUnfinalizePeriodMockHandler = (overrideResponse?: PeriodStatusRe
       })
   }, options)
 }
-
-export const getGetPeriodStatusMockHandler = (overrideResponse?: PeriodStatusResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PeriodStatusResponse> | PeriodStatusResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/reconciliation/period-status', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetPeriodStatusResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
 export const getReconciliationMock = () => [
   getGetReconciliationMockHandler(),
   getFinalizePeriodMockHandler(),
-  getUnfinalizePeriodMockHandler(),
-  getGetPeriodStatusMockHandler()
+  getUnfinalizePeriodMockHandler()
 ]

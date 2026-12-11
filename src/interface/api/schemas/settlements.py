@@ -253,10 +253,6 @@ class RecordSettlementResponse(BaseModel):
     warnings: list[str]
 
 
-class DeleteSettlementResponse(BaseModel):
-    deleted: bool
-
-
 class MarkTransactionResponse(BaseModel):
     transaction_id: UUID
     is_settlement: bool

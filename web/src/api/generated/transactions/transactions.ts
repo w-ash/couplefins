@@ -30,8 +30,6 @@ import type {
   BulkUpdateResponse,
   HTTPValidationError,
   TransactionEditHistoryResponse,
-  UpdateSplitsRequest,
-  UpdateSplitsResponse,
   UpdateTransactionRequest,
   UpdateTransactionResponse
 } from '../model';
@@ -178,78 +176,7 @@ export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError =
 
 
 
-export const getUpdateSplitsUrl = () => {
-
-
-
-
-  return `/api/v1/transactions/splits`
-}
-
-/**
- * @summary Update Splits
- */
-export const updateSplits = async (updateSplitsRequest: UpdateSplitsRequest, options?: Parameters<typeof customFetch>[1]): Promise<UpdateSplitsResponse> => {
-
-  return customFetch<UpdateSplitsResponse>(getUpdateSplitsUrl(),
-  {
-    ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateSplitsRequest)
-  }
-);}
-
-
-
-
-
-export const getUpdateSplitsMutationKey = () => ['updateSplits'] as const;
-
-export const getUpdateSplitsMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSplits>>, TError,UpdateSplitsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateSplits>>, TError,UpdateSplitsMutationVariables, TContext> => {
-
-const mutationKey = getUpdateSplitsMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSplits>>, UpdateSplitsMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  updateSplits(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateSplitsMutationResult = NonNullable<Awaited<ReturnType<typeof updateSplits>>>
-    export type UpdateSplitsMutationBody = UpdateSplitsRequest
-    export type UpdateSplitsMutationError = HTTPValidationError
-    export type UpdateSplitsMutationVariables = {data: UpdateSplitsRequest}
-
-    /** @summary Update Splits */
-export const useUpdateSplits = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSplits>>, TError,UpdateSplitsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateSplits>>,
-        TError,
-        UpdateSplitsMutationVariables,
-        TContext
-      > => {
-      return useMutation(getUpdateSplitsMutationOptions(options), queryClient);
-    }
-    export const getBulkUpdateTransactionsUrl = () => {
+export const getBulkUpdateTransactionsUrl = () => {
 
 
 

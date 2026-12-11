@@ -341,7 +341,7 @@ describe("HousePage", () => {
       ),
       http.delete("/api/v1/house/manual-entries/:id", ({ params }) => {
         deleted = params.id as string;
-        return HttpResponse.json({ deleted: true });
+        return new HttpResponse(null, { status: 204 });
       }),
     );
     const user = userEvent.setup();
@@ -957,7 +957,7 @@ describe("HousePage", () => {
       server.use(
         http.delete("/api/v1/house/obligations/:id", ({ params }) => {
           deleted = params.id as string;
-          return HttpResponse.json({ deleted: true });
+          return new HttpResponse(null, { status: 204 });
         }),
       );
       const user = userEvent.setup();

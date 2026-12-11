@@ -9,6 +9,25 @@ SPLIT_CSV = monarch_csv(
 )
 
 
+@pytest.mark.parametrize("path", ["/api/v1/settlements", "/api/v1/settlements/waive"])
+async def test_a_settlement_between_others_is_forbidden(
+    client: AsyncClient, couple: Couple, path: str
+) -> None:
+    response = await client.post(
+        path,
+        json={
+            "amount": 50.0,
+            "from_person_id": couple.bob_id,
+            "to_person_id": "00000000-0000-0000-0000-000000000001",
+            "method": "Venmo",
+            "covered_months": [{"year": 2026, "month": 1}],
+        },
+        auth=couple.alice,
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+
 def _month(data: dict, year: int, month: int) -> dict:
     return next(m for m in data["months"] if (m["year"], m["month"]) == (year, month))
 
@@ -266,7 +285,7 @@ async def test_deleting_a_settlement_removes_its_portions(
     delete = await client.delete(
         f"/api/v1/settlements/{settlement_id}", auth=couple.alice
     )
-    assert delete.status_code == 200
+    assert delete.status_code == 204
 
     settle_up = await client.get(
         "/api/v1/settle-up",
@@ -343,3 +362,10 @@ async def test_mark_transaction_link_hygiene(
         auth=couple.alice,
     )
     assert relink.status_code == 200
+
+    unlink_path = f"/api/v1/settlements/{settlement_id}/links/{tx_id}"
+    unlinked = await client.delete(unlink_path, auth=couple.alice)
+    assert unlinked.status_code == 204
+    again = await client.delete(unlink_path, auth=couple.alice)
+    assert again.status_code == 404
+    assert "not linked" in again.json()["error"]["message"]

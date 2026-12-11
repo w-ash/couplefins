@@ -19,9 +19,6 @@ import type {
   CoOwnedAssetResponse,
   CreateLoanRequest,
   CreateObligationRequest,
-  DeleteLoan200,
-  DeleteManualEntry200,
-  DeleteObligation200,
   HouseResponse,
   LoanPaymentObligationsRequest,
   LoanRecordResponse,
@@ -42,9 +39,6 @@ import {
   getCloseLoanResponseMock,
   getCreateLoanResponseMock,
   getCreateObligationResponseMock,
-  getDeleteLoanResponseMock,
-  getDeleteManualEntryResponseMock,
-  getDeleteObligationResponseMock,
   getFindObligationPaymentCandidatesResponseMock,
   getGetCoOwnedAssetResponseMock,
   getGetHouseResponseMock,
@@ -59,7 +53,7 @@ import {
   getUpdateObligationResponseMock
 } from './house.faker.ts';
 
-export { getGetHouseResponseMock, getGetCoOwnedAssetResponseMock, getSaveCoOwnedAssetResponseMock, getListManualEntriesResponseMock, getRecordManualEntryResponseMock, getDeleteManualEntryResponseMock, getListLoansResponseMock, getCreateLoanResponseMock, getReplaceLoanResponseMock, getCloseLoanResponseMock, getUpdateLoanStatementResponseMock, getDeleteLoanResponseMock, getAddLoanPaymentObligationsResponseMock, getListObligationsResponseMock, getCreateObligationResponseMock, getUpdateObligationResponseMock, getDeleteObligationResponseMock, getMarkObligationPaidResponseMock, getFindObligationPaymentCandidatesResponseMock } from './house.faker.ts';
+export { getGetHouseResponseMock, getGetCoOwnedAssetResponseMock, getSaveCoOwnedAssetResponseMock, getListManualEntriesResponseMock, getRecordManualEntryResponseMock, getListLoansResponseMock, getCreateLoanResponseMock, getReplaceLoanResponseMock, getCloseLoanResponseMock, getUpdateLoanStatementResponseMock, getAddLoanPaymentObligationsResponseMock, getListObligationsResponseMock, getCreateObligationResponseMock, getUpdateObligationResponseMock, getMarkObligationPaidResponseMock, getFindObligationPaymentCandidatesResponseMock } from './house.faker.ts';
 
 
 export const getGetHouseMockHandler = (overrideResponse?: HouseResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<HouseResponse> | HouseResponse), options?: RequestHandlerOptions) => {
@@ -122,14 +116,12 @@ export const getRecordManualEntryMockHandler = (overrideResponse?: ManualEntryRe
   }, options)
 }
 
-export const getDeleteManualEntryMockHandler = (overrideResponse?: DeleteManualEntry200 | ((info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0]) => Promise<DeleteManualEntry200> | DeleteManualEntry200), options?: RequestHandlerOptions) => {
+export const getDeleteManualEntryMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ transactionId: string }>('*/api/v1/house/manual-entries/:transactionId', async (info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getDeleteManualEntryResponseMock(),
-      { status: 200
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -194,14 +186,12 @@ export const getUpdateLoanStatementMockHandler = (overrideResponse?: LoanRecordR
   }, options)
 }
 
-export const getDeleteLoanMockHandler = (overrideResponse?: DeleteLoan200 | ((info: Parameters<HttpResponseResolver<{ loanId: string }>>[0]) => Promise<DeleteLoan200> | DeleteLoan200), options?: RequestHandlerOptions) => {
+export const getDeleteLoanMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ loanId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ loanId: string }>('*/api/v1/house/loans/:loanId', async (info: Parameters<HttpResponseResolver<{ loanId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getDeleteLoanResponseMock(),
-      { status: 200
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -254,14 +244,12 @@ export const getUpdateObligationMockHandler = (overrideResponse?: ObligationReco
   }, options)
 }
 
-export const getDeleteObligationMockHandler = (overrideResponse?: DeleteObligation200 | ((info: Parameters<HttpResponseResolver<{ obligationId: string }>>[0]) => Promise<DeleteObligation200> | DeleteObligation200), options?: RequestHandlerOptions) => {
+export const getDeleteObligationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ obligationId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ obligationId: string }>('*/api/v1/house/obligations/:obligationId', async (info: Parameters<HttpResponseResolver<{ obligationId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getDeleteObligationResponseMock(),
-      { status: 200
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }

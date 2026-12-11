@@ -26,5 +26,3 @@ export const getFinalizePeriodResponseMock = (overrideResponse: Partial<Extract<
 
 export const getUnfinalizePeriodResponseMock = (overrideResponse: Partial<Extract<PeriodStatusResponse, object>> = {}): PeriodStatusResponse => ({is_finalized: faker.datatype.boolean(), finalized_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z',null,]), notes: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getGetPeriodStatusResponseMock = (overrideResponse: Partial<Extract<PeriodStatusResponse, object>> = {}): PeriodStatusResponse => ({is_finalized: faker.datatype.boolean(), finalized_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z',null,]), notes: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
-

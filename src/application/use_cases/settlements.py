@@ -38,7 +38,7 @@ from src.domain.constants import CoupleDefaults
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_transaction_link import SettlementTransactionLink
 from src.domain.entities.transaction import Transaction
-from src.domain.exceptions import ValidationError
+from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.joint import NOT_A_SETTLEMENT_LEG, reject_joint_rows
 from src.domain.ledger import MonthKey, SettlementLedger, year_row
 from src.domain.money import to_cents
@@ -340,8 +340,8 @@ async def mark_transaction_as_settlement(
 
 async def unlink_settlement_transaction(
     uow: UnitOfWorkProtocol, settlement_id: UUID, transaction_id: UUID
-) -> bool:
-    """Unlink a row from a settlement. Return False when it was not linked."""
+) -> None:
+    """Unlink a row from a settlement. Raise NotFoundError when it is not linked."""
     await require_by_id(uow.settlements.get_by_id, settlement_id, "Settlement")
     tx = await require_by_id(uow.transactions.get_by_id, transaction_id, "Transaction")
 
@@ -355,15 +355,15 @@ async def unlink_settlement_transaction(
         )
     )
 
-    if deleted > 0:
-        remaining = await uow.settlement_transaction_links.get_by_transaction_id(
-            transaction_id
-        )
-        if not remaining:
-            await _set_settlement_flag(uow, [tx], False)
+    if not deleted:
+        raise NotFoundError("That transaction is not linked to that settlement")
+    remaining = await uow.settlement_transaction_links.get_by_transaction_id(
+        transaction_id
+    )
+    if not remaining:
+        await _set_settlement_flag(uow, [tx], False)
 
     await uow.commit()
-    return deleted > 0
 
 
 _DATE_PADDING = timedelta(days=7)

@@ -174,7 +174,7 @@ async def test_unlink_reports_a_link_gone_meanwhile(uow: AsyncMock) -> None:
         {"settlement_id": str(settlement.id), "transaction_id": str(tx.id)},
     )
 
-    with pytest.raises(ValidationError, match="no longer linked"):
+    with pytest.raises(NotFoundError, match="not linked"):
         await execute_confirmed_action(action)
 
 

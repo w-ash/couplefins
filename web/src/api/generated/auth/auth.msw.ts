@@ -28,10 +28,12 @@ import {
   getGetMeResponseMock,
   getListAuthPersonsResponseMock,
   getListAuthProvidersResponseMock,
+  getLoginResponseMock,
+  getSetInitialPasswordResponseMock,
   getUnlinkAppleIdResponseMock
 } from './auth.faker.ts';
 
-export { getListAuthPersonsResponseMock, getListAuthProvidersResponseMock, getGetMeResponseMock, getUnlinkAppleIdResponseMock } from './auth.faker.ts';
+export { getListAuthPersonsResponseMock, getListAuthProvidersResponseMock, getLoginResponseMock, getSetInitialPasswordResponseMock, getGetMeResponseMock, getUnlinkAppleIdResponseMock } from './auth.faker.ts';
 
 
 export const getListAuthPersonsMockHandler = (overrideResponse?: AuthPersonResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuthPersonResponse[]> | AuthPersonResponse[]), options?: RequestHandlerOptions) => {
@@ -58,31 +60,35 @@ export const getListAuthProvidersMockHandler = (overrideResponse?: AuthProviders
   }, options)
 }
 
-export const getLoginMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+export const getLoginMockHandler = (overrideResponse?: PersonResponse | ((info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => Promise<PersonResponse> | PersonResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, LoginRequest>('*/api/v1/auth/login', async (info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-    return new HttpResponse(null,
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getLogoutMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+export const getLogoutMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.post('*/api/v1/auth/logout', async (info: Parameters<HttpResponseResolver>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
-      { status: 200
+      { status: 204
       })
   }, options)
 }
 
-export const getSetInitialPasswordMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver<PathParams, SetInitialPasswordRequest>>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+export const getSetInitialPasswordMockHandler = (overrideResponse?: PersonResponse | ((info: Parameters<HttpResponseResolver<PathParams, SetInitialPasswordRequest>>[0]) => Promise<PersonResponse> | PersonResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, SetInitialPasswordRequest>('*/api/v1/auth/set-initial-password', async (info: Parameters<HttpResponseResolver<PathParams, SetInitialPasswordRequest>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-    return new HttpResponse(null,
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSetInitialPasswordResponseMock(),
       { status: 200
       })
   }, options)
@@ -100,22 +106,22 @@ export const getGetMeMockHandler = (overrideResponse?: PersonResponse | ((info: 
   }, options)
 }
 
-export const getChangePasswordMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+export const getChangePasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.post<PathParams, ChangePasswordRequest>('*/api/v1/auth/change-password', async (info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
-      { status: 200
+      { status: 204
       })
   }, options)
 }
 
-export const getResetPartnerPasswordMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver<PathParams, ResetPartnerPasswordRequest>>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+export const getResetPartnerPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ResetPartnerPasswordRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.post<PathParams, ResetPartnerPasswordRequest>('*/api/v1/auth/reset-partner-password', async (info: Parameters<HttpResponseResolver<PathParams, ResetPartnerPasswordRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
-      { status: 200
+      { status: 204
       })
   }, options)
 }

@@ -12,11 +12,10 @@ from src.application.use_cases.settlements import (
     RecordWaivedSettlementCommand,
 )
 from src.domain.entities.person import Person
-from src.domain.exceptions import ValidationError
+from src.domain.exceptions import ForbiddenError
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.settlements import (
-    DeleteSettlementResponse,
     MarkTransactionRequest,
     MarkTransactionResponse,
     RecordSettlementRequest,
@@ -32,7 +31,7 @@ router = APIRouter(tags=["settlements"], dependencies=[Depends(get_current_user)
 
 def _assert_participant(current_user: Person, from_id: UUID, to_id: UUID) -> None:
     if current_user.id not in {from_id, to_id}:
-        raise ValidationError("You must be a participant in the settlement")
+        raise ForbiddenError("You must be a participant in the settlement")
 
 
 @router.post("/settlements", status_code=201)
@@ -86,13 +85,10 @@ async def get_settle_up_data(year: int, month: int) -> SettleUpDataResponse:
     return SettleUpDataResponse.from_result(result)
 
 
-@router.delete("/settlements/{settlement_id}", status_code=200)
-async def delete_settlement(
-    settlement_id: UUID,
-) -> DeleteSettlementResponse:
+@router.delete("/settlements/{settlement_id}", status_code=204)
+async def delete_settlement(settlement_id: UUID) -> None:
     await execute_use_case(settlements.delete_settlement, settlement_id)
     event_bus.broadcast("settlements")
-    return DeleteSettlementResponse(deleted=True)
 
 
 @router.post("/settlements/mark-transaction", status_code=200)
@@ -130,13 +126,11 @@ async def get_settlement_candidates(
     return [SettlementCandidateResponse.from_domain(c) for c in candidates]
 
 
-@router.delete("/settlements/{settlement_id}/links/{transaction_id}")
+@router.delete("/settlements/{settlement_id}/links/{transaction_id}", status_code=204)
 async def unlink_settlement_transaction(
-    settlement_id: UUID,
-    transaction_id: UUID,
-) -> dict[str, bool]:
-    unlinked = await execute_use_case(
+    settlement_id: UUID, transaction_id: UUID
+) -> None:
+    await execute_use_case(
         settlements.unlink_settlement_transaction, settlement_id, transaction_id
     )
     event_bus.broadcast("settlements")
-    return {"unlinked": unlinked}

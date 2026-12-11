@@ -17,7 +17,6 @@ import type {
 import type {
   AccountsResponse,
   CreateSettlementMerchantRequest,
-  DeleteSettlementMerchant200,
   MarkAccountJointRequest,
   MarkAccountJointResponse,
   SettlementMerchantResponse,
@@ -25,7 +24,6 @@ import type {
 } from '../model';
 
 import {
-  getDeleteSettlementMerchantResponseMock,
   getGetAccountsResponseMock,
   getGetSettlementMerchantsResponseMock,
   getMarkAccountJointResponseMock,
@@ -33,7 +31,7 @@ import {
   getUnmarkAccountJointResponseMock
 } from './settings.faker.ts';
 
-export { getGetSettlementMerchantsResponseMock, getPostSettlementMerchantResponseMock, getDeleteSettlementMerchantResponseMock, getGetAccountsResponseMock, getMarkAccountJointResponseMock, getUnmarkAccountJointResponseMock } from './settings.faker.ts';
+export { getGetSettlementMerchantsResponseMock, getPostSettlementMerchantResponseMock, getGetAccountsResponseMock, getMarkAccountJointResponseMock, getUnmarkAccountJointResponseMock } from './settings.faker.ts';
 
 
 export const getGetSettlementMerchantsMockHandler = (overrideResponse?: SettlementMerchantResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SettlementMerchantResponse[]> | SettlementMerchantResponse[]), options?: RequestHandlerOptions) => {
@@ -60,14 +58,12 @@ export const getPostSettlementMerchantMockHandler = (overrideResponse?: Settleme
   }, options)
 }
 
-export const getDeleteSettlementMerchantMockHandler = (overrideResponse?: DeleteSettlementMerchant200 | ((info: Parameters<HttpResponseResolver<{ merchantId: string }>>[0]) => Promise<DeleteSettlementMerchant200> | DeleteSettlementMerchant200), options?: RequestHandlerOptions) => {
+export const getDeleteSettlementMerchantMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ merchantId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ merchantId: string }>('*/api/v1/settings/settlement-merchants/:merchantId', async (info: Parameters<HttpResponseResolver<{ merchantId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getDeleteSettlementMerchantResponseMock(),
-      { status: 200
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }

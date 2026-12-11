@@ -300,7 +300,7 @@ async def test_a_recorded_credit_moves_the_shares_and_deleting_it_undoes_it(
         f"/api/v1/house/manual-entries/{entry['id']}", auth=couple.alice
     )
 
-    assert deleted.json() == {"deleted": True}
+    assert deleted.status_code == 204
     house = (await client.get("/api/v1/house", auth=couple.alice)).json()
     assert [s["capital"] for s in house["shares"]["now"]] == [0.0, 0.0]
     assert (

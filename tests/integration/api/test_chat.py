@@ -666,7 +666,7 @@ async def test_finalize_period_propose_confirm_flow(
 
     # Nothing applied yet — the proposal alone must not lock the month.
     status = await client.get(
-        "/api/v1/reconciliation/period-status",
+        "/api/v1/reconciliation",
         params={"year": 2026, "month": 3},
         auth=couple.alice,
     )
@@ -689,7 +689,7 @@ async def test_finalize_period_propose_confirm_flow(
         _clear_llm_override(client)
 
     status = await client.get(
-        "/api/v1/reconciliation/period-status",
+        "/api/v1/reconciliation",
         params={"year": 2026, "month": 3},
         auth=couple.alice,
     )

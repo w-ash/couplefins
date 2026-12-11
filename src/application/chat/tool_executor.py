@@ -2029,12 +2029,9 @@ async def handle_unlink_settlement_transaction(
     info = await execute_use_case(_fetch)
 
     async def commit() -> dict[str, object]:
-        if not await execute_use_case(
+        await execute_use_case(
             unlink_settlement_transaction, settlement_id, transaction_id
-        ):
-            # The link went between propose and confirm: report it rather
-            # than pretend the confirmation changed anything.
-            raise ValidationError("That transaction is no longer linked")
+        )
         return {}
 
     description = (

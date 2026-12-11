@@ -210,8 +210,8 @@ async def _make_bike_row_a_personal_split(
     bike = next(t for t in recon.json()["transactions"] if t["merchant"] == "Bike Shop")
     assert bike["household"] is False
     resp = await client.patch(
-        "/api/v1/transactions/splits",
-        json={"splits": [{"transaction_id": bike["id"], "payer_percentage": 50}]},
+        f"/api/v1/transactions/{bike['id']}",
+        json={"payer_percentage": 50},
         auth=cookies,
     )
     assert resp.status_code == 200

@@ -117,11 +117,12 @@ async def test_patch_person_wrong_id_rejected(
     client: AsyncClient, couple: Couple
 ) -> None:
     response = await client.patch(
-        "/api/v1/persons/00000000-0000-0000-0000-000000000000",
+        f"/api/v1/persons/{couple.bob_id}",
         json={"adjustment_account": "Test"},
         auth=couple.alice,
     )
-    assert response.status_code == 422
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
 
 
 async def test_patch_person_rejects_blank_account(

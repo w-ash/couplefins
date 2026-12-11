@@ -14,30 +14,6 @@ def _validate_non_empty[T](v: list[T], label: str) -> list[T]:
     return v
 
 
-class SplitEntryRequest(BaseModel):
-    transaction_id: UUID
-    payer_percentage: int
-
-    @field_validator("payer_percentage")
-    @classmethod
-    def validate_range(cls, v: int) -> int:
-        check_payer_percentage(v)
-        return v
-
-
-class UpdateSplitsRequest(BaseModel):
-    splits: list[SplitEntryRequest]
-
-    @field_validator("splits")
-    @classmethod
-    def validate_non_empty(cls, v: list[SplitEntryRequest]) -> list[SplitEntryRequest]:
-        return _validate_non_empty(v, "split entry")
-
-
-class UpdateSplitsResponse(BaseModel):
-    updated_count: int
-
-
 class TransactionChangesRequest(BaseModel):
     """The fields both transaction PATCH routes change. Omitted (or null)
     leaves a field as it is, except where noted."""

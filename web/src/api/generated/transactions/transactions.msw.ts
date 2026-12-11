@@ -20,8 +20,6 @@ import type {
   BulkUpdateRequest,
   BulkUpdateResponse,
   TransactionEditHistoryResponse,
-  UpdateSplitsRequest,
-  UpdateSplitsResponse,
   UpdateTransactionRequest,
   UpdateTransactionResponse
 } from '../model';
@@ -31,11 +29,10 @@ import {
   getBulkUpdateTransactionsResponseMock,
   getGetTagsResponseMock,
   getGetTransactionEditsResponseMock,
-  getUpdateSplitsResponseMock,
   getUpdateTransactionResponseMock
 } from './transactions.faker.ts';
 
-export { getGetTagsResponseMock, getUpdateSplitsResponseMock, getBulkUpdateTransactionsResponseMock, getBulkModifyTagsResponseMock, getUpdateTransactionResponseMock, getGetTransactionEditsResponseMock } from './transactions.faker.ts';
+export { getGetTagsResponseMock, getBulkUpdateTransactionsResponseMock, getBulkModifyTagsResponseMock, getUpdateTransactionResponseMock, getGetTransactionEditsResponseMock } from './transactions.faker.ts';
 
 
 export const getGetTagsMockHandler = (overrideResponse?: string[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<string[]> | string[]), options?: RequestHandlerOptions) => {
@@ -45,18 +42,6 @@ export const getGetTagsMockHandler = (overrideResponse?: string[] | ((info: Para
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetTagsResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getUpdateSplitsMockHandler = (overrideResponse?: UpdateSplitsResponse | ((info: Parameters<HttpResponseResolver<PathParams, UpdateSplitsRequest>>[0]) => Promise<UpdateSplitsResponse> | UpdateSplitsResponse), options?: RequestHandlerOptions) => {
-  return http.patch<PathParams, UpdateSplitsRequest>('*/api/v1/transactions/splits', async (info: Parameters<HttpResponseResolver<PathParams, UpdateSplitsRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUpdateSplitsResponseMock(),
       { status: 200
       })
   }, options)
@@ -111,7 +96,6 @@ export const getGetTransactionEditsMockHandler = (overrideResponse?: Transaction
 }
 export const getTransactionsMock = () => [
   getGetTagsMockHandler(),
-  getUpdateSplitsMockHandler(),
   getBulkUpdateTransactionsMockHandler(),
   getBulkModifyTagsMockHandler(),
   getUpdateTransactionMockHandler(),

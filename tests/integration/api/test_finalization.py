@@ -62,31 +62,26 @@ async def test_unfinalize_not_finalized_returns_422(
     assert response.status_code == 422
 
 
-async def test_period_status_not_finalized(client: AsyncClient, couple: Couple) -> None:
-    response = await client.get(
-        "/api/v1/reconciliation/period-status?year=2026&month=5",
-        auth=couple.alice,
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert data["is_finalized"] is False
-    assert data["finalized_at"] is None
-
-
-async def test_period_status_finalized(client: AsyncClient, couple: Couple) -> None:
+async def test_a_months_read_says_whether_it_is_finalized(
+    client: AsyncClient, couple: Couple
+) -> None:
     await client.post(
         "/api/v1/reconciliation/finalize",
         json={"year": 2026, "month": 6, "notes": "Done"},
         auth=couple.alice,
     )
-    response = await client.get(
-        "/api/v1/reconciliation/period-status?year=2026&month=6",
-        auth=couple.alice,
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert data["is_finalized"] is True
-    assert data["notes"] == "Done"
+
+    async def month(m: int) -> dict:
+        response = await client.get(
+            f"/api/v1/reconciliation?year=2026&month={m}", auth=couple.alice
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    open_month, finalized = await month(5), await month(6)
+    assert (open_month["is_finalized"], open_month["finalized_at"]) == (False, None)
+    assert finalized["is_finalized"] is True
+    assert finalized["finalized_at"] is not None
 
 
 async def test_upload_to_finalized_month_returns_409(

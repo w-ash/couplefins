@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getListAuthProvidersMockHandler } from "@/api/generated/auth/auth.msw";
 import { getGetPersonsMockHandler } from "@/api/generated/persons/persons.msw";
 import { useIdentityStore } from "@/lib/identity";
-import { ALICE, ALICE_ID, PERSONS } from "@/test/persons";
+import { ALICE_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   act,
@@ -39,7 +39,7 @@ describe("AccountSettings", () => {
     server.use(
       http.post("/api/v1/auth/change-password", async ({ request }) => {
         sent = await request.json();
-        return HttpResponse.json(ALICE);
+        return new HttpResponse(null, { status: 204 });
       }),
     );
     renderWithProviders(<AccountSettings />);

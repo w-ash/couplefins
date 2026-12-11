@@ -28,9 +28,6 @@ import type {
   CoOwnedAssetResponse,
   CreateLoanRequest,
   CreateObligationRequest,
-  DeleteLoan200,
-  DeleteManualEntry200,
-  DeleteObligation200,
   HTTPValidationError,
   HouseResponse,
   LoanPaymentObligationsRequest,
@@ -542,9 +539,9 @@ export const useRecordManualEntry = <TError = HTTPValidationError,
 /**
  * @summary Delete Manual Entry
  */
-export const deleteManualEntry = async (transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteManualEntry200> => {
+export const deleteManualEntry = async (transactionId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<DeleteManualEntry200>(getDeleteManualEntryUrl(transactionId),
+  return customFetch<void>(getDeleteManualEntryUrl(transactionId),
   {
     ...options,
     method: 'DELETE'
@@ -1000,9 +997,9 @@ export const useUpdateLoanStatement = <TError = HTTPValidationError,
 /**
  * @summary Delete Loan
  */
-export const deleteLoan = async (loanId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteLoan200> => {
+export const deleteLoan = async (loanId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<DeleteLoan200>(getDeleteLoanUrl(loanId),
+  return customFetch<void>(getDeleteLoanUrl(loanId),
   {
     ...options,
     method: 'DELETE'
@@ -1386,9 +1383,9 @@ export const useUpdateObligation = <TError = HTTPValidationError,
 /**
  * @summary Delete Obligation
  */
-export const deleteObligation = async (obligationId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteObligation200> => {
+export const deleteObligation = async (obligationId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<DeleteObligation200>(getDeleteObligationUrl(obligationId),
+  return customFetch<void>(getDeleteObligationUrl(obligationId),
   {
     ...options,
     method: 'DELETE'

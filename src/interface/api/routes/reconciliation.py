@@ -16,7 +16,6 @@ from src.application.use_cases.periods import (
 from src.application.use_cases.reconciliation import GetReconciliationCommand
 from src.domain.exceptions import ValidationError
 from src.domain.months import month_bounds
-from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.reconciliation import (
@@ -83,14 +82,3 @@ async def unfinalize_period(body: UnfinalizePeriodRequest) -> PeriodStatusRespon
     period = await execute_use_case(periods.unfinalize_period, command)
     event_bus.broadcast("reconciliation")
     return PeriodStatusResponse.from_domain(period)
-
-
-@router.get("/reconciliation/period-status")
-async def get_period_status(year: int, month: int) -> PeriodStatusResponse:
-
-    async def _fetch(uow: UnitOfWorkProtocol) -> PeriodStatusResponse:
-        async with uow:
-            period = await uow.reconciliation_periods.get_by_period(year, month)
-            return PeriodStatusResponse.from_domain(period)
-
-    return await execute_use_case(_fetch)

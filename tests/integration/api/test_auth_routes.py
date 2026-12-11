@@ -77,7 +77,8 @@ async def test_logout_clears_cookie(client: AsyncClient) -> None:
     auth = CookieAuth(login_resp.cookies["couplefins_session"])
 
     logout_resp = await client.post("/api/v1/auth/logout", auth=auth)
-    assert logout_resp.status_code == 200
+    assert logout_resp.status_code == 204
+    assert 'couplefins_session=""' in logout_resp.headers["set-cookie"]
 
     me_resp = await client.get("/api/v1/auth/me")
     assert me_resp.status_code == 401
@@ -96,7 +97,7 @@ async def test_change_password(client: AsyncClient) -> None:
         json={"current_password": _PW_ALICE, "new_password": "newpass12345"},
         auth=auth,
     )
-    assert change_resp.status_code == 200
+    assert change_resp.status_code == 204
 
     # Old password no longer works
     resp = await client.post(
@@ -142,7 +143,7 @@ async def test_reset_partner_password(client: AsyncClient) -> None:
         json={"new_password": "bobsnewpass123"},
         auth=auth,
     )
-    assert reset_resp.status_code == 200
+    assert reset_resp.status_code == 204
 
     # Bob can login with new password
     resp = await client.post(

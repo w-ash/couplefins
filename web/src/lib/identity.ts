@@ -1,9 +1,8 @@
 import { create } from "zustand";
 
-interface Identity {
-  id: string;
-  name: string;
-}
+import type { PersonResponse } from "@/api/generated/model";
+
+type Identity = Pick<PersonResponse, "id" | "name">;
 
 interface IdentityState {
   currentPersonId: string | null;
@@ -24,9 +23,8 @@ export const useIdentityStore = create<IdentityState>()((set) => ({
 export function signedIn(onSuccess: () => void) {
   return {
     mutation: {
-      // The generated response type is `unknown`; the server sends the person.
-      onSuccess: (person: unknown) => {
-        useIdentityStore.getState().setFromAuthResponse(person as Identity);
+      onSuccess: (person: Identity) => {
+        useIdentityStore.getState().setFromAuthResponse(person);
         onSuccess();
       },
     },
