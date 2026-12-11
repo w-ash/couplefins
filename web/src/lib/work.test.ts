@@ -130,11 +130,12 @@ describe("refusalText", () => {
 });
 
 describe("itemPath", () => {
-  it("opens projects and decisions on their pages, other work on its project's", () => {
+  it("opens projects and decisions on their pages, other work at its row on its project's", () => {
     expect(itemPath({ id: "a", type: "project" })).toBe("/work/projects/a");
     expect(itemPath({ id: "b", type: "decision" })).toBe("/work/decisions/b");
     expect(itemPath({ id: "c", type: "task", project_id: "a" })).toBe(
-      "/work/projects/a",
+      "/work/projects/a#item-c",
     );
+    expect(itemPath({ id: "d", type: "task" })).toBeNull();
   });
 });

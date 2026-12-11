@@ -1,6 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AddLinkRequest,
   CreateItemRequest,
@@ -27,12 +27,12 @@ import {
 } from "@/test/work-fixtures";
 import { WorkProjectPage } from "./WorkProjectPage";
 
-function renderProject() {
+function renderProject(hash = "") {
   return renderWithProviders(
     <Routes>
       <Route path="/work/projects/:id" element={<WorkProjectPage />} />
     </Routes>,
-    { routerProps: { initialEntries: [`/work/projects/${IDS.shed}`] } },
+    { routerProps: { initialEntries: [`/work/projects/${IDS.shed}${hash}`] } },
   );
 }
 
@@ -79,6 +79,20 @@ describe("WorkProjectPage", () => {
       expect(history).toHaveTextContent("Title: Build the shed"),
     );
     expect(container.textContent).not.toMatch(/\bW-\d+/);
+  });
+
+  it("opens at the linked task's row and highlights it", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    serveWork();
+    renderProject(`#item-${IDS.pad}`);
+
+    const items = await screen.findByRole("region", { name: "Items" });
+    const pad = within(items)
+      .getByText("Pour the pad")
+      .closest("li") as HTMLElement;
+    await waitFor(() => expect(scroll.mock.contexts).toContain(pad));
+    expect(pad).toHaveClass("bg-primary-muted");
+    scroll.mockRestore();
   });
 
   it("will not save a date move without a why", async () => {

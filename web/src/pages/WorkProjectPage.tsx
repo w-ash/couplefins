@@ -1,6 +1,6 @@
 import { FolderKanban, Plus } from "lucide-react";
-import { useState } from "react";
-import { useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { useLocation, useParams } from "react-router";
 import type { ItemType, WorkItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -25,6 +25,7 @@ import {
   DATE_KIND_LABELS,
   HEALTH_LABELS,
   itemPath,
+  itemRowId,
   staleText,
   type TrackerIndex,
   TYPE_LABELS,
@@ -76,6 +77,7 @@ export function WorkProjectPage() {
   const [editing, setEditing] = useState<Editing>(null);
   const close = () => setEditing(null);
   const project = index.items.get(id);
+  const lit = useRowFromHash(Boolean(tracker && project));
 
   return (
     <div className={cn("mx-auto max-w-3xl", PAGE_PADDING)}>
@@ -171,6 +173,7 @@ export function WorkProjectPage() {
               <ItemRows
                 index={index}
                 parentId={project.id}
+                lit={lit}
                 onEdit={setEditing}
               />
             </Card>
@@ -233,13 +236,38 @@ export function WorkProjectPage() {
   );
 }
 
+/** How long a row opened from a link stays highlighted. */
+const HIGHLIGHT_MS = 2000;
+
+/**
+ * Scrolls to the row the URL's hash names once the rows are drawn, and returns that row's
+ * id while it is highlighted.
+ */
+function useRowFromHash(ready: boolean): string | null {
+  const { hash } = useLocation();
+  const target = hash.slice(1);
+  const [lit, setLit] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ready || !target) return;
+    const row = document.getElementById(target);
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    setLit(target);
+    const timer = setTimeout(() => setLit(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [ready, target]);
+  return lit;
+}
+
 function ItemRows({
   index,
   parentId,
+  lit,
   onEdit,
 }: {
   index: TrackerIndex;
   parentId: string;
+  lit: string | null;
   onEdit: (editing: Editing) => void;
 }) {
   const rows = index
@@ -260,8 +288,12 @@ function ItemRows({
         return (
           <li
             key={item.id}
-            id={`item-${item.id}`}
-            className="space-y-1 py-2.5"
+            id={itemRowId(item.id)}
+            className={cn(
+              "space-y-1 py-2.5 transition-colors duration-300",
+              lit === itemRowId(item.id) &&
+                "rounded-sm bg-primary-muted ring-8 ring-primary-muted",
+            )}
             style={{ paddingLeft: `${Math.min(depth, 3) * 1}rem` }}
           >
             <div className="flex items-start justify-between gap-3">

@@ -329,7 +329,15 @@ export function changeAuthor(
   );
 }
 
-/** Where an item opens: a project or decision on its own page, other work on its project's. */
+/** The id of an item's row on its project page, and the hash that opens the page there. */
+export function itemRowId(id: string): string {
+  return `item-${id}`;
+}
+
+/**
+ * Where an item opens: a project or decision on its own page, other work at its row on its
+ * project's page.
+ */
 export function itemPath(item: {
   id: string;
   type: ItemType;
@@ -337,5 +345,7 @@ export function itemPath(item: {
 }): string | null {
   if (item.type === "project") return `/work/projects/${item.id}`;
   if (item.type === "decision") return `/work/decisions/${item.id}`;
-  return item.project_id ? `/work/projects/${item.project_id}` : null;
+  return item.project_id
+    ? `/work/projects/${item.project_id}#${itemRowId(item.id)}`
+    : null;
 }
