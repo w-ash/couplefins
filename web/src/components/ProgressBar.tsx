@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/cn";
 
 export function ProgressBar({
   pct,
@@ -18,7 +19,10 @@ export function ProgressBar({
     <div className="flex items-center gap-2">
       <div className="h-2 flex-1 rounded-full bg-muted">
         <div
-          className={`h-2 rounded-full transition-[width] duration-500 ease-out ${barColor}`}
+          className={cn(
+            "h-2 rounded-full transition-[width] duration-500 ease-out",
+            barColor,
+          )}
           style={{ width: mounted ? `${pct}%` : "0%" }}
         />
       </div>
