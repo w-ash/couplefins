@@ -219,6 +219,26 @@ async def test_batch_naming_a_key_held_nowhere_is_refused_whole(
     assert await read_checks(work.client, bearer) == before
 
 
+async def test_fallback_that_is_not_an_option_is_refused(work: WorkApi) -> None:
+    bearer = await importer_token(work)
+    batch = _batch(work.alice_id)
+    batch["items"].append({
+        "key": "T7",
+        "type": "task",
+        "title": "Ask the yard",
+        "status": "open",
+        "parent": "D1",
+    })
+    decision = next(i for i in batch["items"] if i["key"] == "D1")
+    decision["fallback"] = "T7"
+
+    response = await send_import(work.client, bearer, batch)
+
+    assert response.status_code == 422, response.text
+    assert "Item D1" in response.json()["error"]["message"]
+    assert (await read_checks(work.client, bearer))["counts"] == {}
+
+
 async def test_new_item_with_a_used_former_id_is_refused(work: WorkApi) -> None:
     bearer = await importer_token(work)
     assert (await send_import(work.client, bearer, _batch(work.alice_id))).is_success
