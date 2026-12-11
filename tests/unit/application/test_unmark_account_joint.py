@@ -6,11 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from src.application.use_cases.unmark_account_joint import (
-    UnmarkAccountJointCommand,
-    UnmarkAccountJointResult,
-    UnmarkAccountJointUseCase,
-)
+from src.application.use_cases.accounts import unmark_account_joint
 from src.domain.entities.account import joint_account_id, personal_account_id
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import MANUAL_IMPORTER, manual_upload_id
@@ -39,12 +35,6 @@ def _uow(rows: list[Transaction]) -> AsyncMock:
     return uow
 
 
-async def _unmark(uow: AsyncMock) -> UnmarkAccountJointResult:
-    return await UnmarkAccountJointUseCase().execute(
-        UnmarkAccountJointCommand(LABEL), uow
-    )
-
-
 async def test_rows_return_to_their_uploader() -> None:
     alices = make_transaction(joint=True, account=LABEL, upload_id=ALICE_UPLOAD.id)
     bobs = make_transaction(
@@ -56,7 +46,7 @@ async def test_rows_return_to_their_uploader() -> None:
     )
     uow = _uow([alices, bobs])
 
-    result = await _unmark(uow)
+    result = await unmark_account_joint(uow, LABEL)
 
     (rows,) = uow.transactions.rekey_batch.call_args.args
     by_id = {tx.id: tx for tx in rows}
@@ -81,7 +71,7 @@ async def test_rows_return_to_their_uploader() -> None:
     }
     uow.accounts.delete_by_ids.assert_awaited_once_with([joint_account_id(LABEL)])
     uow.commit.assert_awaited_once()
-    assert result.moved_count == 2
+    assert result == 2
 
 
 async def test_refuses_when_an_affected_month_is_finalized() -> None:
@@ -93,7 +83,7 @@ async def test_refuses_when_an_affected_month_is_finalized() -> None:
     ]
 
     with pytest.raises(PeriodFinalizedError):
-        await _unmark(uow)
+        await unmark_account_joint(uow, LABEL)
 
     uow.transactions.rekey_batch.assert_not_called()
     uow.commit.assert_not_called()
@@ -104,7 +94,7 @@ async def test_a_label_that_is_not_joint_is_not_found() -> None:
     uow.accounts.get_by_ids.return_value = []
 
     with pytest.raises(NotFoundError, match=LABEL):
-        await _unmark(uow)
+        await unmark_account_joint(uow, LABEL)
 
     uow.transactions.rekey_batch.assert_not_called()
 
@@ -120,7 +110,7 @@ async def test_a_hand_entered_account_is_refused() -> None:
     ]
 
     with pytest.raises(ValidationError, match="hand-entered"):
-        await _unmark(uow)
+        await unmark_account_joint(uow, LABEL)
 
     uow.transactions.rekey_batch.assert_not_called()
     uow.accounts.delete_by_ids.assert_not_called()

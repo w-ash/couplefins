@@ -48,6 +48,7 @@ from src.application.use_cases._shared.transaction_pipeline import (
     reject_joint_rows,
 )
 from src.application.use_cases._shared.transaction_reads import TagFilter
+from src.application.use_cases.accounts import list_accounts
 from src.application.use_cases.budgets import list_budgets
 from src.application.use_cases.bulk_update_transactions import validate_bulk_changes
 from src.application.use_cases.categories import (
@@ -106,11 +107,6 @@ from src.application.use_cases.get_upload_history import (
     GetUploadHistoryCommand,
     GetUploadHistoryResult,
     GetUploadHistoryUseCase,
-)
-from src.application.use_cases.list_accounts import (
-    ListAccountsCommand,
-    ListAccountsResult,
-    ListAccountsUseCase,
 )
 from src.application.use_cases.search_transactions import (
     SearchTransactionsCommand,
@@ -512,12 +508,10 @@ async def handle_get_accounts(
     _tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    result: ListAccountsResult = await execute_use_case(
-        lambda uow: ListAccountsUseCase().execute(ListAccountsCommand(), uow)
-    )
-    shown = result.accounts[:_MAX_LIST_ROWS]
+    accounts = await execute_use_case(list_accounts)
+    shown = accounts[:_MAX_LIST_ROWS]
     return {
-        "total_count": len(result.accounts),
+        "total_count": len(accounts),
         "showing": len(shown),
         "accounts": [
             {

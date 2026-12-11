@@ -8,11 +8,7 @@ from unittest.mock import AsyncMock
 import attrs
 import pytest
 
-from src.application.use_cases.mark_account_joint import (
-    MarkAccountJointCommand,
-    MarkAccountJointResult,
-    MarkAccountJointUseCase,
-)
+from src.application.use_cases.accounts import mark_account_joint
 from src.domain.entities.account import joint_account_id, personal_account_id
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import MANUAL_IMPORTER, Upload, manual_upload_id
@@ -75,10 +71,6 @@ def _uow(rows: list[Transaction]) -> AsyncMock:
     return uow
 
 
-async def _mark(uow: AsyncMock) -> MarkAccountJointResult:
-    return await MarkAccountJointUseCase().execute(MarkAccountJointCommand(LABEL), uow)
-
-
 def _rekeyed(uow: AsyncMock) -> dict[str, Transaction]:
     (rows,) = uow.transactions.rekey_batch.call_args.args
     return {tx.original_statement: tx for tx in rows}
@@ -90,7 +82,7 @@ async def test_rows_lose_their_payer_and_leave_settlement() -> None:
     personal = _row(BOB_UPLOAD, statement="PERSONAL")
     uow = _uow([shared, spotted, personal])
 
-    result = await _mark(uow)
+    result = await mark_account_joint(uow, LABEL)
 
     rows = _rekeyed(uow)
     assert all(is_joint_row(tx) for tx in rows.values())
@@ -122,7 +114,7 @@ async def test_marking_names_a_deposits_depositor_and_ends_its_settlement_flag()
     tagged = attrs.evolve(_row(BOB_UPLOAD, statement="VENMO"), is_settlement=True)
     uow = _uow([deposit, tagged])
 
-    await _mark(uow)
+    await mark_account_joint(uow, LABEL)
 
     rows = _rekeyed(uow)
     assert rows["TRANSFER FROM BOB"].depositor_person_id == BOB.id
@@ -133,7 +125,7 @@ async def test_marking_names_a_deposits_depositor_and_ends_its_settlement_flag()
 async def test_reads_the_uploads_once_for_every_row() -> None:
     uow = _uow([_row(ALICE_UPLOAD), _row(BOB_UPLOAD, statement="OTHER")])
 
-    await _mark(uow)
+    await mark_account_joint(uow, LABEL)
 
     (upload_ids,) = uow.uploads.get_by_ids.call_args.args
     assert sorted(upload_ids, key=str) == sorted(
@@ -147,7 +139,7 @@ async def test_twins_from_both_partners_collapse_to_the_older_upload() -> None:
     bobs = _row(BOB_UPLOAD)
     uow = _uow([alices, bobs])
 
-    result = await _mark(uow)
+    result = await mark_account_joint(uow, LABEL)
 
     assert [tx.id for tx in _rekeyed(uow).values()] == [bobs.id]
     uow.transactions.delete_by_ids.assert_awaited_once_with([alices.id])
@@ -164,7 +156,7 @@ async def test_twins_are_dropped_before_the_survivor_moves() -> None:
     uow.transactions.delete_by_ids.side_effect = lambda _ids: order.append("delete")
     uow.transactions.rekey_batch.side_effect = lambda _rows: order.append("rekey")
 
-    await _mark(uow)
+    await mark_account_joint(uow, LABEL)
 
     assert order == ["delete", "rekey"]
 
@@ -178,7 +170,7 @@ async def test_refuses_when_an_affected_month_is_finalized() -> None:
     ]
 
     with pytest.raises(PeriodFinalizedError, match="January 2026"):
-        await _mark(uow)
+        await mark_account_joint(uow, LABEL)
 
     uow.transactions.rekey_batch.assert_not_called()
     uow.commit.assert_not_called()
@@ -192,7 +184,7 @@ async def test_refuses_while_a_row_is_a_settlement_leg() -> None:
     ]
 
     with pytest.raises(ValidationError, match="settlement"):
-        await _mark(uow)
+        await mark_account_joint(uow, LABEL)
 
     uow.transactions.rekey_batch.assert_not_called()
 
@@ -202,7 +194,7 @@ async def test_an_unknown_label_is_not_found() -> None:
     uow.accounts.get_all.return_value = []
 
     with pytest.raises(NotFoundError, match=LABEL):
-        await _mark(uow)
+        await mark_account_joint(uow, LABEL)
 
     uow.accounts.add_missing.assert_not_called()
 
@@ -222,7 +214,7 @@ async def test_a_hand_entered_accounts_label_is_refused() -> None:
     ]
 
     with pytest.raises(ValidationError, match="hand-entered"):
-        await _mark(uow)
+        await mark_account_joint(uow, LABEL)
 
     uow.transactions.rekey_batch.assert_not_called()
     uow.accounts.delete_by_ids.assert_not_called()

@@ -209,7 +209,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_accounts",
         schema=tools.GET_ACCOUNTS_SCHEMA,
         handler=tool_executor.handle_get_accounts,
-        use_cases=("ListAccountsUseCase",),
+        use_cases=("list_accounts",),
     ),
     ToolSpec(
         name="get_transaction_history",
@@ -753,8 +753,8 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "find_obligation_payment_candidates",
     # 2026-10-15: structural, like SetupCoupleUseCase — marking an account
     # joint re-keys both partners' imported rows, a Settings decision.
-    "MarkAccountJointUseCase",
-    "UnmarkAccountJointUseCase",
+    "mark_account_joint",
+    "unmark_account_joint",
     # 2026-12-10: service tokens are credentials. Owners create, rotate, and
     # revoke them on the Settings page; a chat must never mint or see one.
     "CreateTokenUseCase",

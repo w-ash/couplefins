@@ -738,7 +738,6 @@ async def test_get_house_summary_reports_loans_and_obligations_once_real() -> No
 
 
 async def test_get_accounts_names_each_owner() -> None:
-    from src.application.use_cases.list_accounts import ListAccountsResult
     from tests.fixtures.factories import make_account, make_joint_account
 
     accounts = [
@@ -748,7 +747,7 @@ async def test_get_accounts_names_each_owner() -> None:
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,
-        return_value=ListAccountsResult(accounts=accounts),
+        return_value=accounts,
     ):
         result = await execute_tool("get_accounts", {}, CTX)
 
