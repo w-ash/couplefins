@@ -290,6 +290,13 @@ describe("CategoryMappingEditor", () => {
             year: 2026,
             month: 1,
           },
+          {
+            id: "b0",
+            group_id: "g1",
+            monthly_amount: 1200,
+            year: 2025,
+            month: 12,
+          },
         ]),
       ),
     );
@@ -307,9 +314,30 @@ describe("CategoryMappingEditor", () => {
 
     await waitFor(() => {
       expect(
-        dialogContent.getByText(/budget will also be removed/),
+        dialogContent.getByText("The $500.00/mo budget will also be removed."),
       ).toBeInTheDocument();
     });
+  });
+
+  it("shows why a delete failed and keeps the dialog open", async () => {
+    server.use(
+      http.delete("/api/v1/category-groups/:id", () =>
+        HttpResponse.json(
+          { error: { code: "CONFLICT", message: "The group is in use" } },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderWithProviders(<CategoryMappingEditor />);
+    await screen.findByText("Empty Group");
+    await expandAndClickAction("Empty Group", "Delete Group");
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Remove Group" }),
+    );
+    expect(
+      await within(dialog).findByText("The group is in use"),
+    ).toBeInTheDocument();
   });
 
   it("offers Income as a kind and marks an income group with a pill", async () => {
