@@ -8,20 +8,17 @@ from src.application.use_cases._shared.command_validators import (
     as_validation_error,
     build_validated,
 )
-from src.application.use_cases._shared.house_records import ObligationTerms
-from src.application.use_cases.create_obligation import CreateObligationCommand
 from src.application.use_cases.get_house import GetHouseResult
 from src.application.use_cases.loans import (
     AddLoanPaymentObligationsCommand,
     LoanTerms,
     UpdateLoanStatementCommand,
 )
-from src.application.use_cases.mark_obligation_paid import MarkObligationPaidCommand
+from src.application.use_cases.obligations import ObligationTerms
 from src.application.use_cases.record_manual_transaction import (
     RecordManualTransactionCommand,
 )
 from src.application.use_cases.save_co_owned_asset import SaveCoOwnedAssetCommand
-from src.application.use_cases.update_obligation import UpdateObligationCommand
 from src.domain.capital import share_kind
 from src.domain.constants import DEFAULT_MANUAL_ACCOUNT, LOAN_TAG_PREFIX
 from src.domain.entities.co_owned_asset import (
@@ -418,24 +415,15 @@ class ObligationTermsRequest(BaseModel):
 
 
 class CreateObligationRequest(ObligationTermsRequest):
-    def to_command(self) -> CreateObligationCommand:
-        return CreateObligationCommand(terms=self.to_terms())
+    pass
 
 
 class UpdateObligationRequest(ObligationTermsRequest):
-    def to_command(self, obligation_id: UUID) -> UpdateObligationCommand:
-        return UpdateObligationCommand(
-            obligation_id=obligation_id, terms=self.to_terms()
-        )
+    pass
 
 
 class ObligationPaymentRequest(BaseModel):
     transaction_id: UUID | None  # the row that paid it; None marks it unpaid
-
-    def to_command(self, obligation_id: UUID) -> MarkObligationPaidCommand:
-        return MarkObligationPaidCommand(
-            obligation_id=obligation_id, transaction_id=self.transaction_id
-        )
 
 
 class ObligationCandidateResponse(BaseModel):

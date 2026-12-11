@@ -202,7 +202,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
             "GetHouseUseCase",
             "GetCoOwnedAssetUseCase",
             "list_loans",
-            "ListObligationsUseCase",
+            "list_obligations",
         ),
     ),
     ToolSpec(
@@ -745,12 +745,12 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "close_loan",
     "update_loan_statement",
     "delete_loan",
-    "CreateObligationUseCase",
-    "UpdateObligationUseCase",
-    "DeleteObligationUseCase",
-    "MarkObligationPaidUseCase",
+    "create_obligation",
+    "update_obligation",
+    "delete_obligation",
+    "mark_obligation_paid",
     "add_loan_payment_obligations",
-    "FindObligationPaymentCandidatesUseCase",
+    "find_obligation_payment_candidates",
     # 2026-10-15: structural, like SetupCoupleUseCase — marking an account
     # joint re-keys both partners' imported rows, a Settings decision.
     "MarkAccountJointUseCase",

@@ -8,26 +8,16 @@ from unittest.mock import AsyncMock
 import attrs
 import pytest
 
-from src.application.use_cases._shared.house_records import ObligationTerms
-from src.application.use_cases.create_obligation import (
-    CreateObligationCommand,
-    CreateObligationUseCase,
-)
-from src.application.use_cases.find_obligation_payment_candidates import (
-    FindObligationPaymentCandidatesCommand,
-    FindObligationPaymentCandidatesUseCase,
-)
 from src.application.use_cases.loans import (
     AddLoanPaymentObligationsCommand,
     add_loan_payment_obligations,
 )
-from src.application.use_cases.mark_obligation_paid import (
-    MarkObligationPaidCommand,
-    MarkObligationPaidUseCase,
-)
-from src.application.use_cases.update_obligation import (
-    UpdateObligationCommand,
-    UpdateObligationUseCase,
+from src.application.use_cases.obligations import (
+    ObligationTerms,
+    create_obligation,
+    find_obligation_payment_candidates,
+    mark_obligation_paid,
+    update_obligation,
 )
 from src.domain.entities.obligation import Obligation
 from src.domain.exceptions import ValidationError
@@ -68,7 +58,7 @@ async def test_a_loan_of_another_home_is_refused() -> None:
     terms = attrs.evolve(TAX_TERMS, kind="loan_payment", loan_id=stranger.id)
 
     with pytest.raises(ValidationError, match="not this home"):
-        await CreateObligationUseCase().execute(CreateObligationCommand(terms), uow)
+        await create_obligation(uow, terms)
 
 
 async def test_an_update_replaces_the_values_and_keeps_the_paying_row() -> None:
@@ -76,11 +66,8 @@ async def test_an_update_replaces_the_values_and_keeps_the_paying_row() -> None:
     current = make_obligation(asset_id=ASSET.id, paid_by_transaction_id=row.id)
     billed = attrs.evolve(TAX_TERMS, amount=Decimal("2512.40"), is_estimate=False)
 
-    result = await UpdateObligationUseCase().execute(
-        UpdateObligationCommand(obligation_id=current.id, terms=billed), _uow(current)
-    )
+    updated = await update_obligation(_uow(current), current.id, billed)
 
-    updated = result.obligation
     assert (updated.id, updated.asset_id, updated.paid_by_transaction_id) == (
         current.id,
         ASSET.id,
@@ -99,9 +86,7 @@ async def test_a_money_in_row_cannot_pay_an_obligation() -> None:
     uow.transactions.get_by_id.return_value = make_transaction(amount=Decimal(50))
 
     with pytest.raises(ValidationError, match="money out"):
-        await MarkObligationPaidUseCase().execute(
-            MarkObligationPaidCommand(obligation.id, make_transaction().id), uow
-        )
+        await mark_obligation_paid(uow, obligation.id, make_transaction().id)
     uow.obligations.save.assert_not_awaited()
 
 
@@ -121,11 +106,9 @@ async def test_candidates_read_the_window_and_know_the_loan_and_linked_rows() ->
     uow = _uow(payment, paid)
     uow.transactions.get_by_date_range.return_value = [taken, tagged]
 
-    result = await FindObligationPaymentCandidatesUseCase().execute(
-        FindObligationPaymentCandidatesCommand(payment.id), uow
-    )
+    candidates = await find_obligation_payment_candidates(uow, payment.id)
 
-    assert [(c.transaction, c.score) for c in result.candidates] == [(tagged, 2)]
+    assert [(c.transaction, c.score) for c in candidates] == [(tagged, 2)]
     uow.transactions.get_by_date_range.assert_awaited_once_with(
         date(2026, 11, 1) - timedelta(days=14),
         date(2026, 11, 1) + timedelta(days=45),

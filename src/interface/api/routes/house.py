@@ -3,19 +3,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
-from src.application.use_cases import loans
-from src.application.use_cases.create_obligation import CreateObligationUseCase
+from src.application.use_cases import loans, obligations
 from src.application.use_cases.delete_manual_transaction import (
     DeleteManualTransactionCommand,
     DeleteManualTransactionUseCase,
-)
-from src.application.use_cases.delete_obligation import (
-    DeleteObligationCommand,
-    DeleteObligationUseCase,
-)
-from src.application.use_cases.find_obligation_payment_candidates import (
-    FindObligationPaymentCandidatesCommand,
-    FindObligationPaymentCandidatesUseCase,
 )
 from src.application.use_cases.get_co_owned_asset import (
     GetCoOwnedAssetCommand,
@@ -26,16 +17,10 @@ from src.application.use_cases.list_manual_transactions import (
     ListManualTransactionsCommand,
     ListManualTransactionsUseCase,
 )
-from src.application.use_cases.list_obligations import (
-    ListObligationsCommand,
-    ListObligationsUseCase,
-)
-from src.application.use_cases.mark_obligation_paid import MarkObligationPaidUseCase
 from src.application.use_cases.record_manual_transaction import (
     RecordManualTransactionUseCase,
 )
 from src.application.use_cases.save_co_owned_asset import SaveCoOwnedAssetUseCase
-from src.application.use_cases.update_obligation import UpdateObligationUseCase
 from src.domain.entities.person import Person
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import get_current_user
@@ -178,63 +163,51 @@ async def add_loan_payment_obligations(
 
 @router.get("/house/obligations")
 async def list_obligations() -> list[ObligationRecordResponse]:
-    command = ListObligationsCommand()
-    result = await execute_use_case(
-        lambda uow: ListObligationsUseCase().execute(command, uow)
-    )
-    return [ObligationRecordResponse.model_validate(o) for o in result.obligations]
+    result = await execute_use_case(obligations.list_obligations)
+    return [ObligationRecordResponse.model_validate(o) for o in result]
 
 
 @router.post("/house/obligations", status_code=201)
 async def create_obligation(body: CreateObligationRequest) -> ObligationRecordResponse:
-    command = body.to_command()
-    result = await execute_use_case(
-        lambda uow: CreateObligationUseCase().execute(command, uow)
-    )
+    obligation = await execute_use_case(obligations.create_obligation, body.to_terms())
     event_bus.broadcast("house")
-    return ObligationRecordResponse.model_validate(result.obligation)
+    return ObligationRecordResponse.model_validate(obligation)
 
 
 @router.put("/house/obligations/{obligation_id}")
 async def update_obligation(
     obligation_id: UUID, body: UpdateObligationRequest
 ) -> ObligationRecordResponse:
-    command = body.to_command(obligation_id)
-    result = await execute_use_case(
-        lambda uow: UpdateObligationUseCase().execute(command, uow)
+    obligation = await execute_use_case(
+        obligations.update_obligation, obligation_id, body.to_terms()
     )
     event_bus.broadcast("house")
-    return ObligationRecordResponse.model_validate(result.obligation)
+    return ObligationRecordResponse.model_validate(obligation)
 
 
 @router.delete("/house/obligations/{obligation_id}")
 async def delete_obligation(obligation_id: UUID) -> dict[str, bool]:
-    command = DeleteObligationCommand(obligation_id=obligation_id)
-    result = await execute_use_case(
-        lambda uow: DeleteObligationUseCase().execute(command, uow)
-    )
+    await execute_use_case(obligations.delete_obligation, obligation_id)
     event_bus.broadcast("house")
-    return {"deleted": result.deleted}
+    return {"deleted": True}
 
 
 @router.put("/house/obligations/{obligation_id}/payment")
 async def mark_obligation_paid(
     obligation_id: UUID, body: ObligationPaymentRequest
 ) -> ObligationRecordResponse:
-    command = body.to_command(obligation_id)
-    result = await execute_use_case(
-        lambda uow: MarkObligationPaidUseCase().execute(command, uow)
+    obligation = await execute_use_case(
+        obligations.mark_obligation_paid, obligation_id, body.transaction_id
     )
     event_bus.broadcast("house")
-    return ObligationRecordResponse.model_validate(result.obligation)
+    return ObligationRecordResponse.model_validate(obligation)
 
 
 @router.get("/house/obligations/{obligation_id}/candidates")
 async def find_obligation_payment_candidates(
     obligation_id: UUID,
 ) -> list[ObligationCandidateResponse]:
-    command = FindObligationPaymentCandidatesCommand(obligation_id=obligation_id)
-    result = await execute_use_case(
-        lambda uow: FindObligationPaymentCandidatesUseCase().execute(command, uow)
+    candidates = await execute_use_case(
+        obligations.find_obligation_payment_candidates, obligation_id
     )
-    return [ObligationCandidateResponse.from_domain(c) for c in result.candidates]
+    return [ObligationCandidateResponse.from_domain(c) for c in candidates]
