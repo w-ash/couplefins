@@ -62,7 +62,7 @@ async def test_happy_path_current_month() -> None:
     uow = make_mock_uow(
         persons=[ALICE, BOB], groups=[group], categories=[category], transactions=txs
     )
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = [
+    uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = [
         make_upload(person_id=ALICE.id),
         make_upload(person_id=BOB.id),
     ]

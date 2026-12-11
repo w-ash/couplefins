@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime
 
 from src.application.use_cases.uploads import get_upload_history
-from tests.fixtures.factories import ALICE, BOB
+from tests.fixtures.factories import ALICE, BOB, make_upload
 from tests.fixtures.mocks import make_mock_uow
 
 
@@ -12,20 +12,22 @@ async def test_enriches_with_person_names() -> None:
 
     uow.uploads.get_all_with_transaction_counts.return_value = [
         UploadWithCounts(
-            id=ALICE.id,
-            person_id=ALICE.id,
-            filename="alice-jan.csv",
-            uploaded_at=datetime(2026, 1, 15, 10, 0, tzinfo=UTC),
+            upload=make_upload(
+                person_id=ALICE.id,
+                filename="alice-jan.csv",
+                uploaded_at=datetime(2026, 1, 15, 10, 0, tzinfo=UTC),
+            ),
             transaction_count=47,
             household_count=23,
             date_range_start=date(2026, 1, 1),
             date_range_end=date(2026, 1, 31),
         ),
         UploadWithCounts(
-            id=BOB.id,
-            person_id=BOB.id,
-            filename="bob-jan.csv",
-            uploaded_at=datetime(2026, 1, 14, 9, 0, tzinfo=UTC),
+            upload=make_upload(
+                person_id=BOB.id,
+                filename="bob-jan.csv",
+                uploaded_at=datetime(2026, 1, 14, 9, 0, tzinfo=UTC),
+            ),
             transaction_count=38,
             household_count=19,
             date_range_start=date(2026, 1, 1),

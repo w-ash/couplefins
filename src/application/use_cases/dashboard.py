@@ -21,7 +21,7 @@ from src.application.use_cases._shared.transaction_reads import (
 )
 from src.application.use_cases._shared.upload_status import (
     UploadStatus,
-    build_upload_statuses,
+    load_upload_statuses,
 )
 from src.domain.budget import BudgetOverview, HealthStatus
 from src.domain.categories import find_all_unmapped_categories
@@ -432,11 +432,8 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
     )
     household_spending_ytd = total_spending(HouseholdLens(), ytd_household_txs)
 
-    upload_statuses = build_upload_statuses(
-        ctx.persons,
-        await uow.uploads.get_by_person_ids_with_transactions_in_period(
-            ctx.person_ids, command.year, active_month
-        ),
+    upload_statuses = await load_upload_statuses(
+        uow, ctx, month_bounds(command.year, active_month)
     )
 
     current_period = next((p for p in year_periods if p.month == active_month), None)

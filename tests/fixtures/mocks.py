@@ -59,7 +59,6 @@ def make_mock_uow(
     uow.transactions.get_latest_household_transaction_date.return_value = None
     uow.transactions.get_by_tag_prefixes.return_value = []
     uow.uploads.get_by_ids.return_value = []
-    uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
     uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = []
     uow.accounts.get_all.return_value = []
     uow.accounts.get_by_ids.return_value = []

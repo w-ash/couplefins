@@ -53,11 +53,11 @@ async def get_upload_history(uow: UnitOfWorkProtocol) -> list[UploadHistoryEntry
     name_by_id = {p.id: p.name for p in await uow.persons.get_all()}
     return [
         UploadHistoryEntry(
-            upload_id=row.id,
-            person_id=row.person_id,
-            person_name=name_by_id.get(row.person_id, "Unknown"),
-            filename=row.filename,
-            uploaded_at=row.uploaded_at,
+            upload_id=row.upload.id,
+            person_id=row.upload.person_id,
+            person_name=name_by_id.get(row.upload.person_id, "Unknown"),
+            filename=row.upload.filename,
+            uploaded_at=row.upload.uploaded_at,
             transaction_count=row.transaction_count,
             household_count=row.household_count,
             date_range_start=row.date_range_start,
