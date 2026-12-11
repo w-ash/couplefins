@@ -104,23 +104,7 @@ class DashboardResponse(Response):
             "ytd_net_settlement": result.ytd_net_settlement,
             "ytd_total_settled": result.ytd_total_settled,
             "settlement_year": result.settlement_year,
-            "month_history": [
-                MonthHistoryEntryResponse(
-                    year=mh.year,
-                    month=mh.month,
-                    total_household_spending=mh.total_household_spending,
-                    settlement_amount=mh.settlement_amount,
-                    settlement_from_person_id=mh.settlement_from_person_id,
-                    settlement_to_person_id=mh.settlement_to_person_id,
-                    is_finalized=mh.is_finalized,
-                    is_settled=mh.is_settled,
-                    settlement_status=mh.settlement_status,
-                    settlement_remaining=mh.settlement_remaining,
-                    settled_at=mh.settled_at,
-                    total_all_spending=mh.total_all_spending,
-                )
-                for mh in result.month_history
-            ],
+            "month_history": result.month_history,
             "persons": result.persons,
             "unmapped_categories": result.unmapped_categories,
             "is_finalized": result.is_finalized,

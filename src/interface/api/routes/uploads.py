@@ -37,7 +37,7 @@ async def post_upload_preview(
 ) -> PreviewUploadResponse:
     command = PreviewCsvCommand(data=await file.read(), person_id=current_user.id)
     result = await execute_use_case(uploads.preview_csv, command)
-    return PreviewUploadResponse.from_result(result)
+    return PreviewUploadResponse.model_validate(result)
 
 
 @router.post("/", status_code=201)
@@ -64,4 +64,4 @@ async def post_upload(
 
     result = await execute_use_case(uploads.upload_csv, command, on_progress)
     event_bus.broadcast("uploads")
-    return UploadSummaryResponse.from_result(result)
+    return UploadSummaryResponse.model_validate(result)

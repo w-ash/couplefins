@@ -1,5 +1,4 @@
-from src.domain.ledger import LedgerMonth, MonthSettlementStatus
-from src.domain.reconciliation import SettlementResult
+from src.domain.ledger import MonthSettlementStatus
 from src.interface.api.schemas.reconciliation import (
     MonthSpanResponse,
     OwedAmountResponse,
@@ -20,18 +19,6 @@ class LedgerMonthResponse(Response):
     # the person only on such rows.
     runs_against_year: bool
 
-    @classmethod
-    def from_domain(cls, month: LedgerMonth) -> LedgerMonthResponse:
-        return cls(
-            year=month.year,
-            month=month.month,
-            charged=_owed(month.charged),
-            paid=_owed(month.paid),
-            balance=_owed(month.balance),
-            status=month.status,
-            runs_against_year=month.runs_against_year,
-        )
-
 
 class LedgerYearResponse(Response):
     """One calendar year's totals — rendered as-is by both settlement cards."""
@@ -41,7 +28,3 @@ class LedgerYearResponse(Response):
     paid: OwedAmountResponse | None
     balance: OwedAmountResponse | None
     span: MonthSpanResponse | None  # (oldest, newest) charged month
-
-
-def _owed(result: SettlementResult | None) -> OwedAmountResponse | None:
-    return None if result is None else OwedAmountResponse.model_validate(result)

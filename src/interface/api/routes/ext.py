@@ -49,8 +49,6 @@ from src.interface.api.schemas.tracker_export import (
     CaptureRequest,
     CaptureResponse,
     ExportResponse,
-    NoticeOut,
-    NoticeSectionOut,
     NoticesResponse,
     OpenItemsResponse,
     TickRequest,
@@ -79,7 +77,7 @@ async def get_own_token(
     principal: Annotated[ServicePrincipal, Depends(require_scope(SELF_SCOPE))],
 ) -> TokenSelfResponse:
     """The calling token's name, role, scopes, and expiry, so a job can check itself."""
-    return TokenSelfResponse.from_principal(principal)
+    return TokenSelfResponse.model_validate(principal)
 
 
 @router.post("/tracker/import")
@@ -94,11 +92,7 @@ async def import_tracker_batch(
     result = await execute_use_case(import_batch, ctx, body.to_domain())
     if any(result.added.values()):
         event_bus.broadcast("work")
-    return ImportResponse(
-        added=dict(result.added),
-        unchanged=dict(result.unchanged),
-        refs=dict(result.refs),
-    )
+    return ImportResponse.model_validate(result)
 
 
 @router.get("/tracker/checks", dependencies=[Depends(TRACKER_READ)])
@@ -154,11 +148,10 @@ async def get_balances(year: Year) -> ReadBalancesResponse:
     return ReadBalancesResponse.from_result(await _ledger_year(year))
 
 
-@router.put("/money/snapshots")
-async def put_money_snapshots(
-    body: SnapshotPushRequest,
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("snapshots:write"))],
-) -> SnapshotPushResponse:
+@router.put(
+    "/money/snapshots", dependencies=[Depends(require_scope("snapshots:write"))]
+)
+async def put_money_snapshots(body: SnapshotPushRequest) -> SnapshotPushResponse:
     """One push of the plan model's figures, stored whole under its as_of."""
     command = PushSnapshotsCommand(
         as_of=body.as_of, areas=body.area_inputs(), lines=body.line_inputs()
@@ -167,28 +160,14 @@ async def put_money_snapshots(
     return SnapshotPushResponse.from_domain(result)
 
 
-@router.get("/tracker/notices")
+@router.get("/tracker/notices", dependencies=[Depends(require_scope("notices:read"))])
 async def get_tracker_notices(
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("notices:read"))],
     day: Annotated[date | None, Query(alias="date")] = None,
 ) -> NoticesResponse:
     """One notice per person for the day: firm dues first, then what only they can do."""
     when = day or datetime.now(UTC).date()
     composed = await execute_use_case(notices.compose_notices, when)
-    return NoticesResponse(
-        date=when,
-        notices=[
-            NoticeOut(
-                person_id=n.person_id,
-                name=n.name,
-                sections=[
-                    NoticeSectionOut(heading=s.heading, lines=list(s.lines))
-                    for s in n.sections
-                ],
-            )
-            for n in composed
-        ],
-    )
+    return NoticesResponse.model_validate({"date": when, "notices": composed})
 
 
 async def _tick(ref: str, body: TickRequest, kind: TickKind) -> TickResponse:

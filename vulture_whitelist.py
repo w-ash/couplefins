@@ -131,6 +131,45 @@ if TYPE_CHECKING:
     ReadMetaResponse.app_version
     ReadTransaction.import_id
 
+    # --- Fields read by name when a response model validates from attributes
+    # (`Response.model_validate`); the response's same-named field is serialized ---
+
+    from src.application.use_cases.dashboard import MonthHistoryEntry
+    from src.application.use_cases.read_api import PersonShare
+    from src.application.use_cases.uploads import (
+        PreviewCsvResult,
+        PreviewTransaction,
+        UploadCsvResult,
+    )
+    from src.application.use_cases.work.held import UndoResult
+    from src.application.use_cases.work.import_batch import ImportResult
+    from src.application.use_cases.work.notices import NoticeSection
+    from src.domain.insights import GroupComparison, SpendingFlowCell
+    from src.domain.ledger import LedgerMonth
+
+    MonthHistoryEntry.settlement_from_person_id
+    MonthHistoryEntry.settlement_to_person_id
+    MonthHistoryEntry.is_settled
+    MonthHistoryEntry.total_all_spending
+    PersonShare.percentage
+    PreviewTransaction.is_joint
+    PreviewCsvResult.new_transactions
+    PreviewCsvResult.changed_transactions
+    PreviewCsvResult.removed_transactions
+    UploadCsvResult.new_count
+    UploadCsvResult.removed_count
+    UndoResult.undone
+    UndoResult.agent_value
+    UndoResult.current_value
+    UndoResult.restored_value
+    ImportResult.unchanged
+    NoticeSection.heading
+    GroupComparison.current_month_amount
+    GroupComparison.trailing_average
+    SpendingFlowCell.source_kind
+    SpendingFlowCell.source_person_id
+    LedgerMonth.runs_against_year
+
     # --- TEMPORARY (F6): remove when the slices adopt these ---
 
     from src.interface.api.schemas.types import Month, Year

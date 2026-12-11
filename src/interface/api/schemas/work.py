@@ -333,7 +333,7 @@ class SettleRequest(BaseModel):
     apply: bool
 
 
-class UndoResponse(BaseModel):
+class UndoResponse(Response):
     """``undone`` False: someone changed the field since, so both values are shown."""
 
     undone: bool

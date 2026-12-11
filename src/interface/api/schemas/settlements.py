@@ -226,7 +226,7 @@ class SettleUpDataResponse(BaseModel):
             "year": result.year,
             "month": result.month,
             "years": result.years,
-            "months": [LedgerMonthResponse.from_domain(m) for m in result.months],
+            "months": result.months,
             "settlements": [
                 LedgerSettlementResponse.from_ledger_record(entry)
                 for entry in result.settlements

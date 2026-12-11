@@ -323,12 +323,7 @@ async def get_agent_changes(user: CurrentUser) -> list[ChangeResponse]:
 async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
     ctx = _ctx(user, "Undid an agent's change")
     result = await run_and_broadcast(held.undo_change, ctx, change_id)
-    return UndoResponse(
-        undone=result.undone,
-        agent_value=result.agent_value,
-        current_value=result.current_value,
-        restored_value=result.restored_value,
-    )
+    return UndoResponse.model_validate(result)
 
 
 @router.get("/work/areas")

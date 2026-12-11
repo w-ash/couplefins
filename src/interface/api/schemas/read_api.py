@@ -82,7 +82,7 @@ class ReadTransactionsQuery(BaseModel):
         )
 
 
-class ReadShare(BaseModel):
+class ReadShare(Response):
     person_id: UUID
     percentage: int
     # Signed as the row's amount; a row's shares sum to its amount.
@@ -129,12 +129,7 @@ class ReadTransaction(BaseModel):
             tags=list(tx.tags),
             payer_person_id=tx.payer_person_id,
             payer_percentage=tx.payer_percentage,
-            shares=[
-                ReadShare(
-                    person_id=s.person_id, percentage=s.percentage, amount=s.amount
-                )
-                for s in row.shares
-            ],
+            shares=[ReadShare.model_validate(s) for s in row.shares],
             depositor_person_id=tx.depositor_person_id,
             household=tx.household,
             is_settlement=tx.is_settlement,

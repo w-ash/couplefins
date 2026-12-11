@@ -374,18 +374,18 @@ class OpenItemsResponse(BaseModel):
         )
 
 
-class NoticeSectionOut(BaseModel):
+class NoticeSectionOut(Response):
     heading: str
     lines: list[str]
 
 
-class NoticeOut(BaseModel):
+class NoticeOut(Response):
     person_id: UUID
     name: str
     sections: list[NoticeSectionOut]
 
 
-class NoticesResponse(BaseModel):
+class NoticesResponse(Response):
     date: date
     notices: list[NoticeOut]
 

@@ -26,6 +26,7 @@ from src.domain.entities.work import (
     SharedWith,
     at_start_of,
 )
+from src.interface.api.schemas.types import Response
 
 
 def _status_word(value: object) -> object:
@@ -165,7 +166,7 @@ def _aware(at: datetime | date) -> datetime:
     return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
 
 
-class ImportResponse(BaseModel):
+class ImportResponse(Response):
     """Per kind (items, links, parties, places, changes): what was added and what the
     app already held; and the ref of every item in the batch, new or not."""
 
