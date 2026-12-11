@@ -13,6 +13,7 @@ import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { Loaded } from "@/components/Page";
+import { SectionEmpty } from "@/components/Section";
 import { baseInputClass } from "@/lib/input-styles";
 
 function MerchantRow({
@@ -158,9 +159,9 @@ export function SettlementMerchantsEditor() {
           )}
 
           {merchants.length === 0 && (
-            <p className="py-2 text-sm text-muted-foreground">
+            <SectionEmpty>
               No settlement merchants configured yet. Add one below.
-            </p>
+            </SectionEmpty>
           )}
 
           <AddMerchantForm onSuccess={invalidate} />

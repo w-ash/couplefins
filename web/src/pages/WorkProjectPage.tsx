@@ -8,7 +8,7 @@ import { Card } from "@/components/Card";
 import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { DateForm } from "@/components/work/DateForm";
 import { RefusalError } from "@/components/work/fields";
 import { HistoryList } from "@/components/work/HistoryList";
@@ -162,15 +162,14 @@ export function WorkProjectPage() {
               </div>
             </Card>
 
-            <Card as="section" aria-labelledby="work-items">
-              <SectionHeader id="work-items" title="Items" />
+            <Section id="work-items" title="Items">
               <ItemRows
                 index={index}
                 parentId={project.id}
                 lit={lit}
                 onEdit={setEditing}
               />
-            </Card>
+            </Section>
 
             <CostLines
               itemId={project.id}
@@ -269,13 +268,13 @@ function ItemRows({
     .filter(({ item }) => item.status !== "merged");
   if (rows.length === 0) {
     return (
-      <p className="mt-2 text-sm text-muted-foreground">
+      <SectionEmpty>
         Nothing under it yet. Add a task or a decision.
-      </p>
+      </SectionEmpty>
     );
   }
   return (
-    <ul className="mt-1 divide-y divide-border-muted">
+    <SectionList>
       {rows.map(({ item, depth }) => {
         const known = facts(item, index);
         return (
@@ -326,7 +325,7 @@ function ItemRows({
           </li>
         );
       })}
-    </ul>
+    </SectionList>
   );
 }
 

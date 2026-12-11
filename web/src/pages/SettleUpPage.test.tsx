@@ -234,11 +234,7 @@ function serveSettleUp(fixture: SettleUpDataResponse) {
 }
 
 function monthsCard() {
-  return within(
-    screen
-      .getByRole("heading", { name: "Months" })
-      .closest("div") as HTMLElement,
-  );
+  return within(screen.getByRole("region", { name: "Months" }));
 }
 
 describe("SettleUpPage", () => {

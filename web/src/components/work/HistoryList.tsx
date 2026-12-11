@@ -1,9 +1,8 @@
 import type { ChangeResponse } from "@/api/generated/model";
 import { useGetHistory } from "@/api/generated/work/work";
-import { Card } from "@/components/Card";
 import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { formatDateTime } from "@/lib/format";
 import { changeAuthor, changeWords } from "@/lib/work";
 
@@ -45,17 +44,14 @@ export function HistoryList({
 }) {
   const query = useGetHistory(recordId);
   return (
-    <Card as="section" aria-labelledby="work-history">
-      <SectionHeader id="work-history" title="History" />
+    <Section id="work-history" title="History">
       <Loaded query={query} label="Loading changes..." inline>
         {(changes) => {
           const list = entries(changes, names);
           return list.length === 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              No changes yet.
-            </p>
+            <SectionEmpty>No changes yet.</SectionEmpty>
           ) : (
-            <ol className="mt-2 divide-y divide-border-muted">
+            <SectionList ordered>
               {list.map(({ key, first, lines }) => (
                 <li key={key} className="space-y-1 py-2.5 text-sm">
                   <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -77,10 +73,10 @@ export function HistoryList({
                   </ul>
                 </li>
               ))}
-            </ol>
+            </SectionList>
           );
         }}
       </Loaded>
-    </Card>
+    </Section>
   );
 }

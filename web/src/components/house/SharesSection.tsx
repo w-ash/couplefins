@@ -1,8 +1,7 @@
 import type { SharesSectionResponse } from "@/api/generated/model";
-import { Card } from "@/components/Card";
 import { PersonBadge } from "@/components/PersonBadge";
 import { ProgressBar } from "@/components/ProgressBar";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { forOwner, type Owner } from "@/lib/house";
 import { nestedCardClass } from "@/lib/layout";
@@ -23,13 +22,12 @@ export function SharesSection({
   getPersonIndex: (id: string) => number;
 }) {
   return (
-    <Card as="section" aria-labelledby="house-shares">
-      <SectionHeader
-        example={example}
-        id="house-shares"
-        title="Shares"
-        description="Each owner's share of the house, now and over time."
-      />
+    <Section
+      example={example}
+      id="house-shares"
+      title="Shares"
+      description="Each owner's share of the house, now and over time."
+    >
       <div className="grid gap-3 sm:grid-cols-2">
         {owners.map((o) => {
           const share = forOwner(shares.now, o.id);
@@ -64,6 +62,6 @@ export function SharesSection({
           getPersonIndex={getPersonIndex}
         />
       </div>
-    </Card>
+    </Section>
   );
 }

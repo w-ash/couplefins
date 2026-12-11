@@ -21,7 +21,6 @@ import type {
   AreaTrendResponse,
   Band,
 } from "@/api/generated/model";
-import { Card } from "@/components/Card";
 import {
   AXIS_PROPS,
   ChartLegend,
@@ -30,7 +29,7 @@ import {
   chartTooltip,
   LineSwatch,
 } from "@/components/charts";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import {
@@ -123,7 +122,6 @@ export function AreaTrendCard({
   const chart = useMemo(() => trendChart(trend.points), [trend.points]);
   const newest = trend.points.at(-1);
   const over = newest ? overPercent(newest) : null;
-  const headingId = `area-${trend.area_key}`;
   const figures: [string, string | null][] = newest
     ? [
         ["Budget", newest.budget],
@@ -133,18 +131,13 @@ export function AreaTrendCard({
     : [];
   if (area?.spent != null) figures.push(["Spent", area.spent]);
   return (
-    <Card as="section" aria-labelledby={headingId} className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <SectionHeader id={headingId} title={trend.name} />
-          {area && (
-            <p className="text-xs text-muted-foreground">
-              {plural("open item", area.open_items)}
-            </p>
-          )}
-        </div>
-        {newest && <BandBadge band={newest.band} />}
-      </div>
+    <Section
+      id={`area-${trend.area_key}`}
+      title={trend.name}
+      meta={area && plural("open item", area.open_items)}
+      action={newest && <BandBadge band={newest.band} />}
+      className="space-y-3"
+    >
       {newest && (
         <dl
           className={cn(
@@ -271,6 +264,6 @@ export function AreaTrendCard({
           </table>
         </div>
       </details>
-    </Card>
+    </Section>
   );
 }

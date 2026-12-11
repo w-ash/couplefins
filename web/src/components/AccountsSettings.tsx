@@ -12,6 +12,7 @@ import { JointPill } from "@/components/GroupKindPill";
 import { InlineError } from "@/components/InlineError";
 import { Loaded } from "@/components/Page";
 import { PersonBadge } from "@/components/PersonBadge";
+import { SectionEmpty } from "@/components/Section";
 import { usePersonMaps } from "@/lib/persons";
 import { useSaved } from "@/lib/query-keys";
 
@@ -76,9 +77,9 @@ export function AccountsSettings() {
       {() => (
         <div className="space-y-3">
           {groups.length === 0 ? (
-            <p className="py-2 text-sm text-muted-foreground">
+            <SectionEmpty>
               No accounts yet. They appear after your first upload.
-            </p>
+            </SectionEmpty>
           ) : (
             <ul className="space-y-2">
               {groups.map((group) => (

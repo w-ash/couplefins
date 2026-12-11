@@ -2,9 +2,8 @@ import { useState } from "react";
 import type { CaptureOut, WorkItemResponse } from "@/api/generated/model";
 import { useDismissCapture, useFileCapture } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionList } from "@/components/Section";
 import { formatShortDate } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
@@ -34,12 +33,12 @@ export function CaptureList({
   if (captures.length === 0) return null;
 
   return (
-    <Card as="section" aria-labelledby="work-captured">
-      <SectionHeader id="work-captured" title="Captured" />
-      <p className="text-xs text-muted-foreground">
-        From your daily notice. File each as a task or dismiss it.
-      </p>
-      <ul className="mt-1 divide-y divide-border-muted">
+    <Section
+      id="work-captured"
+      title="Captured"
+      description="From your daily notice. File each as a task or dismiss it."
+    >
+      <SectionList>
         {captures.map((capture) => (
           <li key={capture.id} className="space-y-2 py-2.5">
             <div>
@@ -68,7 +67,7 @@ export function CaptureList({
             </div>
           </li>
         ))}
-      </ul>
+      </SectionList>
 
       <ResponsiveDialog
         open={acting?.kind === "file"}
@@ -92,7 +91,7 @@ export function CaptureList({
           <DismissForm capture={acting.capture} onDone={close} />
         )}
       </ResponsiveDialog>
-    </Card>
+    </Section>
   );
 }
 

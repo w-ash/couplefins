@@ -31,6 +31,7 @@ import { Card } from "@/components/Card";
 import { FileDropZone } from "@/components/FileDropZone";
 import { Page } from "@/components/Page";
 import { ProgressBar } from "@/components/ProgressBar";
+import { Section } from "@/components/Section";
 import { StepIndicator } from "@/components/StepIndicator";
 import { TagReferenceGuide } from "@/components/TagReferenceGuide";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
@@ -128,7 +129,11 @@ function ActionPanel({
   const totalChanged = preview.changed_transactions.length;
 
   return (
-    <aside className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-sm md:sticky md:top-6 md:self-start">
+    <Card
+      as="aside"
+      padding="compact"
+      className="space-y-4 md:sticky md:top-6 md:self-start"
+    >
       <dl className="grid grid-cols-2 gap-y-2 text-sm">
         {preview.new_transactions.length > 0 && (
           <>
@@ -225,7 +230,7 @@ function ActionPanel({
           Back
         </Button>
       </div>
-    </aside>
+    </Card>
   );
 }
 
@@ -294,11 +299,7 @@ function PreviewCard({
   const breakdown = typeBreakdown(preview.new_transactions);
 
   return (
-    <Card>
-      <h2 className="mb-1 flex items-center gap-2 font-medium text-lg text-foreground">
-        <Eye className="size-5" />
-        Preview
-      </h2>
+    <Section icon={Eye} title="Preview">
       <p className="mb-1 text-sm text-muted-foreground">
         {plural("new transaction", preview.new_transactions.length)}
         {preview.unchanged_count > 0 &&
@@ -397,7 +398,7 @@ function PreviewCard({
           and {plural("more transaction", remainingCount)}
         </p>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -406,11 +407,7 @@ function RemovedCard({ removed }: { removed: PreviewTransactionResponse[] }) {
   const remainingCount = Math.max(0, removed.length - PREVIEW_LIMIT);
 
   return (
-    <Card>
-      <h2 className="mb-1 flex items-center gap-2 font-medium text-lg text-foreground">
-        <Minus className="size-5" />
-        No Longer in CSV
-      </h2>
+    <Section icon={Minus} title="No Longer in CSV">
       <p className="mb-4 text-sm text-muted-foreground">
         {plural("previously imported transaction", removed.length)} missing from
         this file — confirming will remove{" "}
@@ -440,7 +437,7 @@ function RemovedCard({ removed }: { removed: PreviewTransactionResponse[] }) {
           and {plural("more transaction", remainingCount)}
         </p>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -780,12 +777,12 @@ export function UploadPage() {
 
       {/* Already up to date */}
       {step === "preview" && preview && nothingToImport && (
-        <Card className="step-enter mt-6">
-          <h2 className="mb-1 flex items-center gap-2 font-medium text-lg text-foreground">
-            <Eye className="size-5" />
-            Already Up to Date
-          </h2>
-          <p className="mt-3 text-sm text-muted-foreground">
+        <Section
+          icon={Eye}
+          title="Already Up to Date"
+          className="step-enter mt-6"
+        >
+          <p className="text-sm text-muted-foreground">
             All transactions already imported — you're up to date.
           </p>
           <AdjustmentSkippedNote
@@ -802,7 +799,7 @@ export function UploadPage() {
           >
             Back
           </Button>
-        </Card>
+        </Section>
       )}
 
       {/* Preview / Review — two-column grid */}
@@ -824,11 +821,7 @@ export function UploadPage() {
 
             {/* Review — changed transactions with checkboxes */}
             {step === "review" && hasChanges && (
-              <Card>
-                <h2 className="mb-4 flex items-center gap-2 font-medium text-lg text-foreground">
-                  <Eye className="size-5" />
-                  Review Changes
-                </h2>
+              <Section icon={Eye} title="Review Changes">
                 <div className="space-y-3">
                   {preview.changed_transactions.map((ct) => (
                     <label
@@ -878,7 +871,7 @@ export function UploadPage() {
                     </label>
                   ))}
                 </div>
-              </Card>
+              </Section>
             )}
 
             {/* Rows the new CSV no longer contains — deleted on confirm */}

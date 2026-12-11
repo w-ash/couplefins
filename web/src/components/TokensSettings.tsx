@@ -2,7 +2,6 @@ import {
   Ban,
   CircleCheck,
   Clock,
-  KeyRound,
   type LucideIcon,
   Plus,
   RefreshCw,
@@ -35,6 +34,7 @@ import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { type RadioCardOption, RadioCards } from "@/components/RadioCards";
 import { DialogActions, ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
   formatDateTime,
@@ -856,19 +856,16 @@ export function TokensSettings() {
       {() => (
         <div className="space-y-4">
           {tokens.length === 0 ? (
-            <div className="flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-4 text-sm text-muted-foreground">
-              <KeyRound className="size-4 shrink-0" aria-hidden />
+            <SectionEmpty>
               No tokens yet. Create one for each job or agent that calls
               Couplefins.
-            </div>
+            </SectionEmpty>
           ) : (
             <>
               {current.length > 0 ? (
                 <ul className="space-y-2">{current.map(renderRow)}</ul>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  No token works right now.
-                </p>
+                <SectionEmpty>No token works right now.</SectionEmpty>
               )}
               {ended.length > 0 && (
                 <div>

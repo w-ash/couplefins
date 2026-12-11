@@ -6,10 +6,9 @@ import type {
   PayerSplitSummaryResponse,
   SettleUpDataResponse,
 } from "@/api/generated/model";
-import { Card } from "@/components/Card";
 import { CopyButton } from "@/components/CopyButton";
 import { DisclosureButton } from "@/components/ExpandChevron";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import {
   buildSettlementLabel,
@@ -146,8 +145,7 @@ export function SettleUpAuditTable({ data, personNames }: Props) {
   });
 
   return (
-    <Card>
-      <SectionHeader title="Summary" />
+    <Section title="Summary">
       <p className="mb-4 text-sm leading-relaxed text-foreground">
         {narrative}
       </p>
@@ -238,7 +236,7 @@ export function SettleUpAuditTable({ data, personNames }: Props) {
           </p>
         </>
       )}
-    </Card>
+    </Section>
   );
 }
 

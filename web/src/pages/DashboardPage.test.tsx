@@ -247,7 +247,7 @@ describe("DashboardPage", () => {
       expect(screen.getByText("Month History")).toBeInTheDocument();
     });
 
-    const table = screen.getByText("Month History").closest("div");
+    const table = screen.getByRole("region", { name: "Month History" });
     if (!table) throw new Error("Expected history container to exist");
     const row = within(table).getByText("January 2026").closest("tr");
     if (!row) throw new Error("Expected row to exist");
@@ -275,7 +275,7 @@ describe("DashboardPage", () => {
     renderWithProviders(<DashboardPage />);
 
     await waitFor(() => {
-      const table = screen.getByText("Month History").closest("div");
+      const table = screen.getByRole("region", { name: "Month History" });
       if (!table) throw new Error("Expected history container");
       // Assert the formatted amount too — a missing settlement_remaining
       // renders "$NaN", which /owes/ alone would still match.
@@ -432,7 +432,7 @@ describe("DashboardPage", () => {
     renderWithProviders(<DashboardPage />);
 
     await waitFor(() => {
-      const table = screen.getByText("Month History").closest("div");
+      const table = screen.getByRole("region", { name: "Month History" });
       if (!table) throw new Error("Expected history container");
       expect(within(table).getByText("All settled")).toBeInTheDocument();
       expect(within(table).getByText("· partial")).toBeInTheDocument();

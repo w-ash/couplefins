@@ -4,10 +4,9 @@ import { Link } from "react-router";
 import type { FirstViewResponse } from "@/api/generated/model";
 import { useGetFirstView } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
 import { Loaded, Page } from "@/components/Page";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty } from "@/components/Section";
 import { CaptureList } from "@/components/work/CaptureList";
 import { FirstViewSection } from "@/components/work/FirstViewSection";
 import { ItemForm } from "@/components/work/ItemForm";
@@ -167,26 +166,25 @@ function Priorities({
   onWrite: () => void;
 }) {
   return (
-    <Card as="section" aria-labelledby="work-priorities">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <SectionHeader id="work-priorities" title="Priorities" />
-          {view.priority_list_written_at && (
-            <p className="text-xs text-muted-foreground">
-              {dotted(writer, formatShortDate(view.priority_list_written_at))}
-            </p>
-          )}
-        </div>
+    <Section
+      id="work-priorities"
+      title="Priorities"
+      meta={
+        view.priority_list_written_at &&
+        dotted(writer, formatShortDate(view.priority_list_written_at))
+      }
+      action={
         <Button variant="secondary" size="sm" onClick={onWrite}>
           Write a new list
         </Button>
-      </div>
+      }
+    >
       {view.steps.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">
+        <SectionEmpty>
           No priority list yet. Write one to order this page.
-        </p>
+        </SectionEmpty>
       ) : (
-        <ol className="mt-2 space-y-2">
+        <ol className="space-y-2">
           {view.steps.map((step) => (
             <li key={step.position}>
               <p className="text-sm text-foreground">
@@ -206,6 +204,6 @@ function Priorities({
           ))}
         </ol>
       )}
-    </Card>
+    </Section>
   );
 }

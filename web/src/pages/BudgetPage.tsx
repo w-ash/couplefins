@@ -245,7 +245,7 @@ function BudgetGroupRow({
 
   return (
     <>
-      <div className="rounded-xl border border-border bg-card shadow-sm">
+      <Card padding="none">
         {/* Main row */}
         <button
           type="button"
@@ -478,7 +478,7 @@ function BudgetGroupRow({
             </div>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Delete confirmation dialog */}
       {hasBudget && (
@@ -572,8 +572,9 @@ function AddBudgetForm({
 
   return (
     <div className="step-enter">
-      <form
-        className="rounded-xl border border-border bg-card p-4 shadow-sm"
+      <Card
+        as="form"
+        padding="compact"
         onSubmit={(e) => {
           e.preventDefault();
           const parsed = Number.parseFloat(amount);
@@ -652,7 +653,7 @@ function AddBudgetForm({
             )}
           </p>
         )}
-      </form>
+      </Card>
     </div>
   );
 }

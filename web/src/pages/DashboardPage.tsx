@@ -17,12 +17,11 @@ import type {
   MonthHistoryEntryResponse,
   PersonalMonthHistoryEntryResponse,
 } from "@/api/generated/model";
-import { Card } from "@/components/Card";
 import { Loaded, Page } from "@/components/Page";
 import { EmptyStateActions, PageEmpty } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
 import { ProgressBar } from "@/components/ProgressBar";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { StatsGrid } from "@/components/StatsGrid";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
@@ -197,16 +196,17 @@ function QuickActions({ scope }: { scope: DashboardScope }) {
 function BudgetAlerts({ alerts }: { alerts: BudgetAlertResponse[] }) {
   if (alerts.length === 0) return null;
   return (
-    <Card>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-medium text-foreground">Budget alerts</h2>
+    <Section
+      title="Budget alerts"
+      action={
         <Link
           to="/budget?scope=personal"
-          className={cn(textLinkClass, "text-xs")}
+          className={cn(textLinkClass, "text-sm")}
         >
           View Budget
         </Link>
-      </div>
+      }
+    >
       <div className="space-y-3">
         {alerts.map((alert) => {
           const pct =
@@ -235,7 +235,7 @@ function BudgetAlerts({ alerts }: { alerts: BudgetAlertResponse[] }) {
           );
         })}
       </div>
-    </Card>
+    </Section>
   );
 }
 
@@ -357,11 +357,10 @@ function HouseholdMonthHistory({
     spendingKey === "total_all_spending" ? "Total Spending" : "Spending";
 
   return (
-    <Card>
-      <SectionHeader
-        title="Month History"
-        description="Track spending and settlement status across months"
-      />
+    <Section
+      title="Month History"
+      description="Track spending and settlement status across months"
+    >
       <table className="w-full text-sm">
         <thead>
           <tr className={tableHeaderRowClass}>
@@ -450,7 +449,7 @@ function HouseholdMonthHistory({
           })}
         </tbody>
       </table>
-    </Card>
+    </Section>
   );
 }
 
@@ -465,11 +464,7 @@ function PersonalMonthHistory({
   if (entries.length === 0) return null;
 
   return (
-    <Card>
-      <SectionHeader
-        title="Month History"
-        description="Your spending across months"
-      />
+    <Section title="Month History" description="Your spending across months">
       <table className="w-full text-sm">
         <thead>
           <tr className={tableHeaderRowClass}>
@@ -518,7 +513,7 @@ function PersonalMonthHistory({
           })}
         </tbody>
       </table>
-    </Card>
+    </Section>
   );
 }
 

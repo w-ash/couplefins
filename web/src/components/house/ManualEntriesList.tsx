@@ -12,6 +12,7 @@ import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
+import { SectionEmpty } from "@/components/Section";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { type Owner, SHARE_KIND_LABELS } from "@/lib/house";
 import { useSaved } from "@/lib/query-keys";
@@ -77,9 +78,7 @@ export function ManualEntriesList({ owners }: { owners: Owner[] }) {
       <Loaded query={query} label="Loading credits..." inline>
         {(entries) =>
           entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No credits recorded by hand yet.
-            </p>
+            <SectionEmpty>No credits recorded by hand yet.</SectionEmpty>
           ) : (
             <ul className="divide-y divide-border/60">
               {entries.map((entry) => (

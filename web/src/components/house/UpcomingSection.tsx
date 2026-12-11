@@ -13,7 +13,6 @@ import type {
   PastLoanResponse,
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { MarkPaidDialog } from "@/components/house/MarkPaidDialog";
 import {
@@ -22,12 +21,18 @@ import {
 } from "@/components/house/ObligationDialog";
 import { InlineError } from "@/components/InlineError";
 import { Pill } from "@/components/Pill";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { OBLIGATION_KIND_LABELS, OBLIGATION_STATUS_LABELS } from "@/lib/house";
-import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+} from "@/lib/layout";
 import { useSaved } from "@/lib/query-keys";
 import type { Tone } from "@/lib/tone";
 
@@ -125,22 +130,19 @@ function RecentlyPaid({
         <table className="w-full text-sm">
           <thead>
             <tr className={tableHeaderRowClass}>
-              <th scope="col" className={cn(cellClass, "font-medium")}>
+              <th scope="col" className={headerCellClass}>
                 What
               </th>
-              <th scope="col" className={cn(cellClass, "font-medium")}>
+              <th scope="col" className={headerCellClass}>
                 Status
               </th>
-              <th scope="col" className={cn(cellClass, "font-medium")}>
+              <th scope="col" className={headerCellClass}>
                 Due
               </th>
-              <th scope="col" className={cn(amountCellClass, "font-medium")}>
+              <th scope="col" className={amountHeaderCellClass}>
                 Amount
               </th>
-              <th
-                scope="col"
-                className={cn(cellClass, "text-right font-medium")}
-              >
+              <th scope="col" className={amountHeaderCellClass}>
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -204,14 +206,12 @@ export function UpcomingSection({
   const unmark = useMarkObligationPaid(useSaved("house"));
 
   return (
-    <Card as="section" aria-labelledby="house-upcoming">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <SectionHeader
-          example={example}
-          id="house-upcoming"
-          title="Upcoming"
-          description="Obligations coming due and the bucket that pays each."
-        />
+    <Section
+      example={example}
+      id="house-upcoming"
+      title="Upcoming"
+      description="Obligations coming due and the bucket that pays each."
+      action={
         <Button
           variant="secondary"
           icon={<Plus className="size-4" />}
@@ -219,36 +219,34 @@ export function UpcomingSection({
         >
           Record an obligation
         </Button>
-      </div>
+      }
+    >
       {upcoming.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing coming due.</p>
+        <SectionEmpty>Nothing coming due.</SectionEmpty>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className={tableHeaderRowClass}>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   What
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Status
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Due
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Late after
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Paid from
                 </th>
-                <th scope="col" className={cn(amountCellClass, "font-medium")}>
+                <th scope="col" className={amountHeaderCellClass}>
                   Amount
                 </th>
-                <th
-                  scope="col"
-                  className={cn(cellClass, "text-right font-medium")}
-                >
+                <th scope="col" className={amountHeaderCellClass}>
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -343,6 +341,6 @@ export function UpcomingSection({
         obligation={deleting}
         onClose={() => setDeleting(null)}
       />
-    </Card>
+    </Section>
   );
 }

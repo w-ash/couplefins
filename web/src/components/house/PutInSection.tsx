@@ -1,11 +1,16 @@
 import type { PutInSectionResponse } from "@/api/generated/model";
-import { Card } from "@/components/Card";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { StatsGrid } from "@/components/StatsGrid";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/format";
 import { CONTRIBUTION_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
-import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+} from "@/lib/layout";
 
 export function PutInSection({
   putIn,
@@ -17,13 +22,12 @@ export function PutInSection({
   owners: Owner[];
 }) {
   return (
-    <Card as="section" aria-labelledby="house-put-in">
-      <SectionHeader
-        example={example}
-        id="house-put-in"
-        title="Put in"
-        description="What each owner has put into the house to date."
-      />
+    <Section
+      example={example}
+      id="house-put-in"
+      title="Put in"
+      description="What each owner has put into the house to date."
+    >
       <StatsGrid
         stats={[
           ...owners.map((o) => ({
@@ -37,19 +41,15 @@ export function PutInSection({
         <table className="w-full text-sm">
           <thead>
             <tr className={tableHeaderRowClass}>
-              <th scope="col" className={cn(cellClass, "font-medium")}>
+              <th scope="col" className={headerCellClass}>
                 Kind
               </th>
               {owners.map((o) => (
-                <th
-                  key={o.id}
-                  scope="col"
-                  className={cn(amountCellClass, "font-medium")}
-                >
+                <th key={o.id} scope="col" className={amountHeaderCellClass}>
                   {o.name}
                 </th>
               ))}
-              <th scope="col" className={cn(amountCellClass, "font-medium")}>
+              <th scope="col" className={amountHeaderCellClass}>
                 Total
               </th>
             </tr>
@@ -82,6 +82,6 @@ export function PutInSection({
           </tbody>
         </table>
       </div>
-    </Card>
+    </Section>
   );
 }

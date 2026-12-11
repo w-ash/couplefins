@@ -1,4 +1,5 @@
 import type { AuthPersonResponse } from "@/api/generated/model";
+import { Card } from "@/components/Card";
 import { PersonAvatar } from "@/components/PersonAvatar";
 
 export function PersonPicker({
@@ -38,9 +39,9 @@ export function SelectedPersonBadge({
   index: number;
 }) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
+    <Card padding="compact" className="flex items-center gap-4">
       <PersonAvatar name={name} index={index} size="md" />
       <span className="font-medium text-foreground">{name}</span>
-    </div>
+    </Card>
   );
 }

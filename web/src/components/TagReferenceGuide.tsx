@@ -126,7 +126,7 @@ export function TagReferenceGuide() {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <Card className="mt-6 p-0">
+    <Card padding="none" className="mt-6">
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}

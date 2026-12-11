@@ -5,10 +5,9 @@ import type {
   LedgerSettlementResponse,
   MonthSettlementStatus,
 } from "@/api/generated/model";
-import { Card } from "@/components/Card";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { PersonBadge } from "@/components/PersonBadge";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatMonthYear, formatShortDate } from "@/lib/format";
@@ -103,11 +102,10 @@ export function LedgerMonthList({
   const oldestFirst = [...months].sort((a, b) => a.month - b.month);
 
   return (
-    <Card>
-      <SectionHeader
-        title="Months"
-        description={`Each ${year} month's balance after its payments`}
-      />
+    <Section
+      title="Months"
+      description={`Each ${year} month's balance after its payments`}
+    >
       {months.length === 0 && (
         <p className="text-sm text-muted-foreground">{emptyLabel}</p>
       )}
@@ -170,6 +168,6 @@ export function LedgerMonthList({
           );
         })}
       </div>
-    </Card>
+    </Section>
   );
 }

@@ -1,4 +1,4 @@
-import { Plus, Upload } from "lucide-react";
+import { Plus } from "lucide-react";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useGetBudgets } from "@/api/generated/budgets/budgets";
@@ -15,6 +15,7 @@ import type {
 } from "@/api/generated/model";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
 import { Dialog } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
@@ -24,12 +25,17 @@ import {
 } from "@/components/GroupKindPill";
 import { InlineError } from "@/components/InlineError";
 import { bothQueries, Loaded } from "@/components/Page";
+import { SectionEmpty } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
 import { useGroupOptions } from "@/lib/categories";
 import { getCategoryGroupIcon, ICON_OPTIONS } from "@/lib/category-icons";
 import { cn } from "@/lib/cn";
-import { baseInputClass, inputSurfaceClass } from "@/lib/input-styles";
+import {
+  baseInputClass,
+  inputSurfaceClass,
+  textLinkClass,
+} from "@/lib/input-styles";
 import { useSaved } from "@/lib/query-keys";
 
 const KIND_OPTIONS: Array<{ value: CategoryGroupResponseKind; label: string }> =
@@ -182,7 +188,7 @@ function GroupCard({
 
   return (
     <>
-      <div className="rounded-xl border border-border bg-card shadow-sm">
+      <Card padding="none">
         {/* Primary row — clean, read-only (or rename input) */}
         <div className="flex items-center gap-3 p-4">
           {editing ? (
@@ -316,7 +322,7 @@ function GroupCard({
             </div>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Icon picker bottom sheet */}
       <IconPickerSheet
@@ -480,19 +486,13 @@ function Groups({
   if (groups.length === 0 && unmapped.length === 0) {
     return (
       <div className="space-y-4">
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <Upload className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            No categories yet.{" "}
-            <Link
-              to="/upload"
-              className="font-medium text-primary underline-offset-2 hover:underline"
-            >
-              Upload a CSV
-            </Link>{" "}
-            to get started.
-          </p>
-        </div>
+        <SectionEmpty>
+          No categories yet.{" "}
+          <Link to="/upload" className={textLinkClass}>
+            Upload a CSV
+          </Link>{" "}
+          to get started.
+        </SectionEmpty>
         <AddGroupForm />
       </div>
     );

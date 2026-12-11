@@ -1,4 +1,5 @@
 import { CheckCircle2, MapPin } from "lucide-react";
+import { Card } from "@/components/Card";
 import { Pill } from "@/components/Pill";
 import { stateLabel, type TrackerIndex } from "@/lib/work";
 import { openPath, type PlaceCard } from "@/lib/work-visuals";
@@ -23,10 +24,7 @@ export function PlacesGrid({
         const headingId = `place-${place.id}`;
         return (
           <li key={place.id}>
-            <section
-              aria-labelledby={headingId}
-              className="rounded-xl border border-border bg-card p-4 shadow-sm"
-            >
+            <Card as="section" aria-labelledby={headingId} padding="compact">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h2
@@ -80,7 +78,7 @@ export function PlacesGrid({
                   ))}
                 </ul>
               )}
-            </section>
+            </Card>
           </li>
         );
       })}

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import type { UploadHistoryEntryResponse } from "@/api/generated/model";
 import { useUploadHistory } from "@/api/generated/uploads/uploads";
-import { Card } from "@/components/Card";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { Loaded } from "@/components/Page";
 import { PersonBadge } from "@/components/PersonBadge";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { formatDateRange, formatRelativeTime, plural } from "@/lib/format";
 import { getPersonAccentColor } from "@/lib/persons";
 
@@ -23,7 +23,7 @@ function HistoryEntry({
   );
 
   return (
-    <div className="py-3">
+    <li className="py-3">
       <div className="flex items-center gap-2">
         <PersonBadge
           name={entry.person_name}
@@ -56,27 +56,24 @@ function HistoryEntry({
           </>
         )}
       </div>
-    </div>
+    </li>
   );
 }
 
 export function UploadHistory() {
   const query = useUploadHistory();
   return (
-    <Card as="section" className="mt-8">
-      <h2 className="font-medium text-base text-foreground">Past Uploads</h2>
+    <Section title="Past Uploads" className="mt-8">
       <Loaded query={query} label="Loading upload history..." inline>
         {({ entries }) =>
           entries.length === 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              No uploads yet.
-            </p>
+            <SectionEmpty>No uploads yet.</SectionEmpty>
           ) : (
             <HistoryEntries entries={entries} />
           )
         }
       </Loaded>
-    </Card>
+    </Section>
   );
 }
 
@@ -100,7 +97,7 @@ function HistoryEntries({
 
   return (
     <>
-      <div className="mt-2 divide-y divide-border-muted">
+      <SectionList>
         {visible.map((entry) => (
           <HistoryEntry
             key={entry.upload_id}
@@ -108,7 +105,7 @@ function HistoryEntries({
             personIndex={personIndexMap.get(entry.person_id) ?? 0}
           />
         ))}
-      </div>
+      </SectionList>
 
       {remaining > 0 && (
         <DisclosureButton

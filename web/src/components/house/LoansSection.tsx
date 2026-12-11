@@ -7,7 +7,6 @@ import {
 } from "@/api/generated/house/house";
 import type { LoanResponse, PastLoanResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
 import {
   type LoanAction,
   LoanActionDialog,
@@ -17,7 +16,7 @@ import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { PersonBadge } from "@/components/PersonBadge";
 import { Pill } from "@/components/Pill";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty } from "@/components/Section";
 import { StatsGrid } from "@/components/StatsGrid";
 import { cn } from "@/lib/cn";
 import {
@@ -155,14 +154,12 @@ export function LoansSection({
     [...loans, ...pastLoans].find((l) => l.id === id)?.name;
 
   return (
-    <Card as="section" aria-labelledby="house-loans">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <SectionHeader
-          example={example}
-          id="house-loans"
-          title="Loans"
-          description="What is owed on the house and who pays what."
-        />
+    <Section
+      example={example}
+      id="house-loans"
+      title="Loans"
+      description="What is owed on the house and who pays what."
+      action={
         <Button
           variant="secondary"
           icon={<Plus className="size-4" />}
@@ -170,9 +167,10 @@ export function LoansSection({
         >
           Record a loan
         </Button>
-      </div>
+      }
+    >
       {loans.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No loans recorded yet.</p>
+        <SectionEmpty>No loans recorded yet.</SectionEmpty>
       ) : (
         <div className="space-y-4">
           {loans.map((loan) => {
@@ -292,6 +290,6 @@ export function LoansSection({
         loan={action?.loan ?? null}
         onClose={() => setAction(null)}
       />
-    </Card>
+    </Section>
   );
 }

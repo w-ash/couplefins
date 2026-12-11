@@ -1,7 +1,6 @@
 import type { ActivityRowResponse } from "@/api/generated/model";
-import { Card } from "@/components/Card";
 import { PersonBadge } from "@/components/PersonBadge";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
   amountColorClass,
@@ -10,7 +9,13 @@ import {
   formatSignedCurrency,
 } from "@/lib/format";
 import { type Owner, ownerAmount } from "@/lib/house";
-import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+} from "@/lib/layout";
 import { ActivityKindPill } from "./ActivityKindPill";
 
 export function RecentActivitySection({
@@ -32,33 +37,32 @@ export function RecentActivitySection({
       .join(" · ");
 
   return (
-    <Card as="section" aria-labelledby="house-activity">
-      <SectionHeader
-        example={example}
-        id="house-activity"
-        title="Recent activity"
-        description="The latest movement on the joint accounts."
-      />
+    <Section
+      example={example}
+      id="house-activity"
+      title="Recent activity"
+      description="The latest movement on the joint accounts."
+    >
       {activity.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No activity yet.</p>
+        <SectionEmpty>No activity yet.</SectionEmpty>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className={tableHeaderRowClass}>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Date
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Who
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Kind
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Budget line
                 </th>
-                <th scope="col" className={cn(amountCellClass, "font-medium")}>
+                <th scope="col" className={amountHeaderCellClass}>
                   Amount
                 </th>
               </tr>
@@ -107,6 +111,6 @@ export function RecentActivitySection({
           </table>
         </div>
       )}
-    </Card>
+    </Section>
   );
 }

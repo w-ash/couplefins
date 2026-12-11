@@ -24,7 +24,10 @@ const KIND_STYLE: Record<
 /** A short list of what moved this month, each line a link to its rows. */
 export function NotableList({ items }: { items: NotableItem[] }) {
   return (
-    <ul className="divide-y divide-border-muted" data-testid="notable-list">
+    <ul
+      className="divide-y divide-border-muted px-4 py-1"
+      data-testid="notable-list"
+    >
       {items.map((item) => {
         const { Icon, className } = KIND_STYLE[item.kind];
         return (

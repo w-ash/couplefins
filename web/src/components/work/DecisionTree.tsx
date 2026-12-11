@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import { Card } from "@/components/Card";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import type { TrackerIndex } from "@/lib/work";
 import { decisionItems, graphOf } from "@/lib/work-visuals";
 import { WorkGraph } from "./WorkGraph";
@@ -20,18 +19,13 @@ export function DecisionTree({
     [index, decisionId],
   );
   return (
-    <Card
-      as="section"
-      aria-labelledby="work-tree"
-      className="space-y-3 max-sm:p-4"
-    >
-      <SectionHeader id="work-tree" title="Tree" />
+    <Section id="work-tree" title="Tree" className="space-y-3 max-sm:p-4">
       <WorkGraph
         graph={graph}
         index={index}
         label={`Tree of ${title}`}
         direction="TB"
       />
-    </Card>
+    </Section>
   );
 }

@@ -32,7 +32,6 @@ import {
   BulkEditToolbar,
 } from "@/components/BulkEditToolbar";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
 import type { ComboboxOption } from "@/components/Combobox";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { GroupKindPill, JointPill } from "@/components/GroupKindPill";
@@ -40,6 +39,7 @@ import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded, Page } from "@/components/Page";
 import { EmptyStateActions, PageEmpty } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
+import { Section } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { TransactionEditor } from "@/components/TransactionEditor";
 import {
@@ -272,10 +272,11 @@ function TransactionTable({
   if (transactions.length === 0) return null;
 
   return (
-    <Card>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="font-medium text-lg text-foreground">Transactions</h2>
-        {!isFinalized && !bulkMode && (
+    <Section
+      title="Transactions"
+      action={
+        !isFinalized &&
+        !bulkMode && (
           <Button
             variant="secondary"
             size="sm"
@@ -284,9 +285,9 @@ function TransactionTable({
           >
             Bulk Edit
           </Button>
-        )}
-      </div>
-
+        )
+      }
+    >
       {bulkMode && (
         <div className="mb-4">
           {bulkResult ? (
@@ -407,7 +408,7 @@ function TransactionTable({
           </tbody>
         </table>
       </div>
-    </Card>
+    </Section>
   );
 }
 

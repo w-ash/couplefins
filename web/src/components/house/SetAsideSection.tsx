@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { SetAsideSectionResponse } from "@/api/generated/model";
-import { Card } from "@/components/Card";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
   amountColorClass,
@@ -10,7 +9,13 @@ import {
   formatSignedCurrency,
 } from "@/lib/format";
 import { forOwner, type Owner } from "@/lib/house";
-import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+} from "@/lib/layout";
 
 /** The cell of a bank figure not entered yet. */
 const NO_BANK_BALANCE = (
@@ -46,24 +51,23 @@ export function SetAsideSection({
   owners: Owner[];
 }) {
   return (
-    <Card as="section" aria-labelledby="house-set-aside">
-      <SectionHeader
-        example={example}
-        id="house-set-aside"
-        title="Set aside"
-        description="The balance of each bucket, beside the balance last entered from the bank."
-      />
+    <Section
+      example={example}
+      id="house-set-aside"
+      title="Set aside"
+      description="The balance of each bucket, beside the balance last entered from the bank."
+    >
       {setAside.buckets.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No money set aside yet.</p>
+        <SectionEmpty>No money set aside yet.</SectionEmpty>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className={tableHeaderRowClass}>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Bucket
                 </th>
-                <th scope="col" className={cn(amountCellClass, "font-medium")}>
+                <th scope="col" className={amountHeaderCellClass}>
                   Set aside
                 </th>
               </tr>
@@ -137,14 +141,14 @@ export function SetAsideSection({
             <table aria-labelledby="house-deposits" className="w-full text-sm">
               <thead>
                 <tr className={tableHeaderRowClass}>
-                  <th scope="col" className={cn(cellClass, "font-medium")}>
+                  <th scope="col" className={headerCellClass}>
                     Owner
                   </th>
                   {DEPOSIT_COLUMNS.map((label) => (
                     <th
                       key={label}
                       scope="col"
-                      className={cn(amountCellClass, "font-medium")}
+                      className={amountHeaderCellClass}
                     >
                       {label}
                     </th>
@@ -179,6 +183,6 @@ export function SetAsideSection({
           </div>
         </>
       )}
-    </Card>
+    </Section>
   );
 }

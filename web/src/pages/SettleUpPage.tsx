@@ -51,7 +51,7 @@ import {
 } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
 import { PosthocLinkDialog } from "@/components/PosthocLinkDialog";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { SettleUpAuditTable } from "@/components/SettleUpAuditTable";
 import { UploadStatusRow } from "@/components/UploadStatusRow";
@@ -611,12 +611,11 @@ function SettlementHistory({
   );
 
   return (
-    <Card>
-      <SectionHeader
-        id="settlement-history"
-        title="Settlement History"
-        description={`Every payment and waiver covering ${year}, oldest first`}
-      />
+    <Section
+      id="settlement-history"
+      title="Settlement History"
+      description={`Every payment and waiver covering ${year}, oldest first`}
+    >
       <div className="overflow-x-auto">
         <table
           aria-labelledby="settlement-history"
@@ -668,7 +667,7 @@ function SettlementHistory({
           latestTransactionMonth={latestTransactionMonth}
         />
       )}
-    </Card>
+    </Section>
   );
 }
 

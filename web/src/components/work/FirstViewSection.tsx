@@ -1,8 +1,7 @@
 import { useId, useState } from "react";
-import type { FirstViewSection as Section } from "@/api/generated/model";
-import { Card } from "@/components/Card";
+import type { FirstViewSection as FirstViewData } from "@/api/generated/model";
 import { DisclosureButton } from "@/components/ExpandChevron";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { WorkLine } from "./WorkLine";
 
 const FOLD = 5;
@@ -19,7 +18,7 @@ export function FirstViewSection({
   id: string;
   title: string;
   empty: string;
-  section: Section;
+  section: FirstViewData;
   whenLabel?: string;
   detailLabel?: string;
 }) {
@@ -28,12 +27,11 @@ export function FirstViewSection({
   const hidden = Math.max(section.lines.length - FOLD, 0);
   const shown = open ? section.lines : section.lines.slice(0, FOLD);
   return (
-    <Card as="section" aria-labelledby={id}>
-      <SectionHeader id={id} title={title} />
+    <Section id={id} title={title}>
       {section.lines.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
+        <SectionEmpty>{empty}</SectionEmpty>
       ) : (
-        <ul id={listId} className="mt-1 divide-y divide-border-muted">
+        <SectionList id={listId}>
           {shown.map((line) => (
             <WorkLine
               key={line.id}
@@ -42,7 +40,7 @@ export function FirstViewSection({
               detailLabel={detailLabel}
             />
           ))}
-        </ul>
+        </SectionList>
       )}
       {hidden > 0 && (
         <DisclosureButton
@@ -54,6 +52,6 @@ export function FirstViewSection({
           {open ? "Show fewer" : `Show ${hidden} more`}
         </DisclosureButton>
       )}
-    </Card>
+    </Section>
   );
 }

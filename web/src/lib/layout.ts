@@ -14,5 +14,11 @@ export const cellClass = "py-2 pl-4 first:pl-0";
 /** th/td of a right-aligned money column. */
 export const amountCellClass = cn(cellClass, "text-right tabular-nums");
 
+/** th of a compact table. */
+export const headerCellClass = cn(cellClass, "font-medium");
+
+/** th of a right-aligned money column. */
+export const amountHeaderCellClass = cn(amountCellClass, "font-medium");
+
 /** A card inside a top-level card. */
 export const nestedCardClass = "rounded-lg border border-border p-4";

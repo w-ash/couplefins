@@ -4,11 +4,10 @@ import {
   useUpdatePerson,
 } from "@/api/generated/persons/persons";
 import { AccountSettings } from "@/components/AccountSettings";
-import { Card } from "@/components/Card";
 import { ChatVoiceSelector } from "@/components/ChatVoiceSelector";
 import { Page } from "@/components/Page";
 import { PersonAccountSettings } from "@/components/PersonAccountSettings";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useIdentityStore } from "@/lib/identity";
 import type { Theme } from "@/lib/theme";
@@ -40,12 +39,11 @@ export function AccountPage() {
     >
       <div className="space-y-6">
         {/* Appearance */}
-        <Card as="section" aria-labelledby="account-appearance">
-          <SectionHeader
-            id="account-appearance"
-            title="Appearance"
-            description="Control how the app looks on your device"
-          />
+        <Section
+          id="account-appearance"
+          title="Appearance"
+          description="Control how the app looks on your device"
+        >
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-foreground">Theme</p>
@@ -55,40 +53,37 @@ export function AccountPage() {
             </div>
             <ThemeToggle onPersist={persistTheme} />
           </div>
-        </Card>
+        </Section>
 
         {/* Chat personality */}
-        <Card as="section" aria-labelledby="account-chat-voice">
-          <SectionHeader
-            id="account-chat-voice"
-            title="Chat personality"
-            description="Choose the voice for your chat assistant"
-          />
+        <Section
+          id="account-chat-voice"
+          title="Chat personality"
+          description="Choose the voice for your chat assistant"
+        >
           <ChatVoiceSelector
             currentVoice={currentVoice}
             onPersist={persistVoice}
           />
-        </Card>
+        </Section>
 
         {/* Security */}
-        <Card as="section" aria-labelledby="account-security">
-          <SectionHeader
-            id="account-security"
-            title="Security"
-            description="Manage passwords for you and your partner"
-          />
+        <Section
+          id="account-security"
+          title="Security"
+          description="Manage passwords for you and your partner"
+        >
           <AccountSettings />
-        </Card>
+        </Section>
 
         {/* Export account */}
-        <Card as="section" aria-labelledby="account-export">
-          <SectionHeader
-            id="account-export"
-            title="Monarch Export"
-            description="Account name used when generating adjustment CSVs for Monarch import"
-          />
+        <Section
+          id="account-export"
+          title="Monarch Export"
+          description="Account name used when generating adjustment CSVs for Monarch import"
+        >
           <PersonAccountSettings filterToPersonId={personId ?? undefined} />
-        </Card>
+        </Section>
       </div>
     </Page>
   );

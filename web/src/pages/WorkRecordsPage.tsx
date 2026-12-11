@@ -2,11 +2,10 @@ import { Plus, Users } from "lucide-react";
 import { useState } from "react";
 import type { PartyResponse, PlaceResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
 import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { PartyForm, PlaceForm } from "@/components/work/RecordForms";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
@@ -138,9 +137,10 @@ function RecordCard({
   children: React.ReactNode[];
 }) {
   return (
-    <Card as="section" aria-labelledby={id}>
-      <div className="flex items-center justify-between gap-3">
-        <SectionHeader id={id} title={title} />
+    <Section
+      id={id}
+      title={title}
+      action={
         <Button
           size="sm"
           variant="secondary"
@@ -149,13 +149,14 @@ function RecordCard({
         >
           {addLabel}
         </Button>
-      </div>
+      }
+    >
       {children.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
+        <SectionEmpty>{empty}</SectionEmpty>
       ) : (
-        <ul className="mt-2 divide-y divide-border-muted">{children}</ul>
+        <SectionList>{children}</SectionList>
       )}
-    </Card>
+    </Section>
   );
 }
 

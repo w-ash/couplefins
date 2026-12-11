@@ -8,7 +8,7 @@ import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { ChooseForm, DecisionActions } from "@/components/work/DecisionForms";
 import { DecisionTree } from "@/components/work/DecisionTree";
 import { HistoryList } from "@/components/work/HistoryList";
@@ -115,14 +115,13 @@ export function WorkDecisionPage() {
               </div>
             </Card>
 
-            <Card as="section" aria-labelledby="work-options">
-              <SectionHeader id="work-options" title="Options" />
+            <Section id="work-options" title="Options">
               {options.length === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground">
+                <SectionEmpty>
                   No options yet. Add one, or record the outcome in words.
-                </p>
+                </SectionEmpty>
               ) : (
-                <ul className="mt-1 divide-y divide-border-muted">
+                <SectionList>
                   {options.map((option) => (
                     <OptionRow
                       key={option.id}
@@ -131,48 +130,38 @@ export function WorkDecisionPage() {
                       index={index}
                     />
                   ))}
-                </ul>
+                </SectionList>
               )}
-            </Card>
+            </Section>
 
             {choosing && (
-              <Card
-                as="section"
-                aria-labelledby="work-choose"
+              <Section
+                id="work-choose"
+                title={
+                  decision.status === "decided" ? "Choose again" : "Choose"
+                }
                 className="space-y-3"
               >
-                <SectionHeader
-                  id="work-choose"
-                  title={
-                    decision.status === "decided" ? "Choose again" : "Choose"
-                  }
-                />
                 <ChooseForm
                   decision={decision}
                   options={options}
                   onRecorded={setRecorded}
                 />
-              </Card>
+              </Section>
             )}
             {settled && (
-              <Card
-                as="section"
-                aria-labelledby="work-settle"
+              <Section
+                id="work-settle"
+                title={
+                  decision.status === "decided" ? "Confirm or reopen" : "Reopen"
+                }
                 className="space-y-3"
               >
-                <SectionHeader
-                  id="work-settle"
-                  title={
-                    decision.status === "decided"
-                      ? "Confirm or reopen"
-                      : "Reopen"
-                  }
-                />
                 {recorded && (
                   <InlineSuccess>Recorded: {recorded}</InlineSuccess>
                 )}
                 <DecisionActions decision={decision} />
-              </Card>
+              </Section>
             )}
 
             <CostLines

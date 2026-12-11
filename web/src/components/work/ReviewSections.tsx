@@ -8,9 +8,8 @@ import {
 } from "@/api/generated/work/work";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
 import { Loaded, type QueryState } from "@/components/Page";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { dotted, formatShortDate } from "@/lib/format";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
 import { changeAuthor, changeWords, valueText } from "@/lib/work";
@@ -61,21 +60,17 @@ function ReviewCard({
   children: (changes: ChangeResponse[]) => ReactNode;
 }) {
   return (
-    <Card as="section" aria-labelledby={id}>
-      <SectionHeader id={id} title={title} />
-      <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+    <Section id={id} title={title} description={description}>
       <Loaded query={query} label={label} inline>
         {(changes) =>
           changes.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">{empty}</p>
+            <SectionEmpty>{empty}</SectionEmpty>
           ) : (
-            <ul className="mt-2 divide-y divide-border-muted">
-              {children(changes)}
-            </ul>
+            <SectionList>{children(changes)}</SectionList>
           )
         }
       </Loaded>
-    </Card>
+    </Section>
   );
 }
 

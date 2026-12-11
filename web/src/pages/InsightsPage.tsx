@@ -211,7 +211,7 @@ export function InsightsPage() {
           ) : (
             headline && (
               <div className="space-y-8">
-                <Card className="flex flex-col gap-4 rounded-lg p-5 sm:flex-row sm:items-end sm:justify-between">
+                <Card className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">
                       {headline.label}
@@ -258,40 +258,38 @@ export function InsightsPage() {
                 </Card>
 
                 <section aria-labelledby="where-heading">
-                  <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                      <SectionHeader
-                        id="where-heading"
-                        title="Where the money went"
-                        description="Click any part of the chart or the legend to see its transactions"
-                      />
-                    </div>
-                    {/* The chart selector stays put on the right; the group-by
-                  control appears to its left only when the chart uses it. */}
-                    <div className="mb-4 flex flex-wrap justify-end gap-2">
-                      {chart !== "flow" && (
-                        <SegmentedControl<InsightsGroupBy>
-                          options={INSIGHTS_GROUP_BY_OPTIONS}
-                          value={groupBy}
-                          onChange={setGroupBy}
+                  {/* The chart selector stays put on the right; the group-by
+                      control appears to its left only when the chart uses it. */}
+                  <SectionHeader
+                    id="where-heading"
+                    title="Where the money went"
+                    description="Click any part of the chart or the legend to see its transactions"
+                    action={
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {chart !== "flow" && (
+                          <SegmentedControl<InsightsGroupBy>
+                            options={INSIGHTS_GROUP_BY_OPTIONS}
+                            value={groupBy}
+                            onChange={setGroupBy}
+                            size="sm"
+                          />
+                        )}
+                        <SegmentedControl<InsightsChart>
+                          options={INSIGHTS_CHART_OPTIONS}
+                          value={chart}
+                          onChange={setChart}
                           size="sm"
                         />
-                      )}
-                      <SegmentedControl<InsightsChart>
-                        options={INSIGHTS_CHART_OPTIONS}
-                        value={chart}
-                        onChange={setChart}
-                        size="sm"
-                      />
-                    </div>
-                  </div>
+                      </div>
+                    }
+                  />
                   {!hasPeriodData ? (
-                    <Card className="rounded-lg p-5 text-sm text-muted-foreground">
+                    <Card className="text-sm text-muted-foreground">
                       No spending in {headline.label}. Pick another month or
                       switch to year to date.
                     </Card>
                   ) : chart === "flow" && sankey ? (
-                    <Card className="rounded-lg p-4">
+                    <Card>
                       <p className="mb-2 text-xs text-muted-foreground sm:hidden">
                         Swipe sideways to see the whole flow, or switch to Bars.
                       </p>
@@ -308,7 +306,7 @@ export function InsightsPage() {
                       )}
                     </Card>
                   ) : chart === "donut" ? (
-                    <Card className="rounded-lg p-4">
+                    <Card>
                       <div className="grid gap-4 lg:grid-cols-[280px_1fr] lg:items-start">
                         <SpendingDonut
                           slices={slices}
@@ -333,7 +331,7 @@ export function InsightsPage() {
                       </div>
                     </Card>
                   ) : (
-                    <Card className="rounded-lg p-4">
+                    <Card>
                       {drill && (
                         <nav
                           aria-label="Breakdown level"
@@ -367,7 +365,7 @@ export function InsightsPage() {
                     title="Spending over time"
                     description={`Each bar is a month of ${year}; the dotted line is ${year - 1}. Click a bar to select that month.`}
                   />
-                  <Card className="rounded-lg p-4">
+                  <Card>
                     {stack && (
                       <MonthlyStackChart
                         stack={stack}
@@ -393,7 +391,7 @@ export function InsightsPage() {
                       title={`Notable in ${MONTHS[month - 1]}`}
                       description="The biggest swings against the last three months"
                     />
-                    <Card className="rounded-lg px-4 py-1">
+                    <Card padding="none">
                       <NotableList items={notable} />
                     </Card>
                   </section>
