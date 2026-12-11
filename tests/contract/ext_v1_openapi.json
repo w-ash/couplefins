@@ -1,6 +1,15 @@
 {
   "components": {
     "schemas": {
+      "ActorKind": {
+        "enum": [
+          "person",
+          "agent",
+          "import",
+          "system"
+        ],
+        "type": "string"
+      },
       "AreaSnapshotIn": {
         "properties": {
           "area_key": {
@@ -110,6 +119,25 @@
         ],
         "title": "CaptureResponse",
         "type": "object"
+      },
+      "ChangeState": {
+        "enum": [
+          "applied",
+          "held",
+          "settled",
+          "undone"
+        ],
+        "type": "string"
+      },
+      "Channel": {
+        "enum": [
+          "web",
+          "chat",
+          "mcp",
+          "notice",
+          "import"
+        ],
+        "type": "string"
       },
       "ChecksResponse": {
         "description": "``counts`` by type, then status. ``unplaced``: open tasks and decisions not under\na project; ``unowned``: those with no owner (Proposed aside). ``former_ids`` maps every\nformer ID to its item's ref.",
@@ -372,7 +400,7 @@
         "type": "object"
       },
       "ExportCapture": {
-        "description": "Filled from v1.17.8: a thought captured on a notice, until filed or dismissed.",
+        "description": "A thought captured on a notice, until filed or dismissed.",
         "properties": {
           "captured_at": {
             "format": "date-time",
@@ -428,10 +456,10 @@
         "type": "object"
       },
       "ExportChange": {
+        "description": "A change, with the ref of its record when the record is an item.",
         "properties": {
           "actor_kind": {
-            "title": "Actor Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/ActorKind"
           },
           "agent_label": {
             "anyOf": [
@@ -450,8 +478,7 @@
             "type": "string"
           },
           "channel": {
-            "title": "Channel",
-            "type": "string"
+            "$ref": "#/components/schemas/Channel"
           },
           "field": {
             "title": "Field",
@@ -563,8 +590,7 @@
             "title": "Source"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/ChangeState"
           },
           "token_name": {
             "anyOf": [
@@ -605,7 +631,6 @@
           "channel",
           "record_table",
           "record_id",
-          "ref",
           "field",
           "value_read",
           "old_value",
@@ -613,7 +638,8 @@
           "why",
           "source",
           "state",
-          "reverses_change_id"
+          "reverses_change_id",
+          "ref"
         ],
         "title": "ExportChange",
         "type": "object"
@@ -909,7 +935,7 @@
           },
           "places": {
             "items": {
-              "$ref": "#/components/schemas/PlaceRef"
+              "$ref": "#/components/schemas/Named"
             },
             "title": "Places",
             "type": "array"
@@ -1072,7 +1098,7 @@
           "member_of": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PlaceRef"
+                "$ref": "#/components/schemas/Named"
               },
               {
                 "type": "null"
@@ -1101,7 +1127,7 @@
           "reach_by": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PlaceRef"
+                "$ref": "#/components/schemas/Named"
               },
               {
                 "type": "null"
@@ -1111,7 +1137,7 @@
           "referred_by": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PlaceRef"
+                "$ref": "#/components/schemas/Named"
               },
               {
                 "type": "null"
@@ -1177,7 +1203,7 @@
           "part_of": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PlaceRef"
+                "$ref": "#/components/schemas/Named"
               },
               {
                 "type": "null"
@@ -2076,6 +2102,26 @@
         "title": "MonthSettlementStatus",
         "type": "string"
       },
+      "Named": {
+        "description": "A place or a party by id and name.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Named",
+        "type": "object"
+      },
       "NoticeOut": {
         "properties": {
           "name": {
@@ -2228,25 +2274,6 @@
           "any"
         ],
         "type": "string"
-      },
-      "PlaceRef": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "PlaceRef",
-        "type": "object"
       },
       "ReadAccount": {
         "properties": {

@@ -11,15 +11,16 @@ import type { SettledOutcome } from './settledOutcome.ts';
 
 export interface ChangeResponse {
   id: string;
-  record_table: string;
-  record_id: string;
   at: string;
   actor_kind: ActorKind;
   person_id: string | null;
   for_person_id: string | null;
   token_name: string | null;
+  role: string | null;
   agent_label: string | null;
   channel: Channel;
+  record_table: string;
+  record_id: string;
   field: string;
   value_read: string | null;
   old_value: string | null;

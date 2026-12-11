@@ -6,9 +6,9 @@
  */
 import type { ExportDate } from './exportDate.ts';
 import type { ItemRef } from './itemRef.ts';
+import type { Named } from './named.ts';
 import type { PartyRef } from './partyRef.ts';
 import type { PersonRef } from './personRef.ts';
-import type { PlaceRef } from './placeRef.ts';
 
 export interface ExportItem {
   ref: string;
@@ -21,7 +21,7 @@ export interface ExportItem {
   owner: PersonRef | null;
   parent: ItemRef | null;
   blocked_by: ItemRef[];
-  places: PlaceRef[];
+  places: Named[];
   doer: PartyRef | null;
   waiting_on: PartyRef | null;
   asked_on: string | null;

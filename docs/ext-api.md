@@ -208,9 +208,14 @@ A party: `id`, `name`, `kind`, `other_names`, `member_of`, `reach_by`, `referred
 (`{person_id, name}`), `written_at`, `steps` (`[{position, text, items: [{ref, name}]}]`).
 A change: `id`, `at`, `actor_kind`, `person_id`, `for_person_id`, `token_name`, `role`,
 `agent_label` (the label an agent sent with the write, self-declared and not proof of
-who wrote; null otherwise), `channel`, `record_table`, `record_id`, `ref` (when the
-record is an item), `field`, `value_read`, `old_value`, `new_value`, `why`, `source`,
-`state`, `reverses_change_id`.
+who wrote; null otherwise), `channel`, `record_table`, `record_id`, `field`,
+`value_read`, `old_value`, `new_value`, `why`, `source`, `state`, `reverses_change_id`,
+`ref` (when the record is an item). `actor_kind`, `channel`, and `state` are closed
+sets, listed in the OpenAPI document.
+
+The tracker has no money field and no item whose job is to hold a number. Free text (a
+decision's outcome, a miss cost, notes, a change's old and new values) is kept as
+written and may quote an amount: that is history, never a source for a figure.
 
 Differences from the sync client's assumed shapes:
 

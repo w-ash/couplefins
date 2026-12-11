@@ -6,7 +6,7 @@
  */
 
 /**
- * Filled from v1.17.8: a thought captured on a notice, until filed or dismissed.
+ * A thought captured on a notice, until filed or dismissed.
  */
 export interface ExportCapture {
   id: string;

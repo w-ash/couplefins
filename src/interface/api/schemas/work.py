@@ -8,9 +8,6 @@ from pydantic import BaseModel, Field
 from src.application.use_cases.work.first_view import FirstView, Line, Section
 from src.application.use_cases.work.reads import TrackerRead
 from src.domain.entities.work import (
-    ActorKind,
-    ChangeState,
-    Channel,
     DateKind,
     ItemStatus,
     ItemType,
@@ -20,6 +17,7 @@ from src.domain.entities.work import (
     SharedWith,
     WorkItem,
 )
+from src.interface.api.schemas.tracker_export import ChangeFields
 from src.interface.api.schemas.types import Response
 
 
@@ -192,26 +190,7 @@ class TrackerResponse(BaseModel):
         )
 
 
-class ChangeResponse(Response):
-    id: UUID
-    record_table: str
-    record_id: UUID
-    at: datetime
-    actor_kind: ActorKind
-    person_id: UUID | None
-    for_person_id: UUID | None
-    token_name: str | None
-    # Sent by the agent with its write: self-declared, not proof of who wrote.
-    agent_label: str | None
-    channel: Channel
-    field: str
-    value_read: str | None
-    old_value: str | None
-    new_value: str | None
-    why: str
-    source: str | None
-    state: ChangeState
-    reverses_change_id: UUID | None
+class ChangeResponse(ChangeFields):
     settled_by_person_id: UUID | None
     settled_at: datetime | None
     settled_outcome: SettledOutcome | None

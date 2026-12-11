@@ -19,6 +19,11 @@ ITEM_KEYS = [
     "area", "area_key", "shared_with", "pick", "decided_by", "outcome", "merged_into",
     "notes", "created_at",
 ]  # fmt: skip
+CHANGE_KEYS = [
+    "id", "at", "actor_kind", "person_id", "for_person_id", "token_name", "role",
+    "agent_label", "channel", "record_table", "record_id", "field", "value_read",
+    "old_value", "new_value", "why", "source", "state", "reverses_change_id", "ref",
+]  # fmt: skip
 
 
 async def _export(client: AsyncClient, bearer: Bearer) -> dict[str, Any]:
@@ -191,3 +196,4 @@ async def test_current_records_hold_no_old_values(work: WorkApi) -> None:
     ]
     assert [c["old_value"] for c in renames] == ["Porch"]
     assert renames[0]["ref"] == export["items"][0]["ref"]
+    assert list(renames[0]) == CHANGE_KEYS

@@ -3,7 +3,10 @@
 Every record has fixed keys in a fixed order; a key is null when unset, never left out.
 Records are sorted by ref (items) or by id (the rest), so a copy diffs cleanly. Linked
 items are ref plus name, so one line of the copy answers a search. History is only in
-``changes``; current records hold no old values. No money figure appears anywhere.
+``changes``; current records hold no old values. The tracker has no money field and no
+item whose job is to hold a number. Free text (a decision's outcome, a miss cost, notes,
+a change's old and new values) is kept as written and may quote an amount: that is
+history, never a source for a figure.
 """
 
 from datetime import date, datetime
@@ -17,6 +20,9 @@ from src.application.use_cases.work.reads import TrackerRead
 from src.domain.entities.person import Person
 from src.domain.entities.work import (
     OPEN_STATUSES,
+    ActorKind,
+    ChangeState,
+    Channel,
     DateKind,
     Party,
     TrackerChange,
@@ -53,7 +59,9 @@ class PersonRef(BaseModel):
     name: str
 
 
-class PlaceRef(BaseModel):
+class Named(BaseModel):
+    """A place or a party by id and name."""
+
     id: UUID
     name: str
 
@@ -75,7 +83,7 @@ class ExportItem(BaseModel):
     owner: PersonRef | None
     parent: ItemRef | None
     blocked_by: list[ItemRef]
-    places: list[PlaceRef]
+    places: list[Named]
     doer: PartyRef | None
     waiting_on: PartyRef | None
     asked_on: date | None
@@ -110,9 +118,9 @@ class ExportParty(BaseModel):
     name: str
     kind: str
     other_names: list[str]
-    member_of: PlaceRef | None
-    reach_by: PlaceRef | None
-    referred_by: PlaceRef | None
+    member_of: Named | None
+    reach_by: Named | None
+    referred_by: Named | None
     trade: str | None
     license: str | None
     person_ids: list[UUID]
@@ -122,7 +130,7 @@ class ExportPlace(BaseModel):
     id: UUID
     name: str
     other_names: list[str]
-    part_of: PlaceRef | None
+    part_of: Named | None
     area_key: str | None
 
 
@@ -140,7 +148,7 @@ class ExportPriorityList(BaseModel):
 
 
 class ExportCapture(BaseModel):
-    """Filled from v1.17.8: a thought captured on a notice, until filed or dismissed."""
+    """A thought captured on a notice, until filed or dismissed."""
 
     id: UUID
     person_id: UUID
@@ -150,28 +158,35 @@ class ExportCapture(BaseModel):
     dismissed_reason: str | None
 
 
-class ExportChange(BaseModel):
+class ChangeFields(Response):
+    """The fields of one recorded change, as every face shows it."""
+
     id: UUID
     at: datetime
-    actor_kind: str
+    actor_kind: ActorKind
     person_id: UUID | None
     for_person_id: UUID | None
     token_name: str | None
     role: str | None
     # Sent by the agent with its write: self-declared, not proof of who wrote.
     agent_label: str | None
-    channel: str
+    channel: Channel
     record_table: str
     record_id: UUID
-    ref: str | None
     field: str
     value_read: str | None
     old_value: str | None
     new_value: str | None
     why: str
     source: str | None
-    state: str
+    state: ChangeState
     reverses_change_id: UUID | None
+
+
+class ExportChange(ChangeFields):
+    """A change, with the ref of its record when the record is an item."""
+
+    ref: str | None
 
 
 class ExportResponse(BaseModel):
@@ -240,7 +255,7 @@ class _Builder:
                 and (r := self.item_ref(x.blocker_id)) is not None
             ],
             places=[
-                PlaceRef(id=ip.place_id, name=self.place_names[ip.place_id])
+                Named(id=ip.place_id, name=self.place_names[ip.place_id])
                 for ip in self.read.item_places
                 if ip.item_id == item.id and ip.place_id in self.place_names
             ],
@@ -345,10 +360,10 @@ class _Builder:
         )
 
 
-def _named(record_id: UUID | None, names: dict[UUID, str]) -> PlaceRef | None:
+def _named(record_id: UUID | None, names: dict[UUID, str]) -> Named | None:
     if record_id is None or record_id not in names:
         return None
-    return PlaceRef(id=record_id, name=names[record_id])
+    return Named(id=record_id, name=names[record_id])
 
 
 def _change(c: TrackerChange, ref: str | None) -> ExportChange:

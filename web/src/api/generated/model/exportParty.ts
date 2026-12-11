@@ -4,16 +4,16 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { PlaceRef } from './placeRef.ts';
+import type { Named } from './named.ts';
 
 export interface ExportParty {
   id: string;
   name: string;
   kind: string;
   other_names: string[];
-  member_of: PlaceRef | null;
-  reach_by: PlaceRef | null;
-  referred_by: PlaceRef | null;
+  member_of: Named | null;
+  reach_by: Named | null;
+  referred_by: Named | null;
   trade: string | null;
   license: string | null;
   person_ids: string[];

@@ -252,6 +252,7 @@ export * from './monthSettlementStatus';
 export * from './monthSpanResponse.ts';
 export * from './monthSpanResponse';
 export * from './moveItemRequest.ts';
+export * from './named.ts';
 export * from './noticeOut.ts';
 export * from './noticeSectionOut.ts';
 export * from './noticesResponse.ts';

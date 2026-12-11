@@ -4,26 +4,32 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { ActorKind } from './actorKind.ts';
+import type { ChangeState } from './changeState.ts';
+import type { Channel } from './channel.ts';
 
+/**
+ * A change, with the ref of its record when the record is an item.
+ */
 export interface ExportChange {
   id: string;
   at: string;
-  actor_kind: string;
+  actor_kind: ActorKind;
   person_id: string | null;
   for_person_id: string | null;
   token_name: string | null;
   role: string | null;
   agent_label: string | null;
-  channel: string;
+  channel: Channel;
   record_table: string;
   record_id: string;
-  ref: string | null;
   field: string;
   value_read: string | null;
   old_value: string | null;
   new_value: string | null;
   why: string;
   source: string | null;
-  state: string;
+  state: ChangeState;
   reverses_change_id: string | null;
+  ref: string | null;
 }
