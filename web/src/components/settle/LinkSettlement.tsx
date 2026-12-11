@@ -145,9 +145,8 @@ export function LinkSettlement({
         searchFloor={yearRow?.span?.start ?? null}
         persons={data.persons}
         selectedIds={selected.map((c) => c.id)}
-        onSelectionChange={(_ids, candidates) => setSelected(candidates)}
+        onSelectionChange={setSelected}
         latestTransactionMonth={data.latest_transaction_month}
-        defaultExpanded={false}
       />
       {selected.length > 0 && (
         <>

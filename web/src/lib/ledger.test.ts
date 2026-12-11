@@ -7,6 +7,7 @@ import {
   deriveSettlementDirection,
   formatPortionPeriod,
   ledgerYears,
+  pairTransfers,
   type SelectedCandidate,
 } from "./ledger";
 
@@ -222,5 +223,28 @@ describe("deriveSettlementDirection", () => {
       ),
     ).toBeNull();
     expect(deriveSettlementDirection([], persons)).toBeNull();
+  });
+});
+
+describe("pairTransfers", () => {
+  const leg = (id: string, date: string, amount: number, payer: string) =>
+    candidate({ id, date, amount, payer_person_id: payer });
+
+  it("pairs a sent and a received leg of one transfer, nearest date first", () => {
+    const sent = leg("s", "2026-10-01", -1500, ALICE_ID);
+    const received = leg("r", "2026-10-02", 1500, BOB_ID);
+    const later = leg("r2", "2026-11-01", 1500, BOB_ID);
+    expect(pairTransfers([later, received, sent])).toEqual({
+      pairs: [[sent, received]],
+      singles: [[later]],
+    });
+  });
+
+  it("leaves same-sign or same-person legs single", () => {
+    const a = leg("a", "2026-10-01", -50, ALICE_ID);
+    const b = leg("b", "2026-10-01", -50, BOB_ID);
+    const c = leg("c", "2026-10-01", 50, ALICE_ID);
+    expect(pairTransfers([a, b]).pairs).toEqual([]);
+    expect(pairTransfers([a, c]).pairs).toEqual([]);
   });
 });

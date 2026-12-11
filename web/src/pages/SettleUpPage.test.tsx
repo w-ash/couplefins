@@ -568,11 +568,7 @@ describe("SettleUpPage", () => {
       routerProps: { initialEntries: [`/settle?year=${Y}&month=1`] },
     });
 
-    await waitFor(() => {
-      expect(screen.getByText("2 matching transfers")).toBeInTheDocument();
-    });
-    await user.click(screen.getByText("2 matching transfers"));
-    await user.click(screen.getAllByRole("checkbox")[0]);
+    await user.click(await screen.findByRole("checkbox"));
 
     // The viewed month is the default portion; February joins for a lump.
     expect(
@@ -624,9 +620,7 @@ describe("SettleUpPage", () => {
       routerProps: { initialEntries: [`/settle?year=${Y}&month=1`] },
     });
 
-    await user.click(await screen.findByText("2 matching transfers"));
-    await user.click(screen.getAllByRole("checkbox")[0]);
-    await user.click(screen.getAllByRole("checkbox")[1]);
+    await user.click(await screen.findByRole("checkbox"));
     await user.click(
       screen.getByRole("button", { name: /Mark as settlement/ }),
     );
@@ -652,8 +646,7 @@ describe("SettleUpPage", () => {
         screen.getByRole("button", { name: new RegExp(`March ${Y}`) }),
       ).toHaveAttribute("aria-expanded", "true");
     });
-    await user.click(await screen.findByText("1 transfer found"));
-    await user.click(screen.getByText(/Show 1 unmatched transaction/));
+    await user.click(await screen.findByText(/Show 1 unmatched transaction/));
     await user.click(screen.getByRole("checkbox"));
 
     expect(
@@ -719,12 +712,7 @@ describe("SettleUpPage", () => {
       routerProps: { initialEntries: [`/settle?year=${Y}&month=1`] },
     });
 
-    await waitFor(() => {
-      expect(screen.getByText("2 matching transfers")).toBeInTheDocument();
-    });
-    await user.click(screen.getByText("2 matching transfers"));
-    await user.click(screen.getAllByRole("checkbox")[0]);
-    await user.click(screen.getAllByRole("checkbox")[1]);
+    await user.click(await screen.findByRole("checkbox"));
 
     await user.click(
       screen.getByRole("button", { name: /Mark as settlement/ }),
@@ -755,6 +743,18 @@ describe("SettleUpPage", () => {
         `Settlement linked — Alice paid Bob $1,500.00 for Jan ${Y}`,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("offers the link card first, under the hero, while the year owes", async () => {
+    renderWithProviders(<SettleUpPage />);
+
+    const link = await screen.findByRole("group", {
+      name: "Link bank transactions",
+    });
+    const months = screen.getByRole("region", { name: "Months" });
+    expect(
+      link.compareDocumentPosition(months) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("shows the year as settled and hides link and waive actions", async () => {

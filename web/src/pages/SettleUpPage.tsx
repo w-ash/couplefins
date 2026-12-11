@@ -143,6 +143,18 @@ export function SettleUpPage() {
                 people={people}
               />
 
+              <LinkSettlement
+                key={`${selectedYear}-${yearRow?.balance?.amount ?? 0}-${data.settlements.length}`}
+                data={data}
+                yearRow={yearRow}
+                monthsForYear={monthsForYear}
+                drilledMonth={{ year, month }}
+                people={people}
+                onLinked={setLinkedMessage}
+              />
+              {/* Here, not in the card: recording a settlement remounts it. */}
+              {linkedMessage && <InlineSuccess>{linkedMessage}</InlineSuccess>}
+
               {/* A selected month with no settlement activity still needs its
               audit, lock and export (US-CLOSE-1/2); the month list covers only
               months with activity. Skipped during the redirect to the newest
@@ -185,18 +197,6 @@ export function SettleUpPage() {
                 people={people}
                 latestTransactionMonth={data.latest_transaction_month}
               />
-
-              <LinkSettlement
-                key={`${selectedYear}-${yearRow?.balance?.amount ?? 0}-${data.settlements.length}`}
-                data={data}
-                yearRow={yearRow}
-                monthsForYear={monthsForYear}
-                drilledMonth={{ year, month }}
-                people={people}
-                onLinked={setLinkedMessage}
-              />
-              {/* Here, not in the card: recording a settlement remounts it. */}
-              {linkedMessage && <InlineSuccess>{linkedMessage}</InlineSuccess>}
 
               <WaiveAction
                 yearRow={yearRow}

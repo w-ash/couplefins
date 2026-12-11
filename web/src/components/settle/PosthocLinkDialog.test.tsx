@@ -135,18 +135,23 @@ describe("PosthocLinkDialog", () => {
     );
     renderDialog();
     const user = userEvent.setup();
-    await user.click((await screen.findAllByRole("checkbox"))[0]);
+    await user.click(await screen.findByRole("checkbox"));
     await user.click(
-      screen.getByRole("button", { name: "Link 1 transaction" }),
+      screen.getByRole("button", { name: "Link 2 transactions" }),
     );
     // A landed link clears the pick.
     await waitFor(() =>
       expect(
-        screen.queryByRole("button", { name: "Link 1 transaction" }),
+        screen.queryByRole("button", { name: "Link 2 transactions" }),
       ).not.toBeInTheDocument(),
     );
     expect(bodies).toEqual([
       { transaction_id: "t-venmo", settlement_id: "s1", is_settlement: true },
+      {
+        transaction_id: "t-venmo-in",
+        settlement_id: "s1",
+        is_settlement: true,
+      },
     ]);
   });
 
@@ -161,15 +166,15 @@ describe("PosthocLinkDialog", () => {
     );
     renderDialog();
     const user = userEvent.setup();
-    await user.click((await screen.findAllByRole("checkbox"))[0]);
+    await user.click(await screen.findByRole("checkbox"));
     await user.click(
-      screen.getByRole("button", { name: "Link 1 transaction" }),
+      screen.getByRole("button", { name: "Link 2 transactions" }),
     );
     expect(
       await screen.findByText("Already linked elsewhere."),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Link 1 transaction" }),
+      screen.getByRole("button", { name: "Link 2 transactions" }),
     ).toBeInTheDocument();
   });
 });

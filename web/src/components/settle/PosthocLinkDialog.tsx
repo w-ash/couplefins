@@ -142,7 +142,9 @@ export function PosthocLinkDialog({
           searchFloor={null}
           persons={persons}
           selectedIds={selectedIds}
-          onSelectionChange={(ids) => setSelectedIds(ids)}
+          onSelectionChange={(picked) =>
+            setSelectedIds(picked.map((c) => c.id))
+          }
           latestTransactionMonth={latestTransactionMonth}
         />
         <FormError error={link.error} fallback="Failed to link transactions" />

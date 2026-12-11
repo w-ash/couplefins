@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { CandidateChecklist } from "@/components/settle/CandidateChecklist";
+import type { SelectedCandidate } from "@/lib/ledger";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
@@ -43,8 +44,8 @@ describe("month stepper", () => {
   });
 });
 
-describe("disclosure", () => {
-  const matches = [
+describe("transfers", () => {
+  const legs = [
     {
       id: "c1",
       date: "2026-03-04",
@@ -63,11 +64,11 @@ describe("disclosure", () => {
     },
   ];
 
-  function renderChecklist(defaultExpanded: boolean) {
+  function renderChecklist(
+    onSelectionChange: (selected: SelectedCandidate[]) => void = () => {},
+  ) {
     server.use(
-      http.get("/api/v1/settlements/candidates", () =>
-        HttpResponse.json(matches),
-      ),
+      http.get("/api/v1/settlements/candidates", () => HttpResponse.json(legs)),
     );
     renderWithProviders(
       <CandidateChecklist
@@ -79,48 +80,42 @@ describe("disclosure", () => {
           { id: BOB_ID, name: "Bob" },
         ]}
         selectedIds={[]}
-        onSelectionChange={() => {}}
+        onSelectionChange={onSelectionChange}
         latestTransactionMonth={null}
-        defaultExpanded={defaultExpanded}
       />,
     );
   }
 
-  it("hides the candidates behind a summary when collapsed", async () => {
-    renderChecklist(false);
+  it("lists a transfer's two legs as one row, open from the start", async () => {
+    renderChecklist();
 
     const toggle = await screen.findByRole("button", {
-      name: "2 matching transfers",
+      name: "1 matching transfer",
     });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByText("March 2026")).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByText("Mar 4 · Alice → Bob")).toBeInTheDocument();
   });
 
-  it("opens and closes on the summary", async () => {
+  it("picks both legs with one tick", async () => {
+    const picked: string[][] = [];
+    renderChecklist((selected) => picked.push(selected.map((c) => c.id)));
+
+    await userEvent.setup().click(await screen.findByRole("checkbox"));
+    expect(picked).toEqual([["c1", "c2"]]);
+  });
+
+  it("closes and opens on the summary", async () => {
     const user = userEvent.setup();
-    renderChecklist(false);
+    renderChecklist();
 
-    await user.click(
-      await screen.findByRole("button", { name: "2 matching transfers" }),
-    );
-    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
-    expect(screen.getByText("March 2026")).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole("button", { name: "2 matching transfers" }),
-    );
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  });
-
-  it("starts open when the caller asks for it", async () => {
-    renderChecklist(true);
-
-    await waitFor(() => {
-      expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    const toggle = await screen.findByRole("button", {
+      name: "1 matching transfer",
     });
-    expect(
-      screen.getByRole("button", { name: "2 matching transfers" }),
-    ).toHaveAttribute("aria-expanded", "true");
+    await screen.findByRole("checkbox");
+    await user.click(toggle);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.getByRole("checkbox")).toBeInTheDocument();
   });
 });

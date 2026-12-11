@@ -189,3 +189,37 @@ export function deriveSettlementDirection(
   if (from === null || to === null || from === to) return null;
   return { from_person_id: from, to_person_id: to };
 }
+
+/**
+ * The candidate legs as transfers: each sent leg paired with a received leg of
+ * the same amount from the other person, nearest date first, and the legs left
+ * over on their own. Both lists are largest amount first.
+ */
+export function pairTransfers<T extends SelectedCandidate>(
+  candidates: T[],
+): { pairs: T[][]; singles: T[][] } {
+  const cents = (c: T) => Math.round(c.amount * 100);
+  const byDate = [...candidates].sort((a, b) => a.date.localeCompare(b.date));
+  const used = new Set<string>();
+  const pairs: T[][] = [];
+  const singles: T[][] = [];
+  for (const leg of byDate) {
+    if (used.has(leg.id)) continue;
+    used.add(leg.id);
+    // Every unused leg is dated on or after this one, so the first match is the nearest.
+    const other = byDate.find(
+      (o) =>
+        !used.has(o.id) &&
+        cents(o) === -cents(leg) &&
+        o.payer_person_id !== leg.payer_person_id,
+    );
+    if (other) used.add(other.id);
+    (other ? pairs : singles).push(other ? [leg, other] : [leg]);
+  }
+  const largestFirst = (a: T[], b: T[]) =>
+    Math.abs(b[0].amount) - Math.abs(a[0].amount);
+  return {
+    pairs: pairs.sort(largestFirst),
+    singles: singles.sort(largestFirst),
+  };
+}

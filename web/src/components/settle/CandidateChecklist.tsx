@@ -12,12 +12,14 @@ import { InlineError } from "@/components/InlineError";
 import { cn } from "@/lib/cn";
 import { stepMonth } from "@/lib/date-range";
 import {
+  dotted,
   formatCurrency,
   formatDate,
   formatMonthYear,
+  formatSignedCurrency,
   plural,
 } from "@/lib/format";
-import type { SelectedCandidate } from "@/lib/ledger";
+import { pairTransfers, type SelectedCandidate } from "@/lib/ledger";
 import { usePersonMaps } from "@/lib/persons";
 
 const MAX_LINKED = 2;
@@ -27,20 +29,27 @@ function step(m: MonthReference, delta: 1 | -1): MonthReference {
   return { year, month };
 }
 
-function CandidateRow({
-  candidate,
+/** One transfer: a sent and received pair, or a single leg. */
+function TransferRow({
+  legs,
   checked,
   disabled,
   onToggle,
   getPersonName,
 }: {
-  candidate: SettlementCandidateResponse;
+  legs: SettlementCandidateResponse[];
   checked: boolean;
   disabled: boolean;
   onToggle: () => void;
   getPersonName: (id: string) => string;
 }) {
-  const isPositive = candidate.amount >= 0;
+  const [first] = legs;
+  const sender = legs.find((l) => l.amount < 0);
+  const recipient = legs.find((l) => l.amount > 0);
+  const name = (leg: SettlementCandidateResponse | undefined) =>
+    getPersonName(leg?.payer_person_id ?? "");
+  const dates = [...new Set(legs.map((l) => formatDate(l.date)))].join(" – ");
+  const reasons = [...new Set(legs.flatMap((l) => l.match_reasons))];
 
   return (
     <label
@@ -61,21 +70,25 @@ function CandidateRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate text-sm font-medium text-foreground">
-            {candidate.merchant}
+            {first.merchant}
           </span>
           <span className="shrink-0 text-sm tabular-nums text-foreground">
-            {isPositive ? "+" : ""}
-            {formatCurrency(candidate.amount)}
+            {legs.length > 1
+              ? formatCurrency(Math.abs(first.amount))
+              : formatSignedCurrency(first.amount)}
           </span>
         </div>
-        <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-          <span>{formatDate(candidate.date)}</span>
-          <span aria-hidden="true">&middot;</span>
-          <span>{getPersonName(candidate.payer_person_id ?? "")}</span>
-        </div>
-        {candidate.match_reasons.length > 0 && (
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {dotted(
+            dates,
+            legs.length > 1
+              ? `${name(sender)} → ${name(recipient)}`
+              : name(first),
+          )}
+        </p>
+        {reasons.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground/70">
-            {candidate.match_reasons.join(", ")}
+            {reasons.join(", ")}
           </p>
         )}
       </div>
@@ -91,7 +104,6 @@ export function CandidateChecklist({
   selectedIds,
   onSelectionChange,
   latestTransactionMonth,
-  defaultExpanded = true,
 }: {
   amount: number;
   // Concrete → the stepper starts on that month (post-hoc linking).
@@ -102,11 +114,8 @@ export function CandidateChecklist({
   searchFloor: MonthReference | null;
   persons: Array<{ id: string; name: string }>;
   selectedIds: string[];
-  onSelectionChange: (ids: string[], selected: SelectedCandidate[]) => void;
+  onSelectionChange: (selected: SelectedCandidate[]) => void;
   latestTransactionMonth: MonthReference | null;
-  // Collapsed start keeps the search out of the way until it is wanted —
-  // the dialog, which exists to pick a transfer, opens expanded.
-  defaultExpanded?: boolean;
 }) {
   const [search, setSearch] = useState<MonthReference | null>(
     initialSearchMonth,
@@ -145,40 +154,26 @@ export function CandidateChecklist({
   const narrowTarget = ceiling ?? floor;
 
   const [showAll, setShowAll] = useState(false);
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [expanded, setExpanded] = useState(true);
   const goTo = (next: MonthReference | null) => {
     setSearch(next);
     setShowAll(false);
   };
 
-  const { paired, unpaired } = useMemo(() => {
-    const sorted = [...candidates].sort(
-      (a, b) => Math.abs(b.amount) - Math.abs(a.amount),
-    );
-    const amountCounts = new Map<number, number>();
-    for (const c of sorted) {
-      const key = Math.round(Math.abs(c.amount) * 100);
-      amountCounts.set(key, (amountCounts.get(key) ?? 0) + 1);
-    }
-    const p: SettlementCandidateResponse[] = [];
-    const u: SettlementCandidateResponse[] = [];
-    for (const c of sorted) {
-      const key = Math.round(Math.abs(c.amount) * 100);
-      ((amountCounts.get(key) ?? 0) >= 2 ? p : u).push(c);
-    }
-    return { paired: p, unpaired: u };
-  }, [candidates]);
-
-  const visible = showAll ? [...paired, ...unpaired] : paired;
+  const { pairs, singles } = useMemo(
+    () => pairTransfers(candidates),
+    [candidates],
+  );
+  const visible = showAll ? [...pairs, ...singles] : pairs;
 
   // One line that says what the collapsed body holds, so the disclosure is
   // worth opening (or safe to leave shut).
   const summary = isLoading
     ? "Searching for matches..."
-    : paired.length > 0
-      ? plural("matching transfer", paired.length)
-      : unpaired.length > 0
-        ? `${plural("transfer", unpaired.length)} found`
+    : pairs.length > 0
+      ? plural("matching transfer", pairs.length)
+      : singles.length > 0
+        ? `${plural("transfer", singles.length)} found`
         : "No matching transfers found";
 
   if (amount <= 0) return null;
@@ -237,22 +232,24 @@ export function CandidateChecklist({
 
           {visible.length > 0 && (
             <div className="space-y-2">
-              {visible.map((c) => {
-                const isChecked = selectedIds.includes(c.id);
+              {visible.map((legs) => {
+                const ids = legs.map((l) => l.id);
+                const checked = ids.every((id) => selectedIds.includes(id));
                 return (
-                  <CandidateRow
-                    key={c.id}
-                    candidate={c}
-                    checked={isChecked}
-                    disabled={!isChecked && selectedIds.length >= MAX_LINKED}
+                  <TransferRow
+                    key={ids.join("+")}
+                    legs={legs}
+                    checked={checked}
+                    disabled={
+                      !checked && selectedIds.length + ids.length > MAX_LINKED
+                    }
                     onToggle={() => {
-                      const nextIds = isChecked
-                        ? selectedIds.filter((id) => id !== c.id)
-                        : [...selectedIds, c.id];
-                      const nextCandidates = candidates.filter((other) =>
-                        nextIds.includes(other.id),
+                      const next = checked
+                        ? selectedIds.filter((id) => !ids.includes(id))
+                        : [...selectedIds, ...ids];
+                      onSelectionChange(
+                        candidates.filter((c) => next.includes(c.id)),
                       );
-                      onSelectionChange(nextIds, nextCandidates);
                     }}
                     getPersonName={getPersonName}
                   />
@@ -261,14 +258,14 @@ export function CandidateChecklist({
             </div>
           )}
 
-          {!showAll && unpaired.length > 0 && (
+          {!showAll && singles.length > 0 && (
             <DisclosureButton
               expanded={false}
               onToggle={() => setShowAll(true)}
             >
-              {paired.length > 0
-                ? `Show ${plural("more transaction", unpaired.length)}`
-                : `Show ${plural("unmatched transaction", unpaired.length)}`}
+              {pairs.length > 0
+                ? `Show ${plural("more transaction", singles.length)}`
+                : `Show ${plural("unmatched transaction", singles.length)}`}
             </DisclosureButton>
           )}
         </div>
