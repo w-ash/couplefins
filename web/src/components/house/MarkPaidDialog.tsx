@@ -8,8 +8,8 @@ import type { ObligationResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
-import { useInvalidateHouse } from "@/hooks/useInvalidateHouse";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { useSaved } from "@/lib/query-keys";
 
 function MarkPaidForm({
   obligation,
@@ -18,7 +18,6 @@ function MarkPaidForm({
   obligation: ObligationResponse;
   onClose: () => void;
 }) {
-  const invalidate = useInvalidateHouse();
   const [picked, setPicked] = useState<string | null>(null);
   const {
     data: candidates = [],
@@ -26,14 +25,7 @@ function MarkPaidForm({
     isError,
     error,
   } = useFindObligationPaymentCandidates(obligation.id);
-  const mutation = useMarkObligationPaid({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onClose();
-      },
-    },
-  });
+  const mutation = useMarkObligationPaid(useSaved("house", onClose));
 
   return (
     <form

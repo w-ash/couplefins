@@ -5,7 +5,7 @@ import { useCreatePriorityList } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { cn } from "@/lib/cn";
 import { baseInputClass, selectInputClass } from "@/lib/input-styles";
-import { useWorkSaved } from "@/lib/work";
+import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
 import { FormActions, RefusalError } from "./fields";
 
@@ -42,7 +42,7 @@ export function PriorityListForm({
         )
       : [draft()],
   );
-  const create = useCreatePriorityList(useWorkSaved(onDone));
+  const create = useCreatePriorityList(useSaved("work", onDone));
   const written = steps.filter((s) => s.text.trim());
   const update = (key: number, change: Partial<StepDraft>) =>
     setSteps((all) =>

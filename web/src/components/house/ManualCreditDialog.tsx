@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorMessage } from "@/api/client";
 import { useRecordManualEntry } from "@/api/generated/house/house";
@@ -10,7 +9,6 @@ import {
   OwnerSharesEditor,
   useOwnerShares,
 } from "@/components/OwnerSharesEditor";
-import { HOUSE_QUERY_KEYS } from "@/hooks/useRealtimeSync";
 import { cn } from "@/lib/cn";
 import { localISODate } from "@/lib/format";
 import {
@@ -23,6 +21,7 @@ import {
   fieldLabelClass,
   selectInputClass,
 } from "@/lib/input-styles";
+import { useSaved } from "@/lib/query-keys";
 
 const KINDS = Object.keys(CONTRIBUTION_KIND_LABELS) as ContributionKind[];
 
@@ -33,7 +32,6 @@ function CreditForm({
   owners: Owner[];
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
   const [accountName, setAccountName] = useState(DEFAULT_MANUAL_ACCOUNT);
   const [date, setDate] = useState(localISODate());
   const [amount, setAmount] = useState("");
@@ -42,16 +40,7 @@ function CreditForm({
   const [documentRef, setDocumentRef] = useState("");
   const shares = useOwnerShares(owners, 50);
 
-  const mutation = useRecordManualEntry({
-    mutation: {
-      onSuccess: () => {
-        for (const queryKey of HOUSE_QUERY_KEYS) {
-          queryClient.invalidateQueries({ queryKey });
-        }
-        onClose();
-      },
-    },
-  });
+  const mutation = useRecordManualEntry(useSaved("house", onClose));
 
   const amountValue = Number(amount);
   const canSubmit =

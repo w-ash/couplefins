@@ -13,7 +13,6 @@ import type {
 import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
-import { useInvalidateHouse } from "@/hooks/useInvalidateHouse";
 import { cn } from "@/lib/cn";
 import { OBLIGATION_KIND_LABELS } from "@/lib/house";
 import {
@@ -21,6 +20,7 @@ import {
   fieldLabelClass,
   selectInputClass,
 } from "@/lib/input-styles";
+import { useSaved } from "@/lib/query-keys";
 
 const KINDS = Object.keys(OBLIGATION_KIND_LABELS) as ObligationKind[];
 
@@ -43,7 +43,6 @@ function ObligationForm({
   pastLoans: LoanChoice[];
   onClose: () => void;
 }) {
-  const invalidate = useInvalidateHouse();
   const ob = editing?.obligation;
   const [kind, setKind] = useState<ObligationKind>(ob?.kind ?? "property_tax");
   const [description, setDescription] = useState(ob?.name ?? "");
@@ -55,12 +54,9 @@ function ObligationForm({
   const [loanId, setLoanId] = useState(ob?.loan_id ?? "");
   const [notes, setNotes] = useState(editing?.record?.notes ?? "");
 
-  const onSuccess = () => {
-    invalidate();
-    onClose();
-  };
-  const create = useCreateObligation({ mutation: { onSuccess } });
-  const update = useUpdateObligation({ mutation: { onSuccess } });
+  const saved = useSaved("house", onClose);
+  const create = useCreateObligation(saved);
+  const update = useUpdateObligation(saved);
   const mutation = editing ? update : create;
 
   const canSubmit =

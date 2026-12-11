@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,7 +21,6 @@ import type {
 } from "@/api/generated/model";
 import { useGetPersons } from "@/api/generated/persons/persons";
 import {
-  getUploadHistoryQueryKey,
   usePostUpload,
   usePostUploadPreview,
   useUploadHistory,
@@ -41,7 +39,6 @@ import { UploadHistory } from "@/components/UploadHistory";
 import { WarningBanner } from "@/components/WarningBanner";
 import { useSetToggle } from "@/hooks/useSetToggle";
 import { useUploadProgress } from "@/hooks/useUploadProgress";
-import { useInvalidateCategories } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { validateCsvHeaders } from "@/lib/csv-validation";
 import {
@@ -54,6 +51,7 @@ import {
 } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
+import { useSaved } from "@/lib/query-keys";
 import {
   type PreviewScopeInput,
   type PreviewScopeKind,
@@ -610,8 +608,6 @@ function ConfirmedCard({
 }
 
 export function UploadPage() {
-  const queryClient = useQueryClient();
-  const invalidateCategories = useInvalidateCategories();
   const personId = useIdentityStore((s) => s.currentPersonId) ?? "";
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [headerError, setHeaderError] = useState<string | null>(null);
@@ -647,17 +643,9 @@ export function UploadPage() {
     },
   });
 
-  const uploadMutation = usePostUpload({
-    mutation: {
-      onSuccess: () => {
-        invalidateCategories();
-        queryClient.invalidateQueries({
-          queryKey: getUploadHistoryQueryKey(),
-        });
-        setStep("confirmed");
-      },
-    },
-  });
+  const uploadMutation = usePostUpload(
+    useSaved("uploads", () => setStep("confirmed")),
+  );
 
   const uploadProgress = useUploadProgress(uploadMutation.isPending);
 

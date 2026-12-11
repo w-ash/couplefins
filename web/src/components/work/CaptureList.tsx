@@ -6,7 +6,7 @@ import { Card } from "@/components/Card";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { SectionHeader } from "@/components/SectionHeader";
 import { formatShortDate } from "@/lib/format";
-import { useWorkSaved } from "@/lib/work";
+import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
 import {
   FormActions,
@@ -107,7 +107,7 @@ function FileForm({
 }) {
   const [title, setTitle] = useState(capture.text.trim().slice(0, TITLE_MAX));
   const [projectId, setProjectId] = useState("");
-  const file = useFileCapture(useWorkSaved(onDone));
+  const file = useFileCapture(useSaved("work", onDone));
   const open = projects
     .filter((p) => !isClosed(p))
     .map((p) => ({ id: p.id, name: p.title }));
@@ -145,7 +145,7 @@ function DismissForm({
   onDone: () => void;
 }) {
   const [reason, setReason] = useState("");
-  const dismiss = useDismissCapture(useWorkSaved(onDone));
+  const dismiss = useDismissCapture(useSaved("work", onDone));
   const canSave = reason.trim() !== "";
 
   function handleSubmit(e: React.FormEvent) {

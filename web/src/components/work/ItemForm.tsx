@@ -11,12 +11,12 @@ import { useCreateItem, useUpdateItem } from "@/api/generated/work/work";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { cn } from "@/lib/cn";
 import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
+import { useSaved } from "@/lib/query-keys";
 import {
   ITEM_DATE_FIELDS,
   SETTABLE_STATUSES,
   STATUS_LABELS,
   TYPE_LABELS,
-  useWorkSaved,
 } from "@/lib/work";
 import {
   DateInput,
@@ -134,7 +134,7 @@ export function ItemForm({
   const [more, setMore] = useState(() =>
     MORE_FIELDS.some((f) => original[f] !== ""),
   );
-  const saved = useWorkSaved(onDone);
+  const saved = useSaved("work", onDone);
   const create = useCreateItem(saved);
   const update = useUpdateItem(saved);
   const mutation = item ? update : create;

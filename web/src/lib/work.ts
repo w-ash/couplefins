@@ -1,4 +1,3 @@
-import { type Query, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { ApiError } from "@/api/client";
 import type {
@@ -11,36 +10,6 @@ import type {
   WorkItemResponse,
 } from "@/api/generated/model";
 import { formatDate, formatShortDate } from "@/lib/format";
-
-/** Every Work query's key starts with this path. */
-const WORK_PATH = "/api/v1/work";
-
-/** True for a query that reads the tracker; a `work` event refetches all of them. */
-export function isWorkQuery(query: Query): boolean {
-  const first = query.queryKey[0];
-  return typeof first === "string" && first.startsWith(WORK_PATH);
-}
-
-/** Returns a function that refetches every Work query. */
-export function useInvalidateWork(): () => void {
-  const queryClient = useQueryClient();
-  return () => {
-    queryClient.invalidateQueries({ predicate: isWorkQuery });
-  };
-}
-
-/** Mutation options that refetch every Work query, then call `onDone`. */
-export function useWorkSaved(onDone: () => void) {
-  const invalidate = useInvalidateWork();
-  return {
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onDone();
-      },
-    },
-  };
-}
 
 const STATE_LABELS: Record<string, string> = {
   proposed: "Proposed",

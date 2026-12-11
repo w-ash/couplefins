@@ -9,7 +9,6 @@ import type {
 import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
-import { useInvalidateHouse } from "@/hooks/useInvalidateHouse";
 import { cn } from "@/lib/cn";
 import { localISODate } from "@/lib/format";
 import { LOAN_KIND_LABELS } from "@/lib/house";
@@ -18,6 +17,7 @@ import {
   fieldLabelClass,
   selectInputClass,
 } from "@/lib/input-styles";
+import { useSaved } from "@/lib/query-keys";
 
 const KINDS = Object.keys(LOAN_KIND_LABELS) as LoanKind[];
 
@@ -34,7 +34,6 @@ function LoanForm({
   replacing: ReplacingLoan | null;
   onClose: () => void;
 }) {
-  const invalidate = useInvalidateHouse();
   const today = localISODate();
   const loan = replacing?.loan;
   const record = replacing?.record;
@@ -56,12 +55,9 @@ function LoanForm({
   const [notes, setNotes] = useState(record?.notes ?? "");
   const [closedOn, setClosedOn] = useState(today);
 
-  const onSuccess = () => {
-    invalidate();
-    onClose();
-  };
-  const create = useCreateLoan({ mutation: { onSuccess } });
-  const replace = useReplaceLoan({ mutation: { onSuccess } });
+  const saved = useSaved("house", onClose);
+  const create = useCreateLoan(saved);
+  const replace = useReplaceLoan(saved);
   const mutation = replacing ? replace : create;
 
   const canSubmit =

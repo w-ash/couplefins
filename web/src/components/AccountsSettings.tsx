@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import type { AccountResponse } from "@/api/generated/model";
 import { useGetPersons } from "@/api/generated/persons/persons";
@@ -13,8 +12,8 @@ import { JointPill } from "@/components/GroupKindPill";
 import { InlineError } from "@/components/InlineError";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
-import { ACCOUNT_QUERY_KEYS } from "@/hooks/useRealtimeSync";
 import { usePersonMaps } from "@/lib/persons";
+import { useSaved } from "@/lib/query-keys";
 
 interface LabelGroup {
   name: string;
@@ -42,7 +41,6 @@ function groupByLabel(accounts: AccountResponse[]): LabelGroup[] {
 }
 
 export function AccountsSettings() {
-  const queryClient = useQueryClient();
   const { data: persons } = useGetPersons();
   const { getPersonName, getPersonColor } = usePersonMaps(persons);
   const {
@@ -56,15 +54,9 @@ export function AccountsSettings() {
 
   const [pending, setPending] = useState<LabelGroup | null>(null);
 
-  function onSuccess() {
-    for (const queryKey of ACCOUNT_QUERY_KEYS) {
-      queryClient.invalidateQueries({ queryKey });
-    }
-    setPending(null);
-  }
-
-  const markMutation = useMarkAccountJoint({ mutation: { onSuccess } });
-  const unmarkMutation = useUnmarkAccountJoint({ mutation: { onSuccess } });
+  const saved = useSaved("accounts", () => setPending(null));
+  const markMutation = useMarkAccountJoint(saved);
+  const unmarkMutation = useUnmarkAccountJoint(saved);
   const mutation = pending?.joint ? unmarkMutation : markMutation;
 
   function close() {

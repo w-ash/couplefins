@@ -25,13 +25,13 @@ import { cn } from "@/lib/cn";
 import { formatDate, plural } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { PAGE_PADDING } from "@/lib/layout";
+import { useSaved } from "@/lib/query-keys";
 import {
   DATE_KIND_LABELS,
   itemPath,
   itemRowId,
   type TrackerIndex,
   TYPE_LABELS,
-  useInvalidateWork,
 } from "@/lib/work";
 
 type Editing =
@@ -341,8 +341,7 @@ function ItemRows({
 
 /** Marks an open task done in one tap, with the default why. */
 function DoneButton({ item }: { item: WorkItemResponse }) {
-  const invalidate = useInvalidateWork();
-  const update = useUpdateItem({ mutation: { onSuccess: invalidate } });
+  const update = useUpdateItem(useSaved("work"));
   return (
     <span className="ml-auto flex flex-col items-end gap-1">
       <Button

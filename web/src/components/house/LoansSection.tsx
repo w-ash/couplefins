@@ -19,7 +19,6 @@ import { PersonBadge } from "@/components/PersonBadge";
 import { Pill } from "@/components/Pill";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatsGrid } from "@/components/StatsGrid";
-import { useInvalidateHouse } from "@/hooks/useInvalidateHouse";
 import { cn } from "@/lib/cn";
 import {
   formatCurrency,
@@ -30,11 +29,12 @@ import {
 import { LOAN_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
 import { selectInputClass } from "@/lib/input-styles";
 import { nestedCardClass } from "@/lib/layout";
+import { useInvalidate } from "@/lib/query-keys";
 
 const PAYMENT_COUNTS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 function AddPaymentsControl({ loan }: { loan: LoanResponse }) {
-  const invalidate = useInvalidateHouse();
+  const invalidate = useInvalidate("house");
   const [months, setMonths] = useState(3);
   const [added, setAdded] = useState<number | null>(null);
   const mutation = useAddLoanPaymentObligations({

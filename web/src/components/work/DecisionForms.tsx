@@ -6,7 +6,7 @@ import {
   useReopenDecision,
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { useInvalidateWork } from "@/lib/work";
+import { useInvalidate, useSaved } from "@/lib/query-keys";
 import { RefusalError, TextField } from "./fields";
 import { WhyField } from "./WhyField";
 
@@ -20,7 +20,7 @@ export function ChooseForm({
   options: WorkItemResponse[];
   onRecorded: (summary: string) => void;
 }) {
-  const invalidate = useInvalidateWork();
+  const invalidate = useInvalidate("work");
   const [chosen, setChosen] = useState<string[]>([]);
   const [outcome, setOutcome] = useState("");
   const [why, setWhy] = useState("");
@@ -110,16 +110,8 @@ export function ChooseForm({
 
 /** Confirm a decided decision (the other person agrees), or reopen it. */
 export function DecisionActions({ decision }: { decision: WorkItemResponse }) {
-  const invalidate = useInvalidateWork();
   const [why, setWhy] = useState("");
-  const done = {
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        setWhy("");
-      },
-    },
-  };
+  const done = useSaved("work", () => setWhy(""));
   const confirm = useConfirmDecision(done);
   const reopen = useReopenDecision(done);
   const failed = [confirm, reopen].find((m) => m.isError);

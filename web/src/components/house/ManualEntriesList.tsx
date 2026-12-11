@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "@/api/client";
@@ -11,9 +10,9 @@ import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
 import { Pill } from "@/components/Pill";
-import { HOUSE_QUERY_KEYS } from "@/hooks/useRealtimeSync";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { type Owner, SHARE_KIND_LABELS } from "@/lib/house";
+import { useSaved } from "@/lib/query-keys";
 
 function splitText(entry: ManualEntryResponse, owners: Owner[]): string {
   return owners
@@ -31,17 +30,7 @@ function DeleteConfirm({
   entry: ManualEntryResponse | null;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const mutation = useDeleteManualEntry({
-    mutation: {
-      onSuccess: () => {
-        for (const queryKey of HOUSE_QUERY_KEYS) {
-          queryClient.invalidateQueries({ queryKey });
-        }
-        onClose();
-      },
-    },
-  });
+  const mutation = useDeleteManualEntry(useSaved("house", onClose));
   return (
     <Dialog open={entry !== null} onClose={onClose} size="sm">
       {entry && (

@@ -10,7 +10,8 @@ import {
   useUpdateParty,
   useUpdatePlace,
 } from "@/api/generated/work/work";
-import { PARTY_KIND_LABELS, useWorkSaved } from "@/lib/work";
+import { useSaved } from "@/lib/query-keys";
+import { PARTY_KIND_LABELS } from "@/lib/work";
 import {
   FormActions,
   NamedOptions,
@@ -71,7 +72,7 @@ export function PartyForm({
   const [memberOf, setMemberOf] = useState(party?.member_of_id ?? "");
   const [personId, setPersonId] = useState(party?.person_id ?? "");
   const [why, setWhy] = useState("");
-  const saved = useWorkSaved(onDone);
+  const saved = useSaved("work", onDone);
   const create = useCreateParty(saved);
   const update = useUpdateParty(saved);
   const mutation = party ? update : create;
@@ -170,7 +171,7 @@ export function PlaceForm({
   const [partOf, setPartOf] = useState(place?.part_of_id ?? "");
   const [area, setArea] = useState(place?.area_key ?? "");
   const [why, setWhy] = useState("");
-  const saved = useWorkSaved(onDone);
+  const saved = useSaved("work", onDone);
   const create = useCreatePlace(saved);
   const update = useUpdatePlace(saved);
   const mutation = place ? update : create;

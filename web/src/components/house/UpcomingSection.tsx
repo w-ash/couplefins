@@ -23,11 +23,11 @@ import {
 import { InlineError } from "@/components/InlineError";
 import { Pill } from "@/components/Pill";
 import { SectionHeader } from "@/components/SectionHeader";
-import { useInvalidateHouse } from "@/hooks/useInvalidateHouse";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { OBLIGATION_KIND_LABELS, OBLIGATION_STATUS_LABELS } from "@/lib/house";
 import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
+import { useSaved } from "@/lib/query-keys";
 
 const STATUS_CLASSES: Record<ObligationStatus, string> = {
   due: "",
@@ -50,15 +50,7 @@ function DeleteObligationDialog({
   obligation: ObligationResponse | null;
   onClose: () => void;
 }) {
-  const invalidate = useInvalidateHouse();
-  const mutation = useDeleteObligation({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onClose();
-      },
-    },
-  });
+  const mutation = useDeleteObligation(useSaved("house", onClose));
   return (
     <Dialog open={obligation !== null} onClose={onClose} size="sm">
       {obligation && (
@@ -203,15 +195,12 @@ export function UpcomingSection({
   recentPaid: ObligationResponse[];
   loans: LoanResponse[];
 }) {
-  const invalidate = useInvalidateHouse();
   const { data: records = [] } = useListObligations();
   const [recording, setRecording] = useState(false);
   const [editing, setEditing] = useState<EditingObligation | null>(null);
   const [marking, setMarking] = useState<ObligationResponse | null>(null);
   const [deleting, setDeleting] = useState<ObligationResponse | null>(null);
-  const unmark = useMarkObligationPaid({
-    mutation: { onSuccess: invalidate },
-  });
+  const unmark = useMarkObligationPaid(useSaved("house"));
 
   return (
     <Card as="section" aria-labelledby="house-upcoming">

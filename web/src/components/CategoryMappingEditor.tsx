@@ -26,9 +26,10 @@ import { InlineError } from "@/components/InlineError";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
-import { useGroupOptions, useInvalidateCategories } from "@/lib/categories";
+import { useGroupOptions } from "@/lib/categories";
 import { getCategoryGroupIcon, ICON_OPTIONS } from "@/lib/category-icons";
 import { baseInputClass } from "@/lib/input-styles";
+import { useSaved } from "@/lib/query-keys";
 
 const KIND_OPTIONS: Array<{ value: CategoryGroupResponseKind; label: string }> =
   [
@@ -86,7 +87,6 @@ function GroupCard({
   group: CategoryGroupResponse;
   allGroups: CategoryGroupResponse[];
 }) {
-  const invalidate = useInvalidateCategories();
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(group.name);
@@ -111,24 +111,16 @@ function GroupCard({
   );
   const moveOptions = useGroupOptions(otherGroups);
 
-  const updateMutation = usePutCategoryGroup({
-    mutation: {
-      onSuccess: () => {
-        setEditing(false);
-        invalidate();
-      },
-    },
-  });
+  const updateMutation = usePutCategoryGroup(
+    useSaved("category_groups", () => setEditing(false)),
+  );
 
-  const deleteGroupMutation = useDeleteCategoryGroup({
-    mutation: {
-      onSuccess: () => {
-        setConfirmDelete(false);
-        setMoveToGroupId("");
-        invalidate();
-      },
-    },
-  });
+  const deleteGroupMutation = useDeleteCategoryGroup(
+    useSaved("category_groups", () => {
+      setConfirmDelete(false);
+      setMoveToGroupId("");
+    }),
+  );
 
   const hasCategories = group.categories.length > 0;
   const hasBudgets = groupBudgets.length > 0;
@@ -422,19 +414,15 @@ function GroupCard({
 // -- Add group input --
 
 function AddGroupForm() {
-  const invalidate = useInvalidateCategories();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<CategoryGroupResponseKind>("expense");
 
-  const createMutation = usePostCategoryGroup({
-    mutation: {
-      onSuccess: () => {
-        setName("");
-        setKind("expense");
-        invalidate();
-      },
-    },
-  });
+  const createMutation = usePostCategoryGroup(
+    useSaved("category_groups", () => {
+      setName("");
+      setKind("expense");
+    }),
+  );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

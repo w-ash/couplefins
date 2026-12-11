@@ -1,6 +1,6 @@
 import { usePutCategoryMappings } from "@/api/generated/category-groups/category-groups";
 import { Combobox, type ComboboxOption } from "@/components/Combobox";
-import { useInvalidateCategories } from "@/lib/categories";
+import { useSaved } from "@/lib/query-keys";
 
 export function UnmappedCategoryRow({
   category,
@@ -13,15 +13,9 @@ export function UnmappedCategoryRow({
   onAssigned?: (category: string) => void;
   labelClassName?: string;
 }) {
-  const invalidate = useInvalidateCategories();
-  const assignMutation = usePutCategoryMappings({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onAssigned?.(category);
-      },
-    },
-  });
+  const assignMutation = usePutCategoryMappings(
+    useSaved("category_groups", () => onAssigned?.(category)),
+  );
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">

@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,7 +9,6 @@ import {
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
-  getGetBudgetOverviewQueryKey,
   useCopyBudgets,
   useDeleteBudget,
   useGetBudgetOverview,
@@ -56,6 +54,7 @@ import { getHealthStyle } from "@/lib/health-styles";
 import { baseInputClass } from "@/lib/input-styles";
 import { PAGE_PADDING } from "@/lib/layout";
 import { usePersonMaps } from "@/lib/persons";
+import { useSaved } from "@/lib/query-keys";
 import { getPersonBarColor } from "@/types/person";
 
 function HealthIcon({ health }: { health: string | null }) {
@@ -174,7 +173,6 @@ function BudgetGroupRow({
   sourceBudgetAmount,
   onUpdate,
   onDelete,
-  budgetQueryKey,
   getPersonIndex,
 }: {
   status: GroupBudgetStatusResponse;
@@ -186,21 +184,14 @@ function BudgetGroupRow({
   sourceBudgetAmount: number | null;
   onUpdate: (budgetId: string, amount: number) => void;
   onDelete: (budgetId: string) => void;
-  budgetQueryKey: readonly unknown[];
   getPersonIndex: (id: string) => number;
 }) {
-  const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const patchCategory = usePatchCategory({
-    mutation: {
-      onSuccess: () =>
-        queryClient.invalidateQueries({ queryKey: budgetQueryKey }),
-    },
-  });
+  const patchCategory = usePatchCategory(useSaved("category_groups"));
 
   const budget =
     viewMode === "monthly" ? status.monthly_budget : status.ytd_budget;
@@ -725,7 +716,6 @@ const SORT_OPTIONS: { value: SortMode; label: string }[] = [
 
 export function BudgetPage() {
   const { year: urlYear, month: urlMonth } = useMonthYearParams();
-  const queryClient = useQueryClient();
 
   const { scope, setScope, viewMode, setViewMode, sortMode, setSortMode } =
     useBudgetFilters();
@@ -736,7 +726,6 @@ export function BudgetPage() {
     () => ({ year: urlYear, month: urlMonth, scope }),
     [urlYear, urlMonth, scope],
   );
-  const queryKey = getGetBudgetOverviewQueryKey(budgetOverviewParams);
 
   const { data, isLoading, error, refetch } =
     useGetBudgetOverview(budgetOverviewParams);
@@ -746,23 +735,12 @@ export function BudgetPage() {
   const { data: persons } = useGetPersons();
   const { getPersonIndex } = usePersonMaps(persons);
 
-  const saveMutation = usePostBudget({
-    mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey }),
-    },
-  });
+  const saved = useSaved("budgets");
+  const saveMutation = usePostBudget(saved);
 
-  const updateMutation = usePutBudget({
-    mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey }),
-    },
-  });
+  const updateMutation = usePutBudget(saved);
 
-  const deleteMutation = useDeleteBudget({
-    mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey }),
-    },
-  });
+  const deleteMutation = useDeleteBudget(saved);
 
   const handleUpdate = useCallback(
     (budgetId: string, amount: number) =>
@@ -775,11 +753,7 @@ export function BudgetPage() {
     [deleteMutation.mutate],
   );
 
-  const copyMutation = useCopyBudgets({
-    mutation: {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey }),
-    },
-  });
+  const copyMutation = useCopyBudgets(saved);
 
   const sourceBudgetMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -983,7 +957,6 @@ export function BudgetPage() {
                         sourceBudgetAmount={rowSourceBudget(status)}
                         onUpdate={handleUpdate}
                         onDelete={handleDelete}
-                        budgetQueryKey={queryKey}
                         getPersonIndex={getPersonIndex}
                       />
                     ))}
@@ -1010,7 +983,6 @@ export function BudgetPage() {
                       sourceBudgetAmount={rowSourceBudget(status)}
                       onUpdate={handleUpdate}
                       onDelete={handleDelete}
-                      budgetQueryKey={queryKey}
                       getPersonIndex={getPersonIndex}
                     />
                   ))}
@@ -1037,7 +1009,6 @@ export function BudgetPage() {
                         sourceBudgetAmount={rowSourceBudget(status)}
                         onUpdate={handleUpdate}
                         onDelete={handleDelete}
-                        budgetQueryKey={queryKey}
                         getPersonIndex={getPersonIndex}
                       />
                     ))}

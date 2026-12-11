@@ -1,4 +1,4 @@
-import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   CheckCircle2,
   Download,
@@ -10,8 +10,6 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { getGetBudgetOverviewQueryKey } from "@/api/generated/budgets/budgets";
-import { getGetDashboardQueryKey } from "@/api/generated/dashboard/dashboard";
 import type {
   LedgerMonthResponse,
   LedgerSettlementResponse,
@@ -21,13 +19,10 @@ import type {
   SettleUpDataResponse,
 } from "@/api/generated/model";
 import {
-  getGetReconciliationQueryKey,
   useFinalizePeriod,
   useUnfinalizePeriod,
 } from "@/api/generated/reconciliation/reconciliation";
 import {
-  getGetSettlementCandidatesQueryKey,
-  getGetSettleUpDataQueryKey,
   useDeleteSettlement,
   useGetSettleUpData,
   useRecordSettlement,
@@ -81,6 +76,7 @@ import {
   settlementsTouching,
 } from "@/lib/ledger";
 import { usePersonMaps } from "@/lib/persons";
+import { useInvalidate, useSaved } from "@/lib/query-keys";
 
 function HeroCard({
   years,
@@ -758,7 +754,6 @@ function MonthDrilldown({
 export function SettleUpPage() {
   const { year, month } = useMonthYear();
   const [searchParams, setSearchParams] = useSearchParams();
-  const queryClient = useQueryClient();
 
   const { data, isLoading, error, refetch } = useGetSettleUpData(
     { year, month },
@@ -767,29 +762,10 @@ export function SettleUpPage() {
     { query: { refetchInterval: 5_000, placeholderData: keepPreviousData } },
   );
 
-  const invalidateAll = useCallback(() => {
-    queryClient.invalidateQueries({
-      queryKey: getGetSettleUpDataQueryKey(),
-    });
-    queryClient.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
-    queryClient.invalidateQueries({
-      queryKey: getGetReconciliationQueryKey(),
-    });
-    queryClient.invalidateQueries({
-      queryKey: getGetBudgetOverviewQueryKey(),
-    });
-    queryClient.invalidateQueries({
-      queryKey: getGetSettlementCandidatesQueryKey(),
-    });
-  }, [queryClient]);
-
-  const finalizeMutation = useFinalizePeriod({
-    mutation: { onSuccess: invalidateAll },
-  });
-
-  const unfinalizeMutation = useUnfinalizePeriod({
-    mutation: { onSuccess: invalidateAll },
-  });
+  const invalidateAll = useInvalidate("settlements");
+  const saved = useSaved("settlements");
+  const finalizeMutation = useFinalizePeriod(saved);
+  const unfinalizeMutation = useUnfinalizePeriod(saved);
 
   // The page summarizes a whole calendar year, independent of the month
   // drill-down the ?year/?month params drive. Until the reader picks a year,
@@ -816,14 +792,9 @@ export function SettleUpPage() {
     8000,
   );
 
-  const deleteMutation = useDeleteSettlement({
-    mutation: {
-      onSuccess: () => {
-        setDeletingSettlementId(null);
-        invalidateAll();
-      },
-    },
-  });
+  const deleteMutation = useDeleteSettlement(
+    useSaved("settlements", () => setDeletingSettlementId(null)),
+  );
 
   const { personNames, getPersonName, getPersonColor } = usePersonMaps(
     data?.persons,

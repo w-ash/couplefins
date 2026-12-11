@@ -9,7 +9,7 @@ import {
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { DialogActions } from "@/components/ResponsiveDialog";
-import { useInvalidateWork } from "@/lib/work";
+import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
 import { NamedOptions, RefusalError, Select } from "./fields";
 import { WhyField, whyOrDefault } from "./WhyField";
@@ -26,11 +26,10 @@ export function LinksForm({
   names: Map<string, string>;
   onDone: () => void;
 }) {
-  const invalidate = useInvalidateWork();
   const [blocker, setBlocker] = useState("");
   const [place, setPlace] = useState("");
   const [why, setWhy] = useState("");
-  const mutation = { mutation: { onSuccess: invalidate } };
+  const mutation = useSaved("work");
   const addLink = useAddLink(mutation);
   const endLink = useEndLink(mutation);
   const addPlace = useAddItemPlace(mutation);

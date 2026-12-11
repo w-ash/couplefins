@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorMessage } from "@/api/client";
 import {
@@ -13,15 +12,15 @@ import { Button } from "@/components/Button";
 import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { PageError, PageLoading } from "@/components/PageStates";
-import { HOUSE_QUERY_KEYS } from "@/hooks/useRealtimeSync";
 import { cn } from "@/lib/cn";
 import { CONTRIBUTION_KIND_LABELS } from "@/lib/house";
 import { baseInputClass } from "@/lib/input-styles";
+import { useInvalidate } from "@/lib/query-keys";
 
 const ALL_KINDS = Object.keys(CONTRIBUTION_KIND_LABELS) as ContributionKind[];
 
 function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidate("house");
   const [name, setName] = useState(asset?.name ?? "");
   const [threshold, setThreshold] = useState(
     String(asset?.repair_threshold ?? 0),
@@ -41,9 +40,7 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
     mutation: {
       onSuccess: () => {
         setSaved(true);
-        for (const queryKey of HOUSE_QUERY_KEYS) {
-          queryClient.invalidateQueries({ queryKey });
-        }
+        invalidate();
       },
     },
   });

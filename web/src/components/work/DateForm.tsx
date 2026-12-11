@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { DateKind, WorkItemResponse } from "@/api/generated/model";
 import { useSetDate } from "@/api/generated/work/work";
-import { DATE_KIND_LABELS, useWorkSaved } from "@/lib/work";
+import { useSaved } from "@/lib/query-keys";
+import { DATE_KIND_LABELS } from "@/lib/work";
 import {
   DateInput,
   FormActions,
@@ -26,7 +27,7 @@ export function DateForm({
   const [value, setValue] = useState(current?.value ?? "");
   const [source, setSource] = useState(current?.source ?? "");
   const [why, setWhy] = useState("");
-  const save = useSetDate(useWorkSaved(onDone));
+  const save = useSetDate(useSaved("work", onDone));
   const canSave = source.trim() !== "" && why.trim() !== "";
 
   function pick(next: DateKind) {

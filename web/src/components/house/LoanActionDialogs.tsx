@@ -9,10 +9,10 @@ import type { LoanResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
-import { useInvalidateHouse } from "@/hooks/useInvalidateHouse";
 import { cn } from "@/lib/cn";
 import { formatCurrency, localISODate } from "@/lib/format";
 import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
+import { useSaved } from "@/lib/query-keys";
 
 function StatementForm({
   loan,
@@ -21,17 +21,9 @@ function StatementForm({
   loan: LoanResponse;
   onClose: () => void;
 }) {
-  const invalidate = useInvalidateHouse();
   const [balance, setBalance] = useState(String(loan.statement_balance));
   const [asOf, setAsOf] = useState(localISODate());
-  const mutation = useUpdateLoanStatement({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onClose();
-      },
-    },
-  });
+  const mutation = useUpdateLoanStatement(useSaved("house", onClose));
   const canSubmit =
     balance.trim() !== "" && Number(balance) >= 0 && asOf !== "";
 
@@ -103,16 +95,8 @@ function CloseForm({
   loan: LoanResponse;
   onClose: () => void;
 }) {
-  const invalidate = useInvalidateHouse();
   const [closedOn, setClosedOn] = useState(localISODate());
-  const mutation = useCloseLoan({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onClose();
-      },
-    },
-  });
+  const mutation = useCloseLoan(useSaved("house", onClose));
 
   return (
     <form
@@ -168,15 +152,7 @@ function DeleteForm({
   loan: LoanResponse;
   onClose: () => void;
 }) {
-  const invalidate = useInvalidateHouse();
-  const mutation = useDeleteLoan({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onClose();
-      },
-    },
-  });
+  const mutation = useDeleteLoan(useSaved("house", onClose));
   return (
     <>
       <DialogHeader

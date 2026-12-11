@@ -11,12 +11,8 @@ import { Card } from "@/components/Card";
 import { SectionHeader } from "@/components/SectionHeader";
 import { WarningBanner } from "@/components/WarningBanner";
 import { formatShortDate } from "@/lib/format";
-import {
-  changeAuthor,
-  changeWords,
-  useInvalidateWork,
-  valueText,
-} from "@/lib/work";
+import { useInvalidate, useSaved } from "@/lib/query-keys";
+import { changeAuthor, changeWords, valueText } from "@/lib/work";
 import { RefusalError } from "./fields";
 
 /** One agent change: the record, the change in words, its source, when, and why. */
@@ -78,10 +74,9 @@ function ReviewCard({
 
 /** Agent changes held for the reader, each applied or refused. */
 export function HeldChanges({ names }: { names: Map<string, string> }) {
-  const invalidate = useInvalidateWork();
   const { data } = useGetHeld();
   const held = data ?? [];
-  const settle = useSettleChange({ mutation: { onSuccess: invalidate } });
+  const settle = useSettleChange(useSaved("work"));
   return (
     <ReviewCard
       id="work-held"
@@ -152,7 +147,7 @@ export function HeldChanges({ names }: { names: Map<string, string> }) {
 
 /** Agent changes on the reader's items, each with an Undo. */
 export function AgentChanges({ names }: { names: Map<string, string> }) {
-  const invalidate = useInvalidateWork();
+  const invalidate = useInvalidate("work");
   const { data } = useGetAgentChanges();
   const changes = data ?? [];
   const [kept, setKept] = useState<Record<string, UndoResponse>>({});

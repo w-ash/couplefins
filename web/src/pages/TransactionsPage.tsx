@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   Check,
@@ -14,7 +13,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useGetCategoryGroups } from "@/api/generated/category-groups/category-groups";
-import { getGetDashboardQueryKey } from "@/api/generated/dashboard/dashboard";
 import type {
   BulkModifyTagsRequest,
   BulkUpdateRequest,
@@ -22,12 +20,8 @@ import type {
   UpdateTransactionRequest,
 } from "@/api/generated/model";
 import { useGetPersons } from "@/api/generated/persons/persons";
+import { useGetReconciliation } from "@/api/generated/reconciliation/reconciliation";
 import {
-  getGetReconciliationQueryKey,
-  useGetReconciliation,
-} from "@/api/generated/reconciliation/reconciliation";
-import {
-  getGetTagsQueryKey,
   useBulkModifyTags,
   useBulkUpdateTransactions,
   useGetTags,
@@ -81,6 +75,7 @@ import {
 import { useIdentityStore } from "@/lib/identity";
 import { PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
 import { usePersonMaps } from "@/lib/persons";
+import { useSaved } from "@/lib/query-keys";
 import type { SortField, SortState } from "@/lib/transaction-filters";
 import {
   cycleSortState,
@@ -610,7 +605,6 @@ function TransactionRow({
 export function TransactionsPage() {
   const [searchParams] = useSearchParams();
   const { startDate, endDate, setDateRange, singleMonth } = useDateRange();
-  const queryClient = useQueryClient();
   const didAutoRedirect = useRef(false);
 
   // True when the user navigated here without explicit date params (fresh page load)
@@ -651,25 +645,10 @@ export function TransactionsPage() {
     }
   }, [shouldRedirectToLatest, latestMonth, setDateRange]);
 
-  const invalidateReconciliation = useCallback(() => {
-    queryClient.invalidateQueries({
-      queryKey: getGetReconciliationQueryKey(reconciliationParams),
-    });
-    queryClient.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetTagsQueryKey() });
-  }, [queryClient, reconciliationParams]);
-
-  const editMutation = useUpdateTransaction({
-    mutation: { onSuccess: invalidateReconciliation },
-  });
-
-  const bulkUpdateMutation = useBulkUpdateTransactions({
-    mutation: { onSuccess: invalidateReconciliation },
-  });
-
-  const bulkTagsMutation = useBulkModifyTags({
-    mutation: { onSuccess: invalidateReconciliation },
-  });
+  const saved = useSaved("transactions");
+  const editMutation = useUpdateTransaction(saved);
+  const bulkUpdateMutation = useBulkUpdateTransactions(saved);
+  const bulkTagsMutation = useBulkModifyTags(saved);
 
   const { personNames, getPersonColor } = usePersonMaps(persons);
 

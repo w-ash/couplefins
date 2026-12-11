@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
   Check,
@@ -37,7 +36,6 @@ import { Pill } from "@/components/Pill";
 import { DialogActions, ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { WarningBanner } from "@/components/WarningBanner";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
-import { TOKEN_QUERY_KEYS } from "@/hooks/useRealtimeSync";
 import { cn } from "@/lib/cn";
 import {
   formatDateTime,
@@ -51,6 +49,7 @@ import {
   selectInputClass,
 } from "@/lib/input-styles";
 import { usePersonMaps } from "@/lib/persons";
+import { useInvalidate } from "@/lib/query-keys";
 
 // -- State display --
 
@@ -848,7 +847,7 @@ function panelTitle(panel: Panel): string {
 
 /** Every service token, and the controls to create, rotate, and revoke one. */
 export function TokensSettings() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidate("tokens");
   const tokensQuery = useGetTokens();
   const rolesQuery = useGetTokenRoles();
   const { data: persons } = useGetPersons();
@@ -859,12 +858,6 @@ export function TokensSettings() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [endingId, setEndingId] = useState<string | null>(null);
   const [showEnded, setShowEnded] = useState(false);
-
-  function invalidate() {
-    for (const queryKey of TOKEN_QUERY_KEYS) {
-      queryClient.invalidateQueries({ queryKey });
-    }
-  }
 
   function showSecret(issued: IssuedTokenResponse) {
     invalidate();
