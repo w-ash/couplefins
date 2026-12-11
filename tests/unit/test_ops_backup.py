@@ -103,7 +103,8 @@ class TestPrune:
         good = [_make_dump(tmp_path, d) for d in range(1, 10)]
         stray = _make_dump(tmp_path, 10, counts=False)
         assert good_dumps(tmp_path) == good
-        pruned = prune(tmp_path, keep=7, retention_days=0, now=NOW + timedelta(days=1))
+        tomorrow = datetime.now(UTC) + timedelta(days=1)
+        pruned = prune(tmp_path, keep=7, retention_days=0, now=tomorrow)
         assert pruned == good[:2]
         assert stray.exists()
         assert not counts_path(good[0]).exists()
