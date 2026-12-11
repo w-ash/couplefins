@@ -12,6 +12,10 @@ import type { ContributionKind } from './contributionKind.ts';
  */
 export interface SaveCoOwnedAssetRequest {
   name: string;
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
   repair_threshold: number;
   qualifying_kinds: ContributionKind[];
   bank_balance?: number | null;

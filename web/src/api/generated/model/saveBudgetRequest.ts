@@ -7,7 +7,11 @@
 
 export interface SaveBudgetRequest {
   group_id: string;
-  monthly_amount: number | string;
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
+  monthly_amount: number;
   /**
      * @minimum 1
      * @maximum 9999

@@ -22,11 +22,11 @@ from src.interface.api.schemas.reconciliation import (
     MonthReference,
     UploadStatusResponse,
 )
-from src.interface.api.schemas.types import MoneyField, Response, Year
+from src.interface.api.schemas.types import MoneyField, MoneyInput, Response, Year
 
 
 class RecordSettlementRequest(BaseModel):
-    amount: MoneyField
+    amount: MoneyInput
     from_person_id: UUID
     to_person_id: UUID
     method: str

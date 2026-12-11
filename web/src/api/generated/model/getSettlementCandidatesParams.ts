@@ -6,7 +6,11 @@
  */
 
 export type GetSettlementCandidatesParams = {
-  amount: number | string;
+  /**
+   * @exclusiveMinimum -1000000000000
+   * @exclusiveMaximum 1000000000000
+   */
+  amount: number;
   search_year?: number | null;
   search_month?: number | null;
 };

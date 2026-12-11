@@ -9,6 +9,10 @@ import type { ObligationKind } from './obligationKind.ts';
 export interface CreateObligationRequest {
   kind: ObligationKind;
   description: string;
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
   amount: number;
   is_estimate?: boolean;
   due_on: string;

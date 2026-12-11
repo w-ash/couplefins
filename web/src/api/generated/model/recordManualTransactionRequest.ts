@@ -14,6 +14,10 @@ import type { RecordManualTransactionRequestOwnerShares } from './recordManualTr
 export interface RecordManualTransactionRequest {
   account_name?: string;
   date: string;
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
   amount: number;
   description: string;
   document_ref?: string;

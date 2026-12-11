@@ -18,6 +18,7 @@ from src.domain.entities.account import joint_account_id, personal_account_id
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ValidationError
 from src.domain.joint import as_joint_row
+from src.domain.money import check_money
 from src.domain.parsing.importer import ImportContext, ParseResult
 
 REQUIRED_COLUMNS = {
@@ -61,12 +62,12 @@ def _parse_amount_and_date(
         errors.append(f'Row {row_num} ({merchant}): invalid amount "{row["Amount"]}"')
         return None
 
-    if not amount.is_finite():
-        # NaN/Infinity construct fine but poison every downstream sum
-        # and comparison (tx.amount < 0 raises InvalidOperation).
-        errors.append(
-            f'Row {row_num} ({merchant}): non-finite amount "{row["Amount"]}"'
-        )
+    # NaN, Infinity, and a huge exponent construct fine but poison every
+    # downstream sum and comparison.
+    try:
+        check_money(amount)
+    except ValueError as e:
+        errors.append(f'Row {row_num} ({merchant}): {e} "{row["Amount"][:40]}"')
         return None
 
     try:

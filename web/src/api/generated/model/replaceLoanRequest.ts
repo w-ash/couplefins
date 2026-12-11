@@ -13,11 +13,27 @@ export interface ReplaceLoanRequest {
   name: string;
   lender: string;
   kind: LoanKind;
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
   principal: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
   annual_rate: number;
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
   payment: number;
   term_months?: number | null;
   first_due_on: string;
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
   statement_balance: number;
   statement_balance_as_of: string;
   notes?: string;

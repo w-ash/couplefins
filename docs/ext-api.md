@@ -368,7 +368,9 @@ parameters pass. After an additive change, refresh the snapshot with
 
 One push is one `as_of` for both kinds, stored whole in one transaction; every push is
 kept, and a later push for the same date wins on read. Money is a decimal string or
-null. A line names exactly one area, which must be one of the push's areas (a missing,
+null: finite, under a trillion either way (at most 12 whole digits), with at most two
+decimal places, as `-?\d{1,12}(\.\d{1,2})?`. Any other figure (`NaN`, `Infinity`,
+`1E+1000000`, `12.345`) refuses the push with 422 `VALIDATION_ERROR`. A line names exactly one area, which must be one of the push's areas (a missing,
 empty, list-valued, or unknown `area_key` gets 422). `item_ref` is a ref (`W-12`), a
 former ID, or null; one that names no item is kept and listed in `unmatched`. The push
 is outside the "tracker closed" switch.

@@ -29,7 +29,13 @@ from src.domain.entities.transaction import Transaction
 from src.domain.house import ActivityKind
 from src.domain.obligations import PaymentCandidate
 from src.interface.api.schemas.dashboard import DashboardPersonResponse
-from src.interface.api.schemas.types import MoneyField, PercentField, Response
+from src.interface.api.schemas.types import (
+    MoneyField,
+    MoneyInput,
+    PercentField,
+    PercentInput,
+    Response,
+)
 
 
 class OwnerAmountResponse(Response):
@@ -178,9 +184,9 @@ class SaveCoOwnedAssetRequest(BaseModel):
     the values (a 422 when they fail)."""
 
     name: str
-    repair_threshold: MoneyField
+    repair_threshold: MoneyInput
     qualifying_kinds: list[ContributionKind]
-    bank_balance: MoneyField | None = None
+    bank_balance: MoneyInput | None = None
     bank_balance_as_of: datetime.date | None = None
 
     def to_command(self) -> SaveCoOwnedAssetCommand:
@@ -200,7 +206,7 @@ class RecordManualTransactionRequest(BaseModel):
 
     account_name: str = DEFAULT_MANUAL_ACCOUNT
     date: datetime.date
-    amount: MoneyField  # what was paid, > 0
+    amount: MoneyInput  # what was paid, > 0
     description: str
     document_ref: str = ""
     share_kind: ContributionKind
@@ -319,12 +325,12 @@ class LoanTermsRequest(BaseModel):
     name: str
     lender: str
     kind: LoanKind
-    principal: MoneyField
-    annual_rate: PercentField  # a percent: 6.5 for 6.5%
-    payment: MoneyField  # the scheduled monthly payment
+    principal: MoneyInput
+    annual_rate: PercentInput  # a percent: 6.5 for 6.5%
+    payment: MoneyInput  # the scheduled monthly payment
     term_months: int | None = None
     first_due_on: datetime.date
-    statement_balance: MoneyField
+    statement_balance: MoneyInput
     statement_balance_as_of: datetime.date
     notes: str = ""
 
@@ -351,7 +357,7 @@ class CloseLoanRequest(BaseModel):
 class LoanStatementRequest(BaseModel):
     """The balance on the servicer's statement of ``as_of``."""
 
-    balance: MoneyField
+    balance: MoneyInput
     as_of: datetime.date
 
     def to_command(self, loan_id: UUID) -> UpdateLoanStatementCommand:
@@ -392,7 +398,7 @@ class ObligationTermsRequest(BaseModel):
 
     kind: ObligationKind
     description: str
-    amount: MoneyField  # what is due, > 0
+    amount: MoneyInput  # what is due, > 0
     is_estimate: bool = False  # not yet billed
     due_on: datetime.date
     late_after: datetime.date | None = None  # the delinquency date

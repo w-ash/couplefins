@@ -9,6 +9,10 @@
  * The balance on the servicer's statement of ``as_of``.
  */
 export interface LoanStatementRequest {
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
   balance: number;
   as_of: string;
 }

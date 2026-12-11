@@ -1,4 +1,3 @@
-from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -25,7 +24,7 @@ from src.interface.api.schemas.settlements import (
     SettlementResponse,
     SettleUpDataResponse,
 )
-from src.interface.api.schemas.types import Month, Year
+from src.interface.api.schemas.types import MoneyInput, Month, Year
 
 router = APIRouter(tags=["settlements"], dependencies=[Depends(get_current_user)])
 
@@ -110,7 +109,7 @@ async def mark_transaction_as_settlement(
 
 @router.get("/settlements/candidates")
 async def get_settlement_candidates(
-    amount: Decimal,
+    amount: MoneyInput,
     search_year: Year | None = None,
     search_month: Month | None = None,
 ) -> list[SettlementCandidateResponse]:

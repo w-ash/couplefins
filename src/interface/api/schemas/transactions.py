@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from src.application.use_cases.transactions import TagAction
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
-from src.interface.api.schemas.types import MoneyField, Response
+from src.interface.api.schemas.types import MoneyInput, Response
 
 
 class TransactionChangesRequest(BaseModel):
@@ -38,7 +38,7 @@ class TransactionChangesRequest(BaseModel):
 
 class UpdateTransactionRequest(TransactionChangesRequest):
     date: datetime.date | None = None
-    amount: MoneyField | None = None
+    amount: MoneyInput | None = None
     tags: list[str] | None = None
 
 

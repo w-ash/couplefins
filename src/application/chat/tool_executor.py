@@ -150,6 +150,7 @@ from src.domain.house import (
 )
 from src.domain.joint import NO_PAYER_SPLIT, reject_joint_rows
 from src.domain.ledger import MonthKey, SettlementLedger
+from src.domain.money import parse_money
 from src.domain.months import assert_month_key, month_bounds, month_label, month_of
 from src.domain.reconciliation import SettlementResult
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -1094,7 +1095,7 @@ async def handle_update_budget(
     ctx: ToolContext,
 ) -> dict[str, object]:
     group_name = cast(str, tool_input["group_name"])
-    amount = cast(int | float, tool_input["amount"])
+    amount = as_validation_error(parse_money, tool_input["amount"])
     year = cast(int, tool_input["year"])
     month = cast(int, tool_input["month"])
     scope = _person_scope(tool_input)
@@ -1102,7 +1103,7 @@ async def handle_update_budget(
     await execute_use_case(assert_months_open, {(year, month)})
     command = SaveBudgetCommand(
         group_id=(await _require_group(group_name)).id,
-        monthly_amount=Decimal(str(amount)),
+        monthly_amount=amount,
         year=year,
         month=month,
         person_id=person_for_scope(scope, ctx.current_user),
@@ -1118,7 +1119,7 @@ async def handle_update_budget(
     )
     details: dict[str, object] = {
         "group_name": group_name,
-        "amount": amount,
+        "amount": _fmt(amount),
         "year": year,
         "month": month,
         "scope": scope,
@@ -1786,7 +1787,7 @@ async def handle_record_settlement(
         raise ToolExecutionError("from_person and to_person must differ")
 
     amount = as_validation_error(
-        assert_positive_decimal, Decimal(str(tool_input["amount"]))
+        assert_positive_decimal, as_validation_error(parse_money, tool_input["amount"])
     )
     covered_months = _parse_covered_months(tool_input)
 

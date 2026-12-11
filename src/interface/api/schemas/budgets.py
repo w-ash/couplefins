@@ -1,4 +1,3 @@
-from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -7,19 +6,25 @@ from src.application.use_cases.budgets import GetBudgetOverviewResult
 from src.domain.budget import HealthStatus
 from src.domain.categories import CategoryBreakdown
 from src.interface.api.schemas.reconciliation import MonthReference
-from src.interface.api.schemas.types import MoneyField, Month, Response, Year
+from src.interface.api.schemas.types import (
+    MoneyField,
+    MoneyInput,
+    Month,
+    Response,
+    Year,
+)
 
 
 class SaveBudgetRequest(BaseModel):
     group_id: UUID
-    monthly_amount: Decimal = Field(gt=0)
+    monthly_amount: MoneyInput = Field(gt=0)
     year: Year
     month: Month
     is_personal: bool = False
 
 
 class UpdateBudgetRequest(BaseModel):
-    monthly_amount: Decimal = Field(gt=0)
+    monthly_amount: MoneyInput = Field(gt=0)
 
 
 class CopyBudgetsRequest(BaseModel):

@@ -277,6 +277,20 @@ def test_infinity_amount_is_row_error() -> None:
             parse_monarch_csv(csv, CTX)
 
 
+@pytest.mark.parametrize(
+    ("raw", "reason"),
+    [
+        ("1E+1000000", "amount of a trillion or more"),
+        ("-1000000000000", "amount of a trillion or more"),
+        ("12.345", "amount with more than two decimal places"),
+    ],
+)
+def test_an_amount_out_of_bounds_is_row_error(raw: str, reason: str) -> None:
+    csv = _make_csv({"Amount": raw, "Merchant": "Target"})
+    with pytest.raises(ValidationError, match=rf"Row 2 \(Target\): {reason}"):
+        parse_monarch_csv(csv, CTX)
+
+
 def test_truncated_row_is_row_error_not_typeerror() -> None:
     # Fewer columns than headers — csv.DictReader fills the rest with None.
     csv = monarch_csv("2026-01-15,Starbucks\n")

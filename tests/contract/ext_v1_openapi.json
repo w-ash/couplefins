@@ -25,13 +25,13 @@
             "type": "string"
           },
           "budget": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           },
           "committed": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           },
           "forecast": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           },
           "name": {
             "minLength": 1,
@@ -39,7 +39,7 @@
             "type": "string"
           },
           "spent": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           }
         },
         "required": [
@@ -232,13 +232,13 @@
             "title": "Basis"
           },
           "committed": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           },
           "forecast": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           },
           "high": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           },
           "item_ref": {
             "anyOf": [
@@ -262,10 +262,10 @@
             "type": "string"
           },
           "low": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           },
           "paid": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/MoneyIn"
           },
           "payee": {
             "anyOf": [
@@ -2092,6 +2092,21 @@
               "-80.00"
             ],
             "format": "decimal",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "MoneyIn": {
+        "anyOf": [
+          {
+            "examples": [
+              "2500.50"
+            ],
+            "format": "decimal",
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
           {

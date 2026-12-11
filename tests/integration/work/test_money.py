@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from httpx import AsyncClient
+import pytest
 
 from tests.integration.api._joint import january
 from tests.integration.api._tokens import Bearer, create_token
@@ -213,3 +214,42 @@ async def test_items_carry_their_first_dates_as_baseline(work: WorkApi) -> None:
     assert [d["value"] for d in item["dates"] if d["kind"] == "finish"] == [
         "2027-01-24"
     ]
+
+
+@pytest.mark.parametrize(
+    "figure",
+    ["1E+1000000", "Infinity", "NaN", "12.345", "1000000000000", "-1000000000000"],
+)
+async def test_a_figure_that_is_not_money_is_refused(
+    work: WorkApi, figure: str
+) -> None:
+    bearer = await _pusher(work)
+    work.client.cookies.clear()
+    body = _push(lines=[{"line_key": "L1", "area_key": "yard", "label": "Shed"}])
+    for target in (body["areas"][0], body["lines"][0]):
+        response = await work.client.put(
+            PUSH, json=body | _with(body, target, figure), auth=bearer
+        )
+        assert response.status_code == 422, response.text
+        error = response.json()["error"]
+        assert error["code"] == "VALIDATION_ERROR"
+        assert ".0.committed: " in error["message"]
+
+
+def _with(body: dict[str, Any], target: dict[str, Any], figure: str) -> dict[str, Any]:
+    """`body`'s areas and lines, with `target`'s committed set to `figure`."""
+    return {
+        kind: [{**x, "committed": figure} if x is target else x for x in body[kind]]
+        for kind in ("areas", "lines")
+    }
+
+
+async def test_the_largest_figure_round_trips(work: WorkApi) -> None:
+    bearer = await _pusher(work)
+    work.client.cookies.clear()
+    body = _push()
+    body["areas"][0] |= {"budget": "999999999999.99", "committed": "500"}
+    reply = await work.client.put(PUSH, json=body, auth=bearer)
+    assert reply.status_code == 200, reply.text
+    yard = reply.json()["areas"][0]
+    assert (yard["budget"], yard["committed"]) == ("999999999999.99", "500.00")

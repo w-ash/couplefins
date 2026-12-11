@@ -15,18 +15,23 @@ from src.application.use_cases.money.snapshots import (
     PushResult,
 )
 from src.domain.area_trends import Band
-from src.interface.api.schemas.types import DecimalString, Response
+from src.interface.api.schemas.types import (
+    DecimalString,
+    DecimalStringInput,
+    Response,
+)
 
 type Money = DecimalString | None
+type MoneyIn = DecimalStringInput | None
 
 
 class AreaSnapshotIn(BaseModel):
     area_key: str = Field(min_length=1)
     name: str = Field(min_length=1)
-    budget: Money = None
-    committed: Money = None
-    forecast: Money = None
-    spent: Money = None
+    budget: MoneyIn = None
+    committed: MoneyIn = None
+    forecast: MoneyIn = None
+    spent: MoneyIn = None
 
 
 class CostLineIn(BaseModel):
@@ -35,12 +40,12 @@ class CostLineIn(BaseModel):
     area_key: str
     label: str = Field(min_length=1)
     item_ref: str | None = None
-    low: Money = None
-    high: Money = None
+    low: MoneyIn = None
+    high: MoneyIn = None
     basis: str | None = None
-    committed: Money = None
-    paid: Money = None
-    forecast: Money = None
+    committed: MoneyIn = None
+    paid: MoneyIn = None
+    forecast: MoneyIn = None
     payee: str | None = None
 
 

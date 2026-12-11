@@ -160,6 +160,7 @@ export * from './markTransactionRequest.ts';
 export * from './markTransactionResponse.ts';
 export * from './mergeItemRequest.ts';
 export * from './money.ts';
+export * from './moneyIn.ts';
 export * from './monthHistoryEntryResponse.ts';
 export * from './monthlyGroupSpendingItem.ts';
 export * from './monthlyTotalItem.ts';

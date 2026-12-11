@@ -444,10 +444,51 @@ async def test_overview_with_no_data_defaults_to_today(
 async def test_save_budget_refuses_bounds(
     client: AsyncClient, couple: Couple, body: dict
 ) -> None:
-    groups = (await client.get("/api/v1/category-groups", auth=couple.alice)).json()
+    group_id = await _get_group_id(client, "Food & Dining", couple.alice)
     response = await client.post(
         "/api/v1/budgets",
-        json={"group_id": groups[0]["id"], **body},
+        json={"group_id": group_id, **body},
         auth=couple.alice,
     )
     assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+@pytest.mark.parametrize("amount", ["1E+1000000", "Infinity", "NaN", "1000000000000"])
+async def test_save_budget_refuses_an_amount_that_is_not_money(
+    client: AsyncClient, couple: Couple, amount: str
+) -> None:
+    group_id = await _get_group_id(client, "Food & Dining", couple.alice)
+    response = await client.post(
+        "/api/v1/budgets",
+        json={"group_id": group_id, "monthly_amount": amount, "year": 2026, "month": 1},
+        auth=couple.alice,
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "monthly_amount"]
+
+
+async def test_save_budget_keeps_a_normal_amount(
+    client: AsyncClient, couple: Couple
+) -> None:
+    group_id = await _get_group_id(client, "Food & Dining", couple.alice)
+    response = await client.post(
+        "/api/v1/budgets",
+        json={"group_id": group_id, "monthly_amount": 500, "year": 2026, "month": 1},
+        auth=couple.alice,
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["monthly_amount"] == pytest.approx(500)
+
+
+async def test_save_budget_rounds_an_amount_to_the_cent(
+    client: AsyncClient, couple: Couple
+) -> None:
+    group_id = await _get_group_id(client, "Food & Dining", couple.alice)
+    response = await client.post(
+        "/api/v1/budgets",
+        json={"group_id": group_id, "monthly_amount": 12.345, "year": 2026, "month": 1},
+        auth=couple.alice,
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["monthly_amount"] == pytest.approx(12.35)

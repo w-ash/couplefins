@@ -6,5 +6,9 @@
  */
 
 export interface UpdateBudgetRequest {
-  monthly_amount: number | string;
+  /**
+     * @exclusiveMinimum -1000000000000
+     * @exclusiveMaximum 1000000000000
+     */
+  monthly_amount: number;
 }
