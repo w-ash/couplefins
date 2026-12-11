@@ -8,12 +8,12 @@ import {
 } from "@/api/generated/work/work";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
+import { FormError } from "@/components/form";
 import { Loaded, type QueryState } from "@/components/Page";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { dotted, formatShortDate } from "@/lib/format";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
 import { changeAuthor, changeWords, valueText } from "@/lib/work";
-import { RefusalError } from "./fields";
 
 /** One agent change: the record, the change in words, its source, when, and why. */
 function ChangeSummary({
@@ -147,7 +147,7 @@ export function HeldChanges({ names }: { names: Map<string, string> }) {
           })}
           {settle.isError && (
             <li className="py-2">
-              <RefusalError
+              <FormError
                 error={settle.error}
                 fallback="Could not settle the change"
               />
@@ -221,7 +221,7 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
           })}
           {undo.isError && (
             <li className="py-2">
-              <RefusalError
+              <FormError
                 error={undo.error}
                 fallback="Could not undo the change"
               />

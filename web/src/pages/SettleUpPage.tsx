@@ -39,8 +39,8 @@ import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { FinalizationBanner } from "@/components/FinalizationBanner";
+import { FormError } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
-import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { LedgerMonthList, ledgerMonthKey } from "@/components/LedgerMonthList";
 import { Loaded, Page } from "@/components/Page";
@@ -328,11 +328,10 @@ function LinkSettlementSection({
       )}
       {mutation.isError && (
         <div className="mt-3">
-          <InlineError>
-            {mutation.error instanceof Error
-              ? mutation.error.message
-              : "Failed to link settlement"}
-          </InlineError>
+          <FormError
+            error={mutation.error}
+            fallback="Failed to link settlement"
+          />
         </div>
       )}
     </Card>

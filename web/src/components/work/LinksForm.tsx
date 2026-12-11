@@ -9,10 +9,10 @@ import {
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { DialogActions } from "@/components/Dialog";
+import { FormError, NamedOptions, Select } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
 import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
-import { NamedOptions, RefusalError, Select } from "./fields";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 /** What blocks an item and where it happens: add or end each. */
@@ -75,11 +75,7 @@ export function LinksForm({
           <div className="flex-1">
             <Select label="Add a blocker" value={blocker} onChange={setBlocker}>
               <option value="">Choose an item</option>
-              {blockerChoices.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.title}
-                </option>
-              ))}
+              <NamedOptions records={blockerChoices} />
             </Select>
           </div>
           <Button
@@ -144,10 +140,7 @@ export function LinksForm({
           </Button>
         </div>
       </section>
-      <RefusalError
-        error={failed?.error}
-        fallback="Could not save the change"
-      />
+      <FormError error={failed?.error} fallback="Could not save the change" />
       <DialogActions>
         <Button variant="secondary" onClick={onDone}>
           Done

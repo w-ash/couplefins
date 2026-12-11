@@ -1,3 +1,4 @@
+import { Field } from "@/components/form";
 import { cn } from "@/lib/cn";
 import { selectInputClass } from "@/lib/input-styles";
 
@@ -23,8 +24,7 @@ export function DepositorSelect({
   allowKeep = false,
 }: DepositorSelectProps) {
   return (
-    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-      <span className="w-16 shrink-0">Depositor</span>
+    <Field inline label="Depositor">
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -39,6 +39,6 @@ export function DepositorSelect({
           </option>
         ))}
       </select>
-    </label>
+    </Field>
   );
 }

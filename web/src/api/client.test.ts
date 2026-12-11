@@ -1,12 +1,7 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "@/test/server";
-import {
-  ApiError,
-  customFetch,
-  errorMessage,
-  setOnUnauthorized,
-} from "./client";
+import { ApiError, customFetch, errorText, setOnUnauthorized } from "./client";
 
 describe("customFetch", () => {
   it("returns the body, or undefined for 204", async () => {
@@ -59,19 +54,37 @@ describe("customFetch", () => {
   });
 });
 
-describe("errorMessage", () => {
-  it("gives the server's message", () => {
+describe("errorText", () => {
+  it("gives the server's message for a refusal", () => {
     expect(
-      errorMessage(new ApiError(404, "NOT_FOUND", "No such row."), "Failed"),
+      errorText(new ApiError(404, "NOT_FOUND", "No such row."), "Failed"),
     ).toBe("No such row.");
+  });
+
+  it("puts a loop in words without refs", () => {
+    const loop = errorText(
+      new ApiError(422, "LOOP", "That would make a loop: W-1 -> W-3"),
+      "x",
+    );
+    expect(loop).toMatch(/^That would make a loop/);
+    expect(loop).not.toMatch(/W-\d/);
+  });
+
+  it("gives the fallback for a server failure or a network error", () => {
+    expect(
+      errorText(new ApiError(500, "INTERNAL", "Traceback"), "Could not save"),
+    ).toBe("Could not save");
+    expect(errorText(new TypeError("Failed to fetch"), "Could not save")).toBe(
+      "Could not save",
+    );
   });
 
   it("gives the fallback when the response had no error body", async () => {
     server.use(
-      http.get("/api/v1/thing", () => HttpResponse.json(null, { status: 500 })),
+      http.get("/api/v1/thing", () => HttpResponse.json(null, { status: 400 })),
     );
     const error = await customFetch("/api/v1/thing").catch((e: unknown) => e);
-    expect(errorMessage(error, "Failed to load the thing.")).toBe(
+    expect(errorText(error, "Failed to load the thing.")).toBe(
       "Failed to load the thing.",
     );
   });

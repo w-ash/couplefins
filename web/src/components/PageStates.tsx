@@ -1,7 +1,7 @@
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { errorMessage } from "@/api/client";
+import { errorText } from "@/api/client";
 import type { MonthReference } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { formatMonthYear } from "@/lib/format";
@@ -51,7 +51,7 @@ export function PageError({
       className="rounded-lg border border-destructive-border bg-destructive-muted p-4"
     >
       <p className="text-sm text-destructive-muted-foreground">
-        {errorMessage(error, fallback)}
+        {errorText(error, fallback)}
       </p>
       <Button variant="secondary" size="sm" onClick={onRetry} className="mt-3">
         Try Again

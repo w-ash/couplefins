@@ -3,12 +3,13 @@ import { useState } from "react";
 import type { FirstViewStep, WorkItemResponse } from "@/api/generated/model";
 import { useCreatePriorityList } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
+import { DialogForm } from "@/components/Dialog";
+import { NamedOptions } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
 import { cn } from "@/lib/cn";
 import { baseInputClass, selectInputClass } from "@/lib/input-styles";
 import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
-import { FormActions, RefusalError } from "./fields";
 
 interface StepDraft {
   key: number;
@@ -50,21 +51,24 @@ export function PriorityListForm({
       all.map((s) => (s.key === key ? { ...s, ...change } : s)),
     );
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!written.length || create.isPending) return;
-    create.mutate({
-      data: {
-        steps: written.map((s) => ({
-          text: s.text.trim(),
-          item_ids: s.itemIds,
-        })),
-      },
-    });
-  }
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <DialogForm
+      onSubmit={() =>
+        create.mutate({
+          data: {
+            steps: written.map((s) => ({
+              text: s.text.trim(),
+              item_ids: s.itemIds,
+            })),
+          },
+        })
+      }
+      canSave={written.length > 0}
+      mutation={create}
+      errorFallback="Could not save the list"
+      submitLabel="Save the list"
+      onCancel={onDone}
+    >
       <p className="text-sm text-muted-foreground">
         Saving writes a new list; it replaces the one shown.
       </p>
@@ -106,15 +110,7 @@ export function PriorityListForm({
       >
         Add a step
       </Button>
-      <RefusalError error={create.error} fallback="Could not save the list" />
-      <FormActions
-        onCancel={onDone}
-        canSave={written.length > 0}
-        pending={create.isPending}
-      >
-        Save the list
-      </FormActions>
-    </form>
+    </DialogForm>
   );
 }
 
@@ -167,11 +163,7 @@ function StepProjects({
           className={cn("w-full", selectInputClass)}
         >
           <option value="">Add a project</option>
-          {choices.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
+          <NamedOptions records={choices} />
         </select>
       )}
     </div>

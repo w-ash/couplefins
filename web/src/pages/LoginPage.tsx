@@ -9,6 +9,7 @@ import {
 } from "@/components/AppleSignIn";
 import { Button } from "@/components/Button";
 import { CoupleFinsLogo } from "@/components/CoupleFinsLogo";
+import { Field, FormError } from "@/components/form";
 import { InlineError } from "@/components/InlineError";
 import { PasswordInput } from "@/components/PasswordInput";
 import { PersonPicker, SelectedPersonBadge } from "@/components/PersonPicker";
@@ -109,32 +110,16 @@ export function LoginPage({
           <form onSubmit={handleSubmit} className="step-enter space-y-5">
             <SelectedPersonBadge name={selectedName} index={selectedIndex} />
 
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-1.5 block font-medium text-sm text-secondary-foreground"
-              >
-                Password
-              </label>
+            <Field label="Password">
               <PasswordInput
                 ref={passwordRef}
-                id="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={setPassword}
                 disabled={loginMutation.isPending}
               />
-            </div>
-
-            <div aria-live="polite" aria-atomic="true">
-              {loginMutation.error && (
-                <InlineError>
-                  {loginMutation.error instanceof Error
-                    ? loginMutation.error.message
-                    : "Login failed"}
-                </InlineError>
-              )}
-            </div>
+            </Field>
+            <FormError error={loginMutation.error} fallback="Login failed" />
 
             <Button
               type="submit"

@@ -1,13 +1,10 @@
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import {
   useFindObligationPaymentCandidates,
   useMarkObligationPaid,
 } from "@/api/generated/house/house";
 import type { ObligationResponse } from "@/api/generated/model";
-import { Button } from "@/components/Button";
-import { Dialog, DialogActions } from "@/components/Dialog";
-import { InlineError } from "@/components/InlineError";
+import { Dialog, DialogForm } from "@/components/Dialog";
 import { Loaded } from "@/components/Page";
 import { RadioCards } from "@/components/RadioCards";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -25,15 +22,19 @@ function MarkPaidForm({
   const mutation = useMarkObligationPaid(useSaved("house", onClose));
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (picked === null || mutation.isPending) return;
+    <DialogForm
+      onSubmit={() =>
+        picked !== null &&
         mutation.mutate({
           obligationId: obligation.id,
           data: { transaction_id: picked },
-        });
-      }}
+        })
+      }
+      canSave={picked !== null}
+      mutation={mutation}
+      errorFallback="Failed to mark paid"
+      submitLabel="Mark paid"
+      onCancel={onClose}
     >
       <Loaded
         query={candidatesQuery}
@@ -62,26 +63,7 @@ function MarkPaidForm({
           )
         }
       </Loaded>
-      {mutation.isError && (
-        <div className="mt-3">
-          <InlineError>
-            {errorMessage(mutation.error, "Failed to mark paid")}
-          </InlineError>
-        </div>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={picked === null}
-          loading={mutation.isPending}
-        >
-          Mark paid
-        </Button>
-      </DialogActions>
-    </form>
+    </DialogForm>
   );
 }
 

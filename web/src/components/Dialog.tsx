@@ -1,9 +1,8 @@
 import { X } from "lucide-react";
-import { type ReactNode, useId } from "react";
-import { errorMessage } from "@/api/client";
+import { type FormEvent, type ReactNode, useId } from "react";
 import { Button } from "@/components/Button";
+import { FormError } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
-import { InlineError } from "@/components/InlineError";
 import { useDialogSync } from "@/hooks/useDialogSync";
 import { cn } from "@/lib/cn";
 
@@ -75,6 +74,54 @@ export function DialogActions({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * A dialog's form: Enter submits it unless it cannot save or is saving. Its failure
+ * shows above Cancel and the submit button.
+ */
+export function DialogForm({
+  onSubmit,
+  canSave = true,
+  mutation,
+  errorFallback = "",
+  submitLabel,
+  tone = "primary",
+  onCancel,
+  children,
+}: {
+  onSubmit: () => void;
+  canSave?: boolean;
+  mutation?: { isPending: boolean; error: unknown };
+  errorFallback?: string;
+  submitLabel: string;
+  tone?: "primary" | "destructive";
+  onCancel: () => void;
+  children: ReactNode;
+}) {
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (canSave && !mutation?.isPending) onSubmit();
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {children}
+      <FormError error={mutation?.error} fallback={errorFallback} />
+      <DialogActions>
+        <Button variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant={tone}
+          disabled={!canSave}
+          loading={mutation?.isPending}
+        >
+          {submitLabel}
+        </Button>
+      </DialogActions>
+    </form>
+  );
+}
+
 /** A yes-or-no question before an action. It stays open on failure and shows why; closing clears the failure. */
 export function ConfirmDialog({
   open,
@@ -83,7 +130,7 @@ export function ConfirmDialog({
   confirmLabel,
   tone = "primary",
   mutation,
-  errorFallback = "",
+  errorFallback,
   onConfirm,
   children,
 }: {
@@ -103,26 +150,16 @@ export function ConfirmDialog({
   };
   return (
     <Dialog open={open} onClose={cancel} title={title} size="sm">
-      <p className="text-sm text-muted-foreground">{children}</p>
-      {mutation?.error != null && (
-        <div className="mt-3">
-          <InlineError>
-            {errorMessage(mutation.error, errorFallback)}
-          </InlineError>
-        </div>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={cancel}>
-          Cancel
-        </Button>
-        <Button
-          variant={tone}
-          loading={mutation?.isPending}
-          onClick={onConfirm}
-        >
-          {confirmLabel}
-        </Button>
-      </DialogActions>
+      <DialogForm
+        onSubmit={onConfirm}
+        mutation={mutation}
+        errorFallback={errorFallback}
+        submitLabel={confirmLabel}
+        tone={tone}
+        onCancel={cancel}
+      >
+        <p className="text-sm text-muted-foreground">{children}</p>
+      </DialogForm>
     </Dialog>
   );
 }

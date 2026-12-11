@@ -1,18 +1,17 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import {
   useAddLoanPaymentObligations,
   useListLoans,
 } from "@/api/generated/house/house";
 import type { LoanResponse, PastLoanResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
+import { FormError } from "@/components/form";
 import {
   type LoanAction,
   LoanActionDialog,
 } from "@/components/house/LoanActionDialogs";
 import { LoanDialog } from "@/components/house/LoanDialog";
-import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { PersonBadge } from "@/components/PersonBadge";
 import { Pill } from "@/components/Pill";
@@ -84,11 +83,7 @@ function AddPaymentsControl({ loan }: { loan: LoanResponse }) {
             Nothing to add
           </span>
         ))}
-      {mutation.isError && (
-        <InlineError>
-          {errorMessage(mutation.error, "Failed to add payments")}
-        </InlineError>
-      )}
+      <FormError error={mutation.error} fallback="Failed to add payments" />
     </div>
   );
 }

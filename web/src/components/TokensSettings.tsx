@@ -7,8 +7,7 @@ import {
   RefreshCw,
   Repeat,
 } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
-import { errorMessage } from "@/api/client";
+import { type ReactNode, useState } from "react";
 import type {
   IssuedTokenResponse,
   PersonResponse,
@@ -28,9 +27,14 @@ import {
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { CopyButton } from "@/components/CopyButton";
-import { ConfirmDialog, Dialog, DialogActions } from "@/components/Dialog";
+import {
+  ConfirmDialog,
+  Dialog,
+  DialogActions,
+  DialogForm,
+} from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
-import { InlineError } from "@/components/InlineError";
+import { FormError, NamedOptions, Select, TextField } from "@/components/form";
 import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { type RadioCardOption, RadioCards } from "@/components/RadioCards";
@@ -42,11 +46,7 @@ import {
   localISODate,
   plural,
 } from "@/lib/format";
-import {
-  baseInputClass,
-  fieldLabelClass,
-  selectInputClass,
-} from "@/lib/input-styles";
+import { baseInputClass } from "@/lib/input-styles";
 import { usePersonMaps } from "@/lib/persons";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
 
@@ -300,11 +300,6 @@ function CreateTokenForm({
   const [expiry, setExpiry] = useState<ExpiryValue>("90d");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
-  const nameId = useId();
-  const agentNameId = useId();
-  const roleId = useId();
-  const personFieldId = useId();
-  const noteId = useId();
 
   const mutation = useCreateToken({
     mutation: {
@@ -326,102 +321,65 @@ function CreateTokenForm({
     (!role.named || /^[a-z0-9][a-z0-9._-]{0,63}$/.test(agentName.trim())) &&
     (expiry !== "date" || date !== "");
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ready) return;
-    mutation.mutate({
-      data: {
-        name: name.trim(),
-        role: role.named ? `${role.name}:${agentName.trim()}` : role.name,
-        scopes,
-        expires: expiresField(expiry, date),
-        note: note.trim(),
-        for_person_id: role.for_person ? personId : null,
-      },
-    });
-  }
-
   return (
-    <form onSubmit={submit} className="space-y-5">
-      <div className="space-y-1">
-        <label htmlFor={nameId} className={fieldLabelClass}>
-          Name
-        </label>
-        <input
-          id={nameId}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. nightly-sync"
-          autoComplete="off"
-          className={cn("w-full font-mono", baseInputClass)}
-        />
-        <p className="text-xs text-muted-foreground">
-          Lowercase letters, digits, dots, and dashes.
-        </p>
-      </div>
-
-      <div className="space-y-1">
-        <label htmlFor={roleId} className={fieldLabelClass}>
-          Role
-        </label>
-        <select
-          id={roleId}
-          value={roleName}
-          onChange={(e) => chooseRole(e.target.value)}
-          className={cn("w-full", selectInputClass)}
-        >
-          {roles.map((r) => (
-            <option key={r.name} value={r.name}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-        {role?.description && (
-          <p className="text-xs text-muted-foreground">{role.description}</p>
-        )}
-      </div>
-
+    <DialogForm
+      onSubmit={() =>
+        role &&
+        mutation.mutate({
+          data: {
+            name: name.trim(),
+            role: role.named ? `${role.name}:${agentName.trim()}` : role.name,
+            scopes,
+            expires: expiresField(expiry, date),
+            note: note.trim(),
+            for_person_id: role.for_person ? personId : null,
+          },
+        })
+      }
+      canSave={ready}
+      mutation={mutation}
+      errorFallback="Could not create the token"
+      submitLabel="Create Token"
+      onCancel={onCancel}
+    >
+      <TextField
+        label="Name"
+        hint="Lowercase letters, digits, dots, and dashes."
+        value={name}
+        onChange={setName}
+        placeholder="e.g. nightly-sync"
+        autoComplete="off"
+        className="font-mono"
+      />
+      <Select
+        label="Role"
+        hint={role?.description}
+        value={roleName}
+        onChange={chooseRole}
+      >
+        {roles.map((r) => (
+          <option key={r.name} value={r.name}>
+            {r.name}
+          </option>
+        ))}
+      </Select>
       {role?.named && (
-        <div className="space-y-1">
-          <label htmlFor={agentNameId} className={fieldLabelClass}>
-            Agent name
-          </label>
-          <input
-            id={agentNameId}
-            value={agentName}
-            onChange={(e) => setAgentName(e.target.value)}
-            placeholder="e.g. checker"
-            autoComplete="off"
-            className={cn("w-full font-mono", baseInputClass)}
-          />
-          <p className="text-xs text-muted-foreground">
-            The role becomes {role.name}:{agentName.trim() || "name"}. It starts
-            read-only; tick tracker:write to let it write.
-          </p>
-        </div>
+        <TextField
+          label="Agent name"
+          hint={`The role becomes ${role.name}:${agentName.trim() || "name"}. It starts read-only; tick tracker:write to let it write.`}
+          value={agentName}
+          onChange={setAgentName}
+          placeholder="e.g. checker"
+          autoComplete="off"
+          className="font-mono"
+        />
       )}
-
       {role?.for_person && (
-        <div className="space-y-1">
-          <label htmlFor={personFieldId} className={fieldLabelClass}>
-            Acts for
-          </label>
-          <select
-            id={personFieldId}
-            value={personId}
-            onChange={(e) => setPersonId(e.target.value)}
-            className={cn("w-full", selectInputClass)}
-          >
-            <option value="">Choose a person</option>
-            {persons.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Select label="Acts for" value={personId} onChange={setPersonId}>
+          <option value="">Choose a person</option>
+          <NamedOptions records={persons} />
+        </Select>
       )}
-
       {role && (
         <ScopePicker
           allowed={role.allowed}
@@ -429,7 +387,6 @@ function CreateTokenForm({
           onChange={setScopes}
         />
       )}
-
       <ExpiryPicker
         value={expiry}
         onChange={setExpiry}
@@ -437,44 +394,15 @@ function CreateTokenForm({
         onDateChange={setDate}
         allowSame={false}
       />
-
-      <div className="space-y-1">
-        <label htmlFor={noteId} className={fieldLabelClass}>
-          Where will this token be kept?
-        </label>
-        <input
-          id={noteId}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g. the keychain on the home server"
-          maxLength={500}
-          className={cn("w-full", baseInputClass)}
-        />
-        <p className="text-xs text-muted-foreground">
-          So whoever rotates it next knows where to put the new one.
-        </p>
-      </div>
-
-      {mutation.isError && (
-        <InlineError>
-          {errorMessage(mutation.error, "Could not create the token")}
-        </InlineError>
-      )}
-
-      <DialogActions>
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={!ready}
-          loading={mutation.isPending}
-          loadingText="Creating"
-        >
-          Create Token
-        </Button>
-      </DialogActions>
-    </form>
+      <TextField
+        label="Where will this token be kept?"
+        hint="So whoever rotates it next knows where to put the new one."
+        value={note}
+        onChange={setNote}
+        placeholder="e.g. the keychain on the home server"
+        maxLength={500}
+      />
+    </DialogForm>
   );
 }
 
@@ -504,20 +432,23 @@ function RotateTokenForm({
 
   const ready = scopes.length > 0 && (expiry !== "date" || date !== "");
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ready) return;
-    mutation.mutate({
-      tokenId: token.id,
-      data: {
-        scopes: spec ? scopes : null,
-        expires: expiresField(expiry, date),
-      },
-    });
-  }
-
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <DialogForm
+      onSubmit={() =>
+        mutation.mutate({
+          tokenId: token.id,
+          data: {
+            scopes: spec ? scopes : null,
+            expires: expiresField(expiry, date),
+          },
+        })
+      }
+      canSave={ready}
+      mutation={mutation}
+      errorFallback="Could not rotate the token"
+      submitLabel="Rotate Token"
+      onCancel={onCancel}
+    >
       <p className="text-sm text-muted-foreground">
         A new token with the same name and role replaces this one. The old one
         keeps working for 7 days, so its job can switch over; you can end that
@@ -541,25 +472,7 @@ function RotateTokenForm({
         onDateChange={setDate}
         allowSame
       />
-      {mutation.isError && (
-        <InlineError>
-          {errorMessage(mutation.error, "Could not rotate the token")}
-        </InlineError>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={!ready}
-          loading={mutation.isPending}
-          loadingText="Rotating"
-        >
-          Rotate Token
-        </Button>
-      </DialogActions>
-    </form>
+    </DialogForm>
   );
 }
 
@@ -842,11 +755,10 @@ export function TokensSettings() {
             </>
           )}
 
-          {endOverlap.isError && (
-            <InlineError>
-              {errorMessage(endOverlap.error, "Could not end the overlap")}
-            </InlineError>
-          )}
+          <FormError
+            error={endOverlap.error}
+            fallback="Could not end the overlap"
+          />
 
           <div className="flex flex-wrap items-center gap-3">
             <Button

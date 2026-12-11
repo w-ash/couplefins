@@ -100,7 +100,9 @@ describe("Loaded", () => {
         {() => "body"}
       </Loaded>,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Offline");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "An unexpected error occurred",
+    );
     expect(screen.queryByText("No such project")).not.toBeInTheDocument();
   });
 

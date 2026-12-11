@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@/api/client";
 import {
   changeAuthor,
   changeWords,
   itemPath,
-  refusalText,
   staleText,
   statusText,
 } from "./work";
@@ -102,30 +100,6 @@ describe("changeAuthor", () => {
         names,
       ),
     ).toBe("checker");
-  });
-});
-
-describe("refusalText", () => {
-  it("shows a rule's message, and a loop in words without refs", () => {
-    expect(
-      refusalText(
-        new ApiError(
-          422,
-          "CONSTRAINT",
-          "An open project or decision needs an owner",
-        ),
-        "x",
-      ),
-    ).toBe("An open project or decision needs an owner");
-    const loop = refusalText(
-      new ApiError(422, "LOOP", "That would make a loop: W-1 -> W-3"),
-      "x",
-    );
-    expect(loop).toMatch(/^That would make a loop/);
-    expect(loop).not.toMatch(/W-\d/);
-    expect(refusalText(new Error("boom"), "Could not save")).toBe(
-      "Could not save",
-    );
   });
 });
 

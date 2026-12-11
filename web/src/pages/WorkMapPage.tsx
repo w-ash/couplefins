@@ -2,12 +2,11 @@ import { Network } from "lucide-react";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import { Card } from "@/components/Card";
+import { NamedOptions, Select } from "@/components/form";
 import { Loaded, Page } from "@/components/Page";
 import { WorkGraph } from "@/components/work/WorkGraph";
 import { WorkViewsNav } from "@/components/work/WorkViewsNav";
 import { useWorkData } from "@/hooks/useWorkData";
-import { cn } from "@/lib/cn";
-import { selectInputClass } from "@/lib/input-styles";
 import { WORK_BACK } from "@/lib/work";
 import { graphOf, mapItems } from "@/lib/work-visuals";
 
@@ -34,23 +33,16 @@ export function WorkMapPage() {
       >
         {() => (
           <Card as="section" aria-label="Map" className="space-y-4 max-sm:p-4">
-            <label className="block max-w-sm space-y-1 text-sm">
-              <span className="text-muted-foreground">Show</span>
-              <select
-                className={cn("w-full", selectInputClass)}
+            <div className="max-w-sm">
+              <Select
+                label="Show"
                 value={projectId ?? ""}
-                onChange={(e) =>
-                  setParams(e.target.value ? { project: e.target.value } : {})
-                }
+                onChange={(v) => setParams(v ? { project: v } : {})}
               >
                 <option value="">All open work</option>
-                {index.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <NamedOptions records={index.projects} />
+              </Select>
+            </div>
             {graph.items.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No open work to map. Add a project on the Work page.

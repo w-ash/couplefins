@@ -142,7 +142,9 @@ describe("App auth gate", () => {
     );
     renderApp();
     await waitFor(() => {
-      expect(screen.getByText("Database unavailable")).toBeInTheDocument();
+      expect(
+        screen.getByText("Could not connect to the server"),
+      ).toBeInTheDocument();
     });
     expect(screen.getByText("Try Again")).toBeInTheDocument();
   });

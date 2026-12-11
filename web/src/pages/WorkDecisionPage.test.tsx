@@ -293,7 +293,7 @@ describe("WorkDecisionPage", () => {
     server.use(trackerDown());
     renderDecision();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The tracker is down.",
+      "An unexpected error occurred",
     );
     serveWork();
     await userEvent

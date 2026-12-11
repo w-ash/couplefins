@@ -838,7 +838,7 @@ describe("HousePage", () => {
       );
       const dialog = await screen.findByRole("dialog");
       expect(
-        await within(dialog).findByText("Candidate search failed"),
+        await within(dialog).findByText("Failed to find matching rows"),
       ).toBeInTheDocument();
       expect(within(dialog).queryByText(/No matching rows/)).toBeNull();
     });

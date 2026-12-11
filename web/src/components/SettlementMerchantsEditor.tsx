@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import type { SettlementMerchantResponse } from "@/api/generated/model";
 import {
   getGetSettlementMerchantsQueryKey,
@@ -10,8 +9,8 @@ import {
   usePostSettlementMerchant,
 } from "@/api/generated/settings/settings";
 import { Button } from "@/components/Button";
+import { FormError } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
-import { InlineError } from "@/components/InlineError";
 import { Loaded } from "@/components/Page";
 import { SectionEmpty } from "@/components/Section";
 import { baseInputClass } from "@/lib/input-styles";
@@ -102,11 +101,7 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
       >
         Add Merchant
       </Button>
-      {mutation.isError && (
-        <InlineError>
-          {errorMessage(mutation.error, "Failed to add merchant")}
-        </InlineError>
-      )}
+      <FormError error={mutation.error} fallback="Failed to add merchant" />
     </form>
   );
 }

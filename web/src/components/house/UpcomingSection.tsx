@@ -1,6 +1,5 @@
 import { AlertTriangle, Plus } from "lucide-react";
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import {
   useDeleteObligation,
   useListObligations,
@@ -14,12 +13,12 @@ import type {
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/Dialog";
+import { FormError } from "@/components/form";
 import { MarkPaidDialog } from "@/components/house/MarkPaidDialog";
 import {
   type EditingObligation,
   ObligationDialog,
 } from "@/components/house/ObligationDialog";
-import { InlineError } from "@/components/InlineError";
 import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
@@ -160,7 +159,7 @@ function RecentlyPaid({
       </div>
       {error != null && (
         <div className="mt-2">
-          <InlineError>{errorMessage(error, "Failed to unmark")}</InlineError>
+          <FormError error={error} fallback="Failed to unmark" />
         </div>
       )}
     </details>

@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import type { ComboboxOption } from "@/components/Combobox";
 import { Combobox } from "@/components/Combobox";
 import { DepositorSelect } from "@/components/DepositorSelect";
+import { Field } from "@/components/form";
 import { InlineError } from "@/components/InlineError";
 import {
   OwnerSharesEditor,
@@ -194,8 +195,13 @@ export function TransactionEditor({
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-3">
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="w-16 shrink-0">Date</span>
+        <Field
+          inline
+          label="Date"
+          hint={
+            tx.original_date && `originally ${formatDate(tx.original_date)}`
+          }
+        >
           <input
             ref={firstInputRef}
             type="date"
@@ -204,16 +210,17 @@ export function TransactionEditor({
             className={cn(baseInputClass, "w-40")}
             disabled={saving}
           />
-          {tx.original_date && (
-            <span className="text-xs italic text-muted-foreground">
-              originally {formatDate(tx.original_date)}
-            </span>
-          )}
-        </label>
+        </Field>
 
         <div>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="w-16 shrink-0">Amount</span>
+          <Field
+            inline
+            label="Amount"
+            hint={
+              tx.original_amount != null &&
+              `originally ${formatCurrency(tx.original_amount)}`
+            }
+          >
             <input
               type="number"
               inputMode="decimal"
@@ -227,23 +234,16 @@ export function TransactionEditor({
               )}
               disabled={saving}
               aria-invalid={amountHasError || undefined}
-              aria-describedby={amountHasError ? "amount-error" : undefined}
             />
-            {tx.original_amount != null && (
-              <span className="text-xs italic text-muted-foreground">
-                originally {formatCurrency(tx.original_amount)}
-              </span>
-            )}
-          </label>
+          </Field>
           {amountHasError && (
-            <div id="amount-error" className="mt-1 pl-18">
+            <div className="mt-1 pl-18">
               <InlineError>Enter a valid number</InlineError>
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="w-16 shrink-0">Category</span>
+        <Field inline label="Category">
           <Combobox
             mode="single"
             options={categoryOptions}
@@ -252,7 +252,7 @@ export function TransactionEditor({
             disabled={saving}
             className="flex-1"
           />
-        </div>
+        </Field>
 
         <div className="flex items-start gap-2 text-sm text-muted-foreground">
           <span className="mt-2 w-16 shrink-0">Tags</span>
@@ -268,16 +268,17 @@ export function TransactionEditor({
         </div>
       </div>
 
-      <label className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
-        <span className="mt-2 w-16 shrink-0">Notes</span>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          className={cn(baseInputClass, "flex-1 resize-y")}
-          disabled={saving}
-        />
-      </label>
+      <div className="mt-3">
+        <Field inline label="Notes">
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={2}
+            className={cn(baseInputClass, "flex-1 resize-y")}
+            disabled={saving}
+          />
+        </Field>
+      </div>
 
       {isJoint ? (
         <div className="mt-3 space-y-3">

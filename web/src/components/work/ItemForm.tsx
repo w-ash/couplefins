@@ -8,9 +8,15 @@ import type {
   WorkItemResponse,
 } from "@/api/generated/model";
 import { useCreateItem, useUpdateItem } from "@/api/generated/work/work";
+import { DialogForm } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
-import { cn } from "@/lib/cn";
-import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
+import {
+  FieldGroup,
+  LabelOptions,
+  NamedOptions,
+  Select,
+  TextField,
+} from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
 import {
   ITEM_DATE_FIELDS,
@@ -18,15 +24,6 @@ import {
   STATUS_LABELS,
   TYPE_LABELS,
 } from "@/lib/work";
-import {
-  DateInput,
-  FormActions,
-  Group,
-  NamedOptions,
-  RefusalError,
-  Select,
-  TextField,
-} from "./fields";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 const FIELDS = [
@@ -157,9 +154,7 @@ export function ItemForm({
     ? SETTABLE_STATUSES
     : [original.status as ItemStatus, ...SETTABLE_STATUSES];
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSave || mutation.isPending) return;
+  function save() {
     if (item) {
       const changes: ItemFields = Object.fromEntries(
         changed.map((f) => [f, sent(f, draft[f])]),
@@ -202,20 +197,25 @@ export function ItemForm({
   );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <DialogForm
+      onSubmit={save}
+      canSave={canSave}
+      mutation={mutation}
+      errorFallback="Could not save the item"
+      submitLabel={
+        item ? "Save changes" : `Add the ${TYPE_LABELS[type].toLowerCase()}`
+      }
+      onCancel={onDone}
+    >
       <TextField label="Title" value={draft.title} onChange={set("title")} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <FieldGroup>
         <Select
           label="Status"
           value={draft.status}
           onChange={set("status")}
           disabled={!SETTABLE_STATUSES.includes(original.status as ItemStatus)}
         >
-          {settable.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABELS[s]}
-            </option>
-          ))}
+          <LabelOptions labels={STATUS_LABELS} keys={settable} />
         </Select>
         {owns ? (
           <Select
@@ -235,9 +235,9 @@ export function ItemForm({
             {partyOptions}
           </Select>
         )}
-      </div>
+      </FieldGroup>
       {type === "decision" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <FieldGroup>
           <Select label="Pick" value={draft.pick} onChange={set("pick")}>
             {(["one", "any"] as PickKind[]).map((p) => (
               <option key={p} value={p}>
@@ -261,35 +261,33 @@ export function ItemForm({
               onChange={set("fallback_option_id")}
             >
               <option value="">None</option>
-              {options.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.title}
-                </option>
-              ))}
+              <NamedOptions records={options} />
             </Select>
           )}
-        </div>
+        </FieldGroup>
       )}
       <div>
         <DisclosureButton expanded={more} onToggle={() => setMore(!more)}>
           More fields
         </DisclosureButton>
         {more && (
-          <div className="mt-2 space-y-3">
-            <Group title="Dates">
-              <DateInput
+          <div className="mt-2 space-y-4">
+            <FieldGroup title="Dates">
+              <TextField
                 label="Target"
+                type="date"
                 value={draft.target}
                 onChange={set("target")}
               />
               <TextField
                 label="Lead time (days)"
                 type="number"
+                min={0}
                 value={draft.lead_time_days}
                 onChange={set("lead_time_days")}
               />
-            </Group>
-            <Group title="Waiting on someone">
+            </FieldGroup>
+            <FieldGroup title="Waiting on someone">
               <Select
                 label="Waiting on"
                 value={draft.waiting_on_party_id}
@@ -297,20 +295,23 @@ export function ItemForm({
               >
                 {partyOptions}
               </Select>
-              <DateInput
+              <TextField
                 label="Asked on"
+                type="date"
                 value={draft.asked_on}
                 onChange={set("asked_on")}
               />
-              <DateInput
+              <TextField
                 label="Expected by"
+                type="date"
                 value={draft.expect_by}
                 onChange={set("expect_by")}
               />
-            </Group>
-            <Group title="Firm due (a date someone outside set)">
-              <DateInput
+            </FieldGroup>
+            <FieldGroup title="Firm due (a date someone outside set)">
+              <TextField
                 label="Firm due"
+                type="date"
                 value={draft.firm_due}
                 onChange={set("firm_due")}
               />
@@ -326,28 +327,17 @@ export function ItemForm({
                 value={draft.miss_cost}
                 onChange={set("miss_cost")}
               />
-            </Group>
-            <label className={fieldLabelClass}>
-              Notes
-              <textarea
-                value={draft.notes}
-                onChange={(e) => set("notes")(e.target.value)}
-                rows={2}
-                className={cn("w-full", baseInputClass)}
-              />
-            </label>
+            </FieldGroup>
+            <TextField
+              label="Notes"
+              value={draft.notes}
+              onChange={set("notes")}
+              multiline
+            />
           </div>
         )}
       </div>
       <WhyField value={why} onChange={setWhy} needed={movesDate} />
-      <RefusalError error={mutation.error} fallback="Could not save the item" />
-      <FormActions
-        onCancel={onDone}
-        canSave={canSave}
-        pending={mutation.isPending}
-      >
-        {item ? "Save changes" : `Add the ${TYPE_LABELS[type].toLowerCase()}`}
-      </FormActions>
-    </form>
+    </DialogForm>
   );
 }

@@ -2,18 +2,12 @@ import { useState } from "react";
 import type { CaptureOut, WorkItemResponse } from "@/api/generated/model";
 import { useDismissCapture, useFileCapture } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { Dialog } from "@/components/Dialog";
+import { Dialog, DialogForm } from "@/components/Dialog";
+import { NamedOptions, Select, TextField } from "@/components/form";
 import { Section, SectionList } from "@/components/Section";
 import { formatShortDate } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
-import {
-  FormActions,
-  NamedOptions,
-  RefusalError,
-  Select,
-  TextField,
-} from "./fields";
 
 /** The longest title an item takes. */
 const TITLE_MAX = 300;
@@ -107,32 +101,26 @@ function FileForm({
   const [title, setTitle] = useState(capture.text.trim().slice(0, TITLE_MAX));
   const [projectId, setProjectId] = useState("");
   const file = useFileCapture(useSaved("work", onDone));
-  const open = projects
-    .filter((p) => !isClosed(p))
-    .map((p) => ({ id: p.id, name: p.title }));
-  const canSave = title.trim() !== "" && projectId !== "";
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSave || file.isPending) return;
-    file.mutate({
-      captureId: capture.id,
-      data: { type: "task", title: title.trim(), parent_id: projectId },
-    });
-  }
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <DialogForm
+      onSubmit={() =>
+        file.mutate({
+          captureId: capture.id,
+          data: { type: "task", title: title.trim(), parent_id: projectId },
+        })
+      }
+      canSave={title.trim() !== "" && projectId !== ""}
+      mutation={file}
+      errorFallback="Could not file the capture"
+      submitLabel="File the task"
+      onCancel={onDone}
+    >
       <TextField label="Title" value={title} onChange={setTitle} />
       <Select label="Project" value={projectId} onChange={setProjectId}>
         <option value="">Choose a project</option>
-        <NamedOptions records={open} />
+        <NamedOptions records={projects.filter((p) => !isClosed(p))} />
       </Select>
-      <RefusalError error={file.error} fallback="Could not file the capture" />
-      <FormActions onCancel={onDone} canSave={canSave} pending={file.isPending}>
-        File the task
-      </FormActions>
-    </form>
+    </DialogForm>
   );
 }
 
@@ -145,19 +133,21 @@ function DismissForm({
 }) {
   const [reason, setReason] = useState("");
   const dismiss = useDismissCapture(useSaved("work", onDone));
-  const canSave = reason.trim() !== "";
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSave || dismiss.isPending) return;
-    dismiss.mutate({
-      captureId: capture.id,
-      data: { reason: reason.trim() },
-    });
-  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <DialogForm
+      onSubmit={() =>
+        dismiss.mutate({
+          captureId: capture.id,
+          data: { reason: reason.trim() },
+        })
+      }
+      canSave={reason.trim() !== ""}
+      mutation={dismiss}
+      errorFallback="Could not dismiss the capture"
+      submitLabel="Dismiss the capture"
+      onCancel={onDone}
+    >
       <p className="text-sm text-muted-foreground">{capture.text}</p>
       <TextField
         label="Reason (needed)"
@@ -165,17 +155,6 @@ function DismissForm({
         onChange={setReason}
         placeholder="Already done, or not needed"
       />
-      <RefusalError
-        error={dismiss.error}
-        fallback="Could not dismiss the capture"
-      />
-      <FormActions
-        onCancel={onDone}
-        canSave={canSave}
-        pending={dismiss.isPending}
-      >
-        Dismiss the capture
-      </FormActions>
-    </form>
+    </DialogForm>
   );
 }

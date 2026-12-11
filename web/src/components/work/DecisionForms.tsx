@@ -6,8 +6,8 @@ import {
   useReopenDecision,
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
+import { FormError, TextField } from "@/components/form";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
-import { RefusalError, TextField } from "./fields";
 import { WhyField } from "./WhyField";
 
 /** Record a choice: pick one or pick any, with a why. The other options drop. */
@@ -95,10 +95,7 @@ export function ChooseForm({
         onChange={setOutcome}
       />
       <WhyField value={why} onChange={setWhy} needed />
-      <RefusalError
-        error={choose.error}
-        fallback="Could not record the choice"
-      />
+      <FormError error={choose.error} fallback="Could not record the choice" />
       <div className="flex justify-end">
         <Button type="submit" disabled={!canSave} loading={choose.isPending}>
           Record the choice
@@ -119,10 +116,7 @@ export function DecisionActions({ decision }: { decision: WorkItemResponse }) {
   return (
     <div className="space-y-3">
       <WhyField value={why} onChange={setWhy} needed />
-      <RefusalError
-        error={failed?.error}
-        fallback="Could not save the change"
-      />
+      <FormError error={failed?.error} fallback="Could not save the change" />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button
           variant="secondary"

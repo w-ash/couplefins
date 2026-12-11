@@ -20,11 +20,20 @@ export class ApiError extends Error {
 /** The code of an error whose response carried no error body of the API's shape. */
 const UNKNOWN_ERROR = "UNKNOWN_ERROR";
 
-/** The server's message for a failed request, or the fallback when it gave none. */
-export function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.code === UNKNOWN_ERROR)
+/**
+ * A failed request in plain words: the server's message for a refusal (a 4xx), and the
+ * fallback for anything else. A loop refusal names no items, so no ref reaches the page.
+ */
+export function errorText(error: unknown, fallback: string): string {
+  if (
+    !(error instanceof ApiError) ||
+    error.status >= 500 ||
+    error.code === UNKNOWN_ERROR
+  )
     return fallback;
-  return error instanceof Error && error.message ? error.message : fallback;
+  if (error.code === "LOOP")
+    return "That would make a loop: an item would end up waiting on itself, through its blockers or the items above it.";
+  return error.message;
 }
 
 let onUnauthorized: (() => void) | null = null;

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import {
   useGetCoOwnedAsset,
   useSaveCoOwnedAsset,
@@ -9,12 +8,10 @@ import type {
   CoOwnedAssetResponse,
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
+import { FieldGroup, FormError, TextField } from "@/components/form";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded } from "@/components/Page";
-import { cn } from "@/lib/cn";
 import { CONTRIBUTION_KIND_LABELS } from "@/lib/house";
-import { baseInputClass } from "@/lib/input-styles";
 import { useInvalidate } from "@/lib/query-keys";
 
 const ALL_KINDS = Object.keys(CONTRIBUTION_KIND_LABELS) as ContributionKind[];
@@ -74,11 +71,10 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
     });
   }
 
-  const edit =
-    (set: (v: string) => void) => (e: { target: { value: string } }) => {
-      setSaved(false);
-      set(e.target.value);
-    };
+  const edit = (set: (v: string) => void) => (v: string) => {
+    setSaved(false);
+    set(v);
+  };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -87,25 +83,15 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
           Set up the home once; both of you can edit it.
         </p>
       )}
-      <label className="block space-y-1 text-sm font-medium text-foreground">
-        Name
-        <input
-          value={name}
-          onChange={edit(setName)}
-          className={cn("w-full", baseInputClass)}
-        />
-      </label>
-      <label className="block space-y-1 text-sm font-medium text-foreground">
-        Repair threshold
-        <input
-          type="number"
-          min={0}
-          step="any"
-          value={threshold}
-          onChange={edit(setThreshold)}
-          className={cn("w-full", baseInputClass)}
-        />
-      </label>
+      <TextField label="Name" value={name} onChange={edit(setName)} />
+      <TextField
+        label="Repair threshold"
+        type="number"
+        min={0}
+        step="any"
+        value={threshold}
+        onChange={edit(setThreshold)}
+      />
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-foreground">
           Qualifying contributions
@@ -126,43 +112,29 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
           ))}
         </div>
       </fieldset>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="block space-y-1 text-sm font-medium text-foreground">
-          Bank balance
-          <input
-            type="number"
-            step="any"
-            value={balance}
-            onChange={edit(setBalance)}
-            className={cn("w-full", baseInputClass)}
-          />
-        </label>
-        <label className="block space-y-1 text-sm font-medium text-foreground">
-          Bank balance date
-          <input
-            type="date"
-            disabled={balance.trim() === ""}
-            value={balanceDate}
-            onChange={edit(setBalanceDate)}
-            className={cn("w-full", baseInputClass)}
-          />
-          {balance.trim() === "" && (
-            <span className="block text-xs font-normal text-muted-foreground">
-              Enter a balance to set its date.
-            </span>
-          )}
-        </label>
-      </div>
+      <FieldGroup>
+        <TextField
+          label="Bank balance"
+          type="number"
+          step="any"
+          value={balance}
+          onChange={edit(setBalance)}
+        />
+        <TextField
+          label="Bank balance date"
+          hint={balance.trim() === "" && "Enter a balance to set its date."}
+          type="date"
+          disabled={balance.trim() === ""}
+          value={balanceDate}
+          onChange={edit(setBalanceDate)}
+        />
+      </FieldGroup>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={!canSave} loading={mutation.isPending}>
           Save house
         </Button>
         {saved && <InlineSuccess>House saved</InlineSuccess>}
-        {mutation.isError && (
-          <InlineError>
-            {errorMessage(mutation.error, "Failed to save the house")}
-          </InlineError>
-        )}
+        <FormError error={mutation.error} fallback="Failed to save the house" />
       </div>
     </form>
   );

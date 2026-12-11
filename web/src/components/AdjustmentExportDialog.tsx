@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, Download } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Link } from "react-router";
-import { errorMessage } from "@/api/client";
+import { errorText } from "@/api/client";
 import type { AdjustmentResponse } from "@/api/generated/model";
 import {
   useGetPersons,
@@ -86,7 +86,7 @@ export function AdjustmentExportDialog({
       const { rowCount } = await downloadAdjustmentCsv(personId, year, month);
       setSuccessMessage(`Downloaded ${plural("row", rowCount)}`);
     } catch (err) {
-      setDownloadError(errorMessage(err, "Download failed"));
+      setDownloadError(errorText(err, "Download failed"));
     } finally {
       setIsDownloading(false);
     }

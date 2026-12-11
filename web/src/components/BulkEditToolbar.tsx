@@ -4,6 +4,7 @@ import type { TagAction } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Combobox, type ComboboxOption } from "@/components/Combobox";
 import { DepositorSelect, KEEP_DEPOSITOR } from "@/components/DepositorSelect";
+import { Field } from "@/components/form";
 import {
   OwnerSharesEditor,
   useOwnerShares,
@@ -236,25 +237,19 @@ export function BulkEditToolbar({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-3">
             {/* Split */}
             {!allJoint && (
-              <label
-                htmlFor="bulk-split"
-                className="flex items-center gap-2 text-sm text-muted-foreground"
-              >
-                <span className="w-16 shrink-0">Split</span>
+              <Field inline label="Split">
                 <PercentInput
-                  id="bulk-split"
                   value={splitValue}
                   onChange={setSplitValue}
                   placeholder="—"
                   disabled={saving}
                   error={splitHasError}
                 />
-              </label>
+              </Field>
             )}
 
             {/* Category */}
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className="w-16 shrink-0">Category</span>
+            <Field inline label="Category">
               <Combobox
                 mode="single"
                 options={categoryOptions}
@@ -265,7 +260,7 @@ export function BulkEditToolbar({
                 allowCreate={false}
                 className="flex-1"
               />
-            </div>
+            </Field>
 
             {allJoint && ownerPair && (
               <div className="sm:col-span-2">

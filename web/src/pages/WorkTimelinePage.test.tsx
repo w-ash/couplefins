@@ -59,7 +59,7 @@ describe("WorkTimelinePage", () => {
     server.use(trackerDown());
     renderRoute(<WorkTimelinePage />, { path: "/work/timeline" });
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The tracker is down.",
+      "An unexpected error occurred",
     );
     expect(screen.queryByRole("list", { name: "Dated work" })).toBeNull();
     serveWork({ tracker: makeVisualTracker() });

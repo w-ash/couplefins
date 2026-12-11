@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import {
   getGetMeQueryKey,
   getStartAppleLinkUrl,
@@ -9,6 +8,7 @@ import {
   useUnlinkAppleId,
 } from "@/api/generated/auth/auth";
 import { Button } from "./Button";
+import { FormError } from "./form";
 import { InlineError } from "./InlineError";
 import { InlineSuccess } from "./InlineSuccess";
 
@@ -109,11 +109,10 @@ export function AppleIdSettings() {
         <InlineSuccess>Apple ID linked.</InlineSuccess>
       )}
       {outcomeError && <InlineError>{outcomeError}</InlineError>}
-      {unlink.isError && (
-        <InlineError>
-          {errorMessage(unlink.error, "Could not unlink your Apple ID")}
-        </InlineError>
-      )}
+      <FormError
+        error={unlink.error}
+        fallback="Could not unlink your Apple ID"
+      />
       {linked ? (
         <Button
           variant="secondary"

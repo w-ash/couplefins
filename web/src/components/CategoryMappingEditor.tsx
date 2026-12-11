@@ -16,13 +16,13 @@ import type {
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
-import { Dialog, DialogActions } from "@/components/Dialog";
+import { Dialog, DialogForm } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
+import { Field, FormError } from "@/components/form";
 import {
   GroupKindPill,
   NON_SPENDING_CAPTION,
 } from "@/components/GroupKindPill";
-import { InlineError } from "@/components/InlineError";
 import { bothQueries, Loaded } from "@/components/Page";
 import { SectionEmpty } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -175,13 +175,6 @@ function GroupCard({
     setMoveToGroupId("");
   }
 
-  function handleConfirmDelete() {
-    deleteGroupMutation.mutate({
-      groupId: group.id,
-      params: moveToGroupId ? { move_categories_to: moveToGroupId } : undefined,
-    });
-  }
-
   const GroupIcon = getCategoryGroupIcon(group.icon);
 
   return (
@@ -273,13 +266,10 @@ function GroupCard({
                   {NON_SPENDING_CAPTION}
                 </p>
               )}
-              {updateMutation.isError && (
-                <InlineError>
-                  {updateMutation.error instanceof Error
-                    ? updateMutation.error.message
-                    : "Couldn't update this group"}
-                </InlineError>
-              )}
+              <FormError
+                error={updateMutation.error}
+                fallback="Couldn't update this group"
+              />
             </div>
 
             {/* Action bar */}
@@ -341,55 +331,51 @@ function GroupCard({
         title={`Remove “${group.name}”?`}
         size="sm"
       >
-        <div className="space-y-1 text-sm text-muted-foreground">
-          {hasCategories && (
-            <p>
-              {group.categories.length}{" "}
-              {group.categories.length === 1 ? "category" : "categories"} will
-              need a new home.
-            </p>
-          )}
-          {hasBudgets && latestBudget && (
-            <p>
-              The ${latestBudget.monthly_amount.toLocaleString()}/mo budget will
-              also be removed.
-            </p>
-          )}
-          {!hasCategories && !hasBudgets && <p>This group is empty.</p>}
-        </div>
-
-        {hasCategories && (
-          <div className="mt-3">
-            <label
-              htmlFor={`move-${group.id}`}
-              className="mb-1 block text-sm font-medium text-foreground"
-            >
-              Move to
-            </label>
-            <Combobox
-              mode="single"
-              options={moveOptions}
-              value={moveToGroupId}
-              onChange={(v) => setMoveToGroupId(v as string)}
-              placeholder="Select a group..."
-              allowCreate={false}
-            />
+        <DialogForm
+          onSubmit={() =>
+            deleteGroupMutation.mutate({
+              groupId: group.id,
+              params: moveToGroupId
+                ? { move_categories_to: moveToGroupId }
+                : undefined,
+            })
+          }
+          canSave={!hasCategories || moveToGroupId !== ""}
+          mutation={deleteGroupMutation}
+          errorFallback="Could not remove the group"
+          submitLabel={hasCategories ? "Move & Remove" : "Remove Group"}
+          tone="destructive"
+          onCancel={handleCancelDelete}
+        >
+          <div className="space-y-1 text-sm text-muted-foreground">
+            {hasCategories && (
+              <p>
+                {group.categories.length}{" "}
+                {group.categories.length === 1 ? "category" : "categories"} will
+                need a new home.
+              </p>
+            )}
+            {hasBudgets && latestBudget && (
+              <p>
+                The ${latestBudget.monthly_amount.toLocaleString()}/mo budget
+                will also be removed.
+              </p>
+            )}
+            {!hasCategories && !hasBudgets && <p>This group is empty.</p>}
           </div>
-        )}
-
-        <DialogActions>
-          <Button variant="secondary" onClick={handleCancelDelete}>
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={handleConfirmDelete}
-            disabled={hasCategories && !moveToGroupId}
-            loading={deleteGroupMutation.isPending}
-          >
-            {hasCategories ? "Move & Remove" : "Remove Group"}
-          </Button>
-        </DialogActions>
+          {hasCategories && (
+            <Field label="Move to">
+              <Combobox
+                mode="single"
+                options={moveOptions}
+                value={moveToGroupId}
+                onChange={(v) => setMoveToGroupId(v as string)}
+                placeholder="Select a group..."
+                allowCreate={false}
+              />
+            </Field>
+          )}
+        </DialogForm>
       </Dialog>
     </>
   );

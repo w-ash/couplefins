@@ -1,15 +1,13 @@
-import { KeyRound } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useSetInitialPassword } from "@/api/generated/auth/auth";
 import type { AuthPersonResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { CoupleFinsLogo } from "@/components/CoupleFinsLogo";
-import { InlineError } from "@/components/InlineError";
-import { PasswordInput } from "@/components/PasswordInput";
+import { FormError, NewPasswordFields } from "@/components/form";
 import { PersonPicker, SelectedPersonBadge } from "@/components/PersonPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useIdentityStore } from "@/lib/identity";
-import { getPasswordErrors, MIN_PASSWORD_LENGTH } from "@/lib/password";
+import { getPasswordErrors } from "@/lib/password";
 
 export function SetInitialPasswordPage({
   persons,
@@ -53,10 +51,7 @@ export function SetInitialPasswordPage({
     mutation.reset();
   }
 
-  const { tooShort, mismatch, isValid } = getPasswordErrors(
-    password,
-    confirmPassword,
-  );
+  const { isValid } = getPasswordErrors(password, confirmPassword);
   const canSubmit = isValid && !mutation.isPending;
 
   const selectedIndex = persons.findIndex((p) => p.name === selectedName);
@@ -87,59 +82,19 @@ export function SetInitialPasswordPage({
           <form onSubmit={handleSubmit} className="step-enter space-y-5">
             <SelectedPersonBadge name={selectedName} index={selectedIndex} />
 
-            <div>
-              <label
-                htmlFor="new-password"
-                className="mb-1.5 flex items-center gap-1.5 font-medium text-sm text-secondary-foreground"
-              >
-                <KeyRound className="size-4" />
-                Password
-              </label>
-              <PasswordInput
-                ref={passwordRef}
-                id="new-password"
-                value={password}
-                onChange={setPassword}
-                disabled={mutation.isPending}
-                hasError={tooShort}
-              />
-              {tooShort && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  At least {MIN_PASSWORD_LENGTH} characters
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="confirm-password"
-                className="mb-1.5 block font-medium text-sm text-secondary-foreground"
-              >
-                Confirm password
-              </label>
-              <PasswordInput
-                id="confirm-password"
-                value={confirmPassword}
-                onChange={setConfirmPassword}
-                disabled={mutation.isPending}
-                hasError={mismatch}
-              />
-              {mismatch && (
-                <p className="mt-1 text-xs text-negative">
-                  Passwords don't match
-                </p>
-              )}
-            </div>
-
-            <div aria-live="polite" aria-atomic="true">
-              {mutation.error && (
-                <InlineError>
-                  {mutation.error instanceof Error
-                    ? mutation.error.message
-                    : "Failed to set password"}
-                </InlineError>
-              )}
-            </div>
+            <NewPasswordFields
+              ref={passwordRef}
+              label="Password"
+              password={password}
+              confirm={confirmPassword}
+              onPassword={setPassword}
+              onConfirm={setConfirmPassword}
+              disabled={mutation.isPending}
+            />
+            <FormError
+              error={mutation.error}
+              fallback="Failed to set password"
+            />
 
             <Button
               type="submit"

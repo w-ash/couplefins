@@ -19,6 +19,7 @@ import { Card } from "@/components/Card";
 import { Combobox, type ComboboxOption } from "@/components/Combobox";
 import { ConfirmDialog } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
+import { Field, FormError, TextField } from "@/components/form";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Loaded, Page } from "@/components/Page";
 import { PageEmpty } from "@/components/PageStates";
@@ -555,14 +556,8 @@ function AddBudgetForm({
           setAmount("");
         }}
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_12rem] sm:items-end">
-          <div className="min-w-0">
-            <label
-              htmlFor="budget-group"
-              className="mb-1.5 block text-sm font-medium text-foreground"
-            >
-              Category group
-            </label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_12rem]">
+          <Field label="Category group">
             <Combobox
               mode="single"
               options={groupOptions}
@@ -571,31 +566,23 @@ function AddBudgetForm({
               placeholder="Select group..."
               allowCreate={false}
             />
-          </div>
-          <div>
-            <label
-              htmlFor="budget-amount"
-              className="mb-1.5 block text-sm font-medium text-foreground"
-            >
-              Monthly amount
-            </label>
-            <input
-              id="budget-amount"
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={
-                selectedGroup?.average_monthly_spending
-                  ? `Avg: ${formatCurrency(selectedGroup.average_monthly_spending)}`
-                  : "0.00"
-              }
-              className={`w-full tabular-nums ${baseInputClass}`}
-              required
-            />
-          </div>
+          </Field>
+          <TextField
+            label="Monthly amount"
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0.01"
+            value={amount}
+            onChange={setAmount}
+            placeholder={
+              selectedGroup?.average_monthly_spending
+                ? `Avg: ${formatCurrency(selectedGroup.average_monthly_spending)}`
+                : "0.00"
+            }
+            className="tabular-nums"
+            required
+          />
         </div>
         <div className="mt-4 flex items-center gap-3">
           <Button type="submit" size="sm">
@@ -874,11 +861,12 @@ export function BudgetPage() {
                           </Button>
                         </div>
                         {copyMutation.isError && (
-                          <p className="mt-3 text-sm text-destructive">
-                            {copyMutation.error instanceof Error
-                              ? copyMutation.error.message
-                              : "Failed to copy budgets"}
-                          </p>
+                          <div className="mt-3">
+                            <FormError
+                              error={copyMutation.error}
+                              fallback="Failed to copy budgets"
+                            />
+                          </div>
                         )}
                       </Card>
                     );

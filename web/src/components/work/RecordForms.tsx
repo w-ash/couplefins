@@ -10,18 +10,17 @@ import {
   useUpdateParty,
   useUpdatePlace,
 } from "@/api/generated/work/work";
-import { useSaved } from "@/lib/query-keys";
-import { PARTY_KIND_LABELS } from "@/lib/work";
+import { DialogForm } from "@/components/Dialog";
 import {
-  FormActions,
+  FieldGroup,
+  LabelOptions,
   NamedOptions,
-  RefusalError,
   Select,
   TextField,
-} from "./fields";
+} from "@/components/form";
+import { useSaved } from "@/lib/query-keys";
+import { PARTY_KIND_LABELS } from "@/lib/work";
 import { WhyField, whyOrDefault } from "./WhyField";
-
-const PARTY_KINDS = Object.keys(PARTY_KIND_LABELS) as PartyKind[];
 
 const names = (text: string) =>
   text
@@ -89,9 +88,7 @@ export function PartyForm({
   const changes = diff(party, fields);
   const canSave = fields.name !== "" && Object.keys(changes).length > 0;
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSave || mutation.isPending) return;
+  function save() {
     if (party) {
       update.mutate({
         partyId: party.id,
@@ -110,19 +107,22 @@ export function PartyForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <DialogForm
+      onSubmit={save}
+      canSave={canSave}
+      mutation={mutation}
+      errorFallback="Could not save the party"
+      submitLabel={party ? "Save changes" : "Add the party"}
+      onCancel={onDone}
+    >
+      <FieldGroup>
         <TextField label="Name" value={name} onChange={setName} />
         <Select
           label="Kind"
           value={kind}
           onChange={(v) => setKind(v as PartyKind)}
         >
-          {PARTY_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {PARTY_KIND_LABELS[k]}
-            </option>
-          ))}
+          <LabelOptions labels={PARTY_KIND_LABELS} />
         </Select>
         <TextField label="Trade" value={trade} onChange={setTrade} />
         <TextField label="License" value={license} onChange={setLicense} />
@@ -134,25 +134,14 @@ export function PartyForm({
           <option value="">No</option>
           <NamedOptions records={persons} />
         </Select>
-      </div>
+      </FieldGroup>
       <TextField
         label="Other names (comma between)"
         value={others}
         onChange={setOthers}
       />
       <WhyField value={why} onChange={setWhy} />
-      <RefusalError
-        error={mutation.error}
-        fallback="Could not save the party"
-      />
-      <FormActions
-        onCancel={onDone}
-        canSave={canSave}
-        pending={mutation.isPending}
-      >
-        {party ? "Save changes" : "Add the party"}
-      </FormActions>
-    </form>
+    </DialogForm>
   );
 }
 
@@ -185,9 +174,7 @@ export function PlaceForm({
   const changes = diff(place, fields);
   const canSave = fields.name !== "" && Object.keys(changes).length > 0;
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSave || mutation.isPending) return;
+  function save() {
     if (place) {
       update.mutate({
         placeId: place.id,
@@ -205,8 +192,15 @@ export function PlaceForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <DialogForm
+      onSubmit={save}
+      canSave={canSave}
+      mutation={mutation}
+      errorFallback="Could not save the place"
+      submitLabel={place ? "Save changes" : "Add the place"}
+      onCancel={onDone}
+    >
+      <FieldGroup>
         <TextField label="Name" value={name} onChange={setName} />
         <Select label="Part of" value={partOf} onChange={setPartOf}>
           <option value="">None</option>
@@ -218,19 +212,8 @@ export function PlaceForm({
           value={others}
           onChange={setOthers}
         />
-      </div>
+      </FieldGroup>
       <WhyField value={why} onChange={setWhy} />
-      <RefusalError
-        error={mutation.error}
-        fallback="Could not save the place"
-      />
-      <FormActions
-        onCancel={onDone}
-        canSave={canSave}
-        pending={mutation.isPending}
-      >
-        {place ? "Save changes" : "Add the place"}
-      </FormActions>
-    </form>
+    </DialogForm>
   );
 }

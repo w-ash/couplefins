@@ -1,9 +1,12 @@
 import { Eye, EyeOff } from "lucide-react";
 import { type Ref, useState } from "react";
+import { cn } from "@/lib/cn";
 import { baseInputClass, inputErrorClass } from "@/lib/input-styles";
 
+/** A password input with a show and hide toggle. */
 export function PasswordInput({
   id,
+  "aria-describedby": describedBy,
   value,
   onChange,
   autoComplete = "new-password",
@@ -11,7 +14,8 @@ export function PasswordInput({
   hasError,
   ref,
 }: {
-  id: string;
+  id?: string;
+  "aria-describedby"?: string;
   value: string;
   onChange: (value: string) => void;
   autoComplete?: string;
@@ -26,12 +30,17 @@ export function PasswordInput({
       <input
         ref={ref}
         id={id}
+        aria-describedby={describedBy}
         type={visible ? "text" : "password"}
         autoComplete={autoComplete}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className={`w-full pr-10 ${baseInputClass} ${hasError ? inputErrorClass : ""}`}
+        className={cn(
+          "w-full pr-10",
+          baseInputClass,
+          hasError && inputErrorClass,
+        )}
       />
       <button
         type="button"

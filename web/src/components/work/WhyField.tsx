@@ -1,6 +1,4 @@
-import { useId } from "react";
-import { cn } from "@/lib/cn";
-import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
+import { TextField } from "@/components/form";
 
 /** The why every tracker write records: required when `needed`, otherwise optional. */
 export function WhyField({
@@ -12,24 +10,15 @@ export function WhyField({
   onChange: (value: string) => void;
   needed?: boolean;
 }) {
-  const hintId = useId();
   return (
-    <div className="space-y-1">
-      <label className={fieldLabelClass}>
-        Why ({needed ? "needed" : "optional"})
-        <textarea
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          rows={2}
-          required={needed}
-          aria-describedby={hintId}
-          className={cn("w-full", baseInputClass)}
-        />
-      </label>
-      <p id={hintId} className="text-xs text-muted-foreground">
-        Kept with the change in the item's history.
-      </p>
-    </div>
+    <TextField
+      label={`Why (${needed ? "needed" : "optional"})`}
+      hint="Kept with the change in the item's history."
+      value={value}
+      onChange={onChange}
+      required={needed}
+      multiline
+    />
   );
 }
 

@@ -18,6 +18,8 @@ export interface ComboboxOption {
 }
 
 interface ComboboxProps {
+  /** The input's id, so a label can name it. */
+  id?: string;
   mode: "single" | "multi";
   options: ComboboxOption[];
   value: string | string[];
@@ -29,6 +31,7 @@ interface ComboboxProps {
 }
 
 export function Combobox({
+  id,
   mode,
   options,
   value,
@@ -340,6 +343,7 @@ export function Combobox({
 
         <input
           ref={inputRef}
+          id={id}
           type="text"
           role="combobox"
           aria-expanded={open}

@@ -1,25 +1,15 @@
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import { useCreateLoan, useReplaceLoan } from "@/api/generated/house/house";
 import type {
   LoanKind,
   LoanRecordResponse,
   LoanResponse,
 } from "@/api/generated/model";
-import { Button } from "@/components/Button";
-import { Dialog, DialogActions } from "@/components/Dialog";
-import { InlineError } from "@/components/InlineError";
-import { cn } from "@/lib/cn";
+import { Dialog, DialogForm } from "@/components/Dialog";
+import { FieldGroup, LabelOptions, Select, TextField } from "@/components/form";
 import { localISODate } from "@/lib/format";
 import { LOAN_KIND_LABELS } from "@/lib/house";
-import {
-  baseInputClass,
-  fieldLabelClass,
-  selectInputClass,
-} from "@/lib/input-styles";
 import { useSaved } from "@/lib/query-keys";
-
-const KINDS = Object.keys(LOAN_KIND_LABELS) as LoanKind[];
 
 /** The loan being refinanced; its terms pre-fill the replacement. */
 export interface ReplacingLoan {
@@ -78,9 +68,7 @@ function LoanForm({
     statementDate !== "" &&
     (!replacing || closedOn !== "");
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSubmit || mutation.isPending) return;
+  function save() {
     const terms = {
       name: name.trim(),
       lender: lender.trim(),
@@ -105,159 +93,96 @@ function LoanForm({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="space-y-3">
-        {replacing && (
-          <label className={fieldLabelClass}>
-            Old loan closes on
-            <input
-              type="date"
-              value={closedOn}
-              onChange={(e) => setClosedOn(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-        )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className={fieldLabelClass}>
-            Name
-            <input
-              value={name}
-              placeholder={replacing ? "New loan name" : undefined}
-              onChange={(e) => setName(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-          <label className={fieldLabelClass}>
-            Lender
-            <input
-              value={lender}
-              onChange={(e) => setLender(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-        </div>
-        <label className={fieldLabelClass}>
-          Kind
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value as LoanKind)}
-            className={cn("w-full", selectInputClass)}
-          >
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {LOAN_KIND_LABELS[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className={fieldLabelClass}>
-            Principal
-            <input
-              type="number"
-              min={0.01}
-              step="0.01"
-              value={principal}
-              onChange={(e) => setPrincipal(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-          <label className={fieldLabelClass}>
-            Annual rate (%)
-            <input
-              type="number"
-              min={0}
-              step="0.001"
-              value={rate}
-              onChange={(e) => setRate(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-          <label className={fieldLabelClass}>
-            Payment
-            <input
-              type="number"
-              min={0.01}
-              step="0.01"
-              value={payment}
-              onChange={(e) => setPayment(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-          <label className={fieldLabelClass}>
-            Term (months, optional)
-            <input
-              type="number"
-              min={1}
-              step="1"
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-        </div>
-        <label className={fieldLabelClass}>
-          First due date
-          <input
-            type="date"
-            value={firstDue}
-            onChange={(e) => setFirstDue(e.target.value)}
-            className={cn("w-full", baseInputClass)}
-          />
-        </label>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className={fieldLabelClass}>
-            Statement balance
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              value={statementBalance}
-              onChange={(e) => setStatementBalance(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-          <label className={fieldLabelClass}>
-            Statement date
-            <input
-              type="date"
-              value={statementDate}
-              onChange={(e) => setStatementDate(e.target.value)}
-              className={cn("w-full", baseInputClass)}
-            />
-          </label>
-        </div>
-        <label className={fieldLabelClass}>
-          Notes
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            className={cn("w-full", baseInputClass)}
-          />
-        </label>
-      </div>
-      {mutation.isError && (
-        <div className="mt-3">
-          <InlineError>
-            {errorMessage(mutation.error, "Failed to save the loan")}
-          </InlineError>
-        </div>
+    <DialogForm
+      onSubmit={save}
+      canSave={canSubmit}
+      mutation={mutation}
+      errorFallback="Failed to save the loan"
+      submitLabel={loanTitle(replacing)}
+      onCancel={onClose}
+    >
+      {replacing && (
+        <TextField
+          label="Old loan closes on"
+          type="date"
+          value={closedOn}
+          onChange={setClosedOn}
+        />
       )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={!canSubmit}
-          loading={mutation.isPending}
-        >
-          {loanTitle(replacing)}
-        </Button>
-      </DialogActions>
-    </form>
+      <FieldGroup>
+        <TextField
+          label="Name"
+          value={name}
+          placeholder={replacing ? "New loan name" : undefined}
+          onChange={setName}
+        />
+        <TextField label="Lender" value={lender} onChange={setLender} />
+      </FieldGroup>
+      <Select
+        label="Kind"
+        value={kind}
+        onChange={(v) => setKind(v as LoanKind)}
+      >
+        <LabelOptions labels={LOAN_KIND_LABELS} />
+      </Select>
+      <FieldGroup>
+        <TextField
+          label="Principal"
+          type="number"
+          min={0.01}
+          step="0.01"
+          value={principal}
+          onChange={setPrincipal}
+        />
+        <TextField
+          label="Annual rate (%)"
+          type="number"
+          min={0}
+          step="0.001"
+          value={rate}
+          onChange={setRate}
+        />
+        <TextField
+          label="Payment"
+          type="number"
+          min={0.01}
+          step="0.01"
+          value={payment}
+          onChange={setPayment}
+        />
+        <TextField
+          label="Term (months, optional)"
+          type="number"
+          min={1}
+          step="1"
+          value={term}
+          onChange={setTerm}
+        />
+      </FieldGroup>
+      <TextField
+        label="First due date"
+        type="date"
+        value={firstDue}
+        onChange={setFirstDue}
+      />
+      <FieldGroup>
+        <TextField
+          label="Statement balance"
+          type="number"
+          min={0}
+          step="0.01"
+          value={statementBalance}
+          onChange={setStatementBalance}
+        />
+        <TextField
+          label="Statement date"
+          type="date"
+          value={statementDate}
+          onChange={setStatementDate}
+        />
+      </FieldGroup>
+      <TextField label="Notes" value={notes} onChange={setNotes} multiline />
+    </DialogForm>
   );
 }
 

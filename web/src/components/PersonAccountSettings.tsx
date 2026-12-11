@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { errorMessage } from "@/api/client";
 import type { PersonResponse } from "@/api/generated/model";
 import {
   getGetPersonsQueryKey,
@@ -8,11 +7,10 @@ import {
   useUpdatePerson,
 } from "@/api/generated/persons/persons";
 import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
+import { FormError, TextField } from "@/components/form";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded } from "@/components/Page";
 import { useTemporary } from "@/hooks/useTemporary";
-import { baseInputClass } from "@/lib/input-styles";
 
 function PersonAccountRow({ person }: { person: PersonResponse }) {
   const [value, setValue] = useState(person.adjustment_account);
@@ -53,28 +51,14 @@ function PersonAccountRow({ person }: { person: PersonResponse }) {
       onSubmit={handleSubmit}
       className="flex flex-col gap-3 sm:flex-row sm:items-start"
     >
-      <div className="min-w-0 flex-1">
-        <label
-          htmlFor={`adj-account-${person.id}`}
-          className="mb-1 block text-sm font-medium text-foreground"
-        >
-          {person.name}
-        </label>
-        <input
-          id={`adj-account-${person.id}`}
-          type="text"
+      <div className="min-w-0 flex-1 space-y-1">
+        <TextField
+          label={person.name}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={setValue}
           placeholder="e.g. Shared Expense Adjustments"
-          className={`w-full ${baseInputClass} placeholder:text-muted-foreground`}
         />
-        {mutation.error && (
-          <div className="mt-1">
-            <InlineError>
-              {errorMessage(mutation.error, "Failed to save")}
-            </InlineError>
-          </div>
-        )}
+        <FormError error={mutation.error} fallback="Failed to save" />
       </div>
       <div className="sm:pt-6">
         {saved ? (

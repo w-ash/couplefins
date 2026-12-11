@@ -6,11 +6,11 @@ import { useUpdateItem } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
+import { FormError } from "@/components/form";
 import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { DateForm } from "@/components/work/DateForm";
-import { RefusalError } from "@/components/work/fields";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { ItemTitle } from "@/components/work/ItemTitle";
@@ -353,7 +353,7 @@ function DoneButton({ item }: { item: WorkItemResponse }) {
       >
         Done
       </Button>
-      <RefusalError error={update.error} fallback="Could not mark it done" />
+      <FormError error={update.error} fallback="Could not mark it done" />
     </span>
   );
 }

@@ -680,11 +680,11 @@ describe("TransactionsPage", () => {
 
       await userEvent.click(rowCheckbox("Water Utility"));
       expect(await screen.findByLabelText(/Alice/)).toBeInTheDocument();
-      expect(document.getElementById("bulk-split")).toBeNull();
+      expect(screen.queryByLabelText("Split")).not.toBeInTheDocument();
 
       await userEvent.click(rowCheckbox("Restaurant"));
       expect(screen.queryByLabelText(/Alice/)).not.toBeInTheDocument();
-      expect(document.getElementById("bulk-split")).not.toBeNull();
+      expect(screen.getByLabelText("Split")).toBeInTheDocument();
     });
   });
 });

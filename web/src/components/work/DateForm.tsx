@@ -1,18 +1,11 @@
 import { useState } from "react";
 import type { DateKind, WorkItemResponse } from "@/api/generated/model";
 import { useSetDate } from "@/api/generated/work/work";
+import { DialogForm } from "@/components/Dialog";
+import { FieldGroup, LabelOptions, Select, TextField } from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
 import { DATE_KIND_LABELS } from "@/lib/work";
-import {
-  DateInput,
-  FormActions,
-  RefusalError,
-  Select,
-  TextField,
-} from "./fields";
 import { WhyField } from "./WhyField";
-
-const KINDS = Object.keys(DATE_KIND_LABELS) as DateKind[];
 
 /** Set or move one of an item's dates, with its source. A date move needs a why. */
 export function DateForm({
@@ -37,32 +30,35 @@ export function DateForm({
     setSource(found?.source ?? "");
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSave || save.isPending) return;
-    save.mutate({
-      itemId: item.id,
-      kind,
-      data: { value: value || null, source: source.trim(), why: why.trim() },
-    });
-  }
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <DialogForm
+      onSubmit={() =>
+        save.mutate({
+          itemId: item.id,
+          kind,
+          data: {
+            value: value || null,
+            source: source.trim(),
+            why: why.trim(),
+          },
+        })
+      }
+      canSave={canSave}
+      mutation={save}
+      errorFallback="Could not save the date"
+      submitLabel="Save the date"
+      onCancel={onDone}
+    >
+      <FieldGroup>
         <Select
           label="Which date"
           value={kind}
           onChange={(v) => pick(v as DateKind)}
         >
-          {KINDS.map((k) => (
-            <option key={k} value={k}>
-              {DATE_KIND_LABELS[k]}
-            </option>
-          ))}
+          <LabelOptions labels={DATE_KIND_LABELS} />
         </Select>
-        <DateInput label="Date" value={value} onChange={setValue} />
-      </div>
+        <TextField label="Date" type="date" value={value} onChange={setValue} />
+      </FieldGroup>
       <TextField
         label="Source (where the date comes from)"
         value={source}
@@ -70,10 +66,6 @@ export function DateForm({
         placeholder="Email, a call, the plan"
       />
       <WhyField value={why} onChange={setWhy} needed />
-      <RefusalError error={save.error} fallback="Could not save the date" />
-      <FormActions onCancel={onDone} canSave={canSave} pending={save.isPending}>
-        Save the date
-      </FormActions>
-    </form>
+    </DialogForm>
   );
 }

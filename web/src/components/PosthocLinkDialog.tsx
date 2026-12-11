@@ -12,8 +12,8 @@ import {
 import { Button } from "@/components/Button";
 import { CandidateChecklist } from "@/components/CandidateChecklist";
 import { Dialog, DialogActions } from "@/components/Dialog";
+import { FormError } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
-import { InlineError } from "@/components/InlineError";
 import { PersonBadge } from "@/components/PersonBadge";
 import { formatCurrency, plural } from "@/lib/format";
 import { attributedMonth } from "@/lib/ledger";
@@ -83,7 +83,7 @@ export function PosthocLinkDialog({
 }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isLinking, setIsLinking] = useState(false);
-  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<unknown>(null);
 
   const markMutation = useMarkTransactionAsSettlement();
 
@@ -107,9 +107,7 @@ export function PosthocLinkDialog({
       setSelectedIds([]);
       onSuccess();
     } catch (err) {
-      setLinkError(
-        err instanceof Error ? err.message : "Failed to link transactions",
-      );
+      setLinkError(err);
     } finally {
       setIsLinking(false);
     }
@@ -180,9 +178,9 @@ export function PosthocLinkDialog({
         />
       </div>
 
-      {linkError && (
+      {linkError != null && (
         <div className="mt-3">
-          <InlineError>{linkError}</InlineError>
+          <FormError error={linkError} fallback="Failed to link transactions" />
         </div>
       )}
 

@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { ApiError } from "@/api/client";
 import type {
   ChangeResponse,
   DateKind,
@@ -106,19 +105,6 @@ export function statusText(status: {
 export function staleText(flags: readonly string[]): string | null {
   const words = flags.map((f) => FLAG_LABELS[f]).filter(Boolean);
   return words.length ? `May be out of date: ${words.join("; ")}` : null;
-}
-
-const REFUSAL_CODES = new Set(["VALIDATION_ERROR", "CONSTRAINT"]);
-
-/** A refused write in plain words. A loop names no items, so no ref reaches the page. */
-export function refusalText(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    if (error.code === "LOOP") {
-      return "That would make a loop: an item would end up waiting on itself, through its blockers or the items above it.";
-    }
-    if (REFUSAL_CODES.has(error.code)) return error.message;
-  }
-  return fallback;
 }
 
 // -- The tracker, indexed --

@@ -20,6 +20,3 @@ export const inputErrorClass =
   "border-negative focus:border-negative focus:ring-negative";
 
 export const textLinkClass = "font-medium text-primary hover:underline";
-
-export const fieldLabelClass =
-  "block space-y-1 text-sm font-medium text-foreground";
