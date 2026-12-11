@@ -12,6 +12,7 @@ from src.application.use_cases._shared.tracker_writes import (
     WriteContext,
     built,
     patched,
+    with_fields,
 )
 from src.domain.entities.work import Party, PartyKind, Place
 from src.domain.exceptions import ValidationError
@@ -27,13 +28,8 @@ async def create_party(
 ) -> Party:
     """Add a party; record a change per field set."""
     recorder = ChangeRecorder.start(ctx)
-    party = built(
-        Party,
-        id=uuid4(),
-        name=name.strip(),
-        kind=kind,
-        **fields,  # pyright: ignore[reportArgumentType]
-    )
+    named = {"id": uuid4(), "name": name.strip(), "kind": kind}
+    party = built(Party, **with_fields(named, fields))  # pyright: ignore[reportArgumentType]
     saved = await uow.parties.save(party)
     recorder.record_entity(PARTIES, None, saved, saved.id)
     await recorder.save(uow)
@@ -67,12 +63,8 @@ async def create_place(
 ) -> Place:
     """Add a place, inside a place that exists; record a change per field set."""
     recorder = ChangeRecorder.start(ctx)
-    place = built(
-        Place,
-        id=uuid4(),
-        name=name.strip(),
-        **fields,  # pyright: ignore[reportArgumentType]
-    )
+    named = {"id": uuid4(), "name": name.strip()}
+    place = built(Place, **with_fields(named, fields))  # pyright: ignore[reportArgumentType]
     if place.part_of_id is not None:
         await require_by_id(uow.places.get_by_id, place.part_of_id, "Place")
     saved = await uow.places.save(place)

@@ -21,6 +21,7 @@ from src.application.use_cases._shared.tracker_writes import (
     require_fallback,
     require_item,
     require_item_for_update,
+    with_fields,
 )
 from src.domain.entities.work import (
     ItemStatus,
@@ -65,17 +66,18 @@ async def create_item(uow: UnitOfWorkProtocol, command: CreateItemCommand) -> Wo
     check_updatable(command.fields)
     await _check_parent(uow, command.type, command.parent_id)
     pick: Pick | None = "one" if command.type == "decision" else None
-    base = {"pick": pick, **command.fields}
+    named = {
+        "id": uuid4(),
+        "ref": await uow.work_items.next_ref(),
+        "type": command.type,
+        "title": command.title.strip(),
+        "parent_id": command.parent_id,
+        "status": command.status,
+        "created_at": command.ctx.at,
+    }
     item = built(
         WorkItem,
-        id=uuid4(),
-        ref=await uow.work_items.next_ref(),
-        type=command.type,
-        title=command.title.strip(),
-        parent_id=command.parent_id,
-        status=command.status,
-        created_at=command.ctx.at,
-        **base,  # pyright: ignore[reportArgumentType]
+        **with_fields(named, {"pick": pick, **command.fields}),  # pyright: ignore[reportArgumentType]
     )
     await require_fallback(uow, item)
     saved = await uow.work_items.save(item)

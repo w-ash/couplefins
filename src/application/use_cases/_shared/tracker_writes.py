@@ -252,6 +252,21 @@ def built[**P, R](make: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs) ->
         raise ValidationError(str(e)) from e
 
 
+def with_fields(
+    named: Mapping[str, object], fields: Mapping[str, object]
+) -> dict[str, object]:
+    """A new record's named values and its fields bag as one mapping.
+
+    Raise ValidationError when the bag repeats a named value.
+    """
+    twice = sorted(named.keys() & fields.keys())
+    if twice:
+        raise ValidationError(
+            f"Give {', '.join(twice)} once: beside fields or in them, not both"
+        )
+    return {**named, **fields}
+
+
 def patched[T](record: T, patch: Mapping[str, object]) -> T:
     """``record`` with ``patch`` applied; a broken rule becomes a ValidationError."""
     return built(evolve, record, **patch)  # pyright: ignore[reportArgumentType]

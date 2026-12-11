@@ -1,5 +1,7 @@
 """Priority lists, parties, places, and the items they link to."""
 
+import pytest
+
 from tests.integration.work._work import (
     WorkApi,
     error_code,
@@ -176,3 +178,40 @@ async def test_ending_an_items_place_keeps_the_place(work: WorkApi) -> None:
     read = await work.tracker()
     assert next(i for i in read["items"] if i["id"] == task)["place_ids"] == []
     assert [p["id"] for p in read["places"]] == [place]
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "twice"),
+    [
+        (
+            "/items",
+            {"type": "project", "title": "Roof", "fields": {"title": "Roof"}},
+            "title",
+        ),
+        (
+            "/items",
+            {"type": "project", "title": "Roof", "fields": {"status": "done"}},
+            "status",
+        ),
+        (
+            "/parties",
+            {"name": "A roofer", "kind": "firm", "fields": {"name": "B"}},
+            "name",
+        ),
+        (
+            "/parties",
+            {"name": "A roofer", "kind": "firm", "fields": {"kind": "person"}},
+            "kind",
+        ),
+        ("/places", {"name": "Kitchen", "fields": {"name": "Hall"}}, "name"),
+    ],
+)
+async def test_a_field_sent_twice_gets_422(
+    work: WorkApi, path: str, body: dict, twice: str
+) -> None:
+    response = await work.post(path, body)
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "VALIDATION_ERROR"
+    assert f"Give {twice} once" in response.json()["error"]["message"]
+    assert await work.items() == {}
