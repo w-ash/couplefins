@@ -725,8 +725,8 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "SetInitialPasswordUseCase",
     "ChangePasswordUseCase",
     "ResetPartnerPasswordUseCase",
-    "SetupCoupleUseCase",
-    "UpdatePersonUseCase",
+    "setup_couple",
+    "update_person",
     # 2026-10-16: the home's share settings and hand-entered credits are
     # entered on the House page and in Settings; get_house_summary reads them.
     "SaveCoOwnedAssetUseCase",
@@ -751,7 +751,7 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "mark_obligation_paid",
     "add_loan_payment_obligations",
     "find_obligation_payment_candidates",
-    # 2026-10-15: structural, like SetupCoupleUseCase — marking an account
+    # 2026-10-15: structural, like setup_couple — marking an account
     # joint re-keys both partners' imported rows, a Settings decision.
     "mark_account_joint",
     "unmark_account_joint",

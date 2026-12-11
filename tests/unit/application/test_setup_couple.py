@@ -1,9 +1,6 @@
 import pytest
 
-from src.application.use_cases.setup_couple import (
-    SetupCoupleCommand,
-    SetupCoupleUseCase,
-)
+from src.application.use_cases.persons import SetupCoupleCommand, setup_couple
 from src.domain.exceptions import DuplicateError, ValidationError
 from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.mocks import make_mock_uow
@@ -23,8 +20,8 @@ def _make_command(
     )
 
 
-def _make_use_case() -> SetupCoupleUseCase:
-    return SetupCoupleUseCase(hash_password=lambda p: f"hashed:{p}")
+def _hash(password: str) -> str:
+    return f"hashed:{password}"
 
 
 async def test_creates_both_persons_and_commits() -> None:
@@ -32,11 +29,11 @@ async def test_creates_both_persons_and_commits() -> None:
     uow.persons.count.return_value = 0
     uow.persons.save_batch.return_value = [ALICE, BOB]
 
-    result = await _make_use_case().execute(_make_command(), uow)
+    result = await setup_couple(uow, _make_command(), hash_password=_hash)
 
-    assert len(result.persons) == 2
-    assert result.persons[0].name == "Alice"
-    assert result.persons[1].name == "Bob"
+    assert len(result) == 2
+    assert result[0].name == "Alice"
+    assert result[1].name == "Bob"
     uow.persons.save_batch.assert_called_once()
     saved = uow.persons.save_batch.call_args[0][0]
     assert saved[0].name == "Alice"
@@ -52,7 +49,7 @@ async def test_hashes_passwords() -> None:
         BOB,
     ]
 
-    await _make_use_case().execute(_make_command(), uow)
+    await setup_couple(uow, _make_command(), hash_password=_hash)
 
     saved = uow.persons.save_batch.call_args[0][0]
     assert saved[0].password_hash == f"hashed:{_PW1}"
@@ -67,8 +64,8 @@ async def test_strips_whitespace_from_names() -> None:
         BOB,
     ]
 
-    await _make_use_case().execute(
-        _make_command(name1="  Alice  ", name2="  Bob  "), uow
+    await setup_couple(
+        uow, _make_command(name1="  Alice  ", name2="  Bob  "), hash_password=_hash
     )
 
     saved = uow.persons.save_batch.call_args[0][0]
@@ -81,7 +78,7 @@ async def test_rejects_when_persons_already_exist() -> None:
     uow.persons.count.return_value = 2
 
     with pytest.raises(DuplicateError, match="already set up"):
-        await _make_use_case().execute(_make_command(), uow)
+        await setup_couple(uow, _make_command(), hash_password=_hash)
 
     uow.persons.save_batch.assert_not_called()
     uow.commit.assert_not_called()
@@ -92,7 +89,9 @@ async def test_rejects_identical_names_case_insensitive() -> None:
     uow.persons.count.return_value = 0
 
     with pytest.raises(ValidationError, match="different"):
-        await _make_use_case().execute(_make_command(name1="Alice", name2="alice"), uow)
+        await setup_couple(
+            uow, _make_command(name1="Alice", name2="alice"), hash_password=_hash
+        )
 
     uow.persons.save_batch.assert_not_called()
     uow.commit.assert_not_called()
@@ -103,7 +102,9 @@ async def test_rejects_identical_names_after_stripping() -> None:
     uow.persons.count.return_value = 0
 
     with pytest.raises(ValidationError, match="different"):
-        await _make_use_case().execute(_make_command(name1="  Bob  ", name2="bob"), uow)
+        await setup_couple(
+            uow, _make_command(name1="  Bob  ", name2="bob"), hash_password=_hash
+        )
 
     uow.persons.save_batch.assert_not_called()
 
@@ -116,7 +117,7 @@ async def test_generates_unique_ids_for_each_person() -> None:
         BOB,
     ]
 
-    await _make_use_case().execute(_make_command(), uow)
+    await setup_couple(uow, _make_command(), hash_password=_hash)
 
     saved = uow.persons.save_batch.call_args[0][0]
     assert saved[0].id != saved[1].id
@@ -127,7 +128,7 @@ async def test_rejects_weak_password1() -> None:
     uow.persons.count.return_value = 0
 
     with pytest.raises(ValidationError, match="at least 8"):
-        await _make_use_case().execute(_make_command(password1="short"), uow)
+        await setup_couple(uow, _make_command(password1="short"), hash_password=_hash)
 
     uow.persons.save_batch.assert_not_called()
 
@@ -137,6 +138,6 @@ async def test_rejects_weak_password2() -> None:
     uow.persons.count.return_value = 0
 
     with pytest.raises(ValidationError, match="at least 8"):
-        await _make_use_case().execute(_make_command(password2="short"), uow)
+        await setup_couple(uow, _make_command(password2="short"), hash_password=_hash)
 
     uow.persons.save_batch.assert_not_called()

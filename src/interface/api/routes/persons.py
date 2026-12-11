@@ -4,20 +4,14 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
 from src.application.runner import execute_use_case
+from src.application.use_cases import persons
 from src.application.use_cases.export_adjustments import (
     ExportAdjustmentsCommand,
     ExportAdjustmentsUseCase,
     PreviewAdjustmentsUseCase,
 )
 from src.application.use_cases.list_persons import list_persons
-from src.application.use_cases.setup_couple import (
-    SetupCoupleCommand,
-    SetupCoupleUseCase,
-)
-from src.application.use_cases.update_person import (
-    UpdatePersonCommand,
-    UpdatePersonUseCase,
-)
+from src.application.use_cases.persons import SetupCoupleCommand
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
 from src.infrastructure.auth.password import hash_password
@@ -49,11 +43,9 @@ async def setup_couple(body: SetupCoupleRequest) -> list[PersonResponse]:
         password2=body.password2,
     )
     result = await execute_use_case(
-        lambda uow: SetupCoupleUseCase(
-            hash_password=hash_password,
-        ).execute(command, uow)
+        persons.setup_couple, command, hash_password=hash_password
     )
-    return [PersonResponse.from_domain(p) for p in result.persons]
+    return [PersonResponse.from_domain(p) for p in result]
 
 
 @router.patch("/{person_id}")
@@ -64,16 +56,14 @@ async def update_person(
 ) -> PersonResponse:
     if person_id != current_user.id:
         raise ValidationError("You can only update your own profile")
-    command = UpdatePersonCommand(
-        id=person_id,
+    person = await execute_use_case(
+        persons.update_person,
+        person_id,
         adjustment_account=body.adjustment_account,
         theme_preference=body.theme_preference,
         chat_voice=body.chat_voice,
     )
-    result = await execute_use_case(
-        lambda uow: UpdatePersonUseCase().execute(command, uow)
-    )
-    return PersonResponse.from_domain(result.person)
+    return PersonResponse.from_domain(person)
 
 
 @router.get("/{person_id}/adjustments/{year}/{month}")
