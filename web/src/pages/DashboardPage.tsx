@@ -74,22 +74,22 @@ const STATS_BY_SCOPE: Record<
   personal: (data, { thisMonth, ytdRange }) => [
     {
       label: "My spending",
-      value: formatCurrency(data.my_spending_month ?? 0),
+      value: formatCurrency(data.personal?.spending_month ?? 0),
       description: `My share of household + my personal, ${thisMonth}`,
     },
     {
       label: "Household share",
-      value: formatCurrency(data.my_household_share_month ?? 0),
+      value: formatCurrency(data.personal?.household_share_month ?? 0),
       description: "My portion of household expenses",
     },
     {
       label: "Personal only",
-      value: formatCurrency(data.my_personal_spending_month ?? 0),
+      value: formatCurrency(data.personal?.personal_spending_month ?? 0),
       description: "Personal spending I paid",
     },
     {
       label: "My spending YTD",
-      value: formatCurrency(data.my_spending_ytd ?? 0),
+      value: formatCurrency(data.personal?.spending_ytd ?? 0),
       description: `All my spending, ${ytdRange}`,
     },
   ],
@@ -122,7 +122,7 @@ function isEmpty(data: DashboardResponse): boolean {
   return (
     data.current_month_transaction_count === 0 &&
     data.month_history.length === 0 &&
-    !data.personal_month_history?.length
+    !data.personal?.month_history.length
   );
 }
 
@@ -217,12 +217,12 @@ export function DashboardPage() {
 
               <QuickActions scope={scope} />
 
-              {scope === "personal" && (
-                <BudgetAlerts alerts={data.budget_alerts ?? []} />
+              {data.personal && (
+                <BudgetAlerts alerts={data.personal.budget_alerts} />
               )}
 
-              {scope === "personal" && data.personal_month_history ? (
-                <PersonalMonthHistory entries={data.personal_month_history} />
+              {data.personal ? (
+                <PersonalMonthHistory entries={data.personal.month_history} />
               ) : (
                 <HouseholdMonthHistory
                   entries={data.month_history}

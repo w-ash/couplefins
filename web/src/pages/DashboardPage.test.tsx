@@ -72,6 +72,7 @@ const dashboardResponse = {
   unmapped_categories: [],
   is_finalized: false,
   finalized_at: null,
+  personal: null,
 } satisfies DashboardResponse;
 
 const emptyResponse = {
@@ -111,6 +112,7 @@ const emptyResponse = {
   unmapped_categories: [],
   is_finalized: false,
   finalized_at: null,
+  personal: null,
 } satisfies DashboardResponse;
 
 describe("DashboardPage", () => {
@@ -415,20 +417,22 @@ describe("DashboardPage", () => {
       ...dashboardResponse,
       scope: "personal",
       current_person_id: ALICE_ID,
-      my_spending_month: 95.0,
-      my_household_share_month: 80.0,
-      my_personal_spending_month: 15.0,
-      my_spending_ytd: 95.0,
-      personal_month_history: [
-        {
-          year: 2026,
-          month: 1,
-          total_spending: 95.0,
-          household_portion: 80.0,
-          own_spending: 15.0,
-        },
-      ],
-      budget_alerts: [],
+      personal: {
+        spending_month: 95.0,
+        household_share_month: 80.0,
+        personal_spending_month: 15.0,
+        spending_ytd: 95.0,
+        month_history: [
+          {
+            year: 2026,
+            month: 1,
+            total_spending: 95.0,
+            household_portion: 80.0,
+            own_spending: 15.0,
+          },
+        ],
+        budget_alerts: [],
+      },
       upload_statuses: [
         {
           person_id: ALICE_ID,
@@ -466,20 +470,22 @@ describe("DashboardPage", () => {
       ...dashboardResponse,
       scope: "personal",
       current_person_id: ALICE_ID,
-      my_spending_month: 95.0,
-      my_household_share_month: 80.0,
-      my_personal_spending_month: 15.0,
-      my_spending_ytd: 95.0,
-      personal_month_history: [],
-      budget_alerts: [
-        {
-          group_id: "g1",
-          group_name: "Food & Dining",
-          monthly_budget: 200.0,
-          monthly_spent: 185.0,
-          health: "near_limit",
-        },
-      ],
+      personal: {
+        spending_month: 95.0,
+        household_share_month: 80.0,
+        personal_spending_month: 15.0,
+        spending_ytd: 95.0,
+        month_history: [],
+        budget_alerts: [
+          {
+            group_id: "g1",
+            group_name: "Food & Dining",
+            monthly_budget: 200.0,
+            monthly_spent: 185.0,
+            health: "near_limit",
+          },
+        ],
+      },
       upload_statuses: [
         {
           person_id: ALICE_ID,

@@ -25,6 +25,7 @@ from src.application.use_cases.categories import CategoryGroupWithCategories
 from src.application.use_cases.dashboard import (
     GetDashboardResult,
     MonthHistoryEntry,
+    PersonalDashboard,
 )
 from src.application.use_cases.house import HOUSE_SECTIONS, GetHouseResult
 from src.application.use_cases.insights import GetSpendingTrendsResult
@@ -994,6 +995,7 @@ def _dashboard_result(**overrides: object) -> GetDashboardResult:
         unmapped_categories=["Mystery"],
         is_finalized=False,
         finalized_at=None,
+        personal=None,
     )
     return evolve(base, **overrides)
 
@@ -1016,10 +1018,14 @@ async def test_get_dashboard_summary_personal_adds_my_fields(stub: Stub) -> None
     dashboard = _dashboard_result(
         scope="personal",
         current_person_id=ALICE.id,
-        my_spending_month=Decimal("400.00"),
-        my_household_share_month=Decimal("575.00"),
-        my_personal_spending_month=Decimal("125.00"),
-        my_spending_ytd=Decimal("1200.00"),
+        personal=PersonalDashboard(
+            spending_month=Decimal("400.00"),
+            household_share_month=Decimal("575.00"),
+            personal_spending_month=Decimal("125.00"),
+            spending_ytd=Decimal("1200.00"),
+            month_history=[],
+            budget_alerts=[],
+        ),
     )
 
     mock_execute = stub("get_dashboard", dashboard)

@@ -104,6 +104,18 @@ class BudgetAlert:
 
 
 @define(frozen=True, slots=True)
+class PersonalDashboard:
+    """The viewer's own figures, for the personal scope."""
+
+    spending_month: Decimal
+    household_share_month: Decimal
+    personal_spending_month: Decimal
+    spending_ytd: Decimal
+    month_history: list[PersonalMonthHistoryEntry]
+    budget_alerts: list[BudgetAlert]
+
+
+@define(frozen=True, slots=True)
 class GetDashboardResult:
     scope: Scope
     current_person_id: UUID | None
@@ -123,13 +135,8 @@ class GetDashboardResult:
     unmapped_categories: list[str]
     is_finalized: bool
     finalized_at: datetime | None
-    # Personal scope
-    my_spending_month: Decimal | None = None
-    my_household_share_month: Decimal | None = None
-    my_personal_spending_month: Decimal | None = None
-    my_spending_ytd: Decimal | None = None
-    personal_month_history: list[PersonalMonthHistoryEntry] | None = None
-    budget_alerts: list[BudgetAlert] | None = None
+    # Set for the personal scope only.
+    personal: PersonalDashboard | None
     # All scope
     total_all_spending_month: Decimal | None = None
     total_all_spending_ytd: Decimal | None = None
@@ -274,16 +281,6 @@ class _AllScopeData:
     ytd_spending: Decimal
 
 
-@define(frozen=True, slots=True)
-class _PersonalScopeData:
-    spending_month: Decimal
-    household_share_month: Decimal
-    personal_spending_month: Decimal
-    spending_ytd: Decimal
-    month_history: list[PersonalMonthHistoryEntry]
-    budget_alerts: list[BudgetAlert]
-
-
 def _compute_all_scope_data(
     all_year_txs: list[Transaction], active_month: int
 ) -> _AllScopeData:
@@ -310,7 +307,7 @@ def _compute_personal_scope_data(
     active_month: int,
     year: int,
     budget_alerts: list[BudgetAlert],
-) -> _PersonalScopeData:
+) -> PersonalDashboard:
     # Compute once per month, derive active-month and YTD from the results
     by_month = by_month_number(all_year_txs, lambda tx: tx.date)
     month_results = {m: _compute_personal_spending(by_month[m], lens) for m in by_month}
@@ -335,7 +332,7 @@ def _compute_personal_scope_data(
         for total, household_portion, own in [month_results[m]]
     ]
 
-    return _PersonalScopeData(
+    return PersonalDashboard(
         spending_month=spending_month,
         household_share_month=household_share,
         personal_spending_month=personal_own,
@@ -433,7 +430,7 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
 
     # Scope-specific data
     all_data: _AllScopeData | None = None
-    personal_data: _PersonalScopeData | None = None
+    personal_data: PersonalDashboard | None = None
 
     if command.scope == "all":
         all_data = _compute_all_scope_data(all_year_txs, active_month)
@@ -497,16 +494,7 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
         ),
         is_finalized=current_period.is_finalized if current_period else False,
         finalized_at=current_period.finalized_at if current_period else None,
-        my_spending_month=(personal_data.spending_month if personal_data else None),
-        my_household_share_month=(
-            personal_data.household_share_month if personal_data else None
-        ),
-        my_personal_spending_month=(
-            personal_data.personal_spending_month if personal_data else None
-        ),
-        my_spending_ytd=(personal_data.spending_ytd if personal_data else None),
-        personal_month_history=(personal_data.month_history if personal_data else None),
-        budget_alerts=(personal_data.budget_alerts if personal_data else None),
+        personal=personal_data,
         total_all_spending_month=(all_data.month_spending if all_data else None),
         total_all_spending_ytd=(all_data.ytd_spending if all_data else None),
     )

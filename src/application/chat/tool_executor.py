@@ -983,15 +983,13 @@ async def handle_get_dashboard_summary(
             for e in result.month_history
         ],
     }
-    if scope == "personal":
-        for key, value in {
-            "my_spending_month": result.my_spending_month,
-            "my_household_share_month": result.my_household_share_month,
-            "my_personal_spending_month": result.my_personal_spending_month,
-            "my_spending_ytd": result.my_spending_ytd,
-        }.items():
-            if value is not None:
-                summary[key] = _fmt(value)
+    if (mine := result.personal) is not None:
+        summary |= {
+            "my_spending_month": _fmt(mine.spending_month),
+            "my_household_share_month": _fmt(mine.household_share_month),
+            "my_personal_spending_month": _fmt(mine.personal_spending_month),
+            "my_spending_ytd": _fmt(mine.spending_ytd),
+        }
     return summary
 
 

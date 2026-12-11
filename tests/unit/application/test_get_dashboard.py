@@ -304,7 +304,7 @@ async def test_personal_household_share_nets_refund() -> None:
     result = await get_dashboard(uow, command)
 
     # Alice's share: $100 expense share - $30 refund share = $70
-    assert result.my_household_share_month == Decimal("70.00")
+    assert result.personal.household_share_month == Decimal("70.00")
 
 
 # ─── Active month resolution ───
@@ -923,11 +923,11 @@ async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
         GetDashboardCommand(year=2026, month=3, scope="personal", person_id=ALICE.id),
     )
 
-    assert result.my_household_share_month == Decimal("100.00")
-    assert result.my_personal_spending_month == Decimal("70.00")
-    assert result.my_spending_month == Decimal("170.00")
-    assert result.my_spending_ytd == Decimal("170.00")
-    assert result.personal_month_history == [
+    assert result.personal.household_share_month == Decimal("100.00")
+    assert result.personal.personal_spending_month == Decimal("70.00")
+    assert result.personal.spending_month == Decimal("170.00")
+    assert result.personal.spending_ytd == Decimal("170.00")
+    assert result.personal.month_history == [
         PersonalMonthHistoryEntry(
             2026, 3, Decimal("170.00"), Decimal("100.00"), Decimal("70.00")
         )
@@ -1053,7 +1053,7 @@ async def test_personal_budget_alerts_list_groups_over_or_near_budget() -> None:
     )
 
     uow.category_group_budgets.get_by_year.assert_called_once_with(2026, ALICE.id)
-    assert result.budget_alerts == [
+    assert result.personal.budget_alerts == [
         BudgetAlert(fun.id, "Fun", Decimal("100.00"), Decimal("130.00"), "over_budget"),
         BudgetAlert(
             dining.id, "Dining", Decimal("100.00"), Decimal("95.00"), "near_limit"

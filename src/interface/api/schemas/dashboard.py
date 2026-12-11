@@ -44,6 +44,17 @@ class BudgetAlertResponse(Response):
     health: HealthStatus
 
 
+class PersonalDashboardResponse(Response):
+    """The viewer's own figures, for the personal scope."""
+
+    spending_month: MoneyField
+    household_share_month: MoneyField
+    personal_spending_month: MoneyField
+    spending_ytd: MoneyField
+    month_history: list[PersonalMonthHistoryEntryResponse]
+    budget_alerts: list[BudgetAlertResponse]
+
+
 class DashboardResponse(Response):
     scope: Scope
     current_person_id: UUID | None
@@ -63,13 +74,8 @@ class DashboardResponse(Response):
     unmapped_categories: list[str]
     is_finalized: bool
     finalized_at: datetime | None
-    # Personal scope
-    my_spending_month: MoneyField | None = None
-    my_household_share_month: MoneyField | None = None
-    my_personal_spending_month: MoneyField | None = None
-    my_spending_ytd: MoneyField | None = None
-    personal_month_history: list[PersonalMonthHistoryEntryResponse] | None = None
-    budget_alerts: list[BudgetAlertResponse] | None = None
+    # Set for the personal scope only.
+    personal: PersonalDashboardResponse | None
     # All scope
     total_all_spending_month: MoneyField | None = None
     total_all_spending_ytd: MoneyField | None = None
@@ -94,12 +100,7 @@ class DashboardResponse(Response):
             "unmapped_categories": result.unmapped_categories,
             "is_finalized": result.is_finalized,
             "finalized_at": result.finalized_at,
-            "my_spending_month": result.my_spending_month,
-            "my_household_share_month": result.my_household_share_month,
-            "my_personal_spending_month": result.my_personal_spending_month,
-            "my_spending_ytd": result.my_spending_ytd,
-            "personal_month_history": result.personal_month_history,
-            "budget_alerts": result.budget_alerts,
+            "personal": result.personal,
             "total_all_spending_month": result.total_all_spending_month,
             "total_all_spending_ytd": result.total_all_spending_ytd,
         })

@@ -4,12 +4,11 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { BudgetAlertResponse } from './budgetAlertResponse.ts';
 import type { DashboardResponseScope } from './dashboardResponseScope.ts';
 import type { LedgerYearResponse } from './ledgerYearResponse.ts';
 import type { MonthHistoryEntryResponse } from './monthHistoryEntryResponse.ts';
 import type { OwedAmountResponse } from './owedAmountResponse.ts';
-import type { PersonalMonthHistoryEntryResponse } from './personalMonthHistoryEntryResponse.ts';
+import type { PersonalDashboardResponse } from './personalDashboardResponse.ts';
 import type { PersonName } from './personName.ts';
 import type { UploadStatusResponse } from './uploadStatusResponse.ts';
 
@@ -30,12 +29,7 @@ export interface DashboardResponse {
   unmapped_categories: string[];
   is_finalized: boolean;
   finalized_at: string | null;
-  my_spending_month?: number | null;
-  my_household_share_month?: number | null;
-  my_personal_spending_month?: number | null;
-  my_spending_ytd?: number | null;
-  personal_month_history?: PersonalMonthHistoryEntryResponse[] | null;
-  budget_alerts?: BudgetAlertResponse[] | null;
+  personal: PersonalDashboardResponse | null;
   total_all_spending_month?: number | null;
   total_all_spending_ytd?: number | null;
 }

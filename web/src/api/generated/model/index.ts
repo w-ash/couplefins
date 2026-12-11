@@ -190,6 +190,7 @@ export * from './pastLoanResponse.ts';
 export * from './payerGroupSplitSummaryResponse.ts';
 export * from './payerSplitSummaryResponse.ts';
 export * from './periodStatusResponse.ts';
+export * from './personalDashboardResponse.ts';
 export * from './personalMonthHistoryEntryResponse.ts';
 export * from './personCategorySpend.ts';
 export * from './personName.ts';
