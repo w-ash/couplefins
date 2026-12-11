@@ -1,34 +1,29 @@
 """The couple's rows: searching them and editing their fields, tags, and
 splits, each edit recorded."""
 
-import asyncio
 from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum, StrEnum
 from uuid import UUID
 
-from attrs import define, evolve, field
+from attrs import define, field
 
 from src.application.use_cases._shared.command_validators import (
     Scope,
     as_validation_error,
     check_area_tags,
     month_range,
-    positive_int,
     require_person_for_personal_scope,
 )
-from src.application.use_cases._shared.entity_lookup import require_by_id
-from src.application.use_cases._shared.finalization import assert_months_open
+from src.application.use_cases._shared.entity_lookup import require_all, require_by_id
+from src.application.use_cases._shared.finalization import (
+    assert_months_open,
+    months_of,
+)
 from src.application.use_cases._shared.reconciliation_context import (
     ReconciliationContext,
     load_reconciliation_context,
-)
-from src.application.use_cases._shared.transaction_pipeline import (
-    NO_PAYER_SPLIT,
-    compute_edit,
-    fetch_and_validate,
-    reject_joint_rows,
 )
 from src.application.use_cases._shared.transaction_reads import (
     ANY_TAGS,
@@ -38,13 +33,15 @@ from src.application.use_cases._shared.transaction_reads import (
 )
 from src.domain.entities.import_event import ImportEvent
 from src.domain.entities.transaction import Transaction
-from src.domain.entities.transaction_edit import TransactionEdit
+from src.domain.entities.transaction_edit import TransactionEdit, edit_row
 from src.domain.exceptions import ValidationError
 from src.domain.filters import is_joint_row
 from src.domain.formatting import FieldValue
+from src.domain.joint import NO_PAYER_SPLIT, reject_joint_rows
 from src.domain.months import month_bounds, month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
+from src.domain.validators import positive
 
 
 class Unset(Enum):
@@ -72,7 +69,10 @@ class BulkUpdateTransactionsCommand:
 class BulkUpdateTransactionsResult:
     updated_transactions: list[Transaction]
     edits: list[TransactionEdit]
-    updated_count: int
+
+    @property
+    def updated_count(self) -> int:
+        return len(self.updated_transactions)
 
 
 def _collect_updates(
@@ -101,17 +101,6 @@ def _collect_updates(
     if not isinstance(command.owner_shares, Unset):
         updates["owner_shares"] = command.owner_shares
     return updates
-
-
-def _preserve_originals(updates: dict[str, FieldValue], tx: Transaction) -> None:
-    if "date" in updates and updates["date"] != tx.date and tx.original_date is None:
-        updates["original_date"] = tx.date
-    if (
-        "amount" in updates
-        and updates["amount"] != tx.amount
-        and tx.original_amount is None
-    ):
-        updates["original_amount"] = tx.amount
 
 
 def _validate_command(
@@ -164,6 +153,50 @@ def validate_bulk_changes(
         as_validation_error(check_owner_shares, shares, couple)
 
 
+async def _open_rows(
+    uow: UnitOfWorkProtocol, transaction_ids: Iterable[UUID]
+) -> dict[UUID, Transaction]:
+    """The rows by id. Raise NotFoundError for a missing row and
+    PeriodFinalizedError when a row's month is finalized."""
+    rows = await require_all(
+        uow.transactions.get_by_ids, transaction_ids, "Transaction"
+    )
+    await assert_months_open(uow, months_of(rows.values()))
+    return rows
+
+
+async def _apply_row_changes(
+    uow: UnitOfWorkProtocol,
+    changes: Iterable[tuple[Transaction, Mapping[str, FieldValue]]],
+    *,
+    editor: UUID | None,
+    all_fields: bool = False,
+) -> tuple[list[Transaction], list[TransactionEdit]]:
+    """Set the values on each row and save the rows that change, with one
+    edit for each changed field. Return the changed rows and the edits.
+
+    `all_fields` also saves the date and the amount, which an import
+    otherwise owns.
+    """
+    now = datetime.now(UTC)
+    update = (
+        uow.transactions.update_all_fields
+        if all_fields
+        else uow.transactions.update_mutable_fields
+    )
+    updated: list[Transaction] = []
+    edits: list[TransactionEdit] = []
+    for tx, values in changes:
+        row, row_edits = edit_row(tx, values, at=now, editor=editor)
+        if row_edits:
+            updated.append(row)
+            edits.extend(row_edits)
+            await update(row)
+    if edits:
+        await uow.transaction_edits.save_batch(edits)
+    return updated, edits
+
+
 async def apply_bulk_transaction_updates(
     uow: UnitOfWorkProtocol, command: BulkUpdateTransactionsCommand
 ) -> BulkUpdateTransactionsResult:
@@ -175,73 +208,24 @@ async def apply_bulk_transaction_updates(
     updates = _collect_updates(command)
     _validate_command(command, updates)
 
-    transactions = await fetch_and_validate(uow, command.transaction_ids)
+    transactions = await _open_rows(uow, command.transaction_ids)
     couple = [p.id for p in await uow.persons.get_all()]
     validate_bulk_changes(updates, transactions.values(), couple)
 
-    if "date" in updates:
-        tx = transactions[command.transaction_ids[0]]
-        new_date = updates["date"]
-        if new_date != tx.date and isinstance(new_date, date):
-            await assert_months_open(uow, [month_of(new_date)])
+    new_date = updates.get("date")
+    if (
+        isinstance(new_date, date)
+        and new_date != transactions[command.transaction_ids[0]].date
+    ):
+        await assert_months_open(uow, [month_of(new_date)])
 
-    all_edits: list[TransactionEdit] = []
-    updated_transactions: list[Transaction] = []
-    now = datetime.now(UTC)
-    uses_immutable_fields = "date" in updates or "amount" in updates
-
-    for tx_id in command.transaction_ids:
-        tx = transactions[tx_id]
-        tx_updates = dict(updates)
-        _preserve_originals(tx_updates, tx)
-
-        field_values: tuple[tuple[str, FieldValue], ...] = (
-            ("date", tx.date),
-            ("amount", tx.amount),
-            ("category", tx.category),
-            ("notes", tx.notes),
-            ("tags", tx.tags),
-            ("payer_percentage", tx.payer_percentage),
-            ("household", tx.household),
-            ("is_excluded", tx.is_excluded),
-            ("depositor_person_id", tx.depositor_person_id),
-            ("owner_shares", tx.owner_shares),
-        )
-        edits = [
-            e
-            for name, old in field_values
-            if name in tx_updates
-            and (
-                e := compute_edit(
-                    tx,
-                    name,
-                    old,
-                    tx_updates[name],
-                    now=now,
-                    edited_by_person_id=command.edited_by_person_id,
-                )
-            )
-        ]
-        if not edits:
-            continue
-
-        all_edits.extend(edits)
-        updated_tx: Transaction = evolve(tx, **tx_updates)
-        updated_transactions.append(updated_tx)
-
-        if uses_immutable_fields:
-            await uow.transactions.update_all_fields(updated_tx)
-        else:
-            await uow.transactions.update_mutable_fields(updated_tx)
-
-    if all_edits:
-        await uow.transaction_edits.save_batch(all_edits)
-
-    return BulkUpdateTransactionsResult(
-        updated_transactions=updated_transactions,
-        edits=all_edits,
-        updated_count=len(updated_transactions),
+    updated, edits = await _apply_row_changes(
+        uow,
+        ((transactions[tx_id], updates) for tx_id in command.transaction_ids),
+        editor=command.edited_by_person_id,
+        all_fields="date" in updates or "amount" in updates,
     )
+    return BulkUpdateTransactionsResult(updated_transactions=updated, edits=edits)
 
 
 async def bulk_update_transactions(
@@ -266,12 +250,14 @@ class BulkModifyTagsCommand:
     edited_by_person_id: UUID | None = None
 
 
-def _add_tags(existing: tuple[str, ...], new_tags: list[str]) -> tuple[str, ...]:
-    return tuple(dict.fromkeys([*existing, *new_tags]))
-
-
-def _remove_tags(existing: tuple[str, ...], remove: set[str]) -> tuple[str, ...]:
-    return tuple(t for t in existing if t.lower() not in remove)
+def _changed_tags(
+    existing: tuple[str, ...], action: TagAction, tags: list[str]
+) -> tuple[str, ...]:
+    match action:
+        case TagAction.ADD:
+            return tuple(dict.fromkeys([*existing, *tags]))
+        case TagAction.REMOVE:
+            return tuple(t for t in existing if t.lower() not in tags)
 
 
 async def apply_bulk_tag_changes(
@@ -285,47 +271,21 @@ async def apply_bulk_tag_changes(
     """
     if not command.transaction_ids:
         raise ValidationError("At least one transaction ID is required")
-
     if not command.tags:
         raise ValidationError("At least one tag is required")
 
-    transactions = await fetch_and_validate(uow, command.transaction_ids)
-
-    edits: list[TransactionEdit] = []
-    now = datetime.now(UTC)
-    updated_count = 0
-    normalized_tags = [t.lower() for t in command.tags]
-    remove_set = set(normalized_tags)
-
+    transactions = await _open_rows(uow, command.transaction_ids)
+    tags = [t.lower() for t in command.tags]
+    changes: list[tuple[Transaction, Mapping[str, FieldValue]]] = []
     for tx_id in command.transaction_ids:
         tx = transactions[tx_id]
-
-        if command.action == TagAction.ADD:
-            new_tags = _add_tags(tx.tags, normalized_tags)
-        else:
-            new_tags = _remove_tags(tx.tags, remove_set)
+        new_tags = _changed_tags(tx.tags, command.action, tags)
         check_area_tags(new_tags)
-
-        edit = compute_edit(
-            tx,
-            "tags",
-            tx.tags,
-            new_tags,
-            now=now,
-            edited_by_person_id=command.edited_by_person_id,
-        )
-        if edit is None:
-            continue
-
-        edits.append(edit)
-        updated: Transaction = evolve(tx, tags=new_tags)
-        await uow.transactions.update_mutable_fields(updated)
-        updated_count += 1
-
-    if edits:
-        await uow.transaction_edits.save_batch(edits)
-
-    return updated_count
+        changes.append((tx, {"tags": new_tags}))
+    updated, _ = await _apply_row_changes(
+        uow, changes, editor=command.edited_by_person_id
+    )
+    return len(updated)
 
 
 async def bulk_modify_tags(
@@ -355,36 +315,19 @@ async def update_transaction_splits(
     for entry in splits:
         as_validation_error(check_payer_percentage, entry.payer_percentage)
 
-    ids = [entry.transaction_id for entry in splits]
-    transactions = await fetch_and_validate(uow, ids)
+    transactions = await _open_rows(uow, [entry.transaction_id for entry in splits])
     reject_joint_rows(transactions.values(), NO_PAYER_SPLIT)
-
-    now = datetime.now(UTC)
-    edits = [
-        edit
-        for entry in splits
-        if (
-            edit := compute_edit(
+    _, edits = await _apply_row_changes(
+        uow,
+        (
+            (
                 transactions[entry.transaction_id],
-                "payer_percentage",
-                transactions[entry.transaction_id].payer_percentage,
-                entry.payer_percentage,
-                now=now,
-                edited_by_person_id=edited_by_person_id,
+                {"payer_percentage": entry.payer_percentage},
             )
-        )
-    ]
-
-    for entry in splits:
-        tx = transactions[entry.transaction_id]
-        if tx.payer_percentage == entry.payer_percentage:
-            continue
-        updated = evolve(tx, payer_percentage=entry.payer_percentage)
-        await uow.transactions.update_mutable_fields(updated)
-
-    if edits:
-        await uow.transaction_edits.save_batch(edits)
-
+            for entry in splits
+        ),
+        editor=edited_by_person_id,
+    )
     await uow.commit()
     return len(edits)
 
@@ -400,10 +343,8 @@ async def get_transaction_edits(
 ) -> GetTransactionEditsResult:
     """A row's edit history and the import that brought it in."""
     tx = await require_by_id(uow.transactions.get_by_id, transaction_id, "Transaction")
-    edits, upload = await asyncio.gather(
-        uow.transaction_edits.get_by_transaction_id(transaction_id),
-        uow.uploads.get_by_id(tx.upload_id),
-    )
+    edits = await uow.transaction_edits.get_by_transaction_id(transaction_id)
+    upload = await uow.uploads.get_by_id(tx.upload_id)
     import_event = (
         ImportEvent(person_id=upload.person_id, imported_at=upload.uploaded_at)
         if upload is not None
@@ -424,7 +365,7 @@ _DEFAULT_LIMIT = 20
 class SearchTransactionsCommand:
     """`tag_filter` keeps the rows carrying its tags and prefix."""
 
-    year: int = field(validator=positive_int)
+    year: int = field(validator=positive)
     month: int = field(validator=month_range)
     merchant: str | None = None
     category_group_id: UUID | None = None

@@ -1,7 +1,5 @@
 """Queue-bridge SSE streaming for the chat endpoint.
 
-Ported from Mimir's sse.py — adapted for tool-use events.
-
 Pattern: a background task puts items into an asyncio.Queue (text deltas,
 tool events, or None sentinel), and an async generator reads items and
 yields SSE-formatted lines.
@@ -21,15 +19,8 @@ from src.application.chat.events import (
     ToolStartEvent,
 )
 from src.application.chat.registry import REGISTRY
-from src.domain.exceptions import (
-    ActionExpiredError,
-    AnthropicApiError,
-    ChatUnavailableError,
-    MaxRoundsExceededError,
-    RateLimitExceededError,
-    ResponseTruncatedError,
-    ToolExecutionError,
-)
+from src.domain.exceptions import ActionExpiredError, ResponseTruncatedError
+from src.interface.api.error_handling import DOMAIN_ERROR_CODES
 
 logger = get_logger()
 
@@ -54,22 +45,11 @@ _KEEPALIVE_INTERVAL_SECONDS = 15.0
 _TOOL_KINDS: dict[str, str] = {spec.name: spec.kind for spec in REGISTRY}
 
 
-_ERROR_CODE_MAP: dict[type[Exception], str] = {
+_ERROR_CODES: dict[type[BaseException], str] = {
+    **DOMAIN_ERROR_CODES,
     ActionExpiredError: "ACTION_EXPIRED",
-    RateLimitExceededError: "RATE_LIMIT_EXCEEDED",
-    ChatUnavailableError: "CHAT_UNAVAILABLE",
-    ToolExecutionError: "TOOL_EXECUTION_ERROR",
-    MaxRoundsExceededError: "MAX_ROUNDS_EXCEEDED",
     ResponseTruncatedError: "RESPONSE_TRUNCATED",
-    AnthropicApiError: "ANTHROPIC_API_ERROR",
 }
-
-
-def _map_error_code(exc: BaseException) -> str:
-    for exc_type, code in _ERROR_CODE_MAP.items():
-        if isinstance(exc, exc_type):
-            return code
-    return "INTERNAL_ERROR"
 
 
 def _sse_line(payload: dict[str, object]) -> str:
@@ -111,7 +91,7 @@ def stream_chat_response(
                         logger.error("chat_stream_error", error=str(exc))
                         yield _sse_line({
                             "type": "error",
-                            "code": _map_error_code(exc),
+                            "code": _ERROR_CODES.get(type(exc), "INTERNAL_ERROR"),
                             "message": str(exc),
                         })
                     else:

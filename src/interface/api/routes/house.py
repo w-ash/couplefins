@@ -4,9 +4,8 @@ from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import house, loans, manual_transactions, obligations
-from src.domain.entities.person import Person
 from src.infrastructure.events.event_bus import event_bus
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.house import (
     CloseLoanRequest,
     CoOwnedAssetResponse,
@@ -59,7 +58,7 @@ async def list_manual_entries() -> list[ManualEntryResponse]:
 @router.post("/house/manual-entries", status_code=201)
 async def record_manual_entry(
     body: RecordManualTransactionRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> ManualEntryResponse:
     command = body.to_command(entered_by=current_user.id)
     row = await execute_use_case(manual_transactions.record_manual_transaction, command)

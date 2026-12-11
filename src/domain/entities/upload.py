@@ -37,10 +37,7 @@ class Upload:
 
 @define(frozen=True, slots=True)
 class UploadWithCounts:
-    id: UUID
-    person_id: UUID
-    filename: str
-    uploaded_at: datetime
+    upload: Upload
     transaction_count: int
     household_count: int
     date_range_start: date | None

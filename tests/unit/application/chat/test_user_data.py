@@ -106,12 +106,7 @@ class TestInputBoundary:
             received.update(tool_input)
             return {"ok": True}
 
-        stub_spec = ToolSpec(
-            name="get_tags",
-            schema=GET_TAGS_SCHEMA,
-            handler=AsyncMock(side_effect=record_input),
-            use_cases=("get_tags",),
-        )
+        stub_spec = ToolSpec(GET_TAGS_SCHEMA, AsyncMock(side_effect=record_input))
         monkeypatch.setitem(registry._SPECS_BY_NAME, "get_tags", stub_spec)
 
         await execute_tool(

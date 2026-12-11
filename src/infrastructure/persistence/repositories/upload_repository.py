@@ -9,14 +9,11 @@ from src.infrastructure.persistence.models.transaction_model import TransactionM
 from src.infrastructure.persistence.models.upload_model import UploadModel
 from src.infrastructure.persistence.repositories.base import (
     BaseRepository,
-    date_month_prefix,
     id_strs,
     optional_date,
 )
 
-type _UploadCountsRow = tuple[
-    str, str, str, str, int, int | None, str | None, str | None
-]
+type _UploadCountsRow = tuple[UploadModel, int, int | None, str | None, str | None]
 
 
 class UploadRepository(BaseRepository[Upload, UploadModel]):
@@ -44,42 +41,26 @@ class UploadRepository(BaseRepository[Upload, UploadModel]):
             content_sha256=entity.content_sha256,
         )
 
-    async def _uploads_with_transactions(
-        self, person_ids: list[UUID], *date_filters: ColumnElement[bool]
+    async def get_by_person_ids_with_transactions_in_date_range(
+        self, person_ids: list[UUID], start_date: date, end_date: date
     ) -> list[Upload]:
         if not person_ids:
             return []
-        person_id_strs = id_strs(person_ids)
         subq = (
             select(TransactionModel.upload_id)
-            .where(*date_filters)
+            .where(
+                TransactionModel.date >= start_date.isoformat(),
+                TransactionModel.date <= end_date.isoformat(),
+            )
             .distinct()
             .subquery()
         )
         # By uploader, not payer: a joint account's rows have no payer. A
         # manual upload is no import, so it never counts as one.
         return await self._where(
-            UploadModel.person_id.in_(person_id_strs),
+            UploadModel.person_id.in_(id_strs(person_ids)),
             UploadModel.id.in_(select(subq)),
             self._imported(),
-        )
-
-    async def get_by_person_ids_with_transactions_in_period(
-        self, person_ids: list[UUID], year: int, month: int
-    ) -> list[Upload]:
-        prefix = date_month_prefix(year, month)
-        return await self._uploads_with_transactions(
-            person_ids,
-            TransactionModel.date.startswith(prefix),
-        )
-
-    async def get_by_person_ids_with_transactions_in_date_range(
-        self, person_ids: list[UUID], start_date: date, end_date: date
-    ) -> list[Upload]:
-        return await self._uploads_with_transactions(
-            person_ids,
-            TransactionModel.date >= start_date.isoformat(),
-            TransactionModel.date <= end_date.isoformat(),
         )
 
     @staticmethod
@@ -93,34 +74,25 @@ class UploadRepository(BaseRepository[Upload, UploadModel]):
         tx = TransactionModel
         stmt = (
             select(
-                UploadModel.id,
-                UploadModel.person_id,
-                UploadModel.filename,
-                UploadModel.uploaded_at,
-                func.count(tx.id).label("transaction_count"),
-                func.sum(case((tx.household.is_(True), 1), else_=0)).label(
-                    "household_count"
-                ),
-                func.min(tx.date).label("date_range_start"),
-                func.max(tx.date).label("date_range_end"),
+                UploadModel,
+                func.count(tx.id),
+                func.sum(case((tx.household.is_(True), 1), else_=0)),
+                func.min(tx.date),
+                func.max(tx.date),
             )
             .outerjoin(tx, UploadModel.id == tx.upload_id)
             .where(self._imported())
             .group_by(UploadModel.id)
             .order_by(UploadModel.uploaded_at.desc())
         )
-        result = await self._session.execute(stmt)
-        rows = cast(list[_UploadCountsRow], result.all())
+        rows = cast(list[_UploadCountsRow], (await self._session.execute(stmt)).all())
         return [
             UploadWithCounts(
-                id=UUID(id_),
-                person_id=UUID(person_id),
-                filename=filename,
-                uploaded_at=datetime.fromisoformat(uploaded_at),
+                upload=self._to_domain(model),
                 transaction_count=tx_count,
                 household_count=hh_count or 0,
                 date_range_start=optional_date(dr_start),
                 date_range_end=optional_date(dr_end),
             )
-            for id_, person_id, filename, uploaded_at, tx_count, hh_count, dr_start, dr_end in rows
+            for model, tx_count, hh_count, dr_start, dr_end in rows
         ]

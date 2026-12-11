@@ -1,4 +1,4 @@
-"""Settlement ledger — explicit per-month portions (v1.11.0).
+"""Settlement ledger — explicit per-month portions.
 
 Every settlement records exactly which months it covers and with how much:
 portions of (year, month, amount) summing to the settlement amount. An

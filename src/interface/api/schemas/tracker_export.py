@@ -9,19 +9,23 @@ items are ref plus name, so one line of the copy answers a search. History is on
 from datetime import date, datetime
 from uuid import UUID
 
+from attrs import asdict
 from pydantic import BaseModel
 
 from src.application.use_cases.work.export import TrackerExport
 from src.application.use_cases.work.reads import TrackerRead
 from src.domain.entities.person import Person
 from src.domain.entities.work import (
+    OPEN_STATUSES,
     DateKind,
     Party,
     TrackerChange,
     WorkItem,
     format_ref,
     owner_of,
+    people_of,
 )
+from src.interface.api.schemas.types import Response
 
 
 class VersionResponse(BaseModel):
@@ -54,7 +58,7 @@ class PlaceRef(BaseModel):
     name: str
 
 
-class ExportDate(BaseModel):
+class ExportDate(Response):
     value: date | None
     source: str
     confirmed_on: date | None
@@ -205,14 +209,7 @@ class _Builder:
         return PersonRef(person_id=p.id, name=p.name) if p else None
 
     def person_ids(self, party: Party) -> list[UUID]:
-        if party.person_id is not None:
-            return [party.person_id]
-        members = [
-            m.person_id
-            for m in self.read.parties.values()
-            if m.member_of_id == party.id and m.person_id is not None
-        ]
-        return sorted(members, key=str)
+        return people_of(party, self.read.parties.values())
 
     def party(self, party_id: UUID | None) -> PartyRef | None:
         party = self.read.parties.get(party_id) if party_id else None
@@ -221,15 +218,8 @@ class _Builder:
         return PartyRef(id=party.id, name=party.name, person_ids=self.person_ids(party))
 
     def date(self, item_id: UUID, kind: DateKind) -> ExportDate | None:
-        found = next(
-            (d for d in self.read.dates if d.item_id == item_id and d.kind == kind),
-            None,
-        )
-        if found is None:
-            return None
-        return ExportDate(
-            value=found.value, source=found.source, confirmed_on=found.confirmed_on
-        )
+        found = self.read.tracker.dates.get(item_id, {}).get(kind)
+        return ExportDate.model_validate(found) if found else None
 
     def item(self, item: WorkItem) -> ExportItem:
         view = self.read.views[item.id]
@@ -362,28 +352,7 @@ def _named(record_id: UUID | None, names: dict[UUID, str]) -> PlaceRef | None:
 
 
 def _change(c: TrackerChange, ref: str | None) -> ExportChange:
-    return ExportChange(
-        id=c.id,
-        at=c.at,
-        actor_kind=c.actor_kind,
-        person_id=c.person_id,
-        for_person_id=c.for_person_id,
-        token_name=c.token_name,
-        role=c.role,
-        agent_label=c.agent_label,
-        channel=c.channel,
-        record_table=c.record_table,
-        record_id=c.record_id,
-        ref=ref,
-        field=c.field,
-        value_read=c.value_read,
-        old_value=c.old_value,
-        new_value=c.new_value,
-        why=c.why,
-        source=c.source,
-        state=c.state,
-        reverses_change_id=c.reverses_change_id,
-    )
+    return ExportChange.model_validate({**asdict(c, recurse=False), "ref": ref})
 
 
 class OpenItemsResponse(BaseModel):
@@ -393,19 +362,30 @@ class OpenItemsResponse(BaseModel):
 
     items: list[ExportItem]
 
+    @classmethod
+    def build(cls, export: TrackerExport) -> OpenItemsResponse:
+        builder = _Builder(export)
+        return cls(
+            items=[
+                builder.item(i)
+                for i in sorted(export.read.items.values(), key=lambda i: i.ref)
+                if i.status in OPEN_STATUSES
+            ]
+        )
 
-class NoticeSectionOut(BaseModel):
+
+class NoticeSectionOut(Response):
     heading: str
     lines: list[str]
 
 
-class NoticeOut(BaseModel):
+class NoticeOut(Response):
     person_id: UUID
     name: str
     sections: list[NoticeSectionOut]
 
 
-class NoticesResponse(BaseModel):
+class NoticesResponse(Response):
     date: date
     notices: list[NoticeOut]
 
@@ -416,7 +396,7 @@ class TickRequest(BaseModel):
     at: datetime
 
 
-class TickResponse(BaseModel):
+class TickResponse(Response):
     ref: str
     status: str
     state: str

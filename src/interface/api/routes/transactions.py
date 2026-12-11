@@ -12,9 +12,8 @@ from src.application.use_cases.transactions import (
     SplitEntry,
     Unset,
 )
-from src.domain.entities.person import Person
 from src.infrastructure.events.event_bus import event_bus
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.transactions import (
     BulkModifyTagsRequest,
     BulkModifyTagsResponse,
@@ -74,7 +73,7 @@ async def get_tags() -> list[str]:
 @router.patch("/transactions/splits")
 async def update_splits(
     body: UpdateSplitsRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> UpdateSplitsResponse:
     updated_count = await execute_use_case(
         transactions.update_transaction_splits,
@@ -94,7 +93,7 @@ async def update_splits(
 @router.patch("/transactions/bulk-update")
 async def bulk_update_transactions(
     body: BulkUpdateRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> BulkUpdateResponse:
     command = BulkUpdateTransactionsCommand(
         transaction_ids=list(body.transaction_ids),
@@ -109,7 +108,7 @@ async def bulk_update_transactions(
 @router.post("/transactions/bulk-tags")
 async def bulk_modify_tags(
     body: BulkModifyTagsRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> BulkModifyTagsResponse:
     command = BulkModifyTagsCommand(
         transaction_ids=list(body.transaction_ids),
@@ -126,7 +125,7 @@ async def bulk_modify_tags(
 async def update_transaction(
     transaction_id: UUID,
     body: UpdateTransactionRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> UpdateTransactionResponse:
     command = BulkUpdateTransactionsCommand(
         transaction_ids=[transaction_id],

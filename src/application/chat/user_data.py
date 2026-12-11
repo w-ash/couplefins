@@ -1,8 +1,9 @@
 """User-data marking — the chat prompt-injection defense convention.
 
-Free-text values that originate from the couple (merchant names,
-categories, tags, notes, filenames, settlement-merchant names/patterns)
-must reach the model labeled as data, never as instructions. The
+Free-text values that originate from the couple, their imports, or agents
+(merchant names, categories, tags, notes, filenames, settlement-merchant
+names/patterns, and the work tracker's titles, notes, sources, and change
+history) must reach the model labeled as data, never as instructions. The
 convention has one marker and three boundaries:
 
 - **Marker**: handlers mark user-originated strings with :class:`UserData`,
@@ -25,9 +26,8 @@ teaches the model the convention).
 Accepted residuals: sandbox stdout and the assistant's own prose re-enter
 model context unmarked by construction — the prompts instruct the model to
 keep treating wrapped values as data there and to strip tags when quoting.
-(Subagent summaries stopped being a residual in v1.9.1: run_subagent marks
-its whole summary as UserData, so it re-enters the write-capable main
-model wrapped.)
+run_subagent marks its whole summary as UserData, so the summary re-enters
+the write-capable main model wrapped.
 """
 
 import re
@@ -40,6 +40,11 @@ class UserData(str):
     """Marks a string as user-originated untrusted data (raw value)."""
 
     __slots__ = ()
+
+
+def mark(value: str | None) -> UserData | None:
+    """Mark a value as user data. Keep None as None."""
+    return None if value is None else UserData(value)
 
 
 def wrap(value: str) -> str:

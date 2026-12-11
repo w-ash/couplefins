@@ -14,7 +14,7 @@ import pytest
 
 from src.application.chat.pending_actions import PendingAction, PendingActionStore
 from src.application.chat.registry import _SPECS_BY_NAME
-from src.domain.exceptions import ToolExecutionError
+from src.domain.exceptions import ForbiddenError, ToolExecutionError
 from src.interface.mcp import confirmation
 from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.fake_llm_client import make_tool_context
@@ -148,7 +148,7 @@ class TestExpiredAndDrift:
         token = preview["confirm_token"]
 
         other_spec = _SPECS_BY_NAME["waive_settlement"]
-        with pytest.raises(ToolExecutionError, match="belongs to record_settlement"):
+        with pytest.raises(ForbiddenError, match="belongs to record_settlement"):
             await confirmation.handle_write_call(
                 other_spec,
                 {**_settle_args(), "confirm": True, "confirm_token": token},
@@ -195,7 +195,7 @@ class TestExpiredAndDrift:
         token = preview["confirm_token"]
 
         bob_ctx = make_tool_context(BOB, [ALICE, BOB])
-        with pytest.raises(ToolExecutionError, match="another person"):
+        with pytest.raises(ForbiddenError, match="another person"):
             await confirmation.handle_write_call(
                 _SPEC,
                 {**_settle_args(), "confirm": True, "confirm_token": token},

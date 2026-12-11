@@ -14,6 +14,7 @@ from src.domain.constants import UNCATEGORIZED_GROUP_NAME
 from src.domain.entities.category_group import CategoryGroup, is_spending_kind
 from src.domain.entities.category_group_budget import CategoryGroupBudget
 from src.domain.entities.transaction import Transaction
+from src.domain.money import ZERO
 from src.domain.spending_lens import (
     HouseholdLens,
     SpendingLens,
@@ -51,7 +52,7 @@ class CategoryGroupBudgetStatus:
     personal_spending: Decimal | None = None
     # Same per-category breakdown as `categories`, but computed over the YTD
     # window — includes categories with spend in earlier months that have
-    # none in the currently viewed month (v1.7.2).
+    # none in the currently viewed month.
     ytd_categories: list[CategoryBreakdown] = Factory(list[CategoryBreakdown])
 
 
@@ -111,7 +112,7 @@ def _totals_drift(
 ) -> Decimal:
     breakdown_total = sum(
         (bd.total_amount for gid, bd in by_group.items() if gid in mapped_ids),
-        Decimal(0),
+        ZERO,
     )
     return status_total - breakdown_total
 
@@ -127,15 +128,15 @@ def _check_spending_integrity(
     # not be silently dropped from the drift comparison.
     mapped_ids: set[UUID | None] = {s.group_id for s in statuses} | {None}
     drift = _totals_drift(
-        sum((s.monthly_spent for s in statuses), Decimal(0)),
+        sum((s.monthly_spent for s in statuses), ZERO),
         month_by_group,
         mapped_ids,
     ) + _totals_drift(
-        sum((s.ytd_spent for s in statuses), Decimal(0)),
+        sum((s.ytd_spent for s in statuses), ZERO),
         ytd_by_group,
         mapped_ids,
     )
-    return drift if drift != Decimal(0) else None
+    return drift if drift != ZERO else None
 
 
 def _index_month_budgets(
@@ -170,21 +171,21 @@ def _build_group_status(
 
     monthly_bd = ctx.month_by_group.get(gid)
     ytd_bd = ctx.ytd_by_group.get(gid)
-    monthly_spent = monthly_bd.total_amount if monthly_bd else Decimal(0)
-    ytd_spent = ytd_bd.total_amount if ytd_bd else Decimal(0)
+    monthly_spent = monthly_bd.total_amount if monthly_bd else ZERO
+    ytd_spent = ytd_bd.total_amount if ytd_bd else ZERO
 
     monthly_budget = effective.monthly_amount if effective else None
     budgets_through_month = [
         b for b in ctx.year_budgets if b.group_id == gid and b.month <= ctx.month
     ]
     ytd_budget_val = (
-        sum((b.monthly_amount for b in budgets_through_month), Decimal(0))
+        sum((b.monthly_amount for b in budgets_through_month), ZERO)
         if budgets_through_month
         else None
     )
 
     household_spend, personal_spend = (
-        source_split([monthly_bd]) if monthly_bd else (Decimal(0), Decimal(0))
+        source_split([monthly_bd]) if monthly_bd else (ZERO, ZERO)
     )
 
     return CategoryGroupBudgetStatus(
@@ -202,7 +203,7 @@ def _build_group_status(
         if ytd_budget_val is not None
         else None,
         average_monthly_spending=(
-            ctx.avg_spending.get(gid, Decimal(0)) if gid is not None else Decimal(0)
+            ctx.avg_spending.get(gid, ZERO) if gid is not None else ZERO
         ),
         categories=monthly_bd.categories if monthly_bd else [],
         ytd_categories=ytd_bd.categories if ytd_bd else [],
@@ -217,7 +218,7 @@ def _uncategorized_status_if_present(
 ) -> CategoryGroupBudgetStatus | None:
     """Synthesize the Uncategorized row when spending exists in categories
     with no group mapping — otherwise that spend vanishes from every status
-    and grand total (v1.7.2). Never budgetable: group_id=None has no
+    and grand total. Never budgetable: group_id=None has no
     CategoryGroup entity behind it."""
     if None not in ctx.month_by_group and None not in ctx.ytd_by_group:
         return None
@@ -234,7 +235,7 @@ def _assemble_overview(
     unbudgeted = [s for s in statuses if s.monthly_budget is None]
 
     budgeted.sort(
-        key=lambda s: (s.monthly_spent - (s.monthly_budget or Decimal(0)),),
+        key=lambda s: (s.monthly_spent - (s.monthly_budget or ZERO),),
         reverse=True,
     )
     unbudgeted.sort(key=lambda s: s.monthly_spent, reverse=True)
@@ -245,23 +246,23 @@ def _assemble_overview(
         group_statuses=[*budgeted, *unbudgeted],
         total_monthly_budget=sum(
             (s.monthly_budget for s in budgeted if s.monthly_budget),
-            Decimal(0),
+            ZERO,
         ),
-        total_monthly_spent=sum((s.monthly_spent for s in budgeted), Decimal(0)),
+        total_monthly_spent=sum((s.monthly_spent for s in budgeted), ZERO),
         # YTD totals span every group with a YTD budget OR YTD spend — not
         # just groups budgeted in the *viewed* month. A group budgeted
         # Jan-Feb but not the viewed March still contributes its YTD spend
         # and budget; otherwise its own row would outrun the Total (US-BUDGET-3).
         total_ytd_budget=sum(
-            (s.ytd_budget for s in statuses if s.ytd_budget is not None), Decimal(0)
+            (s.ytd_budget for s in statuses if s.ytd_budget is not None), ZERO
         ),
         total_ytd_spent=sum(
             (
                 s.ytd_spent
                 for s in statuses
-                if s.ytd_budget is not None or s.ytd_spent != Decimal(0)
+                if s.ytd_budget is not None or s.ytd_spent != ZERO
             ),
-            Decimal(0),
+            ZERO,
         ),
         spending_drift=spending_drift,
     )

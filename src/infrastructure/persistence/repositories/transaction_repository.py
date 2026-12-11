@@ -133,9 +133,6 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         await self._session.flush()
         return entities
 
-    async def _query(self, *filters: ColumnElement[bool]) -> list[Transaction]:
-        return await self._where(*filters)
-
     @staticmethod
     def _tag_filter(tags: tuple[str, ...] | None) -> list[ColumnElement[bool]]:
         if not tags:
@@ -153,7 +150,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         """Rows in a window. `payer_only` leaves out joint accounts' rows,
         which have no payer."""
         payer_filter = [TransactionModel.payer_person_id.is_not(None)]
-        return await self._query(
+        return await self._where(
             TransactionModel.date >= start_date.isoformat(),
             TransactionModel.date <= end_date.isoformat(),
             *self._tag_filter(tags),
@@ -161,14 +158,14 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         )
 
     async def get_household_by_year(self, year: int) -> list[Transaction]:
-        return await self._query(
+        return await self._where(
             TransactionModel.date.startswith(date_year_prefix(year)),
             TransactionModel.household.is_(True),
             TransactionModel.is_settlement.is_(False),
         )
 
     async def get_by_year(self, year: int) -> list[Transaction]:
-        return await self._query(
+        return await self._where(
             TransactionModel.date.startswith(date_year_prefix(year)),
             TransactionModel.is_settlement.is_(False),
         )
@@ -180,7 +177,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         *,
         tags: tuple[str, ...] | None = None,
     ) -> list[Transaction]:
-        return await self._query(
+        return await self._where(
             TransactionModel.date >= start_date.isoformat(),
             TransactionModel.date <= end_date.isoformat(),
             TransactionModel.household.is_(True),
@@ -207,7 +204,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         *,
         tags: tuple[str, ...] | None = None,
     ) -> list[Transaction]:
-        return await self._query(
+        return await self._where(
             TransactionModel.date >= start_date.isoformat(),
             TransactionModel.date <= end_date.isoformat(),
             *self._settlement_relevant_filters(),
@@ -216,7 +213,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
 
     async def get_all_settlement_relevant(self) -> list[Transaction]:
         """All-time fetch for the settlement ledger — no date bounds."""
-        return await self._query(*self._settlement_relevant_filters())
+        return await self._where(*self._settlement_relevant_filters())
 
     async def get_by_person_and_date_range(
         self,
@@ -232,7 +229,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         share of those rows is their personal spending (v1.7.2). Joint rows
         have no payer and are never returned."""
         pid = str(person_id)
-        return await self._query(
+        return await self._where(
             TransactionModel.date >= start_date.isoformat(),
             TransactionModel.date <= end_date.isoformat(),
             (TransactionModel.payer_person_id == pid)
@@ -268,7 +265,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         effective_date = func.coalesce(
             TransactionModel.original_date, TransactionModel.date
         )
-        return await self._query(
+        return await self._where(
             self._account_filter(account_ids),
             effective_date >= start_date.isoformat(),
             effective_date <= end_date.isoformat(),
@@ -278,7 +275,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         """Every row in the given accounts, at any date."""
         if not account_ids:
             return []
-        return await self._query(self._account_filter(account_ids))
+        return await self._where(self._account_filter(account_ids))
 
     _IMMUTABLE_KEYS = frozenset({
         "account",
@@ -402,7 +399,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
             if excluding_account_ids
             else []
         )
-        return await self._query(
+        return await self._where(
             exists(
                 select(1)
                 .select_from(tag)

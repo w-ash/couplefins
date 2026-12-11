@@ -14,7 +14,7 @@ import json
 import os
 import sys
 
-from src.config.logging import setup_stderr_logging
+from src.config.logging import setup_logging
 from src.interface.mcp.install import ENV_PERSON
 
 
@@ -24,7 +24,7 @@ def _person_from_env() -> str:
 
 
 def _serve() -> None:
-    setup_stderr_logging()
+    setup_logging(stdio=True)
     person_name = _person_from_env()
     if not person_name:
         print(
@@ -44,7 +44,6 @@ def _serve() -> None:
 def _install(argv: list[str]) -> None:
     from src.interface.mcp.install import (
         CLIENTS,
-        SUPPORTED_CLIENTS,
         build_client_config,
         claude_code_command,
     )
@@ -54,7 +53,7 @@ def _install(argv: list[str]) -> None:
     # `install <client> [person]`. A leading client key is never treated as
     # a person named "cursor" — silently embedding a client key as the
     # person would fail every tool call after registration.
-    if argv and argv[0] in SUPPORTED_CLIENTS:
+    if argv and argv[0] in CLIENTS:
         client = argv[0]
         person_name = argv[1] if len(argv) > 1 else _person_from_env()
     else:
@@ -67,9 +66,9 @@ def _install(argv: list[str]) -> None:
             file=sys.stderr,
         )
         raise SystemExit(2)
-    if client not in SUPPORTED_CLIENTS:
+    if client not in CLIENTS:
         print(
-            f"Unknown client {client!r}. Supported: {', '.join(SUPPORTED_CLIENTS)}",
+            f"Unknown client {client!r}. Supported: {', '.join(CLIENTS)}",
             file=sys.stderr,
         )
         raise SystemExit(2)

@@ -6,9 +6,11 @@ from attrs import evolve
 import pytest
 
 from src.domain.entities.category import Category
+from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError
 from src.domain.reconciliation import (
     PersonSummary,
+    ReconciliationSummary,
     SettlementResult,
     _compute_settlement,
     compute_gross_settlement,
@@ -21,6 +23,18 @@ from tests.fixtures.factories import (
     make_category_group,
     make_transaction,
 )
+
+
+def _reconcile(txs: list[Transaction]) -> ReconciliationSummary:
+    """Reconcile January 2026 for Alice and Bob, with no categories."""
+    return reconcile(
+        txs,
+        [ALICE, BOB],
+        [],
+        [],
+        start_date=date(2026, 1, 1),
+        end_date=date(2026, 1, 31),
+    )
 
 
 def test_equal_split_both_paid_equally() -> None:
@@ -37,14 +51,7 @@ def test_equal_split_both_paid_equally() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.transaction_count == 2
     assert result.total_household_spending == Decimal("200.00")
@@ -66,14 +73,7 @@ def test_one_person_paid_everything() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.settlement is not None
     assert result.settlement.amount == Decimal("80.00")
@@ -90,14 +90,7 @@ def test_70_30_split() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.settlement is not None
     # Alice paid 100, her share is 70. Bob's share is 30.
@@ -121,14 +114,7 @@ def test_mixed_splits() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.settlement is not None
     # Alice paid 100, share = 50 + 60 = 110 → net_owed = 10
@@ -152,14 +138,7 @@ def test_refund_reduces_settlement() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.total_household_spending == Decimal("100.00")
     assert result.total_household_refunds == Decimal("20.00")
@@ -181,14 +160,7 @@ def test_100_0_split() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.settlement is not None
     # Alice paid 100, her share is 100, Bob's share is 0.
@@ -204,14 +176,7 @@ def test_0_100_split() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.settlement is not None
     # Alice paid 100, her share is 0, Bob's share is 100.
@@ -223,14 +188,7 @@ def test_0_100_split() -> None:
 
 def test_empty_transactions() -> None:
 
-    result = reconcile(
-        [],
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile([])
 
     assert result.transaction_count == 0
     assert result.total_household_spending == Decimal(0)
@@ -250,14 +208,7 @@ def test_single_transaction() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.transaction_count == 1
     assert result.total_household_spending == Decimal("50.00")
@@ -316,14 +267,7 @@ def test_unmapped_category_becomes_uncategorized() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert len(result.category_group_breakdowns) == 1
     breakdown = result.category_group_breakdowns[0]
@@ -383,14 +327,7 @@ def test_rounding_fractional_cents() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     alice_summary = next(s for s in result.person_summaries if s.person_id == ALICE.id)
     bob_summary = next(s for s in result.person_summaries if s.person_id == BOB.id)
@@ -413,14 +350,7 @@ def test_all_refunds_no_expenses() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.total_household_spending == Decimal(0)
     assert result.total_household_refunds == Decimal("80.00")
@@ -454,14 +384,7 @@ def test_personal_transactions_excluded() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.transaction_count == 1
     assert result.total_household_spending == Decimal("100.00")
@@ -482,14 +405,7 @@ def test_excluded_transactions_not_in_settlement() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.transaction_count == 1
     assert result.total_household_spending == Decimal("60.00")
@@ -510,14 +426,7 @@ def test_settlement_transactions_not_in_reconciliation() -> None:
         ),
     ]
 
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
 
     assert result.transaction_count == 1
     assert result.total_household_spending == Decimal("60.00")
@@ -546,14 +455,7 @@ def test_mixed_odd_cent_amounts_pass_zero_sum() -> None:
     ]
 
     # Should complete without InvariantViolationError
-    result = reconcile(
-        txs,
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile(txs)
     assert result.settlement is not None
 
 
@@ -623,14 +525,7 @@ def test_joint_rows_never_enter_settlement() -> None:
     joint = make_transaction(joint=True, amount=Decimal("-500.00"))
     joint_split = evolve(joint, id=uuid.uuid4(), payer_percentage=50)
 
-    result = reconcile(
-        [split, joint, joint_split],
-        [ALICE, BOB],
-        [],
-        [],
-        start_date=date(2026, 1, 1),
-        end_date=date(2026, 1, 31),
-    )
+    result = _reconcile([split, joint, joint_split])
 
     assert result.split_transactions == [split]
     assert result.total_household_spending == Decimal("100.00")

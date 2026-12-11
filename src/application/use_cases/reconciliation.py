@@ -19,20 +19,16 @@ from src.application.use_cases._shared.transaction_reads import (
     fetch_settlement_rows,
     with_shares,
 )
-from src.application.use_cases._shared.transactions import (
-    find_all_unmapped_categories,
-)
 from src.application.use_cases._shared.upload_status import (
     UploadStatus,
-    build_upload_statuses,
+    load_upload_statuses,
 )
+from src.domain import months
+from src.domain.categories import find_all_unmapped_categories
 from src.domain.entities.category_group import GroupKind
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
-from src.domain.months import (
-    month_bounds,
-    single_month,
-)
+from src.domain.months import MonthKey
 from src.domain.reconciliation import (
     ReconciliationSummary,
     compute_gross_settlement,
@@ -47,50 +43,14 @@ class GetReconciliationCommand:
 
     start_date: date
     end_date: date
-    single_month: tuple[int, int] | None
     scope: ReconciliationScope = "household"
     person_id: UUID | None = None
     tag_filter: TagFilter = ANY_TAGS
 
-    @classmethod
-    def from_month(
-        cls,
-        year: int,
-        month: int,
-        *,
-        scope: ReconciliationScope = "household",
-        person_id: UUID | None = None,
-        tag_filter: TagFilter = ANY_TAGS,
-    ) -> GetReconciliationCommand:
-        start, end = month_bounds(year, month)
-        return cls(
-            start_date=start,
-            end_date=end,
-            single_month=(year, month),
-            scope=scope,
-            person_id=person_id,
-            tag_filter=tag_filter,
-        )
-
-    @classmethod
-    def from_range(
-        cls,
-        start_date: date,
-        end_date: date,
-        *,
-        scope: ReconciliationScope = "household",
-        person_id: UUID | None = None,
-        tag_filter: TagFilter = ANY_TAGS,
-    ) -> GetReconciliationCommand:
-        single = single_month(start_date, end_date)
-        return cls(
-            start_date=start_date,
-            end_date=end_date,
-            single_month=single,
-            scope=scope,
-            person_id=person_id,
-            tag_filter=tag_filter,
-        )
+    @property
+    def single_month(self) -> MonthKey | None:
+        """The month the window spans exactly, else None."""
+        return months.single_month(self.start_date, self.end_date)
 
 
 @define(frozen=True, slots=True)
@@ -129,16 +89,12 @@ async def get_reconciliation(
         tag_filter=command.tag_filter,
     )
     transactions = rows.listed
-    uploads = await uow.uploads.get_by_person_ids_with_transactions_in_date_range(
-        ctx.person_ids, command.start_date, command.end_date
-    )
 
     is_finalized: bool | None = None
     finalized_at: datetime | None = None
-    if command.single_month:
-        is_finalized, finalized_at = await load_period_status(
-            uow, *command.single_month
-        )
+    single_month = command.single_month
+    if single_month:
+        is_finalized, finalized_at = await load_period_status(uow, *single_month)
 
     summary = reconcile(
         rows.spending,
@@ -161,7 +117,7 @@ async def get_reconciliation(
         settlement=compute_gross_settlement(settlement_txs, ctx.person_ids),
     )
 
-    upload_statuses = build_upload_statuses(ctx.persons, uploads)
+    upload_statuses = await load_upload_statuses(uow, ctx, window)
     tx_categories = {tx.category for tx in transactions}
     unmapped = find_all_unmapped_categories(ctx.categories, tx_categories)
 
@@ -175,8 +131,8 @@ async def get_reconciliation(
         persons=ctx.persons,
         is_finalized=is_finalized,
         finalized_at=finalized_at,
-        year=command.single_month[0] if command.single_month else None,
-        month=command.single_month[1] if command.single_month else None,
+        year=single_month[0] if single_month else None,
+        month=single_month[1] if single_month else None,
         latest_transaction_month=latest_month,
         spending_transactions=rows.spending,
         category_kinds=ctx.category_kinds,

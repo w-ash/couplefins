@@ -54,10 +54,6 @@ class RateLimitExceededError(DomainError):
     pass
 
 
-class AnthropicApiError(DomainError):
-    pass
-
-
 class TrackerClosedError(DomainError):
     pass
 

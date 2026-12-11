@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from src.config.settings import get_settings, reset_settings
+from src.config.settings import get_settings
 from src.infrastructure.persistence.database.db_connection import run_migrations
 from src.infrastructure.persistence.models import Base
 
@@ -69,7 +69,7 @@ def _setup_test_schema() -> None:
     # Drop before upgrading so stale state — e.g. tables without an
     # alembic_version row — can't trip the migration with DuplicateTable.
     os.environ["DATABASE__URL"] = _get_test_db_url()
-    reset_settings()
+    get_settings.cache_clear()
     sync_url = get_settings().database.sync_url
     engine = create_engine(sync_url)
     with engine.begin() as conn:
@@ -103,7 +103,7 @@ async def app_client(
 
     url = _get_test_db_url()
     os.environ["DATABASE__URL"] = url
-    reset_settings()
+    get_settings.cache_clear()
     reset_engine_cache()
 
     from src.application.runner import execute_use_case
@@ -127,7 +127,7 @@ async def app_client(
     finally:
         await _truncate_all(_get_engine())
         await dispose_engine()
-        reset_settings()
+        get_settings.cache_clear()
 
 
 @pytest.fixture

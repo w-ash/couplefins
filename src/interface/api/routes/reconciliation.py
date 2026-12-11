@@ -7,17 +7,18 @@ from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import periods, reconciliation
+from src.application.use_cases._shared.command_validators import person_for_scope
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases.periods import (
     FinalizePeriodCommand,
     UnfinalizePeriodCommand,
 )
 from src.application.use_cases.reconciliation import GetReconciliationCommand
-from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
+from src.domain.months import month_bounds
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.events.event_bus import event_bus
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.reconciliation import (
     FinalizePeriodRequest,
     PeriodStatusResponse,
@@ -32,10 +33,9 @@ router = APIRouter(tags=["reconciliation"], dependencies=[Depends(get_current_us
 @router.get("/reconciliation")
 async def get_reconciliation(
     query: Annotated[ReconciliationQuery, Query()],
-    current_user: Annotated[Person, Depends(get_current_user)],
+    current_user: CurrentUser,
 ) -> ReconciliationResponse:
-    person_id = current_user.id if query.scope in {"personal", "all"} else None
-    command = _build_command(query, person_id)
+    command = _build_command(query, person_for_scope(query.scope, current_user))
     result = await execute_use_case(reconciliation.get_reconciliation, command)
     return ReconciliationResponse.from_result(result)
 
@@ -60,21 +60,12 @@ def _build_command(
             raise ValidationError("Both start_date and end_date are required.")
         if start_date > end_date:
             raise ValidationError("start_date must be <= end_date.")
-        return GetReconciliationCommand.from_range(
-            start_date,
-            end_date,
-            scope=query.scope,
-            person_id=person_id,
-            tag_filter=tag_filter,
-        )
-
-    now = datetime.datetime.now(UTC).date()
-    return GetReconciliationCommand.from_month(
-        query.year or now.year,
-        query.month or now.month,
-        scope=query.scope,
-        person_id=person_id,
-        tag_filter=tag_filter,
+        window = (start_date, end_date)
+    else:
+        now = datetime.datetime.now(UTC).date()
+        window = month_bounds(query.year or now.year, query.month or now.month)
+    return GetReconciliationCommand(
+        *window, scope=query.scope, person_id=person_id, tag_filter=tag_filter
     )
 
 

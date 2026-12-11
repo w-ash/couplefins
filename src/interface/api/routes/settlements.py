@@ -14,7 +14,7 @@ from src.application.use_cases.settlements import (
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
 from src.infrastructure.events.event_bus import event_bus
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.settlements import (
     DeleteSettlementResponse,
     MarkTransactionRequest,
@@ -38,7 +38,7 @@ def _assert_participant(current_user: Person, from_id: UUID, to_id: UUID) -> Non
 @router.post("/settlements", status_code=201)
 async def record_settlement(
     body: RecordSettlementRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> RecordSettlementResponse:
     _assert_participant(current_user, body.from_person_id, body.to_person_id)
     command = RecordSettlementCommand(
@@ -62,7 +62,7 @@ async def record_settlement(
 @router.post("/settlements/waive", status_code=201)
 async def waive_settlement(
     body: RecordWaivedSettlementRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> RecordSettlementResponse:
     _assert_participant(current_user, body.from_person_id, body.to_person_id)
     command = RecordWaivedSettlementCommand(
@@ -89,7 +89,6 @@ async def get_settle_up_data(year: int, month: int) -> SettleUpDataResponse:
 @router.delete("/settlements/{settlement_id}", status_code=200)
 async def delete_settlement(
     settlement_id: UUID,
-    _current_user: Person = Depends(get_current_user),
 ) -> DeleteSettlementResponse:
     await execute_use_case(settlements.delete_settlement, settlement_id)
     event_bus.broadcast("settlements")
@@ -99,7 +98,6 @@ async def delete_settlement(
 @router.post("/settlements/mark-transaction", status_code=200)
 async def mark_transaction_as_settlement(
     body: MarkTransactionRequest,
-    _current_user: Person = Depends(get_current_user),
 ) -> MarkTransactionResponse:
     await execute_use_case(
         settlements.mark_transaction_as_settlement,
@@ -136,7 +134,6 @@ async def get_settlement_candidates(
 async def unlink_settlement_transaction(
     settlement_id: UUID,
     transaction_id: UUID,
-    _current_user: Person = Depends(get_current_user),
 ) -> dict[str, bool]:
     unlinked = await execute_use_case(
         settlements.unlink_settlement_transaction, settlement_id, transaction_id

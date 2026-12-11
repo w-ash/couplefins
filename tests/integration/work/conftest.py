@@ -3,7 +3,7 @@ from collections.abc import Callable, Generator
 from httpx import AsyncClient
 import pytest
 
-from src.config.settings import reset_settings
+from src.config.settings import get_settings
 from tests.integration.conftest import Couple
 from tests.integration.work._work import WorkApi
 
@@ -22,7 +22,7 @@ def set_tracker_open(
 
     def _set(open_: bool) -> None:
         monkeypatch.setenv("TRACKER__OPEN", "true" if open_ else "false")
-        reset_settings()
+        get_settings.cache_clear()
 
     yield _set
-    reset_settings()
+    get_settings.cache_clear()

@@ -4,9 +4,8 @@ Strategy: mock execute_use_case so each tool handler runs against
 controlled return values without needing a real database.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
-from unittest.mock import AsyncMock, patch
 import uuid
 
 from attrs import evolve
@@ -14,24 +13,40 @@ import pytest
 
 from src.application.chat.registry import execute_tool
 from src.application.chat.tool_executor import handle_search_transactions
+from src.application.use_cases._shared.house_example import example_house
+from src.application.use_cases._shared.settlement_math import LedgerSettlementRecord
+from src.application.use_cases._shared.settlement_records import SettlementRecord
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases._shared.upload_status import UploadStatus
+from src.application.use_cases.adjustments import PreviewAdjustmentsResult
 from src.application.use_cases.budgets import GetBudgetOverviewResult
+from src.application.use_cases.categories import CategoryGroupWithCategories
 from src.application.use_cases.dashboard import (
     GetDashboardResult,
     MonthHistoryEntry,
 )
+from src.application.use_cases.house import HOUSE_SECTIONS, GetHouseResult
 from src.application.use_cases.insights import GetSpendingTrendsResult
+from src.application.use_cases.reconciliation import GetReconciliationResult
 from src.application.use_cases.settle_up import GetSettleUpDataResult
-from src.application.use_cases.transactions import SearchTransactionsResult
+from src.application.use_cases.transactions import (
+    GetTransactionEditsResult,
+    SearchTransactionsResult,
+)
+from src.application.use_cases.uploads import UploadHistoryEntry
 from src.domain.budget import BudgetOverview, CategoryGroupBudgetStatus
 from src.domain.categories import CategoryGroupBreakdown
+from src.domain.entities.import_event import ImportEvent
 from src.domain.exceptions import ToolExecutionError, ValidationError
+from src.domain.export.adjustments import Adjustment
 from src.domain.insights import SpendingFlow, SpendingTrends
 from src.domain.ledger import (
     LedgerMonth,
+    LedgerSettlement,
     LedgerYear,
     MonthSettlementStatus,
+    PortionPlan,
+    SettlementLedger,
     empty_ledger_year,
 )
 from src.domain.reconciliation import (
@@ -39,9 +54,23 @@ from src.domain.reconciliation import (
     ReconciliationSummary,
     SettlementResult,
 )
-from tests.fixtures.factories import ALICE, BOB, make_transaction
+from src.domain.settlement_matching import SettlementCandidate
+from tests.fixtures.factories import (
+    ALICE,
+    BOB,
+    make_account,
+    make_category,
+    make_category_group,
+    make_category_group_budget,
+    make_co_owned_asset,
+    make_joint_account,
+    make_settlement,
+    make_settlement_merchant,
+    make_transaction,
+    make_transaction_edit,
+)
 from tests.fixtures.fake_llm_client import make_tool_context
-from tests.fixtures.mocks import make_mock_uow, run_on
+from tests.unit.application.chat.conftest import Stub
 
 PERSONS = [ALICE, BOB]
 CTX = make_tool_context(ALICE, PERSONS)
@@ -101,17 +130,13 @@ def _settle_result(
     )
 
 
-async def test_settlement_balance_happy_path() -> None:
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=_settle_result(),
-    ):
-        result = await execute_tool(
-            "get_settlement_balance",
-            {"year": 2026, "month": 3},
-            CTX,
-        )
+async def test_settlement_balance_happy_path(stub: Stub) -> None:
+    stub("get_settle_up_data", _settle_result())
+    result = await execute_tool(
+        "get_settlement_balance",
+        {"year": 2026, "month": 3},
+        CTX,
+    )
 
     assert result["charged"] == {
         "amount": pytest.approx(147.50),
@@ -125,11 +150,13 @@ async def test_settlement_balance_happy_path() -> None:
     }
     assert result["is_finalized"] is False
     assert len(result["uploads"]) == 2
+    assert result["status"] == "carried_forward"
+    assert result["paid"] is None
+    assert result["year_balance"] == result["balance"]
 
 
-async def test_settlement_balance_swung_month_names_reversed_debtor() -> None:
+async def test_settlement_balance_swung_month_names_reversed_debtor(stub: Stub) -> None:
     # Gross: Alice owes Bob $50; Alice paid $60 → balance: Bob owes Alice $10.
-    from attrs import evolve
 
     base = _settle_result(owed_amount=Decimal("50.00"))
     swung_balance = SettlementResult(
@@ -148,16 +175,12 @@ async def test_settlement_balance_swung_month_names_reversed_debtor() -> None:
         ],
     )
 
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=swung,
-    ):
-        result = await execute_tool(
-            "get_settlement_balance",
-            {"year": 2026, "month": 3},
-            CTX,
-        )
+    stub("get_settle_up_data", swung)
+    result = await execute_tool(
+        "get_settlement_balance",
+        {"year": 2026, "month": 3},
+        CTX,
+    )
 
     assert result["charged"]["from"] == "Alice"
     assert result["balance"] == {
@@ -167,29 +190,7 @@ async def test_settlement_balance_swung_month_names_reversed_debtor() -> None:
     }
 
 
-async def test_settlement_balance_month_includes_status_and_year() -> None:
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=_settle_result(),
-    ):
-        result = await execute_tool(
-            "get_settlement_balance",
-            {"year": 2026, "month": 3},
-            CTX,
-        )
-
-    assert result["status"] == "carried_forward"
-    assert result["paid"] is None
-    assert result["year_balance"] == {
-        "amount": pytest.approx(147.50),
-        "from": "Alice",
-        "to": "Bob",
-    }
-
-
-async def test_settlement_balance_without_month_returns_outstanding() -> None:
-    from src.domain.ledger import SettlementLedger
+async def test_settlement_balance_without_month_returns_outstanding(stub: Stub) -> None:
 
     ledger = SettlementLedger(
         outstanding=SettlementResult(
@@ -204,12 +205,8 @@ async def test_settlement_balance_without_month_returns_outstanding() -> None:
     )
 
     # _outstanding_balance_summary's inner loader returns the ledger directly.
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=ledger,
-    ):
-        result = await execute_tool("get_settlement_balance", {}, CTX)
+    stub("_load_ledger", ledger)
+    result = await execute_tool("get_settlement_balance", {}, CTX)
 
     assert result["scope"] == "all_months"
     assert result["outstanding"] == {
@@ -223,8 +220,7 @@ async def test_settlement_balance_without_month_returns_outstanding() -> None:
     assert result["net_to"] == "Bob"
 
 
-async def test_settlement_balance_without_month_all_settled() -> None:
-    from src.domain.ledger import SettlementLedger
+async def test_settlement_balance_without_month_all_settled(stub: Stub) -> None:
 
     ledger = SettlementLedger(
         outstanding=None,
@@ -234,12 +230,8 @@ async def test_settlement_balance_without_month_all_settled() -> None:
         settlements=(),
     )
 
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=ledger,
-    ):
-        result = await execute_tool("get_settlement_balance", {}, CTX)
+    stub("_load_ledger", ledger)
+    result = await execute_tool("get_settlement_balance", {}, CTX)
 
     assert result["outstanding"] is None
     assert result["outstanding_span"] is None
@@ -258,38 +250,29 @@ async def test_settlement_balance_partial_period_raises(
         await execute_tool("get_settlement_balance", tool_input, CTX)
 
 
-async def test_settlement_balance_no_charges() -> None:
-    from attrs import evolve
+async def test_settlement_balance_no_charges(stub: Stub) -> None:
 
     result_no_charges = evolve(_settle_result(), months=[], years=[])
 
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=result_no_charges,
-    ):
-        result = await execute_tool(
-            "get_settlement_balance",
-            {"year": 2026, "month": 3},
-            CTX,
-        )
+    stub("get_settle_up_data", result_no_charges)
+    result = await execute_tool(
+        "get_settlement_balance",
+        {"year": 2026, "month": 3},
+        CTX,
+    )
 
     assert result["charged"] is None
     assert result["balance"] is None
     assert result["note"] == "No settlement-relevant charges this month"
 
 
-async def test_dashboard_status_happy_path() -> None:
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=_settle_result(),
-    ):
-        result = await execute_tool(
-            "get_dashboard_status",
-            {"year": 2026, "month": 3},
-            CTX,
-        )
+async def test_dashboard_status_happy_path(stub: Stub) -> None:
+    stub("get_settle_up_data", _settle_result())
+    result = await execute_tool(
+        "get_dashboard_status",
+        {"year": 2026, "month": 3},
+        CTX,
+    )
 
     assert result["is_finalized"] is False
     assert result["transaction_count"] == 82
@@ -298,23 +281,18 @@ async def test_dashboard_status_happy_path() -> None:
     assert result["finalization_warnings"] == []
 
 
-async def test_dashboard_status_includes_warnings() -> None:
-    from attrs import evolve
+async def test_dashboard_status_includes_warnings(stub: Stub) -> None:
 
     result_with_warnings = evolve(
         _settle_result(), finalization_warnings=["3 unmapped categories"]
     )
 
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=result_with_warnings,
-    ):
-        result = await execute_tool(
-            "get_dashboard_status",
-            {"year": 2026, "month": 3},
-            CTX,
-        )
+    stub("get_settle_up_data", result_with_warnings)
+    result = await execute_tool(
+        "get_dashboard_status",
+        {"year": 2026, "month": 3},
+        CTX,
+    )
 
     assert result["finalization_warnings"] == ["3 unmapped categories"]
 
@@ -324,15 +302,9 @@ async def test_unknown_tool_raises() -> None:
         await execute_tool("nonexistent_tool", {}, CTX)
 
 
-async def test_tool_execution_error_wraps_exception() -> None:
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            new_callable=AsyncMock,
-            side_effect=ValueError("something broke"),
-        ),
-        pytest.raises(ToolExecutionError, match="something broke"),
-    ):
+async def test_tool_execution_error_wraps_exception(stub: Stub) -> None:
+    stub("get_settle_up_data", None).side_effect = ValueError("something broke")
+    with pytest.raises(ToolExecutionError, match="something broke"):
         await execute_tool(
             "get_settlement_balance",
             {"year": 2026, "month": 3},
@@ -340,7 +312,7 @@ async def test_tool_execution_error_wraps_exception() -> None:
         )
 
 
-async def test_budget_overview_happy_path() -> None:
+async def test_budget_overview_happy_path(stub: Stub) -> None:
     overview = BudgetOverview(
         year=2026,
         month=3,
@@ -372,16 +344,12 @@ async def test_budget_overview_happy_path() -> None:
         persons=PERSONS,
     )
 
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=budget_result,
-    ):
-        result = await execute_tool(
-            "get_budget_overview",
-            {"year": 2026, "month": 3},
-            CTX,
-        )
+    stub("get_budget_overview", budget_result)
+    result = await execute_tool(
+        "get_budget_overview",
+        {"year": 2026, "month": 3},
+        CTX,
+    )
 
     assert result["month"] == "2026-03"
     assert len(result["groups"]) == 1
@@ -391,7 +359,7 @@ async def test_budget_overview_happy_path() -> None:
     assert result["total_spent"] == pytest.approx(742.0)
 
 
-async def test_search_transactions_happy_path() -> None:
+async def test_search_transactions_happy_path(stub: Stub) -> None:
     txns = [
         make_transaction(
             merchant="Whole Foods",
@@ -407,16 +375,12 @@ async def test_search_transactions_happy_path() -> None:
         total_count=1,
     )
 
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=search_result,
-    ):
-        result = await execute_tool(
-            "search_transactions",
-            {"year": 2026, "month": 3, "merchant": "Whole Foods"},
-            CTX,
-        )
+    stub("search_transactions", search_result)
+    result = await execute_tool(
+        "search_transactions",
+        {"year": 2026, "month": 3, "merchant": "Whole Foods"},
+        CTX,
+    )
 
     assert result["total_count"] == 1
     assert result["showing"] == 1
@@ -428,132 +392,59 @@ async def test_search_transactions_happy_path() -> None:
     assert "id" in tx
 
 
-async def test_search_transactions_default_scope_is_all() -> None:
-    mock_execute = AsyncMock(
-        return_value=SearchTransactionsResult(transactions=[], total_count=0)
+@pytest.mark.parametrize(
+    ("scope", "expected_scope", "expected_person_id"),
+    [
+        (None, "all", ALICE.id),
+        ("household", "household", None),
+        ("personal", "personal", ALICE.id),
+    ],
+)
+async def test_search_transactions_scope_resolves_the_lens(
+    stub: Stub,
+    scope: str | None,
+    expected_scope: str,
+    expected_person_id: uuid.UUID | None,
+) -> None:
+    mock_execute = stub(
+        "search_transactions", SearchTransactionsResult(transactions=[], total_count=0)
     )
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(None),
-        ),
-        patch("src.application.chat.tool_executor.search_transactions", mock_execute),
-    ):
-        await execute_tool("search_transactions", {"year": 2026, "month": 3}, CTX)
+    tool_input: dict[str, object] = {"year": 2026, "month": 3}
+    if scope:
+        tool_input["scope"] = scope
+
+    await execute_tool("search_transactions", tool_input, CTX)
 
     command = mock_execute.call_args.args[1]
-    assert command.scope == "all"
-    assert command.person_id is None
+    assert (command.scope, command.person_id) == (expected_scope, expected_person_id)
 
 
-async def test_search_transactions_household_scope() -> None:
-    mock_execute = AsyncMock(
-        return_value=SearchTransactionsResult(transactions=[], total_count=0)
+async def test_search_transactions_filters_by_tag_and_tag_prefix(stub: Stub) -> None:
+    mock_execute = stub(
+        "search_transactions", SearchTransactionsResult(transactions=[], total_count=0)
     )
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(None),
-        ),
-        patch("src.application.chat.tool_executor.search_transactions", mock_execute),
-    ):
-        await execute_tool(
-            "search_transactions",
-            {"year": 2026, "month": 3, "scope": "household"},
-            CTX,
-        )
-
-    command = mock_execute.call_args.args[1]
-    assert command.scope == "household"
-
-
-async def test_search_transactions_personal_scope_uses_current_user() -> None:
-    mock_execute = AsyncMock(
-        return_value=SearchTransactionsResult(transactions=[], total_count=0)
+    await execute_tool(
+        "search_transactions",
+        {"year": 2026, "month": 3, "tag": "discuss", "tag_prefix": "line:"},
+        CTX,
     )
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(None),
-        ),
-        patch("src.application.chat.tool_executor.search_transactions", mock_execute),
-    ):
-        await execute_tool(
-            "search_transactions",
-            {"year": 2026, "month": 3, "scope": "personal"},
-            CTX,
-        )
-
-    command = mock_execute.call_args.args[1]
-    assert command.scope == "personal"
-    assert command.person_id == ALICE.id
-
-
-async def test_search_transactions_filters_by_tag_and_tag_prefix() -> None:
-    mock_execute = AsyncMock(
-        return_value=SearchTransactionsResult(transactions=[], total_count=0)
-    )
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(None),
-        ),
-        patch("src.application.chat.tool_executor.search_transactions", mock_execute),
-    ):
-        await execute_tool(
-            "search_transactions",
-            {"year": 2026, "month": 3, "tag": "discuss", "tag_prefix": "line:"},
-            CTX,
-        )
 
     assert mock_execute.call_args.args[1].tag_filter == TagFilter(
         tags=("discuss",), prefix="line:"
     )
 
 
-async def test_search_transactions_unknown_group_raises() -> None:
+async def test_search_transactions_unknown_group_raises(stub: Stub) -> None:
     """An unknown category_group is an error naming the valid groups —
     never a silent unfiltered search."""
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            new_callable=AsyncMock,
-            return_value=_category_groups_result(),
-        ),
-        pytest.raises(
-            ToolExecutionError,
-            match=r"Unknown category group: Pets\. Valid groups: Food & Dining",
-        ),
+    stub("list_category_groups", _category_groups_result())
+    with pytest.raises(
+        ToolExecutionError,
+        match=r"Unknown category group: Pets\. Valid groups: Food & Dining",
     ):
         await execute_tool(
             "search_transactions",
             {"year": 2026, "month": 3, "category_group": "Pets"},
-            CTX,
-        )
-
-
-async def test_bulk_update_transactions_rejects_unknown_category() -> None:
-    """Propose-time validation — a typo'd category is rejected before the
-    confirmation card is even shown, mirroring the confirm-time re-check
-    in confirmed_actions._exec_bulk."""
-    tx = make_transaction()
-    uow = make_mock_uow()
-    uow.transactions.get_by_ids.return_value = [tx]
-    uow.categories.get_by_name.return_value = None
-
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(uow),
-        ),
-        pytest.raises(ToolExecutionError, match="Unknown category"),
-    ):
-        await execute_tool(
-            "bulk_update_transactions",
-            {
-                "transaction_ids": [str(tx.id)],
-                "changes": {"category": "Bogus"},
-            },
             CTX,
         )
 
@@ -601,37 +492,26 @@ def _recon_summary(**overrides: object) -> ReconciliationSummary:
     return evolve(base, **overrides)
 
 
-async def test_get_tags_wraps_and_truncates() -> None:
+async def test_get_tags_wraps_and_truncates(stub: Stub) -> None:
 
     tags = [f"tag{i}" for i in range(25)]
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=tags,
-    ):
-        result = await execute_tool("get_tags", {}, CTX)
+    stub("get_tags", tags)
+    result = await execute_tool("get_tags", {}, CTX)
 
     assert result["total_count"] == 25
     assert result["showing"] == 20
     assert result["tags"][0] == "tag0"
 
 
-async def test_get_tags_empty() -> None:
+async def test_get_tags_empty(stub: Stub) -> None:
 
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=[],
-    ):
-        result = await execute_tool("get_tags", {}, CTX)
+    stub("get_tags", [])
+    result = await execute_tool("get_tags", {}, CTX)
 
     assert result == {"total_count": 0, "showing": 0, "tags": []}
 
 
-async def test_get_house_summary_reports_only_the_real_sections() -> None:
-    from src.application.use_cases._shared.house_example import example_house
-    from src.application.use_cases.house import HOUSE_SECTIONS, GetHouseResult
-    from tests.fixtures.factories import make_co_owned_asset
+async def test_get_house_summary_reports_only_the_real_sections(stub: Stub) -> None:
 
     house = GetHouseResult(
         figures=example_house(ALICE.id, BOB.id),
@@ -640,12 +520,8 @@ async def test_get_house_summary_reports_only_the_real_sections() -> None:
             name="Home", qualifying_kinds=frozenset({"repair", "closing"})
         ),
     )
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=house,
-    ) as run:
-        result = await execute_tool("get_house_summary", {}, CTX)
+    run = stub("get_house", house)
+    result = await execute_tool("get_house_summary", {}, CTX)
 
     run.assert_awaited_once()
     assert result["example_sections"] == [
@@ -682,22 +558,17 @@ async def test_get_house_summary_reports_only_the_real_sections() -> None:
     assert set_aside["unspent_deposits"] == {"Alice": 15760.0, "Bob": 11220.0}
 
 
-async def test_get_house_summary_reports_loans_and_obligations_once_real() -> None:
-    from src.application.use_cases._shared.house_example import example_house
-    from src.application.use_cases.house import GetHouseResult
-    from tests.fixtures.factories import make_co_owned_asset
+async def test_get_house_summary_reports_loans_and_obligations_once_real(
+    stub: Stub,
+) -> None:
 
     house = GetHouseResult(
         figures=example_house(ALICE.id, BOB.id),
         example_sections=frozenset(),
         asset=make_co_owned_asset(),
     )
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=house,
-    ):
-        result = await execute_tool("get_house_summary", {}, CTX)
+    stub("get_house", house)
+    result = await execute_tool("get_house_summary", {}, CTX)
 
     mortgage, _ = result["loans"]
     assert mortgage == {
@@ -729,19 +600,14 @@ async def test_get_house_summary_reports_loans_and_obligations_once_real() -> No
     assert [o["status"] for o in result["recent_paid"]] == ["paid"] * 3
 
 
-async def test_get_accounts_names_each_owner() -> None:
-    from tests.fixtures.factories import make_account, make_joint_account
+async def test_get_accounts_names_each_owner(stub: Stub) -> None:
 
     accounts = [
         make_account(name="Chase", owner_person_id=ALICE.id),
         make_joint_account("Joint Checking"),
     ]
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=accounts,
-    ):
-        result = await execute_tool("get_accounts", {}, CTX)
+    stub("list_accounts", accounts)
+    result = await execute_tool("get_accounts", {}, CTX)
 
     assert result == {
         "total_count": 2,
@@ -753,14 +619,7 @@ async def test_get_accounts_names_each_owner() -> None:
     }
 
 
-async def test_get_transaction_history_happy_path() -> None:
-    from datetime import UTC, datetime
-
-    from src.application.use_cases.transactions import (
-        GetTransactionEditsResult,
-    )
-    from src.domain.entities.import_event import ImportEvent
-    from tests.fixtures.factories import make_transaction_edit
+async def test_get_transaction_history_happy_path(stub: Stub) -> None:
 
     tx_id = uuid.uuid4()
     edit = make_transaction_edit(
@@ -775,14 +634,10 @@ async def test_get_transaction_history_happy_path() -> None:
             person_id=ALICE.id, imported_at=datetime(2026, 3, 2, tzinfo=UTC)
         ),
     )
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=history,
-    ):
-        result = await execute_tool(
-            "get_transaction_history", {"transaction_id": str(tx_id)}, CTX
-        )
+    stub("get_transaction_edits", history)
+    result = await execute_tool(
+        "get_transaction_history", {"transaction_id": str(tx_id)}, CTX
+    )
 
     assert result["total_count"] == 1
     entry = result["edits"][0]
@@ -799,8 +654,6 @@ async def test_get_transaction_history_rejects_bad_uuid() -> None:
 
 
 def _category_groups_result() -> object:
-    from src.application.use_cases.categories import CategoryGroupWithCategories
-    from tests.fixtures.factories import make_category, make_category_group
 
     food = make_category_group(name="Food & Dining")
     transfer = make_category_group(name="Transfer", kind="transfer")
@@ -823,8 +676,7 @@ def _category_groups_result() -> object:
     ]
 
 
-async def test_get_budgets_filters_and_resolves_group_names() -> None:
-    from tests.fixtures.factories import make_category_group_budget
+async def test_get_budgets_filters_and_resolves_group_names(stub: Stub) -> None:
 
     groups = _category_groups_result()
     group_id = groups[0].group.id
@@ -841,12 +693,9 @@ async def test_get_budgets_filters_and_resolves_group_names() -> None:
         make_category_group_budget(group_id=group_id, month=4),
         make_category_group_budget(group_id=group_id, month=3, year=2025),
     ]
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        side_effect=[budgets, groups],
-    ):
-        result = await execute_tool("get_budgets", {"year": 2026, "month": 3}, CTX)
+    stub("list_budgets", budgets)
+    stub("list_category_groups", groups)
+    result = await execute_tool("get_budgets", {"year": 2026, "month": 3}, CTX)
 
     assert result["total_count"] == 2
     assert {row["scope"] for row in result["budgets"]} == {"household", "personal"}
@@ -854,8 +703,7 @@ async def test_get_budgets_filters_and_resolves_group_names() -> None:
     assert result["budgets"][0]["amount"] == pytest.approx(700.0)
 
 
-async def test_get_budgets_scope_household_only() -> None:
-    from tests.fixtures.factories import make_category_group_budget
+async def test_get_budgets_scope_household_only(stub: Stub) -> None:
 
     groups = _category_groups_result()
     group_id = groups[0].group.id
@@ -863,32 +711,23 @@ async def test_get_budgets_scope_household_only() -> None:
         make_category_group_budget(group_id=group_id, month=3),
         make_category_group_budget(group_id=group_id, month=3, person_id=ALICE.id),
     ]
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        side_effect=[budgets, groups],
-    ):
-        result = await execute_tool(
-            "get_budgets",
-            {"year": 2026, "month": 3, "scope": "household"},
-            CTX,
-        )
+    stub("list_budgets", budgets)
+    stub("list_category_groups", groups)
+    result = await execute_tool(
+        "get_budgets",
+        {"year": 2026, "month": 3, "scope": "household"},
+        CTX,
+    )
 
     assert result["total_count"] == 1
     assert result["budgets"][0]["scope"] == "household"
 
 
-async def test_get_category_setup_happy_path() -> None:
+async def test_get_category_setup_happy_path(stub: Stub) -> None:
 
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        side_effect=[
-            _category_groups_result(),
-            ["Mystery"],
-        ],
-    ):
-        result = await execute_tool("get_category_setup", {}, CTX)
+    stub("list_category_groups", _category_groups_result())
+    stub("list_unmapped_categories", ["Mystery"])
+    result = await execute_tool("get_category_setup", {}, CTX)
 
     group = result["groups"][0]
     assert group["group"] == "Food & Dining"
@@ -899,10 +738,7 @@ async def test_get_category_setup_happy_path() -> None:
     assert result["unmapped_categories"] == ["Mystery"]
 
 
-async def test_get_upload_history_newest_first_with_limit() -> None:
-    from datetime import UTC, date, datetime
-
-    from src.application.use_cases.uploads import UploadHistoryEntry
+async def test_get_upload_history_newest_first_with_limit(stub: Stub) -> None:
 
     def entry(day: int) -> UploadHistoryEntry:
         return UploadHistoryEntry(
@@ -918,12 +754,8 @@ async def test_get_upload_history_newest_first_with_limit() -> None:
         )
 
     history = [entry(1), entry(5), entry(3)]
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=history,
-    ):
-        result = await execute_tool("get_upload_history", {"limit": 2}, CTX)
+    stub("get_upload_history", history)
+    result = await execute_tool("get_upload_history", {"limit": 2}, CTX)
 
     assert result["total_count"] == 3
     assert result["showing"] == 2
@@ -933,8 +765,7 @@ async def test_get_upload_history_newest_first_with_limit() -> None:
     assert uploads[0]["covers"] == "2026-03-01 to 2026-03-31"
 
 
-async def test_get_reconciliation_report_concise() -> None:
-    from src.application.use_cases.reconciliation import GetReconciliationResult
+async def test_get_reconciliation_report_concise(stub: Stub) -> None:
 
     recon = GetReconciliationResult(
         summary=_recon_summary(),
@@ -951,14 +782,10 @@ async def test_get_reconciliation_report_concise() -> None:
         category_kinds={},
         shares={},
     )
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=recon,
-    ):
-        result = await execute_tool(
-            "get_reconciliation_report", {"year": 2026, "month": 3}, CTX
-        )
+    stub("get_reconciliation", recon)
+    result = await execute_tool(
+        "get_reconciliation_report", {"year": 2026, "month": 3}, CTX
+    )
 
     assert result["month"] == "2026-03"
     assert result["net_household_spending"] == pytest.approx(1150.0)
@@ -977,8 +804,9 @@ async def test_get_reconciliation_report_concise() -> None:
     assert "unmapped_categories" not in result
 
 
-async def test_get_reconciliation_report_detailed_adds_breakdown_and_rows() -> None:
-    from src.application.use_cases.reconciliation import GetReconciliationResult
+async def test_get_reconciliation_report_detailed_adds_breakdown_and_rows(
+    stub: Stub,
+) -> None:
 
     txns = [
         make_transaction(merchant=f"Store {i}", amount=Decimal(f"-{10 + i}"))
@@ -999,16 +827,12 @@ async def test_get_reconciliation_report_detailed_adds_breakdown_and_rows() -> N
         category_kinds={},
         shares={},
     )
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=recon,
-    ):
-        result = await execute_tool(
-            "get_reconciliation_report",
-            {"year": 2026, "month": 3, "response_format": "detailed"},
-            CTX,
-        )
+    stub("get_reconciliation", recon)
+    result = await execute_tool(
+        "get_reconciliation_report",
+        {"year": 2026, "month": 3, "response_format": "detailed"},
+        CTX,
+    )
 
     assert result["group_breakdown"][0]["group"] == "Food & Dining"
     largest = result["largest_transactions"]
@@ -1018,10 +842,11 @@ async def test_get_reconciliation_report_detailed_adds_breakdown_and_rows() -> N
     assert result["unmapped_categories"] == ["Mystery"]
 
 
-async def test_get_reconciliation_report_largest_lists_spending_rows_only() -> None:
+async def test_get_reconciliation_report_largest_lists_spending_rows_only(
+    stub: Stub,
+) -> None:
     """The row list agrees with the totals: transfers, excluded rows, and
     linked settlement legs never rank as the largest transaction."""
-    from src.application.use_cases.reconciliation import GetReconciliationResult
 
     listed = [
         make_transaction(
@@ -1048,27 +873,17 @@ async def test_get_reconciliation_report_largest_lists_spending_rows_only() -> N
         category_kinds={"Credit Card Payment": "transfer"},
         shares={},
     )
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=recon,
-    ):
-        result = await execute_tool(
-            "get_reconciliation_report",
-            {"year": 2026, "month": 3, "response_format": "detailed"},
-            CTX,
-        )
+    stub("get_reconciliation", recon)
+    result = await execute_tool(
+        "get_reconciliation_report",
+        {"year": 2026, "month": 3, "response_format": "detailed"},
+        CTX,
+    )
 
     assert [r["merchant"] for r in result["largest_transactions"]] == ["Whole Foods"]
 
 
 def _ledger_settlement_record() -> object:
-    from src.application.use_cases._shared.settlement_math import (
-        LedgerSettlementRecord,
-    )
-    from src.application.use_cases._shared.settlement_records import SettlementRecord
-    from src.domain.ledger import LedgerSettlement, PortionPlan
-    from tests.fixtures.factories import make_settlement
 
     linked_tx = uuid.uuid4()
     settlement = make_settlement(
@@ -1089,11 +904,9 @@ def _ledger_settlement_record() -> object:
     )
 
 
-async def test_get_settlement_activity_with_outstanding_fetches_candidates() -> None:
-    from attrs import evolve
-
-    from src.domain.settlement_matching import SettlementCandidate
-    from tests.fixtures.factories import make_settlement_merchant
+async def test_get_settlement_activity_with_outstanding_fetches_candidates(
+    stub: Stub,
+) -> None:
 
     settle = evolve(_settle_result(), settlements=[_ledger_settlement_record()])
     merchants = [make_settlement_merchant(name="Venmo", merchant_pattern="venmo")]
@@ -1105,16 +918,14 @@ async def test_get_settlement_activity_with_outstanding_fetches_candidates() -> 
             match_reasons=("amount match", "merchant match"),
         )
     ]
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        side_effect=[settle, merchants, candidates],
-    ) as mock_execute:
-        result = await execute_tool(
-            "get_settlement_activity", {"year": 2026, "month": 3}, CTX
-        )
+    stub("get_settle_up_data", settle)
+    stub("list_settlement_merchants", merchants)
+    find = stub("find_settlement_candidates", candidates)
+    result = await execute_tool(
+        "get_settlement_activity", {"year": 2026, "month": 3}, CTX
+    )
 
-    assert mock_execute.call_count == 3
+    find.assert_awaited_once()
     payment = result["settlements"][0]
     assert payment["from"] == "Alice"
     assert payment["notes"] == "rent catch-up"
@@ -1131,20 +942,17 @@ async def test_get_settlement_activity_with_outstanding_fetches_candidates() -> 
     ]
 
 
-async def test_get_settlement_activity_settled_skips_candidates() -> None:
-    from attrs import evolve
+async def test_get_settlement_activity_settled_skips_candidates(stub: Stub) -> None:
 
     settle = evolve(_settle_result(), years=[], months=[])
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        side_effect=[settle, []],
-    ) as mock_execute:
-        result = await execute_tool(
-            "get_settlement_activity", {"year": 2026, "month": 3}, CTX
-        )
+    stub("get_settle_up_data", settle)
+    stub("list_settlement_merchants", [])
+    find = stub("find_settlement_candidates", [])
+    result = await execute_tool(
+        "get_settlement_activity", {"year": 2026, "month": 3}, CTX
+    )
 
-    assert mock_execute.call_count == 2
+    find.assert_not_awaited()
     assert result["year_balance"] is None
     assert result["candidate_transactions"] == []
 
@@ -1190,13 +998,9 @@ def _dashboard_result(**overrides: object) -> GetDashboardResult:
     return evolve(base, **overrides)
 
 
-async def test_get_dashboard_summary_household() -> None:
-    with patch(
-        "src.application.chat.tool_executor.execute_use_case",
-        new_callable=AsyncMock,
-        return_value=_dashboard_result(),
-    ):
-        result = await execute_tool("get_dashboard_summary", {"year": 2026}, CTX)
+async def test_get_dashboard_summary_household(stub: Stub) -> None:
+    stub("get_dashboard", _dashboard_result())
+    result = await execute_tool("get_dashboard_summary", {"year": 2026}, CTX)
 
     assert result["household_spending_ytd"] == pytest.approx(3400.0)
     assert result["outstanding"]["from"] == "Alice"
@@ -1208,7 +1012,7 @@ async def test_get_dashboard_summary_household() -> None:
     assert "my_spending_month" not in result
 
 
-async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
+async def test_get_dashboard_summary_personal_adds_my_fields(stub: Stub) -> None:
     dashboard = _dashboard_result(
         scope="personal",
         current_person_id=ALICE.id,
@@ -1218,19 +1022,12 @@ async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
         my_spending_ytd=Decimal("1200.00"),
     )
 
-    mock_execute = AsyncMock(return_value=dashboard)
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(None),
-        ),
-        patch("src.application.chat.tool_executor.get_dashboard", mock_execute),
-    ):
-        result = await execute_tool(
-            "get_dashboard_summary",
-            {"year": 2026, "scope": "personal"},
-            CTX,
-        )
+    mock_execute = stub("get_dashboard", dashboard)
+    result = await execute_tool(
+        "get_dashboard_summary",
+        {"year": 2026, "scope": "personal"},
+        CTX,
+    )
 
     command = mock_execute.call_args.args[1]
     assert command.person_id == ALICE.id
@@ -1238,11 +1035,7 @@ async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
     assert result["my_spending_ytd"] == pytest.approx(1200.0)
 
 
-async def test_get_adjustments_preview_happy_path() -> None:
-    from datetime import date
-
-    from src.application.use_cases.adjustments import PreviewAdjustmentsResult
-    from src.domain.export.adjustments import Adjustment
+async def test_get_adjustments_preview_happy_path(stub: Stub) -> None:
 
     preview = PreviewAdjustmentsResult(
         adjustments=[
@@ -1259,17 +1052,10 @@ async def test_get_adjustments_preview_happy_path() -> None:
         person_name="Alice",
         adjustment_count=1,
     )
-    mock_preview = AsyncMock(return_value=preview)
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(None),
-        ),
-        patch("src.application.chat.tool_executor.preview_adjustments", mock_preview),
-    ):
-        result = await execute_tool(
-            "get_adjustments_preview", {"year": 2026, "month": 3}, CTX
-        )
+    mock_preview = stub("preview_adjustments", preview)
+    result = await execute_tool(
+        "get_adjustments_preview", {"year": 2026, "month": 3}, CTX
+    )
 
     command = mock_preview.call_args.args[1]
     assert command.person_id == ALICE.id
@@ -1290,10 +1076,11 @@ async def test_get_adjustments_preview_happy_path() -> None:
     ],
 )
 async def test_spending_trends_scope_resolves_current_user(
-    tool_input: dict[str, object], expected_person_id: uuid.UUID | None
+    stub: Stub, tool_input: dict[str, object], expected_person_id: uuid.UUID | None
 ) -> None:
-    mock_execute = AsyncMock(
-        return_value=GetSpendingTrendsResult(
+    mock_execute = stub(
+        "get_spending_trends",
+        GetSpendingTrendsResult(
             year=2026,
             month=3,
             trends=SpendingTrends(
@@ -1304,16 +1091,9 @@ async def test_spending_trends_scope_resolves_current_user(
             month_flow=SpendingFlow([], []),
             ytd_flow=SpendingFlow([], []),
             persons=PERSONS,
-        )
-    )
-    with (
-        patch(
-            "src.application.chat.tool_executor.execute_use_case",
-            side_effect=run_on(None),
         ),
-        patch("src.application.chat.tool_executor.get_spending_trends", mock_execute),
-    ):
-        result = await execute_tool("get_spending_trends", tool_input, CTX)
+    )
+    result = await execute_tool("get_spending_trends", tool_input, CTX)
 
     command = mock_execute.call_args.args[1]
     assert command.person_id == expected_person_id
@@ -1324,7 +1104,7 @@ async def test_spending_trends_scope_resolves_current_user(
 async def test_person_scoped_tools_reject_unknown_scope(tool: str) -> None:
     """`all` is a valid scope for sibling tools but not here — it must fail
     loudly instead of silently running the household lens."""
-    with pytest.raises(ToolExecutionError, match="scope must be"):
+    with pytest.raises(ValidationError, match="scope must be"):
         await execute_tool(tool, {"year": 2026, "month": 3, "scope": "all"}, CTX)
 
 

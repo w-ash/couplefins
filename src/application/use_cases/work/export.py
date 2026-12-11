@@ -20,13 +20,12 @@ class TrackerExport:
 
 async def export_tracker(uow: UnitOfWorkProtocol) -> TrackerExport:
     read = await read_tracker(uow)
-    changes = await uow.tracker_changes.list_all()
     version = await uow.tracker_changes.newest_id()
     captures = await uow.captures.list_all()
     return TrackerExport(
         version=version,
         read=read,
-        changes=tuple(changes),
+        changes=read.changes,
         persons=tuple(await list_persons(uow)),
         captures=tuple(captures),
     )

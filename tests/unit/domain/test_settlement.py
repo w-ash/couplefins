@@ -13,7 +13,7 @@ class TestSettlementEntity:
         assert s.is_waived is False
 
     def test_negative_amount_raises(self) -> None:
-        with pytest.raises(ValueError, match="amount must be >= 0"):
+        with pytest.raises(ValueError, match="amount must not be negative"):
             make_settlement(amount=Decimal("-10.00"))
 
     def test_zero_amount_valid(self) -> None:

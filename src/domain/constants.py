@@ -11,21 +11,15 @@ class SplitDefaults:
     MAX_PAYER_PERCENTAGE: Final = 100
 
 
-class SharedTags:
-    TAGS: Final = frozenset({"shared", "split"})
-    SPLIT_TAG_PATTERN: Final = re.compile(r"^s(\d{1,3})$")
-
-
-class HouseholdTags:
-    TAGS: Final = frozenset({"household"})
-
-
-class SettlementTags:
-    TAGS: Final = frozenset({"settlement"})
-
+# The Monarch tags the import reads: a split row (`s<payer percent>` sets
+# the split), a household row, and a settlement payment.
+SHARED_TAGS: Final = frozenset({"shared", "split"})
+SPLIT_TAG_PATTERN: Final = re.compile(r"^s(\d{1,3})$")
+HOUSEHOLD_TAG: Final = "household"
+SETTLEMENT_TAG: Final = "settlement"
 
 # Tags that are never treated as person names during spotted detection.
-RESERVED_TAGS: Final = SharedTags.TAGS | HouseholdTags.TAGS | SettlementTags.TAGS
+RESERVED_TAGS: Final = SHARED_TAGS | {HOUSEHOLD_TAG, SETTLEMENT_TAG}
 
 
 # Namespaces of the labels (namespaced tags, see src/domain/tags.py) that

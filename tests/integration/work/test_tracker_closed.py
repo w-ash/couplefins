@@ -8,10 +8,7 @@ from uuid import uuid4
 from httpx import Response
 import pytest
 
-from src.application.chat.tracker_tools import (
-    exec_update_work_item,
-    handle_update_work_item,
-)
+from src.application.chat.tracker_tools import handle_update_work_item
 from src.domain.exceptions import TrackerClosedError
 from src.interface.api.app import create_app
 from tests.integration.api._tokens import effective_routes
@@ -197,7 +194,7 @@ async def test_closed_tracker_refuses_a_chat_write(
     )
 
     with pytest.raises(TrackerClosedError, match="not open yet"):
-        await exec_update_work_item(confirm(proposal, ctx), ctx.current_user)
+        await confirm(proposal, ctx).run()
 
     assert [i["title"] for i in (await work.items()).values()] == ["Fence"]
 

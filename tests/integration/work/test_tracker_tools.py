@@ -10,8 +10,6 @@ from mcp.shared.memory import create_client_server_memory_streams
 
 from src.application.chat.registry import REGISTRY
 from src.application.chat.tracker_tools import (
-    exec_add_work_item,
-    exec_update_work_item,
     handle_add_work_item,
     handle_get_work_item,
     handle_update_work_item,
@@ -27,7 +25,7 @@ async def test_chat_reads_and_changes_an_item_with_confirmation(
     proposal = await handle_add_work_item(
         {"type": "project", "title": "Fence", "owner": "Alice", "why": "Asked"}, ctx
     )
-    created = await exec_add_work_item(confirm(proposal, ctx), ctx.current_user)
+    created = await confirm(proposal, ctx).run()
     ref = str(created["ref"])
 
     read = await handle_get_work_item({"item": ref}, ctx)
@@ -41,7 +39,7 @@ async def test_chat_reads_and_changes_an_item_with_confirmation(
     unchanged = await handle_get_work_item({"item": ref}, ctx)
     assert unchanged["title"] == "Fence"
 
-    done = await exec_update_work_item(confirm(proposal, ctx), ctx.current_user)
+    done = await confirm(proposal, ctx).run()
 
     assert done["status"] == "confirmed"
     after = await handle_get_work_item({"item": ref}, ctx)

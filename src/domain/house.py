@@ -1,4 +1,4 @@
-"""House figures — every number the House page shows (v1.15.1).
+"""House figures — every number the House page shows.
 
 The records, and the pure functions that derive their totals, percents, and
 differences. The page renders the records and derives nothing. Money is
@@ -17,6 +17,7 @@ from attrs import define, evolve
 from src.domain.entities.co_owned_asset import ContributionKind
 from src.domain.entities.loan import LoanKind
 from src.domain.entities.obligation import ObligationKind, ObligationStatus
+from src.domain.money import ZERO
 from src.domain.pots import OwnerFunds
 
 _TENTH = Decimal("0.1")
@@ -226,18 +227,18 @@ def put_in_section(
     The totals hold one entry for each owner, in the order of ``owner_ids``.
     An owner with no contribution gets a total of zero.
     """
-    owner_totals = dict.fromkeys(owner_ids, Decimal(0))
+    owner_totals = dict.fromkeys(owner_ids, ZERO)
     for amounts in kinds.values():
         for part in amounts:
             owner_totals[part.person_id] += part.amount
     totals = tuple(OwnerAmount(owner, owner_totals[owner]) for owner in owner_ids)
     return PutInSection(
         kinds=tuple(
-            PutInKind(kind, amounts, sum((a.amount for a in amounts), Decimal(0)))
+            PutInKind(kind, amounts, sum((a.amount for a in amounts), ZERO))
             for kind, amounts in kinds.items()
         ),
         totals=totals,
-        total=sum((t.amount for t in totals), Decimal(0)),
+        total=sum((t.amount for t in totals), ZERO),
         unspent_deposits=unspent_deposits,
     )
 
@@ -248,11 +249,10 @@ def share_percentages(capitals: Mapping[UUID, Decimal]) -> tuple[OwnerShare, ...
     Percents round half up to 0.1. The last owner gets the remainder, so the
     percents sum to 100. When the capital total is zero, each percent is zero.
     """
-    total = sum(capitals.values(), Decimal(0))
+    total = sum(capitals.values(), ZERO)
     if not total:
         return tuple(
-            OwnerShare(owner, capital, Decimal(0))
-            for owner, capital in capitals.items()
+            OwnerShare(owner, capital, ZERO) for owner, capital in capitals.items()
         )
     *firsts, (last_owner, last_capital) = capitals.items()
     shares = tuple(
@@ -263,7 +263,7 @@ def share_percentages(capitals: Mapping[UUID, Decimal]) -> tuple[OwnerShare, ...
         )
         for owner, capital in firsts
     )
-    remainder = 100 - sum((s.percent for s in shares), Decimal(0))
+    remainder = 100 - sum((s.percent for s in shares), ZERO)
     return (*shares, OwnerShare(last_owner, last_capital, remainder))
 
 
@@ -272,7 +272,7 @@ def shares_section(history: tuple[ShareHistoryPoint, ...]) -> SharesSection:
     now = history[-1].owners if history else ()
     return SharesSection(
         now=now,
-        total_capital=sum((s.capital for s in now), Decimal(0)),
+        total_capital=sum((s.capital for s in now), ZERO),
         history=history,
     )
 
@@ -315,7 +315,7 @@ def set_aside_section(
 ) -> SetAsideSection:
     """Total the balances of the buckets, and the total's difference from
     the bank balance, if one is known."""
-    total = sum((b.balance for b in buckets), Decimal(0))
+    total = sum((b.balance for b in buckets), ZERO)
     return SetAsideSection(
         buckets=buckets,
         total=total,
@@ -346,7 +346,7 @@ def with_shortfalls(
             result.append(evolve(obligation, shortfall=None))
             continue
         balance, amount = left[bucket_name], obligation.amount
-        left[bucket_name] = max(balance - amount, Decimal(0))
+        left[bucket_name] = max(balance - amount, ZERO)
         shortfall = amount - balance if balance < amount else None
         result.append(evolve(obligation, shortfall=shortfall))
     return tuple(result)

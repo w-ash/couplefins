@@ -1,29 +1,44 @@
 """Server-side store for mutation actions awaiting user confirmation.
 
-Two-phase protocol: mutation tools propose an action (stored here),
-the frontend renders a confirmation card, and the action executes
-only when the user explicitly confirms. Actions expire after 5 minutes.
+Two-phase protocol: a write tool proposes an action (stored here with the
+commit that carries it out), the client shows a confirmation card, and the
+commit runs only when the person confirms. Actions expire after 5 minutes.
 """
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from attrs import define
 
+from src.domain.entities.person import Person
 from src.domain.exceptions import ActionExpiredError, ForbiddenError
 
 _TTL = timedelta(minutes=5)
 
+type Commit = Callable[[], Awaitable[dict[str, object]]]
+
 
 @define(frozen=True, slots=True)
 class PendingAction:
+    """A proposed write: the card's text and details, and the commit to run."""
+
     action_id: UUID
     person_id: UUID
     tool_name: str
     tool_input: dict[str, object]
     description: str
     details: dict[str, object]
+    commit: Commit
     created_at: datetime
+
+    async def run(self) -> dict[str, object]:
+        """Run the commit. Return the confirmed result."""
+        return {
+            "status": "confirmed",
+            "description": self.description,
+            **await self.commit(),
+        }
 
 
 class PendingActionStore:
@@ -37,26 +52,9 @@ class PendingActionStore:
     def __init__(self) -> None:
         self._actions: dict[UUID, PendingAction] = {}
 
-    def create(
-        self,
-        person_id: UUID,
-        tool_name: str,
-        tool_input: dict[str, object],
-        description: str,
-        details: dict[str, object],
-    ) -> PendingAction:
+    def add(self, action: PendingAction) -> None:
         self._evict_expired()
-        action = PendingAction(
-            action_id=uuid4(),
-            person_id=person_id,
-            tool_name=tool_name,
-            tool_input=tool_input,
-            description=description,
-            details=details,
-            created_at=datetime.now(UTC),
-        )
         self._actions[action.action_id] = action
-        return action
 
     def claim(
         self, action_id: UUID, person_id: UUID, tool_name: str | None = None
@@ -100,3 +98,32 @@ class PendingActionStore:
 
 
 pending_action_store = PendingActionStore()
+
+
+def propose(
+    person: Person,
+    tool_input: dict[str, object],
+    description: str,
+    details: dict[str, object],
+    commit: Commit,
+    *,
+    tool: str,
+) -> dict[str, object]:
+    """Store a proposed write. Return the pending_confirmation reply."""
+    action = PendingAction(
+        action_id=uuid4(),
+        person_id=person.id,
+        tool_name=tool,
+        tool_input=dict(tool_input),
+        description=description,
+        details=details,
+        commit=commit,
+        created_at=datetime.now(UTC),
+    )
+    pending_action_store.add(action)
+    return {
+        "status": "pending_confirmation",
+        "action_id": str(action.action_id),
+        "description": description,
+        "details": details,
+    }

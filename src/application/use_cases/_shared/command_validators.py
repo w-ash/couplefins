@@ -45,20 +45,10 @@ def require_person_for_personal_scope(scope: Scope, person_id: UUID | None) -> N
 
 
 def person_for_scope(scope: Scope, user: Person) -> UUID | None:
-    """The person a scoped request is about: the caller for `personal`,
-    nobody for the couple-level scopes. Entry points derive it here so the
-    rule guarded by `require_person_for_personal_scope` lives once."""
-    return user.id if scope == "personal" else None
-
-
-def non_empty(
-    _instance: object,
-    attribute: Attribute[str] | Attribute[bytes],
-    value: str | bytes,
-) -> None:
-    """attrs validator — reject empty or whitespace-only text or bytes."""
-    if not value or value.isspace():
-        raise ValueError(f"{attribute.name} must not be empty")
+    """The person a scoped request is about: the caller for `personal` and
+    `all`, nobody for `household`. Entry points derive it here so the rule
+    guarded by `require_person_for_personal_scope` lives once."""
+    return None if scope == "household" else user.id
 
 
 def bounded_int(lo: int, hi: int) -> Callable[[object, Attribute[int], int], None]:
@@ -71,11 +61,6 @@ def bounded_int(lo: int, hi: int) -> Callable[[object, Attribute[int], int], Non
     return check
 
 
-def positive_int(_instance: object, attribute: Attribute[int], value: int) -> None:
-    if value <= 0:
-        raise ValueError(f"{attribute.name} must be positive, got {value}")
-
-
 def assert_positive_decimal(value: Decimal, label: str = "amount") -> Decimal:
     """Reusable check for both attrs validators and Pydantic field_validators."""
     if value <= 0:
@@ -83,29 +68,9 @@ def assert_positive_decimal(value: Decimal, label: str = "amount") -> Decimal:
     return value
 
 
-def positive_decimal(
-    _instance: object, attribute: Attribute[Decimal], value: Decimal
-) -> None:
-    assert_positive_decimal(value, attribute.name)
-
-
 def month_range(_instance: object, attribute: Attribute[int], value: int) -> None:
     if not 1 <= value <= MAX_MONTH:
         raise ValueError(f"{attribute.name} must be 1-{MAX_MONTH}, got {value}")
-
-
-def optional_month_range(
-    _instance: object, attribute: Attribute[int | None], value: int | None
-) -> None:
-    if value is not None:
-        month_range(_instance, attribute, value)  # type: ignore[arg-type]
-
-
-def optional_positive_int(
-    _instance: object, attribute: Attribute[int | None], value: int | None
-) -> None:
-    if value is not None:
-        positive_int(_instance, attribute, value)  # type: ignore[arg-type]
 
 
 def month_keys(

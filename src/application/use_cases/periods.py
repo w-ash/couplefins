@@ -9,23 +9,23 @@ from attrs import define, field
 
 from src.application.use_cases._shared.command_validators import (
     month_range,
-    positive_int,
 )
 from src.domain.entities.reconciliation_period import ReconciliationPeriod
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class FinalizePeriodCommand:
-    year: int = field(validator=positive_int)
+    year: int = field(validator=positive)
     month: int = field(validator=month_range)
     notes: str = ""
 
 
 @define(frozen=True, slots=True)
 class UnfinalizePeriodCommand:
-    year: int = field(validator=positive_int)
+    year: int = field(validator=positive)
     month: int = field(validator=month_range)
 
 

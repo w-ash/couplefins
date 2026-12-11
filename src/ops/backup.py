@@ -152,18 +152,17 @@ def count_tables(conn: psycopg.Connection) -> dict[str, int]:
     return counts
 
 
-def _run(
-    args: Sequence[str], env: Mapping[str, str]
-) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+def run_tool(
+    args: Sequence[str], env: Mapping[str, str] = os.environ, *, label: str
+) -> str:
+    """Run an external tool and return its stdout; raise ``BackupError`` with its stderr on failure."""
+    result = subprocess.run(
         args, env=dict(env), capture_output=True, text=True, check=False
     )
-
-
-def _tool_error(tool: str, result: subprocess.CompletedProcess[str]) -> BackupError:
-    detail = (result.stderr or result.stdout).strip().splitlines()
-    reason = detail[-1] if detail else f"exit {result.returncode}"
-    return BackupError(f"{tool} failed: {reason}")
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip() or f"exit {result.returncode}"
+        raise BackupError(f"{label} failed: {detail}")
+    return result.stdout
 
 
 def check_dump(path: Path, pg_restore: str, min_bytes: int) -> None:
@@ -171,10 +170,8 @@ def check_dump(path: Path, pg_restore: str, min_bytes: int) -> None:
     size = path.stat().st_size
     if size < min_bytes:
         raise BackupError(f"dump is {size} bytes, below the floor of {min_bytes}")
-    listing = _run([pg_restore, "--list", str(path)], os.environ)
-    if listing.returncode != 0:
-        raise _tool_error("pg_restore --list", listing)
-    if "TABLE DATA public alembic_version" not in listing.stdout:
+    listing = run_tool([pg_restore, "--list", str(path)], label="pg_restore --list")
+    if "TABLE DATA public alembic_version" not in listing:
         raise BackupError("dump has no alembic_version data: not this app's database")
 
 
@@ -207,7 +204,7 @@ def dump(settings: BackupSettings, now: datetime) -> Path:
                 raise BackupError(
                     "database has no alembic_version row: not this app's database"
                 )
-            result = _run(
+            run_tool(
                 [
                     pg_dump,
                     "--format=custom",
@@ -219,9 +216,8 @@ def dump(settings: BackupSettings, now: datetime) -> Path:
                     f"--dbname={info.url}",
                 ],
                 info.env(),
+                label="pg_dump",
             )
-            if result.returncode != 0:
-                raise _tool_error("pg_dump", result)
         check_dump(tmp_dump, pg_restore, settings.min_bytes)
         tmp_counts.write_text(format_counts(counts))
         # Counts first: a dump file on disk always has its counts beside it.
@@ -302,20 +298,21 @@ def copy_off_machine(dump_path: Path, settings: BackupSettings) -> list[Path]:
                 "BACKUP__AGE_RECIPIENTS_FILE is set but age is not installed"
             )
         encrypted = dump_path.with_name(f".{dump_path.name}.age")
-        result = _run(
-            [
-                age,
-                "--recipients-file",
-                str(settings.age_recipients_file),
-                "--output",
-                str(encrypted),
-                str(dump_path),
-            ],
-            os.environ,
-        )
-        if result.returncode != 0:
+        try:
+            run_tool(
+                [
+                    age,
+                    "--recipients-file",
+                    str(settings.age_recipients_file),
+                    "--output",
+                    str(encrypted),
+                    str(dump_path),
+                ],
+                label="age",
+            )
+        except BackupError:
             encrypted.unlink(missing_ok=True)
-            raise _tool_error("age", result)
+            raise
         sources[0] = encrypted
     copied: list[Path] = []
     try:

@@ -6,22 +6,31 @@ from uuid import UUID, uuid4
 
 from attrs import define, evolve
 
+from src.application.use_cases._shared.command_validators import as_validation_error
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     ITEMS,
-    UPDATABLE,
     ChangeRecorder,
     WriteContext,
     apply_item_changes,
     built,
-    check_fallback,
     check_no_loop,
+    check_updatable,
     field_value,
     patched,
+    require_fallback,
     require_item,
     require_item_for_update,
 )
-from src.domain.entities.work import ItemStatus, ItemType, Pick, WorkItem, format_ref
+from src.domain.entities.work import (
+    ItemStatus,
+    ItemType,
+    Pick,
+    WorkItem,
+    check_parent,
+    children,
+    format_ref,
+)
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -29,17 +38,14 @@ from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 async def _check_parent(
     uow: UnitOfWorkProtocol, item_type: ItemType, parent_id: UUID | None
 ) -> None:
-    """An option sits under a decision; a project has no parent; any other item has one."""
-    if item_type == "project":
-        if parent_id is not None:
-            raise ValidationError("A project has no parent")
-        return
-    if parent_id is None:
-        raise ValidationError(f"A {item_type} sits under another item")
-    parent = await require_by_id(uow.work_items.get_by_id, parent_id, "Parent")
-    if item_type == "option" and parent.type != "decision":
-        raise ValidationError("An option sits under a decision")
-    if parent.status == "merged":
+    """The parent suits the type (``check_parent``) and was not merged away."""
+    parent = (
+        await require_by_id(uow.work_items.get_by_id, parent_id, "Parent")
+        if parent_id
+        else None
+    )
+    as_validation_error(check_parent, item_type, parent)
+    if parent is not None and parent.status == "merged":
         raise ValidationError("That parent was merged into another item")
 
 
@@ -56,9 +62,7 @@ class CreateItemCommand:
 async def create_item(uow: UnitOfWorkProtocol, command: CreateItemCommand) -> WorkItem:
     """Create an item with a new ref; record a change per field set."""
     recorder = ChangeRecorder.start(command.ctx)
-    unknown = set(command.fields) - UPDATABLE - {"status"}
-    if unknown:
-        raise ValidationError(f"Cannot set {', '.join(sorted(unknown))} here")
+    check_updatable(command.fields)
     await _check_parent(uow, command.type, command.parent_id)
     pick: Pick | None = "one" if command.type == "decision" else None
     base = {"pick": pick, **command.fields}
@@ -73,9 +77,8 @@ async def create_item(uow: UnitOfWorkProtocol, command: CreateItemCommand) -> Wo
         created_at=command.ctx.at,
         **base,  # pyright: ignore[reportArgumentType]
     )
-    await check_fallback(uow, item)
+    await require_fallback(uow, item)
     saved = await uow.work_items.save(item)
-    recorder.record(ITEMS, item.id, "ref", None, format_ref(item.ref))
     recorder.record_entity(ITEMS, None, saved, saved.id)
     await recorder.save(uow)
     await uow.commit()
@@ -115,7 +118,7 @@ async def move_item(
     recorder = ChangeRecorder.start(ctx)
     item = await require_item(uow, item_id)
     await _check_parent(uow, item_type, parent_id)
-    kids = [i for i in await uow.work_items.list_all() if i.parent_id == item.id]
+    kids = children(item.id, await uow.work_items.list_all())
     if item_type != "decision" and any(k.type == "option" for k in kids):
         raise ValidationError("Only a decision holds options")
     pick = pick or (item.pick if item_type == "decision" else None)
@@ -154,12 +157,8 @@ async def merge_items(
     survivor = await require_item(uow, survivor_id)
     if survivor.is_closed:
         raise ValidationError("Merge into an item that is still open")
-    open_kids = [
-        k
-        for k in await uow.work_items.list_all()
-        if k.parent_id == absorbed.id and not k.is_closed
-    ]
-    if open_kids:
+    kids = children(absorbed.id, await uow.work_items.list_all())
+    if any(not k.is_closed for k in kids):
         raise ValidationError("Move or close the items under it before merging")
     formers = (await uow.former_ids.list_all()).get(absorbed.id, [])
     ref = format_ref(absorbed.ref)

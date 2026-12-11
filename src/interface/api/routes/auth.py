@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 
 from src.application.runner import execute_use_case
@@ -9,10 +9,9 @@ from src.application.use_cases import auth
 from src.application.use_cases.auth import LoginCommand, SetInitialPasswordCommand
 from src.application.use_cases.persons import list_persons
 from src.config.settings import AuthConfig, get_settings
-from src.domain.entities.person import Person
 from src.infrastructure.auth.password import hash_password, verify_password
 from src.infrastructure.auth.tokens import create_access_token
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser
 from src.interface.api.schemas.auth import (
     AuthPersonResponse,
     AuthProvidersResponse,
@@ -102,7 +101,7 @@ async def set_initial_password(body: SetInitialPasswordRequest) -> JSONResponse:
 
 @router.get("/me")
 async def get_me(
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> PersonResponse:
     return PersonResponse.from_domain(current_user)
 
@@ -110,7 +109,7 @@ async def get_me(
 @router.post("/change-password")
 async def change_password(
     body: ChangePasswordRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> JSONResponse:
     await execute_use_case(
         auth.change_password,
@@ -126,7 +125,7 @@ async def change_password(
 @router.post("/reset-partner-password")
 async def reset_partner_password(
     body: ResetPartnerPasswordRequest,
-    current_user: Person = Depends(get_current_user),
+    current_user: CurrentUser,
 ) -> JSONResponse:
     await execute_use_case(
         auth.reset_partner_password,

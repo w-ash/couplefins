@@ -121,6 +121,124 @@ async def test_same_batch_twice_adds_nothing_the_second_time(work: WorkApi) -> N
     assert await read_checks(work.client, bearer) == checks_after_first
 
 
+async def test_later_batch_names_records_an_earlier_batch_added(
+    work: WorkApi,
+) -> None:
+    """The cutover sends several batches: a later one names an earlier one's party,
+    place, and items by key."""
+    bearer = await importer_token(work)
+    assert (await send_import(work.client, bearer, _batch(work.alice_id))).is_success
+
+    response = await send_import(
+        work.client,
+        bearer,
+        {
+            "parties": [
+                {
+                    "key": "P9",
+                    "name": "Fence Co yard",
+                    "kind": "group",
+                    "member_of": "P2",
+                }
+            ],
+            "places": [{"key": "L9", "name": "Gate", "part_of": "L1"}],
+            "items": [
+                {
+                    "key": "T9",
+                    "type": "task",
+                    "title": "Paint the fence",
+                    "status": "open",
+                    "parent": "J1",
+                    "doer": "P1",
+                    "places": ["L2", "L9"],
+                },
+                {
+                    "key": "O9",
+                    "type": "option",
+                    "title": "Pine",
+                    "status": "open",
+                    "parent": "D1",
+                },
+            ],
+            "links": [{"item": "T9", "blocker": "T1"}],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["added"] == {
+        "items": 2,
+        "links": 1,
+        "parties": 1,
+        "places": 1,
+        "changes": 0,
+    }
+    read = await work.tracker()
+    by_title = {i["title"]: i for i in read["items"]}
+    places = {p["id"]: p["name"] for p in read["places"]}
+    parties = {p["id"]: p["name"] for p in read["parties"]}
+    painted = by_title["Paint the fence"]
+    assert painted["parent_id"] == by_title["Fence"]["id"]
+    assert parties[painted["doer_party_id"]] == "Bob's Fencing"
+    assert sorted(places[p] for p in painted["place_ids"]) == ["Back fence", "Gate"]
+    assert painted["blocker_ids"] == [by_title["Set posts"]["id"]]
+    assert by_title["Pine"]["parent_id"] == by_title["Which wood"]["id"]
+    history = await work.history(painted["id"])
+    assert {c["new_value"] for c in history if c["field"] == "place"} == {
+        "Back fence",
+        "Gate",
+    }
+
+
+async def test_batch_naming_a_key_held_nowhere_is_refused_whole(
+    work: WorkApi,
+) -> None:
+    bearer = await importer_token(work)
+    assert (await send_import(work.client, bearer, _batch(work.alice_id))).is_success
+    before = await read_checks(work.client, bearer)
+
+    response = await send_import(
+        work.client,
+        bearer,
+        {
+            "items": [
+                {
+                    "key": "T9",
+                    "type": "task",
+                    "title": "Paint the fence",
+                    "status": "open",
+                    "parent": "J1",
+                    "places": ["L404"],
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "VALIDATION_ERROR"
+    assert "L404" in response.json()["error"]["message"]
+    assert await read_checks(work.client, bearer) == before
+
+
+async def test_fallback_that_is_not_an_option_is_refused(work: WorkApi) -> None:
+    bearer = await importer_token(work)
+    batch = _batch(work.alice_id)
+    batch["items"].append({
+        "key": "T7",
+        "type": "task",
+        "title": "Ask the yard",
+        "status": "open",
+        "parent": "D1",
+    })
+    decision = next(i for i in batch["items"] if i["key"] == "D1")
+    decision["fallback"] = "T7"
+
+    response = await send_import(work.client, bearer, batch)
+
+    assert response.status_code == 422, response.text
+    assert "Item D1" in response.json()["error"]["message"]
+    assert (await read_checks(work.client, bearer))["counts"] == {}
+
+
 async def test_new_item_with_a_used_former_id_is_refused(work: WorkApi) -> None:
     bearer = await importer_token(work)
     assert (await send_import(work.client, bearer, _batch(work.alice_id))).is_success

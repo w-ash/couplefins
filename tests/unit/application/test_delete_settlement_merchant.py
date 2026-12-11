@@ -10,7 +10,6 @@ class TestDeleteSettlementMerchant:
     async def test_deletes_merchant(self) -> None:
         merchant = make_settlement_merchant()
         uow = make_mock_uow()
-        uow.settlement_merchants.get_by_id.return_value = merchant
         uow.settlement_merchants.delete.return_value = True
 
         await delete_settlement_merchant(uow, merchant.id)
@@ -20,8 +19,9 @@ class TestDeleteSettlementMerchant:
 
     async def test_not_found_raises(self) -> None:
         uow = make_mock_uow()
-        uow.settlement_merchants.get_by_id.return_value = None
+        uow.settlement_merchants.delete.return_value = False
         with pytest.raises(NotFoundError):
             await delete_settlement_merchant(
                 uow, merchant_id=make_settlement_merchant().id
             )
+        uow.commit.assert_not_called()

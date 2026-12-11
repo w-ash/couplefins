@@ -8,7 +8,7 @@ import datetime
 from typing import Final
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from src.application.use_cases._shared.settlement_math import LedgerSettlementRecord
 from src.application.use_cases._shared.transaction_reads import TagFilter
@@ -22,18 +22,17 @@ from src.config.constants import AppConfig
 from src.domain.entities.account import AccountKind
 from src.domain.entities.category_group import GroupKind
 from src.domain.ledger import MonthSettlementStatus
-from src.domain.reconciliation import SettlementResult
-from src.interface.api.schemas.types import DecimalString
+from src.interface.api.schemas.types import DecimalString, Response
 
 API_VERSION: Final = "1"
 
 
-class ReadPerson(BaseModel):
+class ReadPerson(Response):
     id: UUID
     name: str
 
 
-class ReadAccount(BaseModel):
+class ReadAccount(Response):
     id: UUID
     name: str
     kind: AccountKind
@@ -49,23 +48,16 @@ class ReadMetaResponse(BaseModel):
 
     @classmethod
     def from_result(cls, result: ReadMetaResult) -> ReadMetaResponse:
-        return cls(
-            api_version=API_VERSION,
-            app_version=AppConfig.APP_VERSION,
-            persons=[ReadPerson(id=p.id, name=p.name) for p in result.persons],
-            accounts=[
-                ReadAccount(
-                    id=a.id, name=a.name, kind=a.kind, owner_person_id=a.owner_person_id
-                )
-                for a in result.accounts
-            ],
-        )
+        return cls.model_validate({
+            "api_version": API_VERSION,
+            "app_version": AppConfig.APP_VERSION,
+            "persons": result.persons,
+            "accounts": result.accounts,
+        })
 
 
 class ReadTransactionsQuery(BaseModel):
     """`from` and `to` are both included; `tag` may repeat."""
-
-    model_config = ConfigDict(populate_by_name=True)
 
     from_: datetime.date = Field(alias="from")
     to: datetime.date
@@ -90,7 +82,7 @@ class ReadTransactionsQuery(BaseModel):
         )
 
 
-class ReadShare(BaseModel):
+class ReadShare(Response):
     person_id: UUID
     percentage: int
     # Signed as the row's amount; a row's shares sum to its amount.
@@ -137,12 +129,7 @@ class ReadTransaction(BaseModel):
             tags=list(tx.tags),
             payer_person_id=tx.payer_person_id,
             payer_percentage=tx.payer_percentage,
-            shares=[
-                ReadShare(
-                    person_id=s.person_id, percentage=s.percentage, amount=s.amount
-                )
-                for s in row.shares
-            ],
+            shares=[ReadShare.model_validate(s) for s in row.shares],
             depositor_person_id=tx.depositor_person_id,
             household=tx.household,
             is_settlement=tx.is_settlement,
@@ -160,7 +147,7 @@ class ReadTransactionsResponse(BaseModel):
         return cls(transactions=[ReadTransaction.from_row(r) for r in rows])
 
 
-class ReadPortion(BaseModel):
+class ReadPortion(Response):
     year: int
     month: int
     amount: DecimalString
@@ -194,8 +181,7 @@ class ReadSettlement(BaseModel):
             created_at=s.created_at,
             linked_transaction_ids=entry.record.linked_transaction_ids,
             portions=[
-                ReadPortion(year=p.year, month=p.month, amount=p.amount)
-                for p in entry.application.portions
+                ReadPortion.model_validate(p) for p in entry.application.portions
             ],
         )
 
@@ -210,7 +196,7 @@ class ReadSettlementsResponse(BaseModel):
         )
 
 
-class ReadOwed(BaseModel):
+class ReadOwed(Response):
     """`from_person_id` owes `to_person_id` `amount` (always positive)."""
 
     amount: DecimalString
@@ -218,17 +204,7 @@ class ReadOwed(BaseModel):
     to_person_id: UUID
 
 
-def _owed(result: SettlementResult | None) -> ReadOwed | None:
-    if result is None:
-        return None
-    return ReadOwed(
-        amount=result.amount,
-        from_person_id=result.from_person_id,
-        to_person_id=result.to_person_id,
-    )
-
-
-class ReadBalanceMonth(BaseModel):
+class ReadBalanceMonth(Response):
     """One month as Settle Up shows it; null means zero."""
 
     month: int
@@ -238,7 +214,7 @@ class ReadBalanceMonth(BaseModel):
     status: MonthSettlementStatus
 
 
-class ReadBalanceTotal(BaseModel):
+class ReadBalanceTotal(Response):
     """The year: the sum of its months; null means zero."""
 
     charged: ReadOwed | None
@@ -253,22 +229,8 @@ class ReadBalancesResponse(BaseModel):
 
     @classmethod
     def from_result(cls, result: ReadLedgerYearResult) -> ReadBalancesResponse:
-        year = result.year
-        return cls(
-            year=year.year,
-            months=[
-                ReadBalanceMonth(
-                    month=m.month,
-                    charged=_owed(m.charged),
-                    paid=_owed(m.paid),
-                    balance=_owed(m.balance),
-                    status=m.status,
-                )
-                for m in result.months
-            ],
-            total=ReadBalanceTotal(
-                charged=_owed(year.charged),
-                paid=_owed(year.paid),
-                balance=_owed(year.balance),
-            ),
-        )
+        return cls.model_validate({
+            "year": result.year.year,
+            "months": result.months,
+            "total": result.year,
+        })

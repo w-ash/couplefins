@@ -7,10 +7,11 @@ import uuid
 
 from src.domain.constants import (
     ADJUSTMENT_TAG,
+    HOUSEHOLD_TAG,
     RESERVED_TAGS,
-    HouseholdTags,
-    SettlementTags,
-    SharedTags,
+    SETTLEMENT_TAG,
+    SHARED_TAGS,
+    SPLIT_TAG_PATTERN,
     SplitDefaults,
 )
 from src.domain.entities.account import joint_account_id, personal_account_id
@@ -189,7 +190,7 @@ def _parse_tags(tags_str: str) -> tuple[str, ...]:
 
 
 def _is_settlement(tags: tuple[str, ...]) -> bool:
-    return any(tag.lower() in SettlementTags.TAGS for tag in tags)
+    return any(tag.lower() == SETTLEMENT_TAG for tag in tags)
 
 
 def _classify(tags: tuple[str, ...], person_names: frozenset[str]) -> tuple[bool, int]:
@@ -204,8 +205,8 @@ def _classify(tags: tuple[str, ...], person_names: frozenset[str]) -> tuple[bool
     lower_tags = [tag.lower() for tag in tags]
 
     explicit_split = _extract_max_split_percentage(lower_tags)
-    has_shared = any(t in SharedTags.TAGS for t in lower_tags)
-    has_household = any(t in HouseholdTags.TAGS for t in lower_tags)
+    has_shared = any(t in SHARED_TAGS for t in lower_tags)
+    has_household = HOUSEHOLD_TAG in lower_tags
     has_person_name = _has_person_name_tag(lower_tags, person_names)
 
     household = has_shared or has_household
@@ -229,7 +230,7 @@ def _extract_max_split_percentage(lower_tags: list[str]) -> int | None:
     """Return the max sXX value from tags, or None if no valid sXX tags."""
     values: list[int] = []
     for tag in lower_tags:
-        match = SharedTags.SPLIT_TAG_PATTERN.match(tag)
+        match = SPLIT_TAG_PATTERN.match(tag)
         if match:
             value = int(match.group(1))
             if 0 <= value <= SplitDefaults.MAX_PAYER_PERCENTAGE:

@@ -1,15 +1,12 @@
 from uuid import UUID
 
-from pydantic import BaseModel
-
 from src.application.use_cases.insights import GetSpendingTrendsResult
-from src.domain.insights import MonthlyGroupSpending, SpendingFlow
 from src.domain.spending_lens import FlowSourceKind
 from src.interface.api.schemas.persons import PersonResponse
-from src.interface.api.schemas.types import MoneyField
+from src.interface.api.schemas.types import MoneyField, Response
 
 
-class MonthlyGroupSpendingItem(BaseModel):
+class MonthlyGroupSpendingItem(Response):
     year: int
     month: int
     group_id: UUID | None
@@ -17,20 +14,20 @@ class MonthlyGroupSpendingItem(BaseModel):
     amount: MoneyField
 
 
-class MonthlyTotalItem(BaseModel):
+class MonthlyTotalItem(Response):
     year: int
     month: int
     total_amount: MoneyField
 
 
-class GroupSummaryItem(BaseModel):
+class GroupSummaryItem(Response):
     group_id: UUID | None
     group_name: str
     ytd_total: MoneyField
     transaction_count: int
 
 
-class GroupComparisonItem(BaseModel):
+class GroupComparisonItem(Response):
     group_id: UUID | None
     group_name: str
     current_month_amount: MoneyField
@@ -40,7 +37,7 @@ class GroupComparisonItem(BaseModel):
     is_new: bool
 
 
-class CategoryComparisonItem(BaseModel):
+class CategoryComparisonItem(Response):
     category: str
     group_id: UUID | None
     group_name: str
@@ -51,7 +48,7 @@ class CategoryComparisonItem(BaseModel):
     is_new: bool
 
 
-class SpendingFlowCellItem(BaseModel):
+class SpendingFlowCellItem(Response):
     source_kind: FlowSourceKind
     source_person_id: UUID | None
     group_id: UUID | None
@@ -61,7 +58,7 @@ class SpendingFlowCellItem(BaseModel):
     transaction_count: int
 
 
-class TopMerchantItem(BaseModel):
+class TopMerchantItem(Response):
     merchant: str
     amount: MoneyField
     transaction_count: int
@@ -69,39 +66,12 @@ class TopMerchantItem(BaseModel):
     group_id: UUID | None
 
 
-class SpendingFlowItem(BaseModel):
+class SpendingFlowItem(Response):
     cells: list[SpendingFlowCellItem]
     top_merchants: list[TopMerchantItem]
 
-    @classmethod
-    def from_domain(cls, flow: SpendingFlow) -> SpendingFlowItem:
-        return cls(
-            cells=[
-                SpendingFlowCellItem(
-                    source_kind=c.source_kind,
-                    source_person_id=c.source_person_id,
-                    group_id=c.group_id,
-                    group_name=c.group_name,
-                    category=c.category,
-                    amount=c.amount,
-                    transaction_count=c.transaction_count,
-                )
-                for c in flow.cells
-            ],
-            top_merchants=[
-                TopMerchantItem(
-                    merchant=m.merchant,
-                    amount=m.amount,
-                    transaction_count=m.transaction_count,
-                    category=m.category,
-                    group_id=m.group_id,
-                )
-                for m in flow.top_merchants
-            ],
-        )
 
-
-class SpendingTrendsResponse(BaseModel):
+class SpendingTrendsResponse(Response):
     year: int
     month: int
     monthly_group_spending: list[MonthlyGroupSpendingItem]
@@ -116,70 +86,18 @@ class SpendingTrendsResponse(BaseModel):
 
     @classmethod
     def from_result(cls, result: GetSpendingTrendsResult) -> SpendingTrendsResponse:
-        def _map_spending(
-            mgs_list: list[MonthlyGroupSpending],
-        ) -> list[MonthlyGroupSpendingItem]:
-            return [
-                MonthlyGroupSpendingItem(
-                    year=mgs.year,
-                    month=mgs.month,
-                    group_id=mgs.group_id,
-                    group_name=mgs.group_name,
-                    amount=mgs.amount,
-                )
-                for mgs in mgs_list
-            ]
-
-        return cls(
-            year=result.year,
-            month=result.month,
-            monthly_group_spending=_map_spending(result.trends.monthly_group_spending),
-            monthly_totals=[
-                MonthlyTotalItem(
-                    year=mt.year,
-                    month=mt.month,
-                    total_amount=mt.total_amount,
-                )
-                for mt in result.trends.monthly_totals
-            ],
-            group_summaries=[
-                GroupSummaryItem(
-                    group_id=gs.group_id,
-                    group_name=gs.group_name,
-                    ytd_total=gs.ytd_total,
-                    transaction_count=gs.transaction_count,
-                )
-                for gs in result.trends.group_summaries
-            ],
-            comparison_cards=[
-                GroupComparisonItem(
-                    group_id=cc.group_id,
-                    group_name=cc.group_name,
-                    current_month_amount=cc.current_month_amount,
-                    trailing_average=cc.trailing_average,
-                    delta_amount=cc.delta_amount,
-                    delta_percentage=cc.delta_percentage,
-                    is_new=cc.is_new,
-                )
-                for cc in result.comparison_cards
-            ],
-            category_comparisons=[
-                CategoryComparisonItem(
-                    category=cc.category,
-                    group_id=cc.group_id,
-                    group_name=cc.group_name,
-                    current_month_amount=cc.current_month_amount,
-                    trailing_average=cc.trailing_average,
-                    delta_amount=cc.delta_amount,
-                    delta_percentage=cc.delta_percentage,
-                    is_new=cc.is_new,
-                )
-                for cc in result.category_comparisons
-            ],
-            month_flow=SpendingFlowItem.from_domain(result.month_flow),
-            ytd_flow=SpendingFlowItem.from_domain(result.ytd_flow),
-            persons=[PersonResponse.from_domain(p) for p in result.persons],
-            comparison_monthly_group_spending=_map_spending(
+        return cls.model_validate({
+            "year": result.year,
+            "month": result.month,
+            "monthly_group_spending": result.trends.monthly_group_spending,
+            "monthly_totals": result.trends.monthly_totals,
+            "group_summaries": result.trends.group_summaries,
+            "comparison_cards": result.comparison_cards,
+            "category_comparisons": result.category_comparisons,
+            "month_flow": result.month_flow,
+            "ytd_flow": result.ytd_flow,
+            "persons": [PersonResponse.from_domain(p) for p in result.persons],
+            "comparison_monthly_group_spending": (
                 result.comparison_monthly_group_spending
             ),
-        )
+        })

@@ -13,7 +13,10 @@ from typing import Final, Literal, get_args
 import unicodedata
 from uuid import UUID
 
-from attrs import define
+from attrs import define, field
+from attrs.validators import optional
+
+from src.domain.validators import non_negative, not_blank, positive
 
 # How a payment splits into interest and principal. The named alias keeps
 # its name in the API schema; the plain one gives the values at runtime.
@@ -49,16 +52,16 @@ class Loan:
 
     id: UUID
     asset_id: UUID
-    name: str
+    name: str = field(validator=not_blank)
     slug: str
-    lender: str
+    lender: str = field(validator=not_blank)
     kind: LoanKind
-    principal: Decimal
-    annual_rate: Decimal
-    payment: Decimal
-    term_months: int | None
+    principal: Decimal = field(validator=positive)
+    annual_rate: Decimal = field(validator=non_negative)
+    payment: Decimal = field(validator=positive)
+    term_months: int | None = field(validator=optional(positive))
     first_due_on: date
-    statement_balance: Decimal
+    statement_balance: Decimal = field(validator=non_negative)
     statement_balance_as_of: date
     replaced_by_loan_id: UUID | None
     closed_on: date | None
@@ -66,9 +69,6 @@ class Loan:
     created_at: datetime
 
     def __attrs_post_init__(self) -> None:
-        for label, text in (("name", self.name), ("lender", self.lender)):
-            if not text.strip():
-                raise ValueError(f"{label} must not be empty")
         if not self.slug:
             raise ValueError("A loan's name must hold a letter or a digit")
         if _SLUG.fullmatch(self.slug) is None:
@@ -76,19 +76,6 @@ class Loan:
                 f"slug must be lowercase letters and digits joined by hyphens, "
                 f"got {self.slug!r}"
             )
-        for label, value in (("principal", self.principal), ("payment", self.payment)):
-            if value <= 0:
-                raise ValueError(f"{label} must be positive, got {value}")
-        if self.annual_rate < 0:
-            raise ValueError(
-                f"annual_rate must not be negative, got {self.annual_rate}"
-            )
-        if self.statement_balance < 0:
-            raise ValueError(
-                f"statement_balance must not be negative, got {self.statement_balance}"
-            )
-        if self.term_months is not None and self.term_months <= 0:
-            raise ValueError(f"term_months must be positive, got {self.term_months}")
         if self.replaced_by_loan_id is not None and self.closed_on is None:
             raise ValueError("A replaced loan must have closed_on")
         if self.replaced_by_loan_id == self.id:

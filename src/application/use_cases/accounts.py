@@ -4,20 +4,19 @@ accounts whose rows both partners import."""
 from collections.abc import Sequence
 from uuid import UUID
 
-from attrs import define, evolve
+from attrs import define
 
 from src.application.use_cases._shared.transactions import (
     delete_transactions_with_links,
     load_rows_to_move,
     manual_accounts,
 )
-from src.domain.constants import SplitDefaults
 from src.domain.dedup import TransactionNaturalKey, natural_key
 from src.domain.entities.account import Account, joint_account_id, personal_account_id
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import Upload
 from src.domain.exceptions import NotFoundError, ValidationError
-from src.domain.joint import as_joint_row
+from src.domain.joint import as_joint_row, as_personal_row
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -58,24 +57,6 @@ async def _assert_no_settlement_legs(
             f"{len(links)} row(s) under {label} are linked to a settlement; "
             "unlink them first. A joint-account row cannot be a settlement leg."
         )
-
-
-def _in_personal_account(tx: Transaction, uploader: UUID) -> Transaction:
-    """The row as its uploader's: paid by them, household, unsplit unless
-    its owner shares carry a split back to the uploader's percentage."""
-    return evolve(
-        tx,
-        account_id=personal_account_id(uploader, tx.account),
-        payer_person_id=uploader,
-        payer_percentage=(
-            tx.owner_shares[uploader]
-            if tx.owner_shares is not None
-            else SplitDefaults.MAX_PAYER_PERCENTAGE
-        ),
-        household=True,
-        owner_shares=None,
-        depositor_person_id=None,
-    )
 
 
 async def list_accounts(uow: UnitOfWorkProtocol) -> list[Account]:
@@ -150,7 +131,7 @@ async def unmark_account_joint(uow: UnitOfWorkProtocol, label: str) -> int:
         for pid in sorted(uploaders, key=str)
     ])
     await uow.transactions.rekey_batch([
-        _in_personal_account(tx, uploads[tx.upload_id].person_id) for tx in rows
+        as_personal_row(tx, uploads[tx.upload_id].person_id) for tx in rows
     ])
     await uow.accounts.delete_by_ids([joint_id])
     await uow.commit()

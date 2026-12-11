@@ -11,12 +11,6 @@ TypedDict keys) raise AttributeError on class-level access at runtime.
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    # --- StrEnum members: consumed via Pydantic serialization/deserialization ---
-
-    from src.application.use_cases.transactions import TagAction
-
-    TagAction.REMOVE  # deserialized from API request body
-
     # --- Pydantic BaseModel fields: serialized to JSON by FastAPI ---
 
     from src.interface.api.schemas.dashboard import DashboardResponse
@@ -44,12 +38,6 @@ if TYPE_CHECKING:
     HealthResponse.database_host
     HealthResponse.database_mode
     HealthResponse.chat_available
-
-    # --- Test-only utility: called from tests/integration/conftest.py ---
-
-    from src.config.settings import reset_settings
-
-    reset_settings  # resets settings cache between tests
 
     # --- Pydantic BaseModel fields: serialized to JSON by FastAPI ---
 
@@ -137,11 +125,48 @@ if TYPE_CHECKING:
     ReadMetaResponse.app_version
     ReadTransaction.import_id
 
+    # --- Fields read by name when a response model validates from attributes
+    # (`Response.model_validate`); the response's same-named field is serialized ---
+
+    from src.application.use_cases.dashboard import MonthHistoryEntry
+    from src.application.use_cases.read_api import PersonShare
+    from src.application.use_cases.uploads import (
+        PreviewCsvResult,
+        PreviewTransaction,
+        UploadCsvResult,
+    )
+    from src.application.use_cases.work.held import UndoResult
+    from src.application.use_cases.work.import_batch import ImportResult
+    from src.application.use_cases.work.notices import NoticeSection
+    from src.domain.insights import GroupComparison, SpendingFlowCell
+    from src.domain.ledger import LedgerMonth
+
+    MonthHistoryEntry.settlement_from_person_id
+    MonthHistoryEntry.settlement_to_person_id
+    MonthHistoryEntry.is_settled
+    MonthHistoryEntry.total_all_spending
+    PersonShare.percentage
+    PreviewTransaction.is_joint
+    PreviewCsvResult.new_transactions
+    PreviewCsvResult.changed_transactions
+    PreviewCsvResult.removed_transactions
+    UploadCsvResult.new_count
+    UploadCsvResult.removed_count
+    UndoResult.undone
+    UndoResult.agent_value
+    UndoResult.current_value
+    UndoResult.restored_value
+    ImportResult.unchanged
+    NoticeSection.heading
+    GroupComparison.current_month_amount
+    GroupComparison.trailing_average
+    SpendingFlowCell.source_kind
+    SpendingFlowCell.source_person_id
+    LedgerMonth.runs_against_year
+
     # --- TEMPORARY (F6): remove when the slices adopt these ---
 
-    from src.interface.api.error_handling import DOMAIN_ERROR_CODES
     from src.interface.api.schemas.types import Month, Year
 
-    DOMAIN_ERROR_CODES  # S1 adopts in sse.py
     Year  # S2/S4 adopt at year query params and schemas
     Month

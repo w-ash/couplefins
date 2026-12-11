@@ -26,11 +26,11 @@ from attrs import define
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
     ITEMS,
-    UPDATABLE,
     ChangeRecorder,
     WriteContext,
     apply_item_changes,
     as_text,
+    check_updatable,
     field_value,
     require_item_for_update,
 )
@@ -107,9 +107,7 @@ async def agent_update_item(
     """
     _require_agent(ctx)
     recorder = ChangeRecorder.start(ctx)
-    unknown = set(changes) - UPDATABLE
-    if unknown:
-        raise ValidationError(f"Cannot change {', '.join(sorted(unknown))}")
+    check_updatable(changes)
     item = await require_item_for_update(uow, item_id)
     outcomes: list[FieldOutcome] = []
     apply: dict[str, object] = {}

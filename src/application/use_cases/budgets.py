@@ -9,16 +9,14 @@ from uuid import UUID
 
 import attrs
 from attrs import Factory, define, field
+from attrs.validators import optional
 from structlog.stdlib import get_logger
 
+from src.application.use_cases._shared.budget_overview import load_budget_overview
 from src.application.use_cases._shared.command_validators import (
     PersonScope,
     Scope,
     month_range,
-    optional_month_range,
-    optional_positive_int,
-    positive_decimal,
-    positive_int,
     require_person_for_personal_scope,
 )
 from src.application.use_cases._shared.entity_lookup import require_by_id
@@ -32,13 +30,10 @@ from src.application.use_cases._shared.transaction_reads import (
 )
 from src.domain.budget import (
     BudgetOverview,
-    BudgetOverviewInputs,
-    compute_budget_overview,
     find_copyable_source,
     has_budgets_for_month,
 )
 from src.domain.categories import (
-    build_category_lookup,
     get_personal_included_categories,
 )
 from src.domain.entities.category import Category
@@ -49,13 +44,14 @@ from src.domain.exceptions import ForbiddenError, ValidationError
 from src.domain.months import shift_month
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.spending_lens import HouseholdLens, PersonalLens, SpendingLens
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class SaveBudgetCommand:
     group_id: uuid.UUID
-    monthly_amount: Decimal = field(validator=positive_decimal)
-    year: int = field(validator=positive_int)
+    monthly_amount: Decimal = field(validator=positive)
+    year: int = field(validator=positive)
     month: int = field(validator=month_range)
     person_id: uuid.UUID | None = None
 
@@ -63,15 +59,15 @@ class SaveBudgetCommand:
 @define(frozen=True, slots=True)
 class UpdateBudgetCommand:
     budget_id: uuid.UUID
-    monthly_amount: Decimal = field(validator=positive_decimal)
+    monthly_amount: Decimal = field(validator=positive)
     person_id: uuid.UUID  # current user — for ownership check
 
 
 @define(frozen=True, slots=True)
 class CopyBudgetsCommand:
-    source_year: int = field(validator=positive_int)
+    source_year: int = field(validator=positive)
     source_month: int = field(validator=month_range)
-    target_year: int = field(validator=positive_int)
+    target_year: int = field(validator=positive)
     target_month: int = field(validator=month_range)
     person_id: uuid.UUID = field()
 
@@ -222,8 +218,8 @@ logger = get_logger()
 
 @define(frozen=True, slots=True)
 class GetBudgetOverviewCommand:
-    year: int | None = field(default=None, validator=optional_positive_int)
-    month: int | None = field(default=None, validator=optional_month_range)
+    year: int | None = field(default=None, validator=optional(positive))
+    month: int | None = field(default=None, validator=optional(month_range))
     scope: PersonScope = "household"
     person_id: UUID | None = None
 
@@ -283,8 +279,6 @@ async def get_budget_overview(
         command.month,
         today=today or datetime.now(UTC).date(),
     )
-    category_lookup = build_category_lookup(ctx.categories, ctx.category_groups)
-
     if command.scope == "personal" and command.person_id is not None:
         lens: SpendingLens = PersonalLens(command.person_id, ctx.person_ids)
         fetch_scope: Scope = "personal"
@@ -295,22 +289,14 @@ async def get_budget_overview(
         fetch_scope = "all" if personal_cats else "household"
         budget_owner = None
 
-    year_budgets = await uow.category_group_budgets.get_by_year(year, budget_owner)
-    month_budgets = [b for b in year_budgets if b.month == month]
-    year_txs = await fetch_year_spending_rows(uow, year, fetch_scope, ctx)
-    overview = compute_budget_overview(
-        BudgetOverviewInputs(
-            month_budgets,
-            year_budgets,
-            year_txs,
-            category_lookup,
-            ctx.category_groups,
-            year,
-            month,
-        ),
+    overview, budgets = await load_budget_overview(
+        uow,
+        ctx,
+        (year, month),
+        budget_owner,
         lens,
+        await fetch_year_spending_rows(uow, year, fetch_scope, ctx),
     )
-    budgets = month_budgets
 
     if overview.spending_drift is not None:
         logger.warning(

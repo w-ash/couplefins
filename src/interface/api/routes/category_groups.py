@@ -26,7 +26,7 @@ router = APIRouter(tags=["category-groups"], dependencies=[Depends(get_current_u
 @router.get("/category-groups")
 async def get_category_groups() -> list[CategoryGroupResponse]:
     result = await execute_use_case(categories.list_category_groups)
-    return [CategoryGroupResponse.from_domain(item) for item in result]
+    return [CategoryGroupResponse.from_group(i.group, i.categories) for i in result]
 
 
 @router.post("/category-groups", status_code=201)
@@ -85,4 +85,4 @@ async def patch_category(
         categories.update_category, category_name, body.include_personal
     )
     event_bus.broadcast("category_groups")
-    return CategoryResponse.from_domain(category)
+    return CategoryResponse.model_validate(category)

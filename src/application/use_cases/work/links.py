@@ -2,7 +2,7 @@
 a link or a place ends by the change that ended it, and a date is cleared to null."""
 
 from datetime import date
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from attrs import define, evolve
 
@@ -15,7 +15,9 @@ from src.application.use_cases._shared.tracker_writes import (
     WriteContext,
     check_no_loop,
     new_date,
+    put_item_at,
     require_item,
+    save_link,
 )
 from src.domain.entities.work import DateKind, ItemDate, ItemPlace, WorkLink, format_ref
 from src.domain.exceptions import ValidationError
@@ -31,6 +33,7 @@ async def add_link(
         raise ValidationError("An item cannot block itself")
     item = await require_item(uow, item_id)
     blocker = await require_item(uow, blocker_id)
+    # The loop check takes the graph lock, so a link a parallel write added is seen.
     await check_no_loop(uow, added=[(item.id, blocker.id)])
     existing = next(
         (
@@ -42,18 +45,7 @@ async def add_link(
     )
     if existing is not None:
         return existing
-    change = recorder.record(
-        LINKS, item.id, "blocked_by", None, format_ref(blocker.ref)
-    )
-    link = WorkLink(
-        id=uuid4(),
-        item_id=item.id,
-        blocker_id=blocker.id,
-        added_change_id=change.id if change else None,
-        ended_change_id=None,
-    )
-    await recorder.save(uow)
-    saved = await uow.work_links.save(link)
+    saved = await save_link(uow, recorder, item.id, blocker)
     await uow.commit()
     return saved
 
@@ -149,10 +141,7 @@ async def add_item_place(
     existing = await _active_place(uow, item_id, place_id)
     if existing is not None:
         return existing
-    recorder.record(ITEM_PLACES, item_id, "place", None, place.name)
-    saved = await uow.work_item_places.save(
-        ItemPlace(id=uuid4(), item_id=item_id, place_id=place.id)
-    )
+    saved = await put_item_at(uow, recorder, item_id, place)
     await recorder.save(uow)
     await uow.commit()
     return saved

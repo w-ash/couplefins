@@ -5,7 +5,6 @@ from uuid import UUID
 
 from attrs import define, evolve, field
 
-from src.application.use_cases._shared.command_validators import non_empty
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.domain.auth import validate_password_strength
 from src.domain.entities.person import Person
@@ -16,20 +15,21 @@ from src.domain.exceptions import (
     ValidationError,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import not_blank
 
 _AUTH_FAILURE = "Invalid name or password"
 
 
 @define(frozen=True, slots=True)
 class LoginCommand:
-    name: str = field(validator=non_empty)
-    password: str = field(validator=non_empty)
+    name: str = field(validator=not_blank)
+    password: str = field(validator=not_blank)
 
 
 @define(frozen=True, slots=True)
 class SetInitialPasswordCommand:
-    name: str = field(validator=non_empty)
-    new_password: str = field(validator=non_empty)
+    name: str = field(validator=not_blank)
+    new_password: str = field(validator=not_blank)
 
 
 @define(frozen=True, slots=True)

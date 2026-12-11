@@ -1,10 +1,11 @@
+from collections.abc import Iterable
 from uuid import UUID
 
 from pydantic import BaseModel
 
-from src.application.use_cases.categories import CategoryGroupWithCategories
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import CategoryGroup, GroupKind
+from src.interface.api.schemas.types import Response
 
 
 class CreateCategoryGroupRequest(BaseModel):
@@ -32,13 +33,9 @@ class UpdateCategoryRequest(BaseModel):
     include_personal: bool
 
 
-class CategoryResponse(BaseModel):
+class CategoryResponse(Response):
     name: str
     include_personal: bool
-
-    @classmethod
-    def from_domain(cls, category: Category) -> CategoryResponse:
-        return cls(name=category.name, include_personal=category.include_personal)
 
 
 class CategoryGroupResponse(BaseModel):
@@ -49,24 +46,16 @@ class CategoryGroupResponse(BaseModel):
     categories: list[CategoryResponse]
 
     @classmethod
-    def from_domain(cls, item: CategoryGroupWithCategories) -> CategoryGroupResponse:
-        return cls(
-            id=item.group.id,
-            name=item.group.name,
-            icon=item.group.icon,
-            kind=item.group.kind,
-            categories=sorted(
-                [CategoryResponse.from_domain(c) for c in item.categories],
-                key=lambda c: c.name,
-            ),
-        )
-
-    @classmethod
-    def from_group(cls, group: CategoryGroup) -> CategoryGroupResponse:
+    def from_group(
+        cls, group: CategoryGroup, categories: Iterable[Category] = ()
+    ) -> CategoryGroupResponse:
         return cls(
             id=group.id,
             name=group.name,
             icon=group.icon,
             kind=group.kind,
-            categories=[],
+            categories=sorted(
+                map(CategoryResponse.model_validate, categories),
+                key=lambda c: c.name,
+            ),
         )

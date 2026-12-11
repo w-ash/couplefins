@@ -38,6 +38,7 @@ from src.ops.backup import (
     find_tool,
     good_dumps,
     parse_counts,
+    run_tool,
     say,
     split_url,
     stamp,
@@ -140,17 +141,7 @@ def local_scratch(admin_url: str, name: str, *, keep: bool) -> Generator[str]:
 
 def _neonctl(args: list[str]) -> str:
     """Run neonctl with its default output and return stdout."""
-    result = subprocess.run(
-        ["neonctl", *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        raise BackupError(
-            f"neonctl {args[0]} {args[1]} failed: {result.stderr.strip()}"
-        )
-    return result.stdout
+    return run_tool(["neonctl", *args], label=f"neonctl {args[0]} {args[1]}")
 
 
 def wait_until_reachable(
@@ -247,8 +238,7 @@ def neon_scratch(
 def restore(dump_path: Path, target_url: str, bin_dir: Path | None) -> None:
     info = split_url(target_url)
     pg_restore = find_tool("pg_restore", bin_dir)
-    env = info.env()
-    result = subprocess.run(
+    run_tool(
         [
             pg_restore,
             "--no-owner",
@@ -257,13 +247,9 @@ def restore(dump_path: Path, target_url: str, bin_dir: Path | None) -> None:
             f"--dbname={info.url}",
             str(dump_path),
         ],
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
+        info.env(),
+        label="pg_restore",
     )
-    if result.returncode != 0:
-        raise BackupError(f"pg_restore failed: {result.stderr.strip()}")
 
 
 def restored_counts(target_url: str) -> dict[str, int]:

@@ -36,12 +36,11 @@ from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import (
     DATE_KINDS,
     ITEM_TYPES,
-    DateKind,
-    ItemType,
     TrackerChange,
     owner_of,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
+from src.domain.literals import parse_literal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 _DATE_FIELDS: Final = frozenset({"asked_on", "expect_by", "target", "firm_due"})
@@ -84,7 +83,7 @@ async def _apply_value(
             uow,
             SetDateCommand(
                 item_id=item_id,
-                kind=date_kind(field),
+                kind=parse_literal(field, DATE_KINDS, "date kind"),
                 value=date.fromisoformat(text) if text else None,
                 source=change.source or "",
                 ctx=ctx,
@@ -99,7 +98,9 @@ async def _apply_value(
             uow,
             ctx,
             item_id,
-            item_type(text or "") if field == "type" else item.type,
+            parse_literal(text or "", ITEM_TYPES, "type")
+            if field == "type"
+            else item.type,
             cast(UUID | None, value) if field == "parent_id" else item.parent_id,
         )
         return
@@ -205,17 +206,3 @@ async def undo_counts(uow: UnitOfWorkProtocol) -> dict[str, int]:
     """Undone agent changes per token name."""
     changes = await uow.tracker_changes.list_by_state("undone")
     return dict(Counter(c.token_name or "?" for c in changes))
-
-
-def item_type(text: str) -> ItemType:
-    for t in ITEM_TYPES:
-        if t == text:
-            return t
-    raise ValidationError(f"Unknown type {text}")
-
-
-def date_kind(text: str) -> DateKind:
-    for k in DATE_KINDS:
-        if k == text:
-            return k
-    raise ValidationError(f"Unknown date kind {text}")

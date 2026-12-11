@@ -15,8 +15,10 @@ from uuid import UUID
 from attrs import define
 
 from src.application.chat.protocols import ToolContext
+from src.application.chat.tools import tool_schema
 from src.application.chat.tracker_tools import (
     GET_WORK_ITEM_SCHEMA,
+    ITEM_PROP,
     SEARCH_WORK_SCHEMA,
     find_work_item,
     handle_get_work_item,
@@ -46,15 +48,10 @@ from src.domain.entities.work import (
     format_ref,
 )
 from src.domain.exceptions import ToolExecutionError
-from src.infrastructure.events.event_bus import event_bus
 
 READ: Final = "tracker:read"
 WRITE: Final = "tracker:write"
 
-_ITEM: Final = {
-    "type": "string",
-    "description": "The item's ref (W-12) or a former ID.",
-}
 _WRITE_PROPS: Final[dict[str, object]] = {
     "why": {"type": "string", "description": "Why the change is made."},
     "source": {
@@ -81,91 +78,78 @@ _WRITE_PROPS: Final[dict[str, object]] = {
     },
 }
 
-UPDATE_SCHEMA: dict[str, object] = {
-    "name": "update_work_item",
-    "description": (
+UPDATE_SCHEMA = tool_schema(
+    "update_work_item",
+    (
         "Change an item's fields. Status (open, on_hold, done), the doer, waits, a firm "
         "due, and lead time apply at once; owner, title, target, area, sharing, drop, "
         "and decision settings are held for the person this token acts for; notes are "
         "never changed by an agent. Pass expect with the values you read: a stale field "
         "is held. Dates use set_work_date."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "item": _ITEM,
-            "changes": {
-                "type": "object",
-                "description": f"Field to new value. Fields: {', '.join(sorted(UPDATABLE))}.",
-            },
-            "expect": {
-                "type": "object",
-                "description": "Field to the value you read before writing.",
-            },
-            **_WRITE_PROPS,
+    {
+        "item": ITEM_PROP,
+        "changes": {
+            "type": "object",
+            "description": f"Field to new value. Fields: {', '.join(sorted(UPDATABLE))}.",
         },
-        "required": ["item", "changes", "why", "source"],
+        "expect": {
+            "type": "object",
+            "description": "Field to the value you read before writing.",
+        },
+        **_WRITE_PROPS,
     },
-}
+    ["item", "changes", "why", "source"],
+)
 
-CREATE_SCHEMA: dict[str, object] = {
-    "name": "add_work_item",
-    "description": (
+CREATE_SCHEMA = tool_schema(
+    "add_work_item",
+    (
         "Add an item. A task applies at once under its parent; a project, decision, or "
         "option lands Proposed until an owner says yes."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "type": {"type": "string", "enum": list(ITEM_TYPES)},
-            "title": {"type": "string"},
-            "parent": {**_ITEM, "description": "The parent's ref; none for a project."},
-            "fields": {
-                "type": "object",
-                "description": "Other fields, as update_work_item.",
-            },
-            **_WRITE_PROPS,
+    {
+        "type": {"type": "string", "enum": list(ITEM_TYPES)},
+        "title": {"type": "string"},
+        "parent": {
+            **ITEM_PROP,
+            "description": "The parent's ref; none for a project.",
         },
-        "required": ["type", "title", "why", "source"],
+        "fields": {
+            "type": "object",
+            "description": "Other fields, as update_work_item.",
+        },
+        **_WRITE_PROPS,
     },
-}
+    ["type", "title", "why", "source"],
+)
 
-DATE_SCHEMA: dict[str, object] = {
-    "name": "set_work_date",
-    "description": (
+DATE_SCHEMA = tool_schema(
+    "set_work_date",
+    (
         "Set, move, or clear one of an item's dates (start, finish, booked, started), "
         "with the source that states it. A move needs a why."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "item": _ITEM,
-            "kind": {"type": "string", "enum": list(DATE_KINDS)},
-            "value": {"type": ["string", "null"], "description": "YYYY-MM-DD or null."},
-            "expect": {"type": ["string", "null"], "description": "The date you read."},
-            **_WRITE_PROPS,
-        },
-        "required": ["item", "kind", "value", "why", "source"],
+    {
+        "item": ITEM_PROP,
+        "kind": {"type": "string", "enum": list(DATE_KINDS)},
+        "value": {"type": ["string", "null"], "description": "YYYY-MM-DD or null."},
+        "expect": {"type": ["string", "null"], "description": "The date you read."},
+        **_WRITE_PROPS,
     },
-}
+    ["item", "kind", "value", "why", "source"],
+)
 
-BLOCKER_SCHEMA: dict[str, object] = {
-    "name": "add_work_blocker",
-    "description": "Record that one item blocks another, as a source states.",
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "item": _ITEM,
-            "blocker": {**_ITEM, "description": "The item that blocks it."},
-            **_WRITE_PROPS,
-        },
-        "required": ["item", "blocker", "why", "source"],
+BLOCKER_SCHEMA = tool_schema(
+    "add_work_blocker",
+    "Record that one item blocks another, as a source states.",
+    {
+        "item": ITEM_PROP,
+        "blocker": {**ITEM_PROP, "description": "The item that blocks it."},
+        **_WRITE_PROPS,
     },
-}
+    ["item", "blocker", "why", "source"],
+)
 
 type Handler = Callable[
     [Mapping[str, object], ServicePrincipal, ToolContext], Awaitable[dict[str, object]]
@@ -186,14 +170,7 @@ class AgentTool:
 
 def _ctx(args: Mapping[str, object], principal: ServicePrincipal) -> WriteContext:
     return WriteContext(
-        actor=Actor(
-            kind="agent",
-            channel="mcp",
-            for_person_id=principal.for_person_id,
-            token_name=principal.name,
-            role=principal.role,
-            agent_label=check_agent_label(args.get("agent_label")),
-        ),
+        actor=Actor.agent(principal, check_agent_label(args.get("agent_label"))),
         why=str(args.get("why") or ""),
         source=str(args.get("source") or ""),
     )
@@ -250,8 +227,6 @@ async def _update(
         _texts(args.get("expect")),
         dry_run,
     )
-    if not dry_run:
-        event_bus.broadcast("work")
     return {
         "ref": format_ref(result.item.ref),
         "dry_run": dry_run,
@@ -289,7 +264,6 @@ async def _create(
     result = await execute_use_case(agent_create_item, command)
     if result.item is None:
         return {"dry_run": True, "would_create": item_type, "status": result.status}
-    event_bus.broadcast("work")
     return {
         "dry_run": False,
         "ref": format_ref(result.item.ref),
@@ -312,8 +286,6 @@ async def _date(
         dry_run=_dry(args),
     )
     result = await execute_use_case(agent_set_date, command)
-    if not command.dry_run:
-        event_bus.broadcast("work")
     return {
         "dry_run": command.dry_run,
         "kind": kind,
@@ -331,7 +303,6 @@ async def _blocker(
     if _dry(args):
         return {"dry_run": True, "would_link": True}
     await execute_use_case(add_link, _ctx(args, principal), item_id, blocker_id)
-    event_bus.broadcast("work")
     return {"dry_run": False, "linked": True}
 
 

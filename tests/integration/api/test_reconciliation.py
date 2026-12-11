@@ -137,11 +137,6 @@ async def test_partial_range_returns_422(client: AsyncClient, couple: Couple) ->
     assert response.status_code == 422
 
 
-PERSONAL_CSV = monarch_csv(
-    '2026-01-15,Coffee,Restaurants & Bars,Chase,COFFEE,,"-5.00",\n'
-)
-
-
 async def test_reconciliation_personal_scope(
     client: AsyncClient, couple: Couple
 ) -> None:

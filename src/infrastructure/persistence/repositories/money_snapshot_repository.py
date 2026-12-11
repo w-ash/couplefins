@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
@@ -106,32 +106,33 @@ class MoneySnapshotRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
+    async def _scalars[M](self, stmt: Select[M]) -> list[M]:
+        return list((await self._session.execute(stmt)).scalars())
+
     async def newest(self) -> tuple[list[AreaSnapshot], list[CostLineSnapshot]]:
         push = await self._newest_push()
         if push is None:
             return [], []
-        areas = await self._session.execute(
+        areas = await self._scalars(
             select(AreaSnapshotModel)
             .where(AreaSnapshotModel.push_id == push)
             .order_by(AreaSnapshotModel.area_key)
         )
-        lines = await self._session.execute(
+        lines = await self._scalars(
             select(CostLineSnapshotModel)
             .where(CostLineSnapshotModel.push_id == push)
             .order_by(CostLineSnapshotModel.line_key)
         )
-        return [_area(m) for m in areas.scalars()], [_line(m) for m in lines.scalars()]
+        return [_area(m) for m in areas], [_line(m) for m in lines]
 
     async def area_history(self) -> list[AreaSnapshot]:
         rows = [
             _area(m)
-            for m in (
-                await self._session.execute(
-                    select(AreaSnapshotModel).order_by(
-                        AreaSnapshotModel.as_of, AreaSnapshotModel.received_at
-                    )
+            for m in await self._scalars(
+                select(AreaSnapshotModel).order_by(
+                    AreaSnapshotModel.as_of, AreaSnapshotModel.received_at
                 )
-            ).scalars()
+            )
         ]
         newest_push: dict[date, UUID] = {}
         for a in rows:

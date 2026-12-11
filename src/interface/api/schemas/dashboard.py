@@ -1,8 +1,6 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel
-
 from src.application.use_cases._shared.command_validators import Scope
 from src.application.use_cases.dashboard import GetDashboardResult
 from src.domain.budget import HealthStatus
@@ -15,7 +13,7 @@ from src.interface.api.schemas.reconciliation import (
 from src.interface.api.schemas.types import MoneyField, Response
 
 
-class MonthHistoryEntryResponse(BaseModel):
+class MonthHistoryEntryResponse(Response):
     year: int
     month: int
     total_household_spending: MoneyField
@@ -30,7 +28,7 @@ class MonthHistoryEntryResponse(BaseModel):
     total_all_spending: MoneyField | None = None
 
 
-class PersonalMonthHistoryEntryResponse(BaseModel):
+class PersonalMonthHistoryEntryResponse(Response):
     year: int
     month: int
     total_spending: MoneyField
@@ -38,7 +36,7 @@ class PersonalMonthHistoryEntryResponse(BaseModel):
     own_spending: MoneyField
 
 
-class BudgetAlertResponse(BaseModel):
+class BudgetAlertResponse(Response):
     group_id: UUID
     group_name: str
     monthly_budget: MoneyField
@@ -51,7 +49,7 @@ class DashboardPersonResponse(Response):
     name: str
 
 
-class DashboardResponse(BaseModel):
+class DashboardResponse(Response):
     scope: Scope
     current_person_id: UUID | None
     current_month_year: int
@@ -89,92 +87,34 @@ class DashboardResponse(BaseModel):
     @classmethod
     def from_result(cls, result: GetDashboardResult) -> DashboardResponse:
         cm = result.current_month
-        return cls(
-            scope=result.scope,
-            current_person_id=result.current_person_id,
-            current_month_year=cm.start_date.year,
-            current_month_month=cm.start_date.month,
-            current_month_total_household_spending=cm.total_household_spending,
-            current_month_net_household_spending=cm.net_household_spending,
-            current_month_transaction_count=cm.transaction_count,
-            current_month_person_summaries=[
-                PersonSummaryResponse.from_domain(ps) for ps in cm.person_summaries
-            ],
-            current_month_settlement=(
-                OwedAmountResponse.from_domain(cm.settlement) if cm.settlement else None
-            ),
-            upload_statuses=[
-                UploadStatusResponse.from_domain(us) for us in result.upload_statuses
-            ],
-            household_spending_month=result.household_spending_month,
-            household_spending_ytd=result.household_spending_ytd,
-            ytd_settlement=(
-                OwedAmountResponse.from_domain(result.ytd_settlement)
-                if result.ytd_settlement
-                else None
-            ),
-            ytd_net_settlement=(
-                OwedAmountResponse.from_domain(result.ytd_net_settlement)
-                if result.ytd_net_settlement
-                else None
-            ),
-            ytd_total_settled=result.ytd_total_settled,
-            settlement_year=LedgerYearResponse.from_domain(result.settlement_year),
-            month_history=[
-                MonthHistoryEntryResponse(
-                    year=mh.year,
-                    month=mh.month,
-                    total_household_spending=mh.total_household_spending,
-                    settlement_amount=mh.settlement_amount,
-                    settlement_from_person_id=mh.settlement_from_person_id,
-                    settlement_to_person_id=mh.settlement_to_person_id,
-                    is_finalized=mh.is_finalized,
-                    is_settled=mh.is_settled,
-                    settlement_status=mh.settlement_status,
-                    settlement_remaining=mh.settlement_remaining,
-                    settled_at=mh.settled_at,
-                    total_all_spending=mh.total_all_spending,
-                )
-                for mh in result.month_history
-            ],
-            persons=[
-                DashboardPersonResponse(id=p.id, name=p.name) for p in result.persons
-            ],
-            unmapped_categories=result.unmapped_categories,
-            is_finalized=result.is_finalized,
-            finalized_at=result.finalized_at,
-            my_spending_month=result.my_spending_month,
-            my_household_share_month=result.my_household_share_month,
-            my_personal_spending_month=result.my_personal_spending_month,
-            my_spending_ytd=result.my_spending_ytd,
-            personal_month_history=(
-                [
-                    PersonalMonthHistoryEntryResponse(
-                        year=pmh.year,
-                        month=pmh.month,
-                        total_spending=pmh.total_spending,
-                        household_portion=pmh.household_portion,
-                        own_spending=pmh.own_spending,
-                    )
-                    for pmh in result.personal_month_history
-                ]
-                if result.personal_month_history is not None
-                else None
-            ),
-            budget_alerts=(
-                [
-                    BudgetAlertResponse(
-                        group_id=ba.group_id,
-                        group_name=ba.group_name,
-                        monthly_budget=ba.monthly_budget,
-                        monthly_spent=ba.monthly_spent,
-                        health=ba.health,
-                    )
-                    for ba in result.budget_alerts
-                ]
-                if result.budget_alerts is not None
-                else None
-            ),
-            total_all_spending_month=result.total_all_spending_month,
-            total_all_spending_ytd=result.total_all_spending_ytd,
-        )
+        return cls.model_validate({
+            "scope": result.scope,
+            "current_person_id": result.current_person_id,
+            "current_month_year": cm.start_date.year,
+            "current_month_month": cm.start_date.month,
+            "current_month_total_household_spending": (cm.total_household_spending),
+            "current_month_net_household_spending": cm.net_household_spending,
+            "current_month_transaction_count": cm.transaction_count,
+            "current_month_person_summaries": cm.person_summaries,
+            "current_month_settlement": cm.settlement,
+            "upload_statuses": result.upload_statuses,
+            "household_spending_month": result.household_spending_month,
+            "household_spending_ytd": result.household_spending_ytd,
+            "ytd_settlement": result.ytd_settlement,
+            "ytd_net_settlement": result.ytd_net_settlement,
+            "ytd_total_settled": result.ytd_total_settled,
+            "settlement_year": result.settlement_year,
+            "month_history": result.month_history,
+            "persons": result.persons,
+            "unmapped_categories": result.unmapped_categories,
+            "is_finalized": result.is_finalized,
+            "finalized_at": result.finalized_at,
+            "my_spending_month": result.my_spending_month,
+            "my_household_share_month": result.my_household_share_month,
+            "my_personal_spending_month": result.my_personal_spending_month,
+            "my_spending_ytd": result.my_spending_ytd,
+            "personal_month_history": result.personal_month_history,
+            "budget_alerts": result.budget_alerts,
+            "total_all_spending_month": result.total_all_spending_month,
+            "total_all_spending_ytd": result.total_all_spending_ytd,
+        })

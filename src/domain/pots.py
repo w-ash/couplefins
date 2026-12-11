@@ -30,6 +30,7 @@ from src.domain.filters import (
     in_spending_category,
     is_reconciliation_relevant,
 )
+from src.domain.money import ZERO
 from src.domain.splits import share_amounts, spent_share_amounts
 from src.domain.tags import tag_value
 
@@ -96,8 +97,8 @@ def compute_pot_balances(joint_rows: Iterable[Transaction]) -> tuple[PotBalance,
     payments: dict[str, Decimal] = {}
     for tx in _counted(joint_rows):
         pot = _pot_of(tx)
-        deposits[pot] = deposits.get(pot, Decimal(0)) + max(tx.amount, Decimal(0))
-        payments[pot] = payments.get(pot, Decimal(0)) + max(-tx.amount, Decimal(0))
+        deposits[pot] = deposits.get(pot, ZERO) + max(tx.amount, ZERO)
+        payments[pot] = payments.get(pot, ZERO) + max(-tx.amount, ZERO)
     names = sorted(deposits, key=lambda name: (name == UNASSIGNED_POT, name))
     return tuple(PotBalance(name, deposits[name], payments[name]) for name in names)
 
@@ -119,7 +120,7 @@ def compute_owner_funds(
     entry for each owner, in the order of `person_ids`. Raise
     InvariantViolationError as `share_amounts` does.
     """
-    zero = dict.fromkeys(person_ids, Decimal(0))
+    zero = dict.fromkeys(person_ids, ZERO)
     own, gifts, spent = dict(zero), dict(zero), dict(zero)
     for tx in _counted(joint_rows):
         if depositor_of(tx) is not None:

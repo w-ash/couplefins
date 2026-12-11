@@ -1,38 +1,33 @@
-"""Chat tool handlers — each dispatches to existing use cases.
+"""Chat tool handlers. Each runs the app's use cases and returns a concise
+summary, not raw entities.
 
-Each tool call runs its own execute_use_case() with a fresh UoW,
-matching the existing pattern where use cases own their transaction
-boundaries. Results are projected into concise summary dicts — not
-raw entity dumps.
-
-Mutation tools (update_budget, update_transaction_split,
-bulk_update_transactions) store a pending action and return a
-confirmation prompt — they never execute directly. Execution happens
-via the confirmation path in the route handler.
-
-Dispatch lives in registry.py — handlers here are wired to tool names
-via ToolSpec entries, never called by name from this module.
+A read runs its use cases at once, each in its own unit of work. A write
+proposes: it checks what it can, stores a pending action with the commit that
+carries it out, and returns a confirmation card; the commit runs only when
+the person confirms. registry.py binds the handlers to tool names.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from decimal import Decimal
 from itertools import starmap
-from typing import Protocol, cast, get_args
+from typing import Concatenate, Protocol, cast, get_args
 from uuid import UUID
 
-from src.application.chat.pending_actions import pending_action_store
+from src.application.chat.pending_actions import Commit, propose
+from src.application.chat.persons import name_of, person_named
 from src.application.chat.protocols import ToolContext
 from src.application.chat.user_data import UserData, wrap
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.command_validators import (
     PersonScope,
     Scope,
+    as_validation_error,
     assert_positive_decimal,
     person_for_scope,
 )
+from src.application.use_cases._shared.entity_lookup import require_all
 from src.application.use_cases._shared.finalization import (
-    finalized_message,
-    finalized_months,
+    assert_months_open,
     load_period_status,
     months_of,
 )
@@ -40,13 +35,6 @@ from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
 from src.application.use_cases._shared.settlement_math import load_ledger
-from src.application.use_cases._shared.settlement_records import (
-    derive_direction_from_legs,
-)
-from src.application.use_cases._shared.transaction_pipeline import (
-    NO_PAYER_SPLIT,
-    reject_joint_rows,
-)
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases.accounts import list_accounts
 from src.application.use_cases.adjustments import (
@@ -55,15 +43,28 @@ from src.application.use_cases.adjustments import (
     preview_adjustments,
 )
 from src.application.use_cases.budgets import (
+    CopyBudgetsCommand,
     GetBudgetOverviewCommand,
     GetBudgetOverviewResult,
+    SaveBudgetCommand,
+    copy_budgets,
+    delete_budget,
     get_budget_overview,
     list_budgets,
+    save_budget,
 )
 from src.application.use_cases.categories import (
     CategoryGroupWithCategories,
+    CreateCategoryGroupCommand,
+    MappingEntry,
+    UpdateCategoryGroupCommand,
+    bulk_update_mappings,
+    create_category_group,
+    delete_category_group,
     list_category_groups,
     list_unmapped_categories,
+    update_category,
+    update_category_group,
 )
 from src.application.use_cases.dashboard import (
     GetDashboardCommand,
@@ -80,6 +81,12 @@ from src.application.use_cases.insights import (
     GetSpendingTrendsResult,
     get_spending_trends,
 )
+from src.application.use_cases.periods import (
+    FinalizePeriodCommand,
+    UnfinalizePeriodCommand,
+    finalize_period,
+    unfinalize_period,
+)
 from src.application.use_cases.reconciliation import (
     GetReconciliationCommand,
     GetReconciliationResult,
@@ -90,18 +97,38 @@ from src.application.use_cases.settle_up import (
     GetSettleUpDataResult,
     get_settle_up_data,
 )
-from src.application.use_cases.settlement_merchants import list_settlement_merchants
+from src.application.use_cases.settlement_merchants import (
+    CreateSettlementMerchantCommand,
+    create_settlement_merchant,
+    delete_settlement_merchant,
+    list_settlement_merchants,
+)
 from src.application.use_cases.settlements import (
     FindSettlementCandidatesCommand,
+    RecordSettlementCommand,
+    RecordWaivedSettlementCommand,
+    delete_settlement,
     find_settlement_candidates,
+    mark_transaction_as_settlement,
+    record_settlement,
+    record_waived_settlement,
+    unlink_settlement_transaction,
 )
 from src.application.use_cases.transactions import (
+    BulkModifyTagsCommand,
+    BulkUpdateTransactionsCommand,
     GetTransactionEditsResult,
     SearchTransactionsCommand,
     SearchTransactionsResult,
+    SplitEntry,
+    TagAction,
+    Unset,
+    apply_bulk_tag_changes,
+    apply_bulk_transaction_updates,
     get_tags,
     get_transaction_edits,
     search_transactions,
+    update_transaction_splits,
     validate_bulk_changes,
 )
 from src.application.use_cases.uploads import get_upload_history
@@ -121,19 +148,18 @@ from src.domain.house import (
     SetAsideSection,
     SharesSection,
 )
+from src.domain.joint import NO_PAYER_SPLIT, reject_joint_rows
 from src.domain.ledger import MonthKey, SettlementLedger
-from src.domain.months import assert_month_key, month_label, month_of
+from src.domain.months import assert_month_key, month_bounds, month_label, month_of
 from src.domain.reconciliation import SettlementResult
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.settlement_matching import derive_direction_from_legs
 from src.domain.split_rules import check_payer_percentage
 
 
 def _person_name(person_id: UUID | None, persons: list[Person]) -> str:
     """The person's name; "Joint" for a joint row, which has no payer."""
-    for p in persons:
-        if p.id == person_id:
-            return p.name
-    return "Joint" if person_id is None else "Unknown"
+    return name_of(persons, person_id) or ("Joint" if person_id is None else "Unknown")
 
 
 _MAX_BULK_TRANSACTIONS = 100
@@ -145,6 +171,23 @@ _MIN_MERCHANT_PATTERN = 2
 
 def _fmt(amount: Decimal) -> float:
     return float(round(amount, 2))
+
+
+def _split(payer_percentage: int) -> str:
+    return f"{payer_percentage}/{100 - payer_percentage}"
+
+
+def _tx_row(t: Transaction, persons: list[Person]) -> dict[str, object]:
+    """One transaction as the model reads it."""
+    return {
+        "id": str(t.id),
+        "date": t.date.isoformat(),
+        "merchant": UserData(t.merchant),
+        "amount": _fmt(t.amount),
+        "category": UserData(t.category),
+        "payer": _person_name(t.payer_person_id, persons),
+        "split": _split(t.payer_percentage),
+    }
 
 
 # UserData marks free-text values imported from CSVs or typed by the couple —
@@ -347,19 +390,10 @@ async def handle_search_transactions(
         search_transactions, command
     )
 
-    txns: list[dict[str, object]] = []
-    for t in result.transactions:
-        split = f"{t.payer_percentage}/{100 - t.payer_percentage}"
-        txns.append({
-            "id": str(t.id),
-            "date": t.date.isoformat(),
-            "merchant": UserData(t.merchant),
-            "amount": _fmt(t.amount),
-            "category": UserData(t.category),
-            "payer": _person_name(t.payer_person_id, ctx.persons),
-            "split": split,
-            "household": t.household,
-        })
+    txns = [
+        {**_tx_row(t, ctx.persons), "household": t.household}
+        for t in result.transactions
+    ]
     return {
         "scope": scope,
         "total_count": result.total_count,
@@ -656,12 +690,7 @@ async def handle_get_transaction_history(
     tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    try:
-        transaction_id = UUID(cast(str, tool_input["transaction_id"]))
-    except ValueError as e:
-        raise ToolExecutionError(
-            f"Invalid transaction ID: {tool_input['transaction_id']}"
-        ) from e
+    transaction_id = _uuid(tool_input["transaction_id"], "transaction ID")
 
     result: GetTransactionEditsResult = await execute_use_case(
         get_transaction_edits, transaction_id
@@ -703,7 +732,7 @@ async def handle_get_budgets(
 ) -> dict[str, object]:
     year = cast(int, tool_input["year"])
     month = cast(int | None, tool_input.get("month"))
-    scope = cast(str, tool_input.get("scope", "all"))
+    scope = _scope_from_input(tool_input, allowed=_SCOPES, default="all")
 
     budgets = await execute_use_case(list_budgets, ctx.current_user.id)
     groups = await execute_use_case(list_category_groups)
@@ -799,7 +828,7 @@ async def handle_get_reconciliation_report(
     month = cast(int, tool_input["month"])
     response_format = cast(str, tool_input.get("response_format", "concise"))
 
-    command = GetReconciliationCommand.from_month(year, month)
+    command = GetReconciliationCommand(*month_bounds(year, month))
     result: GetReconciliationResult = await execute_use_case(
         get_reconciliation, command
     )
@@ -847,18 +876,7 @@ async def handle_get_reconciliation_report(
         largest = sorted(spending_rows, key=lambda t: abs(t.amount), reverse=True)[
             :_MAX_LIST_ROWS
         ]
-        summary["largest_transactions"] = [
-            {
-                "id": str(t.id),
-                "date": t.date.isoformat(),
-                "merchant": UserData(t.merchant),
-                "amount": _fmt(t.amount),
-                "category": UserData(t.category),
-                "payer": _person_name(t.payer_person_id, ctx.persons),
-                "split": f"{t.payer_percentage}/{100 - t.payer_percentage}",
-            }
-            for t in largest
-        ]
+        summary["largest_transactions"] = [_tx_row(t, ctx.persons) for t in largest]
     return summary
 
 
@@ -1016,7 +1034,22 @@ async def handle_get_adjustments_preview(
     }
 
 
-# --- Mutation handlers (two-phase: propose only, never execute) ---
+# --- Mutation handlers (two-phase: propose a commit, never run it) ---
+
+
+def _runs[**P](
+    use_case: Callable[Concatenate[UnitOfWorkProtocol, P], Awaitable[object]],
+    /,
+    *args: P.args,
+    **kwargs: P.kwargs,
+) -> Commit:
+    """A commit that runs one use case and reports nothing more."""
+
+    async def commit() -> dict[str, object]:
+        await execute_use_case(use_case, *args, **kwargs)
+        return {}
+
+    return commit
 
 
 def _parse_covered_months(tool_input: dict[str, object]) -> list[tuple[int, int]]:
@@ -1036,72 +1069,24 @@ def _parse_covered_months(tool_input: dict[str, object]) -> list[tuple[int, int]
     return parsed
 
 
-async def _assert_months_open(
-    uow: UnitOfWorkProtocol, months: set[tuple[int, int]]
-) -> None:
-    """Raise ToolExecutionError if any of the given months is finalized."""
-    if finalized := await finalized_months(uow, months):
-        raise ToolExecutionError(finalized_message(finalized))
-
-
-async def _check_finalization(year: int, month: int) -> None:
-    """Raise ToolExecutionError if the period is finalized."""
-
-    await execute_use_case(_assert_months_open, {(year, month)})
+def _uuid(raw: object, what: str) -> UUID:
+    """An ID the model sent. Raise ToolExecutionError when it is not a UUID."""
+    try:
+        return UUID(str(raw))
+    except ValueError as e:
+        raise ToolExecutionError(f"Invalid {what}: {raw}") from e
 
 
 async def _fetch_transactions(
     uow: UnitOfWorkProtocol, ids: list[UUID]
 ) -> dict[UUID, Transaction]:
-    """Batch-fetch transactions by ID, raising on any missing ID."""
-    transactions = await uow.transactions.get_by_ids(ids)
-    by_id = {tx.id: tx for tx in transactions}
-    missing = set(ids) - by_id.keys()
-    if missing:
-        raise ToolExecutionError(
-            f"Transactions not found: {', '.join(sorted(map(str, missing)))}"
-        )
-    return by_id
+    return await require_all(uow.transactions.get_by_ids, ids, "Transaction")
 
 
-async def _check_category_exists(category: str) -> None:
-    """Raise ToolExecutionError if the category doesn't exist.
-
-    Mirrors the confirm-time check in `confirmed_actions._exec_bulk` so a
-    typo'd category is rejected at propose time — before the confirmation
-    card is even shown — rather than only at confirm time.
-    """
-
-    async def _query(uow: UnitOfWorkProtocol) -> bool:
-        existing = await uow.categories.get_by_name(category)
-        return existing is not None
-
-    exists = await execute_use_case(_query)
-    if not exists:
-        raise ToolExecutionError(f"Unknown category: {category}")
-
-
-def _propose_action(
-    current_user: Person,
-    tool_name: str,
-    tool_input: dict[str, object],
-    description: str,
-    details: dict[str, object],
-) -> dict[str, object]:
-    """Store a pending action and return a pending_confirmation response."""
-    action = pending_action_store.create(
-        person_id=current_user.id,
-        tool_name=tool_name,
-        tool_input=dict(tool_input),
-        description=description,
-        details=details,
-    )
-    return {
-        "status": "pending_confirmation",
-        "action_id": str(action.action_id),
-        "description": description,
-        "details": details,
-    }
+async def _check_category_exists(uow: UnitOfWorkProtocol, category: str) -> None:
+    """Raise ValidationError if the category does not exist."""
+    if await uow.categories.get_by_name(category) is None:
+        raise ValidationError(f"Unknown category: {category}")
 
 
 async def handle_update_budget(
@@ -1114,71 +1099,59 @@ async def handle_update_budget(
     month = cast(int, tool_input["month"])
     scope = _person_scope(tool_input)
 
-    await _check_finalization(year, month)
+    await execute_use_case(assert_months_open, {(year, month)})
+    command = SaveBudgetCommand(
+        group_id=(await _require_group(group_name)).id,
+        monthly_amount=Decimal(str(amount)),
+        year=year,
+        month=month,
+        person_id=person_for_scope(scope, ctx.current_user),
+    )
 
-    group = await _require_group(group_name)
+    async def commit() -> dict[str, object]:
+        budget = await execute_use_case(save_budget, command)
+        return {"budget_id": str(budget.id)}
 
-    person_id = person_for_scope(scope, ctx.current_user)
     description = (
         f"Set {group_name} budget to ${amount:,.2f} "
         f"for {month_label(year, month)} ({scope})"
     )
     details: dict[str, object] = {
         "group_name": group_name,
-        "group_id": str(group.id),
         "amount": amount,
         "year": year,
         "month": month,
         "scope": scope,
-        "person_id": str(person_id) if person_id else None,
     }
-    return _propose_action(
-        ctx.current_user, "update_budget", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="update_budget",
     )
 
 
-def _validate_payer_percentage(pct: int) -> None:
-    """Wrap the domain range check in a ToolExecutionError."""
-    try:
-        check_payer_percentage(pct)
-    except ValueError as e:
-        raise ToolExecutionError(str(e)) from e
-
-
-def _parse_split_entries(
-    tool_input: dict[str, object],
-) -> list[tuple[UUID, int]]:
-    """Accept the batch `splits` form or the legacy single-entry form."""
-    raw_entries: list[dict[str, object]]
-    if tool_input.get("splits"):
-        raw_entries = cast(list[dict[str, object]], tool_input["splits"])
-    elif "transaction_id" in tool_input and "payer_percentage" in tool_input:
-        raw_entries = [
-            {
-                "transaction_id": tool_input["transaction_id"],
-                "payer_percentage": tool_input["payer_percentage"],
-            }
-        ]
-    else:
-        raise ToolExecutionError(
-            "Provide either transaction_id + payer_percentage, or a splits array"
-        )
+def _parse_split_entries(tool_input: dict[str, object]) -> list[SplitEntry]:
+    """The `splits` entries, each with a valid id and payer percentage."""
+    raw_entries = cast(list[dict[str, object]], tool_input.get("splits") or [])
+    if not raw_entries:
+        raise ToolExecutionError("Provide a splits array")
     if len(raw_entries) > _MAX_BULK_TRANSACTIONS:
         raise ToolExecutionError(
             f"Maximum {_MAX_BULK_TRANSACTIONS} splits per call, got {len(raw_entries)}"
         )
 
-    entries: list[tuple[UUID, int]] = []
+    entries: list[SplitEntry] = []
     for raw in raw_entries:
-        try:
-            transaction_id = UUID(cast(str, raw["transaction_id"]))
-        except (KeyError, ValueError, TypeError) as e:
-            raise ToolExecutionError(
-                f"Invalid transaction ID: {raw.get('transaction_id')}"
-            ) from e
         payer_percentage = cast(int, raw["payer_percentage"])
-        _validate_payer_percentage(payer_percentage)
-        entries.append((transaction_id, payer_percentage))
+        as_validation_error(check_payer_percentage, payer_percentage)
+        entries.append(
+            SplitEntry(
+                _uuid(raw.get("transaction_id"), "transaction ID"), payer_percentage
+            )
+        )
     return entries
 
 
@@ -1190,25 +1163,29 @@ async def handle_update_transaction_split(
 
     # Fetch all transactions + check finalization in a single UoW.
     async def _fetch(uow: UnitOfWorkProtocol) -> list[dict[str, object]]:
-        by_id = await _fetch_transactions(uow, [tid for tid, _ in entries])
-        await _assert_months_open(uow, months_of(by_id.values()))
-        _as_tool_error(reject_joint_rows, by_id.values(), NO_PAYER_SPLIT)
+        by_id = await _fetch_transactions(uow, [e.transaction_id for e in entries])
+        await assert_months_open(uow, months_of(by_id.values()))
+        reject_joint_rows(by_id.values(), NO_PAYER_SPLIT)
         rows: list[dict[str, object]] = []
-        for transaction_id, payer_percentage in entries:
-            tx = by_id[transaction_id]
+        for entry in entries:
+            tx = by_id[entry.transaction_id]
             rows.append({
-                "transaction_id": str(tx.id),
                 "merchant": UserData(tx.merchant),
                 "date": tx.date.isoformat(),
                 "amount": _fmt(tx.amount),
                 "payer": _person_name(tx.payer_person_id, ctx.persons),
-                "current_split": f"{tx.payer_percentage}/{100 - tx.payer_percentage}",
-                "new_split": f"{payer_percentage}/{100 - payer_percentage}",
-                "payer_percentage": payer_percentage,
+                "current_split": _split(tx.payer_percentage),
+                "new_split": _split(entry.payer_percentage),
             })
         return rows
 
     rows = await execute_use_case(_fetch)
+
+    async def commit() -> dict[str, object]:
+        count = await execute_use_case(
+            update_transaction_splits, entries, ctx.current_user.id
+        )
+        return {"updated_count": count}
 
     if len(rows) == 1:
         row = rows[0]
@@ -1223,30 +1200,23 @@ async def handle_update_transaction_split(
         suffix = f" to {next(iter(new_splits))}" if len(new_splits) == 1 else ""
         description = f"Change splits on {len(rows)} transactions{suffix}"
 
-    # Single-entry proposals keep the flat keys the frontend SplitDetails
-    # card renders; the executor always reads the splits list.
+    # A single split keeps its row's keys flat: the web card renders them.
     details: dict[str, object] = {"splits": rows, "count": len(rows)}
     if len(rows) == 1:
         details.update(rows[0])
-    return _propose_action(
-        ctx.current_user, "update_transaction_split", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="update_transaction_split",
     )
 
 
-# The bulk tool's joint-row changes, by the names the model uses.
-_JOINT_CHANGE_NAMES = frozenset({"depositor", "owner_shares"})
 _NO_DEPOSITOR = "none"
-
-
-def _as_tool_error[**P](
-    check: Callable[P, object], /, *args: P.args, **kwargs: P.kwargs
-) -> None:
-    """Run a use case's check at propose time; raise its ValidationError as
-    a ToolExecutionError."""
-    try:
-        check(*args, **kwargs)
-    except ValidationError as e:
-        raise ToolExecutionError(str(e)) from e
+# The bulk tool's changes that are not row fields of the same name.
+_NOT_FIELDS = frozenset({"tags", "depositor", "owner_shares"})
 
 
 def _resolve_joint_changes(
@@ -1266,12 +1236,12 @@ def _resolve_joint_changes(
             resolved["depositor_person_id"] = None
             parts.append("depositor unassigned")
         else:
-            depositor = resolve_person(name, persons)
+            depositor = person_named(persons, name)
             resolved["depositor_person_id"] = depositor.id
             parts.append(f"depositor to {depositor.name}")
     if "owner_shares" in changes:
         by_name = cast(dict[str, int], changes["owner_shares"])
-        shares = {resolve_person(name, persons): pct for name, pct in by_name.items()}
+        shares = {person_named(persons, name): pct for name, pct in by_name.items()}
         resolved["owner_shares"] = {p.id: pct for p, pct in shares.items()} or None
         parts.append(
             "owner shares " + " / ".join(f"{p.name} {pct}" for p, pct in shares.items())
@@ -1294,15 +1264,87 @@ def _row_updates(
     return updates
 
 
-def _stored(joint: dict[str, FieldValue]) -> dict[str, object]:
-    """Joint-row changes as the pending action stores them: ids as text."""
-    stored: dict[str, object] = {}
-    for name, value in joint.items():
-        if isinstance(value, Mapping):
-            stored[name] = {str(k): v for k, v in value.items()}
-        else:
-            stored[name] = None if value is None else str(value)
-    return stored
+def _bulk_commit(
+    ids: list[UUID],
+    editor: UUID,
+    changes: dict[str, object],
+    joint: dict[str, FieldValue],
+) -> Commit:
+    """Apply the tag and field changes in one unit of work."""
+    tag_command: BulkModifyTagsCommand | None = None
+    if "tags" in changes:
+        tag_info = cast(dict[str, object], changes["tags"])
+        tag_command = BulkModifyTagsCommand(
+            transaction_ids=ids,
+            action=TagAction(cast(str, tag_info["action"])),
+            tags=cast(list[str], tag_info["values"]),
+            edited_by_person_id=editor,
+        )
+    fields = {
+        **{k: v for k, v in changes.items() if k not in _NOT_FIELDS},
+        **joint,
+    }
+    category = cast(str | None, fields.get("category"))
+    field_command = (
+        BulkUpdateTransactionsCommand(
+            transaction_ids=ids,
+            edited_by_person_id=editor,
+            household=cast(bool | Unset, fields.get("household", Unset.UNSET)),
+            payer_percentage=cast(
+                int | Unset, fields.get("payer_percentage", Unset.UNSET)
+            ),
+            is_excluded=cast(bool | Unset, fields.get("is_excluded", Unset.UNSET)),
+            category=category,
+            depositor_person_id=cast(
+                UUID | Unset | None, fields.get("depositor_person_id", Unset.UNSET)
+            ),
+            owner_shares=cast(
+                Mapping[UUID, int] | Unset | None,
+                fields.get("owner_shares", Unset.UNSET),
+            ),
+        )
+        if fields
+        else None
+    )
+
+    async def apply(uow: UnitOfWorkProtocol) -> int:
+        # Tags and fields commit together: an unknown category rolls back the
+        # tag change instead of half-applying the confirmed action.
+        updated = 0
+        if tag_command is not None:
+            updated += await apply_bulk_tag_changes(uow, tag_command)
+        if field_command is not None:
+            if category is not None:
+                await _check_category_exists(uow, category)
+            result = await apply_bulk_transaction_updates(uow, field_command)
+            updated += result.updated_count
+        await uow.commit()
+        return updated
+
+    async def commit() -> dict[str, object]:
+        return {"updated_count": await execute_use_case(apply)}
+
+    return commit
+
+
+def _bulk_parts(changes: dict[str, object]) -> list[str]:
+    """The card's words for each row-field and tag change."""
+    parts: list[str] = []
+    if "household" in changes:
+        parts.append(f"household={'true' if changes['household'] else 'false'}")
+    if "payer_percentage" in changes:
+        pct = cast(int, changes["payer_percentage"])
+        as_validation_error(check_payer_percentage, pct)
+        parts.append(f"split to {_split(pct)}")
+    if "is_excluded" in changes:
+        parts.append("exclude" if changes["is_excluded"] else "include")
+    if "category" in changes:
+        parts.append(f"category to {wrap(cast(str, changes['category']))}")
+    if "tags" in changes:
+        tag_info = cast(dict[str, object], changes["tags"])
+        tags = ", ".join(wrap(v) for v in cast(list[str], tag_info["values"]))
+        parts.append(f"{tag_info['action']} tags: {tags}")
+    return parts
 
 
 async def handle_bulk_update_transactions(
@@ -1312,13 +1354,11 @@ async def handle_bulk_update_transactions(
     raw_ids = cast(list[str], tool_input["transaction_ids"])
     if len(raw_ids) > _MAX_BULK_TRANSACTIONS:
         raise ToolExecutionError(
-            f"Maximum 100 transactions per bulk update, got {len(raw_ids)}"
+            f"Maximum {_MAX_BULK_TRANSACTIONS} transactions per bulk update, "
+            f"got {len(raw_ids)}"
         )
 
-    try:
-        transaction_ids = [UUID(tid) for tid in raw_ids]
-    except ValueError as e:
-        raise ToolExecutionError(f"Invalid transaction ID: {e}") from e
+    transaction_ids = [_uuid(tid, "transaction ID") for tid in raw_ids]
 
     changes = cast(dict[str, object], tool_input.get("changes", {}))
     if not changes:
@@ -1330,67 +1370,30 @@ async def handle_bulk_update_transactions(
     # reject what the use case would reject at confirm time.
     async def _validate(uow: UnitOfWorkProtocol) -> None:
         by_id = await _fetch_transactions(uow, transaction_ids)
-        await _assert_months_open(uow, months_of(by_id.values()))
-        _as_tool_error(
-            validate_bulk_changes,
+        await assert_months_open(uow, months_of(by_id.values()))
+        validate_bulk_changes(
             _row_updates(changes, joint_changes),
             by_id.values(),
             [p.id for p in ctx.persons],
         )
+        if "category" in changes:
+            await _check_category_exists(uow, cast(str, changes["category"]))
 
     await execute_use_case(_validate)
 
-    if "category" in changes:
-        await _check_category_exists(cast(str, changes["category"]))
-
-    parts: list[str] = []
-    if "household" in changes:
-        parts.append(f"household={'true' if changes['household'] else 'false'}")
-    if "payer_percentage" in changes:
-        pct = cast(int, changes["payer_percentage"])
-        _validate_payer_percentage(pct)
-        parts.append(f"split to {pct}/{100 - pct}")
-    if "is_excluded" in changes:
-        parts.append("exclude" if changes["is_excluded"] else "include")
-    if "category" in changes:
-        parts.append(f"category to {wrap(cast(str, changes['category']))}")
-    if "tags" in changes:
-        tag_info = cast(dict[str, object], changes["tags"])
-        tag_action = cast(str, tag_info["action"])
-        values = cast(list[str], tag_info["values"])
-        parts.append(f"{tag_action} tags: {', '.join(wrap(v) for v in values)}")
-    parts.extend(joint_parts)
-
-    change_desc = ", ".join(parts) if parts else "no changes"
+    change_desc = ", ".join(_bulk_parts(changes) + joint_parts) or "no changes"
     count = len(transaction_ids)
     description = (
         f"Update {count} transaction{'s' if count != 1 else ''}: {change_desc}"
     )
-    details: dict[str, object] = {
-        "transaction_ids": [str(tid) for tid in transaction_ids],
-        "count": count,
-        "changes": {
-            **{k: v for k, v in changes.items() if k not in _JOINT_CHANGE_NAMES},
-            **_stored(joint_changes),
-        },
-    }
-    return _propose_action(
-        ctx.current_user, "bulk_update_transactions", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        {"count": count, "changes": changes},
+        _bulk_commit(transaction_ids, ctx.current_user.id, changes, joint_changes),
+        tool="bulk_update_transactions",
     )
-
-
-def resolve_person(name: str, persons: list[Person]) -> Person:
-    """The person matching ``name`` (case-insensitive), or a tool error.
-
-    The single person-by-name rule — chat tool handlers and the MCP
-    server's identity resolution both go through it so the matching
-    behavior can never drift between surfaces.
-    """
-    match = next((p for p in persons if p.name.lower() == name.lower()), None)
-    if match is None:
-        valid = ", ".join(p.name for p in persons) or "(none configured)"
-        raise ToolExecutionError(f"Unknown person: {name}. The couple is: {valid}")
-    return match
 
 
 async def handle_delete_budget(
@@ -1402,7 +1405,7 @@ async def handle_delete_budget(
     month = cast(int, tool_input["month"])
     scope = _person_scope(tool_input)
 
-    await _check_finalization(year, month)
+    await execute_use_case(assert_months_open, {(year, month)})
     group_id = (await _require_group(group_name)).id
 
     budgets = await execute_use_case(list_budgets, ctx.current_user.id)
@@ -1427,15 +1430,20 @@ async def handle_delete_budget(
         f"for {month_label(year, month)} ({scope})"
     )
     details: dict[str, object] = {
-        "budget_id": str(budget.id),
         "group_name": group_name,
         "current_amount": _fmt(budget.monthly_amount),
         "year": year,
         "month": month,
         "scope": scope,
     }
-    return _propose_action(
-        ctx.current_user, "delete_budget", tool_input, description, details
+    # The use case re-checks existence, ownership, and finalization.
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        _runs(delete_budget, budget.id, ctx.current_user.id),
+        tool="delete_budget",
     )
 
 
@@ -1450,7 +1458,7 @@ async def handle_copy_budgets(
     if (from_year, from_month) == (to_year, to_month):
         raise ToolExecutionError("Source and target month must differ")
 
-    await _check_finalization(to_year, to_month)
+    await execute_use_case(assert_months_open, {(to_year, to_month)})
 
     budgets = await execute_use_case(list_budgets, ctx.current_user.id)
     source = [b for b in budgets if (b.year, b.month) == (from_year, from_month)]
@@ -1470,6 +1478,22 @@ async def handle_copy_budgets(
             f"All {len(source)} budgets already exist in "
             f"{month_label(to_year, to_month)} — nothing to copy"
         )
+    command = CopyBudgetsCommand(
+        source_year=from_year,
+        source_month=from_month,
+        target_year=to_year,
+        target_month=to_month,
+        person_id=ctx.current_user.id,
+    )
+
+    async def commit() -> dict[str, object]:
+        # Recomputed at confirm time: budgets added since propose are skipped,
+        # not overwritten, and the target-month lock is re-checked.
+        result = await execute_use_case(copy_budgets, command)
+        return {
+            "copied_count": result.copied_count,
+            "skipped_count": result.skipped_count,
+        }
 
     description = (
         f"Copy {len(to_copy)} budget{'s' if len(to_copy) != 1 else ''} from "
@@ -1482,13 +1506,27 @@ async def handle_copy_budgets(
         "copy_count": len(to_copy),
         "skipped_count": skipped,
         "total_amount": _fmt(Decimal(sum(b.monthly_amount for b in to_copy))),
-        "from_year": from_year,
-        "from_month": from_month,
-        "to_year": to_year,
-        "to_month": to_month,
     }
-    return _propose_action(
-        ctx.current_user, "copy_budgets", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="copy_budgets",
+    )
+
+
+async def _rename_group(uow: UnitOfWorkProtocol, group_id: UUID, name: str) -> None:
+    """Rename a category group. Keep its icon and kind as they are now."""
+    group = await uow.category_groups.get_by_id(group_id)
+    if group is None:
+        raise ValidationError("Category group no longer exists")
+    await update_category_group(
+        uow,
+        UpdateCategoryGroupCommand(
+            id=group_id, name=name, icon=group.icon, kind=group.kind
+        ),
     )
 
 
@@ -1503,9 +1541,17 @@ async def handle_manage_category_group(
 
     groups = await execute_use_case(list_category_groups)
     details: dict[str, object] = {"action": action, "name": name}
+    commit: Commit
     if action == "create":
         if _find_group_in(groups, name) is not None:
             raise ToolExecutionError(f"Category group '{name}' already exists")
+        command = CreateCategoryGroupCommand(name=name)
+
+        async def create() -> dict[str, object]:
+            group = await execute_use_case(create_category_group, command)
+            return {"group_id": str(group.id)}
+
+        commit = create
         description = f"Create category group '{name}'"
     elif action == "rename":
         new_name = cast(str | None, tool_input.get("new_name"))
@@ -1514,8 +1560,9 @@ async def handle_manage_category_group(
         group_id = _require_group_in(groups, name).id
         if _find_group_in(groups, new_name) is not None:
             raise ToolExecutionError(f"Category group '{new_name}' already exists")
+        commit = _runs(_rename_group, group_id, new_name)
         description = f"Rename category group '{name}' to '{new_name}'"
-        details.update({"group_id": str(group_id), "new_name": new_name})
+        details["new_name"] = new_name
     elif action == "delete":
         group_id = _require_group_in(groups, name).id
         category_count = next(
@@ -1532,23 +1579,27 @@ async def handle_manage_category_group(
             fate = f"move to {move_to_name}"
         else:
             fate = "become unmapped"
+        commit = _runs(delete_category_group, group_id, move_to_id)
         description = (
             f"Delete category group '{name}' — its {category_count} "
             f"categor{'ies' if category_count != 1 else 'y'} {fate}; "
             "its budgets are deleted"
         )
         details.update({
-            "group_id": str(group_id),
             "category_count": category_count,
             "categories_fate": fate,
             "move_categories_to": move_to_name,
-            "move_to_group_id": str(move_to_id) if move_to_id else None,
         })
-    else:  # pragma: no cover — enum-constrained by the schema
+    else:
         raise ToolExecutionError(f"Unknown action: {action}")
 
-    return _propose_action(
-        ctx.current_user, "manage_category_group", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="manage_category_group",
     )
 
 
@@ -1563,16 +1614,22 @@ async def handle_map_categories(
         raise ToolExecutionError(f"Maximum {_MAX_BULK_TRANSACTIONS} mappings per call")
 
     groups = await execute_use_case(list_category_groups)
+    entries = [
+        MappingEntry(
+            category=cast(str, entry["category"]),
+            group_id=_require_group_in(groups, cast(str, entry["group_name"])).id,
+        )
+        for entry in raw_mappings
+    ]
+    names = {item.group.id: item.group.name for item in groups}
+    resolved: list[dict[str, object]] = [
+        {"category": UserData(e.category), "group_name": names[e.group_id]}
+        for e in entries
+    ]
 
-    resolved: list[dict[str, object]] = []
-    for entry in raw_mappings:
-        category = cast(str, entry["category"])
-        group = _require_group_in(groups, cast(str, entry["group_name"]))
-        resolved.append({
-            "category": UserData(category),
-            "group_name": group.name,
-            "group_id": str(group.id),
-        })
+    async def commit() -> dict[str, object]:
+        # The use case re-validates every group id at confirm time.
+        return {"updated_count": await execute_use_case(bulk_update_mappings, entries)}
 
     count = len(resolved)
     description = (
@@ -1580,8 +1637,13 @@ async def handle_map_categories(
         f"{'their groups' if count != 1 else cast(str, resolved[0]['group_name'])}"
     )
     details: dict[str, object] = {"mappings": resolved, "count": count}
-    return _propose_action(
-        ctx.current_user, "map_categories", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="map_categories",
     )
 
 
@@ -1614,8 +1676,14 @@ async def handle_set_category_personal(
         "current": current,
         "new": include_personal,
     }
-    return _propose_action(
-        ctx.current_user, "set_category_personal", tool_input, description, details
+    # A NotFoundError from the use case guards a category deleted meanwhile.
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        _runs(update_category, category, include_personal),
+        tool="set_category_personal",
     )
 
 
@@ -1633,6 +1701,13 @@ async def handle_finalize_period(
     data: GetSettleUpDataResult = await execute_use_case(get_settle_up_data, command)
     if data.is_finalized:
         raise ToolExecutionError(f"{month_label(year, month)} is already finalized")
+    finalize = FinalizePeriodCommand(year=year, month=month, notes=notes)
+
+    async def commit() -> dict[str, object]:
+        # Raises if the period was finalized between propose and confirm.
+        period = await execute_use_case(finalize_period, finalize)
+        finalized_at = period.finalized_at
+        return {"finalized_at": finalized_at.isoformat() if finalized_at else None}
 
     description = f"Finalize {month_label(year, month)} (lock the month)"
     details: dict[str, object] = {
@@ -1643,8 +1718,13 @@ async def handle_finalize_period(
         "warnings": data.finalization_warnings,
         "transaction_count": data.transaction_count,
     }
-    return _propose_action(
-        ctx.current_user, "finalize_period", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="finalize_period",
     )
 
 
@@ -1661,8 +1741,14 @@ async def handle_unfinalize_period(
 
     description = f"Unlock {month_label(year, month)} for editing"
     details: dict[str, object] = {"year": year, "month": month}
-    return _propose_action(
-        ctx.current_user, "unfinalize_period", tool_input, description, details
+    # Raises if the period is no longer finalized.
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        _runs(unfinalize_period, UnfinalizePeriodCommand(year=year, month=month)),
+        tool="unfinalize_period",
     )
 
 
@@ -1680,12 +1766,9 @@ async def _direction_from_linked_legs(
     """
 
     legs_by_id = await execute_use_case(_fetch_transactions, linked_uuids)
-    try:
-        derived_from, derived_to = derive_direction_from_legs(
-            legs_by_id.values(), [p.id for p in persons]
-        )
-    except ValidationError as e:
-        raise ToolExecutionError(str(e)) from e
+    derived_from, derived_to = derive_direction_from_legs(
+        legs_by_id.values(), [p.id for p in persons]
+    )
     persons_by_id = {p.id: p for p in persons}
     return (
         persons_by_id.get(derived_from, default[0]),
@@ -1697,24 +1780,20 @@ async def handle_record_settlement(
     tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    from_person = resolve_person(cast(str, tool_input["from_person"]), ctx.persons)
-    to_person = resolve_person(cast(str, tool_input["to_person"]), ctx.persons)
+    from_person = person_named(ctx.persons, cast(str, tool_input["from_person"]))
+    to_person = person_named(ctx.persons, cast(str, tool_input["to_person"]))
     if from_person.id == to_person.id:
         raise ToolExecutionError("from_person and to_person must differ")
 
-    amount = Decimal(str(tool_input["amount"]))
-    try:
-        assert_positive_decimal(amount)
-    except ValueError as e:
-        raise ToolExecutionError(str(e)) from e
+    amount = as_validation_error(
+        assert_positive_decimal, Decimal(str(tool_input["amount"]))
+    )
     covered_months = _parse_covered_months(tool_input)
 
-    raw_linked = cast(list[str], tool_input.get("linked_transaction_ids") or [])
-    try:
-        linked_uuids = [UUID(tid) for tid in raw_linked]
-    except ValueError as e:
-        raise ToolExecutionError(f"Invalid transaction ID: {e}") from e
-    linked_ids = [str(tid) for tid in linked_uuids]
+    linked_uuids = [
+        _uuid(tid, "transaction ID")
+        for tid in cast(list[object], tool_input.get("linked_transaction_ids") or [])
+    ]
 
     if linked_uuids:
         from_person, to_person = await _direction_from_linked_legs(
@@ -1723,16 +1802,33 @@ async def handle_record_settlement(
 
     method = cast(str, tool_input.get("method", ""))
     notes = cast(str, tool_input.get("notes", ""))
+    command = RecordSettlementCommand(
+        amount=amount,
+        from_person_id=from_person.id,
+        to_person_id=to_person.id,
+        method=method,
+        notes=notes,
+        linked_transaction_ids=linked_uuids,
+        covered_months=covered_months,
+    )
+
+    async def commit() -> dict[str, object]:
+        # The use case re-validates persons, linked transactions (existence,
+        # not-already-linked, same-payer), and month locks for linked months.
+        result = await execute_use_case(record_settlement, command)
+        return {
+            "settlement_id": str(result.settlement.id),
+            "warnings": result.warnings,
+        }
 
     coverage_note = (
         " covering " + ", ".join(starmap(month_label, covered_months))
         if covered_months
         else ""
     )
+    count = len(linked_uuids)
     linked_note = (
-        f", linking {len(linked_ids)} transaction{'s' if len(linked_ids) != 1 else ''}"
-        if linked_ids
-        else ""
+        f", linking {count} transaction{'s' if count != 1 else ''}" if count else ""
     )
     description = (
         f"Record ${amount:,.2f} from {from_person.name} to {to_person.name}"
@@ -1744,15 +1840,18 @@ async def handle_record_settlement(
         "amount": _fmt(amount),
         "from": from_person.name,
         "to": to_person.name,
-        "from_person_id": str(from_person.id),
-        "to_person_id": str(to_person.id),
         "method": method or None,
         "notes": UserData(notes) if notes else None,
         "covered_months": [{"year": y, "month": m} for y, m in covered_months],
-        "linked_transaction_ids": linked_ids,
+        "linked_transaction_count": count,
     }
-    return _propose_action(
-        ctx.current_user, "record_settlement", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="record_settlement",
     )
 
 
@@ -1769,6 +1868,21 @@ async def handle_waive_settlement(
     to_name = _person_name(outstanding.to_person_id, ctx.persons)
     notes = cast(str, tool_input.get("notes", ""))
     span = _span_dict(ledger.span)
+    command = RecordWaivedSettlementCommand(
+        from_person_id=outstanding.from_person_id,
+        to_person_id=outstanding.to_person_id,
+        notes=notes,
+    )
+
+    async def commit() -> dict[str, object]:
+        # The use case recomputes the ledger: a balance that settled or flipped
+        # direction between propose and confirm is rejected, not double-waived.
+        result = await execute_use_case(record_waived_settlement, command)
+        return {
+            "settlement_id": str(result.settlement.id),
+            "waived_amount": float(result.settlement.amount),
+            "warnings": result.warnings,
+        }
 
     description = (
         f"Waive the outstanding balance of ${outstanding.amount:,.2f} "
@@ -1778,13 +1892,16 @@ async def handle_waive_settlement(
         "amount": _fmt(outstanding.amount),
         "from": from_name,
         "to": to_name,
-        "from_person_id": str(outstanding.from_person_id),
-        "to_person_id": str(outstanding.to_person_id),
         "covers": f"{span['start']} to {span['end']}" if span else None,
         "notes": UserData(notes) if notes else None,
     }
-    return _propose_action(
-        ctx.current_user, "waive_settlement", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="waive_settlement",
     )
 
 
@@ -1792,12 +1909,7 @@ async def handle_delete_settlement(
     tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    try:
-        settlement_id = UUID(cast(str, tool_input["settlement_id"]))
-    except ValueError as e:
-        raise ToolExecutionError(
-            f"Invalid settlement ID: {tool_input['settlement_id']}"
-        ) from e
+    settlement_id = _uuid(tool_input["settlement_id"], "settlement ID")
 
     async def _fetch(uow: UnitOfWorkProtocol) -> dict[str, object]:
         settlement = await uow.settlements.get_by_id(settlement_id)
@@ -1825,9 +1937,14 @@ async def handle_delete_settlement(
         f"Delete the ${cast(float, info['amount']):,.2f} {kind} from "
         f"{info['from']} to {info['to']} recorded {info['settled_at']}"
     )
-    details: dict[str, object] = {"settlement_id": str(settlement_id), **info}
-    return _propose_action(
-        ctx.current_user, "delete_settlement", tool_input, description, details
+    # The use case re-checks existence and the month locks of linked rows.
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        info,
+        _runs(delete_settlement, settlement_id),
+        tool="delete_settlement",
     )
 
 
@@ -1835,19 +1952,9 @@ async def handle_link_settlement_transaction(
     tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    try:
-        transaction_id = UUID(cast(str, tool_input["transaction_id"]))
-    except ValueError as e:
-        raise ToolExecutionError(
-            f"Invalid transaction ID: {tool_input['transaction_id']}"
-        ) from e
-    raw_settlement = cast(str | None, tool_input.get("settlement_id"))
-    settlement_id = None
-    if raw_settlement:
-        try:
-            settlement_id = UUID(raw_settlement)
-        except ValueError as e:
-            raise ToolExecutionError(f"Invalid settlement ID: {raw_settlement}") from e
+    transaction_id = _uuid(tool_input["transaction_id"], "transaction ID")
+    raw_settlement = tool_input.get("settlement_id")
+    settlement_id = _uuid(raw_settlement, "settlement ID") if raw_settlement else None
 
     async def _fetch(uow: UnitOfWorkProtocol) -> dict[str, object]:
         tx = await uow.transactions.get_by_id(transaction_id)
@@ -1859,7 +1966,7 @@ async def handle_link_settlement_transaction(
                 f"{wrap(tx.merchant)} ({tx.date.isoformat()}) is already "
                 "marked as a settlement transfer"
             )
-        await _assert_months_open(uow, {month_of(tx.date)})
+        await assert_months_open(uow, {month_of(tx.date)})
         if settlement_id is not None:
             settlement = await uow.settlements.get_by_id(settlement_id)
             if settlement is None:
@@ -1879,17 +1986,14 @@ async def handle_link_settlement_transaction(
         f"${abs(cast(float, info['amount'])):,.2f}) as a settlement "
         f"transfer{link_note}"
     )
-    details: dict[str, object] = {
-        "transaction_id": str(transaction_id),
-        "settlement_id": str(settlement_id) if settlement_id else None,
-        **info,
-    }
-    return _propose_action(
+    # The use case re-checks existence, not-already-linked, and the month lock.
+    return propose(
         ctx.current_user,
-        "link_settlement_transaction",
         tool_input,
         description,
-        details,
+        info,
+        _runs(mark_transaction_as_settlement, transaction_id, settlement_id),
+        tool="link_settlement_transaction",
     )
 
 
@@ -1897,11 +2001,8 @@ async def handle_unlink_settlement_transaction(
     tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    try:
-        settlement_id = UUID(cast(str, tool_input["settlement_id"]))
-        transaction_id = UUID(cast(str, tool_input["transaction_id"]))
-    except ValueError as e:
-        raise ToolExecutionError(f"Invalid ID: {e}") from e
+    settlement_id = _uuid(tool_input["settlement_id"], "settlement ID")
+    transaction_id = _uuid(tool_input["transaction_id"], "transaction ID")
 
     async def _fetch(uow: UnitOfWorkProtocol) -> dict[str, object]:
         settlement = await uow.settlements.get_by_id(settlement_id)
@@ -1918,7 +2019,7 @@ async def handle_unlink_settlement_transaction(
                 f"{wrap(tx.merchant)} ({tx.date.isoformat()}) is not linked "
                 "to that settlement — get_settlement_activity lists the links"
             )
-        await _assert_months_open(uow, {month_of(tx.date)})
+        await assert_months_open(uow, {month_of(tx.date)})
         return {
             "merchant": UserData(tx.merchant),
             "date": tx.date.isoformat(),
@@ -1927,21 +2028,26 @@ async def handle_unlink_settlement_transaction(
 
     info = await execute_use_case(_fetch)
 
+    async def commit() -> dict[str, object]:
+        if not await execute_use_case(
+            unlink_settlement_transaction, settlement_id, transaction_id
+        ):
+            # The link went between propose and confirm: report it rather
+            # than pretend the confirmation changed anything.
+            raise ValidationError("That transaction is no longer linked")
+        return {}
+
     description = (
         f"Unlink {wrap(cast(str, info['merchant']))} ({info['date']}) from "
         "the settlement — it re-enters settlement math"
     )
-    details: dict[str, object] = {
-        "settlement_id": str(settlement_id),
-        "transaction_id": str(transaction_id),
-        **info,
-    }
-    return _propose_action(
+    return propose(
         ctx.current_user,
-        "unlink_settlement_transaction",
         tool_input,
         description,
-        details,
+        info,
+        commit,
+        tool="unlink_settlement_transaction",
     )
 
 
@@ -1958,6 +2064,7 @@ async def handle_manage_settlement_merchant(
     existing = next((m for m in merchants if m.name.lower() == name.lower()), None)
 
     details: dict[str, object] = {"action": action, "name": UserData(name)}
+    commit: Commit
     if action == "add":
         pattern = cast(str | None, tool_input.get("pattern"))
         if not pattern or len(pattern) < _MIN_MERCHANT_PATTERN:
@@ -1966,6 +2073,13 @@ async def handle_manage_settlement_merchant(
             raise ToolExecutionError(
                 f"Settlement merchant '{wrap(existing.name)}' already exists"
             )
+        command = CreateSettlementMerchantCommand(name=name, merchant_pattern=pattern)
+
+        async def create() -> dict[str, object]:
+            merchant = await execute_use_case(create_settlement_merchant, command)
+            return {"merchant_id": str(merchant.id)}
+
+        commit = create
         description = (
             f"Add settlement merchant '{wrap(name)}' matching merchants "
             f"containing '{wrap(pattern)}'"
@@ -1977,15 +2091,20 @@ async def handle_manage_settlement_merchant(
             raise ToolExecutionError(
                 f"Unknown settlement merchant: {name}. Configured: {valid}"
             )
+        commit = _runs(delete_settlement_merchant, existing.id)
         description = (
             f"Remove settlement merchant '{wrap(existing.name)}' "
             f"(pattern '{wrap(existing.merchant_pattern)}')"
         )
-        details["merchant_id"] = str(existing.id)
         details["pattern"] = UserData(existing.merchant_pattern)
-    else:  # pragma: no cover — enum-constrained by the schema
+    else:
         raise ToolExecutionError(f"Unknown action: {action}")
 
-    return _propose_action(
-        ctx.current_user, "manage_settlement_merchant", tool_input, description, details
+    return propose(
+        ctx.current_user,
+        tool_input,
+        description,
+        details,
+        commit,
+        tool="manage_settlement_merchant",
     )

@@ -12,27 +12,27 @@ tracker is closed.
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, date, datetime, time
+from datetime import date, datetime
 import hashlib
 from typing import Final
 from uuid import UUID, uuid4
 
-from attrs import define
+from attrs import define, field
 
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
-    ITEM_PLACES,
     ITEMS,
-    LINKS,
     PARTIES,
     PLACES,
     ChangeRecorder,
     WriteContext,
+    check_no_loop,
     new_date,
+    put_item_at,
+    save_link,
 )
 from src.domain.entities.work import (
     DateKind,
-    ItemPlace,
     ItemStatus,
     ItemType,
     Party,
@@ -41,12 +41,13 @@ from src.domain.entities.work import (
     Place,
     SharedWith,
     WorkItem,
-    WorkLink,
+    check_fallback,
+    check_parent,
+    children,
     format_ref,
 )
-from src.domain.exceptions import LoopError, ValidationError
+from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_graph import GraphItem, GraphLink, find_loop
 
 IMPORTED: Final = "Imported from the previous tracker"
 KINDS: Final = ("items", "links", "parties", "places", "changes")
@@ -57,7 +58,7 @@ class ImportParty:
     key: str
     name: str
     kind: PartyKind
-    other_names: tuple[str, ...] = ()
+    other_names: tuple[str, ...] = field(default=(), converter=tuple)
     member_of: str | None = None
     reach_by: str | None = None
     referred_by: str | None = None
@@ -70,7 +71,7 @@ class ImportParty:
 class ImportPlace:
     key: str
     name: str
-    other_names: tuple[str, ...] = ()
+    other_names: tuple[str, ...] = field(default=(), converter=tuple)
     part_of: str | None = None
     area_key: str | None = None
 
@@ -90,7 +91,7 @@ class ImportItem:
     title: str
     status: ItemStatus
     parent: str | None = None
-    former_ids: tuple[str, ...] = ()
+    former_ids: tuple[str, ...] = field(default=(), converter=tuple)
     owner_person_id: UUID | None = None
     doer: str | None = None
     waiting_on: str | None = None
@@ -110,7 +111,7 @@ class ImportItem:
     fallback: str | None = None
     replaces: str | None = None
     merged_into: str | None = None
-    places: tuple[str, ...] = ()
+    places: tuple[str, ...] = field(default=(), converter=tuple)
     dates: tuple[ImportDate, ...] = ()
 
 
@@ -170,10 +171,6 @@ class ImportResult:
     refs: Mapping[str, str]
 
 
-def at_start_of(day: date) -> datetime:
-    return datetime.combine(day, time.min, tzinfo=UTC)
-
-
 def _unique[T](
     records: Sequence[T], key_of: Callable[[T], str], what: str
 ) -> dict[str, T]:
@@ -196,18 +193,24 @@ class _Ids:
         self.new = {k: uuid4() for k in keys if k not in held}
         self._what = what
 
-    def get(self, key: str | None) -> UUID | None:
-        if key is None:
-            return None
+    def must(self, key: str) -> UUID:
         found = self.new.get(key) or self.held.get(key)
         if found is None:
             raise ValidationError(f"Unknown {self._what} key {key}")
         return found
 
-    def must(self, key: str) -> UUID:
-        found = self.get(key)
-        assert found is not None  # ruff: ignore[assert] (get returns an id for a given key)
-        return found
+    def get(self, key: str | None) -> UUID | None:
+        return None if key is None else self.must(key)
+
+
+def _built[**P, R](
+    label: str, make: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs
+) -> R:
+    """Build a record; a broken rule becomes a ValidationError naming the record."""
+    try:
+        return make(*args, **kwargs)
+    except ValueError as e:
+        raise ValidationError(f"{label}: {e}") from e
 
 
 def _party_refs(batch: ImportBatch) -> set[str]:
@@ -249,21 +252,20 @@ async def _add_parties(
     for key, p in parties.items():
         if key not in ids.new:
             continue
-        try:
-            party = Party(
-                id=ids.new[key],
-                name=p.name,
-                kind=p.kind,
-                other_names=p.other_names,
-                member_of_id=ids.get(p.member_of),
-                reach_by_id=ids.get(p.reach_by),
-                referred_by_id=ids.get(p.referred_by),
-                trade=p.trade,
-                license=p.license,
-                person_id=p.person_id,
-            )
-        except ValueError as e:
-            raise ValidationError(f"Party {key}: {e}") from e
+        party = _built(
+            f"Party {key}",
+            Party,
+            id=ids.new[key],
+            name=p.name,
+            kind=p.kind,
+            other_names=p.other_names,
+            member_of_id=ids.get(p.member_of),
+            reach_by_id=ids.get(p.reach_by),
+            referred_by_id=ids.get(p.referred_by),
+            trade=p.trade,
+            license=p.license,
+            person_id=p.person_id,
+        )
         await uow.parties.save(party)
         await uow.tracker_imports.add("parties", key, party.id, now)
         rec.record_entity(PARTIES, None, party, party.id)
@@ -280,16 +282,15 @@ async def _add_places(
     for key, pl in places.items():
         if key not in ids.new:
             continue
-        try:
-            place = Place(
-                id=ids.new[key],
-                name=pl.name,
-                other_names=pl.other_names,
-                part_of_id=ids.get(pl.part_of),
-                area_key=pl.area_key,
-            )
-        except ValueError as e:
-            raise ValidationError(f"Place {key}: {e}") from e
+        place = _built(
+            f"Place {key}",
+            Place,
+            id=ids.new[key],
+            name=pl.name,
+            other_names=pl.other_names,
+            part_of_id=ids.get(pl.part_of),
+            area_key=pl.area_key,
+        )
         await uow.places.save(place)
         await uow.tracker_imports.add("places", key, place.id, now)
         rec.record_entity(PLACES, None, place, place.id)
@@ -299,57 +300,55 @@ async def _add_places(
 def _build_item(
     it: ImportItem, item_id: UUID, ref: int, items: _Ids, parties: _Ids, now: datetime
 ) -> WorkItem:
-    try:
-        return WorkItem(
-            id=item_id,
-            ref=ref,
-            type=it.type,
-            title=it.title,
-            parent_id=items.get(it.parent),
-            status=it.status,
-            owner_person_id=it.owner_person_id,
-            doer_party_id=parties.get(it.doer),
-            waiting_on_party_id=parties.get(it.waiting_on),
-            asked_on=it.asked_on,
-            expect_by=it.expect_by,
-            target=it.target,
-            firm_due=it.firm_due,
-            firm_due_set_by_party_id=parties.get(it.firm_due_set_by),
-            miss_cost=it.miss_cost,
-            lead_time_days=it.lead_time_days,
-            area_key=it.area_key,
-            shared_with=it.shared_with,
-            notes=it.notes,
-            pick=it.pick or ("one" if it.type == "decision" else None),
-            decided_by=it.decided_by,
-            outcome=it.outcome,
-            fallback_option_id=items.get(it.fallback),
-            replaces_id=items.get(it.replaces),
-            merged_into_id=items.get(it.merged_into),
-            created_at=now,
-        )
-    except ValueError as e:
-        raise ValidationError(f"Item {it.key}: {e}") from e
+    return _built(
+        f"Item {it.key}",
+        WorkItem,
+        id=item_id,
+        ref=ref,
+        type=it.type,
+        title=it.title,
+        parent_id=items.get(it.parent),
+        status=it.status,
+        owner_person_id=it.owner_person_id,
+        doer_party_id=parties.get(it.doer),
+        waiting_on_party_id=parties.get(it.waiting_on),
+        asked_on=it.asked_on,
+        expect_by=it.expect_by,
+        target=it.target,
+        firm_due=it.firm_due,
+        firm_due_set_by_party_id=parties.get(it.firm_due_set_by),
+        miss_cost=it.miss_cost,
+        lead_time_days=it.lead_time_days,
+        area_key=it.area_key,
+        shared_with=it.shared_with,
+        notes=it.notes,
+        pick=it.pick or ("one" if it.type == "decision" else None),
+        decided_by=it.decided_by,
+        outcome=it.outcome,
+        fallback_option_id=items.get(it.fallback),
+        replaces_id=items.get(it.replaces),
+        merged_into_id=items.get(it.merged_into),
+        created_at=now,
+    )
 
 
 def _check_item(key: str, item: WorkItem, every: Mapping[UUID, WorkItem]) -> None:
-    """The rules a constraint cannot state: an option under a decision, a decided
-    decision's choice, and a fallback among its own options."""
-    parent = every.get(item.parent_id) if item.parent_id else None
-    if item.type == "option" and (parent is None or parent.type != "decision"):
-        raise ValidationError(f"Item {key}: an option sits under a decision")
+    """The rules a constraint cannot state: the parent suits the type, a decided
+    decision names its choice, and a fallback is one of its own options."""
+
+    def get(item_id: UUID | None) -> WorkItem | None:
+        return every.get(item_id) if item_id else None
+
+    _built(f"Item {key}", check_parent, item.type, get(item.parent_id))
+    _built(f"Item {key}", check_fallback, item, get(item.fallback_option_id))
     if item.type == "decision" and item.status in {"decided", "final"}:
         chosen = [
             o
-            for o in every.values()
-            if o.parent_id == item.id and o.type == "option" and o.status == "decided"
+            for o in children(item.id, every.values())
+            if o.type == "option" and o.status == "decided"
         ]
         if not chosen and not (item.outcome or "").strip():
             raise ValidationError(f"Item {key}: a decided decision names its choice")
-    if item.fallback_option_id is not None:
-        fallback = every.get(item.fallback_option_id)
-        if fallback is None or fallback.parent_id != item.id:
-            raise ValidationError(f"Item {key}: the fallback is one of its own options")
 
 
 async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-many-statements]
@@ -390,6 +389,7 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
 
     added["parties"] = await _add_parties(uow, rec, parties, party_ids, now)
     added["places"] = await _add_places(uow, rec, places, place_ids, now)
+    every_place = {p.id: p for p in await uow.places.list_all()}
 
     built = {
         key: _build_item(
@@ -408,7 +408,6 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
         _check_item(key, item, every)
         await uow.work_items.save(item)
         await imports.add("items", key, item.id, now)
-        rec.record(ITEMS, item.id, "ref", None, format_ref(item.ref))
         rec.record_entity(ITEMS, None, item, item.id)
         for former in new_items[key].former_ids:
             await uow.former_ids.add(former, item.id)
@@ -416,47 +415,21 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
             rec.record(ITEMS, item.id, "former_ids", None, new_items[key].former_ids)
     added["items"] = len(built)
 
-    await uow.work_items.lock_graph()
-    active = await uow.work_links.list_active()
     held_links = await imports.find("links", list(links))
     plan = [
         (key, item_ids.must(link.item), item_ids.must(link.blocker))
         for key, link in links.items()
         if key not in held_links
     ]
-    plan = [
-        (k, i, b)
-        for k, i, b in plan
-        if not any(x.item_id == i and x.blocker_id == b for x in active)
-    ]
-    all_items = await uow.work_items.list_all()
-    loop = find_loop(
-        [GraphItem(i.id, i.parent_id) for i in all_items],
-        [
-            *(GraphLink(x.item_id, x.blocker_id) for x in active),
-            *(GraphLink(i, b) for _, i, b in plan),
-        ],
-    )
-    refs_by_id = {i.id: format_ref(i.ref) for i in all_items}
-    if loop:
-        names = [refs_by_id[i] for i in loop if i in refs_by_id]
-        raise LoopError(f"The batch would make a loop: {' -> '.join(names)}")
-    await rec.save(uow)
-    rec.changes.clear()
+    by_id = {
+        i.id: i for i in await check_no_loop(uow, added=[(i, b) for _, i, b in plan])
+    }
+    active = {(x.item_id, x.blocker_id) for x in await uow.work_links.list_active()}
     for key, item_id, blocker_id in plan:
-        change = rec.record(LINKS, item_id, "blocked_by", None, refs_by_id[blocker_id])
-        await rec.save(uow)
-        rec.changes.clear()
-        link = WorkLink(
-            id=uuid4(),
-            item_id=item_id,
-            blocker_id=blocker_id,
-            added_change_id=change.id if change else None,
-            ended_change_id=None,
-        )
-        await uow.work_links.save(link)
-        await imports.add("links", key, link.id, now)
-    added["links"] = len(plan)
+        if (item_id, blocker_id) not in active:
+            link = await save_link(uow, rec, item_id, by_id[blocker_id])
+            await imports.add("links", key, link.id, now)
+            added["links"] += 1
 
     for key, it in new_items.items():
         item_id = item_ids.new[key]
@@ -466,11 +439,8 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
             )
             rec.record(DATES, item_id, d.kind, None, d.value)
         for place_key in it.places:
-            place = ItemPlace(
-                id=uuid4(), item_id=item_id, place_id=place_ids.must(place_key)
-            )
-            await uow.work_item_places.save(place)
-            rec.record(ITEM_PLACES, item_id, "place", None, places[place_key].name)
+            place = every_place[place_ids.must(place_key)]
+            await put_item_at(uow, rec, item_id, place)
 
     held_changes = await imports.find("changes", list(changes))
     for key, c in changes.items():
@@ -502,5 +472,5 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
     return ImportResult(
         added=added,
         unchanged={k: totals[k] - added[k] for k in KINDS},
-        refs={key: refs_by_id[item_ids.must(key)] for key in items},
+        refs={key: format_ref(by_id[item_ids.must(key)].ref) for key in items},
     )

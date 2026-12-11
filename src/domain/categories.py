@@ -10,6 +10,7 @@ from src.domain.entities.category_group import (
     GroupKind,
     is_spending_kind,
 )
+from src.domain.money import ZERO
 
 type CategoryLookup = dict[str, tuple[UUID, str]]
 """Each mapped category's (group id, group name), by category name."""
@@ -22,7 +23,7 @@ class CategoryBreakdown:
     group_name: str
     total_amount: Decimal
     transaction_count: int
-    household_amount: Decimal = Decimal(0)
+    household_amount: Decimal = ZERO
     personal_amounts: dict[UUID, Decimal] = Factory(dict[UUID, Decimal])
 
 
@@ -96,7 +97,7 @@ def group_category_breakdowns(
     result: list[CategoryGroupBreakdown] = []
     for gid, cats in groups.items():
         group_name = cats[0].group_name
-        total = sum((c.total_amount for c in cats), Decimal(0))
+        total = sum((c.total_amount for c in cats), ZERO)
         count = sum(c.transaction_count for c in cats)
         sorted_cats = sorted(cats, key=lambda c: c.total_amount, reverse=True)
         result.append(
@@ -110,3 +111,15 @@ def group_category_breakdowns(
         )
 
     return sorted(result, key=lambda g: g.total_amount, reverse=True)
+
+
+def find_new_categories(categories: list[Category], names: set[str]) -> list[str]:
+    """The names with no category at all, sorted."""
+    return sorted(names - {c.name for c in categories})
+
+
+def find_all_unmapped_categories(
+    categories: list[Category], names: set[str]
+) -> list[str]:
+    """The names with no category or with a category mapped to no group, sorted."""
+    return sorted(names - {c.name for c in categories if c.group_id is not None})

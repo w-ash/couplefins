@@ -8,6 +8,7 @@ from attrs import define
 from src.domain.categories import CategoryLookup, group_of
 from src.domain.constants import UNCATEGORIZED_GROUP_NAME
 from src.domain.entities.transaction import Transaction
+from src.domain.money import ZERO
 from src.domain.months import by_month_number
 from src.domain.spending_lens import (
     FlowSourceKind,
@@ -155,7 +156,7 @@ def compute_spending_trends(
 
     for month in sorted(by_month):
         breakdowns = compute_breakdowns(lens, by_month[month], category_lookup)
-        month_total = Decimal(0)
+        month_total = ZERO
         within_ytd = through_month is None or month <= through_month
         for bd in breakdowns:
             monthly_group_spending.append(
@@ -244,15 +245,15 @@ def compute_comparison_cards(
     all_group_ids = set(current_by_group) | set(trailing_avg)
     cards: list[GroupComparison] = []
     for gid in all_group_ids:
-        current_name, current_amount = current_by_group.get(gid, ("", Decimal(0)))
-        avg = trailing_avg.get(gid, Decimal(0))
+        current_name, current_amount = current_by_group.get(gid, ("", ZERO))
+        avg = trailing_avg.get(gid, ZERO)
 
         if not current_name:
             current_name = group_names.get(gid, "Unknown")
 
         is_new = avg == 0
         delta = current_amount - avg
-        pct = (delta / avg * 100) if avg > 0 else Decimal(0)
+        pct = (delta / avg * 100) if avg > 0 else ZERO
 
         cards.append(
             GroupComparison(
@@ -399,8 +400,8 @@ def compute_category_comparisons(
 
     comparisons: list[CategoryComparison] = []
     for cat in set(current) | set(trailing_avg):
-        amount = current.get(cat, Decimal(0))
-        avg = trailing_avg.get(cat, Decimal(0))
+        amount = current.get(cat, ZERO)
+        avg = trailing_avg.get(cat, ZERO)
         gid, gname = group_of(category_lookup, cat)
         delta = amount - avg
         comparisons.append(
@@ -411,7 +412,7 @@ def compute_category_comparisons(
                 current_month_amount=amount,
                 trailing_average=avg,
                 delta_amount=delta,
-                delta_percentage=(delta / avg * 100) if avg > 0 else Decimal(0),
+                delta_percentage=(delta / avg * 100) if avg > 0 else ZERO,
                 is_new=avg == 0,
             )
         )

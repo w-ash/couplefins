@@ -1,10 +1,13 @@
 from collections import Counter
+from datetime import date
 import uuid
 
 from attrs import define
 
-from src.domain.entities.person import Person
-from src.domain.entities.upload import Upload
+from src.application.use_cases._shared.reconciliation_context import (
+    ReconciliationContext,
+)
+from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
 @define(frozen=True, slots=True)
@@ -15,16 +18,20 @@ class UploadStatus:
     upload_count: int
 
 
-def build_upload_statuses(
-    persons: list[Person], uploads: list[Upload]
+async def load_upload_statuses(
+    uow: UnitOfWorkProtocol, ctx: ReconciliationContext, window: tuple[date, date]
 ) -> list[UploadStatus]:
-    upload_counts = Counter(u.person_id for u in uploads)
+    """For each partner, the number of their uploads with a row in the window."""
+    uploads = await uow.uploads.get_by_person_ids_with_transactions_in_date_range(
+        ctx.person_ids, *window
+    )
+    counts = Counter(u.person_id for u in uploads)
     return [
         UploadStatus(
             person_id=p.id,
             person_name=p.name,
-            has_uploaded=upload_counts[p.id] > 0,
-            upload_count=upload_counts[p.id],
+            has_uploaded=counts[p.id] > 0,
+            upload_count=counts[p.id],
         )
-        for p in persons
+        for p in ctx.persons
     ]

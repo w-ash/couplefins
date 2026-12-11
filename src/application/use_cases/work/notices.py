@@ -19,7 +19,7 @@ A tick or untick on an item the person neither owns nor does is refused.
 """
 
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 import json
 from typing import Final, Literal, cast
 from uuid import UUID, uuid4
@@ -33,6 +33,7 @@ from src.application.use_cases._shared.tracker_writes import (
     ChangeRecorder,
     WriteContext,
     apply_item_changes,
+    built,
     require_item_for_update,
     require_open,
 )
@@ -49,9 +50,11 @@ from src.domain.entities.work import (
     ItemType,
     WorkCapture,
     WorkItem,
+    at_start_of,
     format_ref,
     owner_of,
     parse_ref,
+    people_of,
 )
 from src.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -125,22 +128,21 @@ def compose_notice(
 async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
     """One notice per person, for ``day``."""
     persons = await uow.persons.get_all()
-    captures = await uow.captures.list_all()
     read = await read_tracker(uow)
-    items = dict(read.items)
-    now = datetime.combine(day, datetime.min.time(), tzinfo=UTC)
+    now = at_start_of(day)
     warnings = [t.name for t in await list_tokens(uow) if t.expiring_soon(now)]
     notices: list[Notice] = []
     for person in sorted(persons, key=lambda p: p.name):
-        view = await first_view(uow, person.id)
+        view = await first_view(uow, person.id, read=read)
         proposed = [
             i
-            for i in items.values()
-            if i.status == "proposed" and owner_of(i, items) in {person.id, None}
+            for i in read.items.values()
+            if i.status == "proposed" and owner_of(i, read.items) in {person.id, None}
         ]
-        mine = [c for c in captures if c.person_id == person.id and c.is_open]
         notices.append(
-            compose_notice(person.id, person.name, view, proposed, mine, warnings)
+            compose_notice(
+                person.id, person.name, view, proposed, view.captures, warnings
+            )
         )
     return notices
 
@@ -174,22 +176,6 @@ def _ctx(person_id: UUID, why: str) -> WriteContext:
     return WriteContext(actor=Actor.person(person_id, channel="notice"), why=why)
 
 
-async def _doer_people(uow: UnitOfWorkProtocol, party_id: UUID | None) -> set[UUID]:
-    if party_id is None:
-        return set()
-    parties = {p.id: p for p in await uow.parties.list_all()}
-    party = parties.get(party_id)
-    if party is None:
-        return set()
-    if party.person_id is not None:
-        return {party.person_id}
-    return {
-        p.person_id
-        for p in parties.values()
-        if p.member_of_id == party.id and p.person_id
-    }
-
-
 async def tick(
     uow: UnitOfWorkProtocol,
     event_id: str,
@@ -207,7 +193,9 @@ async def tick(
     if item is None:
         raise NotFoundError(f"No item {ref}")
     items = {i.id: i for i in await uow.work_items.list_all()}
-    people = await _doer_people(uow, item.doer_party_id)
+    parties = await uow.parties.list_all()
+    doer = next((p for p in parties if p.id == item.doer_party_id), None)
+    people = people_of(doer, parties) if doer else []
     if person_id != owner_of(item, items) and person_id not in people:
         raise ForbiddenError("Only the item's owner or doer ticks it")
     item = await require_item_for_update(uow, item.id)
@@ -263,9 +251,8 @@ async def _untick(
         own_tick.old_value if own_tick else "open",
         value_read="done",
         state="held",
+        for_person=person_id,
     )
-    held = recorder.changes[-1]
-    recorder.changes[-1] = evolve(held, for_person_id=person_id)
     await recorder.save(uow)
     return TickReply(format_ref(item.ref), item.status, "held")
 
@@ -281,16 +268,14 @@ async def capture(
         )
         assert found is not None  # ruff: ignore[assert] (stored with its capture)
         return found
-    try:
-        new = WorkCapture(
-            id=uuid4(),
-            person_id=person_id,
-            text=text.strip(),
-            captured_at=at,
-            event_id=event_id,
-        )
-    except ValueError as e:
-        raise ValidationError(str(e)) from e
+    new = built(
+        WorkCapture,
+        id=uuid4(),
+        person_id=person_id,
+        text=text.strip(),
+        captured_at=at,
+        event_id=event_id,
+    )
     recorder = ChangeRecorder.start(_ctx(person_id, "Captured on the daily notice"))
     await uow.captures.save(new)
     recorder.record(CAPTURES, new.id, "text", None, new.text)

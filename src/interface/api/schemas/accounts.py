@@ -2,23 +2,15 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from src.domain.entities.account import Account, AccountKind
+from src.domain.entities.account import AccountKind
+from src.interface.api.schemas.types import Response
 
 
-class AccountResponse(BaseModel):
+class AccountResponse(Response):
     id: UUID
     name: str
     kind: AccountKind
     owner_person_id: UUID | None
-
-    @classmethod
-    def from_domain(cls, account: Account) -> AccountResponse:
-        return cls(
-            id=account.id,
-            name=account.name,
-            kind=account.kind,
-            owner_person_id=account.owner_person_id,
-        )
 
 
 class AccountsResponse(BaseModel):

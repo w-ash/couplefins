@@ -27,6 +27,7 @@ from src.domain.house import (
     shares_section,
     with_shortfalls,
 )
+from src.domain.money import ZERO
 from src.domain.pots import OwnerFunds
 
 ALICE = UUID(int=1)
@@ -125,7 +126,7 @@ def example_house(alice: UUID, bob: UUID) -> HouseFigures:
             budget_line=None,
             amount=Decimal(amount),
             shares=tuple(
-                OwnerAmount(o, Decimal(amount) if o == person_id else Decimal(0))
+                OwnerAmount(o, Decimal(amount) if o == person_id else ZERO)
                 for o in owners
             ),
         )
@@ -169,7 +170,7 @@ def example_house(alice: UUID, bob: UUID) -> HouseFigures:
         lender="Example Bank",
         kind="interest_only",
         principal=Decimal("300000.00"),
-        balance=Decimal(0),
+        balance=ZERO,
         rate_percent=Decimal("9.0"),
         payment=Decimal("2250.00"),
         statement_balance=Decimal("300000.00"),
@@ -241,9 +242,7 @@ def example_house(alice: UUID, bob: UUID) -> HouseFigures:
             _BUCKETS,
             owners=(
                 owner_deposits(
-                    OwnerFunds(
-                        alice, Decimal("24000.00"), Decimal(0), Decimal("8240.00")
-                    )
+                    OwnerFunds(alice, Decimal("24000.00"), ZERO, Decimal("8240.00"))
                 ),
                 owner_deposits(
                     OwnerFunds(

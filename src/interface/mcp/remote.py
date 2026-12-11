@@ -26,26 +26,24 @@ from mcp_types import (
     CallToolResult,
     ListToolsResult,
     PaginatedRequestParams,
-    TextContent,
     Tool,
     ToolAnnotations,
 )
 from starlette.datastructures import Headers
 from starlette.types import Message, Receive, Scope, Send
-from structlog.stdlib import get_logger
 
 from src.application.chat.protocols import ToolContext
 from src.application.runner import execute_use_case
 from src.application.use_cases.persons import list_persons
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.entities.person import Person
-from src.domain.exceptions import AuthenticationError, DomainError, ToolExecutionError
+from src.domain.exceptions import AuthenticationError, ToolExecutionError
 from src.domain.service_tokens import EXPIRES_HEADER, is_agent_role
+from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import authenticate_bearer
+from src.interface.api.request_logging import PRINCIPAL_STATE_KEY
 from src.interface.mcp.agent_tools import AGENT_TOOLS, AgentTool, tools_for
-from src.interface.mcp.server import UnavailableLLM
-
-logger = get_logger()
+from src.interface.mcp.wire import call, result, to_tool
 
 MCP_PATH: Final = "/mcp"
 SERVER_NAME: Final = "couplefins-tracker"
@@ -54,24 +52,18 @@ _principal: ContextVar[ServicePrincipal | None] = ContextVar(
 )
 
 
-def _to_tool(tool: AgentTool) -> Tool:
-    return Tool(
-        name=tool.name,
-        description=str(tool.schema.get("description", "")),
-        input_schema=dict(cast(Mapping[str, object], tool.schema["input_schema"])),
-        annotations=ToolAnnotations(
+_TOOLS: Final = {t.name: t for t in AGENT_TOOLS}
+
+
+def _listing(tool: AgentTool) -> Tool:
+    return to_tool(
+        tool.schema,
+        ToolAnnotations(
             read_only_hint=not tool.writes,
             destructive_hint=False,
             idempotent_hint=not tool.writes,
             open_world_hint=False,
         ),
-    )
-
-
-def _result(payload: object, *, is_error: bool = False) -> CallToolResult:
-    text = json.dumps(payload, ensure_ascii=False, default=str)
-    return CallToolResult(
-        content=[TextContent(type="text", text=text)], is_error=is_error
     )
 
 
@@ -86,7 +78,7 @@ async def _list_tools(  # ruff: ignore[unused-async] (the SDK's handler protocol
     _context: ServerRequestContext[object, PaginatedRequestParams],
     _params: PaginatedRequestParams,
 ) -> ListToolsResult:
-    return ListToolsResult(tools=[_to_tool(t) for t in tools_for(_current().scopes)])
+    return ListToolsResult(tools=[_listing(t) for t in tools_for(_current().scopes)])
 
 
 async def _call_tool(
@@ -94,28 +86,25 @@ async def _call_tool(
     params: CallToolRequestParams,
 ) -> CallToolResult:
     principal = _current()
-    known = {t.name: t for t in AGENT_TOOLS}
-    tool = known.get(params.name)
+    tool = _TOOLS.get(params.name)
     if tool is None:
-        return _result({"error": f"Unknown tool: {params.name}"}, is_error=True)
+        return result({"error": f"Unknown tool: {params.name}"}, is_error=True)
     if tool.scope not in principal.scopes:
-        return _result(
+        return result(
             {"error": f"This token lacks the {tool.scope} scope for {tool.name}"},
             is_error=True,
         )
     arguments: Mapping[str, object] = dict(params.arguments or {})
-    try:
+
+    async def run() -> dict[str, object]:
         persons = await execute_use_case(list_persons)
-        acting = _acting(persons, principal)
-        ctx = ToolContext(current_user=acting, persons=persons, llm=UnavailableLLM())
-        return _result(await tool.handler(arguments, principal, ctx))
-    except DomainError as e:
-        return _result({"error": str(e)}, is_error=True)
-    except Exception:
-        logger.exception(
-            "remote_mcp_tool_failed", tool=params.name, token_name=principal.name
-        )
-        return _result({"error": f"Internal error in {params.name}"}, is_error=True)
+        ctx = ToolContext(current_user=_acting(persons, principal), persons=persons)
+        payload = await tool.handler(arguments, principal, ctx)
+        if tool.writes and not payload["dry_run"]:
+            event_bus.broadcast("work")
+        return payload
+
+    return await call(params.name, run, token_name=principal.name)
 
 
 def _acting(persons: list[Person], principal: ServicePrincipal) -> Person:
@@ -173,7 +162,7 @@ class RemoteMcpApp:
         if not is_agent_role(principal.role):
             await _refuse(send, "Only an agent token uses this endpoint")
             return
-        scope.setdefault("state", {})["service_principal"] = principal
+        scope.setdefault("state", {})[PRINCIPAL_STATE_KEY] = principal
 
         async def send_with_expiry(message: Message) -> None:
             if message["type"] == "http.response.start" and principal.expiring_soon:

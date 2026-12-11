@@ -73,7 +73,7 @@ class TestListTools:
         async with _connected_client() as session:
             listed = await session.list_tools()
         names = {t.name for t in listed.tools}
-        assert names == {s.name for s in server.exposed_specs()}
+        assert names == set(server.EXPOSED)
         for hidden in ("code_execution", "delegate_analysis", "tool_search_tool_bm25"):
             assert hidden not in names
 
@@ -166,7 +166,7 @@ class TestCallTool:
         act on, never a JSON-RPC protocol error."""
 
         async def _fake_commit(
-            action: PendingAction, current_user: object
+            action: PendingAction,
         ) -> tuple[dict[str, object], str | None]:
             raise ValidationError("That transaction is no longer linked")
 

@@ -6,7 +6,7 @@ from uuid import UUID
 from attrs import define, evolve
 
 from src.domain.entities.transaction import Transaction
-from src.domain.formatting import field_str as _field_str
+from src.domain.formatting import field_str
 from src.domain.tags import merge_namespaced_tags
 
 
@@ -71,8 +71,8 @@ def _diff_fields(incoming: Transaction, existing: Transaction) -> tuple[FieldDif
     return tuple(
         FieldDiff(
             field_name=name,
-            old_value=_field_str(existing_fields[name]),
-            new_value=_field_str(incoming_fields[name]),
+            old_value=field_str(existing_fields[name]),
+            new_value=field_str(incoming_fields[name]),
         )
         for name in incoming_fields
         if incoming_fields[name] != existing_fields[name]

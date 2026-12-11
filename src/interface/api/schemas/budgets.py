@@ -7,9 +7,8 @@ from src.application.use_cases._shared.command_validators import assert_positive
 from src.application.use_cases.budgets import GetBudgetOverviewResult
 from src.domain.budget import HealthStatus
 from src.domain.categories import CategoryBreakdown
-from src.domain.entities.category_group_budget import CategoryGroupBudget
 from src.interface.api.schemas.reconciliation import MonthReference
-from src.interface.api.schemas.types import MoneyField
+from src.interface.api.schemas.types import MoneyField, Response
 
 
 class SaveBudgetRequest(BaseModel):
@@ -46,24 +45,13 @@ class CopyBudgetsResponse(BaseModel):
     skipped_count: int
 
 
-class BudgetResponse(BaseModel):
+class BudgetResponse(Response):
     id: UUID
     group_id: UUID
     monthly_amount: MoneyField
     year: int
     month: int
     person_id: UUID | None = None
-
-    @classmethod
-    def from_domain(cls, budget: CategoryGroupBudget) -> BudgetResponse:
-        return cls(
-            id=budget.id,
-            group_id=budget.group_id,
-            monthly_amount=budget.monthly_amount,
-            year=budget.year,
-            month=budget.month,
-            person_id=budget.person_id,
-        )
 
 
 class PersonCategorySpend(BaseModel):
@@ -149,10 +137,10 @@ class BudgetOverviewResponse(BaseModel):
         overview = result.overview
         personal_lookup = {cat.name: cat.include_personal for cat in result.categories}
         person_names = {p.id: p.name for p in result.persons}
-        return cls(
-            year=overview.year,
-            month=overview.month,
-            group_statuses=[
+        return cls.model_validate({
+            "year": overview.year,
+            "month": overview.month,
+            "group_statuses": [
                 GroupBudgetStatusResponse(
                     group_id=s.group_id,
                     group_name=s.group_name,
@@ -176,15 +164,13 @@ class BudgetOverviewResponse(BaseModel):
                 )
                 for s in overview.group_statuses
             ],
-            total_monthly_budget=overview.total_monthly_budget,
-            total_monthly_spent=overview.total_monthly_spent,
-            total_ytd_budget=overview.total_ytd_budget,
-            total_ytd_spent=overview.total_ytd_spent,
-            budgets=[BudgetResponse.from_domain(b) for b in result.budgets],
-            spending_drift=overview.spending_drift,
-            copyable_source=MonthReference.from_optional_tuple(result.copyable_source),
-            next_month_has_budgets=result.next_month_has_budgets,
-            source_budgets=[
-                BudgetResponse.from_domain(b) for b in result.source_budgets
-            ],
-        )
+            "total_monthly_budget": overview.total_monthly_budget,
+            "total_monthly_spent": overview.total_monthly_spent,
+            "total_ytd_budget": overview.total_ytd_budget,
+            "total_ytd_spent": overview.total_ytd_spent,
+            "budgets": result.budgets,
+            "spending_drift": overview.spending_drift,
+            "copyable_source": result.copyable_source,
+            "next_month_has_budgets": result.next_month_has_budgets,
+            "source_budgets": result.source_budgets,
+        })

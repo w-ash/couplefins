@@ -9,50 +9,39 @@ a parent reaches everything under it through the parent's start.
 A write is refused when the graph it would make has a cycle.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Literal
 from uuid import UUID
-
-from attrs import define
 
 type Node = tuple[UUID, Literal["start", "finish"]]
 
 
-@define(frozen=True, slots=True)
-class GraphItem:
-    id: UUID
-    parent_id: UUID | None
-
-
-@define(frozen=True, slots=True)
-class GraphLink:
-    item_id: UUID
-    blocker_id: UUID
-
-
 def _edges(
-    items: Iterable[GraphItem], links: Iterable[GraphLink]
+    parents: Mapping[UUID, UUID | None], blocks: Iterable[tuple[UUID, UUID]]
 ) -> dict[Node, list[Node]]:
     edges: dict[Node, list[Node]] = {}
 
     def add(a: Node, b: Node) -> None:
         edges.setdefault(a, []).append(b)
 
-    for item in items:
-        add((item.id, "start"), (item.id, "finish"))
-        if item.parent_id is not None:
-            add((item.parent_id, "start"), (item.id, "start"))
-            add((item.id, "finish"), (item.parent_id, "finish"))
-    for link in links:
-        add((link.blocker_id, "finish"), (link.item_id, "start"))
+    for item_id, parent_id in parents.items():
+        add((item_id, "start"), (item_id, "finish"))
+        if parent_id is not None:
+            add((parent_id, "start"), (item_id, "start"))
+            add((item_id, "finish"), (parent_id, "finish"))
+    for item_id, blocker_id in blocks:
+        add((blocker_id, "finish"), (item_id, "start"))
     return edges
 
 
 def find_loop(
-    items: Iterable[GraphItem], links: Iterable[GraphLink]
+    parents: Mapping[UUID, UUID | None], blocks: Iterable[tuple[UUID, UUID]]
 ) -> list[UUID] | None:
-    """The items along one loop, in order, or None when there is none."""
-    edges = _edges(items, links)
+    """The items along one loop, in order, or None when there is none.
+
+    ``parents`` maps each item to its parent; ``blocks`` holds (item, blocker) pairs.
+    """
+    edges = _edges(parents, blocks)
     white, grey, black = 0, 1, 2
     color: dict[Node, int] = {}
     for root in list(edges):

@@ -4,11 +4,12 @@ from decimal import Decimal
 from uuid import UUID
 
 from attrs import define, evolve, field
+from attrs.validators import optional
 
+from src.application.use_cases._shared.budget_overview import load_budget_overview
 from src.application.use_cases._shared.command_validators import (
     Scope,
-    optional_month_range,
-    positive_int,
+    month_range,
     require_person_for_personal_scope,
 )
 from src.application.use_cases._shared.reconciliation_context import (
@@ -18,19 +19,12 @@ from src.application.use_cases._shared.settlement_math import load_ledger
 from src.application.use_cases._shared.transaction_reads import (
     fetch_year_spending_rows,
 )
-from src.application.use_cases._shared.transactions import find_all_unmapped_categories
 from src.application.use_cases._shared.upload_status import (
     UploadStatus,
-    build_upload_statuses,
+    load_upload_statuses,
 )
-from src.domain.budget import (
-    BudgetOverviewInputs,
-    HealthStatus,
-    compute_budget_overview,
-)
-from src.domain.categories import CategoryLookup, build_category_lookup
-from src.domain.entities.category_group import CategoryGroup
-from src.domain.entities.category_group_budget import CategoryGroupBudget
+from src.domain.budget import BudgetOverview, HealthStatus
+from src.domain.categories import find_all_unmapped_categories
 from src.domain.entities.person import Person
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.transaction import Transaction
@@ -43,6 +37,7 @@ from src.domain.ledger import (
     sum_settlement_results,
     year_row,
 )
+from src.domain.money import ZERO
 from src.domain.months import by_month_number, month_bounds
 from src.domain.reconciliation import (
     ReconciliationSummary,
@@ -58,12 +53,13 @@ from src.domain.spending_lens import (
     PersonalLens,
     total_spending,
 )
+from src.domain.validators import positive
 
 
 @define(frozen=True, slots=True)
 class GetDashboardCommand:
-    year: int = field(validator=positive_int)
-    month: int | None = field(default=None, validator=optional_month_range)
+    year: int = field(validator=positive)
+    month: int | None = field(default=None, validator=optional(month_range))
     scope: Scope = "household"
     person_id: UUID | None = None
 
@@ -200,8 +196,8 @@ def _build_month_history(inputs: _MonthHistoryInputs) -> list[MonthHistoryEntry]
                 total_household_spending=total_spending(
                     HouseholdLens(), inputs.by_month_household.get(month, [])
                 ),
-                settlement_amount=gross.amount if gross else Decimal(0),
-                settlement_remaining=balance.amount if balance else Decimal(0),
+                settlement_amount=gross.amount if gross else ZERO,
+                settlement_remaining=balance.amount if balance else ZERO,
                 settlement_from_person_id=(
                     direction.from_person_id if direction else None
                 ),
@@ -235,14 +231,8 @@ def _resolve_active_month(
     Fallback chain: latest unfinalized month with transactions →
     latest month with transactions → current calendar month.
     """
-    if not months_with_data:
-        return fallback_month
-    unfinalized = sorted(
-        (m for m in months_with_data if m not in finalized_months), reverse=True
-    )
-    if unfinalized:
-        return unfinalized[0]
-    return max(months_with_data)
+    unfinalized = [m for m in months_with_data if m not in finalized_months]
+    return max(unfinalized or months_with_data, default=fallback_month)
 
 
 def _compute_personal_spending(
@@ -255,29 +245,8 @@ def _compute_personal_spending(
     return household_portion + own_spending, household_portion, own_spending
 
 
-def _build_budget_alerts(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
-    month_budgets: list[CategoryGroupBudget],
-    year_budgets: list[CategoryGroupBudget],
-    year_txs: list[Transaction],
-    category_lookup: CategoryLookup,
-    category_groups: list[CategoryGroup],
-    year: int,
-    month: int,
-    lens: PersonalLens,
-) -> list[BudgetAlert]:
-    """Compute personal budget overview and extract top alerts."""
-    overview = compute_budget_overview(
-        BudgetOverviewInputs(
-            month_budgets,
-            year_budgets,
-            year_txs,
-            category_lookup,
-            category_groups,
-            year,
-            month,
-        ),
-        lens,
-    )
+def _budget_alerts(overview: BudgetOverview) -> list[BudgetAlert]:
+    """The overview's top alerts: groups near or over their budget."""
     alert_statuses: set[HealthStatus] = {"near_limit", "over_budget"}
     alerts = [
         BudgetAlert(
@@ -330,35 +299,32 @@ def _compute_all_scope_data(
     }
     ytd_spending = sum(
         (v for m, v in spending_by_month.items() if m <= active_month),
-        Decimal(0),
+        ZERO,
     )
     return _AllScopeData(
         spending_by_month=spending_by_month,
-        month_spending=spending_by_month.get(active_month, Decimal(0)),
+        month_spending=spending_by_month.get(active_month, ZERO),
         ytd_spending=ytd_spending,
     )
 
 
-def _compute_personal_scope_data(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+def _compute_personal_scope_data(
     all_year_txs: list[Transaction],
     lens: PersonalLens,
     active_month: int,
     year: int,
-    month_budgets: list[CategoryGroupBudget],
-    year_budgets: list[CategoryGroupBudget],
-    category_lookup: CategoryLookup,
-    category_groups: list[CategoryGroup],
+    budget_alerts: list[BudgetAlert],
 ) -> _PersonalScopeData:
     # Compute once per month, derive active-month and YTD from the results
     by_month = by_month_number(all_year_txs, lambda tx: tx.date)
     month_results = {m: _compute_personal_spending(by_month[m], lens) for m in by_month}
 
     spending_month, household_share, personal_own = month_results.get(
-        active_month, (Decimal(0), Decimal(0), Decimal(0))
+        active_month, (ZERO, ZERO, ZERO)
     )
     spending_ytd = sum(
         (total for m, (total, _, _) in month_results.items() if m <= active_month),
-        Decimal(0),
+        ZERO,
     )
 
     history = [
@@ -373,24 +339,13 @@ def _compute_personal_scope_data(  # ruff: ignore[too-many-arguments, too-many-p
         for total, household_portion, own in [month_results[m]]
     ]
 
-    alerts = _build_budget_alerts(
-        month_budgets,
-        year_budgets,
-        all_year_txs,
-        category_lookup,
-        category_groups,
-        year,
-        active_month,
-        lens,
-    )
-
     return _PersonalScopeData(
         spending_month=spending_month,
         household_share_month=household_share,
         personal_spending_month=personal_own,
         spending_ytd=spending_ytd,
         month_history=history,
-        budget_alerts=alerts,
+        budget_alerts=budget_alerts,
     )
 
 
@@ -477,10 +432,9 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
     )
     household_spending_ytd = total_spending(HouseholdLens(), ytd_household_txs)
 
-    uploads = await uow.uploads.get_by_person_ids_with_transactions_in_period(
-        ctx.person_ids, command.year, active_month
+    upload_statuses = await load_upload_statuses(
+        uow, ctx, month_bounds(command.year, active_month)
     )
-    upload_statuses = build_upload_statuses(ctx.persons, uploads)
 
     current_period = next((p for p in year_periods if p.month == active_month), None)
 
@@ -492,22 +446,17 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
         all_data = _compute_all_scope_data(all_year_txs, active_month)
 
     if command.scope == "personal" and command.person_id is not None:
-        category_lookup = build_category_lookup(ctx.categories, ctx.category_groups)
-        personal_year_budgets = await uow.category_group_budgets.get_by_year(
-            command.year, command.person_id
-        )
-        personal_month_budgets = [
-            b for b in personal_year_budgets if b.month == active_month
-        ]
-        personal_data = _compute_personal_scope_data(
+        lens = PersonalLens(command.person_id, ctx.person_ids)
+        overview, _ = await load_budget_overview(
+            uow,
+            ctx,
+            (command.year, active_month),
+            command.person_id,
+            lens,
             all_year_txs,
-            PersonalLens(command.person_id, ctx.person_ids),
-            active_month,
-            command.year,
-            personal_month_budgets,
-            personal_year_budgets,
-            category_lookup,
-            ctx.category_groups,
+        )
+        personal_data = _compute_personal_scope_data(
+            all_year_txs, lens, active_month, command.year, _budget_alerts(overview)
         )
         upload_statuses = [
             us for us in upload_statuses if us.person_id == command.person_id
@@ -530,7 +479,7 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
         # Annotation-independent: everything paid during this year.
         ytd_total_settled=sum(
             (s.amount for s in settlements if s.settled_at.year == command.year),
-            Decimal(0),
+            ZERO,
         ),
         settlement_year=year_row(ledger.years, command.year),
         # All-time figures — chat's dashboard summary reads these.

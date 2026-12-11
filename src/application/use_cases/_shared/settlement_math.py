@@ -10,10 +10,6 @@ from src.application.use_cases._shared.settlement_records import (
 from src.application.use_cases._shared.transaction_reads import (
     fetch_all_settlement_rows,
 )
-from src.application.use_cases._shared.upload_status import (
-    UploadStatus,
-    build_upload_statuses,
-)
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.transaction import Transaction
 from src.domain.ledger import (
@@ -21,8 +17,6 @@ from src.domain.ledger import (
     SettlementLedger,
     compute_ledger,
 )
-from src.domain.months import month_bounds
-from src.domain.reconciliation import ReconciliationSummary, reconcile
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -85,8 +79,8 @@ async def load_settlement_ledger(
 ) -> LedgerBundle:
     """Compute the settlement ledger plus its enriched settlement history.
 
-    Only ``get_settle_up_data`` needs ``records``; ledger-only callers should
-    use ``load_ledger`` to avoid the enrichment I/O.
+    For the callers that list the settlements; a ledger-only caller uses
+    ``load_ledger``, which skips the reads of the links.
     """
     loaded = await load_ledger(uow, ctx)
     ledger, settlements = loaded.ledger, loaded.settlements
@@ -107,53 +101,4 @@ async def load_settlement_ledger(
     ]
     return LedgerBundle(
         ledger=ledger, records=records, transactions=loaded.transactions
-    )
-
-
-@define(frozen=True, slots=True)
-class MonthAuditSnapshot:
-    """Month-scoped audit data for the Settle Up drill-down.
-
-    Balances live on the ledger (see ``load_settlement_ledger``); this
-    snapshot carries the month's reconcile() summary (audit splits) and
-    upload statuses.
-    """
-
-    transactions: list[Transaction]
-    summary: ReconciliationSummary
-    upload_statuses: list[UploadStatus]
-
-
-async def load_month_audit_snapshot(
-    uow: UnitOfWorkProtocol,
-    year: int,
-    month: int,
-    ctx: ReconciliationContext,
-    all_transactions: list[Transaction],
-) -> MonthAuditSnapshot:
-    """``all_transactions`` is the all-time settlement-relevant list the
-    ledger was computed from — scoped to the month here, no re-query."""
-    start, end = month_bounds(year, month)
-    transactions = [tx for tx in all_transactions if start <= tx.date <= end]
-
-    summary = reconcile(
-        transactions,
-        ctx.persons,
-        ctx.categories,
-        ctx.category_groups,
-        start_date=start,
-        end_date=end,
-    )
-
-    upload_statuses = build_upload_statuses(
-        ctx.persons,
-        await uow.uploads.get_by_person_ids_with_transactions_in_date_range(
-            ctx.person_ids, start, end
-        ),
-    )
-
-    return MonthAuditSnapshot(
-        transactions=transactions,
-        summary=summary,
-        upload_statuses=upload_statuses,
     )

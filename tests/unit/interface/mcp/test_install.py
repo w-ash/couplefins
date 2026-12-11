@@ -12,8 +12,8 @@ import pytest
 
 from src.interface.mcp.__main__ import _install, main
 from src.interface.mcp.install import (
+    CLIENTS,
     ENV_PERSON,
-    SUPPORTED_CLIENTS,
     build_client_config,
     claude_code_command,
     server_entry,
@@ -97,7 +97,7 @@ class TestInstallDispatch:
     def test_every_supported_client_produces_output(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        for client in SUPPORTED_CLIENTS:
+        for client in CLIENTS:
             _install(["Alice", client])
             assert capsys.readouterr().out.strip()
 

@@ -16,7 +16,7 @@ from src.application.use_cases.money.snapshots import (
     PushResult,
 )
 from src.domain.area_trends import Band
-from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
+from src.interface.api.schemas.types import Response
 
 type Money = Decimal | None
 
@@ -82,7 +82,7 @@ class SnapshotPushRequest(BaseModel):
         ]
 
 
-class AreaSnapshotOut(BaseModel):
+class AreaSnapshotOut(Response):
     area_key: str
     name: str
     budget: Money
@@ -90,19 +90,8 @@ class AreaSnapshotOut(BaseModel):
     forecast: Money
     spent: Money
 
-    @classmethod
-    def from_domain(cls, a: AreaSnapshot) -> AreaSnapshotOut:
-        return cls(
-            area_key=a.area_key,
-            name=a.name,
-            budget=a.budget,
-            committed=a.committed,
-            forecast=a.forecast,
-            spent=a.spent,
-        )
 
-
-class CostLineOut(BaseModel):
+class CostLineOut(Response):
     line_key: str
     area_key: str
     item_ref: str | None
@@ -115,24 +104,8 @@ class CostLineOut(BaseModel):
     forecast: Money
     payee: str | None
 
-    @classmethod
-    def from_domain(cls, x: CostLineSnapshot) -> CostLineOut:
-        return cls(
-            line_key=x.line_key,
-            area_key=x.area_key,
-            item_ref=x.item_ref,
-            label=x.label,
-            low=x.low,
-            high=x.high,
-            basis=x.basis,
-            committed=x.committed,
-            paid=x.paid,
-            forecast=x.forecast,
-            payee=x.payee,
-        )
 
-
-class SnapshotPushResponse(BaseModel):
+class SnapshotPushResponse(Response):
     """The stored push, and the keys of lines whose item_ref names no item (yet)."""
 
     as_of: date
@@ -143,13 +116,7 @@ class SnapshotPushResponse(BaseModel):
 
     @classmethod
     def from_domain(cls, r: PushResult) -> SnapshotPushResponse:
-        return cls(
-            as_of=r.as_of,
-            received_at=r.received_at,
-            areas=[AreaSnapshotOut.from_domain(a) for a in r.areas],
-            lines=[CostLineOut.from_domain(x) for x in r.lines],
-            unmatched=list(r.unmatched),
-        )
+        return cls.model_validate(r)
 
 
 class AreaLineResponse(BaseModel):
@@ -217,7 +184,7 @@ class CostLinesResponse(BaseModel):
                     title=g.item.title,
                     status=g.item.status,
                     dropped=g.item.status == "dropped",
-                    lines=[CostLineOut.from_domain(x) for x in g.lines],
+                    lines=[CostLineOut.model_validate(x) for x in g.lines],
                     low=g.low,
                     high=g.high,
                     committed=g.committed,

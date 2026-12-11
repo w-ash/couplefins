@@ -1,8 +1,8 @@
 """Read API v1: the finance record for an outside reader (`/api/ext/v1`).
 
 Read only. Rows come from the transaction reads module, splits from
-`ledger_shares`, and balances and settlements from `get_settle_up_data`,
-so the API shows the figures the pages show.
+`ledger_shares`, and balances and settlements from the settlement ledger
+Settle Up reads, so the API shows the figures the pages show.
 """
 
 from datetime import date
@@ -11,12 +11,14 @@ from uuid import UUID
 
 from attrs import define, field
 
-from src.application.use_cases._shared.command_validators import positive_int
 from src.application.use_cases._shared.finalization import finalized_months, months_of
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
-from src.application.use_cases._shared.settlement_math import LedgerSettlementRecord
+from src.application.use_cases._shared.settlement_math import (
+    LedgerSettlementRecord,
+    load_settlement_ledger,
+)
 from src.application.use_cases._shared.transaction_reads import (
     ANY_TAGS,
     TagFilter,
@@ -25,10 +27,6 @@ from src.application.use_cases._shared.transaction_reads import (
 )
 from src.application.use_cases.accounts import list_accounts
 from src.application.use_cases.persons import list_persons
-from src.application.use_cases.settle_up import (
-    GetSettleUpDataCommand,
-    get_settle_up_data,
-)
 from src.domain.categories import build_category_lookup
 from src.domain.entities.account import Account
 from src.domain.entities.category_group import GroupKind
@@ -38,6 +36,7 @@ from src.domain.exceptions import ValidationError
 from src.domain.ledger import LedgerMonth, LedgerYear, year_row
 from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.validators import positive
 
 # The longest window one transactions read covers, counting both ends.
 MAX_RANGE_DAYS = 366
@@ -133,7 +132,7 @@ async def read_transactions(
 
 @define(frozen=True, slots=True)
 class ReadLedgerYearCommand:
-    year: int = field(validator=positive_int)
+    year: int = field(validator=positive)
 
 
 @define(frozen=True, slots=True)
@@ -153,16 +152,10 @@ def _touches(entry: LedgerSettlementRecord, year: int) -> bool:
 async def read_ledger_year(
     uow: UnitOfWorkProtocol, command: ReadLedgerYearCommand
 ) -> ReadLedgerYearResult:
-    """Settle Up's figures for one year, scoped as the page scopes them.
-
-    get_settle_up_data also reads one month's audit; the year's first month
-    is asked for and its audit is not used.
-    """
-    settle_up = await get_settle_up_data(
-        uow, GetSettleUpDataCommand(year=command.year, month=1)
-    )
+    """Settle Up's figures for one year, scoped as the page scopes them."""
+    bundle = await load_settlement_ledger(uow, await load_reconciliation_context(uow))
     return ReadLedgerYearResult(
-        year=year_row(settle_up.years, command.year),
-        months=[m for m in settle_up.months if m.year == command.year],
-        settlements=[s for s in settle_up.settlements if _touches(s, command.year)],
+        year=year_row(bundle.ledger.years, command.year),
+        months=[m for m in bundle.ledger.months if m.year == command.year],
+        settlements=[s for s in bundle.records if _touches(s, command.year)],
     )
