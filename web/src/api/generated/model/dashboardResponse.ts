@@ -11,7 +11,6 @@ import type { LedgerYearResponse } from './ledgerYearResponse.ts';
 import type { MonthHistoryEntryResponse } from './monthHistoryEntryResponse.ts';
 import type { OwedAmountResponse } from './owedAmountResponse.ts';
 import type { PersonalMonthHistoryEntryResponse } from './personalMonthHistoryEntryResponse.ts';
-import type { PersonSummaryResponse } from './personSummaryResponse.ts';
 import type { UploadStatusResponse } from './uploadStatusResponse.ts';
 
 export interface DashboardResponse {
@@ -19,15 +18,10 @@ export interface DashboardResponse {
   current_person_id: string | null;
   current_month_year: number;
   current_month_month: number;
-  current_month_total_household_spending: number;
-  current_month_net_household_spending: number;
   current_month_transaction_count: number;
-  current_month_person_summaries: PersonSummaryResponse[];
-  current_month_settlement: OwedAmountResponse | null;
   upload_statuses: UploadStatusResponse[];
   household_spending_month: number;
   household_spending_ytd: number;
-  ytd_settlement: OwedAmountResponse | null;
   ytd_net_settlement: OwedAmountResponse | null;
   ytd_total_settled: number;
   settlement_year: LedgerYearResponse;

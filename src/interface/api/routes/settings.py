@@ -13,8 +13,6 @@ from src.interface.api.schemas.accounts import (
     AccountResponse,
     AccountsResponse,
     MarkAccountJointRequest,
-    MarkAccountJointResponse,
-    UnmarkAccountJointResponse,
 )
 from src.interface.api.schemas.settings import (
     CreateSettlementMerchantRequest,
@@ -58,21 +56,14 @@ async def get_accounts() -> AccountsResponse:
 
 
 @router.post("/settings/accounts/joint", status_code=201)
-async def mark_account_joint(body: MarkAccountJointRequest) -> MarkAccountJointResponse:
-    result = await execute_use_case(accounts.mark_account_joint, body.label)
-    event_bus.broadcast("accounts")
-    event_bus.broadcast("transactions")
-    return MarkAccountJointResponse(
-        account=AccountResponse.model_validate(result.account),
-        moved_count=result.moved_count,
-        dropped_count=result.dropped_count,
-    )
+async def mark_account_joint(body: MarkAccountJointRequest) -> AccountResponse:
+    account = await execute_use_case(accounts.mark_account_joint, body.label)
+    event_bus.broadcast("accounts", "transactions")
+    return AccountResponse.model_validate(account)
 
 
 # `path` lets a label hold a slash.
-@router.delete("/settings/accounts/joint/{label:path}")
-async def unmark_account_joint(label: str) -> UnmarkAccountJointResponse:
-    moved_count = await execute_use_case(accounts.unmark_account_joint, label)
-    event_bus.broadcast("accounts")
-    event_bus.broadcast("transactions")
-    return UnmarkAccountJointResponse(moved_count=moved_count)
+@router.delete("/settings/accounts/joint/{label:path}", status_code=204)
+async def unmark_account_joint(label: str) -> None:
+    await execute_use_case(accounts.unmark_account_joint, label)
+    event_bus.broadcast("accounts", "transactions")

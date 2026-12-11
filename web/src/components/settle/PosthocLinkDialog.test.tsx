@@ -42,7 +42,6 @@ const CANDIDATES: SettlementCandidateResponse[] = [
     amount: -50,
     payer_person_id: ALICE_ID,
     category: "Transfer",
-    score: 1,
     match_reasons: ["exact amount"],
   },
   {
@@ -52,7 +51,6 @@ const CANDIDATES: SettlementCandidateResponse[] = [
     amount: 50,
     payer_person_id: BOB_ID,
     category: "Transfer",
-    score: 1,
     match_reasons: ["exact amount"],
   },
 ];

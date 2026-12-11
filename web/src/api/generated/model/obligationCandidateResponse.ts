@@ -6,9 +6,7 @@
  */
 
 /**
- * A row that may pay an obligation. ``score`` adds 3 for an amount
- * within $1 or 2%, 2 for a date within a week of the due date (1 within
- * 30 days), and 2 for the obligation's loan tag.
+ * A row that may pay an obligation.
  */
 export interface ObligationCandidateResponse {
   id: string;
@@ -18,5 +16,4 @@ export interface ObligationCandidateResponse {
   category: string;
   amount: number;
   payer_person_id: string | null;
-  score: number;
 }

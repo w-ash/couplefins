@@ -17,7 +17,6 @@ const expiring = {
   expires_at: "2026-12-14T12:00:00Z",
   long_lived: false,
   state: "live" as const,
-  expiring_soon: true,
   last_used_at: null,
   last_used_route: null,
   rotated_from_id: null,

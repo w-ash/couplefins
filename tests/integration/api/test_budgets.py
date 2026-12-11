@@ -285,9 +285,7 @@ async def test_copy_budgets_end_to_end(client: AsyncClient, couple: Couple) -> N
         auth=couple.alice,
     )
     assert response.status_code == 201
-    data = response.json()
-    assert data["copied_count"] == 1
-    assert data["skipped_count"] == 0
+    assert response.json() == {"skipped_count": 0}
 
     overview = await client.get(
         "/api/v1/budgets/overview?year=2026&month=2", auth=couple.alice
@@ -325,8 +323,11 @@ async def test_copy_skips_existing_targets(client: AsyncClient, couple: Couple) 
         auth=couple.alice,
     )
     assert response.status_code == 201
-    assert response.json()["copied_count"] == 0
-    assert response.json()["skipped_count"] == 1
+    assert response.json() == {"skipped_count": 1}
+    overview = await client.get(
+        "/api/v1/budgets/overview?year=2026&month=2", auth=couple.alice
+    )
+    assert [b["monthly_amount"] for b in overview.json()["budgets"]] == [300.0]
 
 
 async def test_copy_to_finalized_month_returns_409(

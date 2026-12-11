@@ -33,8 +33,9 @@ async def get_tokens(_user: CurrentUser) -> list[TokenResponse]:
 @router.get("/tokens/warnings")
 async def get_token_warnings(_user: CurrentUser) -> list[TokenResponse]:
     """Tokens within 14 days of expiry, for the banner on every page."""
-    tokens = await get_tokens(_user)
-    return [t for t in tokens if t.expiring_soon]
+    now = datetime.now(UTC)
+    tokens = await execute_use_case(service_tokens.list_tokens)
+    return [TokenResponse.from_domain(t, now) for t in tokens if t.expiring_soon(now)]
 
 
 @router.get("/tokens/roles")

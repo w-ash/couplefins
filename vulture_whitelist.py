@@ -113,7 +113,6 @@ if TYPE_CHECKING:
 
     FirstViewLine.project_id
     FirstViewLine.project_title
-    FirstViewResponse.priority_list_id
     FirstViewResponse.priority_list_writer_id
     FirstViewResponse.priority_list_written_at
 
@@ -143,7 +142,6 @@ if TYPE_CHECKING:
 
     MonthHistoryEntry.settlement_from_person_id
     MonthHistoryEntry.settlement_to_person_id
-    MonthHistoryEntry.is_settled
     MonthHistoryEntry.total_all_spending
     PersonShare.percentage
     PreviewTransaction.is_joint

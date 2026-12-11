@@ -57,14 +57,14 @@ async def test_marking_moves_both_partners_rows_out_of_settlement(
         and tx["payer_person_id"] == couple.alice_id
     )
 
-    body = await mark_joint(client, couple.bob)
+    account = await mark_joint(client, couple.bob)
 
-    assert body["account"]["kind"] == "joint"
-    assert body["account"]["owner_person_id"] is None
-    # Bob's copies of the hardware bill and the deposit collapse into
-    # Alice's older ones.
-    assert (body["moved_count"], body["dropped_count"]) == (3, 2)
+    assert account["kind"] == "joint"
+    assert account["owner_person_id"] is None
     after = await january(client, couple.alice)
+    # Bob's copies of the hardware bill and the deposit collapse into
+    # Alice's older ones: three joint rows, not five.
+    assert len([tx for tx in after["transactions"] if tx["is_joint"]]) == 3
     # Only the dinner on Alice's own card is still split.
     assert after["settlement"]["amount"] == pytest.approx(40.0)
     assert after["settlement"]["from_person_id"] == couple.bob_id
@@ -102,8 +102,7 @@ async def test_unmarking_returns_rows_to_their_uploader(
 
     response = await client.delete(f"{_JOINT_PATH}/{JOINT_LABEL}", auth=couple.alice)
 
-    assert response.status_code == 200
-    assert response.json() == {"moved_count": 3}
+    assert response.status_code == 204
     after = await january(client, couple.alice)
     payers = {tx["merchant"]: tx["payer_person_id"] for tx in after["transactions"]}
     assert payers["Hardware Store"] == couple.alice_id

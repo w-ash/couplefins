@@ -4,8 +4,6 @@ accounts whose rows both partners import."""
 from collections.abc import Sequence
 from uuid import UUID
 
-from attrs import define
-
 from src.application.use_cases._shared.transactions import (
     delete_transactions_with_links,
     load_rows_to_move,
@@ -18,13 +16,6 @@ from src.domain.entities.upload import Upload
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.joint import as_joint_row, as_personal_row
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-
-
-@define(frozen=True, slots=True)
-class MarkAccountJointResult:
-    account: Account
-    moved_count: int
-    dropped_count: int
 
 
 def _collapse_twins(
@@ -65,10 +56,8 @@ async def list_accounts(uow: UnitOfWorkProtocol) -> list[Account]:
     return sorted(await uow.accounts.get_all(), key=lambda a: (a.name, a.kind))
 
 
-async def mark_account_joint(
-    uow: UnitOfWorkProtocol, label: str
-) -> MarkAccountJointResult:
-    """Make a label's account joint and move both partners' rows into it.
+async def mark_account_joint(uow: UnitOfWorkProtocol, label: str) -> Account:
+    """Make a label's account joint, move both partners' rows into it, and return it.
 
     Each row becomes the joint account's (`as_joint_row`), carrying a
     hand-set split into its owner shares. Raise NotFoundError when no
@@ -100,14 +89,11 @@ async def mark_account_joint(
     await uow.transactions.rekey_batch(kept)
     await uow.accounts.delete_by_ids(personal_ids)
     await uow.commit()
-    return MarkAccountJointResult(
-        account=joint, moved_count=len(kept), dropped_count=len(dropped)
-    )
+    return joint
 
 
-async def unmark_account_joint(uow: UnitOfWorkProtocol, label: str) -> int:
+async def unmark_account_joint(uow: UnitOfWorkProtocol, label: str) -> None:
     """Return a joint account's rows to the partners who imported them.
-    Return the number of rows moved.
 
     Raise NotFoundError when no joint account has the label, and
     ValidationError when it is a hand-entered account: its rows were
@@ -135,4 +121,3 @@ async def unmark_account_joint(uow: UnitOfWorkProtocol, label: str) -> int:
     ])
     await uow.accounts.delete_by_ids([joint_id])
     await uow.commit()
-    return len(rows)

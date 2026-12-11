@@ -9,5 +9,4 @@ export interface UploadStatusResponse {
   person_id: string;
   person_name: string;
   has_uploaded: boolean;
-  upload_count: number;
 }

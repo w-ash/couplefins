@@ -417,9 +417,7 @@ class ObligationPaymentRequest(BaseModel):
 
 
 class ObligationCandidateResponse(BaseModel):
-    """A row that may pay an obligation. ``score`` adds 3 for an amount
-    within $1 or 2%, 2 for a date within a week of the due date (1 within
-    30 days), and 2 for the obligation's loan tag."""
+    """A row that may pay an obligation."""
 
     id: UUID
     date: datetime.date
@@ -428,7 +426,6 @@ class ObligationCandidateResponse(BaseModel):
     category: str
     amount: MoneyField  # signed: negative = money out
     payer_person_id: UUID | None  # None for a joint row
-    score: int
 
     @classmethod
     def from_domain(cls, candidate: PaymentCandidate) -> ObligationCandidateResponse:
@@ -441,5 +438,4 @@ class ObligationCandidateResponse(BaseModel):
             category=tx.category,
             amount=tx.amount,
             payer_person_id=tx.payer_person_id,
-            score=candidate.score,
         )

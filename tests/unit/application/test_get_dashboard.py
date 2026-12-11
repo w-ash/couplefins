@@ -184,7 +184,7 @@ async def test_month_with_only_spotted_rows_appears_in_history() -> None:
     assert feb.settlement_amount == Decimal("40.00")
     assert feb.settlement_from_person_id == BOB.id
     assert feb.settlement_to_person_id == ALICE.id
-    assert feb.is_settled is False
+    assert feb.settlement_status != "settled"
 
 
 async def test_ytd_aggregates_across_months() -> None:
@@ -216,11 +216,11 @@ async def test_ytd_aggregates_across_months() -> None:
     # YTD = $100 + $60 + $40 = $200
     assert result.household_spending_ytd == Decimal("200.00")
     # YTD settlement: Alice paid $160, Bob paid $40. Each share = $100.
-    # Alice overpaid by $60 → Bob owes Alice $60.
-    assert result.ytd_settlement is not None
-    assert result.ytd_settlement.amount == Decimal("60.00")
-    assert result.ytd_settlement.from_person_id == BOB.id
-    assert result.ytd_settlement.to_person_id == ALICE.id
+    # Alice overpaid by $60 → Bob owes Alice $60; nothing is paid yet.
+    assert result.ytd_net_settlement is not None
+    assert result.ytd_net_settlement.amount == Decimal("60.00")
+    assert result.ytd_net_settlement.from_person_id == BOB.id
+    assert result.ytd_net_settlement.to_person_id == ALICE.id
 
 
 async def test_ytd_excludes_future_months() -> None:
@@ -415,7 +415,6 @@ async def test_month_with_full_settlement_is_settled() -> None:
     result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
-    assert jan.is_settled is True
     assert jan.settlement_status == "settled"
     assert jan.settled_at == settled_at
 
@@ -450,7 +449,7 @@ async def test_month_with_partial_settlement_is_not_settled() -> None:
     result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
-    assert jan.is_settled is False
+    assert jan.settlement_status != "settled"
     assert jan.settlement_status == "partially_settled"
     # Gross amount, not the net remainder — status carries the nuance.
     assert jan.settlement_amount == Decimal("50.00")
@@ -500,7 +499,7 @@ async def test_multiple_settlements_summing_to_full() -> None:
     result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
-    assert jan.is_settled is True
+    assert jan.settlement_status == "settled"
     assert jan.settled_at == later
 
 
@@ -535,7 +534,7 @@ async def test_waived_settlement_counts_as_settled() -> None:
     result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
-    assert jan.is_settled is True
+    assert jan.settlement_status == "settled"
 
 
 async def test_ytd_total_settled_accumulates_across_months() -> None:
@@ -659,7 +658,6 @@ async def test_portion_decides_the_month_not_settled_at() -> None:
     result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
-    assert jan.is_settled is True
     assert jan.settlement_status == "settled"
     assert jan.settled_at == settled_at
     assert result.ytd_net_settlement is None
@@ -692,7 +690,7 @@ async def test_zero_balance_month_is_trivially_settled() -> None:
 
     jan = result.month_history[-1]
     assert jan.settlement_amount == Decimal(0)
-    assert jan.is_settled is True
+    assert jan.settlement_status == "settled"
     assert jan.settled_at is None
 
 
@@ -729,7 +727,7 @@ async def test_month_paid_past_charges_swings_direction() -> None:
 
     # Month history: gross charge, balance swung the other way.
     jan = result.month_history[-1]
-    assert jan.is_settled is False
+    assert jan.settlement_status != "settled"
     assert jan.settlement_status == "partially_settled"
     assert jan.settlement_amount == Decimal("50.00")
     assert jan.settlement_remaining == Decimal("150.00")

@@ -713,7 +713,6 @@ describe("HousePage", () => {
               category: "Loan",
               amount: -937.5,
               payer_person_id: ALICE_ID,
-              score: 5,
             },
             {
               id: "tx-2",
@@ -723,7 +722,6 @@ describe("HousePage", () => {
               category: "Loan",
               amount: -900,
               payer_person_id: null,
-              score: 2,
             },
           ]),
         ),

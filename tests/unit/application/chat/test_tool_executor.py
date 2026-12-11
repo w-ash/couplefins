@@ -964,7 +964,6 @@ def _dashboard_result(**overrides: object) -> GetDashboardResult:
         upload_statuses=[],
         household_spending_month=Decimal("1150.00"),
         household_spending_ytd=Decimal("3400.00"),
-        ytd_settlement=None,
         ytd_net_settlement=None,
         ytd_total_settled=Decimal("500.00"),
         settlement_year=empty_ledger_year(2026),
@@ -984,7 +983,6 @@ def _dashboard_result(**overrides: object) -> GetDashboardResult:
                 settlement_from_person_id=ALICE.id,
                 settlement_to_person_id=BOB.id,
                 is_finalized=True,
-                is_settled=False,
                 settlement_status="partially_settled",
                 settled_at=None,
             )

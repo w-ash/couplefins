@@ -14,7 +14,6 @@ export interface MonthHistoryEntryResponse {
   settlement_from_person_id: string | null;
   settlement_to_person_id: string | null;
   is_finalized: boolean;
-  is_settled: boolean;
   settlement_status: MonthSettlementStatus;
   settlement_remaining: number;
   settled_at: string | null;

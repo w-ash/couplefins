@@ -64,10 +64,7 @@ async def copy_budgets(
         person_id=current_user.id,
     )
     result = await execute_use_case(budgets.copy_budgets, command)
-    return CopyBudgetsResponse(
-        copied_count=result.copied_count,
-        skipped_count=result.skipped_count,
-    )
+    return CopyBudgetsResponse(skipped_count=result.skipped_count)
 
 
 @router.post("/budgets", status_code=201)

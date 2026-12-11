@@ -34,13 +34,11 @@ const uploadedStatuses = [
     person_id: ALICE_ID,
     person_name: "Alice",
     has_uploaded: true,
-    upload_count: 1,
   },
   {
     person_id: BOB_ID,
     person_name: "Bob",
     has_uploaded: true,
-    upload_count: 1,
   },
 ];
 
@@ -83,7 +81,6 @@ function venmoLeg(id: string, date: string, amount: number, payer: string) {
     amount,
     payer_person_id: payer,
     category: "Transfers",
-    score: 90,
     match_reasons: ["amount match"],
   };
 }
@@ -213,13 +210,11 @@ const emptyResponse = {
       person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: false,
-      upload_count: 0,
     },
     {
       person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: false,
-      upload_count: 0,
     },
   ],
   transaction_count: 0,
@@ -542,7 +537,6 @@ describe("SettleUpPage", () => {
             amount: -1375.0,
             payer_person_id: BOB_ID,
             category: "Transfers",
-            score: 90,
             match_reasons: ["amount match"],
           },
           {
@@ -552,7 +546,6 @@ describe("SettleUpPage", () => {
             amount: 1375.0,
             payer_person_id: ALICE_ID,
             category: "Transfers",
-            score: 90,
             match_reasons: ["amount match"],
           },
         ]),
@@ -678,7 +671,6 @@ describe("SettleUpPage", () => {
             amount: -1500.0,
             payer_person_id: ALICE_ID,
             category: "Transfers",
-            score: 90,
             match_reasons: ["amount match"],
           },
           {
@@ -688,7 +680,6 @@ describe("SettleUpPage", () => {
             amount: 1500.0,
             payer_person_id: BOB_ID,
             category: "Transfers",
-            score: 90,
             match_reasons: ["amount match"],
           },
         ]),

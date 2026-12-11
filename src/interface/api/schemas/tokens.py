@@ -27,7 +27,6 @@ class TokenResponse(BaseModel):
     expires_at: datetime
     long_lived: bool
     state: TokenState
-    expiring_soon: bool
     last_used_at: datetime | None
     last_used_route: str | None
     rotated_from_id: UUID | None
@@ -54,7 +53,6 @@ class TokenResponse(BaseModel):
             expires_at=t.expires_at,
             long_lived=is_long_lived(t.created_at, t.expires_at),
             state=state,
-            expiring_soon=t.expiring_soon(now),
             last_used_at=t.last_used_at,
             last_used_route=t.last_used_route,
             rotated_from_id=t.rotated_from_id,

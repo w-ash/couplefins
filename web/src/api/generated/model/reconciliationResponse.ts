@@ -4,10 +4,8 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { CategoryGroupBreakdownResponse } from './categoryGroupBreakdownResponse.ts';
 import type { MonthReference } from './monthReference.ts';
 import type { OwedAmountResponse } from './owedAmountResponse.ts';
-import type { PersonSummaryResponse } from './personSummaryResponse.ts';
 import type { TransactionResponse } from './transactionResponse.ts';
 import type { UploadStatusResponse } from './uploadStatusResponse.ts';
 
@@ -17,11 +15,7 @@ export interface ReconciliationResponse {
   year: number | null;
   month: number | null;
   total_household_spending: number;
-  total_household_refunds: number;
-  net_household_spending: number;
-  person_summaries: PersonSummaryResponse[];
   settlement: OwedAmountResponse | null;
-  category_group_breakdowns: CategoryGroupBreakdownResponse[];
   transaction_count: number;
   transactions: TransactionResponse[];
   upload_statuses: UploadStatusResponse[];

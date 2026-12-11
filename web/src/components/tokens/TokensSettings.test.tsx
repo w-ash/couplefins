@@ -31,7 +31,6 @@ function token(overrides: Partial<TokenResponse>): TokenResponse {
     expires_at: "2027-01-30T12:00:00Z",
     long_lived: false,
     state: "live",
-    expiring_soon: false,
     last_used_at: null,
     last_used_route: null,
     rotated_from_id: null,

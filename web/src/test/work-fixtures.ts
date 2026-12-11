@@ -50,7 +50,6 @@ export function makeFirstView(
 ): FirstViewResponse {
   return {
     as_of: "2026-12-10T08:00:00Z",
-    priority_list_id: "40000000-0000-0000-0000-000000000001",
     priority_list_writer_id: ALICE_ID,
     priority_list_written_at: "2026-12-09T08:00:00Z",
     steps: [

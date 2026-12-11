@@ -18,39 +18,21 @@ const dashboardResponse = {
   current_person_id: null,
   current_month_year: 2026,
   current_month_month: 1,
-  current_month_total_household_spending: 160.0,
-  current_month_net_household_spending: 160.0,
   current_month_transaction_count: 2,
-  current_month_person_summaries: [
-    { person_id: ALICE_ID, total_paid: 100.0, total_share: 80.0 },
-    { person_id: BOB_ID, total_paid: 60.0, total_share: 80.0 },
-  ],
-  current_month_settlement: {
-    amount: 20.0,
-    from_person_id: BOB_ID,
-    to_person_id: ALICE_ID,
-  },
   upload_statuses: [
     {
       person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: true,
-      upload_count: 1,
     },
     {
       person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: true,
-      upload_count: 1,
     },
   ],
   household_spending_month: 160.0,
   household_spending_ytd: 160.0,
-  ytd_settlement: {
-    amount: 20.0,
-    from_person_id: BOB_ID,
-    to_person_id: ALICE_ID,
-  },
   // No payments yet: January's gross is carried forward in full, so the
   // outstanding balance equals it and YTD-settled is zero.
   ytd_net_settlement: {
@@ -78,7 +60,6 @@ const dashboardResponse = {
       settlement_from_person_id: BOB_ID,
       settlement_to_person_id: ALICE_ID,
       is_finalized: false,
-      is_settled: false,
       settlement_status: "unpaid",
       settlement_remaining: 20.0,
       settled_at: null,
@@ -98,35 +79,21 @@ const emptyResponse = {
   current_person_id: null,
   current_month_year: 2026,
   current_month_month: 3,
-  current_month_total_household_spending: 0.0,
-  current_month_net_household_spending: 0.0,
   current_month_transaction_count: 0,
-  current_month_person_summaries: [
-    { person_id: ALICE_ID, total_paid: 0.0, total_share: 0.0 },
-    { person_id: BOB_ID, total_paid: 0.0, total_share: 0.0 },
-  ],
-  current_month_settlement: {
-    amount: 0.0,
-    from_person_id: ALICE_ID,
-    to_person_id: BOB_ID,
-  },
   upload_statuses: [
     {
       person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: false,
-      upload_count: 0,
     },
     {
       person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: false,
-      upload_count: 0,
     },
   ],
   household_spending_month: 0.0,
   household_spending_ytd: 0.0,
-  ytd_settlement: null,
   ytd_net_settlement: null,
   ytd_total_settled: 0,
   settlement_year: {
@@ -217,13 +184,11 @@ describe("DashboardPage", () => {
           person_id: ALICE_ID,
           person_name: "Alice",
           has_uploaded: true,
-          upload_count: 1,
         },
         {
           person_id: BOB_ID,
           person_name: "Bob",
           has_uploaded: false,
-          upload_count: 0,
         },
       ],
     };
@@ -254,7 +219,6 @@ describe("DashboardPage", () => {
       month_history: [
         {
           ...dashboardResponse.month_history[0],
-          is_settled: false,
           settlement_status: "unpaid",
           settled_at: null,
         },
@@ -398,7 +362,6 @@ describe("DashboardPage", () => {
           settlement_from_person_id: BOB_ID,
           settlement_to_person_id: ALICE_ID,
           is_finalized: false,
-          is_settled: false,
           settlement_status: "partially_settled",
           settled_at: "2026-03-01T12:00:00Z",
         },
@@ -411,7 +374,6 @@ describe("DashboardPage", () => {
           settlement_from_person_id: BOB_ID,
           settlement_to_person_id: ALICE_ID,
           is_finalized: true,
-          is_settled: true,
           settlement_status: "settled",
           settled_at: "2026-03-01T12:00:00Z",
         },
@@ -472,7 +434,6 @@ describe("DashboardPage", () => {
           person_id: ALICE_ID,
           person_name: "Alice",
           has_uploaded: true,
-          upload_count: 1,
         },
       ],
     };
@@ -524,7 +485,6 @@ describe("DashboardPage", () => {
           person_id: ALICE_ID,
           person_name: "Alice",
           has_uploaded: true,
-          upload_count: 1,
         },
       ],
     };

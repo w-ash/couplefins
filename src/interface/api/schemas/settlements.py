@@ -134,7 +134,6 @@ class SettlementCandidateResponse(BaseModel):
     amount: MoneyField
     payer_person_id: UUID | None
     category: str
-    score: int
     match_reasons: list[str]
 
     @classmethod
@@ -147,7 +146,6 @@ class SettlementCandidateResponse(BaseModel):
             amount=tx.amount,
             payer_person_id=tx.payer_person_id,
             category=tx.category,
-            score=candidate.score,
             match_reasons=list(candidate.match_reasons),
         )
 

@@ -46,7 +46,7 @@ async def test_rows_return_to_their_uploader() -> None:
     )
     uow = _uow([alices, bobs])
 
-    result = await unmark_account_joint(uow, LABEL)
+    await unmark_account_joint(uow, LABEL)
 
     (rows,) = uow.transactions.rekey_batch.call_args.args
     by_id = {tx.id: tx for tx in rows}
@@ -71,7 +71,7 @@ async def test_rows_return_to_their_uploader() -> None:
     }
     uow.accounts.delete_by_ids.assert_awaited_once_with([joint_account_id(LABEL)])
     uow.commit.assert_awaited_once()
-    assert result == 2
+    assert len(rows) == 2
 
 
 async def test_refuses_when_an_affected_month_is_finalized() -> None:

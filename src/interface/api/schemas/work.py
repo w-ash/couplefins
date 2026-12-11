@@ -401,7 +401,6 @@ class DismissCaptureRequest(BaseModel):
 
 class FirstViewResponse(BaseModel):
     as_of: datetime
-    priority_list_id: UUID | None
     priority_list_writer_id: UUID | None
     priority_list_written_at: datetime | None
     steps: list[FirstViewStep]
@@ -418,7 +417,6 @@ class FirstViewResponse(BaseModel):
         lst = view.priority_list
         return cls(
             as_of=view.as_of,
-            priority_list_id=lst.id if lst else None,
             priority_list_writer_id=lst.writer_person_id if lst else None,
             priority_list_written_at=lst.written_at if lst else None,
             steps=[

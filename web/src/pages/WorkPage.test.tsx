@@ -124,7 +124,6 @@ describe("WorkPage", () => {
     serveWork({
       firstView: makeFirstView({
         steps: [],
-        priority_list_id: null,
         priority_list_writer_id: null,
         priority_list_written_at: null,
         held: 0,

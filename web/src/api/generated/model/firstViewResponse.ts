@@ -10,7 +10,6 @@ import type { FirstViewStep } from './firstViewStep.ts';
 
 export interface FirstViewResponse {
   as_of: string;
-  priority_list_id: string | null;
   priority_list_writer_id: string | null;
   priority_list_written_at: string | null;
   steps: FirstViewStep[];

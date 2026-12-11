@@ -458,11 +458,7 @@ async def test_linking_its_payment_makes_an_obligation_paid(
 
     assert candidates.status_code == 200
     first = candidates.json()[0]
-    assert (first["id"], first["score"], first["amount"]) == (
-        hardware["id"],
-        5,
-        -120.0,
-    )
+    assert (first["id"], first["amount"]) == (hardware["id"], -120.0)
     assert first["account_name"] == JOINT_LABEL
     paid = await client.put(
         f"/api/v1/house/obligations/{bill['id']}/payment",

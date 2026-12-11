@@ -21,18 +21,3 @@ class MarkAccountJointRequest(BaseModel):
     """A source account label to mark joint, as the import file names it."""
 
     label: str
-
-
-class MarkAccountJointResponse(BaseModel):
-    """The joint account, the rows moved into it, and the twin rows dropped
-    because both partners had imported them."""
-
-    account: AccountResponse
-    moved_count: int
-    dropped_count: int
-
-
-class UnmarkAccountJointResponse(BaseModel):
-    """How many rows returned to the partners who imported them."""
-
-    moved_count: int

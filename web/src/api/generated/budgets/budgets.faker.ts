@@ -24,7 +24,7 @@ export const getGetBudgetsResponseMock = (overrideResponse?: BudgetResponse[]): 
 
 export const getPostBudgetResponseMock = (overrideResponse: Partial<Extract<BudgetResponse, object>> = {}): BudgetResponse => ({id: faker.string.uuid(), group_id: faker.string.uuid(), monthly_amount: faker.number.float({fractionDigits: 2}), year: faker.number.int(), month: faker.number.int(), person_id: faker.helpers.arrayElement([faker.string.uuid(),null,]), ...overrideResponse})
 
-export const getCopyBudgetsResponseMock = (overrideResponse: Partial<Extract<CopyBudgetsResponse, object>> = {}): CopyBudgetsResponse => ({copied_count: faker.number.int(), skipped_count: faker.number.int(), ...overrideResponse})
+export const getCopyBudgetsResponseMock = (overrideResponse: Partial<Extract<CopyBudgetsResponse, object>> = {}): CopyBudgetsResponse => ({skipped_count: faker.number.int(), ...overrideResponse})
 
 export const getPutBudgetResponseMock = (overrideResponse: Partial<Extract<BudgetResponse, object>> = {}): BudgetResponse => ({id: faker.string.uuid(), group_id: faker.string.uuid(), monthly_amount: faker.number.float({fractionDigits: 2}), year: faker.number.int(), month: faker.number.int(), person_id: faker.helpers.arrayElement([faker.string.uuid(),null,]), ...overrideResponse})
 

@@ -22,37 +22,7 @@ const reconciliationResponse = {
   is_finalized: false,
   finalized_at: null,
   total_household_spending: 160.0,
-  total_household_refunds: 0.0,
-  net_household_spending: 160.0,
-  person_summaries: [
-    { person_id: ALICE_ID, total_paid: 100.0, total_share: 80.0 },
-    { person_id: BOB_ID, total_paid: 60.0, total_share: 80.0 },
-  ],
   settlement: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
-  category_group_breakdowns: [
-    {
-      group_id: "g1",
-      group_name: "Food & Dining",
-      total_amount: 160.0,
-      transaction_count: 2,
-      categories: [
-        {
-          category: "Dining Out",
-          group_id: "g1",
-          group_name: "Food & Dining",
-          total_amount: 100.0,
-          transaction_count: 1,
-        },
-        {
-          category: "Groceries",
-          group_id: "g1",
-          group_name: "Food & Dining",
-          total_amount: 60.0,
-          transaction_count: 1,
-        },
-      ],
-    },
-  ],
   transaction_count: 2,
   transactions: [
     makeTx({
@@ -80,13 +50,11 @@ const reconciliationResponse = {
       person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: true,
-      upload_count: 1,
     },
     {
       person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: true,
-      upload_count: 1,
     },
   ],
   unmapped_categories: [],
@@ -101,14 +69,7 @@ const emptyResponse = {
   is_finalized: false,
   finalized_at: null,
   total_household_spending: 0.0,
-  total_household_refunds: 0.0,
-  net_household_spending: 0.0,
-  person_summaries: [
-    { person_id: ALICE_ID, total_paid: 0.0, total_share: 0.0 },
-    { person_id: BOB_ID, total_paid: 0.0, total_share: 0.0 },
-  ],
   settlement: { amount: 0.0, from_person_id: ALICE_ID, to_person_id: BOB_ID },
-  category_group_breakdowns: [],
   transaction_count: 0,
   transactions: [],
   upload_statuses: [
@@ -116,13 +77,11 @@ const emptyResponse = {
       person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: false,
-      upload_count: 0,
     },
     {
       person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: false,
-      upload_count: 0,
     },
   ],
   unmapped_categories: [],

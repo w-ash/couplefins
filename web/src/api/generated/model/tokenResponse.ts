@@ -22,7 +22,6 @@ export interface TokenResponse {
   expires_at: string;
   long_lived: boolean;
   state: TokenState;
-  expiring_soon: boolean;
   last_used_at: string | null;
   last_used_route: string | null;
   rotated_from_id: string | null;

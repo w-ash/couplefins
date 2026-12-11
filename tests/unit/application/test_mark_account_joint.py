@@ -82,9 +82,12 @@ async def test_rows_lose_their_payer_and_leave_settlement() -> None:
     personal = _row(BOB_UPLOAD, statement="PERSONAL")
     uow = _uow([shared, spotted, personal])
 
-    result = await mark_account_joint(uow, LABEL)
+    account = await mark_account_joint(uow, LABEL)
 
+    assert (account.id, account.kind) == (JOINT_ID, "joint")
     rows = _rekeyed(uow)
+    assert len(rows) == 3
+    uow.transactions.delete_by_ids.assert_not_awaited()
     assert all(is_joint_row(tx) for tx in rows.values())
     assert {tx.account_id for tx in rows.values()} == {JOINT_ID}
     assert {(tx.payer_percentage, tx.household) for tx in rows.values()} == {
@@ -94,7 +97,6 @@ async def test_rows_lose_their_payer_and_leave_settlement() -> None:
     assert rows["SHARED"].owner_shares == {ALICE.id: 70, BOB.id: 30}
     assert rows["SPOTTED"].owner_shares == {BOB.id: 0, ALICE.id: 100}
     assert rows["PERSONAL"].owner_shares is None
-    assert (result.moved_count, result.dropped_count) == (3, 0)
     uow.transactions.get_by_account_ids.assert_awaited_once_with(PERSONAL_IDS)
     (accounts,) = uow.accounts.add_missing.call_args.args
     assert [(a.id, a.kind, a.owner_person_id) for a in accounts] == [
@@ -139,14 +141,13 @@ async def test_twins_from_both_partners_collapse_to_the_older_upload() -> None:
     bobs = _row(BOB_UPLOAD)
     uow = _uow([alices, bobs])
 
-    result = await mark_account_joint(uow, LABEL)
+    await mark_account_joint(uow, LABEL)
 
     assert [tx.id for tx in _rekeyed(uow).values()] == [bobs.id]
     uow.transactions.delete_by_ids.assert_awaited_once_with([alices.id])
     uow.transaction_edits.delete_by_transaction_ids.assert_awaited_once_with([
         alices.id
     ])
-    assert (result.moved_count, result.dropped_count) == (1, 1)
 
 
 async def test_twins_are_dropped_before_the_survivor_moves() -> None:

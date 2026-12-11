@@ -6,6 +6,5 @@
  */
 
 export interface CopyBudgetsResponse {
-  copied_count: number;
   skipped_count: number;
 }

@@ -30,7 +30,6 @@ class CopyBudgetsRequest(BaseModel):
 
 
 class CopyBudgetsResponse(BaseModel):
-    copied_count: int
     skipped_count: int
 
 

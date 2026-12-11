@@ -80,7 +80,6 @@ class MonthHistoryEntry:
     settlement_from_person_id: UUID | None
     settlement_to_person_id: UUID | None
     is_finalized: bool
-    is_settled: bool
     settlement_status: MonthSettlementStatus
     settled_at: datetime | None
     total_all_spending: Decimal | None = None
@@ -112,7 +111,6 @@ class GetDashboardResult:
     upload_statuses: list[UploadStatus]
     household_spending_month: Decimal
     household_spending_ytd: Decimal
-    ytd_settlement: SettlementResult | None
     ytd_net_settlement: SettlementResult | None
     ytd_total_settled: Decimal
     # The requested year's settlement totals — the same row Settle Up's hero
@@ -202,7 +200,6 @@ def _build_month_history(inputs: _MonthHistoryInputs) -> list[MonthHistoryEntry]
                 ),
                 settlement_to_person_id=direction.to_person_id if direction else None,
                 is_finalized=month in inputs.finalized_months,
-                is_settled=status == "settled",
                 settlement_status=status,
                 settled_at=(
                     inputs.settled_at_by_month.get((inputs.year, month))
@@ -420,9 +417,6 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
 
     ytd_household_txs = [tx for tx in household_txs if tx.date.month <= active_month]
     ytd_rows = [row for month, row in year_rows.items() if month <= active_month]
-    ytd_gross_settlement = sum_settlement_results(
-        (row.charged for row in ytd_rows), ctx.person_ids
-    )
 
     # True household spending (all household=true, including no-split),
     # through the same lens Budget and Insights use; refunds net.
@@ -468,7 +462,6 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
         upload_statuses=upload_statuses,
         household_spending_month=household_spending_month,
         household_spending_ytd=household_spending_ytd,
-        ytd_settlement=ytd_gross_settlement,
         # What's still unpaid across the year's months through the
         # active month (payments already netted by the ledger).
         ytd_net_settlement=sum_settlement_results(

@@ -84,35 +84,12 @@ class UploadStatusResponse(Response):
     person_id: UUID
     person_name: str
     has_uploaded: bool
-    upload_count: int
 
 
 class OwedAmountResponse(Response):
     amount: MoneyField
     from_person_id: UUID
     to_person_id: UUID
-
-
-class PersonSummaryResponse(Response):
-    person_id: UUID
-    total_paid: MoneyField
-    total_share: MoneyField
-
-
-class CategoryBreakdownResponse(Response):
-    category: str
-    group_id: UUID | None
-    group_name: str
-    total_amount: MoneyField
-    transaction_count: int
-
-
-class CategoryGroupBreakdownResponse(Response):
-    group_id: UUID | None
-    group_name: str
-    total_amount: MoneyField
-    transaction_count: int
-    categories: list[CategoryBreakdownResponse]
 
 
 class TransactionResponse(BaseModel):
@@ -137,7 +114,6 @@ class TransactionResponse(BaseModel):
     original_date: datetime.date | None
     original_amount: MoneyField | None
     is_joint: bool
-    account_id: UUID
     # Each person's percentage of the row, resolved (personal: payer and
     # partner; joint: a deposit's depositor, else the override or 50/50).
     # Empty on a transfer or income row other than a joint deposit.
@@ -174,7 +150,6 @@ class TransactionResponse(BaseModel):
             original_date=tx.original_date,
             original_amount=tx.original_amount,
             is_joint=is_joint_row(tx),
-            account_id=tx.account_id,
             shares=dict(shares.percentages),
             share_amounts=dict(shares.amounts),
             owner_shares=None if tx.owner_shares is None else dict(tx.owner_shares),
@@ -215,11 +190,7 @@ class ReconciliationResponse(BaseModel):
     year: int | None
     month: int | None
     total_household_spending: MoneyField
-    total_household_refunds: MoneyField
-    net_household_spending: MoneyField
-    person_summaries: list[PersonSummaryResponse]
     settlement: OwedAmountResponse | None
-    category_group_breakdowns: list[CategoryGroupBreakdownResponse]
     transaction_count: int
     transactions: list[TransactionResponse]
     upload_statuses: list[UploadStatusResponse]
@@ -237,11 +208,7 @@ class ReconciliationResponse(BaseModel):
             "year": result.year,
             "month": result.month,
             "total_household_spending": summary.total_household_spending,
-            "total_household_refunds": summary.total_household_refunds,
-            "net_household_spending": summary.net_household_spending,
-            "person_summaries": summary.person_summaries,
             "settlement": summary.settlement,
-            "category_group_breakdowns": summary.category_group_breakdowns,
             "transaction_count": summary.transaction_count,
             "transactions": [
                 TransactionResponse.from_domain(

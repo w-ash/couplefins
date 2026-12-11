@@ -24,13 +24,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountResponse,
   AccountsResponse,
   CreateSettlementMerchantRequest,
   HTTPValidationError,
   MarkAccountJointRequest,
-  MarkAccountJointResponse,
-  SettlementMerchantResponse,
-  UnmarkAccountJointResponse
+  SettlementMerchantResponse
 } from '../model';
 
 import { customFetch } from '../../client.ts';
@@ -428,9 +427,9 @@ export const getMarkAccountJointUrl = () => {
 /**
  * @summary Mark Account Joint
  */
-export const markAccountJoint = async (markAccountJointRequest: MarkAccountJointRequest, options?: Parameters<typeof customFetch>[1]): Promise<MarkAccountJointResponse> => {
+export const markAccountJoint = async (markAccountJointRequest: MarkAccountJointRequest, options?: Parameters<typeof customFetch>[1]): Promise<AccountResponse> => {
 
-  return customFetch<MarkAccountJointResponse>(getMarkAccountJointUrl(),
+  return customFetch<AccountResponse>(getMarkAccountJointUrl(),
   {
     ...options,
     method: 'POST',
@@ -499,9 +498,9 @@ export const useMarkAccountJoint = <TError = HTTPValidationError,
 /**
  * @summary Unmark Account Joint
  */
-export const unmarkAccountJoint = async (label: string, options?: Parameters<typeof customFetch>[1]): Promise<UnmarkAccountJointResponse> => {
+export const unmarkAccountJoint = async (label: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<UnmarkAccountJointResponse>(getUnmarkAccountJointUrl(label),
+  return customFetch<void>(getUnmarkAccountJointUrl(label),
   {
     ...options,
     method: 'DELETE'

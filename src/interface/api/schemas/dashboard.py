@@ -8,7 +8,6 @@ from src.domain.ledger import MonthSettlementStatus
 from src.interface.api.schemas.ledger import LedgerYearResponse
 from src.interface.api.schemas.reconciliation import (
     OwedAmountResponse,
-    PersonSummaryResponse,
     UploadStatusResponse,
 )
 from src.interface.api.schemas.types import MoneyField, Response
@@ -22,7 +21,6 @@ class MonthHistoryEntryResponse(Response):
     settlement_from_person_id: UUID | None
     settlement_to_person_id: UUID | None
     is_finalized: bool
-    is_settled: bool
     settlement_status: MonthSettlementStatus
     settlement_remaining: MoneyField  # unpaid balance after applied portions
     settled_at: datetime | None
@@ -55,15 +53,10 @@ class DashboardResponse(Response):
     current_person_id: UUID | None
     current_month_year: int
     current_month_month: int
-    current_month_total_household_spending: MoneyField
-    current_month_net_household_spending: MoneyField
     current_month_transaction_count: int
-    current_month_person_summaries: list[PersonSummaryResponse]
-    current_month_settlement: OwedAmountResponse | None
     upload_statuses: list[UploadStatusResponse]
     household_spending_month: MoneyField
     household_spending_ytd: MoneyField
-    ytd_settlement: OwedAmountResponse | None
     ytd_net_settlement: OwedAmountResponse | None
     ytd_total_settled: MoneyField
     # The dashboard's settlement card renders this row as-is — same shape and
@@ -93,15 +86,10 @@ class DashboardResponse(Response):
             "current_person_id": result.current_person_id,
             "current_month_year": cm.start_date.year,
             "current_month_month": cm.start_date.month,
-            "current_month_total_household_spending": (cm.total_household_spending),
-            "current_month_net_household_spending": cm.net_household_spending,
             "current_month_transaction_count": cm.transaction_count,
-            "current_month_person_summaries": cm.person_summaries,
-            "current_month_settlement": cm.settlement,
             "upload_statuses": result.upload_statuses,
             "household_spending_month": result.household_spending_month,
             "household_spending_ytd": result.household_spending_ytd,
-            "ytd_settlement": result.ytd_settlement,
             "ytd_net_settlement": result.ytd_net_settlement,
             "ytd_total_settled": result.ytd_total_settled,
             "settlement_year": result.settlement_year,

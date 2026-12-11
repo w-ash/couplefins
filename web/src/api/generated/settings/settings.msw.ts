@@ -15,23 +15,21 @@ import type {
 } from 'msw';
 
 import type {
+  AccountResponse,
   AccountsResponse,
   CreateSettlementMerchantRequest,
   MarkAccountJointRequest,
-  MarkAccountJointResponse,
-  SettlementMerchantResponse,
-  UnmarkAccountJointResponse
+  SettlementMerchantResponse
 } from '../model';
 
 import {
   getGetAccountsResponseMock,
   getGetSettlementMerchantsResponseMock,
   getMarkAccountJointResponseMock,
-  getPostSettlementMerchantResponseMock,
-  getUnmarkAccountJointResponseMock
+  getPostSettlementMerchantResponseMock
 } from './settings.faker.ts';
 
-export { getGetSettlementMerchantsResponseMock, getPostSettlementMerchantResponseMock, getGetAccountsResponseMock, getMarkAccountJointResponseMock, getUnmarkAccountJointResponseMock } from './settings.faker.ts';
+export { getGetSettlementMerchantsResponseMock, getPostSettlementMerchantResponseMock, getGetAccountsResponseMock, getMarkAccountJointResponseMock } from './settings.faker.ts';
 
 
 export const getGetSettlementMerchantsMockHandler = (overrideResponse?: SettlementMerchantResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SettlementMerchantResponse[]> | SettlementMerchantResponse[]), options?: RequestHandlerOptions) => {
@@ -80,7 +78,7 @@ export const getGetAccountsMockHandler = (overrideResponse?: AccountsResponse | 
   }, options)
 }
 
-export const getMarkAccountJointMockHandler = (overrideResponse?: MarkAccountJointResponse | ((info: Parameters<HttpResponseResolver<PathParams, MarkAccountJointRequest>>[0]) => Promise<MarkAccountJointResponse> | MarkAccountJointResponse), options?: RequestHandlerOptions) => {
+export const getMarkAccountJointMockHandler = (overrideResponse?: AccountResponse | ((info: Parameters<HttpResponseResolver<PathParams, MarkAccountJointRequest>>[0]) => Promise<AccountResponse> | AccountResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, MarkAccountJointRequest>('*/api/v1/settings/accounts/joint', async (info: Parameters<HttpResponseResolver<PathParams, MarkAccountJointRequest>>[0]) => {
 
 
@@ -92,14 +90,12 @@ export const getMarkAccountJointMockHandler = (overrideResponse?: MarkAccountJoi
   }, options)
 }
 
-export const getUnmarkAccountJointMockHandler = (overrideResponse?: UnmarkAccountJointResponse | ((info: Parameters<HttpResponseResolver<{ label: string }>>[0]) => Promise<UnmarkAccountJointResponse> | UnmarkAccountJointResponse), options?: RequestHandlerOptions) => {
+export const getUnmarkAccountJointMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ label: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ label: string }>('*/api/v1/settings/accounts/joint/:label', async (info: Parameters<HttpResponseResolver<{ label: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUnmarkAccountJointResponseMock(),
-      { status: 200
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
