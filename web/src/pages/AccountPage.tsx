@@ -10,11 +10,13 @@ import { Page } from "@/components/Page";
 import { PersonAccountSettings } from "@/components/PersonAccountSettings";
 import { Section } from "@/components/Section";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useFeatures } from "@/hooks/useFeatures";
 import { useIdentityStore } from "@/lib/identity";
 
 export function AccountPage() {
   const personId = useIdentityStore((s) => s.currentPersonId);
   const personName = useIdentityStore((s) => s.currentPersonName);
+  const { chat } = useFeatures();
   const updatePerson = useUpdatePerson();
   const { data: persons } = useGetPersons();
 
@@ -50,16 +52,18 @@ export function AccountPage() {
           </div>
         </Section>
 
-        <Section
-          id="account-chat-voice"
-          title="Chat personality"
-          description="Choose the voice for your chat assistant"
-        >
-          <ChatVoiceSelector
-            currentVoice={currentVoice}
-            onPersist={(voice) => save({ chat_voice: voice })}
-          />
-        </Section>
+        {chat && (
+          <Section
+            id="account-chat-voice"
+            title="Chat personality"
+            description="Choose the voice for your chat assistant"
+          >
+            <ChatVoiceSelector
+              currentVoice={currentVoice}
+              onPersist={(voice) => save({ chat_voice: voice })}
+            />
+          </Section>
+        )}
 
         <Section
           id="account-security"
