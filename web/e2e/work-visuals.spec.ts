@@ -255,9 +255,7 @@ for (const vp of VIEWPORTS) {
 
     test("the first view links to the map, and the map draws the chain", async () => {
       await page.goto("/work");
-      await page
-        .getByRole("link", { name: "Map, timeline, areas, places" })
-        .click();
+      await page.getByRole("link", { name: "Views" }).click();
       await expect(page).toHaveURL(/\/work\/map$/);
       await page
         .getByLabel("Show")

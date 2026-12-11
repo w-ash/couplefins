@@ -251,6 +251,7 @@ for (const vp of VIEWPORTS) {
 
     test("the area view shows the pushed figures, labeled with their date", async () => {
       await page.goto("/work");
+      await page.getByRole("link", { name: "Views" }).click();
       await page.getByRole("link", { name: "Areas", exact: true }).click();
       await expect(page).toHaveURL(/\/work\/areas$/);
       const areas = page.getByRole("region", { name: "Plan figures" });

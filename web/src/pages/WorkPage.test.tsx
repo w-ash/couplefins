@@ -61,9 +61,9 @@ describe("WorkPage", () => {
     expect(
       within(region("Decisions due")).getByRole("link", { name: "Shed roof" }),
     ).toHaveAttribute("href", `/work/decisions/${IDS.roof}`);
-    expect(screen.getByRole("link", { name: "Areas" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Views" })).toHaveAttribute(
       "href",
-      "/work/areas",
+      "/work/map",
     );
   });
 

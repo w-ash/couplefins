@@ -21,7 +21,7 @@ export function WorkMapPage() {
   return (
     <WorkViewShell
       icon={<Network className="size-6" />}
-      title="Dependency map"
+      title="Map"
       isLoading={isLoading}
       ready={!!tracker}
       error={error}

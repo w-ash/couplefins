@@ -32,5 +32,8 @@ describe("WorkPlacesPage", () => {
     const garage = screen.getByRole("region", { name: "Garage" });
     expect(garage).toHaveTextContent("Clear");
     expect(within(garage).queryByRole("listitem")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Add or change places" }),
+    ).toHaveAttribute("href", "/work/records");
   });
 });

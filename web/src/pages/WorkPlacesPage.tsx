@@ -5,6 +5,7 @@ import { Card } from "@/components/Card";
 import { PlacesGrid } from "@/components/work/PlacesGrid";
 import { WorkViewShell } from "@/components/work/WorkViewShell";
 import { useWorkData } from "@/hooks/useWorkData";
+import { actionLinkClass } from "@/lib/input-styles";
 import { placesOf } from "@/lib/work-visuals";
 
 /** Every place with its open items by state. */
@@ -34,7 +35,12 @@ export function WorkPlacesPage() {
           </p>
         </Card>
       ) : (
-        <PlacesGrid cards={cards} index={index} />
+        <div className="space-y-4">
+          <PlacesGrid cards={cards} index={index} />
+          <Link to="/work/records" className={actionLinkClass}>
+            Add or change places
+          </Link>
+        </div>
       )}
     </WorkViewShell>
   );

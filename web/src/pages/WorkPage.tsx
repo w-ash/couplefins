@@ -93,17 +93,14 @@ export function WorkPage() {
           <nav aria-label="More work" className="flex flex-wrap gap-2">
             <Link to="/work/map" className={actionLinkClass}>
               <Network className="size-4" />
-              Map, timeline, areas, places
+              Views
             </Link>
             <Link to="/work/review" className={actionLinkClass}>
               <Inbox className="size-4" />
-              Review agent changes
+              Agent changes
             </Link>
             <Link to="/work/records" className={actionLinkClass}>
               Parties and places
-            </Link>
-            <Link to="/work/areas" className={actionLinkClass}>
-              Areas
             </Link>
           </nav>
         </div>
