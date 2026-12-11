@@ -166,6 +166,19 @@ class ItemPlaceCommand:
     ctx: WriteContext
 
 
+async def _active_place(
+    uow: UnitOfWorkProtocol, command: ItemPlaceCommand
+) -> ItemPlace | None:
+    return next(
+        (
+            p
+            for p in await uow.work_item_places.list_active()
+            if p.item_id == command.item_id and p.place_id == command.place_id
+        ),
+        None,
+    )
+
+
 @define(slots=True)
 class AddItemPlaceUseCase:
     async def execute(
@@ -175,15 +188,7 @@ class AddItemPlaceUseCase:
         async with uow:
             await require_item(uow, command.item_id)
             place = await require_by_id(uow.places.get_by_id, command.place_id, "Place")
-            active = await uow.work_item_places.list_active()
-            existing = next(
-                (
-                    p
-                    for p in active
-                    if p.item_id == command.item_id and p.place_id == place.id
-                ),
-                None,
-            )
+            existing = await _active_place(uow, command)
             if existing is not None:
                 return existing
             recorder.record(ITEM_PLACES, command.item_id, "place", None, place.name)
@@ -200,15 +205,7 @@ class EndItemPlaceUseCase:
     async def execute(self, command: ItemPlaceCommand, uow: UnitOfWorkProtocol) -> None:
         recorder = ChangeRecorder.start(command.ctx)
         async with uow:
-            active = await uow.work_item_places.list_active()
-            existing = next(
-                (
-                    p
-                    for p in active
-                    if p.item_id == command.item_id and p.place_id == command.place_id
-                ),
-                None,
-            )
+            existing = await _active_place(uow, command)
             if existing is None:
                 return
             place = await uow.places.get_by_id(command.place_id)
