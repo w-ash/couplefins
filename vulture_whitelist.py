@@ -68,19 +68,12 @@ if TYPE_CHECKING:
 
     # --- Chat capability registry: consumed by the parity contract test ---
 
-    from src.application.chat.registry import (
-        BLACKLISTED_USE_CASES,
-        INTERNAL_USE_CASES,
-        MECHANICALLY_EXCLUDED_USE_CASES,
-        ToolSpec,
-    )
+    from src.application.chat.registry import NOT_IN_CHAT, ToolSpec
 
     # ToolSpec.use_cases is parity accounting, asserted in
     # tests/unit/application/chat/test_registry_parity.py.
     ToolSpec.use_cases
-    BLACKLISTED_USE_CASES
-    INTERNAL_USE_CASES
-    MECHANICALLY_EXCLUDED_USE_CASES
+    NOT_IN_CHAT
     from src.interface.api.schemas.reconciliation import TransactionResponse
 
     TransactionResponse.is_transfer  # response field — serialized, read by the web client

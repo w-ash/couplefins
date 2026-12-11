@@ -169,27 +169,24 @@ async def exec_bulk(action: PendingAction, current_user: Person) -> dict[str, ob
         )
 
     async def _run(uow: UnitOfWorkProtocol) -> tuple[int, int]:
-        async with uow:
-            tags_updated = 0
-            fields_updated = 0
-            if tag_command is not None:
-                tags_updated = await apply_bulk_tag_changes(uow, tag_command)
-            if field_command is not None:
-                # Re-check category existence at confirm time (TOCTOU guard
-                # mirroring the propose-time check in
-                # tool_executor._check_category_exists) — this runs before
-                # the shared commit, so an unknown category rolls back the
-                # tag change above instead of half-applying.
-                if field_command.category is not None:
-                    existing = await uow.categories.get_by_name(field_command.category)
-                    if existing is None:
-                        raise ValidationError(
-                            f"Unknown category: {field_command.category}"
-                        )
-                field_result = await apply_bulk_transaction_updates(uow, field_command)
-                fields_updated = field_result.updated_count
-            await uow.commit()
-            return tags_updated, fields_updated
+        tags_updated = 0
+        fields_updated = 0
+        if tag_command is not None:
+            tags_updated = await apply_bulk_tag_changes(uow, tag_command)
+        if field_command is not None:
+            # Re-check category existence at confirm time (TOCTOU guard
+            # mirroring the propose-time check in
+            # tool_executor._check_category_exists) — this runs before
+            # the shared commit, so an unknown category rolls back the
+            # tag change above instead of half-applying.
+            if field_command.category is not None:
+                existing = await uow.categories.get_by_name(field_command.category)
+                if existing is None:
+                    raise ValidationError(f"Unknown category: {field_command.category}")
+            field_result = await apply_bulk_transaction_updates(uow, field_command)
+            fields_updated = field_result.updated_count
+        await uow.commit()
+        return tags_updated, fields_updated
 
     tags_updated, fields_updated = await execute_use_case(_run)
 

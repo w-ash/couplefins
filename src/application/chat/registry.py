@@ -16,7 +16,8 @@ reachable from a ToolSpec or explicitly accounted for as blacklisted
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import Literal, cast
+from types import MappingProxyType
+from typing import Final, Literal, cast
 
 from src.application.chat import (
     confirmed_actions,
@@ -723,133 +724,143 @@ async def execute_confirmed_action(
 
 # --- Parity accounting (asserted by test_registry_parity.py) ---
 
-# Human-only by product decision: authentication, account lifecycle, and
-# person preferences are never chatbot-operable.
-BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
-    "login",
-    "apple_login",
-    "link_apple_id",
-    "set_initial_password",
-    "change_password",
-    "reset_partner_password",
-    "setup_couple",
-    "update_person",
-    # 2026-10-16: the home's share settings and hand-entered credits are
-    # entered on the House page and in Settings; get_house_summary reads them.
-    "save_co_owned_asset",
-    "record_manual_transaction",
-    "delete_manual_transaction",
-    # 2026-10-17: the list behind the House page's delete buttons. Chat reads
-    # the credits through get_house_summary's Put in totals, and finds a row
-    # with search_transactions.
-    "list_manual_transactions",
-    # 2026-10-17: the home's loans and obligations are entered and linked to
-    # their payment rows on the House page; get_house_summary reads them.
-    # Candidates feed the House page's "Mark paid" picker, which only a
-    # person confirms.
-    "create_loan",
-    "replace_loan",
-    "close_loan",
-    "update_loan_statement",
-    "delete_loan",
-    "create_obligation",
-    "update_obligation",
-    "delete_obligation",
-    "mark_obligation_paid",
-    "add_loan_payment_obligations",
-    "find_obligation_payment_candidates",
-    # 2026-10-15: structural, like setup_couple — marking an account
-    # joint re-keys both partners' imported rows, a Settings decision.
-    "mark_account_joint",
-    "unmark_account_joint",
-    # 2026-12-10: service tokens are credentials. Owners create, rotate, and
-    # revoke them on the Settings page; a chat must never mint or see one.
-    "create_token",
-    "rotate_token",
-    "revoke_token",
-    "end_overlap",
-    "list_tokens",
-    "find_current_by_name",
-    # 2026-12-10: the tracker's structural writes (links, dates, places, parties,
-    # moves, merges, a decision's choice, priority lists) are made on the Work
-    # pages, where the rules and the history show beside them. Chat reads every
-    # record and changes an item's fields or adds one (update_work_item,
-    # add_work_item); agents write through the app's own endpoint (v1.17.3).
-    "add_link",
-    "end_link",
-    "set_date",
-    "add_item_place",
-    "end_item_place",
-    "create_party",
-    "update_party",
-    "create_place",
-    "update_place",
-    "move_item",
-    "merge_items",
-    "choose_options",
-    "confirm_decision",
-    "reopen_decision",
-    "create_priority_list",
-    # 2026-12-10: a person settles an agent's held change, or undoes an agent's
-    # change, on the Work page, where both values show side by side.
-    "settle_change",
-    "undo_change",
-    "held_for",
-    "agent_changes_for",
-    # 2026-12-10: a capture from the daily notice is filed or dismissed on the Work page.
-    "file_capture",
-    "dismiss_capture",
-    # The Work page's first view and its priority lists; chat answers the same
-    # questions with search_work.
-    "first_view",
-    "list_priority_lists",
-    # The Work pages' views of the plan model's pushed figures.
-    "area_view",
-    "area_trends",
-    "cost_lines_for",
+# Every use case that no chat tool reaches, with the reason. A new use case is
+# named in a tool's use_cases or here, or the parity test fails.
+NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
+    **dict.fromkeys(
+        (
+            "login",
+            "apple_login",
+            "link_apple_id",
+            "set_initial_password",
+            "change_password",
+            "reset_partner_password",
+            "setup_couple",
+            "update_person",
+        ),
+        "Human-only: sign-in, the couple's setup, and a person's preferences.",
+    ),
+    **dict.fromkeys(
+        (
+            "save_co_owned_asset",
+            "record_manual_transaction",
+            "delete_manual_transaction",
+        ),
+        "Entered on the House page and in Settings; get_house_summary reads them.",
+    ),
+    "list_manual_transactions": (
+        "The list behind the House page's delete buttons. Chat reads the credits"
+        " through get_house_summary and finds a row with search_transactions."
+    ),
+    **dict.fromkeys(
+        (
+            "create_loan",
+            "replace_loan",
+            "close_loan",
+            "update_loan_statement",
+            "delete_loan",
+            "create_obligation",
+            "update_obligation",
+            "delete_obligation",
+            "mark_obligation_paid",
+            "add_loan_payment_obligations",
+            "find_obligation_payment_candidates",
+        ),
+        "Loans and obligations are entered and linked to their payments on the House"
+        " page, where only a person confirms; get_house_summary reads them.",
+    ),
+    **dict.fromkeys(
+        ("mark_account_joint", "unmark_account_joint"),
+        "Structural: a joint account re-keys both partners' rows, a Settings decision.",
+    ),
+    **dict.fromkeys(
+        (
+            "create_token",
+            "rotate_token",
+            "revoke_token",
+            "end_overlap",
+            "list_tokens",
+            "find_current_by_name",
+        ),
+        "Service tokens are credentials, managed on the Settings page and the CLI;"
+        " a chat never mints or sees one.",
+    ),
+    **dict.fromkeys(
+        (
+            "add_link",
+            "end_link",
+            "set_date",
+            "add_item_place",
+            "end_item_place",
+            "create_party",
+            "update_party",
+            "create_place",
+            "update_place",
+            "move_item",
+            "merge_items",
+            "choose_options",
+            "confirm_decision",
+            "reopen_decision",
+            "create_priority_list",
+        ),
+        "The tracker's structural writes are made on the Work pages, beside the rules"
+        " and the history. Chat changes an item's fields or adds one.",
+    ),
+    **dict.fromkeys(
+        (
+            "settle_change",
+            "undo_change",
+            "held_for",
+            "agent_changes_for",
+            "file_capture",
+            "dismiss_capture",
+        ),
+        "A person settles or undoes an agent's change, and files or dismisses a"
+        " capture, on the Work page, where both values show side by side.",
+    ),
+    **dict.fromkeys(
+        (
+            "first_view",
+            "list_priority_lists",
+            "area_view",
+            "area_trends",
+            "cost_lines_for",
+        ),
+        "Views of the Work pages; chat answers the same questions with search_work.",
+    ),
+    **dict.fromkeys(
+        ("preview_csv", "upload_csv", "export_adjustments"),
+        "Chat has no file input or output.",
+    ),
+    **dict.fromkeys(
+        (
+            "seed_category_groups",
+            "seed_settlement_merchants",
+            "list_persons",
+            "list_category_groups",
+        ),
+        "Plumbing chat consumes outside the tool loop, or startup seeding.",
+    ),
+    **dict.fromkeys(
+        (
+            "authenticate_token",
+            "import_batch",
+            "run_checks",
+            "export_tracker",
+            "newest_change_id",
+            "push_snapshots",
+            "compose_notices",
+            "tick",
+            "capture",
+            "read_meta",
+            "read_transactions",
+            "read_ledger_year",
+        ),
+        "Reached by service tokens on /api/ext only.",
+    ),
+    **dict.fromkeys(
+        ("agent_update_item", "agent_create_item", "agent_set_date"),
+        "Agents' tiered writes, on the remote MCP endpoint only.",
+    ),
+    "undo_counts": "The CLI's count of undone agent changes per token.",
 })
-
-# Excluded because chat has no file input/output channel, not by policy.
-MECHANICALLY_EXCLUDED_USE_CASES: frozenset[str] = frozenset({
-    "preview_csv",
-    "upload_csv",
-    "export_adjustments",
-})
-
-# Plumbing the chat layer already consumes outside the tool loop (system
-# prompt context, category-group name resolution) or startup-only seeding.
-INTERNAL_USE_CASES: frozenset[str] = frozenset({
-    "seed_category_groups",
-    "seed_settlement_merchants",
-    "list_persons",
-    "list_category_groups",
-    # Resolves a bearer token on each /api/ext request; no person calls it.
-    "authenticate_token",
-    # The importer's batch and its checks, on the importer's token only.
-    "import_batch",
-    "run_checks",
-    # The read-only copy's version and export, on sync and importer tokens.
-    "export_tracker",
-    "newest_change_id",
-    # The outside plan model's push, on the sync job's token only.
-    "push_snapshots",
-    # The daily notice and what the sync job sends back from it (notices scopes).
-    "compose_notices",
-    "tick",
-    "capture",
-    # Agents' tiered writes, on the remote MCP endpoint only (agent tokens).
-    "agent_update_item",
-    "agent_create_item",
-    "agent_set_date",
-    # The CLI's count of undone agent changes per token, beside the token list.
-    "undo_counts",
-    # 2026-12-10: the Read API's finance reads, on sync tokens only. Chat
-    # reads the same figures through its own transaction and settlement tools.
-    "read_meta",
-    "read_transactions",
-    "read_ledger_year",
-})
-
-# Parity is complete as of v1.8.2 — there is no pending bucket. A new use
-# case must land in REGISTRY use_cases or one of the exclusion sets above,
-# or the parity test fails. That is the point.

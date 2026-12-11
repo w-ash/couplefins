@@ -195,16 +195,15 @@ async def handle_settlement_balance(
     return await _month_settlement_summary(year, month, ctx.persons)
 
 
+async def _load_ledger(uow: UnitOfWorkProtocol) -> SettlementLedger:
+    """The settlement ledger over every month."""
+    return (await load_ledger(uow, await load_reconciliation_context(uow))).ledger
+
+
 async def _outstanding_balance_summary(persons: list[Person]) -> dict[str, object]:
     """The couple's total outstanding balance across all months."""
 
-    async def _load(uow: UnitOfWorkProtocol) -> SettlementLedger:
-        async with uow:
-            ctx = await load_reconciliation_context(uow)
-            ledger = (await load_ledger(uow, ctx)).ledger
-            return ledger
-
-    ledger = await execute_use_case(_load)
+    ledger = await execute_use_case(_load_ledger)
     span = _span_dict(ledger.span)
     summary: dict[str, object] = {
         "scope": "all_months",
@@ -1048,11 +1047,7 @@ async def _assert_months_open(
 async def _check_finalization(year: int, month: int) -> None:
     """Raise ToolExecutionError if the period is finalized."""
 
-    async def _query(uow: UnitOfWorkProtocol) -> None:
-        async with uow:
-            await _assert_months_open(uow, {(year, month)})
-
-    await execute_use_case(_query)
+    await execute_use_case(_assert_months_open, {(year, month)})
 
 
 async def _fetch_transactions(
@@ -1078,9 +1073,8 @@ async def _check_category_exists(category: str) -> None:
     """
 
     async def _query(uow: UnitOfWorkProtocol) -> bool:
-        async with uow:
-            existing = await uow.categories.get_by_name(category)
-            return existing is not None
+        existing = await uow.categories.get_by_name(category)
+        return existing is not None
 
     exists = await execute_use_case(_query)
     if not exists:
@@ -1196,26 +1190,23 @@ async def handle_update_transaction_split(
 
     # Fetch all transactions + check finalization in a single UoW.
     async def _fetch(uow: UnitOfWorkProtocol) -> list[dict[str, object]]:
-        async with uow:
-            by_id = await _fetch_transactions(uow, [tid for tid, _ in entries])
-            await _assert_months_open(uow, months_of(by_id.values()))
-            _as_tool_error(reject_joint_rows, by_id.values(), NO_PAYER_SPLIT)
-            rows: list[dict[str, object]] = []
-            for transaction_id, payer_percentage in entries:
-                tx = by_id[transaction_id]
-                rows.append({
-                    "transaction_id": str(tx.id),
-                    "merchant": UserData(tx.merchant),
-                    "date": tx.date.isoformat(),
-                    "amount": _fmt(tx.amount),
-                    "payer": _person_name(tx.payer_person_id, ctx.persons),
-                    "current_split": (
-                        f"{tx.payer_percentage}/{100 - tx.payer_percentage}"
-                    ),
-                    "new_split": f"{payer_percentage}/{100 - payer_percentage}",
-                    "payer_percentage": payer_percentage,
-                })
-            return rows
+        by_id = await _fetch_transactions(uow, [tid for tid, _ in entries])
+        await _assert_months_open(uow, months_of(by_id.values()))
+        _as_tool_error(reject_joint_rows, by_id.values(), NO_PAYER_SPLIT)
+        rows: list[dict[str, object]] = []
+        for transaction_id, payer_percentage in entries:
+            tx = by_id[transaction_id]
+            rows.append({
+                "transaction_id": str(tx.id),
+                "merchant": UserData(tx.merchant),
+                "date": tx.date.isoformat(),
+                "amount": _fmt(tx.amount),
+                "payer": _person_name(tx.payer_person_id, ctx.persons),
+                "current_split": f"{tx.payer_percentage}/{100 - tx.payer_percentage}",
+                "new_split": f"{payer_percentage}/{100 - payer_percentage}",
+                "payer_percentage": payer_percentage,
+            })
+        return rows
 
     rows = await execute_use_case(_fetch)
 
@@ -1338,15 +1329,14 @@ async def handle_bulk_update_transactions(
     # Validate every transaction exists + check finalization in one UoW, and
     # reject what the use case would reject at confirm time.
     async def _validate(uow: UnitOfWorkProtocol) -> None:
-        async with uow:
-            by_id = await _fetch_transactions(uow, transaction_ids)
-            await _assert_months_open(uow, months_of(by_id.values()))
-            _as_tool_error(
-                validate_bulk_changes,
-                _row_updates(changes, joint_changes),
-                by_id.values(),
-                [p.id for p in ctx.persons],
-            )
+        by_id = await _fetch_transactions(uow, transaction_ids)
+        await _assert_months_open(uow, months_of(by_id.values()))
+        _as_tool_error(
+            validate_bulk_changes,
+            _row_updates(changes, joint_changes),
+            by_id.values(),
+            [p.id for p in ctx.persons],
+        )
 
     await execute_use_case(_validate)
 
@@ -1603,11 +1593,10 @@ async def handle_set_category_personal(
     include_personal = cast(bool, tool_input["include_personal"])
 
     async def _query(uow: UnitOfWorkProtocol) -> bool:
-        async with uow:
-            existing = await uow.categories.get_by_name(category)
-            if existing is None:
-                raise ToolExecutionError(f"Unknown category: {category}")
-            return existing.include_personal
+        existing = await uow.categories.get_by_name(category)
+        if existing is None:
+            raise ToolExecutionError(f"Unknown category: {category}")
+        return existing.include_personal
 
     current = await execute_use_case(_query)
     if current == include_personal:
@@ -1666,11 +1655,7 @@ async def handle_unfinalize_period(
     year = cast(int, tool_input["year"])
     month = cast(int, tool_input["month"])
 
-    async def _query(uow: UnitOfWorkProtocol) -> tuple[bool, object]:
-        async with uow:
-            return await load_period_status(uow, year, month)
-
-    is_finalized, _ = await execute_use_case(_query)
+    is_finalized, _ = await execute_use_case(load_period_status, year, month)
     if not is_finalized:
         raise ToolExecutionError(f"{month_label(year, month)} is not finalized")
 
@@ -1694,11 +1679,7 @@ async def _direction_from_linked_legs(
     re-derives at confirm time.
     """
 
-    async def _fetch(uow: UnitOfWorkProtocol) -> dict[UUID, Transaction]:
-        async with uow:
-            return await _fetch_transactions(uow, linked_uuids)
-
-    legs_by_id = await execute_use_case(_fetch)
+    legs_by_id = await execute_use_case(_fetch_transactions, linked_uuids)
     try:
         derived_from, derived_to = derive_direction_from_legs(
             legs_by_id.values(), [p.id for p in persons]
@@ -1779,12 +1760,7 @@ async def handle_waive_settlement(
     tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    async def _load(uow: UnitOfWorkProtocol) -> SettlementLedger:
-        async with uow:
-            ctx = await load_reconciliation_context(uow)
-            return (await load_ledger(uow, ctx)).ledger
-
-    ledger = await execute_use_case(_load)
+    ledger = await execute_use_case(_load_ledger)
     if ledger.outstanding is None:
         raise ToolExecutionError("Balance is already settled — nothing to waive")
 
@@ -1824,24 +1800,23 @@ async def handle_delete_settlement(
         ) from e
 
     async def _fetch(uow: UnitOfWorkProtocol) -> dict[str, object]:
-        async with uow:
-            settlement = await uow.settlements.get_by_id(settlement_id)
-            if settlement is None:
-                raise ToolExecutionError(
-                    f"Settlement {settlement_id} not found — use "
-                    "get_settlement_activity to list recorded settlements"
-                )
-            links = await uow.settlement_transaction_links.get_by_settlement_ids([
-                settlement_id
-            ])
-            return {
-                "amount": _fmt(settlement.amount),
-                "from": _person_name(settlement.from_person_id, ctx.persons),
-                "to": _person_name(settlement.to_person_id, ctx.persons),
-                "settled_at": settlement.settled_at.date().isoformat(),
-                "is_waived": settlement.is_waived,
-                "linked_transaction_count": len(links),
-            }
+        settlement = await uow.settlements.get_by_id(settlement_id)
+        if settlement is None:
+            raise ToolExecutionError(
+                f"Settlement {settlement_id} not found — use "
+                "get_settlement_activity to list recorded settlements"
+            )
+        links = await uow.settlement_transaction_links.get_by_settlement_ids([
+            settlement_id
+        ])
+        return {
+            "amount": _fmt(settlement.amount),
+            "from": _person_name(settlement.from_person_id, ctx.persons),
+            "to": _person_name(settlement.to_person_id, ctx.persons),
+            "settled_at": settlement.settled_at.date().isoformat(),
+            "is_waived": settlement.is_waived,
+            "linked_transaction_count": len(links),
+        }
 
     info = await execute_use_case(_fetch)
 
@@ -1875,27 +1850,26 @@ async def handle_link_settlement_transaction(
             raise ToolExecutionError(f"Invalid settlement ID: {raw_settlement}") from e
 
     async def _fetch(uow: UnitOfWorkProtocol) -> dict[str, object]:
-        async with uow:
-            tx = await uow.transactions.get_by_id(transaction_id)
-            if tx is None:
-                raise ToolExecutionError(f"Transaction {transaction_id} not found")
-            if tx.is_settlement:
-                # Errors reach the model via str(e) — wrap DB-sourced values.
-                raise ToolExecutionError(
-                    f"{wrap(tx.merchant)} ({tx.date.isoformat()}) is already "
-                    "marked as a settlement transfer"
-                )
-            await _assert_months_open(uow, {month_of(tx.date)})
-            if settlement_id is not None:
-                settlement = await uow.settlements.get_by_id(settlement_id)
-                if settlement is None:
-                    raise ToolExecutionError(f"Settlement {settlement_id} not found")
-            return {
-                "merchant": UserData(tx.merchant),
-                "date": tx.date.isoformat(),
-                "amount": _fmt(tx.amount),
-                "payer": _person_name(tx.payer_person_id, ctx.persons),
-            }
+        tx = await uow.transactions.get_by_id(transaction_id)
+        if tx is None:
+            raise ToolExecutionError(f"Transaction {transaction_id} not found")
+        if tx.is_settlement:
+            # Errors reach the model via str(e) — wrap DB-sourced values.
+            raise ToolExecutionError(
+                f"{wrap(tx.merchant)} ({tx.date.isoformat()}) is already "
+                "marked as a settlement transfer"
+            )
+        await _assert_months_open(uow, {month_of(tx.date)})
+        if settlement_id is not None:
+            settlement = await uow.settlements.get_by_id(settlement_id)
+            if settlement is None:
+                raise ToolExecutionError(f"Settlement {settlement_id} not found")
+        return {
+            "merchant": UserData(tx.merchant),
+            "date": tx.date.isoformat(),
+            "amount": _fmt(tx.amount),
+            "payer": _person_name(tx.payer_person_id, ctx.persons),
+        }
 
     info = await execute_use_case(_fetch)
 
@@ -1930,27 +1904,26 @@ async def handle_unlink_settlement_transaction(
         raise ToolExecutionError(f"Invalid ID: {e}") from e
 
     async def _fetch(uow: UnitOfWorkProtocol) -> dict[str, object]:
-        async with uow:
-            settlement = await uow.settlements.get_by_id(settlement_id)
-            if settlement is None:
-                raise ToolExecutionError(f"Settlement {settlement_id} not found")
-            tx = await uow.transactions.get_by_id(transaction_id)
-            if tx is None:
-                raise ToolExecutionError(f"Transaction {transaction_id} not found")
-            links = await uow.settlement_transaction_links.get_by_transaction_id(
-                transaction_id
+        settlement = await uow.settlements.get_by_id(settlement_id)
+        if settlement is None:
+            raise ToolExecutionError(f"Settlement {settlement_id} not found")
+        tx = await uow.transactions.get_by_id(transaction_id)
+        if tx is None:
+            raise ToolExecutionError(f"Transaction {transaction_id} not found")
+        links = await uow.settlement_transaction_links.get_by_transaction_id(
+            transaction_id
+        )
+        if not any(link.settlement_id == settlement_id for link in links):
+            raise ToolExecutionError(
+                f"{wrap(tx.merchant)} ({tx.date.isoformat()}) is not linked "
+                "to that settlement — get_settlement_activity lists the links"
             )
-            if not any(link.settlement_id == settlement_id for link in links):
-                raise ToolExecutionError(
-                    f"{wrap(tx.merchant)} ({tx.date.isoformat()}) is not linked "
-                    "to that settlement — get_settlement_activity lists the links"
-                )
-            await _assert_months_open(uow, {month_of(tx.date)})
-            return {
-                "merchant": UserData(tx.merchant),
-                "date": tx.date.isoformat(),
-                "amount": _fmt(tx.amount),
-            }
+        await _assert_months_open(uow, {month_of(tx.date)})
+        return {
+            "merchant": UserData(tx.merchant),
+            "date": tx.date.isoformat(),
+            "amount": _fmt(tx.amount),
+        }
 
     info = await execute_use_case(_fetch)
 
