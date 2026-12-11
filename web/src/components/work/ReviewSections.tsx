@@ -8,16 +8,15 @@ import {
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
-import { InlineError } from "@/components/InlineError";
 import { WarningBanner } from "@/components/WarningBanner";
 import { formatShortDate } from "@/lib/format";
 import {
   changeAuthor,
   changeWords,
-  refusalText,
   useInvalidateWork,
   valueText,
 } from "@/lib/work";
+import { RefusalError } from "./fields";
 
 /** One agent change: the record, the change in words, its source, when, and why. */
 function ChangeSummary({
@@ -142,9 +141,10 @@ export function HeldChanges({ names }: { names: Map<string, string> }) {
       })}
       {settle.isError && (
         <li className="py-2">
-          <InlineError>
-            {refusalText(settle.error, "Could not settle the change")}
-          </InlineError>
+          <RefusalError
+            error={settle.error}
+            fallback="Could not settle the change"
+          />
         </li>
       )}
     </ReviewCard>
@@ -209,9 +209,10 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
       })}
       {undo.isError && (
         <li className="py-2">
-          <InlineError>
-            {refusalText(undo.error, "Could not undo the change")}
-          </InlineError>
+          <RefusalError
+            error={undo.error}
+            fallback="Could not undo the change"
+          />
         </li>
       )}
     </ReviewCard>

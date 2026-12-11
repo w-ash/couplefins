@@ -1,13 +1,10 @@
 import { useState } from "react";
 import type { DateKind, WorkItemResponse } from "@/api/generated/model";
 import { useSetDate } from "@/api/generated/work/work";
-import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
-import { DialogActions } from "@/components/ResponsiveDialog";
 import { cn } from "@/lib/cn";
 import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
-import { DATE_KIND_LABELS, refusalText, useInvalidateWork } from "@/lib/work";
-import { DateInput, Select } from "./fields";
+import { DATE_KIND_LABELS, useWorkSaved } from "@/lib/work";
+import { DateInput, FormActions, RefusalError, Select } from "./fields";
 import { DATE_MOVE, WhyField } from "./WhyField";
 
 const KINDS = Object.keys(DATE_KIND_LABELS) as DateKind[];
@@ -20,20 +17,12 @@ export function DateForm({
   item: WorkItemResponse;
   onDone: () => void;
 }) {
-  const invalidate = useInvalidateWork();
   const [kind, setKind] = useState<DateKind>("finish");
   const current = item.dates.find((d) => d.kind === kind);
   const [value, setValue] = useState(current?.value ?? "");
   const [source, setSource] = useState(current?.source ?? "");
   const [why, setWhy] = useState("");
-  const save = useSetDate({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onDone();
-      },
-    },
-  });
+  const save = useSetDate(useWorkSaved(onDone));
   const canSave = source.trim() !== "" && why.trim() !== "";
 
   function pick(next: DateKind) {
@@ -79,19 +68,10 @@ export function DateForm({
         />
       </label>
       <WhyField value={why} onChange={setWhy} need={DATE_MOVE} />
-      {save.isError && (
-        <InlineError>
-          {refusalText(save.error, "Could not save the date")}
-        </InlineError>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!canSave} loading={save.isPending}>
-          Save the date
-        </Button>
-      </DialogActions>
+      <RefusalError error={save.error} fallback="Could not save the date" />
+      <FormActions onCancel={onDone} canSave={canSave} pending={save.isPending}>
+        Save the date
+      </FormActions>
     </form>
   );
 }

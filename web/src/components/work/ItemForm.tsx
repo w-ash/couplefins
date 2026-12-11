@@ -8,20 +8,23 @@ import type {
   WorkItemResponse,
 } from "@/api/generated/model";
 import { useCreateItem, useUpdateItem } from "@/api/generated/work/work";
-import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
-import { DialogActions } from "@/components/ResponsiveDialog";
 import { cn } from "@/lib/cn";
 import { baseInputClass, fieldLabelClass } from "@/lib/input-styles";
 import {
   ITEM_DATE_FIELDS,
-  refusalText,
   SETTABLE_STATUSES,
   STATUS_LABELS,
   TYPE_LABELS,
-  useInvalidateWork,
+  useWorkSaved,
 } from "@/lib/work";
-import { DateInput, Group, Select, TextField } from "./fields";
+import {
+  DateInput,
+  FormActions,
+  Group,
+  RefusalError,
+  Select,
+  TextField,
+} from "./fields";
 import { DATE_MOVE, WhyField, whyOrDefault } from "./WhyField";
 
 /** The form's fields, all as text; "" is none. */
@@ -128,16 +131,12 @@ export function ItemForm({
   onDone,
 }: ItemFormProps) {
   const type = item?.type ?? newType;
-  const invalidate = useInvalidateWork();
   const original = draftOf(item, type, readerId);
   const [draft, setDraft] = useState<Draft>(original);
   const [why, setWhy] = useState("");
-  const onSuccess = () => {
-    invalidate();
-    onDone();
-  };
-  const create = useCreateItem({ mutation: { onSuccess } });
-  const update = useUpdateItem({ mutation: { onSuccess } });
+  const saved = useWorkSaved(onDone);
+  const create = useCreateItem(saved);
+  const update = useUpdateItem(saved);
   const mutation = item ? update : create;
 
   const changed = FIELDS.filter((f) => draft[f] !== original[f]);
@@ -348,19 +347,14 @@ export function ItemForm({
         onChange={setWhy}
         need={movesDate ? DATE_MOVE : undefined}
       />
-      {mutation.isError && (
-        <InlineError>
-          {refusalText(mutation.error, "Could not save the item")}
-        </InlineError>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!canSave} loading={mutation.isPending}>
-          {item ? "Save changes" : `Add the ${TYPE_LABELS[type].toLowerCase()}`}
-        </Button>
-      </DialogActions>
+      <RefusalError error={mutation.error} fallback="Could not save the item" />
+      <FormActions
+        onCancel={onDone}
+        canSave={canSave}
+        pending={mutation.isPending}
+      >
+        {item ? "Save changes" : `Add the ${TYPE_LABELS[type].toLowerCase()}`}
+      </FormActions>
     </form>
   );
 }

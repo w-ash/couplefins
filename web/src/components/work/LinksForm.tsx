@@ -8,10 +8,9 @@ import {
   useEndLink,
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
 import { DialogActions } from "@/components/ResponsiveDialog";
-import { refusalText, useInvalidateWork } from "@/lib/work";
-import { Select } from "./fields";
+import { useInvalidateWork } from "@/lib/work";
+import { RefusalError, Select } from "./fields";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 /** What blocks an item and where it happens: add or end each. */
@@ -151,11 +150,10 @@ export function LinksForm({
         </div>
       </section>
       <WhyField value={why} onChange={setWhy} />
-      {failed && (
-        <InlineError>
-          {refusalText(failed.error, "Could not save the change")}
-        </InlineError>
-      )}
+      <RefusalError
+        error={failed?.error}
+        fallback="Could not save the change"
+      />
       <DialogActions>
         <Button variant="secondary" onClick={onDone}>
           Done

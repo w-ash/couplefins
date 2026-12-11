@@ -10,11 +10,8 @@ import {
   useUpdateParty,
   useUpdatePlace,
 } from "@/api/generated/work/work";
-import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
-import { DialogActions } from "@/components/ResponsiveDialog";
-import { PARTY_KIND_LABELS, refusalText, useInvalidateWork } from "@/lib/work";
-import { Select, TextField } from "./fields";
+import { PARTY_KIND_LABELS, useWorkSaved } from "@/lib/work";
+import { FormActions, RefusalError, Select, TextField } from "./fields";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 const PARTY_KINDS = Object.keys(PARTY_KIND_LABELS) as PartyKind[];
@@ -48,18 +45,6 @@ function withoutKeys<T extends object, K extends keyof T>(
   return rest;
 }
 
-function useSaved(onDone: () => void) {
-  const invalidate = useInvalidateWork();
-  return {
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onDone();
-      },
-    },
-  };
-}
-
 /** Add or change a party: a person, firm, or agent that does, decides, or is waited on. */
 export function PartyForm({
   party,
@@ -80,8 +65,9 @@ export function PartyForm({
   const [memberOf, setMemberOf] = useState(party?.member_of_id ?? "");
   const [personId, setPersonId] = useState(party?.person_id ?? "");
   const [why, setWhy] = useState("");
-  const create = useCreateParty(useSaved(onDone));
-  const update = useUpdateParty(useSaved(onDone));
+  const saved = useWorkSaved(onDone);
+  const create = useCreateParty(saved);
+  const update = useUpdateParty(saved);
   const mutation = party ? update : create;
 
   const fields = {
@@ -158,19 +144,17 @@ export function PartyForm({
         onChange={setOthers}
       />
       <WhyField value={why} onChange={setWhy} />
-      {mutation.isError && (
-        <InlineError>
-          {refusalText(mutation.error, "Could not save the party")}
-        </InlineError>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!canSave} loading={mutation.isPending}>
-          {party ? "Save changes" : "Add the party"}
-        </Button>
-      </DialogActions>
+      <RefusalError
+        error={mutation.error}
+        fallback="Could not save the party"
+      />
+      <FormActions
+        onCancel={onDone}
+        canSave={canSave}
+        pending={mutation.isPending}
+      >
+        {party ? "Save changes" : "Add the party"}
+      </FormActions>
     </form>
   );
 }
@@ -190,8 +174,9 @@ export function PlaceForm({
   const [partOf, setPartOf] = useState(place?.part_of_id ?? "");
   const [area, setArea] = useState(place?.area_key ?? "");
   const [why, setWhy] = useState("");
-  const create = useCreatePlace(useSaved(onDone));
-  const update = useUpdatePlace(useSaved(onDone));
+  const saved = useWorkSaved(onDone);
+  const create = useCreatePlace(saved);
+  const update = useUpdatePlace(saved);
   const mutation = place ? update : create;
 
   const fields = {
@@ -244,19 +229,17 @@ export function PlaceForm({
         />
       </div>
       <WhyField value={why} onChange={setWhy} />
-      {mutation.isError && (
-        <InlineError>
-          {refusalText(mutation.error, "Could not save the place")}
-        </InlineError>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!canSave} loading={mutation.isPending}>
-          {place ? "Save changes" : "Add the place"}
-        </Button>
-      </DialogActions>
+      <RefusalError
+        error={mutation.error}
+        fallback="Could not save the place"
+      />
+      <FormActions
+        onCancel={onDone}
+        canSave={canSave}
+        pending={mutation.isPending}
+      >
+        {place ? "Save changes" : "Add the place"}
+      </FormActions>
     </form>
   );
 }

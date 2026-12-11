@@ -1,10 +1,50 @@
 import type { ReactNode } from "react";
+import { Button } from "@/components/Button";
+import { InlineError } from "@/components/InlineError";
+import { DialogActions } from "@/components/ResponsiveDialog";
 import { cn } from "@/lib/cn";
 import {
   baseInputClass,
   fieldLabelClass,
   selectInputClass,
 } from "@/lib/input-styles";
+import { refusalText } from "@/lib/work";
+
+/** A refused write in plain words; nothing while there is none. */
+export function RefusalError({
+  error,
+  fallback,
+}: {
+  error: unknown;
+  fallback: string;
+}) {
+  if (!error) return null;
+  return <InlineError>{refusalText(error, fallback)}</InlineError>;
+}
+
+/** A form's Cancel and submit buttons. */
+export function FormActions({
+  onCancel,
+  canSave,
+  pending,
+  children,
+}: {
+  onCancel: () => void;
+  canSave: boolean;
+  pending: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <DialogActions>
+      <Button variant="secondary" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button type="submit" disabled={!canSave} loading={pending}>
+        {children}
+      </Button>
+    </DialogActions>
+  );
+}
 
 export function Group({
   title,

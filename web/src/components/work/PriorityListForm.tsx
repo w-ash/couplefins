@@ -3,11 +3,10 @@ import { useState } from "react";
 import type { FirstViewStep, WorkItemResponse } from "@/api/generated/model";
 import { useCreatePriorityList } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
-import { DialogActions } from "@/components/ResponsiveDialog";
 import { cn } from "@/lib/cn";
 import { baseInputClass } from "@/lib/input-styles";
-import { refusalText, useInvalidateWork } from "@/lib/work";
+import { useWorkSaved } from "@/lib/work";
+import { FormActions, RefusalError } from "./fields";
 
 interface StepDraft {
   key: number;
@@ -32,7 +31,6 @@ export function PriorityListForm({
   projects: WorkItemResponse[];
   onDone: () => void;
 }) {
-  const invalidate = useInvalidateWork();
   const [steps, setSteps] = useState<StepDraft[]>(() =>
     shown.length
       ? shown.map((s) =>
@@ -43,14 +41,7 @@ export function PriorityListForm({
         )
       : [draft()],
   );
-  const create = useCreatePriorityList({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onDone();
-      },
-    },
-  });
+  const create = useCreatePriorityList(useWorkSaved(onDone));
   const written = steps.filter((s) => s.text.trim());
   const update = (key: number, change: Partial<StepDraft>) =>
     setSteps((all) =>
@@ -142,23 +133,14 @@ export function PriorityListForm({
       >
         Add a step
       </Button>
-      {create.isError && (
-        <InlineError>
-          {refusalText(create.error, "Could not save the list")}
-        </InlineError>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={!written.length}
-          loading={create.isPending}
-        >
-          Save the list
-        </Button>
-      </DialogActions>
+      <RefusalError error={create.error} fallback="Could not save the list" />
+      <FormActions
+        onCancel={onDone}
+        canSave={written.length > 0}
+        pending={create.isPending}
+      >
+        Save the list
+      </FormActions>
     </form>
   );
 }

@@ -29,6 +29,19 @@ export function useInvalidateWork(): () => void {
   };
 }
 
+/** Mutation options that refetch every Work query, then call `onDone`. */
+export function useWorkSaved(onDone: () => void) {
+  const invalidate = useInvalidateWork();
+  return {
+    mutation: {
+      onSuccess: () => {
+        invalidate();
+        onDone();
+      },
+    },
+  };
+}
+
 export const STATE_LABELS: Record<string, string> = {
   proposed: "Proposed",
   on_hold: "On hold",
