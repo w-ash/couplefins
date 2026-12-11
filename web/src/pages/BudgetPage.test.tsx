@@ -295,12 +295,52 @@ describe("BudgetPage", () => {
     expect(screen.getByText("Year to date")).toBeInTheDocument();
   });
 
-  it("has sort options", () => {
-    renderWithProviders(<BudgetPage />);
+  it("offers sorting only once two groups are budgeted", async () => {
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json(overviewWithData),
+      ),
+    );
+    const { unmount } = renderWithProviders(<BudgetPage />);
+    expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
+    expect(screen.queryByText("Urgency")).not.toBeInTheDocument();
+    unmount();
 
-    expect(screen.getByText("Urgency")).toBeInTheDocument();
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json({
+          ...overviewWithData,
+          group_statuses: overviewWithData.group_statuses.map((s) => ({
+            ...s,
+            monthly_budget: 100,
+          })),
+        }),
+      ),
+    );
+    renderWithProviders(<BudgetPage />);
+    expect(await screen.findByText("Urgency")).toBeInTheDocument();
     expect(screen.getByText("Spending")).toBeInTheDocument();
     expect(screen.getByText("Name")).toBeInTheDocument();
+  });
+
+  it("labels the true share spent and leaves out groups with no spending", async () => {
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json({
+          ...overviewWithData,
+          group_statuses: [
+            { ...overviewWithData.group_statuses[0], monthly_spent: 825 },
+            ...overviewWithData.group_statuses.slice(1),
+            makeGroupStatus({ group_id: "g3", group_name: "Travel" }),
+          ],
+        }),
+      ),
+    );
+    renderWithProviders(<BudgetPage />);
+
+    expect(await screen.findByText("165%")).toBeInTheDocument();
+    expect(screen.getByText("Auto & Transport")).toBeInTheDocument();
+    expect(screen.queryByText("Travel")).not.toBeInTheDocument();
   });
 
   it("shows add budget button", async () => {

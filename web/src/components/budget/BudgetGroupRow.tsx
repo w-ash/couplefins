@@ -259,8 +259,7 @@ function BudgetGroupRow({
     ? (view.sourceBudgets.get(status.group_id) ?? null)
     : null;
   const monthlyBudget = status.monthly_budget;
-  const pct =
-    budget != null && budget > 0 ? Math.min(100, (spent / budget) * 100) : 0;
+  const pct = budget != null && budget > 0 ? (spent / budget) * 100 : 0;
 
   const hint = (() => {
     if (monthlyBudget == null) return null;

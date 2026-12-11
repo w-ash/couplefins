@@ -23,7 +23,7 @@ export function ProgressBar({
             "h-2 rounded-full transition-[width] duration-500 ease-out",
             barColor,
           )}
-          style={{ width: mounted ? `${pct}%` : "0%" }}
+          style={{ width: mounted ? `${Math.min(pct, 100)}%` : "0%" }}
         />
       </div>
       {showLabel && (

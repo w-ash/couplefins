@@ -10,12 +10,12 @@ import { useGetPersons } from "@/api/generated/persons/persons";
 import { AddBudgetForm } from "@/components/budget/AddBudgetForm";
 import { type BudgetView, GroupRows } from "@/components/budget/BudgetGroupRow";
 import { CopyBudgetsCard } from "@/components/budget/CopyBudgetsCard";
+import { Card } from "@/components/Card";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Loaded, Page } from "@/components/Page";
 import { PageEmpty } from "@/components/PageStates";
 import { SegmentedControl } from "@/components/SegmentedControl";
-import { StatsGrid } from "@/components/StatsGrid";
-import { sortStatuses } from "@/lib/budget";
+import { sortStatuses, viewFigures } from "@/lib/budget";
 import {
   BUDGET_SCOPE_OPTIONS,
   SORT_OPTIONS,
@@ -37,6 +37,7 @@ import {
 import { textLinkClass } from "@/lib/input-styles";
 import { usePersonMaps } from "@/lib/persons";
 
+/** The budget, spent and remaining totals, on one row at every width. */
 function SummaryStats({
   data,
   viewMode,
@@ -49,22 +50,34 @@ function SummaryStats({
       ? [data.total_monthly_budget, data.total_monthly_spent]
       : [data.total_ytd_budget, data.total_ytd_spent];
   const remaining = budget - spent;
+  const stats = [
+    { label: "Total budget", value: budget },
+    { label: "Total spent", value: spent },
+    { label: "Remaining", value: remaining },
+  ];
 
   return (
-    <StatsGrid
-      stats={[
-        { label: "Total budget", value: formatCurrency(budget) },
-        { label: "Total spent", value: formatCurrency(spent) },
-        {
-          label: "Remaining",
-          value: formatCurrency(remaining),
-          valueClassName:
-            remaining < 0
-              ? "text-destructive-muted-foreground"
-              : "text-foreground",
-        },
-      ]}
-    />
+    <Card as="section" padding="compact" aria-label="Totals">
+      <dl className="grid grid-cols-3 divide-x divide-border-muted">
+        {stats.map(({ label, value }) => (
+          <div key={label} className="px-2 text-right first:pl-0 last:pr-0">
+            <dt className="text-xs font-medium text-muted-foreground">
+              {label}
+            </dt>
+            <dd
+              className={cn(
+                "mt-1 text-base font-semibold tabular-nums sm:text-lg",
+                value < 0
+                  ? "text-destructive-muted-foreground"
+                  : "text-foreground",
+              )}
+            >
+              {formatCurrency(value)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }
 
@@ -106,6 +119,9 @@ export function BudgetPage() {
       ),
     [data?.source_budgets],
   );
+  // Sorting needs two budgeted groups to order.
+  const budgetedCount =
+    data?.group_statuses.filter((s) => s.monthly_budget != null).length ?? 0;
   const view: BudgetView = {
     viewMode,
     scope,
@@ -141,12 +157,14 @@ export function BudgetPage() {
           onChange={setViewMode}
           size="sm"
         />
-        <SegmentedControl
-          options={SORT_OPTIONS}
-          value={sortMode}
-          onChange={setSortMode}
-          size="sm"
-        />
+        {budgetedCount >= 2 && (
+          <SegmentedControl
+            options={SORT_OPTIONS}
+            value={sortMode}
+            onChange={setSortMode}
+            size="sm"
+          />
+        )}
       </div>
 
       <Loaded query={query} label="Loading budgets...">
@@ -159,7 +177,10 @@ export function BudgetPage() {
               sortMode,
               viewMode,
             );
-          const unbudgeted = sorted(false);
+          // Only groups with spending: a $0 row gives no context.
+          const unbudgeted = sorted(false).filter(
+            (s) => viewFigures(s, viewMode).spent !== 0,
+          );
           // Groups with no budget at all. The synthetic Uncategorized row
           // (group_id null) has no group behind it and can never take one.
           const budgetedIds = new Set(data.budgets.map((b) => b.group_id));
