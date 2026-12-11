@@ -71,12 +71,6 @@ from src.application.use_cases.get_dashboard import (
     GetDashboardResult,
     GetDashboardUseCase,
 )
-from src.application.use_cases.get_house import (
-    HOUSE_SECTIONS,
-    GetHouseCommand,
-    GetHouseResult,
-    GetHouseUseCase,
-)
 from src.application.use_cases.get_reconciliation import (
     GetReconciliationCommand,
     GetReconciliationResult,
@@ -97,6 +91,11 @@ from src.application.use_cases.get_upload_history import (
     GetUploadHistoryCommand,
     GetUploadHistoryResult,
     GetUploadHistoryUseCase,
+)
+from src.application.use_cases.house import (
+    HOUSE_SECTIONS,
+    GetHouseResult,
+    get_house,
 )
 from src.application.use_cases.search_transactions import (
     SearchTransactionsCommand,
@@ -635,9 +634,7 @@ async def handle_get_house_summary(
     _tool_input: dict[str, object],
     ctx: ToolContext,
 ) -> dict[str, object]:
-    house: GetHouseResult = await execute_use_case(
-        lambda uow: GetHouseUseCase().execute(GetHouseCommand(), uow)
-    )
+    house: GetHouseResult = await execute_use_case(get_house)
     figures, real = house.figures, HOUSE_SECTIONS - house.example_sections
     summary: dict[str, object] = {
         "as_of": figures.as_of.isoformat(),

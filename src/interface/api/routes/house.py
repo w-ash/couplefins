@@ -3,13 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
-from src.application.use_cases import loans, manual_transactions, obligations
-from src.application.use_cases.get_co_owned_asset import (
-    GetCoOwnedAssetCommand,
-    GetCoOwnedAssetUseCase,
-)
-from src.application.use_cases.get_house import GetHouseCommand, GetHouseUseCase
-from src.application.use_cases.save_co_owned_asset import SaveCoOwnedAssetUseCase
+from src.application.use_cases import house, loans, manual_transactions, obligations
 from src.domain.entities.person import Person
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import get_current_user
@@ -38,28 +32,22 @@ router = APIRouter(tags=["house"], dependencies=[Depends(get_current_user)])
 
 @router.get("/house")
 async def get_house() -> HouseResponse:
-    command = GetHouseCommand()
-    result = await execute_use_case(lambda uow: GetHouseUseCase().execute(command, uow))
+    result = await execute_use_case(house.get_house)
     return HouseResponse.from_result(result)
 
 
 @router.get("/house/asset")
 async def get_co_owned_asset() -> CoOwnedAssetResponse | None:
-    command = GetCoOwnedAssetCommand()
-    result = await execute_use_case(
-        lambda uow: GetCoOwnedAssetUseCase().execute(command, uow)
-    )
-    return CoOwnedAssetResponse.from_domain(result.asset) if result.asset else None
+    asset = await execute_use_case(house.get_co_owned_asset)
+    return CoOwnedAssetResponse.from_domain(asset) if asset else None
 
 
 @router.put("/house/asset")
 async def save_co_owned_asset(body: SaveCoOwnedAssetRequest) -> CoOwnedAssetResponse:
     command = body.to_command()
-    result = await execute_use_case(
-        lambda uow: SaveCoOwnedAssetUseCase().execute(command, uow)
-    )
+    asset = await execute_use_case(house.save_co_owned_asset, command)
     event_bus.broadcast("house")
-    return CoOwnedAssetResponse.from_domain(result.asset)
+    return CoOwnedAssetResponse.from_domain(asset)
 
 
 @router.get("/house/manual-entries")

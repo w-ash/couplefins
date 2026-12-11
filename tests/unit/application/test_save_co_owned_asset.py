@@ -4,9 +4,9 @@ from decimal import Decimal
 import attrs
 import pytest
 
-from src.application.use_cases.save_co_owned_asset import (
+from src.application.use_cases.house import (
     SaveCoOwnedAssetCommand,
-    SaveCoOwnedAssetUseCase,
+    save_co_owned_asset,
 )
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import make_co_owned_asset
@@ -30,8 +30,7 @@ async def _save(command: SaveCoOwnedAssetCommand, current=None):
     uow = make_mock_uow()
     uow.co_owned_assets.get_current.return_value = current
     uow.co_owned_assets.save.side_effect = lambda asset: asset
-    result = await SaveCoOwnedAssetUseCase().execute(command, uow)
-    return uow, result.asset
+    return uow, await save_co_owned_asset(uow, command)
 
 
 class TestSaveCoOwnedAsset:
@@ -83,9 +82,7 @@ class TestSaveCoOwnedAsset:
         uow = make_mock_uow()
 
         with pytest.raises(ValidationError, match="repair_threshold"):
-            await SaveCoOwnedAssetUseCase().execute(
-                _command(repair_threshold=Decimal(-1)), uow
-            )
+            await save_co_owned_asset(uow, _command(repair_threshold=Decimal(-1)))
         uow.co_owned_assets.save.assert_not_called()
 
 

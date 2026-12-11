@@ -199,8 +199,8 @@ REGISTRY: tuple[ToolSpec, ...] = (
         # obligations, so the tool also covers what Settings → House and
         # the House page's loan and obligation lists read.
         use_cases=(
-            "GetHouseUseCase",
-            "GetCoOwnedAssetUseCase",
+            "get_house",
+            "get_co_owned_asset",
             "list_loans",
             "list_obligations",
         ),
@@ -729,7 +729,7 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "update_person",
     # 2026-10-16: the home's share settings and hand-entered credits are
     # entered on the House page and in Settings; get_house_summary reads them.
-    "SaveCoOwnedAssetUseCase",
+    "save_co_owned_asset",
     "record_manual_transaction",
     "delete_manual_transaction",
     # 2026-10-17: the list behind the House page's delete buttons. Chat reads

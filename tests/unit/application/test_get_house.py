@@ -17,11 +17,10 @@ from src.application.use_cases._shared.house_example import (
     EXAMPLE_HOUSE,
     example_house,
 )
-from src.application.use_cases.get_house import (
+from src.application.use_cases.house import (
     HOUSE_SECTIONS,
-    GetHouseCommand,
     GetHouseResult,
-    GetHouseUseCase,
+    get_house,
 )
 from src.domain.constants import UNASSIGNED_POT
 from src.domain.entities.obligation import Obligation
@@ -60,7 +59,7 @@ async def figures(request: pytest.FixtureRequest) -> HouseFigures:
     re-keyed to the couple once one does."""
     if request.param == "for_the_couple":
         return example_house(ALICE.id, BOB.id)
-    result = await GetHouseUseCase().execute(GetHouseCommand(), make_mock_uow())
+    result = await get_house(make_mock_uow())
     return result.figures
 
 
@@ -191,7 +190,7 @@ class TestRecentActivity:
         uow.categories.get_all.return_value = [card_payment]
         uow.accounts.get_all.return_value = [TestRecentActivity.JOINT]
         uow.transactions.get_by_account_ids.return_value = rows
-        return await GetHouseUseCase().execute(GetHouseCommand(), uow)
+        return await get_house(uow)
 
     @staticmethod
     def _row(**overrides: object) -> Transaction:
@@ -223,7 +222,7 @@ class TestRecentActivity:
         """Nothing real is read: no rows, loans, or obligations."""
         uow = make_mock_uow(persons=[ALICE, BOB])
 
-        result = await GetHouseUseCase().execute(GetHouseCommand(), uow)
+        result = await get_house(uow)
 
         assert result.example_sections == HOUSE_SECTIONS
         assert result.figures == EXAMPLE_HOUSE
@@ -358,7 +357,7 @@ class TestJointFunds:
         uow.categories.get_all.return_value = [card_payment]
         uow.accounts.get_all.return_value = [TestJointFunds.JOINT]
         uow.transactions.get_by_account_ids.return_value = rows
-        result = await GetHouseUseCase().execute(GetHouseCommand(), uow)
+        result = await get_house(uow)
         uow.transactions.get_by_account_ids.assert_awaited_once_with([
             TestJointFunds.JOINT.id
         ])
@@ -479,9 +478,7 @@ class TestOwnerShares:
             uow.accounts.get_all.return_value = [TestOwnerShares.JOINT]
             uow.transactions.get_by_account_ids.return_value = list(joint_rows)
             joint_ids = [TestOwnerShares.JOINT.id]
-        result = await GetHouseUseCase().execute(
-            GetHouseCommand(as_of=TestOwnerShares.AS_OF), uow
-        )
+        result = await get_house(uow, as_of=TestOwnerShares.AS_OF)
         uow.transactions.get_by_tag_prefixes.assert_awaited_once_with(
             ("share:", "loan:"), excluding_account_ids=joint_ids
         )
@@ -670,7 +667,7 @@ class TestLoansAndObligations:
         uow.transactions.get_by_tag_prefixes.return_value = list(outside)
         uow.loans.get_by_asset_id.return_value = [cls.BRIDGE, cls.MORTGAGE]
         uow.obligations.get_by_asset_id.return_value = list(obligations)
-        result = await GetHouseUseCase().execute(GetHouseCommand(as_of=cls.AS_OF), uow)
+        result = await get_house(uow, as_of=cls.AS_OF)
         assert result.example_sections == frozenset()
         uow.loans.get_by_asset_id.assert_awaited_once_with(cls.ASSET.id)
         return result.figures

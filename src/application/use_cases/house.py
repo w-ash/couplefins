@@ -1,10 +1,18 @@
-import datetime
+"""The couple's home: its share settings and the House page's figures."""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from itertools import starmap
+import uuid
 from uuid import UUID
 
 import attrs
-from attrs import define, evolve
+from attrs import define, evolve, field
 
+from src.application.use_cases._shared.command_validators import (
+    as_validation_error,
+    non_empty,
+)
 from src.application.use_cases._shared.house_example import (
     EXAMPLE_HOUSE,
     example_house,
@@ -23,7 +31,7 @@ from src.domain.capital import capital_accounts
 from src.domain.constants import LINE_TAG_PREFIX
 from src.domain.entities.account import Account
 from src.domain.entities.category_group import GroupKind
-from src.domain.entities.co_owned_asset import CoOwnedAsset
+from src.domain.entities.co_owned_asset import ContributionKind, CoOwnedAsset
 from src.domain.entities.transaction import Transaction
 from src.domain.filters import depositor_of
 from src.domain.house import (
@@ -43,6 +51,7 @@ from src.domain.house import (
     with_shortfalls,
 )
 from src.domain.loans import loan_figures
+from src.domain.money import to_cents
 from src.domain.months import month_of
 from src.domain.obligations import obligation_figures, recently_paid, upcoming
 from src.domain.pots import (
@@ -54,17 +63,64 @@ from src.domain.pots import (
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.tags import tag_value
 
+
+async def get_co_owned_asset(uow: UnitOfWorkProtocol) -> CoOwnedAsset | None:
+    """The couple's home and its share settings, or None before setup."""
+    return await uow.co_owned_assets.get_current()
+
+
+def _optional_cents(value: Decimal | None) -> Decimal | None:
+    return None if value is None else to_cents(value)
+
+
+@define(frozen=True, slots=True)
+class SaveCoOwnedAssetCommand:
+    """The whole asset: a save replaces every setting.
+
+    The bank balance and its date are both given or both None.
+    """
+
+    name: str = field(validator=non_empty)
+    repair_threshold: Decimal = field(converter=to_cents)
+    qualifying_kinds: frozenset[ContributionKind]
+    bank_balance: Decimal | None = field(default=None, converter=_optional_cents)
+    bank_balance_as_of: date | None = None
+
+    def __attrs_post_init__(self) -> None:
+        if (self.bank_balance is None) != (self.bank_balance_as_of is None):
+            raise ValueError(
+                "bank_balance and bank_balance_as_of must be given together"
+            )
+
+
+async def save_co_owned_asset(
+    uow: UnitOfWorkProtocol, command: SaveCoOwnedAssetCommand
+) -> CoOwnedAsset:
+    """Create the couple's asset, or update it: there is one per couple.
+
+    An update keeps the asset's id and creation time. Raise
+    ValidationError when the repair threshold is negative.
+    """
+    current = await uow.co_owned_assets.get_current()
+    asset = as_validation_error(
+        CoOwnedAsset,
+        id=current.id if current else uuid.uuid4(),
+        name=command.name,
+        repair_threshold=command.repair_threshold,
+        qualifying_kinds=command.qualifying_kinds,
+        bank_balance=command.bank_balance,
+        bank_balance_as_of=command.bank_balance_as_of,
+        created_at=current.created_at if current else datetime.now(UTC),
+    )
+    saved = await uow.co_owned_assets.save(asset)
+    await uow.commit()
+    return saved
+
+
 # The House sections, named as the response names them: every figure but
 # the couple and the as-of date.
 HOUSE_SECTIONS = frozenset(attrs.fields_dict(HouseFigures)) - {"persons", "as_of"}
 _RECENT_ACTIVITY_LIMIT = 20
-
-
-@define(frozen=True, slots=True)
-class GetHouseCommand:
-    """``as_of`` is the date of the real figures: today (UTC) when None."""
-
-    as_of: datetime.date | None = None
 
 
 @define(frozen=True, slots=True)
@@ -153,7 +209,7 @@ async def _loans_and_obligations(
     rows: HouseRows,
     pots: tuple[PotBalance, ...],
     ctx: ReconciliationContext,
-    as_of: datetime.date,
+    as_of: date,
 ) -> _LoanSections:
     """The asset's loans, open and past, and its obligations: the unpaid
     ones in due order, each against what its pot has left, and the newest
@@ -177,7 +233,7 @@ async def _real_sections(
     joint: list[Account],
     asset: CoOwnedAsset | None,
     ctx: ReconciliationContext,
-    as_of: datetime.date,
+    as_of: date,
 ) -> dict[str, object]:
     """The sections whose data exists, by field name, from the rows dated
     through `as_of`: Set aside and Recent activity once a joint account or
@@ -205,36 +261,31 @@ async def _real_sections(
     return real
 
 
-@define(slots=True)
-class GetHouseUseCase:
-    async def execute(
-        self, command: GetHouseCommand, uow: UnitOfWorkProtocol
-    ) -> GetHouseResult:
-        """The House figures: real where their data exists, else the example.
+async def get_house(
+    uow: UnitOfWorkProtocol, *, as_of: date | None = None
+) -> GetHouseResult:
+    """The House figures: real where their data exists, else the example.
 
-        Once a joint account exists, the sections built from its rows are
-        real; once the asset exists, every section is. Only real sections
-        leave `example_sections`. The example sections then name the couple,
-        so every owner list keys on the same persons, and every real figure
-        counts the rows dated through `command.as_of`.
-        """
-        async with uow:
-            joint = joint_accounts(await uow.accounts.get_all())
-            asset = await uow.co_owned_assets.get_current()
-            if not joint and asset is None:
-                return GetHouseResult(
-                    figures=EXAMPLE_HOUSE, example_sections=HOUSE_SECTIONS, asset=None
-                )
-            ctx = await load_reconciliation_context(uow)
-            as_of = command.as_of or datetime.datetime.now(datetime.UTC).date()
-            real = await _real_sections(uow, joint, asset, ctx, as_of)
-            persons = tuple(HousePerson(p.id, p.name) for p in ctx.persons)
-            first, second = (p.id for p in persons)
-            figures = evolve(
-                example_house(first, second), as_of=as_of, persons=persons, **real
-            )
-            return GetHouseResult(
-                figures=figures,
-                example_sections=HOUSE_SECTIONS.difference(real),
-                asset=asset,
-            )
+    Once a joint account exists, the sections built from its rows are
+    real; once the asset exists, every section is. Only real sections
+    leave `example_sections`. The example sections then name the couple,
+    so every owner list keys on the same persons, and every real figure
+    counts the rows dated through `as_of` (today in UTC when None).
+    """
+    joint = joint_accounts(await uow.accounts.get_all())
+    asset = await uow.co_owned_assets.get_current()
+    if not joint and asset is None:
+        return GetHouseResult(
+            figures=EXAMPLE_HOUSE, example_sections=HOUSE_SECTIONS, asset=None
+        )
+    ctx = await load_reconciliation_context(uow)
+    as_of = as_of or datetime.now(UTC).date()
+    real = await _real_sections(uow, joint, asset, ctx, as_of)
+    persons = tuple(HousePerson(p.id, p.name) for p in ctx.persons)
+    first, second = (p.id for p in persons)
+    figures = evolve(example_house(first, second), as_of=as_of, persons=persons, **real)
+    return GetHouseResult(
+        figures=figures,
+        example_sections=HOUSE_SECTIONS.difference(real),
+        asset=asset,
+    )

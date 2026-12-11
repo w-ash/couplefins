@@ -638,7 +638,7 @@ async def test_get_tags_empty() -> None:
 
 async def test_get_house_summary_reports_only_the_real_sections() -> None:
     from src.application.use_cases._shared.house_example import example_house
-    from src.application.use_cases.get_house import HOUSE_SECTIONS, GetHouseResult
+    from src.application.use_cases.house import HOUSE_SECTIONS, GetHouseResult
     from tests.fixtures.factories import make_co_owned_asset
 
     house = GetHouseResult(
@@ -692,7 +692,7 @@ async def test_get_house_summary_reports_only_the_real_sections() -> None:
 
 async def test_get_house_summary_reports_loans_and_obligations_once_real() -> None:
     from src.application.use_cases._shared.house_example import example_house
-    from src.application.use_cases.get_house import GetHouseResult
+    from src.application.use_cases.house import GetHouseResult
     from tests.fixtures.factories import make_co_owned_asset
 
     house = GetHouseResult(
