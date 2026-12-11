@@ -36,7 +36,12 @@ from src.application.use_cases._shared.tracker_writes import (
     require_open,
 )
 from src.application.use_cases.service_tokens.manage import list_tokens
-from src.application.use_cases.work.first_view import FirstView, Line, first_view
+from src.application.use_cases.work.first_view import (
+    FirstView,
+    Line,
+    Section,
+    first_view,
+)
 from src.application.use_cases.work.items import (
     CreateItemCommand,
     CreateItemUseCase,
@@ -86,8 +91,10 @@ def _line(line: Line) -> str:
     return " · ".join(parts)
 
 
-def _more(n: int) -> tuple[str, ...]:
-    return (f"and {n} more",) if n else ()
+def _lines(section: Section) -> tuple[str, ...]:
+    """A first-view section's lines, then how many more it holds."""
+    more = (f"and {section.more} more",) if section.more else ()
+    return (*(_line(x) for x in section.lines), *more)
 
 
 def compose_notice(
@@ -100,31 +107,16 @@ def compose_notice(
 ) -> Notice:
     """One person's notice from their first view. Empty sections are left out."""
     sections = [
-        NoticeSection(
-            "Firm dues",
-            (*(_line(x) for x in view.firm_dues.lines), *_more(view.firm_dues.more)),
-        ),
-        NoticeSection(
-            "To decide",
-            (
-                *(_line(x) for x in view.decisions_due.lines),
-                *_more(view.decisions_due.more),
-            ),
-        ),
-        NoticeSection(
-            "Yours to do or mark done",
-            (*(_line(x) for x in view.mine.lines), *_more(view.mine.more)),
-        ),
+        NoticeSection("Firm dues", _lines(view.firm_dues)),
+        NoticeSection("To decide", _lines(view.decisions_due)),
+        NoticeSection("Yours to do or mark done", _lines(view.mine)),
         NoticeSection("Proposed: yes or no", tuple(p.title for p in proposed)),
         NoticeSection("Captured, to file", tuple(c.text for c in captures)),
         NoticeSection(
             "Held for you",
             (f"{view.held} agent change(s) to apply or refuse",) if view.held else (),
         ),
-        NoticeSection(
-            "Waiting on others",
-            (*(_line(x) for x in view.waiting.lines), *_more(view.waiting.more)),
-        ),
+        NoticeSection("Waiting on others", _lines(view.waiting)),
         NoticeSection(
             "Tokens expiring",
             tuple(f"{t}: rotate it on the Settings page" for t in tokens),
