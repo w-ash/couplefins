@@ -44,7 +44,7 @@ from src.application.use_cases.service_tokens.authenticate import (
 from src.domain.entities.person import Person
 from src.domain.exceptions import AuthenticationError, DomainError, ToolExecutionError
 from src.domain.service_tokens import EXPIRES_HEADER
-from src.interface.mcp.agent_tools import AgentTool, tools_for
+from src.interface.mcp.agent_tools import AGENT_TOOLS, AgentTool, tools_for
 from src.interface.mcp.server import UnavailableLLM
 
 logger = get_logger()
@@ -96,7 +96,7 @@ async def _call_tool(
     params: CallToolRequestParams,
 ) -> CallToolResult:
     principal = _current()
-    known = {t.name: t for t in tools_for(("tracker:read", "tracker:write"))}
+    known = {t.name: t for t in AGENT_TOOLS}
     tool = known.get(params.name)
     if tool is None:
         return _result({"error": f"Unknown tool: {params.name}"}, is_error=True)

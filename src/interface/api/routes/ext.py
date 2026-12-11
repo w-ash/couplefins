@@ -17,6 +17,7 @@ from src.application.use_cases.money.snapshots import (
 )
 from src.application.use_cases.read_api import (
     ReadLedgerYearCommand,
+    ReadLedgerYearResult,
     ReadLedgerYearUseCase,
     ReadMetaUseCase,
     ReadTransactionsUseCase,
@@ -78,6 +79,8 @@ router = APIRouter(tags=["ext"], dependencies=[Depends(refuse_undeclared_scope)]
 
 # The Read API's one scope, held by `reader` tokens.
 FINANCE_READ = require_scope("finance:read")
+TRACKER_READ = require_scope("tracker:read")
+NOTICES_REPLY = require_scope("notices:reply")
 type Year = Annotated[int, Query(ge=1, le=9999)]
 
 
@@ -107,29 +110,23 @@ async def import_tracker_batch(
     return ImportResponse.from_domain(result)
 
 
-@router.get("/tracker/checks")
-async def get_tracker_checks(
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("tracker:read"))],
-) -> ChecksResponse:
+@router.get("/tracker/checks", dependencies=[Depends(TRACKER_READ)])
+async def get_tracker_checks() -> ChecksResponse:
     """Counts, every link, loops, open work not under a project or unowned, former IDs."""
     checks = await execute_use_case(run_checks)
     return ChecksResponse.from_domain(checks)
 
 
-@router.get("/tracker/version")
-async def get_tracker_version(
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("tracker:read"))],
-) -> VersionResponse:
+@router.get("/tracker/version", dependencies=[Depends(TRACKER_READ)])
+async def get_tracker_version() -> VersionResponse:
     """The newest change's id, from memory: no database query once loaded."""
     if not tracker_version.loaded:
         tracker_version.set(await execute_use_case(newest_change_id))
     return VersionResponse(version=tracker_version.value)
 
 
-@router.get("/tracker/export")
-async def get_tracker_export(
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("tracker:read"))],
-) -> ExportResponse:
+@router.get("/tracker/export", dependencies=[Depends(TRACKER_READ)])
+async def get_tracker_export() -> ExportResponse:
     """Every current record, each item with its dates, and the changes apart."""
     return ExportResponse.build(await execute_use_case(export_tracker))
 
@@ -153,24 +150,23 @@ async def get_transactions(
     return ReadTransactionsResponse.from_result(result)
 
 
+async def _ledger_year(year: int) -> ReadLedgerYearResult:
+    command = ReadLedgerYearCommand(year=year)
+    return await execute_use_case(
+        lambda uow: ReadLedgerYearUseCase().execute(command, uow)
+    )
+
+
 @router.get("/settlements", dependencies=[Depends(FINANCE_READ)])
 async def get_settlements(year: Year) -> ReadSettlementsResponse:
     """The settlements with a portion in the year, as Settle Up lists them."""
-    command = ReadLedgerYearCommand(year=year)
-    result = await execute_use_case(
-        lambda uow: ReadLedgerYearUseCase().execute(command, uow)
-    )
-    return ReadSettlementsResponse.from_result(result)
+    return ReadSettlementsResponse.from_result(await _ledger_year(year))
 
 
 @router.get("/balances", dependencies=[Depends(FINANCE_READ)])
 async def get_balances(year: Year) -> ReadBalancesResponse:
     """The year's months and total, direction-resolved as Settle Up shows them."""
-    command = ReadLedgerYearCommand(year=year)
-    result = await execute_use_case(
-        lambda uow: ReadLedgerYearUseCase().execute(command, uow)
-    )
-    return ReadBalancesResponse.from_result(result)
+    return ReadBalancesResponse.from_result(await _ledger_year(year))
 
 
 @router.put("/money/snapshots")
@@ -222,30 +218,27 @@ async def _tick(ref: str, body: TickRequest, kind: TickKind) -> TickResponse:
     return TickResponse(ref=reply.ref, status=reply.status, state=reply.state)
 
 
-@router.post("/tracker/items/{ref}/done")
+@router.post("/tracker/items/{ref}/done", dependencies=[Depends(NOTICES_REPLY)])
 async def tick_item(
     ref: str,
     body: TickRequest,
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("notices:reply"))],
 ) -> TickResponse:
     """A tick on a person's phone: the item is done, as that person."""
     return await _tick(ref, body, "done")
 
 
-@router.post("/tracker/items/{ref}/undone")
+@router.post("/tracker/items/{ref}/undone", dependencies=[Depends(NOTICES_REPLY)])
 async def untick_item(
     ref: str,
     body: TickRequest,
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("notices:reply"))],
 ) -> TickResponse:
     """An untick: reverses that person's own tick, or is held when the item moved since."""
     return await _tick(ref, body, "undone")
 
 
-@router.post("/tracker/captures")
+@router.post("/tracker/captures", dependencies=[Depends(NOTICES_REPLY)])
 async def capture(
     body: CaptureRequest,
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("notices:reply"))],
 ) -> CaptureResponse:
     """A thought captured on a phone, to file later."""
     command = CaptureCommand(
@@ -256,10 +249,8 @@ async def capture(
     return CaptureResponse(id=saved.id)
 
 
-@router.get("/tracker/open-items")
-async def get_open_items(
-    _principal: Annotated[ServicePrincipal, Depends(require_scope("tracker:read"))],
-) -> OpenItemsResponse:
+@router.get("/tracker/open-items", dependencies=[Depends(TRACKER_READ)])
+async def get_open_items() -> OpenItemsResponse:
     """Open items with what would show progress, for the morning check."""
     export = ExportResponse.build(await execute_use_case(export_tracker))
     return OpenItemsResponse(
