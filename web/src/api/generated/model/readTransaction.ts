@@ -4,8 +4,8 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { GroupKind } from './groupKind.ts';
 import type { ReadShare } from './readShare.ts';
-import type { ReadTransactionGroupKind } from './readTransactionGroupKind.ts';
 
 export interface ReadTransaction {
   id: string;
@@ -15,7 +15,7 @@ export interface ReadTransaction {
   merchant: string;
   category: string;
   category_group: string | null;
-  group_kind: ReadTransactionGroupKind;
+  group_kind: GroupKind | null;
   original_statement: string;
   notes: string;
   tags: string[];

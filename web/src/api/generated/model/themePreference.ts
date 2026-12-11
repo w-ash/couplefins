@@ -5,10 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type PersonResponseThemePreference = typeof PersonResponseThemePreference[keyof typeof PersonResponseThemePreference];
+export type ThemePreference = typeof ThemePreference[keyof typeof ThemePreference];
 
 
-export const PersonResponseThemePreference = {
+export const ThemePreference = {
   system: 'system',
   light: 'light',
   dark: 'dark',

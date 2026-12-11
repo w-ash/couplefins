@@ -1,4 +1,6 @@
-export type Theme = "system" | "light" | "dark";
+import type { ThemePreference } from "@/api/generated/model";
+
+export type Theme = ThemePreference;
 
 // Mirrored in index.html FOIT-prevention script — update both together
 const STORAGE_KEY = "couplefins:theme";

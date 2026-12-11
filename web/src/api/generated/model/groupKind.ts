@@ -5,10 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type CategoryGroupResponseKind = typeof CategoryGroupResponseKind[keyof typeof CategoryGroupResponseKind];
+export type GroupKind = typeof GroupKind[keyof typeof GroupKind];
 
 
-export const CategoryGroupResponseKind = {
+export const GroupKind = {
   expense: 'expense',
   transfer: 'transfer',
   income: 'income',

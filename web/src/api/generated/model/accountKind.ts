@@ -5,10 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type ReadAccountKind = typeof ReadAccountKind[keyof typeof ReadAccountKind];
+export type AccountKind = typeof AccountKind[keyof typeof AccountKind];
 
 
-export const ReadAccountKind = {
+export const AccountKind = {
   personal: 'personal',
   joint: 'joint',
 } as const;

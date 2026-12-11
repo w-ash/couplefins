@@ -7,8 +7,11 @@ from attrs import define
 # Who owns the money in an account. A `personal` account has one owner, the
 # person whose import it came from. A `joint` account belongs to both owners
 # and has no single owner.
-AccountKind = Literal["personal", "joint"]
-ACCOUNT_KINDS: tuple[AccountKind, ...] = get_args(AccountKind)
+# The named alias keeps its name in the API schema; the plain one gives the
+# values at runtime.
+_AccountKindValues = Literal["personal", "joint"]
+type AccountKind = _AccountKindValues
+ACCOUNT_KINDS: tuple[AccountKind, ...] = get_args(_AccountKindValues)
 
 
 def personal_account_id(owner_person_id: UUID, label: str) -> UUID:

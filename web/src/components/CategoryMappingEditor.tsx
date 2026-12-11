@@ -18,7 +18,7 @@ import {
 import type {
   BudgetResponse,
   CategoryGroupResponse,
-  CategoryGroupResponseKind,
+  GroupKind,
   UpdateCategoryGroupRequest,
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
@@ -46,12 +46,11 @@ import {
 } from "@/lib/input-styles";
 import { useSaved } from "@/lib/query-keys";
 
-const KIND_OPTIONS: Array<{ value: CategoryGroupResponseKind; label: string }> =
-  [
-    { value: "expense", label: "Spending" },
-    { value: "transfer", label: "Transfer" },
-    { value: "income", label: "Income" },
-  ];
+const KIND_OPTIONS: Array<{ value: GroupKind; label: string }> = [
+  { value: "expense", label: "Spending" },
+  { value: "transfer", label: "Transfer" },
+  { value: "income", label: "Income" },
+];
 
 function IconPicker({
   open,
@@ -287,7 +286,7 @@ function GroupCard({
             <div className="flex flex-col gap-1.5 border-t border-border-muted px-4 py-3">
               <div className="flex items-center gap-3">
                 <span className="text-xs text-muted-foreground">Counts as</span>
-                <SegmentedControl<CategoryGroupResponseKind>
+                <SegmentedControl<GroupKind>
                   options={KIND_OPTIONS}
                   value={group.kind}
                   onChange={(kind) => update({ kind })}
@@ -367,7 +366,7 @@ function GroupCard({
 
 function AddGroupForm() {
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<CategoryGroupResponseKind>("expense");
+  const [kind, setKind] = useState<GroupKind>("expense");
 
   const createMutation = usePostCategoryGroup(
     useSaved("category_groups", () => {
@@ -391,7 +390,7 @@ function AddGroupForm() {
         aria-label="New group name"
         className={cn("min-w-48 flex-1", baseInputClass)}
       />
-      <SegmentedControl<CategoryGroupResponseKind>
+      <SegmentedControl<GroupKind>
         options={KIND_OPTIONS}
         value={kind}
         onChange={setKind}

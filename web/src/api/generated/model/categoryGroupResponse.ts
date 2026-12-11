@@ -4,13 +4,13 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { CategoryGroupResponseKind } from './categoryGroupResponseKind.ts';
 import type { CategoryResponse } from './categoryResponse.ts';
+import type { GroupKind } from './groupKind.ts';
 
 export interface CategoryGroupResponse {
   id: string;
   name: string;
   icon: string | null;
-  kind: CategoryGroupResponseKind;
+  kind: GroupKind;
   categories: CategoryResponse[];
 }

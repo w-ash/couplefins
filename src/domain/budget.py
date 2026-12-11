@@ -23,7 +23,7 @@ from src.domain.spending_lens import (
     source_split,
 )
 
-HealthStatus = Literal["on_track", "near_limit", "over_budget"]
+type HealthStatus = Literal["on_track", "near_limit", "over_budget"]
 
 # The default lens: the household's own spending, no include_personal opt-ins.
 HOUSEHOLD_LENS = HouseholdLens()

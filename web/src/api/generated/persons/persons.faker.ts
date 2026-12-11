@@ -8,17 +8,20 @@ import {
   faker
 } from '@faker-js/faker';
 
+import {
+  ThemePreference
+} from '../model';
 import type {
   AdjustmentPreviewResponse,
   PersonResponse
 } from '../model';
 
 
-export const getGetPersonsResponseMock = (overrideResponse?: PersonResponse[]): PersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(['system','light','dark'] as const), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean()})))
+export const getGetPersonsResponseMock = (overrideResponse?: PersonResponse[]): PersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(Object.values(ThemePreference)), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean()})))
 
-export const getSetupCoupleResponseMock = (overrideResponse?: PersonResponse[]): PersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(['system','light','dark'] as const), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean()})))
+export const getSetupCoupleResponseMock = (overrideResponse?: PersonResponse[]): PersonResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(Object.values(ThemePreference)), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean()})))
 
-export const getUpdatePersonResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(['system','light','dark'] as const), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
+export const getUpdatePersonResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(Object.values(ThemePreference)), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
 
 export const getPreviewAdjustmentsResponseMock = (overrideResponse: Partial<Extract<AdjustmentPreviewResponse, object>> = {}): AdjustmentPreviewResponse => ({adjustments: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({dedup_id: faker.string.alpha({length: {min: 10, max: 20}}), date: faker.string.alpha({length: {min: 10, max: 20}}), merchant: faker.string.alpha({length: {min: 10, max: 20}}), category: faker.string.alpha({length: {min: 10, max: 20}}), amount: faker.number.float({fractionDigits: 2})})), person_name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_count: faker.number.int(), ...overrideResponse})
 

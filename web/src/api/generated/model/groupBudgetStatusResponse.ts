@@ -5,8 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CategorySpendResponse } from './categorySpendResponse.ts';
-import type { GroupBudgetStatusResponseMonthlyHealth } from './groupBudgetStatusResponseMonthlyHealth.ts';
-import type { GroupBudgetStatusResponseYtdHealth } from './groupBudgetStatusResponseYtdHealth.ts';
+import type { HealthStatus } from './healthStatus.ts';
 
 export interface GroupBudgetStatusResponse {
   group_id: string | null;
@@ -16,8 +15,8 @@ export interface GroupBudgetStatusResponse {
   monthly_spent: number;
   ytd_budget: number | null;
   ytd_spent: number;
-  monthly_health: GroupBudgetStatusResponseMonthlyHealth;
-  ytd_health: GroupBudgetStatusResponseYtdHealth;
+  monthly_health: HealthStatus | null;
+  ytd_health: HealthStatus | null;
   average_monthly_spending: number;
   categories: CategorySpendResponse[];
   budgeted_months: number;

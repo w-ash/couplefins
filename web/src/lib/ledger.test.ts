@@ -269,7 +269,7 @@ describe("monthPaidState", () => {
         month({
           charged: aliceOwes(80),
           balance: aliceOwes(80),
-          status: "carried_forward",
+          status: "unpaid",
         }),
       ),
     ).toBe("unpaid");

@@ -4,12 +4,12 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { BudgetAlertResponseHealth } from './budgetAlertResponseHealth.ts';
+import type { HealthStatus } from './healthStatus.ts';
 
 export interface BudgetAlertResponse {
   group_id: string;
   group_name: string;
   monthly_budget: number;
   monthly_spent: number;
-  health: BudgetAlertResponseHealth;
+  health: HealthStatus;
 }

@@ -8,8 +8,11 @@ from attrs import define
 # (credit card payments, account transfers); an `income` group is money
 # coming in (paychecks, dividends). Neither counts toward spending, budgets,
 # or settlement, but both stay visible on the Transactions page.
-GroupKind = Literal["expense", "transfer", "income"]
-GROUP_KINDS: tuple[GroupKind, ...] = get_args(GroupKind)
+# The named alias keeps its name in the API schema; the plain one gives the
+# values at runtime.
+_GroupKindValues = Literal["expense", "transfer", "income"]
+type GroupKind = _GroupKindValues
+GROUP_KINDS: tuple[GroupKind, ...] = get_args(_GroupKindValues)
 
 
 def is_spending_kind(kind: GroupKind) -> bool:

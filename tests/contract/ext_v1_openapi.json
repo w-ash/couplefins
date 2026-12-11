@@ -1,6 +1,13 @@
 {
   "components": {
     "schemas": {
+      "AccountKind": {
+        "enum": [
+          "personal",
+          "joint"
+        ],
+        "type": "string"
+      },
       "ActorKind": {
         "enum": [
           "person",
@@ -1360,6 +1367,14 @@
         "title": "ExportStep",
         "type": "object"
       },
+      "GroupKind": {
+        "enum": [
+          "expense",
+          "transfer",
+          "income"
+        ],
+        "type": "string"
+      },
       "ImportBatchRequest": {
         "properties": {
           "changes": {
@@ -2097,9 +2112,8 @@
         "enum": [
           "settled",
           "partially_settled",
-          "carried_forward"
+          "unpaid"
         ],
-        "title": "MonthSettlementStatus",
         "type": "string"
       },
       "Named": {
@@ -2283,12 +2297,7 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "personal",
-              "joint"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/AccountKind"
           },
           "name": {
             "title": "Name",
@@ -2724,18 +2733,12 @@
           "group_kind": {
             "anyOf": [
               {
-                "enum": [
-                  "expense",
-                  "transfer",
-                  "income"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/GroupKind"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Group Kind"
+            ]
           },
           "household": {
             "title": "Household",

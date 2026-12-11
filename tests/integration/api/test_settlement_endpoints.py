@@ -296,7 +296,7 @@ async def test_deleting_a_settlement_removes_its_portions(
     assert data["settlements"] == []
     jan = _month(data, 2026, 1)
     assert jan["balance"]["amount"] == pytest.approx(50.0)
-    assert jan["status"] == "carried_forward"
+    assert jan["status"] == "unpaid"
 
 
 async def test_mark_transaction_link_hygiene(

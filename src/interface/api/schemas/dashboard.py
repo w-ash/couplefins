@@ -4,6 +4,7 @@ from uuid import UUID
 from src.application.use_cases._shared.command_validators import Scope
 from src.application.use_cases.dashboard import GetDashboardResult
 from src.domain.budget import HealthStatus
+from src.domain.ledger import MonthSettlementStatus
 from src.interface.api.schemas.ledger import LedgerYearResponse
 from src.interface.api.schemas.reconciliation import (
     OwedAmountResponse,
@@ -22,7 +23,7 @@ class MonthHistoryEntryResponse(Response):
     settlement_to_person_id: UUID | None
     is_finalized: bool
     is_settled: bool
-    settlement_status: str  # settled | partially_settled | carried_forward
+    settlement_status: MonthSettlementStatus
     settlement_remaining: MoneyField  # unpaid balance after applied portions
     settled_at: datetime | None
     total_all_spending: MoneyField | None = None

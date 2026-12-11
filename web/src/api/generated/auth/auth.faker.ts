@@ -8,6 +8,9 @@ import {
   faker
 } from '@faker-js/faker';
 
+import {
+  ThemePreference
+} from '../model';
 import type {
   AuthPersonResponse,
   AuthProvidersResponse,
@@ -19,11 +22,11 @@ export const getListAuthPersonsResponseMock = (overrideResponse?: AuthPersonResp
 
 export const getListAuthProvidersResponseMock = (overrideResponse: Partial<Extract<AuthProvidersResponse, object>> = {}): AuthProvidersResponse => ({apple: faker.datatype.boolean(), ...overrideResponse})
 
-export const getLoginResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(['system','light','dark'] as const), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
+export const getLoginResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(Object.values(ThemePreference)), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
 
-export const getSetInitialPasswordResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(['system','light','dark'] as const), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
+export const getSetInitialPasswordResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(Object.values(ThemePreference)), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
 
-export const getGetMeResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(['system','light','dark'] as const), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
+export const getGetMeResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(Object.values(ThemePreference)), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
 
-export const getUnlinkAppleIdResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(['system','light','dark'] as const), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
+export const getUnlinkAppleIdResponseMock = (overrideResponse: Partial<Extract<PersonResponse, object>> = {}): PersonResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), adjustment_account: faker.string.alpha({length: {min: 10, max: 20}}), theme_preference: faker.helpers.arrayElement(Object.values(ThemePreference)), chat_voice: faker.string.alpha({length: {min: 10, max: 20}}), apple_linked: faker.datatype.boolean(), ...overrideResponse})
 

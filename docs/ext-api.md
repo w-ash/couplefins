@@ -330,14 +330,15 @@ positive amount, or null for zero.
              "paid": null,
              "balance": {"amount": "43.70", "from_person_id": "<bob>",
                          "to_person_id": "<alice>"},
-             "status": "carried_forward"}],
+             "status": "unpaid"}],
  "total": {"charged": {...}, "paid": null, "balance": {...}}}
 ```
 
 - `months` holds the year's months with charges or portions, in order.
 - `charged` is the net of the month's shares owed between the two; `paid` the net of
   the settlement portions applied to it; `balance` is `charged` less `paid`.
-- `status`: `settled`, `partially_settled`, or `carried_forward`.
+- `status`: `settled` (balance zero), `partially_settled` (some portions, balance
+  left), or `unpaid` (no portion yet).
 - `total` is the year: each figure the sum of its months.
 - A year with no activity answers `"months": []` and a `total` of nulls.
 

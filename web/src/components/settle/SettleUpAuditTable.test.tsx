@@ -349,7 +349,7 @@ describe("SettleUpAuditTable", () => {
             from_person_id: BOB_ID,
             to_person_id: ALICE_ID,
           },
-          status: "carried_forward",
+          status: "unpaid",
         }),
       ],
     });

@@ -5,7 +5,6 @@ from src.application.use_cases.settle_up import (
     GetSettleUpDataCommand,
     get_settle_up_data,
 )
-from src.domain.ledger import MonthSettlementStatus
 from tests.fixtures.factories import (
     ALICE,
     BOB,
@@ -93,7 +92,7 @@ class TestGetSettleUpData:
         assert jan.balance is not None
         assert jan.balance.amount == Decimal("20.00")
         assert jan.balance.from_person_id == BOB.id
-        assert jan.status is MonthSettlementStatus.PARTIALLY_SETTLED
+        assert jan.status == "partially_settled"
 
         year = _year(result, 2026)
         assert year.charged is not None
@@ -159,7 +158,7 @@ class TestGetSettleUpData:
 
         jan = _month(result, 2026, 1)
         assert jan.balance is None
-        assert jan.status is MonthSettlementStatus.SETTLED
+        assert jan.status == "settled"
         year = _year(result, 2026)
         assert year.balance is None
 
@@ -199,7 +198,7 @@ class TestGetSettleUpData:
         assert jan.balance is not None
         assert jan.balance.amount == Decimal("1450.00")
         assert jan.balance.from_person_id == ALICE.id  # swung
-        assert jan.status is MonthSettlementStatus.PARTIALLY_SETTLED
+        assert jan.status == "partially_settled"
         year = _year(result, 2026)
         assert year.balance is not None
         assert year.balance.amount == Decimal("1450.00")
@@ -251,8 +250,8 @@ class TestGetSettleUpData:
         )
 
         assert [m.status for m in result.months] == [
-            MonthSettlementStatus.SETTLED,
-            MonthSettlementStatus.SETTLED,
+            "settled",
+            "settled",
         ]
         year = _year(result, 2026)
         assert year.balance is None

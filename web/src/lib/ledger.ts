@@ -234,7 +234,7 @@ export type MonthPaidState = "unpaid" | "partial" | "settled" | "paid";
  */
 export function monthPaidState(m: LedgerMonthResponse): MonthPaidState {
   if (m.status === "settled") return "settled";
-  if (m.status === "carried_forward") return "unpaid";
+  if (m.status === "unpaid") return "unpaid";
   const pastZero =
     m.charged === null || m.balance?.from_person_id === m.charged.to_person_id;
   return pastZero ? "paid" : "partial";

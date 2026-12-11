@@ -79,7 +79,7 @@ const dashboardResponse = {
       settlement_to_person_id: ALICE_ID,
       is_finalized: false,
       is_settled: false,
-      settlement_status: "carried_forward",
+      settlement_status: "unpaid",
       settlement_remaining: 20.0,
       settled_at: null,
     },
@@ -255,7 +255,7 @@ describe("DashboardPage", () => {
         {
           ...dashboardResponse.month_history[0],
           is_settled: false,
-          settlement_status: "carried_forward",
+          settlement_status: "unpaid",
           settled_at: null,
         },
       ],

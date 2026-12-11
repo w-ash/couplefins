@@ -207,7 +207,7 @@ class TestDocumentedFields:
             "to_person_id": ledger.alice_id,
         }
         assert january["paid"] is None
-        assert january["status"] == "carried_forward"
+        assert january["status"] == "unpaid"
         assert list(body["total"]) == ["charged", "paid", "balance"]
         assert body["total"]["balance"]["amount"] == "73.70"
 

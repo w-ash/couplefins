@@ -158,7 +158,7 @@ function SettlementCell({
           · partial
         </span>
       )}
-      {status === "carried_forward" && (
+      {status === "unpaid" && (
         <span className="ml-1 text-xs text-muted-foreground/70">
           · carried forward
         </span>

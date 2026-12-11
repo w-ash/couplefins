@@ -4,11 +4,11 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { ReadAccountKind } from './readAccountKind.ts';
+import type { AccountKind } from './accountKind.ts';
 
 export interface ReadAccount {
   id: string;
   name: string;
-  kind: ReadAccountKind;
+  kind: AccountKind;
   owner_person_id: string | null;
 }

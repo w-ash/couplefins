@@ -19,7 +19,7 @@ pair: positive means "person A (lower UUID) owes person B".
 
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
-from enum import StrEnum
+from typing import Literal
 from uuid import UUID
 
 from attrs import define, field
@@ -34,11 +34,8 @@ from src.domain.months import MonthKey, month_of
 from src.domain.reconciliation import SettlementResult
 from src.domain.splits import compute_shares
 
-
-class MonthSettlementStatus(StrEnum):
-    SETTLED = "settled"
-    PARTIALLY_SETTLED = "partially_settled"
-    CARRIED_FORWARD = "carried_forward"
+# How far a month's portions got: all of its balance, some, or none yet.
+type MonthSettlementStatus = Literal["settled", "partially_settled", "unpaid"]
 
 
 @define(frozen=True, slots=True)
@@ -300,14 +297,15 @@ class _Books:
     def _build_month(self, key: MonthKey, year_balance: Decimal) -> LedgerMonth:
         paid_signed = self.paid.get(key, ZERO)
         balance_signed = self.balance(key)
+        status: MonthSettlementStatus
         if balance_signed == ZERO:
-            status = MonthSettlementStatus.SETTLED
+            status = "settled"
         # Membership, not a non-zero `paid`: opposite-direction portions
         # landing on one month can cancel to zero.
         elif key not in self.paid:
-            status = MonthSettlementStatus.CARRIED_FORWARD
+            status = "unpaid"
         else:
-            status = MonthSettlementStatus.PARTIALLY_SETTLED
+            status = "partially_settled"
         return LedgerMonth(
             year=key[0],
             month=key[1],

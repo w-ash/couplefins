@@ -44,7 +44,6 @@ from src.domain.ledger import (
     LedgerMonth,
     LedgerSettlement,
     LedgerYear,
-    MonthSettlementStatus,
     PortionPlan,
     SettlementLedger,
     empty_ledger_year,
@@ -103,7 +102,7 @@ def _settle_result(
                 charged=owed,
                 paid=None,
                 balance=owed,
-                status=MonthSettlementStatus.CARRIED_FORWARD,
+                status="unpaid",
                 runs_against_year=False,
             )
         ],
@@ -150,7 +149,7 @@ async def test_settlement_balance_happy_path(stub: Stub) -> None:
     }
     assert result["is_finalized"] is False
     assert len(result["uploads"]) == 2
-    assert result["status"] == "carried_forward"
+    assert result["status"] == "unpaid"
     assert result["paid"] is None
     assert result["year_balance"] == result["balance"]
 
@@ -170,7 +169,7 @@ async def test_settlement_balance_swung_month_names_reversed_debtor(stub: Stub) 
             evolve(
                 base.months[0],
                 balance=swung_balance,
-                status=MonthSettlementStatus.PARTIALLY_SETTLED,
+                status="partially_settled",
             )
         ],
     )

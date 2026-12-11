@@ -5,10 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type BudgetAlertResponseHealth = typeof BudgetAlertResponseHealth[keyof typeof BudgetAlertResponseHealth];
+export type HealthStatus = typeof HealthStatus[keyof typeof HealthStatus];
 
 
-export const BudgetAlertResponseHealth = {
+export const HealthStatus = {
   on_track: 'on_track',
   near_limit: 'near_limit',
   over_budget: 'over_budget',

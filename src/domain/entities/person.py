@@ -3,8 +3,11 @@ from uuid import UUID
 
 from attrs import define
 
-ThemePreference = Literal["system", "light", "dark"]
-THEME_PREFERENCES: tuple[ThemePreference, ...] = get_args(ThemePreference)
+# The named alias keeps its name in the API schema; the plain one gives the
+# values at runtime.
+_ThemeValues = Literal["system", "light", "dark"]
+type ThemePreference = _ThemeValues
+THEME_PREFERENCES: tuple[ThemePreference, ...] = get_args(_ThemeValues)
 
 
 @define(frozen=True, slots=True)

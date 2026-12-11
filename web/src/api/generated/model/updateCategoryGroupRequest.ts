@@ -4,10 +4,10 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { UpdateCategoryGroupRequestKind } from './updateCategoryGroupRequestKind.ts';
+import type { GroupKind } from './groupKind.ts';
 
 export interface UpdateCategoryGroupRequest {
   name: string;
-  kind: UpdateCategoryGroupRequestKind;
+  kind: GroupKind;
   icon?: string | null;
 }

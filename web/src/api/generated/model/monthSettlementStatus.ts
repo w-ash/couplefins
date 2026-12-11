@@ -11,5 +11,5 @@ export type MonthSettlementStatus = typeof MonthSettlementStatus[keyof typeof Mo
 export const MonthSettlementStatus = {
   settled: 'settled',
   partially_settled: 'partially_settled',
-  carried_forward: 'carried_forward',
+  unpaid: 'unpaid',
 } as const;

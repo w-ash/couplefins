@@ -81,8 +81,7 @@ class MonthHistoryEntry:
     settlement_to_person_id: UUID | None
     is_finalized: bool
     is_settled: bool
-    # Ledger-derived: settled | partially_settled | carried_forward
-    settlement_status: str
+    settlement_status: MonthSettlementStatus
     settled_at: datetime | None
     total_all_spending: Decimal | None = None
 
@@ -185,7 +184,7 @@ def _build_month_history(inputs: _MonthHistoryInputs) -> list[MonthHistoryEntry]
         # its charge direction for the (zero-remaining) display.
         direction = balance or gross
         # No ledger row → no settlement-relevant activity → trivially settled.
-        status = row.status if row else MonthSettlementStatus.SETTLED
+        status: MonthSettlementStatus = row.status if row else "settled"
         entries.append(
             MonthHistoryEntry(
                 year=inputs.year,
@@ -203,7 +202,7 @@ def _build_month_history(inputs: _MonthHistoryInputs) -> list[MonthHistoryEntry]
                 ),
                 settlement_to_person_id=direction.to_person_id if direction else None,
                 is_finalized=month in inputs.finalized_months,
-                is_settled=status is MonthSettlementStatus.SETTLED,
+                is_settled=status == "settled",
                 settlement_status=status,
                 settled_at=(
                     inputs.settled_at_by_month.get((inputs.year, month))

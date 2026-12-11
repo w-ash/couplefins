@@ -65,7 +65,7 @@ describe("settlementDescription", () => {
   it("marks an untouched month as carried forward", () => {
     expect(
       settlementDescription({
-        status: "carried_forward",
+        status: "unpaid",
         charged,
         paid: null,
         coveringCount: 0,

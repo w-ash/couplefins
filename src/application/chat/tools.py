@@ -68,7 +68,7 @@ GET_SETTLEMENT_BALANCE_SCHEMA = tool_schema(
         "(who owed whom before payments), what was paid against it, its "
         "balance with direction (a month paid past its charges simply "
         "swings the other way), its status (settled / partially_settled / "
-        "carried_forward), the year's balance, upload status for each "
+        "unpaid), the year's balance, upload status for each "
         "person, and whether the month is finalized."
     ),
     {

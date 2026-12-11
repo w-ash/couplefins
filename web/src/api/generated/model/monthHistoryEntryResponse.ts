@@ -4,6 +4,7 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { MonthSettlementStatus } from './monthSettlementStatus.ts';
 
 export interface MonthHistoryEntryResponse {
   year: number;
@@ -14,7 +15,7 @@ export interface MonthHistoryEntryResponse {
   settlement_to_person_id: string | null;
   is_finalized: boolean;
   is_settled: boolean;
-  settlement_status: string;
+  settlement_status: MonthSettlementStatus;
   settlement_remaining: number;
   settled_at: string | null;
   total_all_spending?: number | null;

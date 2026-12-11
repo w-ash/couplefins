@@ -4,11 +4,11 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { AccountResponseKind } from './accountResponseKind.ts';
+import type { AccountKind } from './accountKind.ts';
 
 export interface AccountResponse {
   id: string;
   name: string;
-  kind: AccountResponseKind;
+  kind: AccountKind;
   owner_person_id: string | null;
 }

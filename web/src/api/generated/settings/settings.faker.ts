@@ -8,6 +8,9 @@ import {
   faker
 } from '@faker-js/faker';
 
+import {
+  AccountKind
+} from '../model';
 import type {
   AccountsResponse,
   MarkAccountJointResponse,
@@ -20,9 +23,9 @@ export const getGetSettlementMerchantsResponseMock = (overrideResponse?: Settlem
 
 export const getPostSettlementMerchantResponseMock = (overrideResponse: Partial<Extract<SettlementMerchantResponse, object>> = {}): SettlementMerchantResponse => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), merchant_pattern: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getGetAccountsResponseMock = (overrideResponse: Partial<Extract<AccountsResponse, object>> = {}): AccountsResponse => ({accounts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(['personal','joint'] as const), owner_person_id: faker.helpers.arrayElement([faker.string.uuid(),null,])})), ...overrideResponse})
+export const getGetAccountsResponseMock = (overrideResponse: Partial<Extract<AccountsResponse, object>> = {}): AccountsResponse => ({accounts: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(Object.values(AccountKind)), owner_person_id: faker.helpers.arrayElement([faker.string.uuid(),null,])})), ...overrideResponse})
 
-export const getMarkAccountJointResponseMock = (overrideResponse: Partial<Extract<MarkAccountJointResponse, object>> = {}): MarkAccountJointResponse => ({account: {id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(['personal','joint'] as const), owner_person_id: faker.helpers.arrayElement([faker.string.uuid(),null,])}, moved_count: faker.number.int(), dropped_count: faker.number.int(), ...overrideResponse})
+export const getMarkAccountJointResponseMock = (overrideResponse: Partial<Extract<MarkAccountJointResponse, object>> = {}): MarkAccountJointResponse => ({account: {id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(Object.values(AccountKind)), owner_person_id: faker.helpers.arrayElement([faker.string.uuid(),null,])}, moved_count: faker.number.int(), dropped_count: faker.number.int(), ...overrideResponse})
 
 export const getUnmarkAccountJointResponseMock = (overrideResponse: Partial<Extract<UnmarkAccountJointResponse, object>> = {}): UnmarkAccountJointResponse => ({moved_count: faker.number.int(), ...overrideResponse})
 

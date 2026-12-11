@@ -20,7 +20,6 @@ from src.domain.entities.settlement_portion import SettlementPortion
 from src.domain.entities.transaction import Transaction
 from src.domain.ledger import (
     LedgerMonth,
-    MonthSettlementStatus,
     SettlementLedger,
     compute_ledger,
     empty_ledger_year,
@@ -127,7 +126,7 @@ class TestCharges:
         row = month_row(ledger, 2026, 1)
         assert signed(row.charged) == Decimal(70)
         assert signed(row.balance) == Decimal(70)
-        assert row.status is MonthSettlementStatus.CARRIED_FORWARD
+        assert row.status == "unpaid"
 
     def test_refund_reduces_charges(self) -> None:
         refund = make_transaction(
@@ -178,7 +177,7 @@ class TestCharges:
         row = month_row(ledger, 2026, 1)
         assert row.charged is None
         assert row.balance is None
-        assert row.status is MonthSettlementStatus.SETTLED
+        assert row.status == "settled"
 
 
 class TestPortionApplication:
@@ -192,7 +191,7 @@ class TestPortionApplication:
         )
         row = month_row(ledger, 2026, 1)
         assert row.balance is None
-        assert row.status is MonthSettlementStatus.SETTLED
+        assert row.status == "settled"
         assert ledger.outstanding is None
 
     def test_partial_portion_leaves_remainder(self) -> None:
@@ -206,7 +205,7 @@ class TestPortionApplication:
         row = month_row(ledger, 2026, 1)
         assert signed(row.paid) == Decimal(60)
         assert signed(row.balance) == Decimal(40)
-        assert row.status is MonthSettlementStatus.PARTIALLY_SETTLED
+        assert row.status == "partially_settled"
 
     def test_month_paid_past_charges_swings_direction(self) -> None:
         """The normal state: a month settled in full routinely swings."""
@@ -221,7 +220,7 @@ class TestPortionApplication:
         assert row.balance is not None
         assert row.balance.amount == Decimal("25.00")
         assert row.balance.from_person_id == BOB.id  # direction flipped
-        assert row.status is MonthSettlementStatus.PARTIALLY_SETTLED
+        assert row.status == "partially_settled"
 
     def test_reverse_direction_payment_adds_to_debt(self) -> None:
         pay = payment("30", from_person=BOB.id)
@@ -250,7 +249,7 @@ class TestPortionApplication:
             portions_for(waiver, (2026, 1, "100")),
             PERSONS,
         )
-        assert month_row(ledger, 2026, 1).status is MonthSettlementStatus.SETTLED
+        assert month_row(ledger, 2026, 1).status == "settled"
 
     def test_portion_only_month_appears_in_ledger(self) -> None:
         pay = payment("50")
@@ -434,7 +433,7 @@ class TestPlanPortions:
         for year, month in covered:
             row = month_row(settled, year, month)
             assert row.balance is None
-            assert row.status is MonthSettlementStatus.SETTLED
+            assert row.status == "settled"
         assert settled.outstanding is None
 
     def test_shortfall_lands_on_the_newest_covered_month(self) -> None:
@@ -476,11 +475,11 @@ class TestPlanPortions:
             PERSONS,
         )
         january = month_row(settled, 2026, 1)
-        assert january.status is MonthSettlementStatus.PARTIALLY_SETTLED
+        assert january.status == "partially_settled"
         assert signed(january.balance) == Decimal("500.00")
         for month in (2, 3):
             row = month_row(settled, 2026, month)
-            assert row.status is not MonthSettlementStatus.SETTLED
+            assert row.status != "settled"
             assert signed(row.balance) == Decimal(2000)
 
     def test_shortfall_over_a_mixed_span_never_swings_a_month(self) -> None:
@@ -598,7 +597,7 @@ class TestProductionFixture:
         )
         after = compute_ledger(transactions, payments, portions, PERSONS)
         assert after.outstanding is None
-        assert all(m.status is MonthSettlementStatus.SETTLED for m in after.months)
+        assert all(m.status == "settled" for m in after.months)
         year = after.years[0]
         assert year.balance is None
 
@@ -685,7 +684,7 @@ class TestMixedDirectionCatchUp:
         for month in (1, 2, 3, 4, 5, 6):
             row = month_row(after, 2026, month)
             assert row.balance is None
-            assert row.status is MonthSettlementStatus.SETTLED
+            assert row.status == "settled"
         july = month_row(after, 2026, 7)
         assert july.balance is not None
         assert july.balance.amount == Decimal("0.50")
