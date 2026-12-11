@@ -7,16 +7,16 @@ interface Stat {
   valueClassName?: string;
 }
 
+/** Columns by tile count: one row from `sm` up, two or one columns on phones. */
+const COLUMNS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-3",
+  4: "grid-cols-2 sm:grid-cols-4",
+};
+
 export function StatsGrid({ stats }: { stats: Stat[] }) {
   return (
-    <div
-      className={cn(
-        "grid gap-3",
-        stats.length <= 3
-          ? "grid-cols-1 sm:grid-cols-3"
-          : "grid-cols-2 sm:grid-cols-4",
-      )}
-    >
+    <div className={cn("grid gap-3", COLUMNS[stats.length])}>
       {stats.map((stat) => (
         <div
           key={stat.label}
