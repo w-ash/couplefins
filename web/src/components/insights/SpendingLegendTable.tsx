@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatPercent } from "@/lib/format";
 import { tableHeaderRowClass } from "@/lib/layout";
 import type { SliceDatum } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
@@ -130,7 +130,7 @@ export function SpendingLegendTable({
                 <td
                   className={`${cellClass} text-right tabular-nums text-muted-foreground`}
                 >
-                  {Math.round(slice.share * 100)}%
+                  {formatPercent(slice.share * 100, 0)}
                 </td>
               </tr>
             );

@@ -22,7 +22,7 @@ import { HealthPill, StatePill } from "@/components/work/StatePill";
 import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
-import { formatDate, plural } from "@/lib/format";
+import { dotted, formatDate, plural } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { PAGE_PADDING } from "@/lib/layout";
 import { useSaved } from "@/lib/query-keys";
@@ -48,9 +48,9 @@ function dated(label: string, value: string | null, source?: string) {
 }
 
 /** Everything known about an item, in short phrases. */
-function facts(item: WorkItemResponse, index: TrackerIndex): string[] {
+function facts(item: WorkItemResponse, index: TrackerIndex): string {
   const name = (id: string | null) => (id ? index.names.get(id) : undefined);
-  return [
+  return dotted(
     item.doer_party_id && `Done by ${name(item.doer_party_id)}`,
     item.waiting_on_party_id &&
       `Waiting on ${name(item.waiting_on_party_id)}${
@@ -70,7 +70,7 @@ function facts(item: WorkItemResponse, index: TrackerIndex): string[] {
         item.firm_due_set_by_party_id,
       )}; a miss costs ${item.miss_cost}`,
     dated("Starts after", item.starts_after),
-  ].filter((f): f is string => Boolean(f));
+  );
 }
 
 export function WorkProjectPage() {
@@ -114,14 +114,12 @@ export function WorkProjectPage() {
                 )}
               </div>
               <p className="text-sm text-muted-foreground">
-                {[
+                {dotted(
                   project.owner_person_id &&
                     `Owner ${index.names.get(project.owner_person_id)}`,
                   dated("Target", project.target),
                   dated("Forecast", project.forecast),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                )}
               </p>
               {project.notes && (
                 <p className="whitespace-pre-line text-sm text-foreground">
@@ -306,11 +304,7 @@ function ItemRows({
               </span>
               <StatePill state={item.state} />
             </div>
-            {known.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                {known.join(" · ")}
-              </p>
-            )}
+            {known && <p className="text-sm text-muted-foreground">{known}</p>}
             <StaleNote flags={item.flags} />
             <div className="flex flex-wrap items-center gap-1">
               <RowAction

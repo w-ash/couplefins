@@ -3,7 +3,11 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { getCategoryGroupIcon } from "@/lib/category-icons";
-import { formatCurrency, getDeltaColorClass } from "@/lib/format";
+import {
+  formatCurrency,
+  formatPercent,
+  getDeltaColorClass,
+} from "@/lib/format";
 import type { GroupRow } from "@/lib/insights-data";
 import { tableHeaderRowClass } from "@/lib/layout";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
@@ -112,7 +116,7 @@ export function GroupBreakdownTable({
                 <td
                   className={`${cellClass} text-right tabular-nums text-muted-foreground`}
                 >
-                  {Math.round(row.share * 100)}%
+                  {formatPercent(row.share * 100, 0)}
                 </td>
                 <td className={`${cellClass} text-right`}>
                   <DeltaChip delta={row.delta} />

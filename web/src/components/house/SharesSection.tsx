@@ -6,7 +6,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { forOwner, type Owner } from "@/lib/house";
 import { nestedCardClass } from "@/lib/layout";
-import { getPersonBarColor } from "@/types/person";
+import { getPersonBarColor } from "@/lib/persons";
 import { ShareHistoryChart } from "./ShareHistoryChart";
 
 export function SharesSection({

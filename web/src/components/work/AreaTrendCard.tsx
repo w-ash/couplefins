@@ -27,15 +27,17 @@ import {
   ChartTooltipShell,
 } from "@/components/insights/chart-tooltip";
 import { SectionHeader } from "@/components/SectionHeader";
+import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import {
-  formatCurrency,
+  formatCompactCurrency,
   formatDate,
   formatMoney,
   formatPercent,
   plural,
 } from "@/lib/format";
 import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
+import type { Tone } from "@/lib/tone";
 import {
   BAND_LABELS,
   overPercent,
@@ -46,51 +48,22 @@ import {
 const FORECAST = "var(--chart-0)";
 const COMMITTED = "var(--chart-2)";
 
-const BAND_STYLE: Record<Band, { icon: LucideIcon; className: string }> = {
-  within: {
-    icon: CheckCircle2,
-    className: "bg-primary-muted text-primary-muted-foreground",
-  },
-  watch: {
-    icon: AlertCircle,
-    className: "bg-warning-muted text-warning-muted-foreground",
-  },
-  over: {
-    icon: AlertTriangle,
-    className: "bg-warning-muted text-warning-muted-foreground",
-  },
-  well_over: {
-    icon: OctagonAlert,
-    className: "bg-destructive-muted text-destructive-muted-foreground",
-  },
-  unknown: { icon: CircleHelp, className: "bg-muted text-muted-foreground" },
+const BAND_STYLE: Record<Band, { icon: LucideIcon; tone: Tone }> = {
+  within: { icon: CheckCircle2, tone: "primary" },
+  watch: { icon: AlertCircle, tone: "warning" },
+  over: { icon: AlertTriangle, tone: "warning" },
+  well_over: { icon: OctagonAlert, tone: "destructive" },
+  unknown: { icon: CircleHelp, tone: "muted" },
 };
 
 /** Where a forecast sits against its budget: an icon and words, never color alone. */
 function BandBadge({ band }: { band: Band }) {
-  const { icon: Icon, className } = BAND_STYLE[band];
+  const { icon, tone } = BAND_STYLE[band];
   return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-px text-xs font-medium",
-        className,
-      )}
-    >
-      <Icon className="size-3.5" aria-hidden />
+    <ToneBadge tone={tone} icon={icon}>
       {BAND_LABELS[band]}
-    </span>
+    </ToneBadge>
   );
-}
-
-const compact = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-
-function money(value: number | null): string {
-  return value === null ? "—" : formatCurrency(value);
 }
 
 function TrendTooltip({
@@ -106,17 +79,17 @@ function TrendTooltip({
     <ChartTooltipShell title={formatDate(row.asOf)}>
       <ChartTooltipRow
         label="Forecast"
-        value={money(row.forecast)}
+        value={formatMoney(row.forecast)}
         swatch={FORECAST}
       />
       <ChartTooltipRow
         label="Committed"
-        value={money(row.committed)}
+        value={formatMoney(row.committed)}
         swatch={COMMITTED}
       />
       <ChartTooltipRow
         label="Budget"
-        value={money(row.budget)}
+        value={formatMoney(row.budget)}
         swatch="var(--color-muted-foreground)"
       />
     </ChartTooltipShell>
@@ -239,7 +212,7 @@ export function AreaTrendCard({
               domain={chart.domain}
               ticks={chart.ticks}
               width={48}
-              tickFormatter={(v: number) => compact.format(v)}
+              tickFormatter={formatCompactCurrency}
               tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
               tickLine={false}
               axisLine={false}

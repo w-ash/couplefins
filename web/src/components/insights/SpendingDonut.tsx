@@ -7,7 +7,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
-import { formatCurrency } from "@/lib/format";
+import { dotted, formatCurrency, formatPercent, plural } from "@/lib/format";
 import type { SliceDatum } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 import { ChartTooltipRow, ChartTooltipShell } from "./chart-tooltip";
@@ -29,7 +29,10 @@ function DonutTooltip({
         swatch={slice.color}
       />
       <p className="mt-0.5 text-muted-foreground">
-        {Math.round(slice.share * 100)}% · {slice.transactionCount} transactions
+        {dotted(
+          formatPercent(slice.share * 100, 0),
+          plural("transaction", slice.transactionCount),
+        )}
       </p>
     </ChartTooltipShell>
   );

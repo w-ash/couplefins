@@ -8,7 +8,12 @@ import { useGetSettlementCandidates } from "@/api/generated/settlements/settleme
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { InlineError } from "@/components/InlineError";
 import { monthAtOrAfter, stepMonth } from "@/lib/date-range";
-import { formatCurrency, formatDate, MONTHS } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatMonthYear,
+  plural,
+} from "@/lib/format";
 import { usePersonMaps } from "@/lib/persons";
 
 const MAX_LINKED = 2;
@@ -212,9 +217,9 @@ export function CandidateChecklist({
   const summary = isLoading
     ? "Searching for matches..."
     : paired.length > 0
-      ? `${paired.length} matching ${paired.length === 1 ? "transfer" : "transfers"}`
+      ? plural("matching transfer", paired.length)
       : unpaired.length > 0
-        ? `${unpaired.length} ${unpaired.length === 1 ? "transfer" : "transfers"} found`
+        ? `${plural("transfer", unpaired.length)} found`
         : "No matching transfers found";
 
   if (!isValidAmount) return null;
@@ -278,7 +283,7 @@ export function CandidateChecklist({
               </button>
               <span className="min-w-24 text-center text-xs font-medium text-foreground">
                 {search
-                  ? `${MONTHS[search.month - 1]} ${search.year}`
+                  ? formatMonthYear(search.year, search.month, "long")
                   : "All months"}
               </span>
               <button
@@ -352,8 +357,8 @@ export function CandidateChecklist({
             >
               <ChevronDown className="size-3.5" />
               {paired.length > 0
-                ? `Show ${unpaired.length} more ${unpaired.length === 1 ? "transaction" : "transactions"}`
-                : `Show ${unpaired.length} unmatched ${unpaired.length === 1 ? "transaction" : "transactions"}`}
+                ? `Show ${plural("more transaction", unpaired.length)}`
+                : `Show ${plural("unmatched transaction", unpaired.length)}`}
             </button>
           )}
         </div>

@@ -10,7 +10,7 @@ import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { SectionHeader } from "@/components/SectionHeader";
 import { WarningBanner } from "@/components/WarningBanner";
-import { formatShortDate } from "@/lib/format";
+import { dotted, formatShortDate } from "@/lib/format";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
 import { changeAuthor, changeWords, valueText } from "@/lib/work";
 import { RefusalError } from "./fields";
@@ -31,13 +31,11 @@ function ChangeSummary({
       </p>
       <p className="text-sm text-foreground">{words ?? "Made this item"}</p>
       <p className="text-xs text-muted-foreground">
-        {[
+        {dotted(
           changeAuthor(change, names),
           change.source,
           formatShortDate(change.at),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        )}
       </p>
       <p className="text-xs text-muted-foreground">{change.why}</p>
     </div>

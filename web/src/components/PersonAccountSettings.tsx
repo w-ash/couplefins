@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/api/client";
+import type { PersonResponse } from "@/api/generated/model";
 import {
   getGetPersonsQueryKey,
   useGetPersons,
@@ -11,9 +12,8 @@ import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { useTemporary } from "@/hooks/useTemporary";
 import { baseInputClass } from "@/lib/input-styles";
-import type { Person } from "@/types/person";
 
-function PersonAccountRow({ person }: { person: Person }) {
+function PersonAccountRow({ person }: { person: PersonResponse }) {
   const [value, setValue] = useState(person.adjustment_account);
   const [saved, setSaved] = useTemporary(false);
   const queryClient = useQueryClient();

@@ -9,30 +9,7 @@ import type {
   TrackerResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
-import { formatDate, formatShortDate } from "@/lib/format";
-
-const STATE_LABELS: Record<string, string> = {
-  proposed: "Proposed",
-  on_hold: "On hold",
-  inactive: "Waits on a choice",
-  blocked: "Blocked",
-  waiting: "Waiting",
-  ready: "Ready",
-  underway: "Underway",
-  late: "Late",
-  open: "Open",
-  decided: "Decided",
-  final: "Final",
-  not_started: "Not started",
-  done: "Done",
-  dropped: "Dropped",
-  merged: "Merged",
-};
-
-/** An item's computed state in words; an unknown state as sent. */
-export function stateLabel(state: string): string {
-  return STATE_LABELS[state] ?? state;
-}
+import { dotted, formatDate, formatShortDate } from "@/lib/format";
 
 export const STATUS_LABELS: Record<ItemStatus, string> = {
   proposed: "Proposed",
@@ -44,6 +21,22 @@ export const STATUS_LABELS: Record<ItemStatus, string> = {
   final: "Final",
   merged: "Merged",
 };
+
+const STATE_LABELS: Record<string, string> = {
+  ...STATUS_LABELS,
+  inactive: "Waits on a choice",
+  blocked: "Blocked",
+  waiting: "Waiting",
+  ready: "Ready",
+  underway: "Underway",
+  late: "Late",
+  not_started: "Not started",
+};
+
+/** An item's computed state in words; an unknown state as sent. */
+export function stateLabel(state: string): string {
+  return STATE_LABELS[state] ?? state;
+}
 
 /** Statuses a person sets in the item form; the others come from a choice or a merge. */
 export const SETTABLE_STATUSES: ItemStatus[] = [
@@ -59,13 +52,6 @@ export const TYPE_LABELS: Record<ItemType, string> = {
   task: "Task",
   decision: "Decision",
   option: "Option",
-};
-
-export const HEALTH_LABELS: Record<string, string> = {
-  on_track: "On track",
-  at_risk: "At risk",
-  late: "Late",
-  not_known: "Not known",
 };
 
 /** What each flag means, in words: each says the status may be out of date. */
@@ -106,13 +92,11 @@ export function statusText(status: {
   status_source: string | null;
   status_at: string | null;
 }): string {
-  return [
+  return dotted(
     status.status_by,
     status.status_source,
     status.status_at ? formatShortDate(status.status_at) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  );
 }
 
 /** The words for a stale status, or null when none of its flags says so. */

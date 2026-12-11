@@ -12,6 +12,7 @@ import { BackLink } from "@/components/work/BackLink";
 import { PartyForm, PlaceForm } from "@/components/work/RecordForms";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
+import { dotted } from "@/lib/format";
 import { PAGE_PADDING } from "@/lib/layout";
 import { PARTY_KIND_LABELS } from "@/lib/work";
 
@@ -56,12 +57,10 @@ export function WorkRecordsPage() {
               <RecordRow
                 key={p.id}
                 name={p.name}
-                detail={[
+                detail={dotted(
                   p.trade,
                   p.member_of_id && index.names.get(p.member_of_id),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                )}
                 pill={PARTY_KIND_LABELS[p.kind]}
                 onEdit={() => setEditing({ kind: "party", party: p })}
               />

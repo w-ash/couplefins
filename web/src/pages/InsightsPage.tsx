@@ -1,6 +1,5 @@
 import { TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
 import { Bar, BarChart, ResponsiveContainer } from "recharts";
 import { useGetSpendingTrends } from "@/api/generated/insights/insights";
 import { Card } from "@/components/Card";
@@ -23,6 +22,7 @@ import {
   MONTHS,
   useMonthYearParams,
   useResolvedPeriod,
+  useSetMonthParams,
 } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import {
@@ -59,7 +59,7 @@ const EMPTY_ICON_MAP = new Map<string, string | null>();
 
 export function InsightsPage() {
   const { year: urlYear, month: urlMonth } = useMonthYearParams();
-  const [, setSearchParams] = useSearchParams();
+  const setMonth = useSetMonthParams();
   const {
     scope,
     setScope,
@@ -166,13 +166,7 @@ export function InsightsPage() {
     groupBy === "group" && !drill && slice.groupKey !== null && !slice.members;
   const onDrill = (slice: SliceDatum) =>
     setDrill({ key: slice.groupKey ?? "", name: slice.name });
-  const selectMonth = (m: number) =>
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set("year", String(year));
-      next.set("month", String(m));
-      return next;
-    });
+  const selectMonth = (m: number) => setMonth({ year, month: m });
 
   const hasYearData = (data?.group_summaries.length ?? 0) > 0;
   const hasPeriodData = (flow?.cells.length ?? 0) > 0;

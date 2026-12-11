@@ -2,6 +2,7 @@ import { useId, useMemo } from "react";
 import { useNavigate } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
 import { cn } from "@/lib/cn";
+import { stateTone, type Tone } from "@/lib/tone";
 import {
   STATUS_LABELS,
   stateLabel,
@@ -18,16 +19,15 @@ import {
   type PlacedEdge,
   type PlacedNode,
 } from "@/lib/work-visuals";
-import { type StateTone, stateTone } from "./StatePill";
 
-const STRIPE: Record<StateTone, string> = {
+const STRIPE: Record<Tone, string> = {
   destructive: "fill-destructive",
   warning: "fill-warning",
   primary: "fill-primary",
   muted: "fill-muted-foreground/40",
 };
 
-const PILL: Record<StateTone, [string, string]> = {
+const PILL: Record<Tone, [string, string]> = {
   destructive: ["fill-destructive-muted", "fill-destructive-muted-foreground"],
   warning: ["fill-warning-muted", "fill-warning-muted-foreground"],
   primary: ["fill-primary-muted", "fill-primary-muted-foreground"],

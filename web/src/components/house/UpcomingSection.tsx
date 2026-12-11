@@ -23,23 +23,25 @@ import {
 import { InlineError } from "@/components/InlineError";
 import { Pill } from "@/components/Pill";
 import { SectionHeader } from "@/components/SectionHeader";
+import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { OBLIGATION_KIND_LABELS, OBLIGATION_STATUS_LABELS } from "@/lib/house";
 import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
 import { useSaved } from "@/lib/query-keys";
+import type { Tone } from "@/lib/tone";
 
-const STATUS_CLASSES: Record<ObligationStatus, string> = {
-  due: "",
-  late: "bg-negative/10 text-negative",
-  paid: "bg-positive/10 text-positive",
+const STATUS_TONES: Record<ObligationStatus, Tone> = {
+  due: "muted",
+  late: "destructive",
+  paid: "primary",
 };
 
 function StatusPill({ status }: { status: ObligationStatus }) {
   return (
-    <Pill className={STATUS_CLASSES[status]}>
+    <ToneBadge tone={STATUS_TONES[status]}>
       {OBLIGATION_STATUS_LABELS[status]}
-    </Pill>
+    </ToneBadge>
   );
 }
 

@@ -5,12 +5,12 @@ import type {
 } from "@/api/generated/model";
 import { getChartColor } from "@/lib/chart-colors";
 import type { PersonScope } from "@/lib/person-scope";
+import { getPersonChartColor } from "@/lib/persons";
 import { payerKey } from "@/lib/transaction-filters";
 import type {
   TransactionsLink,
   TransactionsRange,
 } from "@/lib/transaction-links";
-import { getPersonChartColor } from "@/types/person";
 
 export const UNCATEGORIZED_KEY = "uncategorized";
 /** Joint-account sources belong to neither partner. */

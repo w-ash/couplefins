@@ -5,14 +5,12 @@ import {
   lastMonth,
   lastThreeMonths,
   lastYear,
-  MONTHS_SHORT,
   matchesPreset,
   monthStartEnd,
-  parseDate,
   thisMonth,
   thisYear,
-  toDateStr,
 } from "./date-range";
+import { localISODate, parseDate } from "./format";
 
 describe("isSingleMonth", () => {
   it("recognizes a full month", () => {
@@ -108,15 +106,15 @@ describe("presets", () => {
   });
 });
 
-describe("toDateStr / parseDate", () => {
+describe("localISODate / parseDate", () => {
   it("round-trips a date", () => {
     const str = "2026-03-13";
-    expect(toDateStr(parseDate(str))).toBe(str);
+    expect(localISODate(parseDate(str))).toBe(str);
   });
 
   it("zero-pads single-digit months and days", () => {
     const d = new Date(2026, 0, 5); // Jan 5
-    expect(toDateStr(d)).toBe("2026-01-05");
+    expect(localISODate(d)).toBe("2026-01-05");
   });
 
   it("parseDate creates a local midnight date", () => {
@@ -175,16 +173,5 @@ describe("matchesPreset", () => {
 
   it("matches thisYear preset", () => {
     expect(matchesPreset("2026-01-01", "2026-03-13", thisYear)).toBe(true);
-  });
-});
-
-describe("MONTHS_SHORT", () => {
-  it("has 12 entries", () => {
-    expect(MONTHS_SHORT).toHaveLength(12);
-  });
-
-  it("starts with Jan and ends with Dec", () => {
-    expect(MONTHS_SHORT[0]).toBe("Jan");
-    expect(MONTHS_SHORT[11]).toBe("Dec");
   });
 });

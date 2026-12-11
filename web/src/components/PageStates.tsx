@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { MonthReference } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { MONTHS } from "@/lib/format";
+import { formatMonthYear } from "@/lib/format";
 
 export function PageLoading({ label }: { label: string }) {
   return (
@@ -92,7 +92,7 @@ export function EmptyStateActions({
             to={`/${viewPath}?year=${latestMonth.year}&month=${latestMonth.month}`}
             className="text-sm font-medium text-primary hover:underline"
           >
-            View {MONTHS[latestMonth.month - 1]} {latestMonth.year}
+            View {formatMonthYear(latestMonth.year, latestMonth.month, "long")}
           </Link>
         </>
       )}

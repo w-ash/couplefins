@@ -6,7 +6,7 @@ import { Card } from "@/components/Card";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
 import { formatDateRange, formatRelativeTime, plural } from "@/lib/format";
-import { getPersonAccentColor } from "@/types/person";
+import { getPersonAccentColor } from "@/lib/persons";
 
 const INITIAL_LIMIT = 6;
 

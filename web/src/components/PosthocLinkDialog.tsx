@@ -14,7 +14,7 @@ import { CandidateChecklist } from "@/components/CandidateChecklist";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
 import { PersonBadge } from "@/components/PersonBadge";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, plural } from "@/lib/format";
 import { attributedMonth } from "@/lib/ledger";
 
 function LinkedRow({
@@ -198,8 +198,7 @@ export function PosthocLinkDialog({
             loadingText="Linking..."
             icon={<Link2 className="size-4" />}
           >
-            Link {selectedIds.length}{" "}
-            {selectedIds.length === 1 ? "transaction" : "transactions"}
+            Link {plural("transaction", selectedIds.length)}
           </Button>
         )}
       </DialogFooter>

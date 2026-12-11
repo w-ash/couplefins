@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatPercent } from "@/lib/format";
 import type { SliceDatum } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 
@@ -27,7 +27,7 @@ export function SpendingBars({
               <span className="shrink-0 tabular-nums text-foreground">
                 {formatCurrency(slice.amount)}
                 <span className="ml-1.5 text-xs text-muted-foreground">
-                  {Math.round(slice.share * 100)}%
+                  {formatPercent(slice.share * 100, 0)}
                 </span>
               </span>
             </div>

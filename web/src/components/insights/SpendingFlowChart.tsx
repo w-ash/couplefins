@@ -10,7 +10,7 @@ import {
   Tooltip,
   useChartWidth,
 } from "recharts";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatPercent } from "@/lib/format";
 import type { FlowNodeDatum, SankeyDataset } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 import { ChartTooltipRow, ChartTooltipShell } from "./chart-tooltip";
@@ -27,7 +27,7 @@ const NODE_PADDING = 10;
 const LABEL_WIDTH = 150;
 
 function pct(amount: number, total: number): string {
-  return total > 0 ? `${Math.round((amount / total) * 100)}%` : "";
+  return total > 0 ? formatPercent((amount / total) * 100, 0) : "";
 }
 
 function FlowNodeShape({

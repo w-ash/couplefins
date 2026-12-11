@@ -1,5 +1,4 @@
 import {
-  AlertCircle,
   ArrowRight,
   CheckCircle2,
   Clock,
@@ -38,6 +37,7 @@ import {
   currentYear,
   formatCurrency,
   formatMonthSpan,
+  formatMonthYear,
   MONTHS,
   SHORT_MONTHS,
 } from "@/lib/format";
@@ -50,11 +50,11 @@ import { buildTransactionsUrl } from "@/lib/transaction-links";
 
 // --- Stats ---
 
-function useTimeLabels(data: DashboardResponse) {
-  const month = SHORT_MONTHS[data.current_month_month - 1] ?? "";
+function timeLabels(data: DashboardResponse) {
+  const month = SHORT_MONTHS[data.current_month_month - 1];
   const year = data.current_month_year;
   return {
-    thisMonth: `${month} ${year}`,
+    thisMonth: formatMonthYear(year, data.current_month_month),
     ytdRange: `Jan\u2013${month} ${year}`,
   };
 }
@@ -66,7 +66,7 @@ function HouseholdStats({
   data: DashboardResponse;
   personNames: Map<string, string>;
 }) {
-  const { thisMonth, ytdRange } = useTimeLabels(data);
+  const { thisMonth, ytdRange } = timeLabels(data);
   const ytdLabel = buildSettlementLabel(data.ytd_net_settlement, personNames);
   return (
     <StatsGrid
@@ -97,7 +97,7 @@ function HouseholdStats({
 }
 
 function PersonalStats({ data }: { data: DashboardResponse }) {
-  const { thisMonth, ytdRange } = useTimeLabels(data);
+  const { thisMonth, ytdRange } = timeLabels(data);
   return (
     <StatsGrid
       stats={[
@@ -133,7 +133,7 @@ function AllStats({
   data: DashboardResponse;
   personNames: Map<string, string>;
 }) {
-  const { thisMonth, ytdRange } = useTimeLabels(data);
+  const { thisMonth, ytdRange } = timeLabels(data);
   const ytdLabel = buildSettlementLabel(data.ytd_net_settlement, personNames);
   return (
     <StatsGrid
@@ -217,12 +217,12 @@ function BudgetAlerts({ alerts }: { alerts: BudgetAlertResponse[] }) {
                 )
               : 100;
           const style = getHealthStyle(alert.health);
-          const Icon = alert.health === "over_budget" ? AlertCircle : Clock;
+          const Icon = style.icon;
           return (
             <div key={alert.group_id}>
               <div className="mb-1 flex items-center justify-between text-sm">
                 <span className="flex items-center gap-1.5 font-medium text-foreground">
-                  <Icon className={`size-3.5 ${style.color}`} />
+                  {Icon && <Icon className={cn("size-3.5", style.color)} />}
                   {alert.group_name}
                 </span>
                 <span className={`tabular-nums ${style.color}`}>
@@ -551,7 +551,7 @@ export function DashboardPage() {
   );
 
   const monthLabel = data
-    ? `${MONTHS[data.current_month_month - 1] ?? ""} ${data.current_month_year}`
+    ? formatMonthYear(data.current_month_year, data.current_month_month, "long")
     : "";
   const isEmpty =
     data &&

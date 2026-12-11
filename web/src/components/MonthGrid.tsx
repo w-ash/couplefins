@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import type { DateRange } from "@/lib/date-range";
-import { isSingleMonth, MONTHS_SHORT, monthStartEnd } from "@/lib/date-range";
+import { isSingleMonth, monthStartEnd } from "@/lib/date-range";
+import { SHORT_MONTHS } from "@/lib/format";
 
 interface MonthGridProps {
   startDate: string;
@@ -52,7 +53,7 @@ export function MonthGrid({
 
       {/* Month buttons */}
       <div className="grid grid-cols-4 gap-2">
-        {MONTHS_SHORT.map((label, i) => {
+        {SHORT_MONTHS.map((label, i) => {
           const month = i + 1;
           const isSelected =
             selected !== null &&

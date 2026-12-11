@@ -3,7 +3,7 @@ import { Button } from "@/components/Button";
 import { GenericToolResultCard } from "@/components/chat/ToolResultCard";
 import type { ConfirmationState } from "@/lib/chat";
 import { cn } from "@/lib/cn";
-import { formatCurrency, formatMonthYear } from "@/lib/format";
+import { formatCurrency, formatMonthYear, plural } from "@/lib/format";
 
 interface ConfirmationCardProps {
   actionId: string;
@@ -71,7 +71,7 @@ function BulkDetails({ details }: { details: Record<string, unknown> }) {
     <div className="space-y-0.5 text-xs text-muted-foreground">
       <p>
         <span className="font-medium text-foreground">
-          {count} transaction{count !== 1 ? "s" : ""}
+          {plural("transaction", count)}
         </span>
       </p>
       {changes && (

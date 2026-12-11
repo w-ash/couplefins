@@ -20,7 +20,7 @@ import { StatePill } from "@/components/work/StatePill";
 import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/format";
+import { dotted, formatDate } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { PAGE_PADDING } from "@/lib/layout";
 import { itemPath, type TrackerIndex } from "@/lib/work";
@@ -84,7 +84,7 @@ export function WorkDecisionPage() {
                 </span>
               </div>
               <p className="text-sm text-muted-foreground">
-                {[
+                {dotted(
                   decision.decide_by &&
                     `Decide by ${formatDate(decision.decide_by)}`,
                   decider(decision, index),
@@ -92,9 +92,7 @@ export function WorkDecisionPage() {
                     `Owner ${index.names.get(decision.owner_person_id)}`,
                   decision.fallback_option_id &&
                     `Fallback ${index.names.get(decision.fallback_option_id)}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                )}
               </p>
               {decision.outcome && (
                 <p className="text-sm text-foreground">

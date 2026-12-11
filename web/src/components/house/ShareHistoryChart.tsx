@@ -14,7 +14,7 @@ import {
 } from "@/components/insights/chart-tooltip";
 import { formatCurrency, formatMonthYear, formatPercent } from "@/lib/format";
 import { forOwner, type Owner } from "@/lib/house";
-import { getPersonChartColor } from "@/types/person";
+import { getPersonChartColor } from "@/lib/persons";
 
 /** One served month: its label, the point itself, and each owner's percent by id. */
 interface Row {

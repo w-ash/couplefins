@@ -16,7 +16,7 @@ import { PriorityListForm } from "@/components/work/PriorityListForm";
 import { WorkLine } from "@/components/work/WorkLine";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
-import { formatShortDate, plural } from "@/lib/format";
+import { dotted, formatShortDate, plural } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { actionLinkClass } from "@/lib/input-styles";
 import { PAGE_PADDING } from "@/lib/layout";
@@ -140,11 +140,11 @@ export function WorkPage() {
 /** Held and agent changes waiting on the reader, linked to the review page. */
 function ReviewNotice({ view }: { view: FirstViewResponse }) {
   if (view.held === 0 && view.agent_changes === 0) return null;
-  const parts = [
+  const summary = dotted(
     view.held > 0 && `${plural("change", view.held)} held for you`,
     view.agent_changes > 0 &&
       `${plural("agent change", view.agent_changes)} on your items`,
-  ].filter(Boolean);
+  );
   return (
     <Link
       to="/work/review"
@@ -152,7 +152,7 @@ function ReviewNotice({ view }: { view: FirstViewResponse }) {
     >
       <span className="flex items-center gap-2">
         <Inbox className="size-4 shrink-0" aria-hidden />
-        {parts.join(" · ")}
+        {summary}
       </span>
       <span className="font-medium underline">Review</span>
     </Link>
@@ -175,9 +175,7 @@ function Priorities({
           <SectionHeader id="work-priorities" title="Priorities" />
           {view.priority_list_written_at && (
             <p className="text-xs text-muted-foreground">
-              {[writer, formatShortDate(view.priority_list_written_at)]
-                .filter(Boolean)
-                .join(" · ")}
+              {dotted(writer, formatShortDate(view.priority_list_written_at))}
             </p>
           )}
         </div>

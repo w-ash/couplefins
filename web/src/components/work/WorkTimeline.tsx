@@ -1,7 +1,8 @@
 import { History } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/cn";
-import { formatDate, plural } from "@/lib/format";
+import { dotted, formatDate, plural } from "@/lib/format";
+import { stateTone, type Tone } from "@/lib/tone";
 import { DATE_KIND_LABELS, type TrackerIndex } from "@/lib/work";
 import {
   type DateMove,
@@ -14,9 +15,9 @@ import {
   type TimelineRow,
 } from "@/lib/work-visuals";
 import { ItemTitle } from "./ItemTitle";
-import { StatePill, type StateTone, stateTone } from "./StatePill";
+import { StatePill } from "./StatePill";
 
-const BAR: Record<StateTone, string> = {
+const BAR: Record<Tone, string> = {
   destructive: "bg-destructive",
   warning: "bg-warning",
   primary: "bg-primary",
@@ -44,13 +45,12 @@ function datesText(row: TimelineRow): string {
   const { item } = row;
   const finish = dateOf(item, "finish");
   if (row.milestone && finish) return `Milestone · ${formatDate(finish)}`;
-  return (["start", "started", "finish", "booked"] as const)
-    .map((kind) => {
+  return dotted(
+    ...(["start", "started", "finish", "booked"] as const).map((kind) => {
       const value = dateOf(item, kind);
       return value && `${DATE_KIND_LABELS[kind]} ${formatDate(value)}`;
-    })
-    .filter(Boolean)
-    .join(" · ");
+    }),
+  );
 }
 
 /** The week lines and today's line behind every track. */
@@ -230,7 +230,7 @@ export function WorkTimeline({
                     <StatePill state={item.state} />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {[project, datesText(row)].filter(Boolean).join(" · ")}
+                    {dotted(project, datesText(row))}
                   </p>
                   {row.moves.map((move) => (
                     <p

@@ -1,11 +1,4 @@
-import {
-  AlertCircle,
-  CheckCircle2,
-  CopyPlus,
-  Info,
-  PieChart,
-  Plus,
-} from "lucide-react";
+import { CopyPlus, Info, PieChart, Plus } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -41,11 +34,13 @@ import {
 } from "@/lib/budget-filters";
 import { useGroupIconMap } from "@/lib/categories";
 import { getCategoryGroupIcon } from "@/lib/category-icons";
+import { cn } from "@/lib/cn";
 import { stepMonth } from "@/lib/date-range";
 import {
   currentMonth,
   currentYear,
   formatCurrency,
+  formatMonthYear,
   MONTHS,
   useMonthYearParams,
   useResolvedPeriod,
@@ -53,15 +48,12 @@ import {
 import { getHealthStyle } from "@/lib/health-styles";
 import { baseInputClass } from "@/lib/input-styles";
 import { PAGE_PADDING } from "@/lib/layout";
-import { usePersonMaps } from "@/lib/persons";
+import { getPersonBarColor, usePersonMaps } from "@/lib/persons";
 import { useSaved } from "@/lib/query-keys";
-import { getPersonBarColor } from "@/types/person";
 
 function HealthIcon({ health }: { health: string | null }) {
-  const style = getHealthStyle(health);
-  if (!style.iconColor) return null;
-  const Icon = health === "on_track" ? CheckCircle2 : AlertCircle;
-  return <Icon className={`size-4 ${style.iconColor}`} />;
+  const { icon: Icon, iconColor } = getHealthStyle(health);
+  return Icon && <Icon className={cn("size-4", iconColor)} />;
 }
 
 function SummaryStats({
@@ -504,7 +496,8 @@ function BudgetGroupRow({
             id={`delete-budget-${status.group_id}-title`}
             className="font-medium text-foreground"
           >
-            Remove {status.group_name} budget for {MONTHS[month - 1]} {year}?
+            Remove {status.group_name} budget for{" "}
+            {formatMonthYear(year, month, "long")}?
           </h3>
           <p className="mt-2 text-sm text-muted-foreground">
             Monthly tracking for this group will stop.
@@ -892,7 +885,8 @@ export function BudgetPage() {
                     <Card className="flex flex-col items-center py-8 text-center">
                       <CopyPlus className="size-10 text-muted-foreground" />
                       <h2 className="mt-4 text-lg font-medium text-foreground">
-                        Copy budgets from {MONTHS[srcMonth - 1]} {srcYear}
+                        Copy budgets from{" "}
+                        {formatMonthYear(srcYear, srcMonth, "long")}
                       </h2>
                       <p className="mt-1 text-sm text-muted-foreground">
                         Start with your previous amounts and adjust from there

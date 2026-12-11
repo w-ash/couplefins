@@ -61,11 +61,13 @@ import { cn } from "@/lib/cn";
 import {
   formatCurrency,
   formatMonthSpan,
+  formatMonthYear,
   formatShortDate,
   MONTHS,
   plural,
   SHORT_MONTHS,
   useMonthYear,
+  useSetMonthParams,
 } from "@/lib/format";
 import { heroCardClass, PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
 import {
@@ -188,7 +190,7 @@ function CoveredMonthsPicker({
                   : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              {SHORT_MONTHS[m.month - 1]} {m.year}
+              {formatMonthYear(m.year, m.month)}
             </button>
           );
         })}
@@ -753,7 +755,8 @@ function MonthDrilldown({
 
 export function SettleUpPage() {
   const { year, month } = useMonthYear();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const setMonth = useSetMonthParams();
 
   const { data, isLoading, error, refetch } = useGetSettleUpData(
     { year, month },
@@ -811,16 +814,8 @@ export function SettleUpPage() {
     if (!months || hasExplicitMonth || months.length === 0) return;
     if (months.some((m) => m.year === year && m.month === month)) return;
     const newest = months[months.length - 1];
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set("year", String(newest.year));
-        next.set("month", String(newest.month));
-        return next;
-      },
-      { replace: true },
-    );
-  }, [months, hasExplicitMonth, year, month, setSearchParams]);
+    setMonth(newest, { replace: true });
+  }, [months, hasExplicitMonth, year, month, setMonth]);
 
   const rowForUrl = findMonth(months ?? [], year, month);
   const derivedKey = rowForUrl ? ledgerMonthKey(rowForUrl) : null;
@@ -837,15 +832,10 @@ export function SettleUpPage() {
       }
       setCollapsedKey(null);
       if (key !== derivedKey) {
-        setSearchParams((prev) => {
-          const next = new URLSearchParams(prev);
-          next.set("year", String(m.year));
-          next.set("month", String(m.month));
-          return next;
-        });
+        setMonth(m);
       }
     },
-    [expandedKey, derivedKey, setSearchParams],
+    [expandedKey, derivedKey, setMonth],
   );
 
   const isEmpty =
@@ -896,7 +886,7 @@ export function SettleUpPage() {
           />
           <PageEmpty
             icon={<Upload />}
-            heading={`No transactions to settle for ${MONTHS[month - 1]} ${year}`}
+            heading={`No transactions to settle for ${formatMonthYear(year, month, "long")}`}
             description="Upload a CSV to get started with settlement."
             action={
               <EmptyStateActions
@@ -930,9 +920,9 @@ export function SettleUpPage() {
             <Card>
               {data.months.length > 0 && (
                 <p className="mb-4 text-sm text-muted-foreground">
-                  No settlement activity for {MONTHS[month - 1]} {year} —
-                  nothing to settle, but you can still review and lock the
-                  month.
+                  No settlement activity for{" "}
+                  {formatMonthYear(year, month, "long")} — nothing to settle,
+                  but you can still review and lock the month.
                 </p>
               )}
               <div className="space-y-4">{renderDrilldown(year, month)}</div>

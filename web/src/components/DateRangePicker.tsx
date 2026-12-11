@@ -13,11 +13,10 @@ import {
   lastThreeMonths,
   lastYear,
   matchesPreset,
-  parseDate,
   thisMonth,
   thisYear,
-  toDateStr,
 } from "@/lib/date-range";
+import { localISODate, parseDate } from "@/lib/format";
 import { selectInputClass, triggerButtonClass } from "@/lib/input-styles";
 
 import { useClickOutside } from "@/lib/use-click-outside";
@@ -100,8 +99,8 @@ function CalendarRange({
       setPendingRange(range);
       if (range?.from && range?.to) {
         onRangeChange({
-          startDate: toDateStr(range.from),
-          endDate: toDateStr(range.to),
+          startDate: localISODate(range.from),
+          endDate: localISODate(range.to),
         });
       }
     },
@@ -172,7 +171,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function isValidDateStr(s: string): boolean {
   if (!DATE_RE.test(s)) return false;
   const d = parseDate(s);
-  return toDateStr(d) === s;
+  return localISODate(d) === s;
 }
 
 function DateInputFields({

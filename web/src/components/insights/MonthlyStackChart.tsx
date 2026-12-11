@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatCurrency, MONTHS } from "@/lib/format";
+import { formatCurrency, formatMonthYear } from "@/lib/format";
 import type { MonthlyStack, StackRow } from "@/lib/insights-data";
 import { ChartTooltipRow, ChartTooltipShell } from "./chart-tooltip";
 
@@ -33,7 +33,7 @@ function StackTooltip({
   return (
     <ChartTooltipShell>
       <ChartTooltipRow
-        label={`${MONTHS[row.month - 1]} ${year}`}
+        label={formatMonthYear(year, row.month, "long")}
         value={formatCurrency(row.total)}
       />
       {segments.map((s) => (
@@ -47,7 +47,7 @@ function StackTooltip({
       ))}
       {row.priorYearTotal != null && row.priorYearTotal > 0 && (
         <ChartTooltipRow
-          label={`${MONTHS[row.month - 1]} ${year - 1}`}
+          label={formatMonthYear(year - 1, row.month, "long")}
           value={formatCurrency(row.priorYearTotal)}
           muted
         />

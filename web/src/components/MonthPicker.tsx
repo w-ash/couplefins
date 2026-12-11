@@ -1,13 +1,17 @@
 import { Calendar } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MonthGrid } from "@/components/MonthGrid";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/cn";
 import type { DateRange } from "@/lib/date-range";
 import { isSingleMonth, monthStartEnd } from "@/lib/date-range";
-import { currentMonth, currentYear, MONTHS } from "@/lib/format";
+import {
+  currentMonth,
+  currentYear,
+  formatMonthYear,
+  useSetMonthParams,
+} from "@/lib/format";
 import { triggerButtonClass } from "@/lib/input-styles";
 import { useClickOutside } from "@/lib/use-click-outside";
 
@@ -27,7 +31,7 @@ export function MonthPicker({
   const isMobile = useIsMobile();
   useClickOutside(ref, open && !isMobile, close);
 
-  const [, setSearchParams] = useSearchParams();
+  const setMonth = useSetMonthParams();
 
   const pending = value === null;
   // Today only anchors the (unreachable) grid while pending — the label says
@@ -36,7 +40,9 @@ export function MonthPicker({
     year: currentYear(),
     month: currentMonth(),
   };
-  const label = pending ? "Loading month" : `${MONTHS[month - 1]} ${year}`;
+  const label = pending
+    ? "Loading month"
+    : formatMonthYear(year, month, "long");
 
   const { startDate, endDate } = useMemo(
     () => monthStartEnd(year, month),
@@ -47,16 +53,11 @@ export function MonthPicker({
     (range: DateRange) => {
       const selected = isSingleMonth(range.startDate, range.endDate);
       if (selected) {
-        setSearchParams((prev) => {
-          const next = new URLSearchParams(prev);
-          next.set("year", String(selected.year));
-          next.set("month", String(selected.month));
-          return next;
-        });
+        setMonth(selected);
       }
       setOpen(false);
     },
-    [setSearchParams],
+    [setMonth],
   );
 
   return (

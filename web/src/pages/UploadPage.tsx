@@ -45,12 +45,13 @@ import {
   amountColorClass,
   formatCurrency,
   formatDate,
+  formatMonthYear,
   formatSplit,
-  MONTHS,
   plural,
 } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
+import { getPersonAccentColor } from "@/lib/persons";
 import { useSaved } from "@/lib/query-keys";
 import {
   type PreviewScopeInput,
@@ -58,7 +59,6 @@ import {
   previewScopeKind,
 } from "@/lib/transaction-filters";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
-import { getPersonAccentColor } from "@/types/person";
 
 const PREVIEW_LIMIT = 5;
 const MAX_CSV_SIZE = 10 * 1024 * 1024;
@@ -462,7 +462,7 @@ function ConfirmedCard({
 }) {
   const uploadMonth = deriveUploadMonth(preview);
   const monthLabel = uploadMonth
-    ? `${MONTHS[uploadMonth.month - 1]} ${uploadMonth.year}`
+    ? formatMonthYear(uploadMonth.year, uploadMonth.month, "long")
     : null;
 
   const householdCount = preview

@@ -12,7 +12,7 @@ const NO_SNAPSHOT = "No figures from the plan model yet.";
 export function AsOf({ asOf }: { asOf: string }) {
   return (
     <p className="text-xs text-muted-foreground">
-      From the plan model, as of {formatFullDate(`${asOf}T00:00:00`)}
+      From the plan model, as of {formatFullDate(asOf)}
     </p>
   );
 }

@@ -13,7 +13,12 @@ import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { useTemporary } from "@/hooks/useTemporary";
 import { downloadAdjustmentCsv } from "@/lib/adjustments";
-import { formatCurrency, formatDate, MONTHS, plural } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatMonthYear,
+  plural,
+} from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { tableHeaderRowClass } from "@/lib/layout";
 
@@ -73,7 +78,7 @@ export function AdjustmentExportDialog({
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const hasAccount = (person?.adjustment_account ?? "").trim() !== "";
-  const monthLabel = `${MONTHS[month - 1]} ${year}`;
+  const monthLabel = formatMonthYear(year, month, "long");
 
   const handleDownload = useCallback(async () => {
     if (!personId) return;

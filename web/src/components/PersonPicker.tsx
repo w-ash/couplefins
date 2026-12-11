@@ -1,5 +1,5 @@
 import type { AuthPersonResponse } from "@/api/generated/model";
-import { PERSON_ACCENT_COLORS } from "@/types/person";
+import { PERSON_ACCENT_COLORS } from "@/lib/persons";
 
 export function PersonPicker({
   persons,

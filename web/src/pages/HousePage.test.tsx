@@ -731,12 +731,14 @@ describe("HousePage", () => {
       );
       expect(late).toHaveTextContent("Late");
       expect(within(late as HTMLElement).getByText("Late")).toHaveClass(
-        "text-negative",
+        "text-destructive-muted-foreground",
       );
       const tax = rows.find((r) => r.textContent?.includes("Property tax"));
       expect(tax).toHaveTextContent("Due");
       expect(within(section).getByText("Water bill")).toBeInTheDocument();
-      expect(within(section).getByText("Paid")).toHaveClass("text-positive");
+      expect(within(section).getByText("Paid")).toHaveClass(
+        "text-primary-muted-foreground",
+      );
     });
 
     it("lists candidate rows and marks the chosen one paid", async () => {
