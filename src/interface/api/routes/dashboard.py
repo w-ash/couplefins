@@ -3,11 +3,9 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
+from src.application.use_cases import dashboard
 from src.application.use_cases._shared.command_validators import Scope
-from src.application.use_cases.get_dashboard import (
-    GetDashboardCommand,
-    GetDashboardUseCase,
-)
+from src.application.use_cases.dashboard import GetDashboardCommand
 from src.domain.entities.person import Person
 from src.interface.api.dependencies import get_current_user
 from src.interface.api.schemas.dashboard import DashboardResponse
@@ -27,7 +25,5 @@ async def get_dashboard(
     command = GetDashboardCommand(
         year=year or now.year, month=month, scope=scope, person_id=person_id
     )
-    result = await execute_use_case(
-        lambda uow: GetDashboardUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(dashboard.get_dashboard, command)
     return DashboardResponse.from_result(result)

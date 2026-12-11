@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from src.application.use_cases._shared.transaction_reads import TransactionShares
 from src.application.use_cases._shared.upload_status import UploadStatus
-from src.application.use_cases.get_reconciliation import (
+from src.application.use_cases.reconciliation import (
     GetReconciliationResult,
     ReconciliationScope,
 )

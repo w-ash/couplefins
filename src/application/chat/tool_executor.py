@@ -54,31 +54,21 @@ from src.application.use_cases.adjustments import (
     PreviewAdjustmentsResult,
     preview_adjustments,
 )
-from src.application.use_cases.budgets import list_budgets
+from src.application.use_cases.budgets import (
+    GetBudgetOverviewCommand,
+    GetBudgetOverviewResult,
+    get_budget_overview,
+    list_budgets,
+)
 from src.application.use_cases.categories import (
     CategoryGroupWithCategories,
     list_category_groups,
     list_unmapped_categories,
 )
-from src.application.use_cases.get_budget_overview import (
-    GetBudgetOverviewCommand,
-    GetBudgetOverviewResult,
-    GetBudgetOverviewUseCase,
-)
-from src.application.use_cases.get_dashboard import (
+from src.application.use_cases.dashboard import (
     GetDashboardCommand,
     GetDashboardResult,
-    GetDashboardUseCase,
-)
-from src.application.use_cases.get_reconciliation import (
-    GetReconciliationCommand,
-    GetReconciliationResult,
-    GetReconciliationUseCase,
-)
-from src.application.use_cases.get_spending_trends import (
-    GetSpendingTrendsCommand,
-    GetSpendingTrendsResult,
-    GetSpendingTrendsUseCase,
+    get_dashboard,
 )
 from src.application.use_cases.get_upload_history import (
     GetUploadHistoryCommand,
@@ -89,6 +79,16 @@ from src.application.use_cases.house import (
     HOUSE_SECTIONS,
     GetHouseResult,
     get_house,
+)
+from src.application.use_cases.insights import (
+    GetSpendingTrendsCommand,
+    GetSpendingTrendsResult,
+    get_spending_trends,
+)
+from src.application.use_cases.reconciliation import (
+    GetReconciliationCommand,
+    GetReconciliationResult,
+    get_reconciliation,
 )
 from src.application.use_cases.settle_up import (
     GetSettleUpDataCommand,
@@ -296,7 +296,7 @@ async def handle_budget_overview(
         person_id=person_for_scope(scope, ctx.current_user),
     )
     result: GetBudgetOverviewResult = await execute_use_case(
-        lambda uow: GetBudgetOverviewUseCase().execute(command, uow)
+        get_budget_overview, command
     )
 
     overview = result.overview
@@ -429,7 +429,7 @@ async def handle_spending_trends(
         person_id=person_for_scope(scope, ctx.current_user),
     )
     result: GetSpendingTrendsResult = await execute_use_case(
-        lambda uow: GetSpendingTrendsUseCase().execute(command, uow)
+        get_spending_trends, command
     )
 
     groups: dict[str, list[dict[str, object]]] = {}
@@ -808,7 +808,7 @@ async def handle_get_reconciliation_report(
 
     command = GetReconciliationCommand.from_month(year, month)
     result: GetReconciliationResult = await execute_use_case(
-        lambda uow: GetReconciliationUseCase().execute(command, uow)
+        get_reconciliation, command
     )
     s = result.summary
 
@@ -956,9 +956,7 @@ async def handle_get_dashboard_summary(
         scope=scope,
         person_id=person_for_scope(scope, ctx.current_user),
     )
-    result: GetDashboardResult = await execute_use_case(
-        lambda uow: GetDashboardUseCase().execute(command, uow)
-    )
+    result: GetDashboardResult = await execute_use_case(get_dashboard, command)
 
     summary: dict[str, object] = {
         "year": year,

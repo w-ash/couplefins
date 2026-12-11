@@ -1,5 +1,5 @@
 from collections.abc import Collection
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -394,198 +394,178 @@ def _compute_personal_scope_data(  # ruff: ignore[too-many-arguments, too-many-p
     )
 
 
-@define(slots=True)
-class GetDashboardUseCase:
-    async def execute(  # ruff: ignore[too-many-locals]
-        self, command: GetDashboardCommand, uow: UnitOfWorkProtocol
-    ) -> GetDashboardResult:
-        async with uow:
-            ctx = await load_reconciliation_context(uow)
+async def get_dashboard(  # ruff: ignore[too-many-locals]
+    uow: UnitOfWorkProtocol, command: GetDashboardCommand, *, today: date | None = None
+) -> GetDashboardResult:
+    """The Dashboard for one year: spending, budgets, and the settlement history by
+    month. With no month named, it opens on the active month as of `today` (today in UTC
+    when None)."""
+    ctx = await load_reconciliation_context(uow)
 
-            all_year_txs = await fetch_year_spending_rows(
-                uow, command.year, command.scope, ctx
-            )
-            household_txs = (
-                all_year_txs
-                if command.scope == "household"
-                else [tx for tx in all_year_txs if tx.household]
-            )
+    all_year_txs = await fetch_year_spending_rows(uow, command.year, command.scope, ctx)
+    household_txs = (
+        all_year_txs
+        if command.scope == "household"
+        else [tx for tx in all_year_txs if tx.household]
+    )
 
-            by_month_household = by_month_number(household_txs, lambda tx: tx.date)
+    by_month_household = by_month_number(household_txs, lambda tx: tx.date)
 
-            # Settlement math runs on the all-time ledger over
-            # payer_percentage < 100 rows regardless of the household flag —
-            # a different universe than the spending aggregations above.
-            loaded = await load_ledger(uow, ctx)
-            ledger, settlements = loaded.ledger, loaded.settlements
-            year_rows = {m.month: m for m in ledger.months if m.year == command.year}
+    # Settlement math runs on the all-time ledger over
+    # payer_percentage < 100 rows regardless of the household flag —
+    # a different universe than the spending aggregations above.
+    loaded = await load_ledger(uow, ctx)
+    ledger, settlements = loaded.ledger, loaded.settlements
+    year_rows = {m.month: m for m in ledger.months if m.year == command.year}
 
-            year_periods = await uow.reconciliation_periods.get_by_year(command.year)
-            finalized_months = {p.month for p in year_periods if p.is_finalized}
+    year_periods = await uow.reconciliation_periods.get_by_year(command.year)
+    finalized_months = {p.month for p in year_periods if p.is_finalized}
 
-            now = datetime.now(tz=UTC)
-            active_month = (
-                command.month
-                if command.month is not None
-                else _resolve_active_month(
-                    set(year_rows) | set(by_month_household),
-                    finalized_months,
-                    now.month,
-                )
-            )
+    today = today or datetime.now(UTC).date()
+    active_month = (
+        command.month
+        if command.month is not None
+        else _resolve_active_month(
+            set(year_rows) | set(by_month_household),
+            finalized_months,
+            today.month,
+        )
+    )
 
-            # Reconcile household months (shared across all scopes)
-            month_summaries = reconcile_all_months(
-                by_month_household,
-                ctx.persons,
-                ctx.categories,
-                ctx.category_groups,
-                command.year,
-            )
-            start, end = month_bounds(command.year, active_month)
-            current_month = month_summaries.get(
-                active_month,
-                reconcile(
-                    [],
-                    ctx.persons,
-                    ctx.categories,
-                    ctx.category_groups,
-                    start_date=start,
-                    end_date=end,
+    # Reconcile household months (shared across all scopes)
+    month_summaries = reconcile_all_months(
+        by_month_household,
+        ctx.persons,
+        ctx.categories,
+        ctx.category_groups,
+        command.year,
+    )
+    start, end = month_bounds(command.year, active_month)
+    current_month = month_summaries.get(
+        active_month,
+        reconcile(
+            [],
+            ctx.persons,
+            ctx.categories,
+            ctx.category_groups,
+            start_date=start,
+            end_date=end,
+        ),
+    )
+    # The summary's spending figures describe household rows; its
+    # settlement figure must cover all settlement-relevant rows.
+    active_row = year_rows.get(active_month)
+    current_month = evolve(
+        current_month,
+        settlement=(
+            active_row.charged
+            if active_row is not None and active_row.charged is not None
+            else compute_gross_settlement([], ctx.person_ids)
+        ),
+    )
+
+    ytd_household_txs = [tx for tx in household_txs if tx.date.month <= active_month]
+    ytd_rows = [row for month, row in year_rows.items() if month <= active_month]
+    ytd_gross_settlement = sum_settlement_results(
+        (row.charged for row in ytd_rows), ctx.person_ids
+    )
+
+    # True household spending (all household=true, including no-split),
+    # through the same lens Budget and Insights use; refunds net.
+    household_spending_month = total_spending(
+        HouseholdLens(), by_month_household.get(active_month, [])
+    )
+    household_spending_ytd = total_spending(HouseholdLens(), ytd_household_txs)
+
+    uploads = await uow.uploads.get_by_person_ids_with_transactions_in_period(
+        ctx.person_ids, command.year, active_month
+    )
+    upload_statuses = build_upload_statuses(ctx.persons, uploads)
+
+    current_period = next((p for p in year_periods if p.month == active_month), None)
+
+    # Scope-specific data
+    all_data: _AllScopeData | None = None
+    personal_data: _PersonalScopeData | None = None
+
+    if command.scope == "all":
+        all_data = _compute_all_scope_data(all_year_txs, active_month)
+
+    if command.scope == "personal" and command.person_id is not None:
+        category_lookup = build_category_lookup(ctx.categories, ctx.category_groups)
+        personal_year_budgets = await uow.category_group_budgets.get_by_year(
+            command.year, command.person_id
+        )
+        personal_month_budgets = [
+            b for b in personal_year_budgets if b.month == active_month
+        ]
+        personal_data = _compute_personal_scope_data(
+            all_year_txs,
+            PersonalLens(command.person_id, ctx.person_ids),
+            active_month,
+            command.year,
+            personal_month_budgets,
+            personal_year_budgets,
+            category_lookup,
+            ctx.category_groups,
+        )
+        upload_statuses = [
+            us for us in upload_statuses if us.person_id == command.person_id
+        ]
+
+    return GetDashboardResult(
+        scope=command.scope,
+        current_person_id=command.person_id,
+        current_month=current_month,
+        upload_statuses=upload_statuses,
+        household_spending_month=household_spending_month,
+        household_spending_ytd=household_spending_ytd,
+        ytd_settlement=ytd_gross_settlement,
+        # What's still unpaid across the year's months through the
+        # active month (payments already netted by the ledger).
+        ytd_net_settlement=sum_settlement_results(
+            (row.balance for row in ytd_rows),
+            ctx.person_ids,
+        ),
+        # Annotation-independent: everything paid during this year.
+        ytd_total_settled=sum(
+            (s.amount for s in settlements if s.settled_at.year == command.year),
+            Decimal(0),
+        ),
+        settlement_year=year_row(ledger.years, command.year),
+        # All-time figures — chat's dashboard summary reads these.
+        outstanding_balance=ledger.outstanding,
+        outstanding_span=ledger.span,
+        month_history=_build_month_history(
+            _MonthHistoryInputs(
+                summaries=month_summaries,
+                year=command.year,
+                finalized_months=finalized_months,
+                ledger_rows=year_rows,
+                settled_at_by_month=_settled_at_by_month(ledger, settlements),
+                by_month_household=by_month_household,
+                all_spending_by_month=(
+                    all_data.spending_by_month if all_data else None
                 ),
             )
-            # The summary's spending figures describe household rows; its
-            # settlement figure must cover all settlement-relevant rows.
-            active_row = year_rows.get(active_month)
-            current_month = evolve(
-                current_month,
-                settlement=(
-                    active_row.charged
-                    if active_row is not None and active_row.charged is not None
-                    else compute_gross_settlement([], ctx.person_ids)
-                ),
-            )
-
-            ytd_household_txs = [
-                tx for tx in household_txs if tx.date.month <= active_month
-            ]
-            ytd_rows = [
-                row for month, row in year_rows.items() if month <= active_month
-            ]
-            ytd_gross_settlement = sum_settlement_results(
-                (row.charged for row in ytd_rows), ctx.person_ids
-            )
-
-            # True household spending (all household=true, including no-split),
-            # through the same lens Budget and Insights use; refunds net.
-            household_spending_month = total_spending(
-                HouseholdLens(), by_month_household.get(active_month, [])
-            )
-            household_spending_ytd = total_spending(HouseholdLens(), ytd_household_txs)
-
-            uploads = await uow.uploads.get_by_person_ids_with_transactions_in_period(
-                ctx.person_ids, command.year, active_month
-            )
-            upload_statuses = build_upload_statuses(ctx.persons, uploads)
-
-            current_period = next(
-                (p for p in year_periods if p.month == active_month), None
-            )
-
-            # Scope-specific data
-            all_data: _AllScopeData | None = None
-            personal_data: _PersonalScopeData | None = None
-
-            if command.scope == "all":
-                all_data = _compute_all_scope_data(all_year_txs, active_month)
-
-            if command.scope == "personal" and command.person_id is not None:
-                category_lookup = build_category_lookup(
-                    ctx.categories, ctx.category_groups
-                )
-                personal_year_budgets = await uow.category_group_budgets.get_by_year(
-                    command.year, command.person_id
-                )
-                personal_month_budgets = [
-                    b for b in personal_year_budgets if b.month == active_month
-                ]
-                personal_data = _compute_personal_scope_data(
-                    all_year_txs,
-                    PersonalLens(command.person_id, ctx.person_ids),
-                    active_month,
-                    command.year,
-                    personal_month_budgets,
-                    personal_year_budgets,
-                    category_lookup,
-                    ctx.category_groups,
-                )
-                upload_statuses = [
-                    us for us in upload_statuses if us.person_id == command.person_id
-                ]
-
-            return GetDashboardResult(
-                scope=command.scope,
-                current_person_id=command.person_id,
-                current_month=current_month,
-                upload_statuses=upload_statuses,
-                household_spending_month=household_spending_month,
-                household_spending_ytd=household_spending_ytd,
-                ytd_settlement=ytd_gross_settlement,
-                # What's still unpaid across the year's months through the
-                # active month (payments already netted by the ledger).
-                ytd_net_settlement=sum_settlement_results(
-                    (row.balance for row in ytd_rows),
-                    ctx.person_ids,
-                ),
-                # Annotation-independent: everything paid during this year.
-                ytd_total_settled=sum(
-                    (
-                        s.amount
-                        for s in settlements
-                        if s.settled_at.year == command.year
-                    ),
-                    Decimal(0),
-                ),
-                settlement_year=year_row(ledger.years, command.year),
-                # All-time figures — chat's dashboard summary reads these.
-                outstanding_balance=ledger.outstanding,
-                outstanding_span=ledger.span,
-                month_history=_build_month_history(
-                    _MonthHistoryInputs(
-                        summaries=month_summaries,
-                        year=command.year,
-                        finalized_months=finalized_months,
-                        ledger_rows=year_rows,
-                        settled_at_by_month=_settled_at_by_month(ledger, settlements),
-                        by_month_household=by_month_household,
-                        all_spending_by_month=(
-                            all_data.spending_by_month if all_data else None
-                        ),
-                    )
-                ),
-                persons=ctx.persons,
-                unmapped_categories=find_all_unmapped_categories(
-                    ctx.categories,
-                    {tx.category for tx in by_month_household.get(active_month, [])},
-                ),
-                is_finalized=current_period.is_finalized if current_period else False,
-                finalized_at=current_period.finalized_at if current_period else None,
-                my_spending_month=(
-                    personal_data.spending_month if personal_data else None
-                ),
-                my_household_share_month=(
-                    personal_data.household_share_month if personal_data else None
-                ),
-                my_personal_spending_month=(
-                    personal_data.personal_spending_month if personal_data else None
-                ),
-                my_spending_ytd=(personal_data.spending_ytd if personal_data else None),
-                personal_month_history=(
-                    personal_data.month_history if personal_data else None
-                ),
-                budget_alerts=(personal_data.budget_alerts if personal_data else None),
-                total_all_spending_month=(
-                    all_data.month_spending if all_data else None
-                ),
-                total_all_spending_ytd=(all_data.ytd_spending if all_data else None),
-            )
+        ),
+        persons=ctx.persons,
+        unmapped_categories=find_all_unmapped_categories(
+            ctx.categories,
+            {tx.category for tx in by_month_household.get(active_month, [])},
+        ),
+        is_finalized=current_period.is_finalized if current_period else False,
+        finalized_at=current_period.finalized_at if current_period else None,
+        my_spending_month=(personal_data.spending_month if personal_data else None),
+        my_household_share_month=(
+            personal_data.household_share_month if personal_data else None
+        ),
+        my_personal_spending_month=(
+            personal_data.personal_spending_month if personal_data else None
+        ),
+        my_spending_ytd=(personal_data.spending_ytd if personal_data else None),
+        personal_month_history=(personal_data.month_history if personal_data else None),
+        budget_alerts=(personal_data.budget_alerts if personal_data else None),
+        total_all_spending_month=(all_data.month_spending if all_data else None),
+        total_all_spending_ytd=(all_data.ytd_spending if all_data else None),
+    )

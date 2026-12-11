@@ -3,9 +3,9 @@ from decimal import Decimal
 
 import pytest
 
-from src.application.use_cases.get_spending_trends import (
+from src.application.use_cases.insights import (
     GetSpendingTrendsCommand,
-    GetSpendingTrendsUseCase,
+    get_spending_trends,
 )
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ValidationError
@@ -54,7 +54,7 @@ async def test_happy_path() -> None:
     # selected month, so leaving this to the real-clock default would make
     # the assertion depend on what month the test happens to run in.
     command = GetSpendingTrendsCommand(year=2026, month=2)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert result.year == 2026
     assert len(result.trends.monthly_group_spending) == 2
@@ -91,7 +91,7 @@ async def test_ytd_bounded_at_selected_month() -> None:
     ]
 
     command = GetSpendingTrendsCommand(year=2026, month=2)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     # Per-month lists still cover the whole year (sparklines want the shape)...
     assert len(result.trends.monthly_totals) == 3
@@ -103,7 +103,7 @@ async def test_no_data() -> None:
     uow, _ = _setup_uow()
 
     command = GetSpendingTrendsCommand(year=2026)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert result.year == 2026
     assert result.trends.monthly_group_spending == []
@@ -149,7 +149,7 @@ async def test_comparison_cards_computed() -> None:
     ]
 
     command = GetSpendingTrendsCommand(year=2026, month=3)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert result.month == 3
     assert len(result.comparison_cards) == 1
@@ -184,7 +184,7 @@ async def test_past_year_ytd_spans_full_year() -> None:
     uow.transactions.get_settlement_relevant_by_date_range.return_value = txs
 
     command = GetSpendingTrendsCommand(year=2000)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert result.trends.group_summaries[0].ytd_total == Decimal("100.00")
 
@@ -193,7 +193,7 @@ async def test_persons_included() -> None:
     uow, _ = _setup_uow()
 
     command = GetSpendingTrendsCommand(year=2026)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert len(result.persons) == 2
     names = {p.name for p in result.persons}
@@ -225,7 +225,7 @@ async def test_comparison_year_returns_both_years() -> None:
     )
 
     command = GetSpendingTrendsCommand(year=2026, comparison_year=2025)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert len(result.trends.monthly_group_spending) == 1
     assert result.trends.monthly_group_spending[0].amount == Decimal("80.00")
@@ -249,7 +249,7 @@ async def test_comparison_year_defaults_to_the_year_before() -> None:
     ]
 
     command = GetSpendingTrendsCommand(year=2026)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert [m.year for m in result.comparison_monthly_group_spending] == [2025]
 
@@ -267,7 +267,7 @@ async def test_with_comparison_false_skips_the_second_year() -> None:
     ]
 
     command = GetSpendingTrendsCommand(year=2026, with_comparison=False)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert result.comparison_monthly_group_spending == []
     uow.transactions.get_household_by_year.assert_awaited_once_with(2026)
@@ -289,7 +289,7 @@ async def test_comparison_year_no_data() -> None:
     )
 
     command = GetSpendingTrendsCommand(year=2026, comparison_year=2025)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     assert result.comparison_monthly_group_spending == []
 
@@ -342,7 +342,7 @@ async def test_personal_scope_reads_all_rows() -> None:
     command = GetSpendingTrendsCommand(
         year=2026, month=1, scope="personal", person_id=ALICE.id
     )
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     uow.transactions.get_household_by_year.assert_not_called()
     # Alice's half of dinner + Bob's spot for her; Bob's own row excluded.
@@ -370,7 +370,7 @@ async def test_personal_scope_comparison_year_uses_same_lens() -> None:
     command = GetSpendingTrendsCommand(
         year=2026, month=3, scope="personal", person_id=ALICE.id, comparison_year=2025
     )
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     uow.transactions.get_household_by_year.assert_not_called()
     assert result.comparison_monthly_group_spending[0].amount == Decimal("50.00")
@@ -379,8 +379,8 @@ async def test_personal_scope_comparison_year_uses_same_lens() -> None:
 async def test_household_scope_fetches_household_rows() -> None:
     uow, _food_group = _setup_uow()
 
-    result = await GetSpendingTrendsUseCase().execute(
-        GetSpendingTrendsCommand(year=2026, month=1), uow
+    result = await get_spending_trends(
+        uow, GetSpendingTrendsCommand(year=2026, month=1)
     )
 
     uow.transactions.get_by_year.assert_not_called()
@@ -422,7 +422,8 @@ async def test_transfer_rows_excluded_in_both_scopes_and_comparison_year() -> No
         ("household", None, Decimal("80.00")),
         ("personal", ALICE.id, Decimal("40.00")),
     ):
-        result = await GetSpendingTrendsUseCase().execute(
+        result = await get_spending_trends(
+            uow,
             GetSpendingTrendsCommand(
                 year=2026,
                 month=1,
@@ -430,7 +431,6 @@ async def test_transfer_rows_excluded_in_both_scopes_and_comparison_year() -> No
                 person_id=person_id,
                 comparison_year=2025,
             ),
-            uow,
         )
         assert [g.group_id for g in result.trends.group_summaries] == [food_group.id]
         assert result.trends.group_summaries[0].ytd_total == expected
@@ -469,8 +469,8 @@ async def test_flows_cover_the_month_and_year_to_date() -> None:
     uow, food_group = _setup_uow()
     uow.transactions.get_household_by_year.return_value = _year_rows(ALICE.id, BOB.id)
 
-    result = await GetSpendingTrendsUseCase().execute(
-        GetSpendingTrendsCommand(year=2026, month=2), uow
+    result = await get_spending_trends(
+        uow, GetSpendingTrendsCommand(year=2026, month=2)
     )
 
     assert [(c.source_person_id, c.amount) for c in result.month_flow.cells] == [
@@ -489,8 +489,8 @@ async def test_past_year_ytd_flow_spans_full_year() -> None:
     uow, _ = _setup_uow()
     uow.transactions.get_household_by_year.return_value = _year_rows(ALICE.id, BOB.id)
 
-    result = await GetSpendingTrendsUseCase().execute(
-        GetSpendingTrendsCommand(year=2026, month=1), uow
+    result = await get_spending_trends(
+        uow, GetSpendingTrendsCommand(year=2026, month=1)
     )
     # 2026 is the current year in this suite's clock only if it is; pin the
     # rule instead: a completed year's YTD flow covers all twelve months.
@@ -503,8 +503,8 @@ async def test_category_comparisons_computed() -> None:
     uow, _ = _setup_uow()
     uow.transactions.get_household_by_year.return_value = _year_rows(ALICE.id, BOB.id)
 
-    result = await GetSpendingTrendsUseCase().execute(
-        GetSpendingTrendsCommand(year=2026, month=3), uow
+    result = await get_spending_trends(
+        uow, GetSpendingTrendsCommand(year=2026, month=3)
     )
 
     [comparison] = result.category_comparisons
@@ -531,7 +531,7 @@ async def test_no_year_anchors_on_the_latest_spending_month() -> None:
         ),
     ]
 
-    result = await GetSpendingTrendsUseCase().execute(GetSpendingTrendsCommand(), uow)
+    result = await get_spending_trends(uow, GetSpendingTrendsCommand())
 
     assert (result.year, result.month) == (2026, 8)
     # The row fetch must run on the resolved year, not the calendar one.
@@ -558,7 +558,7 @@ async def test_no_year_anchors_on_a_previous_year() -> None:
         else []
     )
 
-    result = await GetSpendingTrendsUseCase().execute(GetSpendingTrendsCommand(), uow)
+    result = await get_spending_trends(uow, GetSpendingTrendsCommand())
 
     assert (result.year, result.month) == (2020, 12)
     assert result.trends.group_summaries[0].ytd_total == Decimal("40.00")
@@ -590,7 +590,7 @@ async def test_ytd_stops_at_the_viewed_month_in_a_past_year() -> None:
     )
 
     command = GetSpendingTrendsCommand(year=2020, month=3)
-    result = await GetSpendingTrendsUseCase().execute(command, uow)
+    result = await get_spending_trends(uow, command)
 
     # The sparklines still see September; the YTD total does not.
     assert len(result.trends.monthly_totals) == 2
@@ -601,7 +601,7 @@ async def test_ytd_stops_at_the_viewed_month_in_a_past_year() -> None:
 async def test_no_year_falls_back_to_today_when_there_are_no_transactions() -> None:
     uow, _ = _setup_uow()
 
-    result = await GetSpendingTrendsUseCase().execute(GetSpendingTrendsCommand(), uow)
+    result = await get_spending_trends(uow, GetSpendingTrendsCommand())
 
     now = datetime.now(UTC)
     assert (result.year, result.month) == (now.year, now.month)
@@ -625,7 +625,7 @@ async def test_no_year_compares_against_the_year_before_the_anchor() -> None:
         else []
     )
 
-    result = await GetSpendingTrendsUseCase().execute(GetSpendingTrendsCommand(), uow)
+    result = await get_spending_trends(uow, GetSpendingTrendsCommand())
 
     assert result.comparison_monthly_group_spending[0].year == 2025
 
@@ -633,8 +633,8 @@ async def test_no_year_compares_against_the_year_before_the_anchor() -> None:
 async def test_a_named_year_never_reaches_for_the_anchor() -> None:
     uow, _ = _setup_uow()
 
-    result = await GetSpendingTrendsUseCase().execute(
-        GetSpendingTrendsCommand(year=2026, month=2), uow
+    result = await get_spending_trends(
+        uow, GetSpendingTrendsCommand(year=2026, month=2)
     )
 
     assert (result.year, result.month) == (2026, 2)
@@ -649,8 +649,6 @@ async def test_a_month_without_a_year_keeps_the_month() -> None:
         2025, 11, 20
     )
 
-    result = await GetSpendingTrendsUseCase().execute(
-        GetSpendingTrendsCommand(month=3), uow
-    )
+    result = await get_spending_trends(uow, GetSpendingTrendsCommand(month=3))
 
     assert (result.year, result.month) == (2025, 3)

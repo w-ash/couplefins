@@ -1,7 +1,7 @@
 """The reads module is the only place use cases read transaction lists,
 and the only place the transfer rule is applied. Two grep gates enforce it."""
 
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 import re
@@ -199,7 +199,10 @@ async def test_resolve_period_anchors_within_a_named_year() -> None:
         2024, 11, 4
     )
 
-    assert await resolve_period(uow, ctx, 2024, None) == (2024, 11)
+    assert await resolve_period(uow, ctx, 2024, None, today=date(2026, 7, 14)) == (
+        2024,
+        11,
+    )
     uow.transactions.get_latest_household_transaction_date.assert_called_once_with(
         excluding_categories=ctx.non_spending_categories, year=2024
     )
@@ -209,7 +212,7 @@ async def test_resolve_period_takes_an_explicit_month_without_asking() -> None:
     """Both named leaves nothing to resolve, so the anchor query is skipped."""
     uow, ctx = await _ctx()
 
-    assert await resolve_period(uow, ctx, 2024, 3) == (2024, 3)
+    assert await resolve_period(uow, ctx, 2024, 3, today=date(2026, 7, 14)) == (2024, 3)
     uow.transactions.get_latest_household_transaction_date.assert_not_called()
 
 
@@ -217,8 +220,8 @@ async def test_resolve_period_falls_back_to_today_in_an_empty_year() -> None:
     uow, ctx = await _ctx()
     uow.transactions.get_latest_household_transaction_date.return_value = None
 
-    year, month = await resolve_period(uow, ctx, 2024, None)
-    assert (year, month) == (2024, datetime.now(UTC).month)
+    year, month = await resolve_period(uow, ctx, 2024, None, today=date(2026, 7, 14))
+    assert (year, month) == (2024, 7)
 
 
 async def test_latest_spending_month_is_none_without_rows() -> None:

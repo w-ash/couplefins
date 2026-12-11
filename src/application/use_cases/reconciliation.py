@@ -114,75 +114,71 @@ class GetReconciliationResult:
     shares: dict[UUID, TransactionShares]
 
 
-@define(slots=True)
-class GetReconciliationUseCase:
-    async def execute(
-        self, command: GetReconciliationCommand, uow: UnitOfWorkProtocol
-    ) -> GetReconciliationResult:
-        async with uow:
-            ctx = await load_reconciliation_context(uow)
-            window = (command.start_date, command.end_date)
-            rows = await fetch_scoped_rows(
-                uow,
-                ctx,
-                window,
-                command.scope,
-                command.person_id,
-                tag_filter=command.tag_filter,
-            )
-            transactions = rows.listed
-            uploads = (
-                await uow.uploads.get_by_person_ids_with_transactions_in_date_range(
-                    ctx.person_ids, command.start_date, command.end_date
-                )
-            )
+async def get_reconciliation(
+    uow: UnitOfWorkProtocol, command: GetReconciliationCommand
+) -> GetReconciliationResult:
+    """The Reconciliation page for a window: the rows, their shares, and the summary."""
+    ctx = await load_reconciliation_context(uow)
+    window = (command.start_date, command.end_date)
+    rows = await fetch_scoped_rows(
+        uow,
+        ctx,
+        window,
+        command.scope,
+        command.person_id,
+        tag_filter=command.tag_filter,
+    )
+    transactions = rows.listed
+    uploads = await uow.uploads.get_by_person_ids_with_transactions_in_date_range(
+        ctx.person_ids, command.start_date, command.end_date
+    )
 
-            is_finalized: bool | None = None
-            finalized_at: datetime | None = None
-            if command.single_month:
-                is_finalized, finalized_at = await load_period_status(
-                    uow, *command.single_month
-                )
+    is_finalized: bool | None = None
+    finalized_at: datetime | None = None
+    if command.single_month:
+        is_finalized, finalized_at = await load_period_status(
+            uow, *command.single_month
+        )
 
-            summary = reconcile(
-                rows.spending,
-                ctx.persons,
-                ctx.categories,
-                ctx.category_groups,
-                start_date=command.start_date,
-                end_date=command.end_date,
-            )
+    summary = reconcile(
+        rows.spending,
+        ctx.persons,
+        ctx.categories,
+        ctx.category_groups,
+        start_date=command.start_date,
+        end_date=command.end_date,
+    )
 
-            # The settlement figure is computed over ALL settlement-relevant
-            # rows, not the scoped display set above — both partners and every
-            # scope see the same number, matching the Settle Up page.
-            # summary.split_transactions still describes the display set.
-            settlement_txs = await fetch_settlement_rows(
-                uow, ctx, window, tag_filter=command.tag_filter
-            )
-            summary = evolve(
-                summary,
-                settlement=compute_gross_settlement(settlement_txs, ctx.person_ids),
-            )
+    # The settlement figure is computed over ALL settlement-relevant
+    # rows, not the scoped display set above — both partners and every
+    # scope see the same number, matching the Settle Up page.
+    # summary.split_transactions still describes the display set.
+    settlement_txs = await fetch_settlement_rows(
+        uow, ctx, window, tag_filter=command.tag_filter
+    )
+    summary = evolve(
+        summary,
+        settlement=compute_gross_settlement(settlement_txs, ctx.person_ids),
+    )
 
-            upload_statuses = build_upload_statuses(ctx.persons, uploads)
-            tx_categories = {tx.category for tx in transactions}
-            unmapped = find_all_unmapped_categories(ctx.categories, tx_categories)
+    upload_statuses = build_upload_statuses(ctx.persons, uploads)
+    tx_categories = {tx.category for tx in transactions}
+    unmapped = find_all_unmapped_categories(ctx.categories, tx_categories)
 
-            latest_month = await fetch_latest_spending_month(uow, ctx)
+    latest_month = await fetch_latest_spending_month(uow, ctx)
 
-            return GetReconciliationResult(
-                summary=summary,
-                transactions=transactions,
-                upload_statuses=upload_statuses,
-                unmapped_categories=unmapped,
-                persons=ctx.persons,
-                is_finalized=is_finalized,
-                finalized_at=finalized_at,
-                year=command.single_month[0] if command.single_month else None,
-                month=command.single_month[1] if command.single_month else None,
-                latest_transaction_month=latest_month,
-                spending_transactions=rows.spending,
-                category_kinds=ctx.category_kinds,
-                shares=with_shares(transactions, ctx),
-            )
+    return GetReconciliationResult(
+        summary=summary,
+        transactions=transactions,
+        upload_statuses=upload_statuses,
+        unmapped_categories=unmapped,
+        persons=ctx.persons,
+        is_finalized=is_finalized,
+        finalized_at=finalized_at,
+        year=command.single_month[0] if command.single_month else None,
+        month=command.single_month[1] if command.single_month else None,
+        latest_transaction_month=latest_month,
+        spending_transactions=rows.spending,
+        category_kinds=ctx.category_kinds,
+        shares=with_shares(transactions, ctx),
+    )

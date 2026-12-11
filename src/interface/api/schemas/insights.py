@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from src.application.use_cases.get_spending_trends import GetSpendingTrendsResult
+from src.application.use_cases.insights import GetSpendingTrendsResult
 from src.domain.insights import MonthlyGroupSpending, SpendingFlow
 from src.domain.spending_lens import FlowSourceKind
 from src.interface.api.schemas.persons import PersonResponse

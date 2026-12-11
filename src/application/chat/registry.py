@@ -157,7 +157,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_budget_overview",
         schema=tools.GET_BUDGET_OVERVIEW_SCHEMA,
         handler=tool_executor.handle_budget_overview,
-        use_cases=("GetBudgetOverviewUseCase",),
+        use_cases=("get_budget_overview",),
         defer_loading=False,
     ),
     ToolSpec(
@@ -171,13 +171,13 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_spending_by_group",
         schema=tools.GET_SPENDING_BY_GROUP_SCHEMA,
         handler=tool_executor.handle_spending_by_group,
-        use_cases=("GetBudgetOverviewUseCase",),
+        use_cases=("get_budget_overview",),
     ),
     ToolSpec(
         name="get_spending_trends",
         schema=tools.GET_SPENDING_TRENDS_SCHEMA,
         handler=tool_executor.handle_spending_trends,
-        use_cases=("GetSpendingTrendsUseCase",),
+        use_cases=("get_spending_trends",),
     ),
     ToolSpec(
         name="get_dashboard_status",
@@ -239,7 +239,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_reconciliation_report",
         schema=tools.GET_RECONCILIATION_REPORT_SCHEMA,
         handler=tool_executor.handle_get_reconciliation_report,
-        use_cases=("GetReconciliationUseCase",),
+        use_cases=("get_reconciliation",),
     ),
     ToolSpec(
         name="get_settlement_activity",
@@ -254,7 +254,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_dashboard_summary",
         schema=tools.GET_DASHBOARD_SUMMARY_SCHEMA,
         handler=tool_executor.handle_get_dashboard_summary,
-        use_cases=("GetDashboardUseCase",),
+        use_cases=("get_dashboard",),
     ),
     ToolSpec(
         name="get_adjustments_preview",

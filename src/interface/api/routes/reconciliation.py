@@ -6,16 +6,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
-from src.application.use_cases import periods
+from src.application.use_cases import periods, reconciliation
 from src.application.use_cases._shared.transaction_reads import TagFilter
-from src.application.use_cases.get_reconciliation import (
-    GetReconciliationCommand,
-    GetReconciliationUseCase,
-)
 from src.application.use_cases.periods import (
     FinalizePeriodCommand,
     UnfinalizePeriodCommand,
 )
+from src.application.use_cases.reconciliation import GetReconciliationCommand
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -39,9 +36,7 @@ async def get_reconciliation(
 ) -> ReconciliationResponse:
     person_id = current_user.id if query.scope in {"personal", "all"} else None
     command = _build_command(query, person_id)
-    result = await execute_use_case(
-        lambda uow: GetReconciliationUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(reconciliation.get_reconciliation, command)
     return ReconciliationResponse.from_result(result)
 
 

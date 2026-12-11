@@ -10,12 +10,9 @@ from src.application.use_cases._shared.command_validators import (
 )
 from src.application.use_cases.budgets import (
     CopyBudgetsCommand,
+    GetBudgetOverviewCommand,
     SaveBudgetCommand,
     UpdateBudgetCommand,
-)
-from src.application.use_cases.get_budget_overview import (
-    GetBudgetOverviewCommand,
-    GetBudgetOverviewUseCase,
 )
 from src.domain.entities.person import Person
 from src.interface.api.dependencies import get_current_user
@@ -42,9 +39,7 @@ async def get_budget_overview(
     command = GetBudgetOverviewCommand(
         year=year, month=month, scope=scope, person_id=person_id
     )
-    result = await execute_use_case(
-        lambda uow: GetBudgetOverviewUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(budgets.get_budget_overview, command)
     return BudgetOverviewResponse.from_result(result)
 
 

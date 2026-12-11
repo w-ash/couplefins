@@ -2,9 +2,9 @@ from datetime import date
 from decimal import Decimal
 
 from src.application.use_cases._shared.transaction_reads import TagFilter
-from src.application.use_cases.get_reconciliation import (
+from src.application.use_cases.reconciliation import (
     GetReconciliationCommand,
-    GetReconciliationUseCase,
+    get_reconciliation,
 )
 from tests.fixtures.factories import (
     ALICE,
@@ -52,7 +52,7 @@ async def test_happy_path_both_uploaded() -> None:
     ]
     uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = uploads
 
-    result = await GetReconciliationUseCase().execute(_make_command(), uow)
+    result = await get_reconciliation(uow, _make_command())
 
     assert result.summary.start_date == date(2026, 1, 1)
     assert result.summary.end_date == date(2026, 1, 31)
@@ -110,7 +110,7 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
         command = GetReconciliationCommand.from_month(
             2026, 1, scope=scope, person_id=person_id
         )
-        result = await GetReconciliationUseCase().execute(command, uow)
+        result = await get_reconciliation(uow, command)
         assert result.summary.settlement is not None, scope
         assert result.summary.settlement.amount == expected, scope
         assert result.summary.settlement.from_person_id == BOB.id, scope
@@ -118,7 +118,7 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
 
     # The display set stays scope-appropriate: household scope shows only
     # the household row even though the settlement covers all three.
-    household_result = await GetReconciliationUseCase().execute(_make_command(), uow)
+    household_result = await get_reconciliation(uow, _make_command())
     assert len(household_result.transactions) == 1
 
 
@@ -137,7 +137,7 @@ async def test_partial_upload_one_person() -> None:
         make_upload(person_id=ALICE.id)
     ]
 
-    result = await GetReconciliationUseCase().execute(_make_command(), uow)
+    result = await get_reconciliation(uow, _make_command())
 
     alice_status = next(s for s in result.upload_statuses if s.person_id == ALICE.id)
     bob_status = next(s for s in result.upload_statuses if s.person_id == BOB.id)
@@ -151,7 +151,7 @@ async def test_empty_month_no_transactions() -> None:
     uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_household_by_date_range.return_value = []
 
-    result = await GetReconciliationUseCase().execute(_make_command(), uow)
+    result = await get_reconciliation(uow, _make_command())
 
     assert result.summary.transaction_count == 0
     assert result.summary.total_household_spending == Decimal(0)
@@ -183,7 +183,7 @@ async def test_unmapped_categories_detected() -> None:
     ]
     uow.transactions.get_household_by_date_range.return_value = txs
 
-    result = await GetReconciliationUseCase().execute(_make_command(), uow)
+    result = await get_reconciliation(uow, _make_command())
 
     assert result.unmapped_categories == ["Unknown Service"]
 
@@ -193,7 +193,7 @@ async def test_multi_month_range_finalization_is_none() -> None:
     uow.transactions.get_household_by_date_range.return_value = []
 
     command = GetReconciliationCommand.from_range(date(2026, 1, 1), date(2026, 3, 31))
-    result = await GetReconciliationUseCase().execute(command, uow)
+    result = await get_reconciliation(uow, command)
 
     assert result.is_finalized is None
     assert result.finalized_at is None
@@ -210,7 +210,7 @@ async def test_tags_passed_to_repository() -> None:
     command = GetReconciliationCommand.from_month(
         2026, 1, tag_filter=TagFilter(tags=("shared",))
     )
-    await GetReconciliationUseCase().execute(command, uow)
+    await get_reconciliation(uow, command)
 
     call_kwargs = uow.transactions.get_household_by_date_range.call_args
     assert call_kwargs[1]["tags"] == ("shared",)
@@ -221,7 +221,7 @@ async def test_no_tags_passes_none_to_repository() -> None:
     uow.transactions.get_household_by_date_range.return_value = []
 
     command = GetReconciliationCommand.from_month(2026, 1)
-    await GetReconciliationUseCase().execute(command, uow)
+    await get_reconciliation(uow, command)
 
     call_kwargs = uow.transactions.get_household_by_date_range.call_args
     assert call_kwargs[1]["tags"] is None
@@ -266,7 +266,7 @@ async def test_transfer_rows_listed_but_left_out_of_the_math() -> None:
         payment,
     ]
 
-    result = await GetReconciliationUseCase().execute(_make_command(), uow)
+    result = await get_reconciliation(uow, _make_command())
 
     assert len(result.transactions) == 2
     assert result.summary.transaction_count == 1
@@ -297,7 +297,7 @@ async def test_tag_prefix_filters_the_rows_and_the_settlement() -> None:
     command = GetReconciliationCommand.from_month(
         2026, 1, tag_filter=TagFilter(prefix="line:")
     )
-    result = await GetReconciliationUseCase().execute(command, uow)
+    result = await get_reconciliation(uow, command)
 
     assert result.transactions == [mortgage]
     settlement = result.summary.settlement

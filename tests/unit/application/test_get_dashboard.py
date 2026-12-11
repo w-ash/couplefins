@@ -1,11 +1,11 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from src.application.use_cases.get_dashboard import (
+from src.application.use_cases.dashboard import (
     GetDashboardCommand,
-    GetDashboardUseCase,
     PersonalMonthHistoryEntry,
     _resolve_active_month,
+    get_dashboard,
 )
 from src.application.use_cases.settlements import (
     RecordWaivedSettlementCommand,
@@ -65,7 +65,7 @@ async def test_happy_path_current_month() -> None:
         make_upload(person_id=BOB.id),
     ]
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     assert result.current_month.start_date == date(2026, 3, 1)
     assert result.current_month.end_date == date(2026, 3, 31)
@@ -78,7 +78,7 @@ async def test_empty_month_zeroed_summary() -> None:
 
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=[])
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     assert result.current_month.transaction_count == 0
     assert result.current_month.total_household_spending == Decimal(0)
@@ -110,7 +110,7 @@ async def test_multi_month_history() -> None:
     ]
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     assert len(result.month_history) == 3
     # Sorted newest first
@@ -150,7 +150,7 @@ async def test_now_card_and_month_history_household_spending_agree() -> None:
     ]
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     march_history = next(m for m in result.month_history if m.month == 3)
     assert result.household_spending_month == Decimal("100.00")
@@ -173,7 +173,7 @@ async def test_month_with_only_spotted_rows_appears_in_history() -> None:
     ]
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     assert len(result.month_history) == 1
     feb = result.month_history[0]
@@ -209,7 +209,7 @@ async def test_ytd_aggregates_across_months() -> None:
     ]
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     # YTD = $100 + $60 + $40 = $200
     assert result.household_spending_ytd == Decimal("200.00")
@@ -240,7 +240,7 @@ async def test_ytd_excludes_future_months() -> None:
     ]
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     # YTD should only include January, not April
     assert result.household_spending_ytd == Decimal("100.00")
@@ -260,7 +260,7 @@ async def test_settlement_history_entries() -> None:
     ]
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     jan_entry = result.month_history[-1]
     assert jan_entry.month == 1
@@ -299,7 +299,7 @@ async def test_personal_household_share_nets_refund() -> None:
     command = GetDashboardCommand(
         year=2026, month=3, scope="personal", person_id=ALICE.id
     )
-    result = await GetDashboardUseCase().execute(command, uow)
+    result = await get_dashboard(uow, command)
 
     # Alice's share: $100 expense share - $30 refund share = $70
     assert result.my_household_share_month == Decimal("70.00")
@@ -344,7 +344,7 @@ async def test_auto_month_picks_latest_unfinalized_with_txs() -> None:
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     # No explicit month → auto-detect
-    result = await GetDashboardUseCase().execute(_make_command(month=None), uow)
+    result = await get_dashboard(uow, _make_command(month=None))
 
     # Should pick March (latest unfinalized with txs)
     assert result.current_month.start_date == date(2026, 3, 1)
@@ -373,7 +373,7 @@ async def test_auto_month_skips_finalized_months() -> None:
         make_reconciliation_period(year=2026, month=3, is_finalized=True),
     ]
 
-    result = await GetDashboardUseCase().execute(_make_command(month=None), uow)
+    result = await get_dashboard(uow, _make_command(month=None))
 
     # Should pick February (latest unfinalized with txs)
     assert result.current_month.start_date == date(2026, 2, 1)
@@ -410,7 +410,7 @@ async def test_month_with_full_settlement_is_settled() -> None:
         ),
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
     assert jan.is_settled is True
@@ -445,7 +445,7 @@ async def test_month_with_partial_settlement_is_not_settled() -> None:
         ),
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
     assert jan.is_settled is False
@@ -495,7 +495,7 @@ async def test_multiple_settlements_summing_to_full() -> None:
         ),
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
     assert jan.is_settled is True
@@ -530,7 +530,7 @@ async def test_waived_settlement_counts_as_settled() -> None:
         uow.settlement_portions.save_batch.call_args.args[0]
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
     assert jan.is_settled is True
@@ -578,7 +578,7 @@ async def test_ytd_total_settled_accumulates_across_months() -> None:
         ),
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     assert result.ytd_total_settled == Decimal("90.00")
 
@@ -621,7 +621,7 @@ async def test_ytd_total_settled_scoped_by_settled_at_year() -> None:
         ),
     ]
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     assert result.ytd_total_settled == Decimal("130.00")
 
@@ -654,7 +654,7 @@ async def test_portion_decides_the_month_not_settled_at() -> None:
         ),
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
     assert jan.is_settled is True
@@ -686,7 +686,7 @@ async def test_zero_balance_month_is_trivially_settled() -> None:
     ]
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     jan = result.month_history[-1]
     assert jan.settlement_amount == Decimal(0)
@@ -723,7 +723,7 @@ async def test_month_paid_past_charges_swings_direction() -> None:
         ),
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     # Month history: gross charge, balance swung the other way.
     jan = result.month_history[-1]
@@ -777,7 +777,7 @@ async def test_net_settlement_partial_payment() -> None:
         ),
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     # $100 gross - $30 paid = $70 outstanding; the month reads as partial.
     assert result.outstanding_balance is not None
@@ -807,7 +807,7 @@ async def test_settlement_year_covers_only_the_requested_year() -> None:
     ]
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     # All-time: $150 (2025) + $40 (2026). The year row reports 2026 alone.
     assert result.outstanding_balance is not None
@@ -822,7 +822,7 @@ async def test_settlement_year_covers_only_the_requested_year() -> None:
 async def test_settlement_year_is_empty_for_a_year_without_activity() -> None:
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=[])
 
-    result = await GetDashboardUseCase().execute(_make_command(year=2027), uow)
+    result = await get_dashboard(uow, _make_command(year=2027))
 
     assert result.settlement_year.year == 2027
     assert result.settlement_year.balance is None
@@ -835,7 +835,7 @@ async def test_no_settlements_yields_zero_ytd_total() -> None:
 
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=[])
 
-    result = await GetDashboardUseCase().execute(_make_command(), uow)
+    result = await get_dashboard(uow, _make_command())
 
     assert result.ytd_total_settled == Decimal(0)
 
@@ -869,7 +869,7 @@ async def test_transfer_rows_excluded_from_dashboard_spending_and_ledger() -> No
     )
     _set_settlements(uow)
 
-    result = await GetDashboardUseCase().execute(_make_command(2026, 3), uow)
+    result = await get_dashboard(uow, _make_command(2026, 3))
 
     assert result.household_spending_month == Decimal("100.00")
     assert result.settlement_year.balance is not None
@@ -918,9 +918,9 @@ async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
     )
     uow.category_group_budgets.get_by_year.return_value = []
 
-    result = await GetDashboardUseCase().execute(
-        GetDashboardCommand(year=2026, month=3, scope="personal", person_id=ALICE.id),
+    result = await get_dashboard(
         uow,
+        GetDashboardCommand(year=2026, month=3, scope="personal", person_id=ALICE.id),
     )
 
     assert result.my_household_share_month == Decimal("100.00")
@@ -955,7 +955,7 @@ async def test_household_card_nets_refunds() -> None:
         ],
     )
 
-    result = await GetDashboardUseCase().execute(_make_command(2026, 3), uow)
+    result = await get_dashboard(uow, _make_command(2026, 3))
 
     march = next(m for m in result.month_history if m.month == 3)
     assert result.household_spending_month == Decimal("70.00")
@@ -1000,8 +1000,8 @@ async def test_all_scope_nets_refunds_and_never_reads_below_household() -> None:
         filter_split_transactions(txs)
     )
 
-    result = await GetDashboardUseCase().execute(
-        GetDashboardCommand(year=2026, month=3, scope="all"), uow
+    result = await get_dashboard(
+        uow, GetDashboardCommand(year=2026, month=3, scope="all")
     )
 
     assert result.household_spending_month == Decimal("450.00")

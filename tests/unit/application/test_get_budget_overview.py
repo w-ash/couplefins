@@ -3,9 +3,9 @@ from decimal import Decimal
 
 import pytest
 
-from src.application.use_cases.get_budget_overview import (
+from src.application.use_cases.budgets import (
     GetBudgetOverviewCommand,
-    GetBudgetOverviewUseCase,
+    get_budget_overview,
 )
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import (
@@ -30,7 +30,7 @@ async def test_returns_overview_and_budgets() -> None:
     uow.category_groups.get_all.return_value = [group]
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     assert result.overview.year == 2026
     assert result.overview.month == 1
@@ -45,7 +45,7 @@ async def test_returns_empty_overview_when_no_data() -> None:
     uow.category_group_budgets.get_all.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=3)
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     assert result.overview.group_statuses == []
     assert result.budgets == []
@@ -64,7 +64,7 @@ async def test_personal_scope_calls_get_by_year() -> None:
     command = GetBudgetOverviewCommand(
         year=2026, month=1, scope="personal", person_id=ALICE.id
     )
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     uow.category_group_budgets.get_by_year.assert_called_once_with(2026, ALICE.id)
     uow.transactions.get_by_year.assert_called_once_with(2026)
@@ -82,7 +82,7 @@ async def test_copyable_source_returns_most_recent_prior_month() -> None:
     uow.category_groups.get_all.return_value = [group]
 
     command = GetBudgetOverviewCommand(year=2026, month=3)
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     assert result.copyable_source == (2026, 2)
 
@@ -97,7 +97,7 @@ async def test_copyable_source_crosses_year_boundary() -> None:
     uow.category_groups.get_all.return_value = [group]
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     assert result.copyable_source == (2025, 12)
 
@@ -108,7 +108,7 @@ async def test_copyable_source_none_when_no_prior_budgets() -> None:
     uow.category_group_budgets.get_all.return_value = []
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     assert result.copyable_source is None
     assert result.source_budgets == []
@@ -125,7 +125,7 @@ async def test_next_month_has_budgets() -> None:
     uow.category_groups.get_all.return_value = [group]
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     assert result.next_month_has_budgets is True
 
@@ -140,7 +140,7 @@ async def test_next_month_has_no_budgets() -> None:
     uow.category_groups.get_all.return_value = [group]
 
     command = GetBudgetOverviewCommand(year=2026, month=1)
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     assert result.next_month_has_budgets is False
 
@@ -155,7 +155,7 @@ async def test_source_budgets_populated_from_copyable_source() -> None:
     uow.category_groups.get_all.return_value = [group]
 
     command = GetBudgetOverviewCommand(year=2026, month=2)
-    result = await GetBudgetOverviewUseCase().execute(command, uow)
+    result = await get_budget_overview(uow, command)
 
     assert result.copyable_source == (2026, 1)
     assert result.source_budgets == [jan_budget]
@@ -199,14 +199,14 @@ async def test_transfer_rows_never_reach_the_budget() -> None:
     uow.transactions.get_household_by_year.return_value = txs
     uow.transactions.get_by_year.return_value = txs
 
-    household = await GetBudgetOverviewUseCase().execute(
-        GetBudgetOverviewCommand(year=2026, month=1), uow
+    household = await get_budget_overview(
+        uow, GetBudgetOverviewCommand(year=2026, month=1)
     )
-    personal = await GetBudgetOverviewUseCase().execute(
+    personal = await get_budget_overview(
+        uow,
         GetBudgetOverviewCommand(
             year=2026, month=1, scope="personal", person_id=ALICE.id
         ),
-        uow,
     )
 
     assert [s.group_name for s in household.overview.group_statuses] == [
@@ -228,7 +228,7 @@ async def test_no_year_anchors_on_the_latest_spending_month() -> None:
         2026, 8, 14
     )
 
-    result = await GetBudgetOverviewUseCase().execute(GetBudgetOverviewCommand(), uow)
+    result = await get_budget_overview(uow, GetBudgetOverviewCommand())
 
     assert (result.overview.year, result.overview.month) == (2026, 8)
     uow.category_group_budgets.get_by_year.assert_called_once_with(2026, None)
@@ -240,7 +240,7 @@ async def test_no_year_falls_back_to_today_when_there_are_no_transactions() -> N
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = []
 
-    result = await GetBudgetOverviewUseCase().execute(GetBudgetOverviewCommand(), uow)
+    result = await get_budget_overview(uow, GetBudgetOverviewCommand())
 
     now = datetime.now(UTC)
     assert (result.overview.year, result.overview.month) == (now.year, now.month)
@@ -251,8 +251,8 @@ async def test_a_named_year_never_reaches_for_the_anchor() -> None:
     uow.category_group_budgets.get_by_year.return_value = []
     uow.category_group_budgets.get_all.return_value = []
 
-    result = await GetBudgetOverviewUseCase().execute(
-        GetBudgetOverviewCommand(year=2026, month=2), uow
+    result = await get_budget_overview(
+        uow, GetBudgetOverviewCommand(year=2026, month=2)
     )
 
     assert (result.overview.year, result.overview.month) == (2026, 2)
@@ -267,8 +267,6 @@ async def test_a_month_without_a_year_keeps_the_month() -> None:
         2025, 11, 20
     )
 
-    result = await GetBudgetOverviewUseCase().execute(
-        GetBudgetOverviewCommand(month=3), uow
-    )
+    result = await get_budget_overview(uow, GetBudgetOverviewCommand(month=3))
 
     assert (result.overview.year, result.overview.month) == (2025, 3)

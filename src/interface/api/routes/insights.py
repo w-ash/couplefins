@@ -1,14 +1,12 @@
 from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
+from src.application.use_cases import insights
 from src.application.use_cases._shared.command_validators import (
     PersonScope,
     person_for_scope,
 )
-from src.application.use_cases.get_spending_trends import (
-    GetSpendingTrendsCommand,
-    GetSpendingTrendsUseCase,
-)
+from src.application.use_cases.insights import GetSpendingTrendsCommand
 from src.domain.entities.person import Person
 from src.interface.api.dependencies import get_current_user
 from src.interface.api.schemas.insights import SpendingTrendsResponse
@@ -31,7 +29,5 @@ async def get_spending_trends(
         scope=scope,
         person_id=person_for_scope(scope, current_user),
     )
-    result = await execute_use_case(
-        lambda uow: GetSpendingTrendsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(insights.get_spending_trends, command)
     return SpendingTrendsResponse.from_result(result)

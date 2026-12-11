@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 from src.application.use_cases._shared.command_validators import assert_positive_decimal
-from src.application.use_cases.get_budget_overview import GetBudgetOverviewResult
+from src.application.use_cases.budgets import GetBudgetOverviewResult
 from src.domain.budget import HealthStatus
 from src.domain.categories import CategoryBreakdown
 from src.domain.entities.category_group_budget import CategoryGroupBudget

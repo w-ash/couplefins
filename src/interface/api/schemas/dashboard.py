@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from src.application.use_cases._shared.command_validators import Scope
-from src.application.use_cases.get_dashboard import GetDashboardResult
+from src.application.use_cases.dashboard import GetDashboardResult
 from src.domain.budget import HealthStatus
 from src.interface.api.schemas.ledger import LedgerYearResponse
 from src.interface.api.schemas.reconciliation import (

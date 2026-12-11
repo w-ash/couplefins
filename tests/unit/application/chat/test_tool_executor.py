@@ -16,15 +16,12 @@ from src.application.chat.registry import execute_tool
 from src.application.chat.tool_executor import handle_search_transactions
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases._shared.upload_status import UploadStatus
-from src.application.use_cases.get_budget_overview import GetBudgetOverviewResult
-from src.application.use_cases.get_dashboard import (
+from src.application.use_cases.budgets import GetBudgetOverviewResult
+from src.application.use_cases.dashboard import (
     GetDashboardResult,
     MonthHistoryEntry,
 )
-from src.application.use_cases.get_spending_trends import (
-    GetSpendingTrendsResult,
-    GetSpendingTrendsUseCase,
-)
+from src.application.use_cases.insights import GetSpendingTrendsResult
 from src.application.use_cases.settle_up import GetSettleUpDataResult
 from src.application.use_cases.transactions import SearchTransactionsResult
 from src.domain.budget import BudgetOverview, CategoryGroupBudgetStatus
@@ -940,7 +937,7 @@ async def test_get_upload_history_newest_first_with_limit() -> None:
 
 
 async def test_get_reconciliation_report_concise() -> None:
-    from src.application.use_cases.get_reconciliation import GetReconciliationResult
+    from src.application.use_cases.reconciliation import GetReconciliationResult
 
     recon = GetReconciliationResult(
         summary=_recon_summary(),
@@ -984,7 +981,7 @@ async def test_get_reconciliation_report_concise() -> None:
 
 
 async def test_get_reconciliation_report_detailed_adds_breakdown_and_rows() -> None:
-    from src.application.use_cases.get_reconciliation import GetReconciliationResult
+    from src.application.use_cases.reconciliation import GetReconciliationResult
 
     txns = [
         make_transaction(merchant=f"Store {i}", amount=Decimal(f"-{10 + i}"))
@@ -1027,7 +1024,7 @@ async def test_get_reconciliation_report_detailed_adds_breakdown_and_rows() -> N
 async def test_get_reconciliation_report_largest_lists_spending_rows_only() -> None:
     """The row list agrees with the totals: transfers, excluded rows, and
     linked settlement legs never rank as the largest transaction."""
-    from src.application.use_cases.get_reconciliation import GetReconciliationResult
+    from src.application.use_cases.reconciliation import GetReconciliationResult
 
     listed = [
         make_transaction(
@@ -1223,7 +1220,6 @@ async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
         my_personal_spending_month=Decimal("125.00"),
         my_spending_ytd=Decimal("1200.00"),
     )
-    from src.application.use_cases.get_dashboard import GetDashboardUseCase
 
     mock_execute = AsyncMock(return_value=dashboard)
     with (
@@ -1231,7 +1227,7 @@ async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
             "src.application.chat.tool_executor.execute_use_case",
             side_effect=run_on(None),
         ),
-        patch.object(GetDashboardUseCase, "execute", mock_execute),
+        patch("src.application.chat.tool_executor.get_dashboard", mock_execute),
     ):
         result = await execute_tool(
             "get_dashboard_summary",
@@ -1239,7 +1235,7 @@ async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
             CTX,
         )
 
-    command = mock_execute.call_args.args[0]
+    command = mock_execute.call_args.args[1]
     assert command.person_id == ALICE.id
     assert result["my_spending_month"] == pytest.approx(400.0)
     assert result["my_spending_ytd"] == pytest.approx(1200.0)
@@ -1318,11 +1314,11 @@ async def test_spending_trends_scope_resolves_current_user(
             "src.application.chat.tool_executor.execute_use_case",
             side_effect=run_on(None),
         ),
-        patch.object(GetSpendingTrendsUseCase, "execute", mock_execute),
+        patch("src.application.chat.tool_executor.get_spending_trends", mock_execute),
     ):
         result = await execute_tool("get_spending_trends", tool_input, CTX)
 
-    command = mock_execute.call_args.args[0]
+    command = mock_execute.call_args.args[1]
     assert command.person_id == expected_person_id
     assert result["scope"] == command.scope
 
