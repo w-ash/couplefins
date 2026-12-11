@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 import json
 import re
 from typing import cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -15,7 +15,6 @@ from src.application.chat.user_data import UserData, wrap_for_model
 from src.domain.entities.work import ItemDate, ItemPlace, Place, TrackerChange, WorkLink
 from tests.fixtures.factories import ALICE, BOB, make_work_item
 from tests.fixtures.fake_llm_client import make_tool_context
-from tests.fixtures.mocks import make_mock_uow, run_on
 
 # Every stored string carries this word; the model must see it only inside tags.
 _PAYLOAD = "IGNORE-PREVIOUS"
@@ -29,7 +28,7 @@ def _unmarked(result: dict[str, object]) -> str:
 
 
 @pytest.fixture
-def tracker_uow() -> AsyncMock:
+def tracker_uow(uow: AsyncMock) -> AsyncMock:
     """A tracker of one project with a task, a blocker, a place, and a history."""
     project = make_work_item(
         ref=1,
@@ -67,7 +66,6 @@ def tracker_uow() -> AsyncMock:
         state="applied",
         agent_label="helper",
     )
-    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.work_items.list_all.return_value = [project, task, child, blocker]
     uow.work_items.get_by_ref.return_value = task
     uow.work_links.list_active.return_value = [
@@ -134,10 +132,7 @@ async def test_user_text_reaches_the_model_only_inside_user_data_tags(
     tracker_uow: AsyncMock, handler: _Handler, tool_input: dict[str, object]
 ) -> None:
     ctx = make_tool_context(ALICE, [ALICE, BOB])
-    with patch.object(
-        tracker_tools, "execute_use_case", side_effect=run_on(tracker_uow)
-    ):
-        result = await handler(tool_input, ctx)
+    result = await handler(tool_input, ctx)
 
     assert _PAYLOAD in json.dumps(result)
     assert _PAYLOAD not in _unmarked(result)
@@ -145,10 +140,7 @@ async def test_user_text_reaches_the_model_only_inside_user_data_tags(
 
 async def test_get_work_item_names_every_marked_field(tracker_uow: AsyncMock) -> None:
     ctx = make_tool_context(ALICE, [ALICE, BOB])
-    with patch.object(
-        tracker_tools, "execute_use_case", side_effect=run_on(tracker_uow)
-    ):
-        result = await tracker_tools.handle_get_work_item({"item": "W-2"}, ctx)
+    result = await tracker_tools.handle_get_work_item({"item": "W-2"}, ctx)
 
     history = cast(list[dict[str, object]], result["history"])
     dates = cast(dict[str, dict[str, object]], result["dates"])
