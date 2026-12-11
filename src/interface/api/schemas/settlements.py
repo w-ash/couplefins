@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from src.application.use_cases._shared.settlement_math import LedgerSettlementRecord
 from src.application.use_cases._shared.settlement_records import SettlementRecord
-from src.application.use_cases.get_settle_up_data import GetSettleUpDataResult
+from src.application.use_cases.settle_up import GetSettleUpDataResult
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.transaction import Transaction
 from src.domain.reconciliation import (

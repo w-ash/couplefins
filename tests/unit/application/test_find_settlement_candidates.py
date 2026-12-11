@@ -1,12 +1,9 @@
 from datetime import date
 from decimal import Decimal
 
-import pytest
-
-from src.application.use_cases import find_settlement_candidates as fsc
-from src.application.use_cases.find_settlement_candidates import (
+from src.application.use_cases.settlements import (
     FindSettlementCandidatesCommand,
-    FindSettlementCandidatesUseCase,
+    find_settlement_candidates,
 )
 from tests.fixtures.factories import (
     ALICE,
@@ -19,18 +16,10 @@ from tests.fixtures.factories import (
 from tests.fixtures.mocks import make_mock_uow
 
 
-def _freeze_today(monkeypatch: pytest.MonkeyPatch, frozen: date) -> None:
-    """Pin the clock so window assertions are literal dates, not a mirror of
-    the production formula (and immune to UTC-midnight races)."""
-    monkeypatch.setattr(fsc, "_today", lambda: frozen)
-
-
 class TestFindSettlementCandidates:
-    async def test_returns_candidates_over_outstanding_span(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    async def test_returns_candidates_over_outstanding_span(self) -> None:
         # Today is past the span's end → the window clamps to today.
-        _freeze_today(monkeypatch, date(2026, 4, 15))
+        today = date(2026, 4, 15)
         uow = make_mock_uow(persons=[ALICE, BOB])
         # Outstanding March balance → span = (2026-03, 2026-03).
         uow.transactions.get_all_settlement_relevant.return_value = [
@@ -52,9 +41,9 @@ class TestFindSettlementCandidates:
         uow.settlement_merchants.get_all.return_value = [merchant]
 
         command = FindSettlementCandidatesCommand(amount=Decimal("100.00"))
-        result = await FindSettlementCandidatesUseCase().execute(command, uow)
-        assert len(result.candidates) == 1
-        assert result.candidates[0].transaction.id == tx.id
+        result = await find_settlement_candidates(uow, command, today=today)
+        assert len(result) == 1
+        assert result[0].transaction.id == tx.id
 
         # Window: span start (month begin) → today (+ 7-day padding), so a
         # transfer dated after the outstanding span still surfaces.
@@ -62,11 +51,9 @@ class TestFindSettlementCandidates:
         assert call_args.args[0] == date(2026, 3, 1)
         assert call_args.args[1] == date(2026, 4, 22)  # 2026-04-15 + 7 days
 
-    async def test_span_covers_multiple_outstanding_months(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    async def test_span_covers_multiple_outstanding_months(self) -> None:
         # Today is inside the span → the span's own end wins the clamp.
-        _freeze_today(monkeypatch, date(2026, 2, 1))
+        today = date(2026, 2, 1)
         uow = make_mock_uow(persons=[ALICE, BOB])
         uow.transactions.get_all_settlement_relevant.return_value = [
             make_transaction(
@@ -86,18 +73,16 @@ class TestFindSettlementCandidates:
         uow.settlement_merchants.get_all.return_value = []
 
         command = FindSettlementCandidatesCommand(amount=Decimal("100.00"))
-        await FindSettlementCandidatesUseCase().execute(command, uow)
+        await find_settlement_candidates(uow, command, today=today)
 
         call_args = uow.transactions.get_by_date_range.call_args
         assert call_args.args[0] == date(2026, 1, 1)
         assert call_args.args[1] == date(2026, 4, 7)  # 2026-03-31 + 7 days
 
-    async def test_transfer_kind_category_rows_stay_candidates(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    async def test_transfer_kind_category_rows_stay_candidates(self) -> None:
         """Venmo legs live in the Transfer group — excluded from spending, but
         the candidate finder must still see them."""
-        _freeze_today(monkeypatch, date(2026, 4, 15))
+        today = date(2026, 4, 15)
         uow = make_mock_uow(persons=[ALICE, BOB])
         transfer_group = make_category_group(name="Transfer", kind="transfer")
         uow.categories.get_all.return_value = [
@@ -125,16 +110,14 @@ class TestFindSettlementCandidates:
         ]
 
         command = FindSettlementCandidatesCommand(amount=Decimal("100.00"))
-        result = await FindSettlementCandidatesUseCase().execute(command, uow)
+        result = await find_settlement_candidates(uow, command, today=today)
 
-        assert [c.transaction.id for c in result.candidates] == [leg.id]
+        assert [c.transaction.id for c in result] == [leg.id]
 
-    async def test_transfer_after_span_still_surfaces(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    async def test_transfer_after_span_still_surfaces(self) -> None:
         # The couple owes an old March balance and settles it with a transfer
         # dated today (after the span) — it must appear in the default search.
-        _freeze_today(monkeypatch, date(2026, 4, 15))
+        today = date(2026, 4, 15)
         uow = make_mock_uow(persons=[ALICE, BOB])
         uow.transactions.get_all_settlement_relevant.return_value = [
             make_transaction(
@@ -156,9 +139,9 @@ class TestFindSettlementCandidates:
         ]
 
         command = FindSettlementCandidatesCommand(amount=Decimal("100.00"))
-        result = await FindSettlementCandidatesUseCase().execute(command, uow)
+        result = await find_settlement_candidates(uow, command, today=today)
 
-        assert [c.transaction.id for c in result.candidates] == [transfer.id]
+        assert [c.transaction.id for c in result] == [transfer.id]
 
     async def test_explicit_search_month_narrows_window(self) -> None:
         uow = make_mock_uow()
@@ -168,7 +151,7 @@ class TestFindSettlementCandidates:
         command = FindSettlementCandidatesCommand(
             amount=Decimal("50.00"), search_year=2026, search_month=1
         )
-        await FindSettlementCandidatesUseCase().execute(command, uow)
+        await find_settlement_candidates(uow, command)
 
         call_args = uow.transactions.get_by_date_range.call_args
         assert call_args.args[0] == date(2026, 1, 1)
@@ -180,16 +163,14 @@ class TestFindSettlementCandidates:
         uow = make_mock_uow(persons=[ALICE, BOB])
 
         command = FindSettlementCandidatesCommand(amount=Decimal("100.00"))
-        result = await FindSettlementCandidatesUseCase().execute(command, uow)
-        assert result.candidates == []
+        result = await find_settlement_candidates(uow, command)
+        assert result == []
         uow.transactions.get_by_date_range.assert_not_called()
 
 
-async def test_joint_account_rows_are_never_candidates(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_joint_account_rows_are_never_candidates() -> None:
     """The read asks for rows with a payer, so a joint row never arrives."""
-    _freeze_today(monkeypatch, date(2026, 4, 15))
+    today = date(2026, 4, 15)
     uow = make_mock_uow()
     venmo = make_settlement_merchant(name="Venmo", merchant_pattern="venmo")
     uow.settlement_merchants.get_all.return_value = [venmo]
@@ -199,7 +180,7 @@ async def test_joint_account_rows_are_never_candidates(
     command = FindSettlementCandidatesCommand(
         amount=Decimal("100.00"), search_year=2026, search_month=1
     )
-    result = await FindSettlementCandidatesUseCase().execute(command, uow)
+    result = await find_settlement_candidates(uow, command, today=today)
 
-    assert [c.transaction.id for c in result.candidates] == [personal.id]
+    assert [c.transaction.id for c in result] == [personal.id]
     assert uow.transactions.get_by_date_range.call_args.kwargs == {"payer_only": True}

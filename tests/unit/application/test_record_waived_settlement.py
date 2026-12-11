@@ -5,9 +5,9 @@ from uuid import UUID
 
 import pytest
 
-from src.application.use_cases.record_waived_settlement import (
+from src.application.use_cases.settlements import (
     RecordWaivedSettlementCommand,
-    RecordWaivedSettlementUseCase,
+    record_waived_settlement,
 )
 from src.domain.entities.person import Person
 from src.domain.exceptions import NotFoundError, ValidationError
@@ -65,7 +65,7 @@ class TestRecordWaivedSettlement:
             to_person_id=ALICE.id,
             notes="Waived",
         )
-        result = await RecordWaivedSettlementUseCase().execute(command, uow)
+        result = await record_waived_settlement(uow, command)
 
         assert result.settlement.amount == Decimal("50.00")
         assert result.settlement.is_waived is True
@@ -101,7 +101,7 @@ class TestRecordWaivedSettlement:
             from_person_id=BOB.id,
             to_person_id=ALICE.id,
         )
-        result = await RecordWaivedSettlementUseCase().execute(command, uow)
+        result = await record_waived_settlement(uow, command)
 
         # $50 (January) + $30 (February) outstanding, waived in one record.
         assert result.settlement.amount == Decimal("80.00")
@@ -135,7 +135,7 @@ class TestRecordWaivedSettlement:
             from_person_id=BOB.id,
             to_person_id=ALICE.id,
         )
-        result = await RecordWaivedSettlementUseCase().execute(command, uow)
+        result = await record_waived_settlement(uow, command)
 
         assert result.settlement.amount == Decimal("20.00")
         assert result.settlement.is_waived is True
@@ -148,7 +148,7 @@ class TestRecordWaivedSettlement:
             to_person_id=ALICE.id,
         )
         with pytest.raises(ValidationError, match="already settled"):
-            await RecordWaivedSettlementUseCase().execute(command, uow)
+            await record_waived_settlement(uow, command)
         uow.settlements.save.assert_not_called()
 
     async def test_waive_wrong_direction_raises(self) -> None:
@@ -165,7 +165,7 @@ class TestRecordWaivedSettlement:
             to_person_id=BOB.id,
         )
         with pytest.raises(ValidationError, match="direction"):
-            await RecordWaivedSettlementUseCase().execute(command, uow)
+            await record_waived_settlement(uow, command)
         uow.settlements.save.assert_not_called()
 
     async def test_missing_upload_in_newest_open_month_adds_warning(self) -> None:
@@ -181,7 +181,7 @@ class TestRecordWaivedSettlement:
             from_person_id=BOB.id,
             to_person_id=ALICE.id,
         )
-        result = await RecordWaivedSettlementUseCase().execute(command, uow)
+        result = await record_waived_settlement(uow, command)
 
         assert result.settlement.is_waived is True
         assert any("No upload from Bob" in w for w in result.warnings)
@@ -199,7 +199,7 @@ class TestRecordWaivedSettlement:
             to_person_id=BOB.id,
         )
         with pytest.raises(NotFoundError):
-            await RecordWaivedSettlementUseCase().execute(command, uow)
+            await record_waived_settlement(uow, command)
 
 
 async def test_waive_allowed_on_finalized_month() -> None:
@@ -219,7 +219,7 @@ async def test_waive_allowed_on_finalized_month() -> None:
         from_person_id=BOB.id,
         to_person_id=ALICE.id,
     )
-    result = await RecordWaivedSettlementUseCase().execute(command, uow)
+    result = await record_waived_settlement(uow, command)
     assert result.settlement.is_waived is True
     uow.settlements.save.assert_called_once()
 
@@ -264,7 +264,7 @@ class TestYearScopedWaive:
         command = RecordWaivedSettlementCommand(
             from_person_id=BOB.id, to_person_id=ALICE.id, waive_year=2026
         )
-        result = await RecordWaivedSettlementUseCase().execute(command, uow)
+        result = await record_waived_settlement(uow, command)
 
         assert result.settlement.amount == Decimal("200.00")
         assert result.settlement.is_waived is True
@@ -286,7 +286,7 @@ class TestYearScopedWaive:
         command = RecordWaivedSettlementCommand(
             from_person_id=BOB.id, to_person_id=ALICE.id, waive_year=2026
         )
-        result = await RecordWaivedSettlementUseCase().execute(command, uow)
+        result = await record_waived_settlement(uow, command)
         assert result.settlement.amount == Decimal("200.00")
         portions = uow.settlement_portions.save_batch.call_args.args[0]
         assert [(p.year, p.month) for p in portions] == [(2026, 3)]
@@ -315,7 +315,7 @@ class TestYearScopedWaive:
             from_person_id=BOB.id, to_person_id=ALICE.id, waive_year=2026
         )
         with pytest.raises(ValidationError, match="2026 is already settled"):
-            await RecordWaivedSettlementUseCase().execute(command, uow)
+            await record_waived_settlement(uow, command)
 
     async def test_rejects_a_direction_the_year_does_not_owe(self) -> None:
         uow = _setup_uow(transactions=[self._debt(2026, 3, ALICE, "-400.00")])
@@ -324,4 +324,4 @@ class TestYearScopedWaive:
             from_person_id=ALICE.id, to_person_id=BOB.id, waive_year=2026
         )
         with pytest.raises(ValidationError, match="does not match"):
-            await RecordWaivedSettlementUseCase().execute(command, uow)
+            await record_waived_settlement(uow, command)

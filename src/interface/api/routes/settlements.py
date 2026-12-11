@@ -4,33 +4,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.delete_settlement import (
-    DeleteSettlementCommand,
-    DeleteSettlementUseCase,
-)
-from src.application.use_cases.find_settlement_candidates import (
+from src.application.use_cases import settle_up, settlements
+from src.application.use_cases.settle_up import GetSettleUpDataCommand
+from src.application.use_cases.settlements import (
     FindSettlementCandidatesCommand,
-    FindSettlementCandidatesUseCase,
-)
-from src.application.use_cases.get_settle_up_data import (
-    GetSettleUpDataCommand,
-    GetSettleUpDataUseCase,
-)
-from src.application.use_cases.mark_transaction_as_settlement import (
-    MarkTransactionAsSettlementCommand,
-    MarkTransactionAsSettlementUseCase,
-)
-from src.application.use_cases.record_settlement import (
     RecordSettlementCommand,
-    RecordSettlementUseCase,
-)
-from src.application.use_cases.record_waived_settlement import (
     RecordWaivedSettlementCommand,
-    RecordWaivedSettlementUseCase,
-)
-from src.application.use_cases.unlink_settlement_transaction import (
-    UnlinkSettlementTransactionCommand,
-    UnlinkSettlementTransactionUseCase,
 )
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
@@ -72,9 +51,7 @@ async def record_settlement(
         linked_transaction_ids=body.linked_transaction_ids,
         covered_months=[(m.year, m.month) for m in body.covered_months],
     )
-    result = await execute_use_case(
-        lambda uow: RecordSettlementUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(settlements.record_settlement, command)
     event_bus.broadcast("settlements")
     return RecordSettlementResponse(
         settlement=SettlementResponse.from_domain(result.settlement),
@@ -94,9 +71,7 @@ async def waive_settlement(
         to_person_id=body.to_person_id,
         notes=body.notes,
     )
-    result = await execute_use_case(
-        lambda uow: RecordWaivedSettlementUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(settlements.record_waived_settlement, command)
     event_bus.broadcast("settlements")
     return RecordSettlementResponse(
         settlement=SettlementResponse.from_domain(result.settlement),
@@ -107,9 +82,7 @@ async def waive_settlement(
 @router.get("/settle-up")
 async def get_settle_up_data(year: int, month: int) -> SettleUpDataResponse:
     command = GetSettleUpDataCommand(year=year, month=month)
-    result = await execute_use_case(
-        lambda uow: GetSettleUpDataUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(settle_up.get_settle_up_data, command)
     return SettleUpDataResponse.from_result(result)
 
 
@@ -118,12 +91,9 @@ async def delete_settlement(
     settlement_id: UUID,
     _current_user: Person = Depends(get_current_user),
 ) -> DeleteSettlementResponse:
-    command = DeleteSettlementCommand(settlement_id=settlement_id)
-    result = await execute_use_case(
-        lambda uow: DeleteSettlementUseCase().execute(command, uow)
-    )
+    await execute_use_case(settlements.delete_settlement, settlement_id)
     event_bus.broadcast("settlements")
-    return DeleteSettlementResponse(deleted=result.deleted)
+    return DeleteSettlementResponse(deleted=True)
 
 
 @router.post("/settlements/mark-transaction", status_code=200)
@@ -131,18 +101,15 @@ async def mark_transaction_as_settlement(
     body: MarkTransactionRequest,
     _current_user: Person = Depends(get_current_user),
 ) -> MarkTransactionResponse:
-    command = MarkTransactionAsSettlementCommand(
-        transaction_id=body.transaction_id,
-        settlement_id=body.settlement_id,
-        is_settlement=body.is_settlement,
-    )
-    result = await execute_use_case(
-        lambda uow: MarkTransactionAsSettlementUseCase().execute(command, uow)
+    await execute_use_case(
+        settlements.mark_transaction_as_settlement,
+        body.transaction_id,
+        body.settlement_id,
+        body.is_settlement,
     )
     event_bus.broadcast("settlements")
     return MarkTransactionResponse(
-        transaction_id=result.transaction_id,
-        is_settlement=result.is_settlement,
+        transaction_id=body.transaction_id, is_settlement=body.is_settlement
     )
 
 
@@ -161,10 +128,8 @@ async def get_settlement_candidates(
         search_year=search_year,
         search_month=search_month,
     )
-    result = await execute_use_case(
-        lambda uow: FindSettlementCandidatesUseCase().execute(command, uow)
-    )
-    return [SettlementCandidateResponse.from_domain(c) for c in result.candidates]
+    candidates = await execute_use_case(settlements.find_settlement_candidates, command)
+    return [SettlementCandidateResponse.from_domain(c) for c in candidates]
 
 
 @router.delete("/settlements/{settlement_id}/links/{transaction_id}")
@@ -173,11 +138,8 @@ async def unlink_settlement_transaction(
     transaction_id: UUID,
     _current_user: Person = Depends(get_current_user),
 ) -> dict[str, bool]:
-    command = UnlinkSettlementTransactionCommand(
-        settlement_id=settlement_id, transaction_id=transaction_id
-    )
-    result = await execute_use_case(
-        lambda uow: UnlinkSettlementTransactionUseCase().execute(command, uow)
+    unlinked = await execute_use_case(
+        settlements.unlink_settlement_transaction, settlement_id, transaction_id
     )
     event_bus.broadcast("settlements")
-    return {"unlinked": result.unlinked}
+    return {"unlinked": unlinked}

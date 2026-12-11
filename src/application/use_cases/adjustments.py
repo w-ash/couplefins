@@ -42,7 +42,7 @@ class PreviewAdjustmentsResult:
 
 
 async def _load_adjustments(
-    command: ExportAdjustmentsCommand, uow: UnitOfWorkProtocol
+    uow: UnitOfWorkProtocol, command: ExportAdjustmentsCommand
 ) -> tuple[Person, list[Adjustment]]:
     """Validate person, load transactions, compute adjustments."""
     ctx = await load_reconciliation_context(uow)
@@ -68,37 +68,32 @@ async def _load_adjustments(
     return target, adjustments
 
 
-@define(slots=True)
-class ExportAdjustmentsUseCase:
-    async def execute(
-        self, command: ExportAdjustmentsCommand, uow: UnitOfWorkProtocol
-    ) -> ExportAdjustmentsResult:
-        async with uow:
-            target, adjustments = await _load_adjustments(command, uow)
-            csv_content = render_adjustment_csv(adjustments)
-            filename = (
-                f"adjustments-{target.name.lower()}-"
-                f"{command.year}-{command.month:02d}.csv"
-            )
+async def export_adjustments(
+    uow: UnitOfWorkProtocol, command: ExportAdjustmentsCommand
+) -> ExportAdjustmentsResult:
+    """A partner's adjustment rows for one month, as a CSV to import into Monarch."""
+    target, adjustments = await _load_adjustments(uow, command)
+    csv_content = render_adjustment_csv(adjustments)
+    filename = (
+        f"adjustments-{target.name.lower()}-{command.year}-{command.month:02d}.csv"
+    )
 
-            return ExportAdjustmentsResult(
-                csv_content=csv_content,
-                filename=filename,
-                person_name=target.name,
-                adjustment_count=len(adjustments),
-            )
+    return ExportAdjustmentsResult(
+        csv_content=csv_content,
+        filename=filename,
+        person_name=target.name,
+        adjustment_count=len(adjustments),
+    )
 
 
-@define(slots=True)
-class PreviewAdjustmentsUseCase:
-    async def execute(
-        self, command: ExportAdjustmentsCommand, uow: UnitOfWorkProtocol
-    ) -> PreviewAdjustmentsResult:
-        async with uow:
-            target, adjustments = await _load_adjustments(command, uow)
+async def preview_adjustments(
+    uow: UnitOfWorkProtocol, command: ExportAdjustmentsCommand
+) -> PreviewAdjustmentsResult:
+    """A partner's adjustment rows for one month, to show before the export."""
+    target, adjustments = await _load_adjustments(uow, command)
 
-            return PreviewAdjustmentsResult(
-                adjustments=adjustments,
-                person_name=target.name,
-                adjustment_count=len(adjustments),
-            )
+    return PreviewAdjustmentsResult(
+        adjustments=adjustments,
+        person_name=target.name,
+        adjustment_count=len(adjustments),
+    )

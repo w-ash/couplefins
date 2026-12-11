@@ -2,10 +2,7 @@ from datetime import date
 
 import pytest
 
-from src.application.use_cases.unlink_settlement_transaction import (
-    UnlinkSettlementTransactionCommand,
-    UnlinkSettlementTransactionUseCase,
-)
+from src.application.use_cases.settlements import unlink_settlement_transaction
 from src.domain.exceptions import NotFoundError, PeriodFinalizedError
 from tests.fixtures.factories import (
     make_reconciliation_period,
@@ -26,13 +23,11 @@ class TestUnlinkSettlementTransaction:
         uow.settlement_transaction_links.delete_by_settlement_and_transaction.return_value = 1
         uow.settlement_transaction_links.get_by_transaction_id.return_value = []
         uow.transactions.update_mutable_fields.return_value = tx
-
-        command = UnlinkSettlementTransactionCommand(
-            settlement_id=settlement.id, transaction_id=tx.id
+        result = await unlink_settlement_transaction(
+            uow, settlement_id=settlement.id, transaction_id=tx.id
         )
-        result = await UnlinkSettlementTransactionUseCase().execute(command, uow)
 
-        assert result.unlinked is True
+        assert result is True
         uow.transactions.update_mutable_fields.assert_called_once()
         updated_tx = uow.transactions.update_mutable_fields.call_args.args[0]
         assert updated_tx.is_settlement is False
@@ -48,38 +43,32 @@ class TestUnlinkSettlementTransaction:
         uow.settlement_transaction_links.get_by_transaction_id.return_value = [
             remaining_link
         ]
-
-        command = UnlinkSettlementTransactionCommand(
-            settlement_id=settlement.id, transaction_id=tx.id
+        result = await unlink_settlement_transaction(
+            uow, settlement_id=settlement.id, transaction_id=tx.id
         )
-        result = await UnlinkSettlementTransactionUseCase().execute(command, uow)
 
-        assert result.unlinked is True
+        assert result is True
         uow.transactions.update_mutable_fields.assert_not_called()
 
     async def test_settlement_not_found_raises(self) -> None:
         uow = make_mock_uow()
         uow.settlements.get_by_id.return_value = None
-
-        command = UnlinkSettlementTransactionCommand(
-            settlement_id=make_settlement().id,
-            transaction_id=make_transaction().id,
-        )
         with pytest.raises(NotFoundError):
-            await UnlinkSettlementTransactionUseCase().execute(command, uow)
+            await unlink_settlement_transaction(
+                uow,
+                settlement_id=make_settlement().id,
+                transaction_id=make_transaction().id,
+            )
 
     async def test_transaction_not_found_raises(self) -> None:
         settlement = make_settlement()
         uow = make_mock_uow()
         uow.settlements.get_by_id.return_value = settlement
         uow.transactions.get_by_id.return_value = None
-
-        command = UnlinkSettlementTransactionCommand(
-            settlement_id=settlement.id,
-            transaction_id=make_transaction().id,
-        )
         with pytest.raises(NotFoundError):
-            await UnlinkSettlementTransactionUseCase().execute(command, uow)
+            await unlink_settlement_transaction(
+                uow, settlement_id=settlement.id, transaction_id=make_transaction().id
+            )
 
 
 async def test_finalized_period_raises() -> None:
@@ -91,10 +80,8 @@ async def test_finalized_period_raises() -> None:
     uow.reconciliation_periods.get_by_periods.return_value = [
         make_reconciliation_period(year=2026, month=1, is_finalized=True)
     ]
-
-    command = UnlinkSettlementTransactionCommand(
-        settlement_id=settlement.id, transaction_id=tx.id
-    )
     with pytest.raises(PeriodFinalizedError):
-        await UnlinkSettlementTransactionUseCase().execute(command, uow)
+        await unlink_settlement_transaction(
+            uow, settlement_id=settlement.id, transaction_id=tx.id
+        )
     uow.settlement_transaction_links.delete_by_settlement_and_transaction.assert_not_called()

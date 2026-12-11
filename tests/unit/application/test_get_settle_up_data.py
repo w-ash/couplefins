@@ -1,9 +1,9 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from src.application.use_cases.get_settle_up_data import (
+from src.application.use_cases.settle_up import (
     GetSettleUpDataCommand,
-    GetSettleUpDataUseCase,
+    get_settle_up_data,
 )
 from src.domain.ledger import MonthSettlementStatus
 from tests.fixtures.factories import (
@@ -80,7 +80,7 @@ class TestGetSettleUpData:
         )
 
         command = GetSettleUpDataCommand(year=2026, month=1)
-        result = await GetSettleUpDataUseCase().execute(command, uow)
+        result = await get_settle_up_data(uow, command)
 
         assert result.year == 2026
         assert result.month == 1
@@ -122,8 +122,8 @@ class TestGetSettleUpData:
         )
         uow = _setup_uow(transactions=[tx])
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
 
         # Exactly one row carries the selected month's figures; there is no
@@ -153,8 +153,8 @@ class TestGetSettleUpData:
             transactions=[tx], settlements=[settlement], portions=[portion]
         )
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
 
         jan = _month(result, 2026, 1)
@@ -189,8 +189,8 @@ class TestGetSettleUpData:
             transactions=[tx], settlements=[settlement], portions=[portion]
         )
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
 
         jan = _month(result, 2026, 1)
@@ -246,8 +246,8 @@ class TestGetSettleUpData:
         # The month drill-down only sees February's rows.
         uow.transactions.get_settlement_relevant_by_date_range.return_value = [txs[1]]
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=2), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=2)
         )
 
         assert [m.status for m in result.months] == [
@@ -282,8 +282,8 @@ class TestGetSettleUpData:
         )
         uow = _setup_uow(transactions=[tx], settlements=[payment], portions=[portion])
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2027, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2027, month=1)
         )
 
         year_2026 = _year(result, 2026)
@@ -298,8 +298,8 @@ class TestGetSettleUpData:
     async def test_years_padded_with_requested_and_current_year(self) -> None:
         uow = _setup_uow()
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2024, month=6), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2024, month=6)
         )
 
         years = {y.year for y in result.years}
@@ -326,8 +326,8 @@ class TestSettlementRelevantRows:
         )
         uow = _setup_uow(transactions=[spotted, personal_split])
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
 
         # Bob owes Alice: 40 (spotted) + 30 (personal split) = 70
@@ -372,8 +372,8 @@ class TestAuditSummaries:
         uow.categories.get_all.return_value = [food_cat, travel_cat]
         uow.category_groups.get_all.return_value = [food, travel]
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
 
         # Per-payer aggregate
@@ -460,16 +460,16 @@ class TestFinalizationWarnings:
     async def test_warns_missing_upload(self) -> None:
         uow = self._setup_uow(uploads_for=[ALICE.id])
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
         assert any("No upload from Bob" in w for w in result.finalization_warnings)
 
     async def test_warns_outstanding_balance_for_the_months_year(self) -> None:
         uow = self._setup_uow(uploads_for=[ALICE.id, BOB.id], has_balance=True)
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
         assert any(
             "Outstanding balance of $50.00 in 2026" in w
@@ -481,24 +481,24 @@ class TestFinalizationWarnings:
         problem."""
         uow = self._setup_uow(uploads_for=[ALICE.id, BOB.id], has_balance=True)
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2027, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2027, month=1)
         )
         assert not any("Outstanding balance" in w for w in result.finalization_warnings)
 
     async def test_warns_unmapped_categories(self) -> None:
         uow = self._setup_uow(uploads_for=[ALICE.id, BOB.id], unmapped_category=True)
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
         assert any("unmapped categories" in w for w in result.finalization_warnings)
 
     async def test_no_warnings_when_all_clear(self) -> None:
         uow = self._setup_uow(uploads_for=[ALICE.id, BOB.id])
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
         assert result.finalization_warnings == []
 
@@ -510,8 +510,8 @@ class TestFinalizationWarnings:
             is_finalized=True,
         )
 
-        result = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=2026, month=1), uow
+        result = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=2026, month=1)
         )
         assert result.finalization_warnings == []
 
@@ -543,9 +543,7 @@ async def test_split_transfer_row_does_not_enter_the_ledger() -> None:
         ],
     )
 
-    result = await GetSettleUpDataUseCase().execute(
-        GetSettleUpDataCommand(year=2026, month=1), uow
-    )
+    result = await get_settle_up_data(uow, GetSettleUpDataCommand(year=2026, month=1))
 
     year = next(y for y in result.years if y.year == 2026)
     assert year.balance is not None

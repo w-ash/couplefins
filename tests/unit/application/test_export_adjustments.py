@@ -3,10 +3,10 @@ import uuid
 
 import pytest
 
-from src.application.use_cases.export_adjustments import (
+from src.application.use_cases.adjustments import (
     ExportAdjustmentsCommand,
-    ExportAdjustmentsUseCase,
-    PreviewAdjustmentsUseCase,
+    export_adjustments,
+    preview_adjustments,
 )
 from src.domain.exceptions import NotFoundError, ValidationError
 from tests.fixtures.factories import (
@@ -43,7 +43,7 @@ async def test_happy_path_returns_csv() -> None:
     uow.transactions.get_settlement_relevant_by_date_range.return_value = txs
 
     command = _make_command(person_id=alice.id)
-    result = await ExportAdjustmentsUseCase().execute(command, uow)
+    result = await export_adjustments(uow, command)
 
     assert result.adjustment_count == 1
     assert result.person_name == "Alice"
@@ -60,7 +60,7 @@ async def test_person_not_found_raises() -> None:
 
     command = _make_command(person_id=uuid.uuid4())
     with pytest.raises(NotFoundError):
-        await ExportAdjustmentsUseCase().execute(command, uow)
+        await export_adjustments(uow, command)
 
 
 async def test_no_couple_raises_validation_error() -> None:
@@ -69,7 +69,7 @@ async def test_no_couple_raises_validation_error() -> None:
 
     command = _make_command()
     with pytest.raises(ValidationError, match="Expected 2"):
-        await ExportAdjustmentsUseCase().execute(command, uow)
+        await export_adjustments(uow, command)
 
 
 async def test_empty_adjustment_account_raises() -> None:
@@ -80,7 +80,7 @@ async def test_empty_adjustment_account_raises() -> None:
 
     command = _make_command(person_id=alice.id)
     with pytest.raises(ValidationError, match="not configured"):
-        await ExportAdjustmentsUseCase().execute(command, uow)
+        await export_adjustments(uow, command)
 
 
 async def test_empty_month_returns_header_only_csv() -> None:
@@ -90,7 +90,7 @@ async def test_empty_month_returns_header_only_csv() -> None:
     uow.persons.get_all.return_value = [alice, bob]
 
     command = _make_command(person_id=alice.id)
-    result = await ExportAdjustmentsUseCase().execute(command, uow)
+    result = await export_adjustments(uow, command)
 
     assert result.adjustment_count == 0
     lines = result.csv_content.strip().split("\n")
@@ -104,7 +104,7 @@ async def test_read_only_no_commit() -> None:
     uow.persons.get_all.return_value = [alice, bob]
 
     command = _make_command(person_id=alice.id)
-    await ExportAdjustmentsUseCase().execute(command, uow)
+    await export_adjustments(uow, command)
 
     uow.commit.assert_not_called()
 
@@ -133,7 +133,7 @@ async def test_preview_returns_structured_adjustments() -> None:
     uow.transactions.get_settlement_relevant_by_date_range.return_value = txs
 
     command = _make_command(person_id=alice.id)
-    result = await PreviewAdjustmentsUseCase().execute(command, uow)
+    result = await preview_adjustments(uow, command)
 
     assert result.adjustment_count == 2
     assert result.person_name == "Alice"
@@ -150,7 +150,7 @@ async def test_preview_empty_month_returns_empty_list() -> None:
     uow.persons.get_all.return_value = [alice, bob]
 
     command = _make_command(person_id=alice.id)
-    result = await PreviewAdjustmentsUseCase().execute(command, uow)
+    result = await preview_adjustments(uow, command)
 
     assert result.adjustment_count == 0
     assert result.adjustments == []
@@ -175,8 +175,6 @@ async def test_split_transfer_row_produces_no_adjustment() -> None:
         )
     ]
 
-    result = await ExportAdjustmentsUseCase().execute(
-        _make_command(person_id=alice.id), uow
-    )
+    result = await export_adjustments(uow, _make_command(person_id=alice.id))
 
     assert result.adjustment_count == 0

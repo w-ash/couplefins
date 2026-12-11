@@ -333,7 +333,7 @@ async def test_search_transactions_includes_id() -> None:
 def _settle_data(
     *, is_finalized: bool = False, warnings: list[str] | None = None
 ) -> object:
-    from src.application.use_cases.get_settle_up_data import GetSettleUpDataResult
+    from src.application.use_cases.settle_up import GetSettleUpDataResult
 
     return GetSettleUpDataResult(
         year=2026,

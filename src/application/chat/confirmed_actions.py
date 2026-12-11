@@ -39,36 +39,25 @@ from src.application.use_cases.categories import (
     update_category,
     update_category_group,
 )
-from src.application.use_cases.delete_settlement import (
-    DeleteSettlementCommand,
-    DeleteSettlementUseCase,
-)
-from src.application.use_cases.mark_transaction_as_settlement import (
-    MarkTransactionAsSettlementCommand,
-    MarkTransactionAsSettlementUseCase,
-)
 from src.application.use_cases.periods import (
     FinalizePeriodCommand,
     UnfinalizePeriodCommand,
     finalize_period,
     unfinalize_period,
 )
-from src.application.use_cases.record_settlement import (
-    RecordSettlementCommand,
-    RecordSettlementUseCase,
-)
-from src.application.use_cases.record_waived_settlement import (
-    RecordWaivedSettlementCommand,
-    RecordWaivedSettlementUseCase,
-)
 from src.application.use_cases.settlement_merchants import (
     CreateSettlementMerchantCommand,
     create_settlement_merchant,
     delete_settlement_merchant,
 )
-from src.application.use_cases.unlink_settlement_transaction import (
-    UnlinkSettlementTransactionCommand,
-    UnlinkSettlementTransactionUseCase,
+from src.application.use_cases.settlements import (
+    RecordSettlementCommand,
+    RecordWaivedSettlementCommand,
+    delete_settlement,
+    mark_transaction_as_settlement,
+    record_settlement,
+    record_waived_settlement,
+    unlink_settlement_transaction,
 )
 from src.application.use_cases.update_transaction_splits import (
     SplitEntry,
@@ -379,9 +368,7 @@ async def exec_record_settlement(
     )
     # The use case re-validates persons, linked transactions (existence,
     # not-already-linked, same-payer), and month locks for linked months.
-    result = await execute_use_case(
-        lambda uow: RecordSettlementUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(record_settlement, command)
     return {
         "status": "confirmed",
         "description": action.description,
@@ -401,9 +388,7 @@ async def exec_waive_settlement(
     )
     # The use case recomputes the ledger: a balance that settled or flipped
     # direction between propose and confirm is rejected, not double-waived.
-    result = await execute_use_case(
-        lambda uow: RecordWaivedSettlementUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(record_waived_settlement, command)
     return {
         "status": "confirmed",
         "description": action.description,
@@ -416,11 +401,10 @@ async def exec_waive_settlement(
 async def exec_delete_settlement(
     action: PendingAction, _current_user: Person
 ) -> dict[str, object]:
-    command = DeleteSettlementCommand(
-        settlement_id=UUID(cast(str, action.details["settlement_id"]))
-    )
     # Re-checks existence and the month locks of linked transactions.
-    await execute_use_case(lambda uow: DeleteSettlementUseCase().execute(command, uow))
+    await execute_use_case(
+        delete_settlement, UUID(cast(str, action.details["settlement_id"]))
+    )
     return {"status": "confirmed", "description": action.description}
 
 
@@ -429,14 +413,11 @@ async def exec_link_settlement_tx(
 ) -> dict[str, object]:
     details = action.details
     raw_settlement = cast(str | None, details.get("settlement_id"))
-    command = MarkTransactionAsSettlementCommand(
-        transaction_id=UUID(cast(str, details["transaction_id"])),
-        settlement_id=UUID(raw_settlement) if raw_settlement else None,
-        is_settlement=True,
-    )
     # Re-checks existence, not-already-linked, and the month lock.
     await execute_use_case(
-        lambda uow: MarkTransactionAsSettlementUseCase().execute(command, uow)
+        mark_transaction_as_settlement,
+        UUID(cast(str, details["transaction_id"])),
+        UUID(raw_settlement) if raw_settlement else None,
     )
     return {"status": "confirmed", "description": action.description}
 
@@ -445,14 +426,12 @@ async def exec_unlink_settlement_tx(
     action: PendingAction, _current_user: Person
 ) -> dict[str, object]:
     details = action.details
-    command = UnlinkSettlementTransactionCommand(
-        settlement_id=UUID(cast(str, details["settlement_id"])),
-        transaction_id=UUID(cast(str, details["transaction_id"])),
+    unlinked = await execute_use_case(
+        unlink_settlement_transaction,
+        UUID(cast(str, details["settlement_id"])),
+        UUID(cast(str, details["transaction_id"])),
     )
-    result = await execute_use_case(
-        lambda uow: UnlinkSettlementTransactionUseCase().execute(command, uow)
-    )
-    if not result.unlinked:
+    if not unlinked:
         # The link disappeared between propose and confirm — report it
         # rather than pretending the confirmation changed anything.
         raise ValidationError("That transaction is no longer linked")

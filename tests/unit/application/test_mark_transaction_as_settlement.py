@@ -2,10 +2,7 @@ from datetime import date
 
 import pytest
 
-from src.application.use_cases.mark_transaction_as_settlement import (
-    MarkTransactionAsSettlementCommand,
-    MarkTransactionAsSettlementUseCase,
-)
+from src.application.use_cases.settlements import mark_transaction_as_settlement
 from src.domain.exceptions import (
     NotFoundError,
     PeriodFinalizedError,
@@ -26,11 +23,8 @@ class TestMarkTransactionAsSettlement:
         uow = make_mock_uow()
         uow.transactions.get_by_id.return_value = tx
         uow.transactions.update_mutable_fields.return_value = tx
+        await mark_transaction_as_settlement(uow, transaction_id=tx.id)
 
-        command = MarkTransactionAsSettlementCommand(transaction_id=tx.id)
-        result = await MarkTransactionAsSettlementUseCase().execute(command, uow)
-
-        assert result.is_settlement is True
         uow.transactions.update_mutable_fields.assert_called_once()
         uow.commit.assert_called_once()
 
@@ -38,22 +32,17 @@ class TestMarkTransactionAsSettlement:
         tx = make_transaction(is_settlement=True)
         uow = make_mock_uow()
         uow.transactions.get_by_id.return_value = tx
+        await mark_transaction_as_settlement(uow, transaction_id=tx.id)
 
-        command = MarkTransactionAsSettlementCommand(transaction_id=tx.id)
-        result = await MarkTransactionAsSettlementUseCase().execute(command, uow)
-
-        assert result.is_settlement is True
         uow.transactions.update_mutable_fields.assert_not_called()
 
     async def test_not_found_raises(self) -> None:
         uow = make_mock_uow()
         uow.transactions.get_by_id.return_value = None
-
-        command = MarkTransactionAsSettlementCommand(
-            transaction_id=make_transaction().id
-        )
         with pytest.raises(NotFoundError):
-            await MarkTransactionAsSettlementUseCase().execute(command, uow)
+            await mark_transaction_as_settlement(
+                uow, transaction_id=make_transaction().id
+            )
 
     async def test_links_to_settlement(self) -> None:
         # Negative leg — its payer must be the settlement's sender.
@@ -63,14 +52,10 @@ class TestMarkTransactionAsSettlement:
         uow.transactions.get_by_id.return_value = tx
         uow.settlements.get_by_id.return_value = settlement
         uow.transactions.update_mutable_fields.return_value = tx
-
-        command = MarkTransactionAsSettlementCommand(
-            transaction_id=tx.id,
-            settlement_id=settlement.id,
+        await mark_transaction_as_settlement(
+            uow, transaction_id=tx.id, settlement_id=settlement.id
         )
-        result = await MarkTransactionAsSettlementUseCase().execute(command, uow)
 
-        assert result.is_settlement is True
         uow.settlement_transaction_links.save_batch.assert_called_once()
 
     async def test_unmarks_transaction(self) -> None:
@@ -78,13 +63,10 @@ class TestMarkTransactionAsSettlement:
         uow = make_mock_uow()
         uow.transactions.get_by_id.return_value = tx
         uow.transactions.update_mutable_fields.return_value = tx
-
-        command = MarkTransactionAsSettlementCommand(
-            transaction_id=tx.id, is_settlement=False
+        await mark_transaction_as_settlement(
+            uow, transaction_id=tx.id, is_settlement=False
         )
-        result = await MarkTransactionAsSettlementUseCase().execute(command, uow)
 
-        assert result.is_settlement is False
         uow.transactions.update_mutable_fields.assert_called_once()
         uow.commit.assert_called_once()
 
@@ -92,13 +74,10 @@ class TestMarkTransactionAsSettlement:
         tx = make_transaction(is_settlement=False)
         uow = make_mock_uow()
         uow.transactions.get_by_id.return_value = tx
-
-        command = MarkTransactionAsSettlementCommand(
-            transaction_id=tx.id, is_settlement=False
+        await mark_transaction_as_settlement(
+            uow, transaction_id=tx.id, is_settlement=False
         )
-        result = await MarkTransactionAsSettlementUseCase().execute(command, uow)
 
-        assert result.is_settlement is False
         uow.transactions.update_mutable_fields.assert_not_called()
 
     async def test_unmark_deletes_stale_links(self) -> None:
@@ -109,15 +88,10 @@ class TestMarkTransactionAsSettlement:
         uow = make_mock_uow()
         uow.transactions.get_by_id.return_value = tx
         uow.transactions.update_mutable_fields.return_value = tx
-
-        command = MarkTransactionAsSettlementCommand(
-            transaction_id=tx.id,
-            settlement_id=settlement.id,
-            is_settlement=False,
+        await mark_transaction_as_settlement(
+            uow, transaction_id=tx.id, settlement_id=settlement.id, is_settlement=False
         )
-        result = await MarkTransactionAsSettlementUseCase().execute(command, uow)
 
-        assert result.is_settlement is False
         uow.settlements.get_by_id.assert_not_called()
         uow.settlement_transaction_links.save_batch.assert_not_called()
         uow.settlement_transaction_links.delete_by_transaction_id.assert_called_once_with(
@@ -129,13 +103,10 @@ class TestMarkTransactionAsSettlement:
         uow = make_mock_uow()
         uow.transactions.get_by_id.return_value = tx
         uow.settlement_transaction_links.delete_by_transaction_id.return_value = 0
-
-        command = MarkTransactionAsSettlementCommand(
-            transaction_id=tx.id, is_settlement=False
+        await mark_transaction_as_settlement(
+            uow, transaction_id=tx.id, is_settlement=False
         )
-        result = await MarkTransactionAsSettlementUseCase().execute(command, uow)
 
-        assert result.is_settlement is False
         uow.commit.assert_called_once()
 
     async def test_duplicate_link_raises_validation_error(self) -> None:
@@ -151,13 +122,10 @@ class TestMarkTransactionAsSettlement:
                 settlement_id=other.id, transaction_id=tx.id
             )
         ]
-
-        command = MarkTransactionAsSettlementCommand(
-            transaction_id=tx.id,
-            settlement_id=settlement.id,
-        )
         with pytest.raises(ValidationError, match="already linked"):
-            await MarkTransactionAsSettlementUseCase().execute(command, uow)
+            await mark_transaction_as_settlement(
+                uow, transaction_id=tx.id, settlement_id=settlement.id
+            )
         uow.settlement_transaction_links.save_batch.assert_not_called()
 
     async def test_contradicting_leg_direction_rejected(self) -> None:
@@ -168,13 +136,10 @@ class TestMarkTransactionAsSettlement:
         uow = make_mock_uow()
         uow.transactions.get_by_id.return_value = tx
         uow.settlements.get_by_id.return_value = settlement
-
-        command = MarkTransactionAsSettlementCommand(
-            transaction_id=tx.id,
-            settlement_id=settlement.id,
-        )
         with pytest.raises(ValidationError, match="contradicts"):
-            await MarkTransactionAsSettlementUseCase().execute(command, uow)
+            await mark_transaction_as_settlement(
+                uow, transaction_id=tx.id, settlement_id=settlement.id
+            )
         uow.settlement_transaction_links.save_batch.assert_not_called()
 
 
@@ -185,10 +150,8 @@ async def test_finalized_transaction_month_raises() -> None:
     uow.reconciliation_periods.get_by_periods.return_value = [
         make_reconciliation_period(year=2026, month=1, is_finalized=True)
     ]
-
-    command = MarkTransactionAsSettlementCommand(transaction_id=tx.id)
     with pytest.raises(PeriodFinalizedError):
-        await MarkTransactionAsSettlementUseCase().execute(command, uow)
+        await mark_transaction_as_settlement(uow, transaction_id=tx.id)
     uow.transactions.update_mutable_fields.assert_not_called()
 
 
@@ -202,12 +165,10 @@ async def test_finalized_settlement_month_raises_on_link() -> None:
     uow.reconciliation_periods.get_by_periods.return_value = [
         make_reconciliation_period(year=2026, month=1, is_finalized=True)
     ]
-
-    command = MarkTransactionAsSettlementCommand(
-        transaction_id=tx.id, settlement_id=settlement.id
-    )
     with pytest.raises(PeriodFinalizedError):
-        await MarkTransactionAsSettlementUseCase().execute(command, uow)
+        await mark_transaction_as_settlement(
+            uow, transaction_id=tx.id, settlement_id=settlement.id
+        )
     uow.settlement_transaction_links.save_batch.assert_not_called()
 
 
@@ -218,12 +179,10 @@ async def test_a_joint_account_row_cannot_be_marked_a_settlement(linked: bool) -
     uow = make_mock_uow()
     uow.transactions.get_by_id.return_value = tx
     uow.settlements.get_by_id.return_value = settlement
-
-    command = MarkTransactionAsSettlementCommand(
-        transaction_id=tx.id, settlement_id=settlement.id if linked else None
-    )
     with pytest.raises(ValidationError, match="joint-account row"):
-        await MarkTransactionAsSettlementUseCase().execute(command, uow)
+        await mark_transaction_as_settlement(
+            uow, transaction_id=tx.id, settlement_id=settlement.id if linked else None
+        )
 
     uow.settlement_transaction_links.save_batch.assert_not_called()
     uow.transactions.update_mutable_fields.assert_not_called()

@@ -3,7 +3,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 from src.application.chat.voices import VOICE_NAMES
-from src.application.use_cases.export_adjustments import PreviewAdjustmentsResult
+from src.application.use_cases.adjustments import PreviewAdjustmentsResult
 from src.domain.entities.person import Person
 from src.interface.api.schemas.types import MoneyField
 

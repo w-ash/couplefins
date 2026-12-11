@@ -150,7 +150,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_settlement_balance",
         schema=tools.GET_SETTLEMENT_BALANCE_SCHEMA,
         handler=tool_executor.handle_settlement_balance,
-        use_cases=("GetSettleUpDataUseCase",),
+        use_cases=("get_settle_up_data",),
         defer_loading=False,
     ),
     ToolSpec(
@@ -183,7 +183,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_dashboard_status",
         schema=tools.GET_DASHBOARD_STATUS_SCHEMA,
         handler=tool_executor.handle_dashboard_status,
-        use_cases=("GetSettleUpDataUseCase",),
+        use_cases=("get_settle_up_data",),
     ),
     ToolSpec(
         name="get_tags",
@@ -246,7 +246,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         schema=tools.GET_SETTLEMENT_ACTIVITY_SCHEMA,
         handler=tool_executor.handle_get_settlement_activity,
         use_cases=(
-            "FindSettlementCandidatesUseCase",
+            "find_settlement_candidates",
             "list_settlement_merchants",
         ),
     ),
@@ -260,7 +260,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="get_adjustments_preview",
         schema=tools.GET_ADJUSTMENTS_PREVIEW_SCHEMA,
         handler=tool_executor.handle_get_adjustments_preview,
-        use_cases=("PreviewAdjustmentsUseCase",),
+        use_cases=("preview_adjustments",),
     ),
     ToolSpec(
         name="update_budget",
@@ -363,7 +363,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="record_settlement",
         schema=tools.RECORD_SETTLEMENT_SCHEMA,
         handler=tool_executor.handle_record_settlement,
-        use_cases=("RecordSettlementUseCase",),
+        use_cases=("record_settlement",),
         kind="write",
         executor=confirmed_actions.exec_record_settlement,
         broadcast_entity="settlements",
@@ -372,7 +372,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="waive_settlement",
         schema=tools.WAIVE_SETTLEMENT_SCHEMA,
         handler=tool_executor.handle_waive_settlement,
-        use_cases=("RecordWaivedSettlementUseCase",),
+        use_cases=("record_waived_settlement",),
         kind="write",
         executor=confirmed_actions.exec_waive_settlement,
         broadcast_entity="settlements",
@@ -381,7 +381,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="delete_settlement",
         schema=tools.DELETE_SETTLEMENT_SCHEMA,
         handler=tool_executor.handle_delete_settlement,
-        use_cases=("DeleteSettlementUseCase",),
+        use_cases=("delete_settlement",),
         kind="write",
         executor=confirmed_actions.exec_delete_settlement,
         broadcast_entity="settlements",
@@ -390,7 +390,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="link_settlement_transaction",
         schema=tools.LINK_SETTLEMENT_TRANSACTION_SCHEMA,
         handler=tool_executor.handle_link_settlement_transaction,
-        use_cases=("MarkTransactionAsSettlementUseCase",),
+        use_cases=("mark_transaction_as_settlement",),
         kind="write",
         executor=confirmed_actions.exec_link_settlement_tx,
         broadcast_entity="settlements",
@@ -399,7 +399,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         name="unlink_settlement_transaction",
         schema=tools.UNLINK_SETTLEMENT_TRANSACTION_SCHEMA,
         handler=tool_executor.handle_unlink_settlement_transaction,
-        use_cases=("UnlinkSettlementTransactionUseCase",),
+        use_cases=("unlink_settlement_transaction",),
         kind="write",
         executor=confirmed_actions.exec_unlink_settlement_tx,
         broadcast_entity="settlements",
@@ -796,7 +796,7 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
 MECHANICALLY_EXCLUDED_USE_CASES: frozenset[str] = frozenset({
     "PreviewCsvUseCase",
     "UploadCsvUseCase",
-    "ExportAdjustmentsUseCase",
+    "export_adjustments",
 })
 
 # Plumbing the chat layer already consumes outside the tool loop (system

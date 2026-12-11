@@ -1,7 +1,7 @@
 """Read API v1: the finance record for an outside reader (`/api/ext/v1`).
 
 Read only. Rows come from the transaction reads module, splits from
-`ledger_shares`, and balances and settlements from `GetSettleUpDataUseCase`,
+`ledger_shares`, and balances and settlements from `get_settle_up_data`,
 so the API shows the figures the pages show.
 """
 
@@ -24,13 +24,13 @@ from src.application.use_cases._shared.transaction_reads import (
     ledger_shares,
 )
 from src.application.use_cases.accounts import list_accounts
-from src.application.use_cases.get_settle_up_data import (
-    GetSettleUpDataCommand,
-    GetSettleUpDataUseCase,
-)
 from src.application.use_cases.list_persons import (
     ListPersonsCommand,
     ListPersonsUseCase,
+)
+from src.application.use_cases.settle_up import (
+    GetSettleUpDataCommand,
+    get_settle_up_data,
 )
 from src.domain.categories import build_category_lookup
 from src.domain.entities.account import Account
@@ -170,11 +170,11 @@ class ReadLedgerYearUseCase:
     ) -> ReadLedgerYearResult:
         """Settle Up's figures for one year, scoped as the page scopes them.
 
-        GetSettleUpData also reads one month's audit; the year's first month
+        get_settle_up_data also reads one month's audit; the year's first month
         is asked for and its audit is not used.
         """
-        settle_up = await GetSettleUpDataUseCase().execute(
-            GetSettleUpDataCommand(year=command.year, month=1), uow
+        settle_up = await get_settle_up_data(
+            uow, GetSettleUpDataCommand(year=command.year, month=1)
         )
         return ReadLedgerYearResult(
             year=year_row(settle_up.years, command.year),

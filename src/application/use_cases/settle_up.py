@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from attrs import define, field
 
@@ -111,58 +111,60 @@ def _build_finalization_warnings(
     return warnings
 
 
-@define(slots=True)
-class GetSettleUpDataUseCase:
-    async def execute(
-        self, command: GetSettleUpDataCommand, uow: UnitOfWorkProtocol
-    ) -> GetSettleUpDataResult:
-        async with uow:
-            ctx = await load_reconciliation_context(uow)
+async def get_settle_up_data(
+    uow: UnitOfWorkProtocol,
+    command: GetSettleUpDataCommand,
+    *,
+    today: date | None = None,
+) -> GetSettleUpDataResult:
+    """The Settle Up page for one month: every year's balance, the settlements, and the
+    month's audit. `today` (today in UTC when None) gives the current year."""
+    ctx = await load_reconciliation_context(uow)
 
-            bundle = await load_settlement_ledger(uow, ctx)
-            snapshot = await load_month_audit_snapshot(
-                uow, command.year, command.month, ctx, bundle.transactions
-            )
+    bundle = await load_settlement_ledger(uow, ctx)
+    snapshot = await load_month_audit_snapshot(
+        uow, command.year, command.month, ctx, bundle.transactions
+    )
 
-            years = _pad_years(
-                list(bundle.ledger.years),
-                {command.year, datetime.now(UTC).year},
-            )
-            # _pad_years guarantees the selected year is present.
-            selected_year = year_row(years, command.year)
+    years = _pad_years(
+        list(bundle.ledger.years),
+        {command.year, (today or datetime.now(UTC).date()).year},
+    )
+    # _pad_years guarantees the selected year is present.
+    selected_year = year_row(years, command.year)
 
-            payer_splits, payer_group_splits = _compute_audit_splits(
-                snapshot.summary, ctx.persons
-            )
+    payer_splits, payer_group_splits = _compute_audit_splits(
+        snapshot.summary, ctx.persons
+    )
 
-            is_finalized, finalized_at = await load_period_status(
-                uow, command.year, command.month
-            )
+    is_finalized, finalized_at = await load_period_status(
+        uow, command.year, command.month
+    )
 
-            # Scoped to the month's own year — locking a month answers for
-            # that year's balance, not an all-time figure.
-            warnings = _build_finalization_warnings(
-                is_finalized,
-                snapshot.upload_statuses,
-                command.year,
-                selected_year.balance,
-                snapshot.transactions,
-                ctx.categories,
-            )
+    # Scoped to the month's own year — locking a month answers for
+    # that year's balance, not an all-time figure.
+    warnings = _build_finalization_warnings(
+        is_finalized,
+        snapshot.upload_statuses,
+        command.year,
+        selected_year.balance,
+        snapshot.transactions,
+        ctx.categories,
+    )
 
-            return GetSettleUpDataResult(
-                year=command.year,
-                month=command.month,
-                years=years,
-                months=list(bundle.ledger.months),
-                settlements=bundle.records,
-                upload_statuses=snapshot.upload_statuses,
-                persons=ctx.persons,
-                is_finalized=is_finalized,
-                finalized_at=finalized_at,
-                transaction_count=snapshot.summary.transaction_count,
-                latest_transaction_month=await fetch_latest_spending_month(uow, ctx),
-                finalization_warnings=warnings,
-                payer_splits=payer_splits,
-                payer_group_splits=payer_group_splits,
-            )
+    return GetSettleUpDataResult(
+        year=command.year,
+        month=command.month,
+        years=years,
+        months=list(bundle.ledger.months),
+        settlements=bundle.records,
+        upload_statuses=snapshot.upload_statuses,
+        persons=ctx.persons,
+        is_finalized=is_finalized,
+        finalized_at=finalized_at,
+        transaction_count=snapshot.summary.transaction_count,
+        latest_transaction_month=await fetch_latest_spending_month(uow, ctx),
+        finalization_warnings=warnings,
+        payer_splits=payer_splits,
+        payer_group_splits=payer_group_splits,
+    )

@@ -7,9 +7,9 @@ from src.application.use_cases.get_dashboard import (
     PersonalMonthHistoryEntry,
     _resolve_active_month,
 )
-from src.application.use_cases.record_waived_settlement import (
+from src.application.use_cases.settlements import (
     RecordWaivedSettlementCommand,
-    RecordWaivedSettlementUseCase,
+    record_waived_settlement,
 )
 from src.domain.reconciliation import filter_split_transactions
 from tests.fixtures.factories import (
@@ -503,7 +503,7 @@ async def test_multiple_settlements_summing_to_full() -> None:
 
 
 async def test_waived_settlement_counts_as_settled() -> None:
-    """The waiver must be built via RecordWaivedSettlementUseCase rather than
+    """The waiver must be built via record_waived_settlement rather than
     a hand-fabricated Settlement — a fabricated amount previously masked the
     v1.7.0 waiver no-op (the use case computing $0 and writing nothing)."""
     txs = [
@@ -517,9 +517,8 @@ async def test_waived_settlement_counts_as_settled() -> None:
     uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
     set_passthrough_save(uow)
 
-    waive_result = await RecordWaivedSettlementUseCase().execute(
-        RecordWaivedSettlementCommand(from_person_id=BOB.id, to_person_id=ALICE.id),
-        uow,
+    waive_result = await record_waived_settlement(
+        uow, RecordWaivedSettlementCommand(from_person_id=BOB.id, to_person_id=ALICE.id)
     )
     # Bob owes Alice 50% of $10 — the use case derives this from the same
     # transactions the dashboard reads, so it can't drift from a real write.

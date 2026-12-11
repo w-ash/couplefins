@@ -49,22 +49,17 @@ from src.application.use_cases._shared.transaction_pipeline import (
 )
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases.accounts import list_accounts
+from src.application.use_cases.adjustments import (
+    ExportAdjustmentsCommand,
+    PreviewAdjustmentsResult,
+    preview_adjustments,
+)
 from src.application.use_cases.budgets import list_budgets
 from src.application.use_cases.bulk_update_transactions import validate_bulk_changes
 from src.application.use_cases.categories import (
     CategoryGroupWithCategories,
     list_category_groups,
     list_unmapped_categories,
-)
-from src.application.use_cases.export_adjustments import (
-    ExportAdjustmentsCommand,
-    PreviewAdjustmentsResult,
-    PreviewAdjustmentsUseCase,
-)
-from src.application.use_cases.find_settlement_candidates import (
-    FindSettlementCandidatesCommand,
-    FindSettlementCandidatesResult,
-    FindSettlementCandidatesUseCase,
 )
 from src.application.use_cases.get_budget_overview import (
     GetBudgetOverviewCommand,
@@ -87,11 +82,6 @@ from src.application.use_cases.get_reconciliation import (
     GetReconciliationResult,
     GetReconciliationUseCase,
 )
-from src.application.use_cases.get_settle_up_data import (
-    GetSettleUpDataCommand,
-    GetSettleUpDataResult,
-    GetSettleUpDataUseCase,
-)
 from src.application.use_cases.get_spending_trends import (
     GetSpendingTrendsCommand,
     GetSpendingTrendsResult,
@@ -113,7 +103,16 @@ from src.application.use_cases.search_transactions import (
     SearchTransactionsResult,
     SearchTransactionsUseCase,
 )
+from src.application.use_cases.settle_up import (
+    GetSettleUpDataCommand,
+    GetSettleUpDataResult,
+    get_settle_up_data,
+)
 from src.application.use_cases.settlement_merchants import list_settlement_merchants
+from src.application.use_cases.settlements import (
+    FindSettlementCandidatesCommand,
+    find_settlement_candidates,
+)
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.co_owned_asset import CoOwnedAsset, ordered_kinds
 from src.domain.entities.person import Person
@@ -237,9 +236,7 @@ async def _month_settlement_summary(
     year: int, month: int, persons: list[Person]
 ) -> dict[str, object]:
     command = GetSettleUpDataCommand(year=year, month=month)
-    result: GetSettleUpDataResult = await execute_use_case(
-        lambda uow: GetSettleUpDataUseCase().execute(command, uow)
-    )
+    result: GetSettleUpDataResult = await execute_use_case(get_settle_up_data, command)
 
     row = next(
         (m for m in result.months if (m.year, m.month) == (year, month)),
@@ -469,9 +466,7 @@ async def handle_dashboard_status(
         year=cast(int, tool_input["year"]),
         month=cast(int, tool_input["month"]),
     )
-    result: GetSettleUpDataResult = await execute_use_case(
-        lambda uow: GetSettleUpDataUseCase().execute(command, uow)
-    )
+    result: GetSettleUpDataResult = await execute_use_case(get_settle_up_data, command)
 
     return {
         "month": f"{result.year}-{result.month:02d}",
@@ -892,7 +887,7 @@ async def handle_get_settlement_activity(
 
     settle_command = GetSettleUpDataCommand(year=year, month=month)
     data: GetSettleUpDataResult = await execute_use_case(
-        lambda uow: GetSettleUpDataUseCase().execute(settle_command, uow)
+        get_settle_up_data, settle_command
     )
     merchants = await execute_use_case(list_settlement_merchants)
 
@@ -928,9 +923,7 @@ async def handle_get_settlement_activity(
     candidates: list[dict[str, object]] = []
     if year_balance is not None:
         cand_command = FindSettlementCandidatesCommand(amount=year_balance.amount)
-        cand: FindSettlementCandidatesResult = await execute_use_case(
-            lambda uow: FindSettlementCandidatesUseCase().execute(cand_command, uow)
-        )
+        found = await execute_use_case(find_settlement_candidates, cand_command)
         candidates = [
             {
                 "transaction_id": str(c.transaction.id),
@@ -940,7 +933,7 @@ async def handle_get_settlement_activity(
                 "score": c.score,
                 "match_reasons": list(c.match_reasons),
             }
-            for c in cand.candidates[:_MAX_LIST_ROWS]
+            for c in found[:_MAX_LIST_ROWS]
         ]
 
     return {
@@ -1020,7 +1013,7 @@ async def handle_get_adjustments_preview(
         person_id=ctx.current_user.id, year=year, month=month
     )
     result: PreviewAdjustmentsResult = await execute_use_case(
-        lambda uow: PreviewAdjustmentsUseCase().execute(command, uow)
+        preview_adjustments, command
     )
     shown = result.adjustments[:_MAX_LIST_ROWS]
     return {
@@ -1665,9 +1658,7 @@ async def handle_finalize_period(
     # Reuse the settle-up snapshot: it carries both the current lock state
     # and the advisory warnings the app shows before finalizing.
     command = GetSettleUpDataCommand(year=year, month=month)
-    data: GetSettleUpDataResult = await execute_use_case(
-        lambda uow: GetSettleUpDataUseCase().execute(command, uow)
-    )
+    data: GetSettleUpDataResult = await execute_use_case(get_settle_up_data, command)
     if data.is_finalized:
         raise ToolExecutionError(f"{month_label(year, month)} is already finalized")
 

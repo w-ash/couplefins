@@ -21,7 +21,6 @@ from src.application.use_cases.get_dashboard import (
     GetDashboardResult,
     MonthHistoryEntry,
 )
-from src.application.use_cases.get_settle_up_data import GetSettleUpDataResult
 from src.application.use_cases.get_spending_trends import (
     GetSpendingTrendsResult,
     GetSpendingTrendsUseCase,
@@ -30,6 +29,7 @@ from src.application.use_cases.search_transactions import (
     SearchTransactionsResult,
     SearchTransactionsUseCase,
 )
+from src.application.use_cases.settle_up import GetSettleUpDataResult
 from src.domain.budget import BudgetOverview, CategoryGroupBudgetStatus
 from src.domain.categories import CategoryGroupBreakdown
 from src.domain.exceptions import ToolExecutionError, ValidationError
@@ -1103,24 +1103,19 @@ def _ledger_settlement_record() -> object:
 async def test_get_settlement_activity_with_outstanding_fetches_candidates() -> None:
     from attrs import evolve
 
-    from src.application.use_cases.find_settlement_candidates import (
-        FindSettlementCandidatesResult,
-    )
     from src.domain.settlement_matching import SettlementCandidate
     from tests.fixtures.factories import make_settlement_merchant
 
     settle = evolve(_settle_result(), settlements=[_ledger_settlement_record()])
     merchants = [make_settlement_merchant(name="Venmo", merchant_pattern="venmo")]
     candidate_tx = make_transaction(merchant="Venmo Payment", amount=Decimal("147.50"))
-    candidates = FindSettlementCandidatesResult(
-        candidates=[
-            SettlementCandidate(
-                transaction=candidate_tx,
-                score=5,
-                match_reasons=("amount match", "merchant match"),
-            )
-        ]
-    )
+    candidates = [
+        SettlementCandidate(
+            transaction=candidate_tx,
+            score=5,
+            match_reasons=("amount match", "merchant match"),
+        )
+    ]
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,
@@ -1258,7 +1253,7 @@ async def test_get_dashboard_summary_personal_adds_my_fields() -> None:
 async def test_get_adjustments_preview_happy_path() -> None:
     from datetime import date
 
-    from src.application.use_cases.export_adjustments import PreviewAdjustmentsResult
+    from src.application.use_cases.adjustments import PreviewAdjustmentsResult
     from src.domain.export.adjustments import Adjustment
 
     preview = PreviewAdjustmentsResult(
@@ -1276,21 +1271,19 @@ async def test_get_adjustments_preview_happy_path() -> None:
         person_name="Alice",
         adjustment_count=1,
     )
-    from src.application.use_cases.export_adjustments import PreviewAdjustmentsUseCase
-
-    mock_execute = AsyncMock(return_value=preview)
+    mock_preview = AsyncMock(return_value=preview)
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
             side_effect=run_on(None),
         ),
-        patch.object(PreviewAdjustmentsUseCase, "execute", mock_execute),
+        patch("src.application.chat.tool_executor.preview_adjustments", mock_preview),
     ):
         result = await execute_tool(
             "get_adjustments_preview", {"year": 2026, "month": 3}, CTX
         )
 
-    command = mock_execute.call_args.args[0]
+    command = mock_preview.call_args.args[1]
     assert command.person_id == ALICE.id
     assert result["person"] == "Alice"
     assert result["total_count"] == 1

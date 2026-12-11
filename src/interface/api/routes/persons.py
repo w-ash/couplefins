@@ -4,12 +4,8 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
 from src.application.runner import execute_use_case
-from src.application.use_cases import persons
-from src.application.use_cases.export_adjustments import (
-    ExportAdjustmentsCommand,
-    ExportAdjustmentsUseCase,
-    PreviewAdjustmentsUseCase,
-)
+from src.application.use_cases import adjustments, persons
+from src.application.use_cases.adjustments import ExportAdjustmentsCommand
 from src.application.use_cases.list_persons import list_persons
 from src.application.use_cases.persons import SetupCoupleCommand
 from src.domain.entities.person import Person
@@ -74,9 +70,7 @@ async def preview_adjustments(
     _current_user: Person = Depends(get_current_user),
 ) -> AdjustmentPreviewResponse:
     command = ExportAdjustmentsCommand(person_id=person_id, year=year, month=month)
-    result = await execute_use_case(
-        lambda uow: PreviewAdjustmentsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(adjustments.preview_adjustments, command)
     return AdjustmentPreviewResponse.from_result(result)
 
 
@@ -88,9 +82,7 @@ async def export_adjustments(
     _current_user: Person = Depends(get_current_user),
 ) -> Response:
     command = ExportAdjustmentsCommand(person_id=person_id, year=year, month=month)
-    result = await execute_use_case(
-        lambda uow: ExportAdjustmentsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(adjustments.export_adjustments, command)
     return Response(
         content=result.csv_content,
         media_type="text/csv",
