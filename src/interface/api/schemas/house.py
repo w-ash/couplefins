@@ -2,7 +2,7 @@ import datetime
 from uuid import UUID
 
 import attrs
-from pydantic import BaseModel, ConfigDict, computed_field
+from pydantic import BaseModel, computed_field
 
 from src.application.use_cases._shared.command_validators import (
     as_validation_error,
@@ -29,53 +29,46 @@ from src.domain.entities.transaction import Transaction
 from src.domain.house import ActivityKind
 from src.domain.obligations import PaymentCandidate
 from src.interface.api.schemas.dashboard import DashboardPersonResponse
-from src.interface.api.schemas.types import MoneyField, PercentField
+from src.interface.api.schemas.types import MoneyField, PercentField, Response
 
 
-class _HouseModel(BaseModel):
-    """Validates straight from frozen attrs records: the ``src.domain.house``
-    figures, the loan and obligation entities, and use case results."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class OwnerAmountResponse(_HouseModel):
+class OwnerAmountResponse(Response):
     person_id: UUID
     amount: MoneyField
 
 
-class OwnerShareResponse(_HouseModel):
+class OwnerShareResponse(Response):
     person_id: UUID
     capital: MoneyField
     percent: PercentField
 
 
-class PutInKindResponse(_HouseModel):
+class PutInKindResponse(Response):
     kind: ContributionKind
     amounts: list[OwnerAmountResponse]
     total: MoneyField
 
 
-class PutInSectionResponse(_HouseModel):
+class PutInSectionResponse(Response):
     kinds: list[PutInKindResponse]
     totals: list[OwnerAmountResponse]
     total: MoneyField
     unspent_deposits: list[OwnerAmountResponse]
 
 
-class ShareHistoryPointResponse(_HouseModel):
+class ShareHistoryPointResponse(Response):
     year: int
     month: int
     owners: list[OwnerShareResponse]
 
 
-class SharesSectionResponse(_HouseModel):
+class SharesSectionResponse(Response):
     now: list[OwnerShareResponse]
     total_capital: MoneyField
     history: list[ShareHistoryPointResponse]  # ascending; the last point equals now
 
 
-class _LoanFiguresResponse(_HouseModel):
+class _LoanFiguresResponse(Response):
     """What an open and a past loan both show."""
 
     id: UUID
@@ -104,7 +97,7 @@ class PastLoanResponse(_LoanFiguresResponse):
     replaced_by_loan_id: UUID | None  # None when closed without a refinance
 
 
-class ObligationResponse(_HouseModel):
+class ObligationResponse(Response):
     id: UUID
     name: str
     kind: ObligationKind
@@ -119,7 +112,7 @@ class ObligationResponse(_HouseModel):
     shortfall: MoneyField | None  # set when the paying bucket falls short
 
 
-class BucketResponse(_HouseModel):
+class BucketResponse(Response):
     name: str
     balance: MoneyField
     bank_balance: MoneyField | None
@@ -128,7 +121,7 @@ class BucketResponse(_HouseModel):
     is_unassigned: bool  # the money that no pot names
 
 
-class OwnerDepositsResponse(_HouseModel):
+class OwnerDepositsResponse(Response):
     person_id: UUID
     own_deposits: MoneyField
     gift_deposits: MoneyField
@@ -136,7 +129,7 @@ class OwnerDepositsResponse(_HouseModel):
     unspent: MoneyField  # own + gift - share of payments
 
 
-class SetAsideSectionResponse(_HouseModel):
+class SetAsideSectionResponse(Response):
     buckets: list[BucketResponse]
     total: MoneyField
     bank_balance: MoneyField | None  # the joint accounts', last read from the bank
@@ -145,7 +138,7 @@ class SetAsideSectionResponse(_HouseModel):
     owners: list[OwnerDepositsResponse]  # one per owner, in persons order
 
 
-class ActivityRowResponse(_HouseModel):
+class ActivityRowResponse(Response):
     id: UUID
     date: datetime.date
     account_name: str
@@ -255,7 +248,7 @@ class ManualEntryResponse(BaseModel):
         )
 
 
-class HouseResponse(_HouseModel):
+class HouseResponse(Response):
     """Every House figure, precomputed — the client renders, never derives.
 
     ``example_sections`` names the sections still on the fixed example
@@ -287,7 +280,7 @@ class HouseResponse(_HouseModel):
         })
 
 
-class LoanRecordResponse(_HouseModel):
+class LoanRecordResponse(Response):
     """A loan as entered. ``tag`` (`loan:<slug>`) links its payment rows;
     ``annual_rate`` is a percent."""
 
@@ -314,7 +307,7 @@ class LoanRecordResponse(_HouseModel):
         return f"{LOAN_TAG_PREFIX}{self.slug}"
 
 
-class ReplaceLoanResponse(_HouseModel):
+class ReplaceLoanResponse(Response):
     replaced: LoanRecordResponse  # closed, naming its replacement
     replacement: LoanRecordResponse
 
@@ -376,7 +369,7 @@ class LoanPaymentObligationsRequest(BaseModel):
         )
 
 
-class ObligationRecordResponse(_HouseModel):
+class ObligationRecordResponse(Response):
     """An obligation as entered; ``paid_by_transaction_id`` is the row that
     paid it, None while unpaid."""
 

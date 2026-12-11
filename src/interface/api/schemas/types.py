@@ -3,7 +3,14 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import PlainSerializer, WithJsonSchema
+from pydantic import BaseModel, ConfigDict, PlainSerializer, WithJsonSchema
+
+
+class Response(BaseModel):
+    """Base of response models: validates from objects by attribute."""
+
+    model_config = ConfigDict(from_attributes=True)
+
 
 # Decimal precision on input (JSON number → Decimal via str intermediary),
 # serialized as a JSON number on output (lossless for 2-decimal monetary values),

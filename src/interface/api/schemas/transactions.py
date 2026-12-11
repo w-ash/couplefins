@@ -5,7 +5,7 @@ from pydantic import BaseModel, field_validator
 
 from src.application.use_cases.transactions import TagAction
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
-from src.interface.api.schemas.types import MoneyField
+from src.interface.api.schemas.types import MoneyField, Response
 
 
 def _validate_non_empty[T](v: list[T], label: str) -> list[T]:
@@ -72,9 +72,7 @@ class UpdateTransactionRequest(TransactionChangesRequest):
     tags: list[str] | None = None
 
 
-class TransactionEditResponse(BaseModel):
-    model_config = {"from_attributes": True}
-
+class TransactionEditResponse(Response):
     id: UUID
     transaction_id: UUID
     field_name: str
@@ -84,9 +82,7 @@ class TransactionEditResponse(BaseModel):
     edited_by_person_id: UUID | None
 
 
-class ImportEventResponse(BaseModel):
-    model_config = {"from_attributes": True}
-
+class ImportEventResponse(Response):
     person_id: UUID
     imported_at: datetime.datetime
 

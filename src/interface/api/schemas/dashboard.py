@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 from src.application.use_cases._shared.command_validators import Scope
 from src.application.use_cases.dashboard import GetDashboardResult
@@ -12,7 +12,7 @@ from src.interface.api.schemas.reconciliation import (
     PersonSummaryResponse,
     UploadStatusResponse,
 )
-from src.interface.api.schemas.types import MoneyField
+from src.interface.api.schemas.types import MoneyField, Response
 
 
 class MonthHistoryEntryResponse(BaseModel):
@@ -46,9 +46,7 @@ class BudgetAlertResponse(BaseModel):
     health: HealthStatus
 
 
-class DashboardPersonResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class DashboardPersonResponse(Response):
     id: UUID
     name: str
 
