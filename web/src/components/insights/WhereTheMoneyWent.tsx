@@ -95,26 +95,27 @@ export function WhereTheMoneyWent({
         id="where-heading"
         title="Where the money went"
         description="Click any part of the chart or the legend to see its transactions"
+        action={
+          // The chart selector stays put on the right; the group-by control
+          // appears to its left only when the chart uses it.
+          <>
+            {chart !== "flow" && (
+              <SegmentedControl<InsightsGroupBy>
+                options={INSIGHTS_GROUP_BY_OPTIONS}
+                value={groupBy}
+                onChange={setGroupBy}
+                size="sm"
+              />
+            )}
+            <SegmentedControl<InsightsChart>
+              options={INSIGHTS_CHART_OPTIONS}
+              value={chart}
+              onChange={setChart}
+              size="sm"
+            />
+          </>
+        }
       />
-      {/* The controls wrap on a phone. The chart selector stays put on the
-          right; the group-by control appears to its left only when the chart
-          uses it. */}
-      <div className="mb-3 flex flex-wrap justify-end gap-2">
-        {chart !== "flow" && (
-          <SegmentedControl<InsightsGroupBy>
-            options={INSIGHTS_GROUP_BY_OPTIONS}
-            value={groupBy}
-            onChange={setGroupBy}
-            size="sm"
-          />
-        )}
-        <SegmentedControl<InsightsChart>
-          options={INSIGHTS_CHART_OPTIONS}
-          value={chart}
-          onChange={setChart}
-          size="sm"
-        />
-      </div>
       <Card>
         {flow.cells.length === 0 ? (
           <p className="text-sm text-muted-foreground">

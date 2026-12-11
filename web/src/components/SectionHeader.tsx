@@ -4,7 +4,7 @@ import { Pill } from "@/components/Pill";
 
 /**
  * A section's title, with an optional description and meta line under it and
- * an action at its right that wraps below on phones.
+ * actions at its right. The actions wrap below it, and among themselves, when the row is narrow.
  */
 export function SectionHeader({
   title,
@@ -48,7 +48,11 @@ export function SectionHeader({
           <div className="mt-1 text-xs text-muted-foreground">{meta}</div>
         )}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && (
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap justify-end gap-2">
+          {action}
+        </div>
+      )}
     </div>
   );
 }
