@@ -1,10 +1,5 @@
-import type { ReactNode } from "react";
 import { NavLink } from "react-router";
-import { PageHeader } from "@/components/PageHeader";
-import { PageError, PageLoading } from "@/components/PageStates";
 import { cn } from "@/lib/cn";
-import { PAGE_PADDING } from "@/lib/layout";
-import { BackLink } from "./BackLink";
 
 const WORK_VIEWS = [
   { path: "/work/map", label: "Map" },
@@ -14,7 +9,7 @@ const WORK_VIEWS = [
 ] as const;
 
 /** The four Work views as tabs: each is its own page, so a link opens the one it names. */
-function WorkViewsNav() {
+export function WorkViewsNav() {
   return (
     <nav aria-label="Work views" className="mb-4 sm:mb-6">
       <ul className="flex gap-1 rounded-lg bg-muted p-1">
@@ -37,35 +32,5 @@ function WorkViewsNav() {
         ))}
       </ul>
     </nav>
-  );
-}
-
-/** A Work view's page: back to Work, the title, the tabs, then loading, error, or the view. */
-export function WorkViewShell({
-  icon,
-  title,
-  isLoading,
-  ready,
-  error,
-  onRetry,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  isLoading: boolean;
-  ready: boolean;
-  error: unknown;
-  onRetry: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className={cn("mx-auto max-w-5xl", PAGE_PADDING)}>
-      <BackLink />
-      <PageHeader icon={icon} title={title} />
-      <WorkViewsNav />
-      {isLoading && <PageLoading label="Loading the work..." />}
-      {!isLoading && !ready && <PageError error={error} onRetry={onRetry} />}
-      {ready && children}
-    </div>
   );
 }

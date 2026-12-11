@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/Button";
 import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
+import { Loaded } from "@/components/Page";
 import { useTemporary } from "@/hooks/useTemporary";
 import { baseInputClass } from "@/lib/input-styles";
 
@@ -100,36 +101,34 @@ export function PersonAccountSettings({
 }: {
   filterToPersonId?: string;
 }) {
-  const { data: allPersons = [], isLoading, isError } = useGetPersons();
-  const persons = filterToPersonId
-    ? allPersons.filter((p) => p.id === filterToPersonId)
-    : allPersons;
-
-  if (isLoading) {
-    return <p className="text-sm text-muted-foreground">Loading profiles...</p>;
-  }
-
-  if (isError) {
-    return <InlineError>Failed to load profiles.</InlineError>;
-  }
-
-  if (persons.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        No profiles set up yet. Complete setup first.
-      </p>
-    );
-  }
+  const query = useGetPersons();
+  const persons = (query.data ?? []).filter(
+    (p) => !filterToPersonId || p.id === filterToPersonId,
+  );
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Set the Monarch account name where each person imports adjustment
-        transactions. Create this as a manual account in Monarch first.
-      </p>
-      {persons.map((person) => (
-        <PersonAccountRow key={person.id} person={person} />
-      ))}
-    </div>
+    <Loaded
+      query={query}
+      label="Loading profiles..."
+      errorFallback="Failed to load profiles."
+    >
+      {() =>
+        persons.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No profiles set up yet. Complete setup first.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Set the Monarch account name where each person imports adjustment
+              transactions. Create this as a manual account in Monarch first.
+            </p>
+            {persons.map((person) => (
+              <PersonAccountRow key={person.id} person={person} />
+            ))}
+          </div>
+        )
+      }
+    </Loaded>
   );
 }

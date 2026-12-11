@@ -1,9 +1,9 @@
-import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useCallback } from "react";
 import { Outlet } from "react-router";
 import { useHealthCheck } from "@/api/generated/health/health";
 import { BottomNav } from "@/components/BottomNav";
 import { ChatEdgeTab } from "@/components/chat/ChatEdgeTab";
+import { Spinner } from "@/components/PageStates";
 import { Sidebar } from "@/components/Sidebar";
 import { TokenExpiryBanner } from "@/components/TokenExpiryBanner";
 
@@ -56,7 +56,7 @@ export function AppLayout() {
             <Suspense
               fallback={
                 <div className="flex flex-1 items-center justify-center">
-                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                  <Spinner />
                 </div>
               }
             >

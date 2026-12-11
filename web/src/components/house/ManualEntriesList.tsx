@@ -10,6 +10,7 @@ import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
+import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { type Owner, SHARE_KIND_LABELS } from "@/lib/house";
@@ -68,57 +69,58 @@ function DeleteConfirm({
 
 /** Credits recorded by hand, each with a delete action. */
 export function ManualEntriesList({ owners }: { owners: Owner[] }) {
-  const { data: entries = [], isLoading } = useListManualEntries();
+  const query = useListManualEntries();
   const [pending, setPending] = useState<ManualEntryResponse | null>(null);
 
-  if (isLoading) {
-    return <p className="text-sm text-muted-foreground">Loading credits...</p>;
-  }
   return (
     <>
-      {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No credits recorded by hand yet.
-        </p>
-      ) : (
-        <ul className="divide-y divide-border/60">
-          {entries.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex items-start justify-between gap-3 py-2.5"
-            >
-              <div className="min-w-0 space-y-0.5 text-sm">
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-muted-foreground tabular-nums">
-                    {formatDate(entry.date)}
-                  </span>
-                  <span className="font-medium text-foreground">
-                    {entry.description}
-                  </span>
-                  {entry.share_kind && (
-                    <Pill>{SHARE_KIND_LABELS[entry.share_kind]}</Pill>
-                  )}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {splitText(entry, owners)} · {entry.account_name}
-                  {entry.document_ref && ` · ${entry.document_ref}`}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-sm font-medium tabular-nums">
-                  {formatCurrency(entry.amount)}
-                </span>
-                <IconButton
-                  label={`Delete ${entry.description}`}
-                  icon={Trash2}
-                  tone="destructive"
-                  onClick={() => setPending(entry)}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Loaded query={query} label="Loading credits..." inline>
+        {(entries) =>
+          entries.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No credits recorded by hand yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border/60">
+              {entries.map((entry) => (
+                <li
+                  key={entry.id}
+                  className="flex items-start justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0 space-y-0.5 text-sm">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-muted-foreground tabular-nums">
+                        {formatDate(entry.date)}
+                      </span>
+                      <span className="font-medium text-foreground">
+                        {entry.description}
+                      </span>
+                      {entry.share_kind && (
+                        <Pill>{SHARE_KIND_LABELS[entry.share_kind]}</Pill>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {splitText(entry, owners)} · {entry.account_name}
+                      {entry.document_ref && ` · ${entry.document_ref}`}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="text-sm font-medium tabular-nums">
+                      {formatCurrency(entry.amount)}
+                    </span>
+                    <IconButton
+                      label={`Delete ${entry.description}`}
+                      icon={Trash2}
+                      tone="destructive"
+                      onClick={() => setPending(entry)}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </Loaded>
       <DeleteConfirm entry={pending} onClose={() => setPending(null)} />
     </>
   );

@@ -1,37 +1,58 @@
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { errorMessage } from "@/api/client";
 import type { MonthReference } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { cn } from "@/lib/cn";
 import { formatMonthYear } from "@/lib/format";
 import { textLinkClass } from "@/lib/input-styles";
+
+export function Spinner() {
+  return (
+    <Loader2
+      aria-hidden
+      className="size-5 animate-spin text-muted-foreground"
+    />
+  );
+}
 
 export function PageLoading({ label }: { label: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-12 text-muted-foreground">
-      <Loader2 className="size-5 animate-spin" />
+      <Spinner />
       <span className="text-sm">{label}</span>
     </div>
+  );
+}
+
+/** A one-line loading state for a list inside a card. */
+export function InlineLoading({ label }: { label: string }) {
+  return (
+    <p className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+      <Loader2 aria-hidden className="size-4 animate-spin" />
+      {label}
+    </p>
   );
 }
 
 export function PageError({
   error,
   onRetry,
+  fallback = "An unexpected error occurred",
 }: {
   error: unknown;
   onRetry: () => void;
+  /** The words shown when the error carries no message of its own. */
+  fallback?: string;
 }) {
-  const message =
-    error instanceof Error ? error.message : "An unexpected error occurred";
-
   return (
     <div
       role="alert"
       className="rounded-lg border border-destructive-border bg-destructive-muted p-4"
     >
-      <p className="text-sm text-destructive-muted-foreground">{message}</p>
+      <p className="text-sm text-destructive-muted-foreground">
+        {errorMessage(error, fallback)}
+      </p>
       <Button variant="secondary" size="sm" onClick={onRetry} className="mt-3">
         Try Again
       </Button>
@@ -61,37 +82,39 @@ export function PageEmpty({
 }
 
 /**
- * Shared action links for empty states: "Upload CSV" with an optional
- * "or View [Month Year]" link when a different month has data.
+ * The actions under an empty state: "Upload CSV", and "or View [Month Year]"
+ * when `view` names a latest month other than the one shown.
  */
 export function EmptyStateActions({
-  latestMonth,
-  currentYear,
-  currentMonth,
-  viewPath,
+  view,
 }: {
-  latestMonth: MonthReference | null;
-  currentYear: number;
-  currentMonth: number;
-  viewPath: string;
+  view?: {
+    latestMonth: MonthReference | null;
+    currentYear: number;
+    currentMonth: number;
+    path: string;
+  };
 }) {
-  const hasOtherMonth =
-    latestMonth &&
-    (latestMonth.year !== currentYear || latestMonth.month !== currentMonth);
+  const other =
+    view?.latestMonth &&
+    (view.latestMonth.year !== view.currentYear ||
+      view.latestMonth.month !== view.currentMonth)
+      ? view.latestMonth
+      : null;
 
   return (
-    <div className="flex items-center gap-3">
-      <Link to="/upload" className={cn(textLinkClass, "text-sm")}>
+    <div className="flex items-center gap-3 text-sm">
+      <Link to="/upload" className={textLinkClass}>
         Upload CSV
       </Link>
-      {hasOtherMonth && (
+      {other && view && (
         <>
-          <span className="text-sm text-muted-foreground">or</span>
+          <span className="text-muted-foreground">or</span>
           <Link
-            to={`/${viewPath}?year=${latestMonth.year}&month=${latestMonth.month}`}
-            className={cn(textLinkClass, "text-sm")}
+            to={`/${view.path}?year=${other.year}&month=${other.month}`}
+            className={textLinkClass}
           >
-            View {formatMonthYear(latestMonth.year, latestMonth.month, "long")}
+            View {formatMonthYear(other.year, other.month, "long")}
           </Link>
         </>
       )}

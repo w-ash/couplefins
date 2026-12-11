@@ -6,12 +6,11 @@ import {
 import { AccountSettings } from "@/components/AccountSettings";
 import { Card } from "@/components/Card";
 import { ChatVoiceSelector } from "@/components/ChatVoiceSelector";
-import { PageHeader } from "@/components/PageHeader";
+import { Page } from "@/components/Page";
 import { PersonAccountSettings } from "@/components/PersonAccountSettings";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useIdentityStore } from "@/lib/identity";
-import { PAGE_PADDING } from "@/lib/layout";
 import type { Theme } from "@/lib/theme";
 
 export function AccountPage() {
@@ -34,12 +33,11 @@ export function AccountPage() {
   }
 
   return (
-    <div className={`mx-auto max-w-3xl ${PAGE_PADDING}`}>
-      <PageHeader
-        icon={<User className="size-6" />}
-        title={personName ? `${personName}'s Account` : "Account"}
-      />
-
+    <Page
+      width="3xl"
+      icon={<User className="size-6" />}
+      title={personName ? `${personName}'s Account` : "Account"}
+    >
       <div className="space-y-6">
         {/* Appearance */}
         <Card as="section" aria-labelledby="account-appearance">
@@ -92,6 +90,6 @@ export function AccountPage() {
           <PersonAccountSettings filterToPersonId={personId ?? undefined} />
         </Card>
       </div>
-    </div>
+    </Page>
   );
 }

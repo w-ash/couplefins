@@ -349,10 +349,8 @@ describe("UploadPage", () => {
 
     renderWithProviders(<UploadPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Past Uploads")).toBeInTheDocument();
-    });
-    expect(screen.getByText("march-2026.csv")).toBeInTheDocument();
+    expect(await screen.findByText("march-2026.csv")).toBeInTheDocument();
+    expect(screen.getByText("Past Uploads")).toBeInTheDocument();
     expect(screen.getByText("47 transactions")).toBeInTheDocument();
     expect(screen.getByText("23 household")).toBeInTheDocument();
   });
@@ -361,7 +359,7 @@ describe("UploadPage", () => {
     renderWithProviders(<UploadPage />);
 
     await waitFor(() => {
-      expect(screen.getByText("No uploads yet")).toBeInTheDocument();
+      expect(screen.getByText("No uploads yet.")).toBeInTheDocument();
     });
   });
 

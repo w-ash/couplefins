@@ -11,6 +11,9 @@ import type {
 } from "@/api/generated/model";
 import { dotted, formatDate, formatShortDate } from "@/lib/format";
 
+/** The link back to the Work page, above each page it opens. */
+export const WORK_BACK = { to: "/work", label: "Work" };
+
 export const STATUS_LABELS: Record<ItemStatus, string> = {
   proposed: "Proposed",
   open: "Open",

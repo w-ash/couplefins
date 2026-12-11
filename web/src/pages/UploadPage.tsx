@@ -29,7 +29,7 @@ import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { FileDropZone } from "@/components/FileDropZone";
-import { PageHeader } from "@/components/PageHeader";
+import { Page } from "@/components/Page";
 import { ProgressBar } from "@/components/ProgressBar";
 import { StepIndicator } from "@/components/StepIndicator";
 import { TagReferenceGuide } from "@/components/TagReferenceGuide";
@@ -49,7 +49,7 @@ import {
   plural,
 } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
-import { PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
+import { tableHeaderRowClass } from "@/lib/layout";
 import { getPersonAccentColor } from "@/lib/persons";
 import { useSaved } from "@/lib/query-keys";
 import {
@@ -726,14 +726,11 @@ export function UploadPage() {
   const showGrid = actionStep !== null && preview;
 
   return (
-    <div
-      className={`mx-auto ${PAGE_PADDING} ${showGrid ? "max-w-3xl md:max-w-5xl" : "max-w-3xl"}`}
+    <Page
+      width={showGrid ? "5xl" : "3xl"}
+      icon={<Upload className="size-6" />}
+      title="Upload Transactions"
     >
-      <PageHeader
-        icon={<Upload className="size-6" />}
-        title="Upload Transactions"
-      />
-
       <StepIndicator currentStepIndex={stepToIndex(step)} />
 
       <Card as="form" onSubmit={handlePreview} className="space-y-6">
@@ -917,6 +914,6 @@ export function UploadPage() {
       )}
 
       <UploadHistory />
-    </div>
+    </Page>
   );
 }

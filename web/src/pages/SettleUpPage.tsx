@@ -4,7 +4,6 @@ import {
   Download,
   HandCoins,
   Link2,
-  Loader2,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -44,12 +43,11 @@ import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { LedgerMonthList, ledgerMonthKey } from "@/components/LedgerMonthList";
-import { PageHeader } from "@/components/PageHeader";
+import { Loaded, Page } from "@/components/Page";
 import {
   EmptyStateActions,
+  InlineLoading,
   PageEmpty,
-  PageError,
-  PageLoading,
 } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
 import { PosthocLinkDialog } from "@/components/PosthocLinkDialog";
@@ -70,7 +68,7 @@ import {
   useMonthYear,
   useSetMonthParams,
 } from "@/lib/format";
-import { heroCardClass, PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
+import { heroCardClass, tableHeaderRowClass } from "@/lib/layout";
 import {
   defaultLedgerYear,
   findMonth,
@@ -702,14 +700,8 @@ function MonthDrilldown({
   // Month-scoped fields lag one fetch behind while the drill-down month
   // loads (keepPreviousData) — don't render another month's numbers here.
   const isReady = data.year === year && data.month === month;
-  if (!isReady) {
-    return (
-      <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        Loading {MONTHS[month - 1]}...
-      </div>
-    );
-  }
+  if (!isReady)
+    return <InlineLoading label={`Loading ${MONTHS[month - 1]}...`} />;
 
   return (
     <>
@@ -729,14 +721,13 @@ function MonthDrilldown({
         warnings={data.finalization_warnings}
       />
 
-      <button
-        type="button"
+      <Button
+        variant="quiet"
+        icon={<Download className="size-3.5" />}
         onClick={() => setExportOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Download className="size-3.5" />
         Export adjustments to Monarch
-      </button>
+      </Button>
 
       <AdjustmentExportDialog
         open={exportOpen}
@@ -753,12 +744,13 @@ export function SettleUpPage() {
   const [searchParams] = useSearchParams();
   const setMonth = useSetMonthParams();
 
-  const { data, isLoading, error, refetch } = useGetSettleUpData(
+  const query = useGetSettleUpData(
     { year, month },
     // keepPreviousData: drilling into a month refetches with new params —
     // the year-level sections must not flash back to a loading state.
     { query: { refetchInterval: 5_000, placeholderData: keepPreviousData } },
   );
+  const data = query.data;
 
   const invalidateAll = useInvalidate("settlements");
   const saved = useSaved("settlements");
@@ -866,126 +858,129 @@ export function SettleUpPage() {
     );
 
   return (
-    <div className={`mx-auto max-w-5xl ${PAGE_PADDING}`}>
-      <PageHeader icon={<HandCoins className="size-6" />} title="Settle Up" />
-
-      {isLoading && <PageLoading label="Loading settle up data..." />}
-
-      {error && <PageError error={error} onRetry={() => refetch()} />}
-
-      {isEmpty && data && (
-        <>
-          <UploadStatusRow
-            statuses={data.upload_statuses}
-            getPersonColor={getPersonColor}
-          />
-          <PageEmpty
-            icon={<Upload />}
-            heading={`No transactions to settle for ${formatMonthYear(year, month, "long")}`}
-            description="Upload a CSV to get started with settlement."
-            action={
-              <EmptyStateActions
-                latestMonth={data.latest_transaction_month}
-                currentYear={year}
-                currentMonth={month}
-                viewPath="settle"
+    <Page width="5xl" icon={<HandCoins className="size-6" />} title="Settle Up">
+      <Loaded query={query} label="Loading settle up data...">
+        {(data) =>
+          isEmpty ? (
+            <>
+              <UploadStatusRow
+                statuses={data.upload_statuses}
+                getPersonColor={getPersonColor}
               />
-            }
-          />
-        </>
-      )}
+              <PageEmpty
+                icon={<Upload />}
+                heading={`No transactions to settle for ${formatMonthYear(year, month, "long")}`}
+                description="Upload a CSV to get started with settlement."
+                action={
+                  <EmptyStateActions
+                    view={{
+                      latestMonth: data.latest_transaction_month,
+                      currentYear: year,
+                      currentMonth: month,
+                      path: "settle",
+                    }}
+                  />
+                }
+              />
+            </>
+          ) : (
+            <div className="space-y-6">
+              <HeroCard
+                years={ledgerYears(data.years)}
+                yearRow={yearRow}
+                selectedYear={selectedYear}
+                onYearChange={setPickedYear}
+                getPersonName={getPersonName}
+                getPersonColor={getPersonColor}
+              />
 
-      {data && !isEmpty && (
-        <div className="space-y-6">
-          <HeroCard
-            years={ledgerYears(data.years)}
-            yearRow={yearRow}
-            selectedYear={selectedYear}
-            onYearChange={setPickedYear}
-            getPersonName={getPersonName}
-            getPersonColor={getPersonColor}
-          />
-
-          {/* A selected month with no settlement activity still needs its
+              {/* A selected month with no settlement activity still needs its
               audit, lock, and export controls (US-CLOSE-1/2) — the
               LedgerMonthList only covers months with activity. Skip this
               during the brief redirect to the newest row (months present, no
               explicit month yet) to avoid a flash. */}
-          {!rowForUrl && (hasExplicitMonth || data.months.length === 0) && (
-            <Card>
-              {data.months.length > 0 && (
-                <p className="mb-4 text-sm text-muted-foreground">
-                  No settlement activity for{" "}
-                  {formatMonthYear(year, month, "long")} — nothing to settle,
-                  but you can still review and lock the month.
-                </p>
+              {!rowForUrl && (hasExplicitMonth || data.months.length === 0) && (
+                <Card>
+                  {data.months.length > 0 && (
+                    <p className="mb-4 text-sm text-muted-foreground">
+                      No settlement activity for{" "}
+                      {formatMonthYear(year, month, "long")} — nothing to
+                      settle, but you can still review and lock the month.
+                    </p>
+                  )}
+                  <div className="space-y-4">
+                    {renderDrilldown(year, month)}
+                  </div>
+                </Card>
               )}
-              <div className="space-y-4">{renderDrilldown(year, month)}</div>
-            </Card>
-          )}
 
-          <LedgerMonthList
-            months={monthsForYear}
-            year={selectedYear}
-            emptyLabel={
-              data.months.length > 0
-                ? `No settlement activity in ${selectedYear}.`
-                : undefined
-            }
-            settlements={data.settlements}
-            expandedKey={expandedKey}
-            onToggle={handleToggle}
-            getPersonName={getPersonName}
-            getPersonColor={getPersonColor}
-            renderExpanded={(m) => renderDrilldown(m.year, m.month)}
-          />
+              <LedgerMonthList
+                months={monthsForYear}
+                year={selectedYear}
+                emptyLabel={
+                  data.months.length > 0
+                    ? `No settlement activity in ${selectedYear}.`
+                    : undefined
+                }
+                settlements={data.settlements}
+                expandedKey={expandedKey}
+                onToggle={handleToggle}
+                getPersonName={getPersonName}
+                getPersonColor={getPersonColor}
+                renderExpanded={(m) => renderDrilldown(m.year, m.month)}
+              />
 
-          <SettlementHistory
-            settlements={settlementsForYear}
-            year={selectedYear}
-            persons={data.persons}
-            getPersonName={getPersonName}
-            getPersonColor={getPersonColor}
-            onDelete={(id) => {
-              setDeletingSettlementId(id);
-              deleteMutation.mutate({ settlementId: id });
-            }}
-            deletingId={deletingSettlementId}
-            isDeletionPending={deleteMutation.isPending}
-            invalidateAll={invalidateAll}
-            latestTransactionMonth={data.latest_transaction_month}
-          />
+              <SettlementHistory
+                settlements={settlementsForYear}
+                year={selectedYear}
+                persons={data.persons}
+                getPersonName={getPersonName}
+                getPersonColor={getPersonColor}
+                onDelete={(id) => {
+                  setDeletingSettlementId(id);
+                  deleteMutation.mutate({ settlementId: id });
+                }}
+                deletingId={deletingSettlementId}
+                isDeletionPending={deleteMutation.isPending}
+                invalidateAll={invalidateAll}
+                latestTransactionMonth={data.latest_transaction_month}
+              />
 
-          <LinkSettlementSection
-            key={`${selectedYear}-${yearRow?.balance?.amount ?? 0}-${data.settlements.length}`}
-            data={data}
-            yearRow={yearRow}
-            monthsForYear={monthsForYear}
-            defaultMonth={{ year, month }}
-            getPersonName={getPersonName}
-            onSuccess={invalidateAll}
-          />
+              <LinkSettlementSection
+                key={`${selectedYear}-${yearRow?.balance?.amount ?? 0}-${data.settlements.length}`}
+                data={data}
+                yearRow={yearRow}
+                monthsForYear={monthsForYear}
+                defaultMonth={{ year, month }}
+                getPersonName={getPersonName}
+                onSuccess={invalidateAll}
+              />
 
-          <WaiveAction
-            yearRow={yearRow}
-            getPersonName={getPersonName}
-            onSuccess={(warnings) => {
-              setWaiveWarnings(warnings.length > 0 ? warnings : null);
-              invalidateAll();
-            }}
-          />
+              <WaiveAction
+                yearRow={yearRow}
+                getPersonName={getPersonName}
+                onSuccess={(warnings) => {
+                  setWaiveWarnings(warnings.length > 0 ? warnings : null);
+                  invalidateAll();
+                }}
+              />
 
-          {waiveWarnings && (
-            <ul className="space-y-0.5 rounded-lg border border-border-muted px-4 py-3">
-              {waiveWarnings.map((w) => (
-                <li key={w} className="text-xs text-warning-muted-foreground">
-                  {w}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
+              {waiveWarnings && (
+                <ul className="space-y-0.5 rounded-lg border border-border-muted px-4 py-3">
+                  {waiveWarnings.map((w) => (
+                    <li
+                      key={w}
+                      className="text-xs text-warning-muted-foreground"
+                    >
+                      {w}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )
+        }
+      </Loaded>
+    </Page>
   );
 }

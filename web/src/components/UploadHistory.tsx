@@ -1,10 +1,9 @@
-import { Clock } from "lucide-react";
 import { useState } from "react";
 import type { UploadHistoryEntryResponse } from "@/api/generated/model";
 import { useUploadHistory } from "@/api/generated/uploads/uploads";
 import { Card } from "@/components/Card";
 import { DisclosureButton } from "@/components/ExpandChevron";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { Loaded } from "@/components/Page";
 import { PersonBadge } from "@/components/PersonBadge";
 import { formatDateRange, formatRelativeTime, plural } from "@/lib/format";
 import { getPersonAccentColor } from "@/lib/persons";
@@ -62,35 +61,31 @@ function HistoryEntry({
 }
 
 export function UploadHistory() {
-  const { data: response, isLoading, error, refetch } = useUploadHistory();
+  const query = useUploadHistory();
+  return (
+    <Card as="section" className="mt-8">
+      <h2 className="font-medium text-base text-foreground">Past Uploads</h2>
+      <Loaded query={query} label="Loading upload history..." inline>
+        {({ entries }) =>
+          entries.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              No uploads yet.
+            </p>
+          ) : (
+            <HistoryEntries entries={entries} />
+          )
+        }
+      </Loaded>
+    </Card>
+  );
+}
+
+function HistoryEntries({
+  entries,
+}: {
+  entries: UploadHistoryEntryResponse[];
+}) {
   const [expanded, setExpanded] = useState(false);
-
-  if (isLoading) {
-    return (
-      <Card className="mt-8">
-        <PageLoading label="Loading upload history..." />
-      </Card>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card className="mt-8">
-        <PageError error={error} onRetry={refetch} />
-      </Card>
-    );
-  }
-
-  const entries = response?.entries ?? [];
-
-  if (entries.length === 0) {
-    return (
-      <div className="mt-8 text-center text-sm text-muted-foreground">
-        <Clock className="mx-auto mb-1 size-5" />
-        No uploads yet
-      </div>
-    );
-  }
 
   // Build person index map from unique person_ids in order of appearance
   const personIndexMap = new Map<string, number>();
@@ -104,9 +99,7 @@ export function UploadHistory() {
   const remaining = entries.length - INITIAL_LIMIT;
 
   return (
-    <Card as="section" className="mt-8">
-      <h2 className="font-medium text-base text-foreground">Past Uploads</h2>
-
+    <>
       <div className="mt-2 divide-y divide-border-muted">
         {visible.map((entry) => (
           <HistoryEntry
@@ -126,6 +119,6 @@ export function UploadHistory() {
           {expanded ? "Show fewer" : `Show older uploads (${remaining} more)`}
         </DisclosureButton>
       )}
-    </Card>
+    </>
   );
 }

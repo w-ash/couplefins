@@ -5,12 +5,10 @@ import type { WorkItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { InlineSuccess } from "@/components/InlineSuccess";
-import { PageHeader } from "@/components/PageHeader";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
+import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { SectionHeader } from "@/components/SectionHeader";
-import { BackLink } from "@/components/work/BackLink";
 import { ChooseForm, DecisionActions } from "@/components/work/DecisionForms";
 import { DecisionTree } from "@/components/work/DecisionTree";
 import { HistoryList } from "@/components/work/HistoryList";
@@ -19,11 +17,9 @@ import { CostLines } from "@/components/work/PlanFigures";
 import { StatePill } from "@/components/work/StatePill";
 import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
-import { cn } from "@/lib/cn";
 import { dotted, formatDate } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
-import { PAGE_PADDING } from "@/lib/layout";
-import { itemPath, type TrackerIndex } from "@/lib/work";
+import { itemPath, type TrackerIndex, WORK_BACK } from "@/lib/work";
 
 type Editing = "change" | "option" | null;
 
@@ -52,29 +48,29 @@ export function WorkDecisionPage() {
     decision && ["open", "on_hold", "decided"].includes(decision.status);
   const settled = decision && ["decided", "final"].includes(decision.status);
 
+  const projectPath = project && itemPath(project);
   return (
-    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
-      <BackLink
-        to={project ? (itemPath(project) ?? undefined) : undefined}
-        label={project?.title}
-      />
-      {isLoading && <PageLoading label="Loading the decision..." />}
-      {!isLoading && !tracker && (
-        <PageError error={error} onRetry={() => refetch()} />
-      )}
-      {tracker && !decision && (
-        <PageEmpty
-          icon={<Signpost />}
-          heading="No such decision"
-          description="It may have been merged into another. Go back to Work to find it."
-        />
-      )}
-      {tracker && decision && (
-        <>
-          <PageHeader
-            icon={<Signpost className="size-6" />}
-            title={decision.title}
-          />
+    <Page
+      width="4xl"
+      icon={<Signpost className="size-6" />}
+      title={decision?.title}
+      back={
+        project && projectPath
+          ? { to: projectPath, label: project.title }
+          : WORK_BACK
+      }
+    >
+      <Loaded
+        query={{ data: decision, isLoading, error, refetch }}
+        label="Loading the decision..."
+        notFound={{
+          icon: <Signpost />,
+          heading: "No such decision",
+          description:
+            "It may have been merged into another. Go back to Work to find it.",
+        }}
+      >
+        {(decision) => (
           <div className="space-y-4 sm:space-y-6">
             <Card className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -194,8 +190,8 @@ export function WorkDecisionPage() {
 
             <HistoryList recordId={decision.id} names={index.names} />
           </div>
-        </>
-      )}
+        )}
+      </Loaded>
 
       <ResponsiveDialog
         open={editing !== null}
@@ -215,7 +211,7 @@ export function WorkDecisionPage() {
           />
         )}
       </ResponsiveDialog>
-    </div>
+    </Page>
   );
 }
 

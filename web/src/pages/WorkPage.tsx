@@ -5,8 +5,7 @@ import type { FirstViewResponse } from "@/api/generated/model";
 import { useGetFirstView } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
-import { PageHeader } from "@/components/PageHeader";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { Loaded, Page } from "@/components/Page";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { SectionHeader } from "@/components/SectionHeader";
 import { CaptureList } from "@/components/work/CaptureList";
@@ -15,24 +14,25 @@ import { ItemForm } from "@/components/work/ItemForm";
 import { PriorityListForm } from "@/components/work/PriorityListForm";
 import { WorkLine } from "@/components/work/WorkLine";
 import { useWorkData } from "@/hooks/useWorkData";
-import { cn } from "@/lib/cn";
 import { dotted, formatShortDate, plural } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { actionLinkClass } from "@/lib/input-styles";
-import { PAGE_PADDING } from "@/lib/layout";
 
 type OpenForm = "list" | "project" | null;
 
 export function WorkPage() {
-  const { data: view, isLoading, error, refetch } = useGetFirstView();
+  const query = useGetFirstView();
   const { tracker, persons, index } = useWorkData();
   const readerId = useIdentityStore((s) => s.currentPersonId);
   const [form, setForm] = useState<OpenForm>(null);
   const close = () => setForm(null);
 
   return (
-    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
-      <PageHeader icon={<ListChecks className="size-6" />} title="Work">
+    <Page
+      width="4xl"
+      icon={<ListChecks className="size-6" />}
+      title="Work"
+      actions={
         <div>
           <Button
             variant="secondary"
@@ -43,77 +43,75 @@ export function WorkPage() {
             Add a project
           </Button>
         </div>
-      </PageHeader>
-
-      {isLoading && <PageLoading label="Loading the work..." />}
-      {!isLoading && !view && (
-        <PageError error={error} onRetry={() => refetch()} />
-      )}
-      {view && (
-        <div className="space-y-4 sm:space-y-6">
-          <ReviewNotice view={view} />
-          <CaptureList captures={view.captures} projects={index.projects} />
-          <Priorities
-            view={view}
-            writer={
-              persons.find((p) => p.id === view.priority_list_writer_id)?.name
-            }
-            onWrite={() => setForm("list")}
-          />
-          <FirstViewSection
-            id="work-decisions"
-            title="Decisions due"
-            empty="No decision is waiting."
-            section={view.decisions_due}
-            whenLabel="Decide by"
-          />
-          <FirstViewSection
-            id="work-mine"
-            title="Yours to do"
-            empty="Nothing of yours is ready or late."
-            section={view.mine}
-            whenLabel="Due"
-          />
-          <FirstViewSection
-            id="work-waiting"
-            title="Waiting on someone"
-            empty="Nothing waits on anyone."
-            section={view.waiting}
-            whenLabel="Expected"
-            detailLabel="Waiting on"
-          />
-          <FirstViewSection
-            id="work-firm"
-            title="Firm dues"
-            empty="No firm dues."
-            section={view.firm_dues}
-            whenLabel="Due"
-            detailLabel="Set by"
-          />
-          <nav aria-label="More work" className="flex flex-wrap gap-2">
-            <Link to="/work/map" className={actionLinkClass}>
-              <Network className="size-4" />
-              Views
-            </Link>
-            <Link to="/work/review" className={actionLinkClass}>
-              <Inbox className="size-4" />
-              Agent changes
-            </Link>
-            <Link to="/work/records" className={actionLinkClass}>
-              Parties and places
-            </Link>
-          </nav>
-        </div>
-      )}
+      }
+    >
+      <Loaded query={query} label="Loading the work...">
+        {(view) => (
+          <div className="space-y-4 sm:space-y-6">
+            <ReviewNotice view={view} />
+            <CaptureList captures={view.captures} projects={index.projects} />
+            <Priorities
+              view={view}
+              writer={
+                persons.find((p) => p.id === view.priority_list_writer_id)?.name
+              }
+              onWrite={() => setForm("list")}
+            />
+            <FirstViewSection
+              id="work-decisions"
+              title="Decisions due"
+              empty="No decision is waiting."
+              section={view.decisions_due}
+              whenLabel="Decide by"
+            />
+            <FirstViewSection
+              id="work-mine"
+              title="Yours to do"
+              empty="Nothing of yours is ready or late."
+              section={view.mine}
+              whenLabel="Due"
+            />
+            <FirstViewSection
+              id="work-waiting"
+              title="Waiting on someone"
+              empty="Nothing waits on anyone."
+              section={view.waiting}
+              whenLabel="Expected"
+              detailLabel="Waiting on"
+            />
+            <FirstViewSection
+              id="work-firm"
+              title="Firm dues"
+              empty="No firm dues."
+              section={view.firm_dues}
+              whenLabel="Due"
+              detailLabel="Set by"
+            />
+            <nav aria-label="More work" className="flex flex-wrap gap-2">
+              <Link to="/work/map" className={actionLinkClass}>
+                <Network className="size-4" />
+                Views
+              </Link>
+              <Link to="/work/review" className={actionLinkClass}>
+                <Inbox className="size-4" />
+                Agent changes
+              </Link>
+              <Link to="/work/records" className={actionLinkClass}>
+                Parties and places
+              </Link>
+            </nav>
+          </div>
+        )}
+      </Loaded>
 
       <ResponsiveDialog
         open={form === "list"}
         onClose={close}
         title="Write a new priority list"
       >
-        {view && (
+        {query.data && (
           <PriorityListForm
-            shown={view.steps}
+            shown={query.data.steps}
             projects={index.projects}
             onDone={close}
           />
@@ -133,7 +131,7 @@ export function WorkPage() {
           onDone={close}
         />
       </ResponsiveDialog>
-    </div>
+    </Page>
   );
 }
 

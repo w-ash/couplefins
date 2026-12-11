@@ -5,12 +5,10 @@ import type { ItemType, WorkItemResponse } from "@/api/generated/model";
 import { useUpdateItem } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
-import { PageHeader } from "@/components/PageHeader";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
+import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { SectionHeader } from "@/components/SectionHeader";
-import { BackLink } from "@/components/work/BackLink";
 import { DateForm } from "@/components/work/DateForm";
 import { RefusalError } from "@/components/work/fields";
 import { HistoryList } from "@/components/work/HistoryList";
@@ -25,7 +23,6 @@ import { cn } from "@/lib/cn";
 import { dotted, formatDate, plural } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import { textLinkClass } from "@/lib/input-styles";
-import { PAGE_PADDING } from "@/lib/layout";
 import { useSaved } from "@/lib/query-keys";
 import {
   DATE_KIND_LABELS,
@@ -33,6 +30,7 @@ import {
   itemRowId,
   type TrackerIndex,
   TYPE_LABELS,
+  WORK_BACK,
 } from "@/lib/work";
 
 type Editing =
@@ -84,25 +82,23 @@ export function WorkProjectPage() {
   const lit = useRowFromHash(Boolean(tracker && project));
 
   return (
-    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
-      <BackLink />
-      {isLoading && <PageLoading label="Loading the project..." />}
-      {!isLoading && !tracker && (
-        <PageError error={error} onRetry={() => refetch()} />
-      )}
-      {tracker && !project && (
-        <PageEmpty
-          icon={<FolderKanban />}
-          heading="No such project"
-          description="It may have been merged into another. Go back to Work to find it."
-        />
-      )}
-      {tracker && project && (
-        <>
-          <PageHeader
-            icon={<FolderKanban className="size-6" />}
-            title={project.title}
-          />
+    <Page
+      width="4xl"
+      icon={<FolderKanban className="size-6" />}
+      title={project?.title}
+      back={WORK_BACK}
+    >
+      <Loaded
+        query={{ data: project, isLoading, error, refetch }}
+        label="Loading the project..."
+        notFound={{
+          icon: <FolderKanban />,
+          heading: "No such project",
+          description:
+            "It may have been merged into another. Go back to Work to find it.",
+        }}
+      >
+        {(project) => (
           <div className="space-y-4 sm:space-y-6">
             <Card className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -183,8 +179,8 @@ export function WorkProjectPage() {
 
             <HistoryList recordId={project.id} names={index.names} />
           </div>
-        </>
-      )}
+        )}
+      </Loaded>
 
       <ResponsiveDialog
         open={editing?.kind === "change" || editing?.kind === "add"}
@@ -230,7 +226,7 @@ export function WorkProjectPage() {
           />
         )}
       </ResponsiveDialog>
-    </div>
+    </Page>
   );
 }
 

@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { Loaded } from "@/components/Page";
 import { baseInputClass } from "@/lib/input-styles";
 
 function MerchantRow({
@@ -113,12 +113,8 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
 export function SettlementMerchantsEditor() {
   const queryClient = useQueryClient();
 
-  const {
-    data: merchants = [],
-    isLoading,
-    isError,
-    refetch,
-  } = useGetSettlementMerchants();
+  const merchantsQuery = useGetSettlementMerchants();
+  const merchants = merchantsQuery.data ?? [];
 
   function invalidate() {
     queryClient.invalidateQueries({
@@ -137,44 +133,39 @@ export function SettlementMerchantsEditor() {
     },
   });
 
-  if (isLoading) {
-    return <PageLoading label="Loading merchants..." />;
-  }
-
-  if (isError) {
-    return (
-      <PageError
-        error={new Error("Failed to load settlement merchants.")}
-        onRetry={() => refetch()}
-      />
-    );
-  }
-
   return (
-    <div className="space-y-3">
-      {merchants.length > 0 && (
-        <div className="space-y-2">
-          {merchants.map((m) => (
-            <MerchantRow
-              key={m.id}
-              merchant={m}
-              onDelete={() => {
-                setDeletingId(m.id);
-                deleteMutation.mutate({ merchantId: m.id });
-              }}
-              isDeleting={deletingId === m.id && deleteMutation.isPending}
-            />
-          ))}
+    <Loaded
+      query={merchantsQuery}
+      label="Loading merchants..."
+      errorFallback="Failed to load settlement merchants."
+    >
+      {() => (
+        <div className="space-y-3">
+          {merchants.length > 0 && (
+            <div className="space-y-2">
+              {merchants.map((m) => (
+                <MerchantRow
+                  key={m.id}
+                  merchant={m}
+                  onDelete={() => {
+                    setDeletingId(m.id);
+                    deleteMutation.mutate({ merchantId: m.id });
+                  }}
+                  isDeleting={deletingId === m.id && deleteMutation.isPending}
+                />
+              ))}
+            </div>
+          )}
+
+          {merchants.length === 0 && (
+            <p className="py-2 text-sm text-muted-foreground">
+              No settlement merchants configured yet. Add one below.
+            </p>
+          )}
+
+          <AddMerchantForm onSuccess={invalidate} />
         </div>
       )}
-
-      {merchants.length === 0 && (
-        <p className="py-2 text-sm text-muted-foreground">
-          No settlement merchants configured yet. Add one below.
-        </p>
-      )}
-
-      <AddMerchantForm onSuccess={invalidate} />
-    </div>
+    </Loaded>
   );
 }

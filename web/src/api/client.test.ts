@@ -1,7 +1,12 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "@/test/server";
-import { ApiError, customFetch, setOnUnauthorized } from "./client";
+import {
+  ApiError,
+  customFetch,
+  errorMessage,
+  setOnUnauthorized,
+} from "./client";
 
 describe("customFetch", () => {
   it("returns the body, or undefined for 204", async () => {
@@ -51,5 +56,23 @@ describe("customFetch", () => {
       code: "UNKNOWN_ERROR",
       message: "An unknown error occurred",
     });
+  });
+});
+
+describe("errorMessage", () => {
+  it("gives the server's message", () => {
+    expect(
+      errorMessage(new ApiError(404, "NOT_FOUND", "No such row."), "Failed"),
+    ).toBe("No such row.");
+  });
+
+  it("gives the fallback when the response had no error body", async () => {
+    server.use(
+      http.get("/api/v1/thing", () => HttpResponse.json(null, { status: 500 })),
+    );
+    const error = await customFetch("/api/v1/thing").catch((e: unknown) => e);
+    expect(errorMessage(error, "Failed to load the thing.")).toBe(
+      "Failed to load the thing.",
+    );
   });
 });

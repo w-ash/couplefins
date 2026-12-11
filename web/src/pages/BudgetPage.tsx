@@ -20,8 +20,8 @@ import { Combobox, type ComboboxOption } from "@/components/Combobox";
 import { Dialog } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { MonthPicker } from "@/components/MonthPicker";
-import { PageHeader } from "@/components/PageHeader";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
+import { Loaded, Page } from "@/components/Page";
+import { PageEmpty } from "@/components/PageStates";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -47,7 +47,6 @@ import {
 } from "@/lib/format";
 import { getHealthStyle } from "@/lib/health-styles";
 import { baseInputClass, textLinkClass } from "@/lib/input-styles";
-import { PAGE_PADDING } from "@/lib/layout";
 import { getPersonBarColor, usePersonMaps } from "@/lib/persons";
 import { useSaved } from "@/lib/query-keys";
 
@@ -713,8 +712,8 @@ export function BudgetPage() {
     [urlYear, urlMonth, scope],
   );
 
-  const { data, isLoading, error, refetch } =
-    useGetBudgetOverview(budgetOverviewParams);
+  const query = useGetBudgetOverview(budgetOverviewParams);
+  const data = query.data;
   const { year, month, pickerValue } = useResolvedPeriod(data);
 
   const groupIconMap = useGroupIconMap();
@@ -796,8 +795,11 @@ export function BudgetPage() {
       : null;
 
   return (
-    <div className={`mx-auto max-w-5xl ${PAGE_PADDING}`}>
-      <PageHeader icon={<PieChart className="size-6" />} title="Budget">
+    <Page
+      width="5xl"
+      icon={<PieChart className="size-6" />}
+      title="Budget"
+      actions={
         <div className="flex items-center gap-3">
           {data &&
             data.next_month_has_budgets === false &&
@@ -816,8 +818,8 @@ export function BudgetPage() {
             })()}
           <MonthPicker value={pickerValue} />
         </div>
-      </PageHeader>
-
+      }
+    >
       {/* Controls */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <SegmentedControl<BudgetScope>
@@ -846,145 +848,116 @@ export function BudgetPage() {
         />
       </div>
 
-      {isLoading && <PageLoading label="Loading budgets..." />}
+      <Loaded query={query} label="Loading budgets...">
+        {(data) => (
+          <div className="space-y-6">
+            {/* Add budget form */}
+            <AddBudgetForm
+              unbudgetedGroups={allGroupsForAdd}
+              onSave={(groupId, amount) =>
+                saveMutation.mutate({
+                  data: {
+                    group_id: groupId,
+                    monthly_amount: amount,
+                    year,
+                    month,
+                    is_personal: scope === "personal",
+                  },
+                })
+              }
+            />
 
-      {error && <PageError error={error} onRetry={() => refetch()} />}
-
-      {data && (
-        <div className="space-y-6">
-          {/* Add budget form */}
-          <AddBudgetForm
-            unbudgetedGroups={allGroupsForAdd}
-            onSave={(groupId, amount) =>
-              saveMutation.mutate({
-                data: {
-                  group_id: groupId,
-                  monthly_amount: amount,
-                  year,
-                  month,
-                  is_personal: scope === "personal",
-                },
-              })
-            }
-          />
-
-          {data.budgets.length === 0 ? (
-            <div className="space-y-6">
-              {data.copyable_source ? (
-                (() => {
-                  const { year: srcYear, month: srcMonth } =
-                    data.copyable_source;
-                  return (
-                    <Card className="flex flex-col items-center py-8 text-center">
-                      <CopyPlus className="size-10 text-muted-foreground" />
-                      <h2 className="mt-4 text-lg font-medium text-foreground">
-                        Copy budgets from{" "}
-                        {formatMonthYear(srcYear, srcMonth, "long")}
-                      </h2>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Start with your previous amounts and adjust from there
-                      </p>
-                      <div className="mt-4">
-                        <Button
-                          onClick={() =>
-                            copyMutation.mutate({
-                              data: {
-                                source_year: srcYear,
-                                source_month: srcMonth,
-                                target_year: year,
-                                target_month: month,
-                              },
-                            })
-                          }
-                          loading={copyMutation.isPending}
-                          loadingText="Copying..."
-                          icon={<CopyPlus className="size-4" />}
-                        >
-                          Copy budgets
-                        </Button>
-                      </div>
-                      {copyMutation.isError && (
-                        <p className="mt-3 text-sm text-destructive">
-                          {copyMutation.error instanceof Error
-                            ? copyMutation.error.message
-                            : "Failed to copy budgets"}
+            {data.budgets.length === 0 ? (
+              <div className="space-y-6">
+                {data.copyable_source ? (
+                  (() => {
+                    const { year: srcYear, month: srcMonth } =
+                      data.copyable_source;
+                    return (
+                      <Card className="flex flex-col items-center py-8 text-center">
+                        <CopyPlus className="size-10 text-muted-foreground" />
+                        <h2 className="mt-4 text-lg font-medium text-foreground">
+                          Copy budgets from{" "}
+                          {formatMonthYear(srcYear, srcMonth, "long")}
+                        </h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Start with your previous amounts and adjust from there
                         </p>
-                      )}
-                    </Card>
-                  );
-                })()
-              ) : (
-                <PageEmpty
-                  icon={<PieChart />}
-                  heading="Add your first budget"
-                  description={
-                    scope === "personal"
-                      ? "Use the form above to start tracking your personal spending."
-                      : "Use the form above to start tracking household spending."
-                  }
-                />
-              )}
-
-              {unbudgetedGroups.length > 0 && (
-                <section>
-                  <SectionHeader
-                    title="Spending this month"
-                    description="Context for setting your budget amounts"
+                        <div className="mt-4">
+                          <Button
+                            onClick={() =>
+                              copyMutation.mutate({
+                                data: {
+                                  source_year: srcYear,
+                                  source_month: srcMonth,
+                                  target_year: year,
+                                  target_month: month,
+                                },
+                              })
+                            }
+                            loading={copyMutation.isPending}
+                            loadingText="Copying..."
+                            icon={<CopyPlus className="size-4" />}
+                          >
+                            Copy budgets
+                          </Button>
+                        </div>
+                        {copyMutation.isError && (
+                          <p className="mt-3 text-sm text-destructive">
+                            {copyMutation.error instanceof Error
+                              ? copyMutation.error.message
+                              : "Failed to copy budgets"}
+                          </p>
+                        )}
+                      </Card>
+                    );
+                  })()
+                ) : (
+                  <PageEmpty
+                    icon={<PieChart />}
+                    heading="Add your first budget"
+                    description={
+                      scope === "personal"
+                        ? "Use the form above to start tracking your personal spending."
+                        : "Use the form above to start tracking household spending."
+                    }
                   />
-                  <div className="space-y-3">
-                    {unbudgetedGroups.map((status) => (
-                      <BudgetGroupRow
-                        key={rowKey(status)}
-                        status={status}
-                        viewMode={viewMode}
-                        breakdown={toBreakdown(status)}
-                        icon={rowIcon(status)}
-                        year={year}
-                        month={month}
-                        sourceBudgetAmount={rowSourceBudget(status)}
-                        onUpdate={handleUpdate}
-                        onDelete={handleDelete}
-                        getPersonIndex={getPersonIndex}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
-          ) : (
-            <>
-              <SummaryStats data={data} viewMode={viewMode} />
+                )}
 
-              {/* Budgeted groups */}
-              {budgetedGroups.length > 0 && (
-                <div className="space-y-3">
-                  {budgetedGroups.map((status) => (
-                    <BudgetGroupRow
-                      key={rowKey(status)}
-                      status={status}
-                      viewMode={viewMode}
-                      breakdown={toBreakdown(status)}
-                      icon={rowIcon(status)}
-                      year={year}
-                      month={month}
-                      sourceBudgetAmount={rowSourceBudget(status)}
-                      onUpdate={handleUpdate}
-                      onDelete={handleDelete}
-                      getPersonIndex={getPersonIndex}
+                {unbudgetedGroups.length > 0 && (
+                  <section>
+                    <SectionHeader
+                      title="Spending this month"
+                      description="Context for setting your budget amounts"
                     />
-                  ))}
-                </div>
-              )}
+                    <div className="space-y-3">
+                      {unbudgetedGroups.map((status) => (
+                        <BudgetGroupRow
+                          key={rowKey(status)}
+                          status={status}
+                          viewMode={viewMode}
+                          breakdown={toBreakdown(status)}
+                          icon={rowIcon(status)}
+                          year={year}
+                          month={month}
+                          sourceBudgetAmount={rowSourceBudget(status)}
+                          onUpdate={handleUpdate}
+                          onDelete={handleDelete}
+                          getPersonIndex={getPersonIndex}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </div>
+            ) : (
+              <>
+                <SummaryStats data={data} viewMode={viewMode} />
 
-              {/* Unbudgeted groups with spending */}
-              {unbudgetedGroups.length > 0 && (
-                <section>
-                  <SectionHeader
-                    title="Spending without a budget"
-                    description="Groups with spending but no monthly target set"
-                  />
+                {/* Budgeted groups */}
+                {budgetedGroups.length > 0 && (
                   <div className="space-y-3">
-                    {unbudgetedGroups.map((status) => (
+                    {budgetedGroups.map((status) => (
                       <BudgetGroupRow
                         key={rowKey(status)}
                         status={status}
@@ -1000,19 +973,46 @@ export function BudgetPage() {
                       />
                     ))}
                   </div>
-                </section>
-              )}
+                )}
 
-              {data.spending_drift != null && (
-                <p className="mt-6 flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Info className="size-3.5 shrink-0" />
-                  Totals may be slightly off — check category mappings
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      )}
-    </div>
+                {/* Unbudgeted groups with spending */}
+                {unbudgetedGroups.length > 0 && (
+                  <section>
+                    <SectionHeader
+                      title="Spending without a budget"
+                      description="Groups with spending but no monthly target set"
+                    />
+                    <div className="space-y-3">
+                      {unbudgetedGroups.map((status) => (
+                        <BudgetGroupRow
+                          key={rowKey(status)}
+                          status={status}
+                          viewMode={viewMode}
+                          breakdown={toBreakdown(status)}
+                          icon={rowIcon(status)}
+                          year={year}
+                          month={month}
+                          sourceBudgetAmount={rowSourceBudget(status)}
+                          onUpdate={handleUpdate}
+                          onDelete={handleDelete}
+                          getPersonIndex={getPersonIndex}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {data.spending_drift != null && (
+                  <p className="mt-6 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Info className="size-3.5 shrink-0" />
+                    Totals may be slightly off — check category mappings
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </Loaded>
+    </Page>
   );
 }

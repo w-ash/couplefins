@@ -17,8 +17,13 @@ export class ApiError extends Error {
   }
 }
 
-/** The server's message for a failed write, or the fallback. */
+/** The code of an error whose response carried no error body of the API's shape. */
+const UNKNOWN_ERROR = "UNKNOWN_ERROR";
+
+/** The server's message for a failed request, or the fallback when it gave none. */
 export function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.code === UNKNOWN_ERROR)
+    return fallback;
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
@@ -57,11 +62,7 @@ export async function customFetch<T>(
   const response = await fetch(url, init);
   if (!response.ok) {
     if (response.status === 401) onUnauthorized?.();
-    throw await apiError(
-      response,
-      "UNKNOWN_ERROR",
-      "An unknown error occurred",
-    );
+    throw await apiError(response, UNKNOWN_ERROR, "An unknown error occurred");
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

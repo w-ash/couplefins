@@ -148,4 +148,14 @@ describe("WorkReviewPage", () => {
       screen.getByText("No agent has changed your items."),
     ).toBeInTheDocument();
   });
+
+  it("says it is loading, not that nothing is held, until the list arrives", async () => {
+    serveWork({ held: [] });
+    server.use(http.get("/api/v1/work/held", () => new Promise(() => {})));
+    renderWithProviders(<WorkReviewPage />);
+
+    const held = await card("Held for you");
+    expect(held).toHaveTextContent("Loading held changes...");
+    expect(held).not.toHaveTextContent("Nothing is held for you.");
+  });
 });

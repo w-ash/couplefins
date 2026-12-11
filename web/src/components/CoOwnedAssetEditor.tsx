@@ -11,7 +11,7 @@ import type {
 import { Button } from "@/components/Button";
 import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { Loaded } from "@/components/Page";
 import { cn } from "@/lib/cn";
 import { CONTRIBUTION_KIND_LABELS } from "@/lib/house";
 import { baseInputClass } from "@/lib/input-styles";
@@ -169,26 +169,14 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
 }
 
 export function CoOwnedAssetEditor() {
-  const {
-    data: res,
-    error,
-    isLoading,
-    isError,
-    refetch,
-  } = useGetCoOwnedAsset();
-  if (isLoading) return <PageLoading label="Loading the house..." />;
-  // null is a saved answer: no asset yet.
-  if (isError || res === undefined) {
-    return (
-      <PageError
-        error={
-          error instanceof Error && error.message
-            ? error
-            : new Error("Failed to load the house.")
-        }
-        onRetry={() => refetch()}
-      />
-    );
-  }
-  return <AssetForm key={res?.id ?? "new"} asset={res} />;
+  // A null asset is a saved answer: no asset yet.
+  return (
+    <Loaded
+      query={useGetCoOwnedAsset()}
+      label="Loading the house..."
+      errorFallback="Failed to load the house."
+    >
+      {(asset) => <AssetForm key={asset?.id ?? "new"} asset={asset} />}
+    </Loaded>
+  );
 }

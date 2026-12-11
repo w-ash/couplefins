@@ -18,8 +18,8 @@ import type {
   PersonalMonthHistoryEntryResponse,
 } from "@/api/generated/model";
 import { Card } from "@/components/Card";
-import { PageHeader } from "@/components/PageHeader";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
+import { Loaded, Page } from "@/components/Page";
+import { EmptyStateActions, PageEmpty } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -43,7 +43,7 @@ import {
 } from "@/lib/format";
 import { getHealthStyle } from "@/lib/health-styles";
 import { actionLinkClass, textLinkClass } from "@/lib/input-styles";
-import { heroCardClass, PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
+import { heroCardClass, tableHeaderRowClass } from "@/lib/layout";
 import { PERSON_SCOPE_OPTIONS } from "@/lib/person-scope";
 import { usePersonMaps } from "@/lib/persons";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
@@ -542,9 +542,10 @@ export function DashboardPage() {
     [scope],
   );
 
-  const { data, isLoading, error, refetch } = useGetDashboard(params, {
+  const query = useGetDashboard(params, {
     query: { refetchInterval: 5_000 },
   });
+  const data = query.data;
 
   const { personNames, getPersonName, getPersonColor } = usePersonMaps(
     data?.persons,
@@ -567,23 +568,22 @@ export function DashboardPage() {
         : "Upload a CSV to see your household spending.";
 
   return (
-    <div className={`mx-auto max-w-5xl ${PAGE_PADDING}`}>
-      <PageHeader
-        icon={<LayoutDashboard className="size-6" />}
-        title="Dashboard"
-        badge={
-          data?.is_finalized ? (
-            <span
-              className="inline-flex items-center gap-1 rounded-md bg-primary-muted px-2 py-0.5 text-xs font-medium text-primary-muted-foreground"
-              title="Month locked"
-            >
-              <Lock className="size-3" />
-              Locked
-            </span>
-          ) : undefined
-        }
-      />
-
+    <Page
+      width="5xl"
+      icon={<LayoutDashboard className="size-6" />}
+      title="Dashboard"
+      badge={
+        data?.is_finalized ? (
+          <span
+            className="inline-flex items-center gap-1 rounded-md bg-primary-muted px-2 py-0.5 text-xs font-medium text-primary-muted-foreground"
+            title="Month locked"
+          >
+            <Lock className="size-3" />
+            Locked
+          </span>
+        ) : undefined
+      }
+    >
       <div className="mb-6">
         <SegmentedControl<DashboardScope>
           options={SCOPE_OPTIONS}
@@ -593,74 +593,70 @@ export function DashboardPage() {
         />
       </div>
 
-      {isLoading && <PageLoading label="Loading dashboard..." />}
-
-      {error && <PageError error={error} onRetry={() => refetch()} />}
-
-      {isEmpty && (
-        <PageEmpty
-          icon={<Upload />}
-          heading={`No data for ${monthLabel}`}
-          description={emptyMessage}
-          action={
-            <Link to="/upload" className={cn(textLinkClass, "text-sm")}>
-              Upload CSV
-            </Link>
-          }
-        />
-      )}
-
-      {data && !isEmpty && (
-        <div className="space-y-6">
-          <SettlementHero
-            data={data}
-            getPersonName={getPersonName}
-            getPersonColor={getPersonColor}
-          />
-
-          <UploadStatusRow
-            statuses={data.upload_statuses}
-            getPersonColor={getPersonColor}
-          />
-
-          {scope === "household" && (
-            <HouseholdStats data={data} personNames={personNames} />
-          )}
-          {scope === "personal" && <PersonalStats data={data} />}
-          {scope === "all" && (
-            <AllStats data={data} personNames={personNames} />
-          )}
-
-          <QuickActions scope={scope} />
-
-          {scope === "personal" &&
-            data.budget_alerts &&
-            data.budget_alerts.length > 0 && (
-              <BudgetAlerts alerts={data.budget_alerts} />
-            )}
-
-          {scope === "personal" && data.personal_month_history ? (
-            <PersonalMonthHistory
-              entries={data.personal_month_history}
-              year={data.current_month_year}
+      <Loaded query={query} label="Loading dashboard...">
+        {(data) =>
+          isEmpty ? (
+            <PageEmpty
+              icon={<Upload />}
+              heading={`No data for ${monthLabel}`}
+              description={emptyMessage}
+              action={<EmptyStateActions />}
             />
           ) : (
-            <HouseholdMonthHistory
-              entries={data.month_history}
-              personNames={personNames}
-              spendingKey={
-                scope === "all"
-                  ? "total_all_spending"
-                  : "total_household_spending"
-              }
-            />
-          )}
+            <div className="space-y-6">
+              <SettlementHero
+                data={data}
+                getPersonName={getPersonName}
+                getPersonColor={getPersonColor}
+              />
 
-          {scope !== "personal" && (
-            <UnmappedCategoriesWarning categories={data.unmapped_categories} />
-          )}
-        </div>
-      )}
-    </div>
+              <UploadStatusRow
+                statuses={data.upload_statuses}
+                getPersonColor={getPersonColor}
+              />
+
+              {scope === "household" && (
+                <HouseholdStats data={data} personNames={personNames} />
+              )}
+              {scope === "personal" && <PersonalStats data={data} />}
+              {scope === "all" && (
+                <AllStats data={data} personNames={personNames} />
+              )}
+
+              <QuickActions scope={scope} />
+
+              {scope === "personal" &&
+                data.budget_alerts &&
+                data.budget_alerts.length > 0 && (
+                  <BudgetAlerts alerts={data.budget_alerts} />
+                )}
+
+              {scope === "personal" && data.personal_month_history ? (
+                <PersonalMonthHistory
+                  entries={data.personal_month_history}
+                  year={data.current_month_year}
+                />
+              ) : (
+                <HouseholdMonthHistory
+                  entries={data.month_history}
+                  personNames={personNames}
+                  spendingKey={
+                    scope === "all"
+                      ? "total_all_spending"
+                      : "total_household_spending"
+                  }
+                />
+              )}
+
+              {scope !== "personal" && (
+                <UnmappedCategoriesWarning
+                  categories={data.unmapped_categories}
+                />
+              )}
+            </div>
+          )
+        }
+      </Loaded>
+    </Page>
   );
 }

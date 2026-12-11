@@ -39,10 +39,8 @@ describe("UploadHistory", () => {
 
     renderWithProviders(<UploadHistory />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Past Uploads")).toBeInTheDocument();
-    });
-    expect(screen.getByText("march-2026.csv")).toBeInTheDocument();
+    expect(await screen.findByText("march-2026.csv")).toBeInTheDocument();
+    expect(screen.getByText("Past Uploads")).toBeInTheDocument();
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("47 transactions")).toBeInTheDocument();
     expect(screen.getByText("23 household")).toBeInTheDocument();
@@ -61,9 +59,9 @@ describe("UploadHistory", () => {
     renderWithProviders(<UploadHistory />);
 
     await waitFor(() => {
-      expect(screen.getByText("No uploads yet")).toBeInTheDocument();
+      expect(screen.getByText("No uploads yet.")).toBeInTheDocument();
     });
-    expect(screen.queryByText("Past Uploads")).not.toBeInTheDocument();
+    expect(screen.getByText("Past Uploads")).toBeInTheDocument();
   });
 
   it("shows loading state", () => {
@@ -99,9 +97,7 @@ describe("UploadHistory", () => {
 
     renderWithProviders(<UploadHistory />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Past Uploads")).toBeInTheDocument();
-    });
+    expect(await screen.findByText("upload-5.csv")).toBeInTheDocument();
 
     // Only 6 visible initially
     expect(screen.queryByText("upload-7.csv")).not.toBeInTheDocument();

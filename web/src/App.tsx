@@ -1,6 +1,7 @@
-import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { PageError, Spinner } from "@/components/PageStates";
 import { ApiError, setOnUnauthorized } from "./api/client";
 import { useGetMe, useListAuthPersons } from "./api/generated/auth/auth";
 import { useHealthCheck } from "./api/generated/health/health";
@@ -72,7 +73,7 @@ const AskPage = lazy(() =>
 function RouteLoading() {
   return (
     <div className="flex items-center justify-center py-24">
-      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      <Spinner />
     </div>
   );
 }
@@ -154,7 +155,7 @@ function LoadingScreen() {
       aria-label="Loading CoupleFins"
       className="flex min-h-screen items-center justify-center bg-background"
     >
-      <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      <Spinner />
       <span className="sr-only">Loading...</span>
     </output>
   );
@@ -168,15 +169,12 @@ function ErrorScreen({
   onRetry: () => void;
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6">
-      <p className="text-sm text-destructive-muted-foreground">
-        {error instanceof Error
-          ? error.message
-          : "Could not connect to the server"}
-      </p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        Try Again
-      </Button>
+    <div className="flex min-h-screen items-center justify-center bg-background px-6">
+      <PageError
+        error={error}
+        onRetry={onRetry}
+        fallback="Could not connect to the server"
+      />
     </div>
   );
 }

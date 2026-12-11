@@ -11,8 +11,8 @@ import { SpendingDonut } from "@/components/insights/SpendingDonut";
 import { SpendingFlowChart } from "@/components/insights/SpendingFlowChart";
 import { SpendingLegendTable } from "@/components/insights/SpendingLegendTable";
 import { MonthPicker } from "@/components/MonthPicker";
-import { PageHeader } from "@/components/PageHeader";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
+import { Loaded, Page } from "@/components/Page";
+import { PageEmpty } from "@/components/PageStates";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useGroupIconMap } from "@/lib/categories";
@@ -42,7 +42,6 @@ import {
   periodRange,
   useInsightsFilters,
 } from "@/lib/insights-filters";
-import { PAGE_PADDING } from "@/lib/layout";
 import { PERSON_SCOPE_OPTIONS, type PersonScope } from "@/lib/person-scope";
 import { usePersonMaps } from "@/lib/persons";
 import {
@@ -78,15 +77,11 @@ export function InsightsPage() {
     null,
   );
 
-  const {
-    data,
-    isLoading,
-    error,
-    refetch,
-    // A URL without a month asks for the default view: the server answers
-    // with the latest month that has spending. The comparison year is the
-    // server's to pick — always the year before the one it resolved.
-  } = useGetSpendingTrends({ year: urlYear, month: urlMonth, scope });
+  // A URL without a month asks for the default view: the server answers
+  // with the latest month that has spending. The comparison year is the
+  // server's to pick — always the year before the one it resolved.
+  const query = useGetSpendingTrends({ year: urlYear, month: urlMonth, scope });
+  const data = query.data;
   const { year, month, pickerValue } = useResolvedPeriod(data);
   const { personNames, personIndexMap } = usePersonMaps(data?.persons);
 
@@ -174,11 +169,12 @@ export function InsightsPage() {
   const sliceTotal = slices.reduce((s, x) => s + x.amount, 0);
 
   return (
-    <div className={`mx-auto max-w-5xl ${PAGE_PADDING}`}>
-      <PageHeader icon={<TrendingUp className="size-6" />} title="Insights">
-        <MonthPicker value={pickerValue} />
-      </PageHeader>
-
+    <Page
+      width="5xl"
+      icon={<TrendingUp className="size-6" />}
+      title="Insights"
+      actions={<MonthPicker value={pickerValue} />}
+    >
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
         <SegmentedControl<PersonScope>
           options={PERSON_SCOPE_OPTIONS}
@@ -200,203 +196,213 @@ export function InsightsPage() {
         )}
       </div>
 
-      {isLoading && <PageLoading label="Loading spending insights..." />}
-
-      {error && <PageError error={error} onRetry={refetch} />}
-
-      {data && !hasYearData && (
-        <PageEmpty
-          icon={<TrendingUp />}
-          heading="No spending data"
-          description={
-            isPersonal
-              ? `No spending of yours found for ${year}. Upload a CSV to get started.`
-              : `No household expenses found for ${year}. Upload a CSV to get started.`
-          }
-        />
-      )}
-
-      {data && hasYearData && headline && (
-        <div className="space-y-8">
-          <Card className="flex flex-col gap-4 rounded-lg p-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">
-                {headline.label}
-              </p>
-              <p className="mt-1 text-3xl font-semibold tabular-nums text-foreground">
-                {formatCurrency(headline.total)}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {headline.comparison ? (
-                  <span
-                    className={`font-medium ${getDeltaColorClass(headline.comparison.deltaPct)}`}
-                  >
-                    {formatCurrency(Math.abs(headline.comparison.deltaAmount))}{" "}
-                    {headline.comparison.text}
-                  </span>
-                ) : (
-                  "First period on record"
-                )}
-              </p>
-            </div>
-            {sortedMonthlyTotals.length > 0 && (
-              <div className="w-full sm:w-64" data-testid="ytd-mini-chart">
-                <ResponsiveContainer width="100%" height={44}>
-                  <BarChart
-                    data={sortedMonthlyTotals}
-                    margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
-                  >
-                    <Bar
-                      dataKey="total_amount"
-                      fill="var(--color-primary)"
-                      fillOpacity={0.3}
-                      radius={[2, 2, 0, 0]}
-                      isAnimationActive={false}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </Card>
-
-          <section aria-labelledby="where-heading">
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <SectionHeader
-                  id="where-heading"
-                  title="Where the money went"
-                  description="Click any part of the chart or the legend to see its transactions"
-                />
-              </div>
-              {/* The chart selector stays put on the right; the group-by
-                  control appears to its left only when the chart uses it. */}
-              <div className="mb-4 flex flex-wrap justify-end gap-2">
-                {chart !== "flow" && (
-                  <SegmentedControl<InsightsGroupBy>
-                    options={INSIGHTS_GROUP_BY_OPTIONS}
-                    value={groupBy}
-                    onChange={setGroupBy}
-                    size="sm"
-                  />
-                )}
-                <SegmentedControl<InsightsChart>
-                  options={INSIGHTS_CHART_OPTIONS}
-                  value={chart}
-                  onChange={setChart}
-                  size="sm"
-                />
-              </div>
-            </div>
-            {!hasPeriodData ? (
-              <Card className="rounded-lg p-5 text-sm text-muted-foreground">
-                No spending in {headline.label}. Pick another month or switch to
-                year to date.
-              </Card>
-            ) : chart === "flow" && sankey ? (
-              <Card className="rounded-lg p-4">
-                <p className="mb-2 text-xs text-muted-foreground sm:hidden">
-                  Swipe sideways to see the whole flow, or switch to Bars.
-                </p>
-                <SpendingFlowChart dataset={sankey} />
-                {sankey.droppedRefundOnly > 0 && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {sankey.droppedRefundOnly} refund-heavy{" "}
-                    {sankey.droppedRefundOnly === 1 ? "line is" : "lines are"}{" "}
-                    left out of the flow; the table below still counts{" "}
-                    {sankey.droppedRefundOnly === 1 ? "it" : "them"}.
-                  </p>
-                )}
-              </Card>
-            ) : chart === "donut" ? (
-              <Card className="rounded-lg p-4">
-                <div className="grid gap-4 lg:grid-cols-[280px_1fr] lg:items-start">
-                  <SpendingDonut
-                    slices={slices}
-                    centerLabel={drill ? drill.name : headline.label}
-                    total={sliceTotal}
-                    canDrill={canDrill}
-                    onDrill={onDrill}
-                  />
-                  <SpendingLegendTable
-                    slices={slices}
-                    breadcrumb={
-                      drill
-                        ? { label: drill.name, onBack: () => setDrill(null) }
-                        : null
-                    }
-                    canDrill={canDrill}
-                    onDrill={onDrill}
-                  />
-                </div>
-              </Card>
-            ) : (
-              <Card className="rounded-lg p-4">
-                {drill && (
-                  <nav
-                    aria-label="Breakdown level"
-                    className="mb-3 flex items-center gap-1 text-xs"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setDrill(null)}
-                      className={textLinkClass}
-                    >
-                      All groups
-                    </button>
-                    <span className="text-muted-foreground">›</span>
-                    <span className="font-medium text-foreground">
-                      {drill.name}
-                    </span>
-                  </nav>
-                )}
-                <SpendingBars
-                  slices={slices}
-                  canDrill={canDrill}
-                  onDrill={onDrill}
-                />
-              </Card>
-            )}
-          </section>
-
-          <section aria-labelledby="time-heading">
-            <SectionHeader
-              id="time-heading"
-              title="Spending over time"
-              description={`Each bar is a month of ${year}; the dotted line is ${year - 1}. Click a bar to select that month.`}
+      <Loaded query={query} label="Loading spending insights...">
+        {() =>
+          !hasYearData ? (
+            <PageEmpty
+              icon={<TrendingUp />}
+              heading="No spending data"
+              description={
+                isPersonal
+                  ? `No spending of yours found for ${year}. Upload a CSV to get started.`
+                  : `No household expenses found for ${year}. Upload a CSV to get started.`
+              }
             />
-            <Card className="rounded-lg p-4">
-              {stack && (
-                <MonthlyStackChart
-                  stack={stack}
-                  year={year}
-                  selectedMonth={month}
-                  onSelectMonth={selectMonth}
-                />
-              )}
-              <div className="mt-4 border-t border-border-muted pt-3">
-                <GroupBreakdownTable
-                  rows={groupRows}
-                  iconMap={groupIconMap ?? EMPTY_ICON_MAP}
-                  selectedMonth={month}
-                />
-              </div>
-            </Card>
-          </section>
+          ) : (
+            headline && (
+              <div className="space-y-8">
+                <Card className="flex flex-col gap-4 rounded-lg p-5 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {headline.label}
+                    </p>
+                    <p className="mt-1 text-3xl font-semibold tabular-nums text-foreground">
+                      {formatCurrency(headline.total)}
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {headline.comparison ? (
+                        <span
+                          className={`font-medium ${getDeltaColorClass(headline.comparison.deltaPct)}`}
+                        >
+                          {formatCurrency(
+                            Math.abs(headline.comparison.deltaAmount),
+                          )}{" "}
+                          {headline.comparison.text}
+                        </span>
+                      ) : (
+                        "First period on record"
+                      )}
+                    </p>
+                  </div>
+                  {sortedMonthlyTotals.length > 0 && (
+                    <div
+                      className="w-full sm:w-64"
+                      data-testid="ytd-mini-chart"
+                    >
+                      <ResponsiveContainer width="100%" height={44}>
+                        <BarChart
+                          data={sortedMonthlyTotals}
+                          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+                        >
+                          <Bar
+                            dataKey="total_amount"
+                            fill="var(--color-primary)"
+                            fillOpacity={0.3}
+                            radius={[2, 2, 0, 0]}
+                            isAnimationActive={false}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </Card>
 
-          {notable.length > 0 && (
-            <section aria-labelledby="notable-heading">
-              <SectionHeader
-                id="notable-heading"
-                title={`Notable in ${MONTHS[month - 1]}`}
-                description="The biggest swings against the last three months"
-              />
-              <Card className="rounded-lg px-4 py-1">
-                <NotableList items={notable} />
-              </Card>
-            </section>
-          )}
-        </div>
-      )}
-    </div>
+                <section aria-labelledby="where-heading">
+                  <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                      <SectionHeader
+                        id="where-heading"
+                        title="Where the money went"
+                        description="Click any part of the chart or the legend to see its transactions"
+                      />
+                    </div>
+                    {/* The chart selector stays put on the right; the group-by
+                  control appears to its left only when the chart uses it. */}
+                    <div className="mb-4 flex flex-wrap justify-end gap-2">
+                      {chart !== "flow" && (
+                        <SegmentedControl<InsightsGroupBy>
+                          options={INSIGHTS_GROUP_BY_OPTIONS}
+                          value={groupBy}
+                          onChange={setGroupBy}
+                          size="sm"
+                        />
+                      )}
+                      <SegmentedControl<InsightsChart>
+                        options={INSIGHTS_CHART_OPTIONS}
+                        value={chart}
+                        onChange={setChart}
+                        size="sm"
+                      />
+                    </div>
+                  </div>
+                  {!hasPeriodData ? (
+                    <Card className="rounded-lg p-5 text-sm text-muted-foreground">
+                      No spending in {headline.label}. Pick another month or
+                      switch to year to date.
+                    </Card>
+                  ) : chart === "flow" && sankey ? (
+                    <Card className="rounded-lg p-4">
+                      <p className="mb-2 text-xs text-muted-foreground sm:hidden">
+                        Swipe sideways to see the whole flow, or switch to Bars.
+                      </p>
+                      <SpendingFlowChart dataset={sankey} />
+                      {sankey.droppedRefundOnly > 0 && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {sankey.droppedRefundOnly} refund-heavy{" "}
+                          {sankey.droppedRefundOnly === 1
+                            ? "line is"
+                            : "lines are"}{" "}
+                          left out of the flow; the table below still counts{" "}
+                          {sankey.droppedRefundOnly === 1 ? "it" : "them"}.
+                        </p>
+                      )}
+                    </Card>
+                  ) : chart === "donut" ? (
+                    <Card className="rounded-lg p-4">
+                      <div className="grid gap-4 lg:grid-cols-[280px_1fr] lg:items-start">
+                        <SpendingDonut
+                          slices={slices}
+                          centerLabel={drill ? drill.name : headline.label}
+                          total={sliceTotal}
+                          canDrill={canDrill}
+                          onDrill={onDrill}
+                        />
+                        <SpendingLegendTable
+                          slices={slices}
+                          breadcrumb={
+                            drill
+                              ? {
+                                  label: drill.name,
+                                  onBack: () => setDrill(null),
+                                }
+                              : null
+                          }
+                          canDrill={canDrill}
+                          onDrill={onDrill}
+                        />
+                      </div>
+                    </Card>
+                  ) : (
+                    <Card className="rounded-lg p-4">
+                      {drill && (
+                        <nav
+                          aria-label="Breakdown level"
+                          className="mb-3 flex items-center gap-1 text-xs"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setDrill(null)}
+                            className={textLinkClass}
+                          >
+                            All groups
+                          </button>
+                          <span className="text-muted-foreground">›</span>
+                          <span className="font-medium text-foreground">
+                            {drill.name}
+                          </span>
+                        </nav>
+                      )}
+                      <SpendingBars
+                        slices={slices}
+                        canDrill={canDrill}
+                        onDrill={onDrill}
+                      />
+                    </Card>
+                  )}
+                </section>
+
+                <section aria-labelledby="time-heading">
+                  <SectionHeader
+                    id="time-heading"
+                    title="Spending over time"
+                    description={`Each bar is a month of ${year}; the dotted line is ${year - 1}. Click a bar to select that month.`}
+                  />
+                  <Card className="rounded-lg p-4">
+                    {stack && (
+                      <MonthlyStackChart
+                        stack={stack}
+                        year={year}
+                        selectedMonth={month}
+                        onSelectMonth={selectMonth}
+                      />
+                    )}
+                    <div className="mt-4 border-t border-border-muted pt-3">
+                      <GroupBreakdownTable
+                        rows={groupRows}
+                        iconMap={groupIconMap ?? EMPTY_ICON_MAP}
+                        selectedMonth={month}
+                      />
+                    </div>
+                  </Card>
+                </section>
+
+                {notable.length > 0 && (
+                  <section aria-labelledby="notable-heading">
+                    <SectionHeader
+                      id="notable-heading"
+                      title={`Notable in ${MONTHS[month - 1]}`}
+                      description="The biggest swings against the last three months"
+                    />
+                    <Card className="rounded-lg px-4 py-1">
+                      <NotableList items={notable} />
+                    </Card>
+                  </section>
+                )}
+              </div>
+            )
+          )
+        }
+      </Loaded>
+    </Page>
   );
 }

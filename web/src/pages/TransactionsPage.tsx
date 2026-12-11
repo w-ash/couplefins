@@ -37,13 +37,8 @@ import type { ComboboxOption } from "@/components/Combobox";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { GroupKindPill, JointPill } from "@/components/GroupKindPill";
 import { InlineSuccess } from "@/components/InlineSuccess";
-import { PageHeader } from "@/components/PageHeader";
-import {
-  EmptyStateActions,
-  PageEmpty,
-  PageError,
-  PageLoading,
-} from "@/components/PageStates";
+import { Loaded, Page } from "@/components/Page";
+import { EmptyStateActions, PageEmpty } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { TransactionEditor } from "@/components/TransactionEditor";
@@ -73,7 +68,7 @@ import {
   plural,
 } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
-import { PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
+import { tableHeaderRowClass } from "@/lib/layout";
 import { usePersonMaps } from "@/lib/persons";
 import { useSaved } from "@/lib/query-keys";
 import type { SortField, SortState } from "@/lib/transaction-filters";
@@ -620,12 +615,10 @@ export function TransactionsPage() {
     () => ({ start_date: startDate, end_date: endDate, scope: "all" as const }),
     [startDate, endDate],
   );
-  const { data, isLoading, error, refetch } = useGetReconciliation(
-    reconciliationParams,
-    {
-      query: { refetchInterval: 5_000 },
-    },
-  );
+  const query = useGetReconciliation(reconciliationParams, {
+    query: { refetchInterval: 5_000 },
+  });
+  const data = query.data;
 
   // Auto-redirect to the most recent month with data when landing without date params
   const latestMonth = data?.latest_transaction_month;
@@ -694,168 +687,177 @@ export function TransactionsPage() {
   const isFinalized = data?.is_finalized === true;
 
   return (
-    <div className={`mx-auto max-w-5xl ${PAGE_PADDING}`}>
-      <PageHeader
-        icon={<ArrowLeftRight className="size-6" />}
-        title="Transactions"
-      >
+    <Page
+      width="5xl"
+      icon={<ArrowLeftRight className="size-6" />}
+      title="Transactions"
+      actions={
         <DateRangePicker
           startDate={startDate}
           endDate={endDate}
           setDateRange={setDateRange}
         />
-      </PageHeader>
-
-      {(isLoading || shouldRedirectToLatest) && (
-        <PageLoading label="Loading transactions..." />
-      )}
-
-      {error && <PageError error={error} onRetry={() => refetch()} />}
-
-      {data && !shouldRedirectToLatest && (
-        <div className="space-y-4">
-          {data.transactions.length === 0 ? (
-            <PageEmpty
-              icon={<Upload />}
-              heading={`No transactions for ${periodLabel}`}
-              description="Upload a CSV to see transactions."
-              action={
-                <EmptyStateActions
-                  latestMonth={
-                    singleMonth ? data.latest_transaction_month : null
+      }
+    >
+      <Loaded
+        query={{
+          ...query,
+          isLoading: query.isLoading || shouldRedirectToLatest,
+        }}
+        label="Loading transactions..."
+      >
+        {(data) => (
+          <div className="space-y-4">
+            {data.transactions.length === 0 ? (
+              <PageEmpty
+                icon={<Upload />}
+                heading={`No transactions for ${periodLabel}`}
+                description="Upload a CSV to see transactions."
+                action={
+                  <EmptyStateActions
+                    view={
+                      singleMonth
+                        ? {
+                            latestMonth: data.latest_transaction_month,
+                            currentYear: singleMonth.year,
+                            currentMonth: singleMonth.month,
+                            path: "transactions",
+                          }
+                        : undefined
+                    }
+                  />
+                }
+              />
+            ) : (
+              <>
+                <TransactionsHeaderCards
+                  data={data}
+                  filtered={filters.filtered}
+                  scope={filters.scope}
+                  currentPersonId={currentPersonId}
+                  personNames={personNames}
+                  periodLabel={periodLabel}
+                  singleMonth={singleMonth}
+                  settlementChipActive={filters.settlement}
+                  onShowSettlements={() =>
+                    filters.setSettlement(!filters.settlement)
                   }
-                  currentYear={singleMonth?.year ?? 0}
-                  currentMonth={singleMonth?.month ?? 0}
-                  viewPath="transactions"
                 />
-              }
-            />
-          ) : (
-            <>
-              <TransactionsHeaderCards
-                data={data}
-                filtered={filters.filtered}
-                scope={filters.scope}
-                currentPersonId={currentPersonId}
-                personNames={personNames}
-                periodLabel={periodLabel}
-                singleMonth={singleMonth}
-                settlementChipActive={filters.settlement}
-                onShowSettlements={() =>
-                  filters.setSettlement(!filters.settlement)
-                }
-              />
 
-              <TransactionSearch
-                value={filters.query}
-                onChange={filters.setQuery}
-                filteredCount={filters.filtered.length}
-                totalCount={filters.totalCount}
-              />
+                <TransactionSearch
+                  value={filters.query}
+                  onChange={filters.setQuery}
+                  filteredCount={filters.filtered.length}
+                  totalCount={filters.totalCount}
+                />
 
-              <div className="flex flex-wrap items-center gap-2">
-                <SegmentedControl<TransactionScope>
-                  options={(
-                    Object.entries(SCOPE_LABELS) as Array<
-                      [TransactionScope, string]
-                    >
-                  ).map(([value, label]) => ({
-                    value,
-                    label: `${label} · ${filters.scopeCounts[value]}`,
-                  }))}
-                  value={filters.scope}
-                  onChange={filters.setScope}
-                  shape="pill"
-                />
-                <PayerFilter
-                  persons={personEntries}
-                  activePayers={filters.payers}
-                  onChange={filters.setPayers}
-                />
-                <CategoryFilter
-                  groups={categoryGroups ?? []}
-                  activeCategories={filters.categories}
-                  onChange={filters.setCategories}
-                />
-                <TagFilter
-                  availableTags={filters.availableTags}
-                  activeTags={filters.tags}
-                  onChange={filters.setTags}
-                />
-                <AmountRangeFilter
-                  minAmount={filters.minAmount}
-                  maxAmount={filters.maxAmount}
-                  onChange={filters.setAmountRange}
-                />
-                <QuickFilterChip
-                  icon={<StickyNote className="size-3.5" />}
-                  label="Notes"
-                  count={filters.notesCount}
-                  active={filters.hasNotes}
-                  onClick={() => filters.setHasNotes(!filters.hasNotes)}
-                />
-                <QuickFilterChip
-                  icon={<MessageCircleQuestion className="size-3.5" />}
-                  label="Discuss"
-                  count={filters.discussCount}
-                  active={filters.discuss}
-                  onClick={() => filters.setDiscuss(!filters.discuss)}
-                />
-                <QuickFilterChip
-                  icon={<HandCoins className="size-3.5" />}
-                  label="Settlement"
-                  count={filters.settlementCount}
-                  active={filters.settlement}
-                  onClick={() => filters.setSettlement(!filters.settlement)}
-                />
-                <QuickFilterChip
-                  icon={<Landmark className="size-3.5" />}
-                  label="Unassigned deposits"
-                  count={filters.unassignedCount}
-                  active={filters.unassigned}
-                  onClick={() => filters.setUnassigned(!filters.unassigned)}
-                />
-              </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SegmentedControl<TransactionScope>
+                    options={(
+                      Object.entries(SCOPE_LABELS) as Array<
+                        [TransactionScope, string]
+                      >
+                    ).map(([value, label]) => ({
+                      value,
+                      label: `${label} · ${filters.scopeCounts[value]}`,
+                    }))}
+                    value={filters.scope}
+                    onChange={filters.setScope}
+                    shape="pill"
+                  />
+                  <PayerFilter
+                    persons={personEntries}
+                    activePayers={filters.payers}
+                    onChange={filters.setPayers}
+                  />
+                  <CategoryFilter
+                    groups={categoryGroups ?? []}
+                    activeCategories={filters.categories}
+                    onChange={filters.setCategories}
+                  />
+                  <TagFilter
+                    availableTags={filters.availableTags}
+                    activeTags={filters.tags}
+                    onChange={filters.setTags}
+                  />
+                  <AmountRangeFilter
+                    minAmount={filters.minAmount}
+                    maxAmount={filters.maxAmount}
+                    onChange={filters.setAmountRange}
+                  />
+                  <QuickFilterChip
+                    icon={<StickyNote className="size-3.5" />}
+                    label="Notes"
+                    count={filters.notesCount}
+                    active={filters.hasNotes}
+                    onClick={() => filters.setHasNotes(!filters.hasNotes)}
+                  />
+                  <QuickFilterChip
+                    icon={<MessageCircleQuestion className="size-3.5" />}
+                    label="Discuss"
+                    count={filters.discussCount}
+                    active={filters.discuss}
+                    onClick={() => filters.setDiscuss(!filters.discuss)}
+                  />
+                  <QuickFilterChip
+                    icon={<HandCoins className="size-3.5" />}
+                    label="Settlement"
+                    count={filters.settlementCount}
+                    active={filters.settlement}
+                    onClick={() => filters.setSettlement(!filters.settlement)}
+                  />
+                  <QuickFilterChip
+                    icon={<Landmark className="size-3.5" />}
+                    label="Unassigned deposits"
+                    count={filters.unassignedCount}
+                    active={filters.unassigned}
+                    onClick={() => filters.setUnassigned(!filters.unassigned)}
+                  />
+                </div>
 
-              <ActiveFilterPills filters={filters} personNames={personNames} />
+                <ActiveFilterPills
+                  filters={filters}
+                  personNames={personNames}
+                />
 
-              {filters.filtered.length === 0 && filters.totalCount > 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  No transactions match the current filters.
-                </p>
-              )}
+                {filters.filtered.length === 0 && filters.totalCount > 0 && (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    No transactions match the current filters.
+                  </p>
+                )}
 
-              <TransactionTable
-                transactions={filters.filtered}
-                personNames={personNames}
-                personEntries={personEntries}
-                getPersonColor={getPersonColor}
-                categoryGroups={categoryGroupLookup}
-                categoryOptions={categoryOptions}
-                availableTags={availableTags}
-                tagOptions={tagOptions}
-                isFinalized={isFinalized}
-                sort={filters.sort}
-                onSort={filters.setSort}
-                onBulkUpdate={(payload) =>
-                  bulkUpdateMutation.mutateAsync({ data: payload })
-                }
-                onBulkTags={(payload) =>
-                  bulkTagsMutation.mutateAsync({ data: payload })
-                }
-                onTransactionUpdate={(id, fields) =>
-                  editMutation.mutate({ transactionId: id, data: fields })
-                }
-                isSaving={
-                  editMutation.isPending ||
-                  bulkUpdateMutation.isPending ||
-                  bulkTagsMutation.isPending
-                }
-              />
-            </>
-          )}
-        </div>
-      )}
-    </div>
+                <TransactionTable
+                  transactions={filters.filtered}
+                  personNames={personNames}
+                  personEntries={personEntries}
+                  getPersonColor={getPersonColor}
+                  categoryGroups={categoryGroupLookup}
+                  categoryOptions={categoryOptions}
+                  availableTags={availableTags}
+                  tagOptions={tagOptions}
+                  isFinalized={isFinalized}
+                  sort={filters.sort}
+                  onSort={filters.setSort}
+                  onBulkUpdate={(payload) =>
+                    bulkUpdateMutation.mutateAsync({ data: payload })
+                  }
+                  onBulkTags={(payload) =>
+                    bulkTagsMutation.mutateAsync({ data: payload })
+                  }
+                  onTransactionUpdate={(id, fields) =>
+                    editMutation.mutate({ transactionId: id, data: fields })
+                  }
+                  isSaving={
+                    editMutation.isPending ||
+                    bulkUpdateMutation.isPending ||
+                    bulkTagsMutation.isPending
+                  }
+                />
+              </>
+            )}
+          </div>
+        )}
+      </Loaded>
+    </Page>
   );
 }

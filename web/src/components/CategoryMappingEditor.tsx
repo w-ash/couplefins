@@ -23,7 +23,7 @@ import {
   NON_SPENDING_CAPTION,
 } from "@/components/GroupKindPill";
 import { InlineError } from "@/components/InlineError";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { bothQueries, Loaded } from "@/components/Page";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
 import { useGroupOptions } from "@/lib/categories";
@@ -457,37 +457,25 @@ function AddGroupForm() {
 // -- Main editor --
 
 export function CategoryMappingEditor() {
-  const {
-    data: groups = [],
-    isLoading: groupsLoading,
-    isError: groupsError,
-    refetch: refetchGroups,
-  } = useGetCategoryGroups();
+  const query = bothQueries(useGetCategoryGroups(), useGetUnmappedCategories());
+  return (
+    <Loaded
+      query={query}
+      label="Loading categories..."
+      errorFallback="Failed to load categories."
+    >
+      {([groups, unmapped]) => <Groups groups={groups} unmapped={unmapped} />}
+    </Loaded>
+  );
+}
 
-  const {
-    data: unmapped = [],
-    isLoading: unmappedLoading,
-    isError: unmappedError,
-    refetch: refetchUnmapped,
-  } = useGetUnmappedCategories();
-  // Loading
-  if (groupsLoading || unmappedLoading) {
-    return <PageLoading label="Loading categories..." />;
-  }
-
-  // Error
-  if (groupsError || unmappedError) {
-    return (
-      <PageError
-        error={new Error("Failed to load categories.")}
-        onRetry={() => {
-          refetchGroups();
-          refetchUnmapped();
-        }}
-      />
-    );
-  }
-
+function Groups({
+  groups,
+  unmapped,
+}: {
+  groups: CategoryGroupResponse[];
+  unmapped: string[];
+}) {
   // Empty — no groups and no unmapped
   if (groups.length === 0 && unmapped.length === 0) {
     return (

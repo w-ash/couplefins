@@ -6,12 +6,11 @@ import { AccountsSettings } from "@/components/AccountsSettings";
 import { Card } from "@/components/Card";
 import { CategoryMappingEditor } from "@/components/CategoryMappingEditor";
 import { CoOwnedAssetEditor } from "@/components/CoOwnedAssetEditor";
-import { PageHeader } from "@/components/PageHeader";
+import { Page } from "@/components/Page";
 import { PersonAccountSettings } from "@/components/PersonAccountSettings";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SettlementMerchantsEditor } from "@/components/SettlementMerchantsEditor";
 import { TokensSettings } from "@/components/TokensSettings";
-import { PAGE_PADDING } from "@/lib/layout";
 
 export function SettingsPage() {
   const { hash } = useLocation();
@@ -23,9 +22,7 @@ export function SettingsPage() {
   const { data: health } = useHealthCheck();
 
   return (
-    <div className={`mx-auto max-w-3xl ${PAGE_PADDING}`}>
-      <PageHeader icon={<Settings className="size-6" />} title="Settings" />
-
+    <Page width="3xl" icon={<Settings className="size-6" />} title="Settings">
       <div className="space-y-6">
         {/* Category Mappings */}
         <Card as="section" aria-labelledby="settings-category-mappings">
@@ -108,6 +105,6 @@ export function SettingsPage() {
           </Card>
         )}
       </div>
-    </div>
+    </Page>
   );
 }

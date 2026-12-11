@@ -31,7 +31,7 @@ import { Button } from "@/components/Button";
 import { CopyButton } from "@/components/CopyButton";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { InlineError } from "@/components/InlineError";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { type RadioCardOption, RadioCards } from "@/components/RadioCards";
 import { DialogActions, ResponsiveDialog } from "@/components/ResponsiveDialog";
@@ -847,106 +847,105 @@ export function TokensSettings() {
     );
   }
 
-  if (tokensQuery.isLoading) return <PageLoading label="Loading tokens..." />;
-  if (tokensQuery.isError) {
-    return (
-      <PageError
-        error={new Error("Failed to load tokens.")}
-        onRetry={() => tokensQuery.refetch()}
-      />
-    );
-  }
-
   return (
-    <div className="space-y-4">
-      {tokens.length === 0 ? (
-        <div className="flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-4 text-sm text-muted-foreground">
-          <KeyRound className="size-4 shrink-0" aria-hidden />
-          No tokens yet. Create one for each job or agent that calls Couplefins.
-        </div>
-      ) : (
-        <>
-          {current.length > 0 ? (
-            <ul className="space-y-2">{current.map(renderRow)}</ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No token works right now.
-            </p>
-          )}
-          {ended.length > 0 && (
-            <div>
-              <DisclosureButton
-                expanded={showEnded}
-                onToggle={() => setShowEnded(!showEnded)}
-              >
-                Revoked and superseded ({ended.length})
-              </DisclosureButton>
-              {showEnded && (
-                <ul className="mt-2 space-y-2">{ended.map(renderRow)}</ul>
-              )}
+    <Loaded
+      query={tokensQuery}
+      label="Loading tokens..."
+      errorFallback="Failed to load tokens."
+    >
+      {() => (
+        <div className="space-y-4">
+          {tokens.length === 0 ? (
+            <div className="flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-4 text-sm text-muted-foreground">
+              <KeyRound className="size-4 shrink-0" aria-hidden />
+              No tokens yet. Create one for each job or agent that calls
+              Couplefins.
             </div>
+          ) : (
+            <>
+              {current.length > 0 ? (
+                <ul className="space-y-2">{current.map(renderRow)}</ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No token works right now.
+                </p>
+              )}
+              {ended.length > 0 && (
+                <div>
+                  <DisclosureButton
+                    expanded={showEnded}
+                    onToggle={() => setShowEnded(!showEnded)}
+                  >
+                    Revoked and superseded ({ended.length})
+                  </DisclosureButton>
+                  {showEnded && (
+                    <ul className="mt-2 space-y-2">{ended.map(renderRow)}</ul>
+                  )}
+                </div>
+              )}
+            </>
           )}
-        </>
+
+          {endOverlap.isError && (
+            <InlineError>
+              {errorMessage(endOverlap.error, "Could not end the overlap")}
+            </InlineError>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              size="sm"
+              onClick={() => setPanel({ kind: "create" })}
+              disabled={roles.length === 0}
+              icon={<Plus className="size-4" />}
+            >
+              Create Token
+            </Button>
+            {rolesQuery.isSuccess && roles.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No roles are set up yet, so no token can be created.
+              </p>
+            )}
+          </div>
+
+          <ResponsiveDialog
+            open={panel !== null}
+            onClose={close}
+            title={panel ? panelTitle(panel) : ""}
+            size={panel?.kind === "revoke" ? "sm" : "default"}
+          >
+            {panel?.kind === "create" && (
+              <CreateTokenForm
+                roles={roles}
+                persons={persons ?? []}
+                onIssued={showSecret}
+                onCancel={close}
+              />
+            )}
+            {panel?.kind === "rotate" && (
+              <RotateTokenForm
+                token={panel.token}
+                roles={roles}
+                onIssued={showSecret}
+                onCancel={close}
+              />
+            )}
+            {panel?.kind === "revoke" && (
+              <RevokeConfirm
+                token={panel.token}
+                onDone={() => {
+                  invalidate();
+                  close();
+                }}
+                onCancel={close}
+              />
+            )}
+            {panel?.kind === "secret" && (
+              <SecretView issued={panel.issued} onDone={close} />
+            )}
+          </ResponsiveDialog>
+        </div>
       )}
-
-      {endOverlap.isError && (
-        <InlineError>
-          {errorMessage(endOverlap.error, "Could not end the overlap")}
-        </InlineError>
-      )}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          size="sm"
-          onClick={() => setPanel({ kind: "create" })}
-          disabled={roles.length === 0}
-          icon={<Plus className="size-4" />}
-        >
-          Create Token
-        </Button>
-        {rolesQuery.isSuccess && roles.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            No roles are set up yet, so no token can be created.
-          </p>
-        )}
-      </div>
-
-      <ResponsiveDialog
-        open={panel !== null}
-        onClose={close}
-        title={panel ? panelTitle(panel) : ""}
-        size={panel?.kind === "revoke" ? "sm" : "default"}
-      >
-        {panel?.kind === "create" && (
-          <CreateTokenForm
-            roles={roles}
-            persons={persons ?? []}
-            onIssued={showSecret}
-            onCancel={close}
-          />
-        )}
-        {panel?.kind === "rotate" && (
-          <RotateTokenForm
-            token={panel.token}
-            roles={roles}
-            onIssued={showSecret}
-            onCancel={close}
-          />
-        )}
-        {panel?.kind === "revoke" && (
-          <RevokeConfirm
-            token={panel.token}
-            onDone={() => {
-              invalidate();
-              close();
-            }}
-            onCancel={close}
-          />
-        )}
-        {panel?.kind === "secret" && (
-          <SecretView issued={panel.issued} onDone={close} />
-        )}
-      </ResponsiveDialog>
-    </div>
+    </Loaded>
   );
 }

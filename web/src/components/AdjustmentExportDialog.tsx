@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Download, Loader2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Download } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { errorMessage } from "@/api/client";
@@ -11,6 +11,7 @@ import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
+import { Loaded } from "@/components/Page";
 import { useTemporary } from "@/hooks/useTemporary";
 import { downloadAdjustmentCsv } from "@/lib/adjustments";
 import {
@@ -65,13 +66,10 @@ export function AdjustmentExportDialog({
   const { data: persons } = useGetPersons();
   const person = persons?.find((p) => p.id === personId);
 
-  const {
-    data: preview,
-    isLoading,
-    error,
-  } = usePreviewAdjustments(personId ?? "", year, month, {
+  const previewQuery = usePreviewAdjustments(personId ?? "", year, month, {
     query: { enabled: open && personId != null },
   });
+  const preview = previewQuery.data;
 
   const [isDownloading, setIsDownloading] = useState(false);
   const [successMessage, setSuccessMessage] = useTemporary<string | null>(null);
@@ -119,51 +117,49 @@ export function AdjustmentExportDialog({
           </div>
         )}
 
-        {hasAccount && isLoading && (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          </div>
-        )}
-
-        {hasAccount && error && (
-          <InlineError>
-            {errorMessage(error, "Failed to load preview")}
-          </InlineError>
-        )}
-
-        {hasAccount && preview && preview.adjustments.length === 0 && (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            No adjustments for {monthLabel}.
-          </p>
-        )}
-
-        {hasAccount && preview && preview.adjustments.length > 0 && (
-          <>
-            <p className="mb-3 text-sm text-muted-foreground">
-              {preview.adjustment_count}{" "}
-              {plural("adjustment", preview.adjustment_count)} for your Monarch
-              account
-            </p>
-            <div className="max-h-64 overflow-y-auto overflow-x-auto rounded-lg border border-border">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-card">
-                  <tr className={tableHeaderRowClass}>
-                    <th className="px-3 py-2 font-medium">Date</th>
-                    <th className="px-3 py-2 font-medium">Merchant</th>
-                    <th className="hidden px-3 py-2 font-medium sm:table-cell">
-                      Category
-                    </th>
-                    <th className="px-3 py-2 text-right font-medium">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.adjustments.map((adj) => (
-                    <AdjustmentRow key={adj.dedup_id} adj={adj} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+        {hasAccount && (
+          <Loaded
+            query={previewQuery}
+            label="Loading adjustments..."
+            errorFallback="Failed to load preview"
+          >
+            {(preview) =>
+              preview.adjustments.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  No adjustments for {monthLabel}.
+                </p>
+              ) : (
+                <>
+                  <p className="mb-3 text-sm text-muted-foreground">
+                    {preview.adjustment_count}{" "}
+                    {plural("adjustment", preview.adjustment_count)} for your
+                    Monarch account
+                  </p>
+                  <div className="max-h-64 overflow-y-auto overflow-x-auto rounded-lg border border-border">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-card">
+                        <tr className={tableHeaderRowClass}>
+                          <th className="px-3 py-2 font-medium">Date</th>
+                          <th className="px-3 py-2 font-medium">Merchant</th>
+                          <th className="hidden px-3 py-2 font-medium sm:table-cell">
+                            Category
+                          </th>
+                          <th className="px-3 py-2 text-right font-medium">
+                            Amount
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {preview.adjustments.map((adj) => (
+                          <AdjustmentRow key={adj.dedup_id} adj={adj} />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )
+            }
+          </Loaded>
         )}
 
         {downloadError && (
