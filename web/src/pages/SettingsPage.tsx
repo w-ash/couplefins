@@ -23,7 +23,6 @@ export function SettingsPage() {
   return (
     <Page width="3xl" icon={<Settings className="size-6" />} title="Settings">
       <div className="space-y-6">
-        {/* Category Mappings */}
         <Section
           id="settings-category-mappings"
           title="Category Groups"
@@ -32,7 +31,6 @@ export function SettingsPage() {
           <CategoryMappingEditor />
         </Section>
 
-        {/* People */}
         <Section
           id="settings-people"
           title="People"
@@ -41,7 +39,6 @@ export function SettingsPage() {
           <PersonAccountSettings />
         </Section>
 
-        {/* Accounts */}
         <Section
           id="settings-accounts"
           title="Accounts"
@@ -50,7 +47,6 @@ export function SettingsPage() {
           <AccountsSettings />
         </Section>
 
-        {/* Settlement Merchants */}
         <Section
           id="settings-settlement-merchants"
           title="Settlement Merchants"
@@ -75,7 +71,6 @@ export function SettingsPage() {
           <TokensSettings />
         </Section>
 
-        {/* System */}
         {health && (
           <Section id="settings-system" title="System">
             <div className="flex items-center gap-3 rounded-lg border border-border-muted bg-muted/30 px-4 py-3">

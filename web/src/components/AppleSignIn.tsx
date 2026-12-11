@@ -12,21 +12,20 @@ import { FormError } from "./form";
 import { InlineError } from "./InlineError";
 import { InlineSuccess } from "./InlineSuccess";
 
-/** The `?apple=` outcome the server's Apple callback redirects back with. */
-export type AppleOutcome =
-  | "linked"
-  | "taken"
-  | "failed"
-  | "not_linked"
-  | "cancelled";
-
-const OUTCOMES: ReadonlySet<string> = new Set([
+const OUTCOMES = [
   "linked",
   "taken",
   "failed",
   "not_linked",
   "cancelled",
-]);
+] as const;
+
+/** The `?apple=` outcome the server's Apple callback redirects back with. */
+export type AppleOutcome = (typeof OUTCOMES)[number];
+
+function isOutcome(value: string): value is AppleOutcome {
+  return (OUTCOMES as readonly string[]).includes(value);
+}
 
 /**
  * Read the `?apple=` outcome once, then drop it from the address bar so a
@@ -39,7 +38,7 @@ export function useAppleOutcome(): AppleOutcome | null {
     if (value === null) return null;
     url.searchParams.delete("apple");
     window.history.replaceState(window.history.state, "", url);
-    return OUTCOMES.has(value) ? (value as AppleOutcome) : null;
+    return isOutcome(value) ? value : null;
   });
   return outcome;
 }

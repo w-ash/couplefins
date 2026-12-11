@@ -1,4 +1,5 @@
 import { User } from "lucide-react";
+import type { UpdatePersonRequest } from "@/api/generated/model";
 import {
   useGetPersons,
   useUpdatePerson,
@@ -10,7 +11,6 @@ import { PersonAccountSettings } from "@/components/PersonAccountSettings";
 import { Section } from "@/components/Section";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useIdentityStore } from "@/lib/identity";
-import type { Theme } from "@/lib/theme";
 
 export function AccountPage() {
   const personId = useIdentityStore((s) => s.currentPersonId);
@@ -21,14 +21,8 @@ export function AccountPage() {
   const currentVoice =
     persons?.find((p) => p.id === personId)?.chat_voice ?? "fiona";
 
-  function persistTheme(theme: Theme) {
-    if (!personId) return;
-    updatePerson.mutate({ personId, data: { theme_preference: theme } });
-  }
-
-  function persistVoice(voice: string) {
-    if (!personId) return;
-    updatePerson.mutate({ personId, data: { chat_voice: voice } });
+  function save(data: UpdatePersonRequest) {
+    if (personId) updatePerson.mutate({ personId, data });
   }
 
   return (
@@ -38,7 +32,6 @@ export function AccountPage() {
       title={personName ? `${personName}'s Account` : "Account"}
     >
       <div className="space-y-6">
-        {/* Appearance */}
         <Section
           id="account-appearance"
           title="Appearance"
@@ -51,11 +44,12 @@ export function AccountPage() {
                 Choose light, dark, or match your system
               </p>
             </div>
-            <ThemeToggle onPersist={persistTheme} />
+            <ThemeToggle
+              onPersist={(theme) => save({ theme_preference: theme })}
+            />
           </div>
         </Section>
 
-        {/* Chat personality */}
         <Section
           id="account-chat-voice"
           title="Chat personality"
@@ -63,11 +57,10 @@ export function AccountPage() {
         >
           <ChatVoiceSelector
             currentVoice={currentVoice}
-            onPersist={persistVoice}
+            onPersist={(voice) => save({ chat_voice: voice })}
           />
         </Section>
 
-        {/* Security */}
         <Section
           id="account-security"
           title="Security"
@@ -76,7 +69,6 @@ export function AccountPage() {
           <AccountSettings />
         </Section>
 
-        {/* Export account */}
         <Section
           id="account-export"
           title="Monarch Export"
