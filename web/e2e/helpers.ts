@@ -100,8 +100,27 @@ export function escapeRegExp(text: string): string {
 const UNSCROLL =
   'main{overflow:visible!important}.h-screen{height:auto!important;overflow:visible!important}nav[aria-label="Mobile navigation"]{display:none!important}';
 
-/** Saves the page, light and dark, to `E2E_SHOTS`; does nothing when it is unset. */
+/** Fails when the page is wider than its viewport, so it would scroll sideways. */
+export async function expectNoSideScroll(page: Page) {
+  const widths = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    main: document.querySelector("main")?.scrollWidth ?? 0,
+  }));
+  expect(widths.document, `${page.url()} page width`).toBeLessThanOrEqual(
+    widths.viewport,
+  );
+  expect(widths.main, `${page.url()} main width`).toBeLessThanOrEqual(
+    widths.viewport,
+  );
+}
+
+/**
+ * Checks the page does not scroll sideways, then saves it, light and dark, to
+ * `E2E_SHOTS`; the check runs even when that is unset.
+ */
 export async function shoot(page: Page, name: string, width: string) {
+  await expectNoSideScroll(page);
   if (!SHOTS) return;
   const style = await page.addStyleTag({ content: UNSCROLL });
   for (const scheme of ["light", "dark"] as const) {
@@ -113,5 +132,5 @@ export async function shoot(page: Page, name: string, width: string) {
     });
   }
   await page.emulateMedia({ colorScheme: "light" });
-  await style.evaluate((el) => el.remove());
+  await style.evaluate((el) => (el as Element).remove());
 }

@@ -9,46 +9,22 @@
  *                  pnpm --prefix web exec playwright test e2e/house-phone.spec.ts
  */
 
+import { type APIRequestContext, expect, test } from "@playwright/test";
 import {
-  type APIRequestContext,
-  expect,
-  request,
-  test,
-} from "@playwright/test";
-
-const API = process.env.E2E_API_URL ?? "http://localhost:8021";
-const PASSWORD = "password";
-
-function daysFromNow(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-async function post(api: APIRequestContext, path: string, data: unknown) {
-  const res = await api.post(`/api/v1${path}`, { data });
-  expect(res.ok(), await res.text()).toBe(true);
-  return res.json();
-}
+  daysFromNow,
+  expectNoSideScroll,
+  login,
+  post,
+  setupCouple,
+  signedIn,
+  VIEWPORTS,
+} from "./helpers";
 
 let alice: APIRequestContext;
 
 test.beforeAll(async () => {
-  const anon = await request.newContext({ baseURL: API });
-  // A rerun finds the couple already set up; logging in is all it needs.
-  await anon.post("/api/v1/persons/setup", {
-    data: {
-      name1: "Alice",
-      name2: "Bob",
-      password1: PASSWORD,
-      password2: PASSWORD,
-    },
-  });
-  alice = await request.newContext({ baseURL: API });
-  const login = await alice.post("/api/v1/auth/login", {
-    data: { name: "Alice", password: PASSWORD },
-  });
-  expect(login.status(), await login.text()).toBe(200);
+  await setupCouple();
+  alice = await login("Alice");
 
   // A real house, so the Upcoming rows carry their actions.
   const asset = await alice.put("/api/v1/house/asset", {
@@ -59,7 +35,7 @@ test.beforeAll(async () => {
     },
   });
   expect(asset.ok(), await asset.text()).toBe(true);
-  const loan = await post(alice, "/house/loans", {
+  const loan = await post<{ id: string }>(alice, "/house/loans", {
     name: `Phone check loan ${Date.now()}`,
     lender: "Example Bank",
     kind: "amortizing",
@@ -93,26 +69,14 @@ test.beforeAll(async () => {
 test("the House page does not scroll sideways at 390 px", async ({
   browser,
 }) => {
-  const context = await browser.newContext({
-    storageState: await alice.storageState(),
-    viewport: { width: 390, height: 844 },
-    isMobile: true,
-    hasTouch: true,
-  });
+  const context = await signedIn(browser, alice, VIEWPORTS[0]);
   const page = await context.newPage();
   await page.goto("/house");
   await expect(
     page.getByRole("button", { name: /^Mark .* paid$/ }).first(),
   ).toBeVisible();
 
-  const widths = await page.evaluate(() => ({
-    viewport: window.innerWidth,
-    document: document.documentElement.scrollWidth,
-    main: document.querySelector("main")?.scrollWidth ?? 0,
-  }));
-  expect(widths.viewport).toBe(390);
-  expect(widths.document).toBeLessThanOrEqual(390);
-  expect(widths.main).toBeLessThanOrEqual(390);
+  await expectNoSideScroll(page);
   await expect(
     page.getByRole("navigation", { name: "Mobile navigation" }),
   ).toBeInViewport();
