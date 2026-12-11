@@ -16,6 +16,8 @@ from src.domain.spending_lens import (
     select,
 )
 
+TRAILING_WINDOW = 3  # prior months averaged into each trailing figure
+
 
 def _lens(person_id: UUID | None, person_ids: Sequence[UUID]) -> SpendingLens:
     """Household lens, or one person's share of spending. A person's lens
@@ -205,13 +207,12 @@ def _compute_trailing_average_from_expenses(
     expenses: list[Transaction],
     category_lookup: dict[str, tuple[UUID, str]],
     target_month: int,
-    window: int,
     lens: SpendingLens,
 ) -> dict[UUID | None, Decimal]:
     by_month = _group_by_month(expenses)
 
     prior_months = sorted(m for m in by_month if m < target_month)
-    trailing_months = prior_months[-window:]
+    trailing_months = prior_months[-TRAILING_WINDOW:]
     if not trailing_months:
         return {}
 
@@ -224,26 +225,10 @@ def _compute_trailing_average_from_expenses(
     return {gid: total / num_months for gid, total in group_totals.items()}
 
 
-def compute_trailing_average(
-    year_txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
-    target_month: int,
-    window: int = 3,
-    *,
-    person_id: UUID | None = None,
-    person_ids: Sequence[UUID],
-) -> dict[UUID | None, Decimal]:
-    lens = _lens(person_id, person_ids)
-    return _compute_trailing_average_from_expenses(
-        select(lens, year_txs), category_lookup, target_month, window, lens
-    )
-
-
 def compute_comparison_cards(
     year_txs: list[Transaction],
     category_lookup: dict[str, tuple[UUID, str]],
     target_month: int,
-    window: int = 3,
     *,
     person_id: UUID | None = None,
     person_ids: Sequence[UUID],
@@ -257,7 +242,7 @@ def compute_comparison_cards(
         current_by_group[bd.group_id] = (bd.group_name, bd.total_amount)
 
     trailing_avg = _compute_trailing_average_from_expenses(
-        expenses, category_lookup, target_month, window, lens
+        expenses, category_lookup, target_month, lens
     )
 
     group_names = _build_group_name_lookup(category_lookup)
@@ -401,7 +386,6 @@ def compute_category_comparisons(
     year_txs: list[Transaction],
     category_lookup: dict[str, tuple[UUID, str]],
     target_month: int,
-    window: int = 3,
     *,
     person_id: UUID | None = None,
     person_ids: Sequence[UUID],
@@ -413,7 +397,7 @@ def compute_category_comparisons(
     by_month = _group_by_month(select(lens, year_txs))
     current = _category_totals(lens, by_month.get(target_month, []), category_lookup)
 
-    trailing_months = sorted(m for m in by_month if m < target_month)[-window:]
+    trailing_months = sorted(m for m in by_month if m < target_month)[-TRAILING_WINDOW:]
     trailing_sum: dict[str, Decimal] = defaultdict(Decimal)
     for month in trailing_months:
         for cat, amount in _category_totals(

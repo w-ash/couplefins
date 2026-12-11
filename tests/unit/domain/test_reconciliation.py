@@ -12,14 +12,12 @@ from src.domain.reconciliation import (
     SettlementResult,
     _compute_settlement,
     compute_gross_settlement,
-    compute_net_position,
     reconcile,
 )
 from tests.fixtures.factories import (
     make_category,
     make_category_group,
     make_person,
-    make_settlement,
     make_transaction,
 )
 
@@ -547,80 +545,6 @@ def test_settlement_transactions_not_in_reconciliation() -> None:
 
     assert result.transaction_count == 1
     assert result.total_household_spending == Decimal("60.00")
-
-
-# --- compute_net_position tests ---
-
-
-def test_net_position_no_settlements_returns_gross() -> None:
-    alice, bob = _alice_bob()
-    gross = SettlementResult(
-        amount=Decimal("100.00"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    result = compute_net_position(gross, [])
-    assert result is gross
-
-
-def test_net_position_gross_none_returns_none() -> None:
-    assert compute_net_position(None, []) is None
-
-
-def test_net_position_partial_payment() -> None:
-    alice, bob = _alice_bob()
-    gross = SettlementResult(
-        amount=Decimal("200.00"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    settlement = make_settlement(
-        amount=Decimal("50.00"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    result = compute_net_position(gross, [settlement])
-    assert result is not None
-    assert result.amount == Decimal("150.00")
-    assert result.from_person_id == alice.id
-    assert result.to_person_id == bob.id
-
-
-def test_net_position_exact_payment_returns_none() -> None:
-    alice, bob = _alice_bob()
-    gross = SettlementResult(
-        amount=Decimal("212.65"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    settlement = make_settlement(
-        amount=Decimal("212.65"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    assert compute_net_position(gross, [settlement]) is None
-
-
-def test_net_position_overpayment_reverses_direction() -> None:
-    alice, bob = _alice_bob()
-    gross = SettlementResult(
-        amount=Decimal("212.65"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    settlement = make_settlement(
-        amount=Decimal("1500.00"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    result = compute_net_position(gross, [settlement])
-    assert result is not None
-    assert result.amount == Decimal("1287.35")
-    assert result.from_person_id == bob.id
-    assert result.to_person_id == alice.id
-
-
-def test_net_position_multiple_settlements() -> None:
-    alice, bob = _alice_bob()
-    gross = SettlementResult(
-        amount=Decimal("300.00"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    s1 = make_settlement(
-        amount=Decimal("100.00"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    s2 = make_settlement(
-        amount=Decimal("50.00"), from_person_id=alice.id, to_person_id=bob.id
-    )
-    result = compute_net_position(gross, [s1, s2])
-    assert result is not None
-    assert result.amount == Decimal("150.00")
-    assert result.from_person_id == alice.id
 
 
 # --- zero-sum invariant tests ---

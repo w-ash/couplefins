@@ -11,12 +11,10 @@ class TestSeedSettlementMerchants:
         uow.settlement_merchants.count.return_value = 0
         uow.settlement_merchants.save_batch.return_value = []
 
-        result = await SeedSettlementMerchantsUseCase().execute(
+        await SeedSettlementMerchantsUseCase().execute(
             SeedSettlementMerchantsCommand(), uow
         )
 
-        assert result.merchants_created == 3
-        assert result.skipped is False
         uow.settlement_merchants.save_batch.assert_called_once()
         saved = uow.settlement_merchants.save_batch.call_args.args[0]
         names = {m.name for m in saved}
@@ -26,10 +24,8 @@ class TestSeedSettlementMerchants:
         uow = make_mock_uow()
         uow.settlement_merchants.count.return_value = 3
 
-        result = await SeedSettlementMerchantsUseCase().execute(
+        await SeedSettlementMerchantsUseCase().execute(
             SeedSettlementMerchantsCommand(), uow
         )
 
-        assert result.merchants_created == 0
-        assert result.skipped is True
         uow.settlement_merchants.save_batch.assert_not_called()

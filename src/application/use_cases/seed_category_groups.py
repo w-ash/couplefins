@@ -48,25 +48,16 @@ class SeedCategoryGroupsCommand:
     """Parameterless — exists for API uniformity."""
 
 
-@define(frozen=True, slots=True)
-class SeedCategoryGroupsResult:
-    groups_created: int
-    categories_created: int
-    skipped: bool
-
-
 @define(slots=True)
 class SeedCategoryGroupsUseCase:
     async def execute(
         self, _command: SeedCategoryGroupsCommand, uow: UnitOfWorkProtocol
-    ) -> SeedCategoryGroupsResult:
+    ) -> None:
         async with uow:
             existing_count = await uow.category_groups.count()
             if existing_count > 0:
                 logger.info("category_groups_skipped", existing_count=existing_count)
-                return SeedCategoryGroupsResult(
-                    groups_created=0, categories_created=0, skipped=True
-                )
+                return
 
             fixture_text = _fixture_path().read_bytes()
             fixture_data = _fixture_adapter.validate_json(fixture_text)
@@ -97,12 +88,7 @@ class SeedCategoryGroupsUseCase:
                 groups=len(groups),
                 categories=len(categories),
             )
-            return SeedCategoryGroupsResult(
-                groups_created=len(groups),
-                categories_created=len(categories),
-                skipped=False,
-            )
 
 
-async def seed_category_groups(uow: UnitOfWorkProtocol) -> SeedCategoryGroupsResult:
-    return await SeedCategoryGroupsUseCase().execute(SeedCategoryGroupsCommand(), uow)
+async def seed_category_groups(uow: UnitOfWorkProtocol) -> None:
+    await SeedCategoryGroupsUseCase().execute(SeedCategoryGroupsCommand(), uow)

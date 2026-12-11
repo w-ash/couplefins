@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from attrs import define
 
-from src.domain.candidate_ranking import MAX_CANDIDATES, rank_and_limit
+from src.domain.candidate_ranking import rank_and_limit
 from src.domain.entities.settlement_merchant import SettlementMerchant
 from src.domain.entities.transaction import Transaction
 from src.domain.filters import is_reconciliation_relevant
@@ -70,4 +70,4 @@ def find_settlement_candidates(
             )
         )
 
-    return rank_and_limit(candidates, MAX_CANDIDATES)
+    return rank_and_limit(candidates)

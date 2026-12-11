@@ -15,8 +15,6 @@ from src.application.use_cases._shared.transactions import (
 from src.domain.dedup import FieldDiff
 from src.domain.entities.transaction import Transaction
 from src.domain.filters import is_joint_row
-from src.domain.parsing.importer import Importer
-from src.domain.parsing.monarch_csv import MonarchCsvImporter
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 logger = get_logger()
@@ -73,8 +71,6 @@ def _to_preview(tx: Transaction) -> PreviewTransaction:
 
 @define(slots=True)
 class PreviewCsvUseCase:
-    importer: Importer = field(factory=MonarchCsvImporter)
-
     async def execute(
         self, command: PreviewCsvCommand, uow: UnitOfWorkProtocol
     ) -> PreviewCsvResult:
@@ -86,7 +82,6 @@ class PreviewCsvUseCase:
             accounts = await uow.accounts.get_all()
             parsed = await parse_file(
                 uow,
-                self.importer,
                 command.data,
                 person_id=command.person_id,
                 upload_id=_SENTINEL_UPLOAD_ID,

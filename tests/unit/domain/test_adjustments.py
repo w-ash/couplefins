@@ -5,7 +5,6 @@ import uuid
 from attrs import evolve
 
 from src.domain.export.adjustments import (
-    assert_adjustments_zero_sum,
     compute_adjustments,
 )
 from tests.fixtures.factories import make_person, make_transaction
@@ -248,10 +247,14 @@ def test_excluded_transactions_produce_no_adjustments() -> None:
 
 def _assert_zero_sum(txs: list, alice, bob) -> None:
     """Helper: both persons' adjustments must sum to zero."""
-    assert_adjustments_zero_sum(
-        compute_adjustments(txs, alice),
-        compute_adjustments(txs, bob),
+    total = sum(
+        (
+            a.amount
+            for a in compute_adjustments(txs, alice) + compute_adjustments(txs, bob)
+        ),
+        Decimal(0),
     )
+    assert total == 0
 
 
 def test_zero_sum_single_expense() -> None:

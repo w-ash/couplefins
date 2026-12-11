@@ -29,7 +29,6 @@ class PartyModel(Base):
     trade: Mapped[str | None] = mapped_column(String)
     license: Mapped[str | None] = mapped_column(String)
     referred_by_id: Mapped[str | None] = mapped_column(String, _self_fk("parties"))
-    acts_for_person_id: Mapped[str | None] = mapped_column(String, _fk("persons"))
     person_id: Mapped[str | None] = mapped_column(String, _fk("persons"), unique=True)
 
 

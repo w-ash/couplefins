@@ -14,18 +14,13 @@ class ResetPartnerPasswordCommand:
     new_password: str
 
 
-@define(frozen=True, slots=True)
-class ResetPartnerPasswordResult:
-    success: bool
-
-
 @define(slots=True)
 class ResetPartnerPasswordUseCase:
     hash_password: Callable[[str], str]
 
     async def execute(
         self, command: ResetPartnerPasswordCommand, uow: UnitOfWorkProtocol
-    ) -> ResetPartnerPasswordResult:
+    ) -> None:
         async with uow:
             all_persons = await uow.persons.get_all()
             partner = next(
@@ -41,4 +36,3 @@ class ResetPartnerPasswordUseCase:
             )
             await uow.persons.save(updated)
             await uow.commit()
-            return ResetPartnerPasswordResult(success=True)

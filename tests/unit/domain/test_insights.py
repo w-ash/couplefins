@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -8,7 +9,6 @@ from src.domain.insights import (
     compute_comparison_cards,
     compute_spending_flow,
     compute_spending_trends,
-    compute_trailing_average,
 )
 from tests.fixtures.factories import (
     ALICE,
@@ -245,7 +245,22 @@ class TestComputeSpendingTrends:
         assert travel_id not in group_ids
 
 
-class TestComputeTrailingAverage:
+def _trailing_average(
+    txs: list[Transaction],
+    lookup: dict[str, tuple[UUID, str]],
+    target_month: int,
+    *,
+    person_id: UUID | None = None,
+    person_ids: Sequence[UUID],
+) -> dict[UUID | None, Decimal]:
+    """Non-zero trailing averages per group, read off the comparison cards."""
+    cards = compute_comparison_cards(
+        txs, lookup, target_month, person_id=person_id, person_ids=person_ids
+    )
+    return {c.group_id: c.trailing_average for c in cards if not c.is_new}
+
+
+class TestTrailingAverage:
     def test_normal_three_month_window(self) -> None:
         food_id, _, lookup = _setup_groups()
         txs = [
@@ -263,9 +278,7 @@ class TestComputeTrailingAverage:
             ),
         ]
 
-        result = compute_trailing_average(
-            txs, lookup, target_month=4, window=3, person_ids=COUPLE_IDS
-        )
+        result = _trailing_average(txs, lookup, target_month=4, person_ids=COUPLE_IDS)
 
         assert food_id in result
         # Average of months 1-3: (100 + 200 + 150) / 3 = 150
@@ -282,9 +295,7 @@ class TestComputeTrailingAverage:
             ),
         ]
 
-        result = compute_trailing_average(
-            txs, lookup, target_month=3, window=3, person_ids=COUPLE_IDS
-        )
+        result = _trailing_average(txs, lookup, target_month=3, person_ids=COUPLE_IDS)
 
         # Only month 1 is before target month 3
         assert result[food_id] == Decimal("100.00")
@@ -297,9 +308,7 @@ class TestComputeTrailingAverage:
             ),
         ]
 
-        result = compute_trailing_average(
-            txs, lookup, target_month=1, person_ids=COUPLE_IDS
-        )
+        result = _trailing_average(txs, lookup, target_month=1, person_ids=COUPLE_IDS)
 
         assert result == {}
 
@@ -315,9 +324,7 @@ class TestComputeTrailingAverage:
             # Month 2 has no data
         ]
 
-        result = compute_trailing_average(
-            txs, lookup, target_month=4, window=3, person_ids=COUPLE_IDS
-        )
+        result = _trailing_average(txs, lookup, target_month=4, person_ids=COUPLE_IDS)
 
         # Months 1 and 3 have data, window=3 but only 2 available: (100+200)/2
         assert result[food_id] == Decimal("150.00")
@@ -336,9 +343,7 @@ class TestComputeTrailingAverage:
             ),
         ]
 
-        result = compute_trailing_average(
-            txs, lookup, target_month=3, window=3, person_ids=COUPLE_IDS
-        )
+        result = _trailing_average(txs, lookup, target_month=3, person_ids=COUPLE_IDS)
 
         assert result[food_id] == Decimal("150.00")  # (100+200)/2
         assert result[travel_id] == Decimal(
@@ -346,7 +351,7 @@ class TestComputeTrailingAverage:
         )  # 300/2 (present in month 1, window covers months 1+2)
 
     def test_empty_input(self) -> None:
-        result = compute_trailing_average([], {}, target_month=3, person_ids=COUPLE_IDS)
+        result = _trailing_average([], {}, target_month=3, person_ids=COUPLE_IDS)
         assert result == {}
 
 
@@ -713,9 +718,7 @@ class TestPersonalScope:
             )
             for m in (1, 2, 3)
         ]
-        avg = compute_trailing_average(
-            txs, lookup, 3, person_id=BOB.id, person_ids=COUPLE_IDS
-        )
+        avg = _trailing_average(txs, lookup, 3, person_id=BOB.id, person_ids=COUPLE_IDS)
         assert avg == {food_id: Decimal("30.00")}
 
         cards = compute_comparison_cards(

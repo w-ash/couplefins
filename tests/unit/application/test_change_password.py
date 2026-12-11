@@ -27,7 +27,7 @@ async def test_change_password_success() -> None:
     uow.persons.get_by_id.return_value = alice
     uow.persons.save.return_value = alice
 
-    result = await _make_use_case().execute(
+    await _make_use_case().execute(
         ChangePasswordCommand(
             person_id=_PERSON_ID,
             current_password="oldpass123",
@@ -36,7 +36,6 @@ async def test_change_password_success() -> None:
         uow,
     )
 
-    assert result.success is True
     uow.persons.save.assert_called_once()
     saved = uow.persons.save.call_args[0][0]
     assert saved.password_hash == "hashed:newpass123"

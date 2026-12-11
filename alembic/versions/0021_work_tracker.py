@@ -56,7 +56,6 @@ def upgrade() -> None:
         sa.Column("trade", sa.String(), nullable=True),
         sa.Column("license", sa.String(), nullable=True),
         sa.Column("referred_by_id", sa.String(), _self_fk("parties"), nullable=True),
-        sa.Column("acts_for_person_id", sa.String(), _fk("persons"), nullable=True),
         sa.Column("person_id", sa.String(), _fk("persons"), nullable=True, unique=True),
         sa.CheckConstraint("btrim(name) <> ''", name="ck_parties_name"),
         sa.CheckConstraint(

@@ -101,21 +101,9 @@ def split_payment(loan: Loan, tx: Transaction, balance_before: Decimal) -> Payme
     )
 
 
-@define(frozen=True, slots=True)
-class LoanBalance:
-    """The loan's balance now, and the payments since the statement that
-    moved it. ``balance`` is the statement balance less
-    ``principal_paid``."""
-
-    balance: Decimal
-    principal_paid: Decimal
-    interest_paid: Decimal
-    payments: tuple[PaymentSplit, ...]
-
-
-def compute_loan_balance(loan: Loan, rows: Iterable[Transaction]) -> LoanBalance:
-    """The loan's balance from its statement and the linked payments dated
-    after the statement date, in date order."""
+def payment_splits(loan: Loan, rows: Iterable[Transaction]) -> tuple[PaymentSplit, ...]:
+    """The loan's linked payments dated after its statement date, in date
+    order, each split against the balance the payments before it left."""
     balance = loan.statement_balance
     splits: list[PaymentSplit] = []
     for tx in linked_payments(loan, rows):
@@ -124,12 +112,14 @@ def compute_loan_balance(loan: Loan, rows: Iterable[Transaction]) -> LoanBalance
         split = split_payment(loan, tx, balance)
         balance = split.balance_after
         splits.append(split)
-    return LoanBalance(
-        balance=balance,
-        principal_paid=sum((s.principal for s in splits), Decimal(0)),
-        interest_paid=sum((s.interest for s in splits), Decimal(0)),
-        payments=tuple(splits),
-    )
+    return tuple(splits)
+
+
+def compute_loan_balance(loan: Loan, rows: Iterable[Transaction]) -> Decimal:
+    """The loan's balance: its statement balance less the principal of the
+    payments since the statement."""
+    splits = payment_splits(loan, rows)
+    return splits[-1].balance_after if splits else loan.statement_balance
 
 
 def owner_payment_parts(
@@ -220,7 +210,7 @@ def _figures(
         lender=loan.lender,
         kind=loan.kind,
         principal=loan.principal,
-        balance=compute_loan_balance(loan, rows).balance,
+        balance=compute_loan_balance(loan, rows),
         rate_percent=loan.annual_rate,
         payment=loan.payment,
         statement_balance=loan.statement_balance,

@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -17,7 +16,6 @@ from src.domain.date_math import month_bounds
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.person import Person
-from src.domain.entities.settlement import Settlement
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError
 from src.domain.filters import is_split_relevant, payer_of
@@ -266,38 +264,6 @@ def compute_gross_settlement(
     """
     splits = filter_split_transactions(transactions)
     return _compute_settlement(_compute_person_summaries(splits, person_ids))
-
-
-def compute_net_position(
-    gross: SettlementResult | None,
-    settlements: Sequence[Settlement],
-) -> SettlementResult | None:
-    """Apply settlement payments to gross balance. Overpayments reverse direction."""
-    if gross is None or not settlements:
-        return gross
-
-    net = gross.amount
-    for s in settlements:
-        if s.from_person_id == gross.from_person_id:
-            net -= s.amount
-        else:
-            net += s.amount
-
-    if net == Decimal(0):
-        return None
-
-    if net > 0:
-        return SettlementResult(
-            amount=net,
-            from_person_id=gross.from_person_id,
-            to_person_id=gross.to_person_id,
-        )
-
-    return SettlementResult(
-        amount=abs(net),
-        from_person_id=gross.to_person_id,
-        to_person_id=gross.from_person_id,
-    )
 
 
 def reconcile(

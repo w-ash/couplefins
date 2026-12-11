@@ -5,7 +5,7 @@ import pytest
 from src.domain.entities.account import joint_account_id, personal_account_id
 from src.domain.exceptions import ValidationError
 from src.domain.parsing.importer import ImportContext, accounts_named_by
-from src.domain.parsing.monarch_csv import MonarchCsvImporter
+from src.domain.parsing.monarch_csv import parse_monarch_export
 from tests.fixtures.factories import ALICE, BOB, make_transaction
 
 CSV = (
@@ -32,8 +32,8 @@ def test_context_person_names_are_the_other_persons_lowercased() -> None:
     assert _context(BOB.id).person_names == frozenset({"alice"})
 
 
-def test_monarch_importer_imports_joint_labels_into_their_joint_account() -> None:
-    result = MonarchCsvImporter().parse(
+def test_monarch_export_imports_joint_labels_into_their_joint_account() -> None:
+    result = parse_monarch_export(
         CSV.encode(), _context(ALICE.id, joint_labels=frozenset({"Chase"}))
     )
 
@@ -52,10 +52,10 @@ def test_personal_account_id_is_stable_per_owner_and_label() -> None:
     assert personal_account_id(alice, "Chase") != personal_account_id(bob, "Chase")
 
 
-def test_monarch_importer_points_each_row_at_its_payers_account() -> None:
+def test_monarch_export_points_each_row_at_its_payers_account() -> None:
     payer = uuid.uuid4()
 
-    result = MonarchCsvImporter().parse(CSV.encode(), _context(payer))
+    result = parse_monarch_export(CSV.encode(), _context(payer))
 
     assert [tx.account_id for tx in result.transactions] == [
         personal_account_id(payer, "Chase"),
@@ -88,14 +88,14 @@ def test_accounts_named_by_skips_joint_rows() -> None:
     assert [a.id for a in accounts] == [chase.account_id]
 
 
-def test_monarch_importer_accepts_a_byte_order_mark() -> None:
-    result = MonarchCsvImporter().parse(
+def test_monarch_export_accepts_a_byte_order_mark() -> None:
+    result = parse_monarch_export(
         b"\xef\xbb\xbf" + CSV.encode(), _context(uuid.uuid4())
     )
 
     assert len(result.transactions) == 3
 
 
-def test_monarch_importer_rejects_non_utf8() -> None:
+def test_monarch_export_rejects_non_utf8() -> None:
     with pytest.raises(ValidationError, match="not valid UTF-8"):
-        MonarchCsvImporter().parse(b"\xff\xfe\x00bad", _context(uuid.uuid4()))
+        parse_monarch_export(b"\xff\xfe\x00bad", _context(uuid.uuid4()))

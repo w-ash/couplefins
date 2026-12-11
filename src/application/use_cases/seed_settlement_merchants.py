@@ -20,24 +20,18 @@ class SeedSettlementMerchantsCommand:
     """Parameterless -- exists for API uniformity."""
 
 
-@define(frozen=True, slots=True)
-class SeedSettlementMerchantsResult:
-    merchants_created: int
-    skipped: bool
-
-
 @define(slots=True)
 class SeedSettlementMerchantsUseCase:
     async def execute(
         self, _command: SeedSettlementMerchantsCommand, uow: UnitOfWorkProtocol
-    ) -> SeedSettlementMerchantsResult:
+    ) -> None:
         async with uow:
             existing_count = await uow.settlement_merchants.count()
             if existing_count > 0:
                 logger.info(
                     "settlement_merchants_skipped", existing_count=existing_count
                 )
-                return SeedSettlementMerchantsResult(merchants_created=0, skipped=True)
+                return
 
             merchants = [
                 SettlementMerchant(id=uuid.uuid4(), name=name, merchant_pattern=pattern)
@@ -46,14 +40,9 @@ class SeedSettlementMerchantsUseCase:
             await uow.settlement_merchants.save_batch(merchants)
             await uow.commit()
             logger.info("settlement_merchants_seeded", count=len(merchants))
-            return SeedSettlementMerchantsResult(
-                merchants_created=len(merchants), skipped=False
-            )
 
 
-async def seed_settlement_merchants(
-    uow: UnitOfWorkProtocol,
-) -> SeedSettlementMerchantsResult:
-    return await SeedSettlementMerchantsUseCase().execute(
+async def seed_settlement_merchants(uow: UnitOfWorkProtocol) -> None:
+    await SeedSettlementMerchantsUseCase().execute(
         SeedSettlementMerchantsCommand(), uow
     )

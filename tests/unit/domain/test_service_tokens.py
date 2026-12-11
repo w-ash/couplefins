@@ -20,6 +20,7 @@ from src.domain.service_tokens import (
 from src.infrastructure.auth.service_token_secrets import new_service_token
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)
+LONG_AGO = NOW - timedelta(days=80)
 
 
 @pytest.fixture
@@ -105,9 +106,9 @@ class TestExpiry:
         assert is_long_lived(NOW, NOW + timedelta(days=365))
 
     def test_warning_window_is_14_days(self) -> None:
-        assert expiring_soon(NOW + timedelta(days=14), NOW)
-        assert not expiring_soon(NOW + timedelta(days=15), NOW)
-        assert not expiring_soon(NOW - timedelta(days=1), NOW)
+        assert expiring_soon(NOW + timedelta(days=14), NOW, LONG_AGO)
+        assert not expiring_soon(NOW + timedelta(days=15), NOW, LONG_AGO)
+        assert not expiring_soon(NOW - timedelta(days=1), NOW, LONG_AGO)
 
 
 def _token(**changes: object) -> ServiceToken:

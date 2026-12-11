@@ -19,6 +19,7 @@ from src.domain.loans import (
     loan_tag,
     next_due_date,
     owner_payment_parts,
+    payment_splits,
     scheduled_due_dates,
 )
 from tests.fixtures.factories import (
@@ -141,11 +142,9 @@ class TestAmortizingBalance:
             _payment(MORTGAGE, "-1798.65", date(2026, 2, 1)),
         ]
 
-        result = compute_loan_balance(MORTGAGE, rows)
+        splits = payment_splits(MORTGAGE, rows)
 
-        assert [
-            (p.date, p.interest, p.principal, p.balance_after) for p in result.payments
-        ] == [
+        assert [(p.date, p.interest, p.principal, p.balance_after) for p in splits] == [
             (
                 date(2026, 2, 1),
                 Decimal("1500.00"),
@@ -160,7 +159,7 @@ class TestAmortizingBalance:
                 Decimal("299401.21"),
             ),
         ]
-        assert result.balance == Decimal("299401.21")
+        assert compute_loan_balance(MORTGAGE, rows) == Decimal("299401.21")
 
     def test_interest_and_principal_add_up_to_the_payments(self) -> None:
         rows = [
@@ -168,12 +167,14 @@ class TestAmortizingBalance:
             for n, amount in enumerate(["-1798.65", "-2500.00", "-1798.65", "-100.00"])
         ]
 
-        result = compute_loan_balance(MORTGAGE, rows)
+        splits = payment_splits(MORTGAGE, rows)
 
         paid = sum((abs(tx.amount) for tx in rows), Decimal(0))
-        assert result.interest_paid + result.principal_paid == paid
-        assert result.balance == MORTGAGE.statement_balance - result.principal_paid
-        assert all(p.interest + p.principal == p.amount for p in result.payments)
+        assert sum((p.interest + p.principal for p in splits), Decimal(0)) == paid
+        assert compute_loan_balance(MORTGAGE, rows) == MORTGAGE.statement_balance - sum(
+            (p.principal for p in splits), Decimal(0)
+        )
+        assert all(p.interest + p.principal == p.amount for p in splits)
 
     def test_a_principal_tagged_payment_is_all_principal(self) -> None:
         """An extra principal payment mid-month pays no interest, so the
@@ -184,22 +185,22 @@ class TestAmortizingBalance:
             _payment(MORTGAGE, "-1798.65", date(2026, 3, 1)),
         ]
 
-        result = compute_loan_balance(MORTGAGE, rows)
+        splits = payment_splits(MORTGAGE, rows)
 
-        assert [(p.interest, p.principal) for p in result.payments] == [
+        assert [(p.interest, p.principal) for p in splits] == [
             (Decimal("1500.00"), Decimal("298.65")),
             (Decimal(0), Decimal("5000.00")),
             # 294,701.35 x 6% / 12 = 1,473.50675, to the cent half up.
             (Decimal("1473.51"), Decimal("325.14")),
         ]
-        assert result.balance == Decimal("294376.21")
+        assert compute_loan_balance(MORTGAGE, rows) == Decimal("294376.21")
 
     def test_a_payment_under_the_interest_is_all_interest(self) -> None:
-        result = compute_loan_balance(MORTGAGE, [_payment(MORTGAGE, "-100.00")])
+        rows = [_payment(MORTGAGE, "-100.00")]
 
-        [split] = result.payments
+        [split] = payment_splits(MORTGAGE, rows)
         assert (split.interest, split.principal) == (Decimal("100.00"), Decimal(0))
-        assert result.balance == MORTGAGE.statement_balance
+        assert compute_loan_balance(MORTGAGE, rows) == MORTGAGE.statement_balance
 
     def test_no_interest_accrues_on_a_balance_paid_off(self) -> None:
         small = attrs.evolve(MORTGAGE, statement_balance=Decimal("1000.00"))
@@ -208,10 +209,11 @@ class TestAmortizingBalance:
             _payment(small, "-10.00", date(2026, 3, 1)),
         ]
 
-        result = compute_loan_balance(small, rows)
-
-        assert [p.interest for p in result.payments] == [Decimal("5.00"), Decimal(0)]
-        assert result.balance == Decimal("-10.00")
+        assert [p.interest for p in payment_splits(small, rows)] == [
+            Decimal("5.00"),
+            Decimal(0),
+        ]
+        assert compute_loan_balance(small, rows) == Decimal("-10.00")
 
 
 class TestInterestOnlyBalance:
@@ -222,16 +224,15 @@ class TestInterestOnlyBalance:
             _payment(BRIDGE, "-5000.00", date(2026, 3, 15), "share:loan-principal"),
         ]
 
-        result = compute_loan_balance(BRIDGE, rows)
+        splits = payment_splits(BRIDGE, rows)
 
-        assert [p.principal for p in result.payments] == [
+        assert [p.principal for p in splits] == [
             Decimal(0),
             Decimal(0),
             Decimal("5000.00"),
         ]
-        assert result.balance == Decimal("35000.00")
-        assert result.interest_paid == Decimal("566.66")
-        assert result.interest_paid + result.principal_paid == Decimal("5566.66")
+        assert compute_loan_balance(BRIDGE, rows) == Decimal("35000.00")
+        assert sum((p.interest for p in splits), Decimal(0)) == Decimal("566.66")
 
 
 class TestWhichRowsCount:
@@ -241,10 +242,8 @@ class TestWhichRowsCount:
             _payment(MORTGAGE, "-1798.65", date(2025, 12, 1)),
         ]
 
-        result = compute_loan_balance(MORTGAGE, rows)
-
-        assert result.payments == ()
-        assert result.balance == MORTGAGE.statement_balance
+        assert payment_splits(MORTGAGE, rows) == ()
+        assert compute_loan_balance(MORTGAGE, rows) == MORTGAGE.statement_balance
 
     def test_a_new_statement_re_anchors_the_balance(self) -> None:
         rows = [
@@ -257,14 +256,14 @@ class TestWhichRowsCount:
             statement_balance_as_of=date(2026, 2, 15),
         )
 
-        assert compute_loan_balance(anchored, rows).balance == Decimal("299401.21")
+        assert compute_loan_balance(anchored, rows) == Decimal("299401.21")
 
     def test_money_in_and_other_loans_rows_are_ignored(self) -> None:
         refund = _payment(MORTGAGE, "50.00")
         other = _payment(BRIDGE, "-283.33", date(2026, 2, 1), "share:loan-principal")
         untagged = make_transaction(amount=Decimal("-1798.65"), date=date(2026, 2, 1))
 
-        assert compute_loan_balance(MORTGAGE, [refund, other, untagged]).payments == ()
+        assert payment_splits(MORTGAGE, [refund, other, untagged]) == ()
         assert linked_payments(MORTGAGE, [refund, other, untagged]) == []
 
     def test_payments_of_the_same_day_order_by_id(self) -> None:

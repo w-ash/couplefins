@@ -16,11 +16,6 @@ class ChangePasswordCommand:
     new_password: str
 
 
-@define(frozen=True, slots=True)
-class ChangePasswordResult:
-    success: bool
-
-
 @define(slots=True)
 class ChangePasswordUseCase:
     verify_password: Callable[[str, str], bool]
@@ -28,7 +23,7 @@ class ChangePasswordUseCase:
 
     async def execute(
         self, command: ChangePasswordCommand, uow: UnitOfWorkProtocol
-    ) -> ChangePasswordResult:
+    ) -> None:
         async with uow:
             person = await require_by_id(
                 uow.persons.get_by_id, command.person_id, "Person"
@@ -45,4 +40,3 @@ class ChangePasswordUseCase:
             )
             await uow.persons.save(updated)
             await uow.commit()
-            return ChangePasswordResult(success=True)

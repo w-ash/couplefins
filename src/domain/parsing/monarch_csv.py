@@ -77,6 +77,9 @@ def _parse_amount_and_date(
     return amount, tx_date
 
 
+MONARCH_IMPORTER = "monarch_csv"
+
+
 def parse_monarch_csv(csv_text: str, ctx: ImportContext) -> ParseResult:
     """Parse a Monarch export into the uploader's transactions.
 
@@ -155,22 +158,15 @@ def parse_monarch_csv(csv_text: str, ctx: ImportContext) -> ParseResult:
     )
 
 
-class MonarchCsvImporter:
-    """Import a Monarch Money transactions export."""
-
-    @property
-    def name(self) -> str:
-        return "monarch_csv"
-
-    @staticmethod
-    def parse(data: bytes, ctx: ImportContext) -> ParseResult:
-        try:
-            csv_text = data.decode("utf-8-sig")
-        except UnicodeDecodeError as exc:
-            raise ValidationError(
-                "File is not valid UTF-8 text. Monarch exports use UTF-8 — try re-exporting."
-            ) from exc
-        return parse_monarch_csv(csv_text, ctx)
+def parse_monarch_export(data: bytes, ctx: ImportContext) -> ParseResult:
+    """Parse the bytes of a Monarch Money transactions export."""
+    try:
+        csv_text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValidationError(
+            "File is not valid UTF-8 text. Monarch exports use UTF-8 — try re-exporting."
+        ) from exc
+    return parse_monarch_csv(csv_text, ctx)
 
 
 def _on_joint_label(tx: Transaction, ctx: ImportContext) -> Transaction:

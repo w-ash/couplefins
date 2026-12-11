@@ -21,8 +21,8 @@ from src.domain.dedup import ClassifiedTransaction
 from src.domain.entities.category import Category
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import Upload
-from src.domain.parsing.importer import Importer, accounts_named_by
-from src.domain.parsing.monarch_csv import MonarchCsvImporter
+from src.domain.parsing.importer import accounts_named_by
+from src.domain.parsing.monarch_csv import MONARCH_IMPORTER
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 logger = get_logger()
@@ -116,8 +116,6 @@ def _partition_changes(
 
 @define(slots=True)
 class UploadCsvUseCase:
-    importer: Importer = field(factory=MonarchCsvImporter)
-
     async def execute(
         self,
         command: UploadCsvCommand,
@@ -135,7 +133,6 @@ class UploadCsvUseCase:
             accounts = await uow.accounts.get_all()
             parsed = await parse_file(
                 uow,
-                self.importer,
                 command.data,
                 person_id=command.person_id,
                 upload_id=upload_id,
@@ -175,7 +172,7 @@ class UploadCsvUseCase:
                 person_id=command.person_id,
                 filename=command.filename,
                 uploaded_at=datetime.now(UTC),
-                importer=self.importer.name,
+                importer=MONARCH_IMPORTER,
                 content_sha256=hashlib.sha256(command.data).hexdigest(),
             )
             await uow.uploads.save(upload)

@@ -240,7 +240,6 @@ class Party:
     trade: str | None = None
     license: str | None = None
     referred_by_id: UUID | None = None
-    acts_for_person_id: UUID | None = None
     person_id: UUID | None = None
 
     def __attrs_post_init__(self) -> None:

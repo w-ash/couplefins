@@ -299,7 +299,6 @@ class PartyRepository(NoDeleteRepository[Party, PartyModel]):
             trade=model.trade,
             license=model.license,
             referred_by_id=optional_uuid(model.referred_by_id),
-            acts_for_person_id=optional_uuid(model.acts_for_person_id),
             person_id=optional_uuid(model.person_id),
         )
 
@@ -315,7 +314,6 @@ class PartyRepository(NoDeleteRepository[Party, PartyModel]):
             trade=entity.trade,
             license=entity.license,
             referred_by_id=optional_str(entity.referred_by_id),
-            acts_for_person_id=optional_str(entity.acts_for_person_id),
             person_id=optional_str(entity.person_id),
         )
 

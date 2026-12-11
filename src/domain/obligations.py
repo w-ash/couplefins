@@ -14,7 +14,7 @@ import uuid
 
 from attrs import define
 
-from src.domain.candidate_ranking import MAX_CANDIDATES, rank_and_limit
+from src.domain.candidate_ranking import rank_and_limit
 from src.domain.entities.loan import Loan
 from src.domain.entities.obligation import Obligation, ObligationStatus
 from src.domain.entities.transaction import Transaction
@@ -175,4 +175,4 @@ def find_payment_candidates(
         for tx in rows
         if tx.amount < 0 and start <= tx.date <= end and tx.id not in taken
     )
-    return rank_and_limit((c for c in scored if c.score > 0), MAX_CANDIDATES)
+    return rank_and_limit(c for c in scored if c.score > 0)

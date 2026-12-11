@@ -19,10 +19,10 @@ class ScoredRow(Protocol):
     def score(self) -> int: ...
 
 
-def rank_and_limit[C: ScoredRow](scored: Iterable[C], limit: int) -> list[C]:
-    """The candidates best score first, at most `limit`. A tie goes to the
-    earlier row, then by id, so the order is stable."""
+def rank_and_limit[C: ScoredRow](scored: Iterable[C]) -> list[C]:
+    """The candidates best score first, at most `MAX_CANDIDATES`. A tie goes
+    to the earlier row, then by id, so the order is stable."""
     ranked = sorted(
         scored, key=lambda c: (-c.score, c.transaction.date, c.transaction.id)
     )
-    return ranked[:limit]
+    return ranked[:MAX_CANDIDATES]

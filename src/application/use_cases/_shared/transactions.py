@@ -17,7 +17,8 @@ from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import Upload, manual_upload_id
 from src.domain.exceptions import NotFoundError
 from src.domain.filters import is_joint_row, payer_of
-from src.domain.parsing.importer import ImportContext, Importer, ParseResult
+from src.domain.parsing.importer import ImportContext, ParseResult
+from src.domain.parsing.monarch_csv import parse_monarch_export
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -42,7 +43,6 @@ async def manual_accounts(
 
 async def parse_file(
     uow: UnitOfWorkProtocol,
-    importer: Importer,
     data: bytes,
     *,
     person_id: UUID,
@@ -65,7 +65,7 @@ async def parse_file(
             a.name for a in joint_accounts(accounts) if a.id not in hand_entered
         ),
     )
-    return importer.parse(data, ctx)
+    return parse_monarch_export(data, ctx)
 
 
 async def delete_transactions_with_links(
@@ -124,16 +124,8 @@ def find_unmapped_categories(
 def find_all_unmapped_categories(
     categories: list[Category], tx_categories: set[str]
 ) -> list[str]:
-    """Categories that are either unknown or known-but-unmapped (group_id=None).
-
-    Single pass over categories to avoid redundant iteration.
-    """
-    known: set[str] = set()
-    mapped: set[str] = set()
-    for c in categories:
-        known.add(c.name)
-        if c.group_id is not None:
-            mapped.add(c.name)
+    """Categories that are either unknown or known-but-unmapped (group_id=None)."""
+    mapped = {c.name for c in categories if c.group_id is not None}
     return sorted(tx_categories - mapped)
 
 

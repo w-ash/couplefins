@@ -17,29 +17,6 @@ if TYPE_CHECKING:
 
     TagAction.REMOVE  # deserialized from API request body
 
-    # --- Auth result fields: constructed in use case, consumed by route handler ---
-
-    from src.application.use_cases.auth.change_password import ChangePasswordResult
-    from src.application.use_cases.auth.reset_partner_password import (
-        ResetPartnerPasswordResult,
-    )
-
-    ChangePasswordResult.success  # returned from change-password use case
-    ResetPartnerPasswordResult.success  # returned from reset-partner-password use case
-
-    # --- attrs Result fields: constructed in use case, consumed by caller ---
-
-    from src.application.use_cases.seed_category_groups import SeedCategoryGroupsResult
-
-    SeedCategoryGroupsResult.groups_created  # returned from startup seeder
-    SeedCategoryGroupsResult.categories_created
-
-    from src.application.use_cases.seed_settlement_merchants import (
-        SeedSettlementMerchantsResult,
-    )
-
-    SeedSettlementMerchantsResult.merchants_created  # returned from startup seeder
-
     # --- Pydantic BaseModel fields: serialized to JSON by FastAPI ---
 
     from src.interface.api.schemas.dashboard import DashboardResponse
@@ -62,22 +39,12 @@ if TYPE_CHECKING:
 
     from src.interface.api.routes.health import HealthResponse
 
-    HealthResponse.version  # serialized to JSON in GET /health
     HealthResponse.schema_version
     HealthResponse.schema_ok
     HealthResponse.database_host
     HealthResponse.database_mode
     HealthResponse.chat_available
 
-    # --- Domain functions: tested + public API, not yet wired into a use case ---
-
-    from src.domain.export.adjustments import assert_adjustments_zero_sum
-    from src.domain.insights import compute_trailing_average
-    from src.domain.reconciliation import compute_net_position
-
-    assert_adjustments_zero_sum  # zero-sum invariant, tested in test_adjustments.py
-    compute_trailing_average  # tested in test_insights.py, planned for future Insights enhancements
-    compute_net_position  # independent cross-check for the ledger invariants in test_ledger.py
     # --- Test-only utility: called from tests/integration/conftest.py ---
 
     from src.config.settings import reset_settings
@@ -86,17 +53,11 @@ if TYPE_CHECKING:
 
     # --- Pydantic BaseModel fields: serialized to JSON by FastAPI ---
 
-    from src.interface.api.schemas.settlements import (
-        PayerGroupSplitSummaryResponse,
-        PayerSplitSummaryResponse,
-    )
+    from src.interface.api.schemas.settlements import PayerSplitSummaryResponse
 
     PayerSplitSummaryResponse.fronted  # serialized in GET /settle-up
     PayerSplitSummaryResponse.their_share
     PayerSplitSummaryResponse.partner_share
-    PayerGroupSplitSummaryResponse.fronted
-    PayerGroupSplitSummaryResponse.their_share
-    PayerGroupSplitSummaryResponse.partner_share
 
     # --- TypedDict fields: consumed by type checker + dict access ---
 
@@ -128,34 +89,15 @@ if TYPE_CHECKING:
     # --- House records: read by name when HouseResponse validates from attributes;
     # the same-named response fields are serialized to JSON in GET /house ---
 
-    from src.domain.house import (
-        ActivityRow,
-        Bucket,
-        HouseFigures,
-        LoanFigures,
-        ObligationFigures,
-        SharesSection,
-    )
+    from src.domain.house import HouseFigures
 
-    HouseFigures.as_of
-    HouseFigures.put_in
-    HouseFigures.loans
-    HouseFigures.set_aside
     HouseFigures.recent_activity
-    SharesSection.total_capital
-    LoanFigures.rate_percent
-    ObligationFigures.is_estimate
-    ObligationFigures.due
-    Bucket.difference
-    ActivityRow.account_name
 
-    # --- Loan balance parts: the invariants that the balance and its payment
-    # splits add up are asserted in tests/unit/domain/test_loans.py ---
+    # --- Loan payment split: the interest part is asserted in tests/unit/domain/test_loans.py ---
 
-    from src.domain.loans import LoanBalance
+    from src.domain.loans import PaymentSplit
 
-    LoanBalance.principal_paid
-    LoanBalance.interest_paid
+    PaymentSplit.interest
 
     # --- Service token response fields: serialized by FastAPI ---
 

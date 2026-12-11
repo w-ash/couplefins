@@ -212,12 +212,8 @@ def is_long_lived(created_at: datetime, expires_at: datetime) -> bool:
     return expires_at - created_at > LONG_LIVED_ABOVE + timedelta(days=1)
 
 
-def expiring_soon(
-    expires_at: datetime, now: datetime, created_at: datetime | None = None
-) -> bool:
+def expiring_soon(expires_at: datetime, now: datetime, created_at: datetime) -> bool:
     """Inside the warning window: 14 days, or the last half of a shorter life, so a
     7-day token (an importer's) does not warn from the day it is made."""
-    window = WARNING_WINDOW
-    if created_at is not None:
-        window = min(window, (expires_at - created_at) / 2)
+    window = min(WARNING_WINDOW, (expires_at - created_at) / 2)
     return now < expires_at <= now + window

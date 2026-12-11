@@ -25,7 +25,7 @@ async def test_reset_partner_password_success() -> None:
     uow.persons.get_all.return_value = [alice, bob]
     uow.persons.save.return_value = bob
 
-    result = await _make_use_case().execute(
+    await _make_use_case().execute(
         ResetPartnerPasswordCommand(
             requester_person_id=_ALICE_ID,
             new_password="newpass123",
@@ -33,7 +33,6 @@ async def test_reset_partner_password_success() -> None:
         uow,
     )
 
-    assert result.success is True
     uow.persons.save.assert_called_once()
     saved = uow.persons.save.call_args[0][0]
     assert saved.id == _BOB_ID
