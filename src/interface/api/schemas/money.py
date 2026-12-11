@@ -2,7 +2,6 @@
 figures beside the work, each labeled with the snapshot's date. Money is a decimal string."""
 
 from datetime import date, datetime
-from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -16,9 +15,9 @@ from src.application.use_cases.money.snapshots import (
     PushResult,
 )
 from src.domain.area_trends import Band
-from src.interface.api.schemas.types import Response
+from src.interface.api.schemas.types import DecimalString, Response
 
-type Money = Decimal | None
+type Money = DecimalString | None
 
 
 class AreaSnapshotIn(BaseModel):
@@ -160,19 +159,19 @@ class LineGroupResponse(BaseModel):
     status: str
     dropped: bool
     lines: list[CostLineOut]
-    low: Decimal
-    high: Decimal
-    committed: Decimal
-    forecast: Decimal
+    low: DecimalString
+    high: DecimalString
+    committed: DecimalString
+    forecast: DecimalString
 
 
 class CostLinesResponse(BaseModel):
     as_of: date | None
     groups: list[LineGroupResponse]
-    low: Decimal
-    high: Decimal
-    committed: Decimal
-    forecast: Decimal
+    low: DecimalString
+    high: DecimalString
+    committed: DecimalString
+    forecast: DecimalString
 
     @classmethod
     def from_domain(cls, view: CostLinesView) -> CostLinesResponse:

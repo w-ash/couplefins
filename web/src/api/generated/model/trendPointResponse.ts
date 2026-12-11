@@ -5,12 +5,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Band } from './band.ts';
-import type { MoneyOutput } from './moneyOutput.ts';
+import type { Money } from './money.ts';
 
 export interface TrendPointResponse {
   as_of: string;
-  budget: MoneyOutput | null;
-  committed: MoneyOutput | null;
-  forecast: MoneyOutput | null;
+  budget: Money | null;
+  committed: Money | null;
+  forecast: Money | null;
   band: Band;
 }

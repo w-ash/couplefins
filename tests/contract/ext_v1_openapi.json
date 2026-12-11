@@ -25,13 +25,13 @@
             "type": "string"
           },
           "budget": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           },
           "committed": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           },
           "forecast": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           },
           "name": {
             "minLength": 1,
@@ -39,7 +39,7 @@
             "type": "string"
           },
           "spent": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           }
         },
         "required": [
@@ -56,20 +56,20 @@
             "type": "string"
           },
           "budget": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           },
           "committed": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           },
           "forecast": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           },
           "name": {
             "title": "Name",
             "type": "string"
           },
           "spent": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           }
         },
         "required": [
@@ -232,13 +232,13 @@
             "title": "Basis"
           },
           "committed": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           },
           "forecast": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           },
           "high": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           },
           "item_ref": {
             "anyOf": [
@@ -262,10 +262,10 @@
             "type": "string"
           },
           "low": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           },
           "paid": {
-            "$ref": "#/components/schemas/Money-Input"
+            "$ref": "#/components/schemas/Money"
           },
           "payee": {
             "anyOf": [
@@ -305,13 +305,13 @@
             "title": "Basis"
           },
           "committed": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           },
           "forecast": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           },
           "high": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           },
           "item_ref": {
             "anyOf": [
@@ -333,10 +333,10 @@
             "type": "string"
           },
           "low": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           },
           "paid": {
-            "$ref": "#/components/schemas/Money-Output"
+            "$ref": "#/components/schemas/Money"
           },
           "payee": {
             "anyOf": [
@@ -2085,22 +2085,13 @@
         "title": "LinkRefs",
         "type": "object"
       },
-      "Money-Input": {
+      "Money": {
         "anyOf": [
           {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ]
-      },
-      "Money-Output": {
-        "anyOf": [
-          {
+            "examples": [
+              "-80.00"
+            ],
+            "format": "decimal",
             "type": "string"
           },
           {

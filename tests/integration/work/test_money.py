@@ -46,6 +46,8 @@ async def test_push_is_stored_and_echoed(work: WorkApi) -> None:
         "area_key": "yard", "name": "Yard", "budget": "10000.00", "committed": "2500.50",
         "forecast": "10700.00", "spent": None,
     }  # fmt: skip
+    kitchen = body["areas"][1]
+    assert (kitchen["budget"], kitchen["committed"]) == ("50000.00", "0.00")
     assert body["unmatched"] == []
 
 
@@ -149,7 +151,11 @@ async def test_lines_resolve_by_ref_or_former_id_and_sum_per_option(
     [group] = view["groups"]
     assert group["title"] == "Gravel"
     assert [x["line_key"] for x in group["lines"]] == ["L1", "L2"]
-    assert (group["low"], group["high"], group["forecast"]) == ("600", "1200", "950")
+    assert (group["low"], group["high"], group["forecast"]) == (
+        "600.00",
+        "1200.00",
+        "950.00",
+    )
     # Dropping the option keeps its lines, marked.
     await work.choose(decision, slab)
     after = await work.get(f"/items/{decision}/cost-lines")

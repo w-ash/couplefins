@@ -4,7 +4,7 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { MoneyInput } from './moneyInput.ts';
+import type { Money } from './money.ts';
 
 export interface CostLineIn {
   /** @minLength 1 */
@@ -13,11 +13,11 @@ export interface CostLineIn {
   /** @minLength 1 */
   label: string;
   item_ref?: string | null;
-  low?: MoneyInput | null;
-  high?: MoneyInput | null;
+  low?: Money | null;
+  high?: Money | null;
   basis?: string | null;
-  committed?: MoneyInput | null;
-  paid?: MoneyInput | null;
-  forecast?: MoneyInput | null;
+  committed?: Money | null;
+  paid?: Money | null;
+  forecast?: Money | null;
   payee?: string | null;
 }

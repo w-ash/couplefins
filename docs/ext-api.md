@@ -373,7 +373,8 @@ empty, list-valued, or unknown `area_key` gets 422). `item_ref` is a ref (`W-12`
 former ID, or null; one that names no item is kept and listed in `unmatched`. The push
 is outside the "tracker closed" switch.
 
-Reply: the stored push.
+Reply: the stored push, each figure a decimal string with two places (`"500"` comes
+back as `"500.00"`).
 
 ```json
 {"as_of": "2026-12-01", "received_at": "...", "areas": [...], "lines": [...],

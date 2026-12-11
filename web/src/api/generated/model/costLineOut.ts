@@ -4,18 +4,18 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { MoneyOutput } from './moneyOutput.ts';
+import type { Money } from './money.ts';
 
 export interface CostLineOut {
   line_key: string;
   area_key: string;
   item_ref: string | null;
   label: string;
-  low: MoneyOutput | null;
-  high: MoneyOutput | null;
+  low: Money | null;
+  high: Money | null;
   basis: string | null;
-  committed: MoneyOutput | null;
-  paid: MoneyOutput | null;
-  forecast: MoneyOutput | null;
+  committed: Money | null;
+  paid: Money | null;
+  forecast: Money | null;
   payee: string | null;
 }

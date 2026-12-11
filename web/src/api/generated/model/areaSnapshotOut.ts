@@ -4,13 +4,13 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { MoneyOutput } from './moneyOutput.ts';
+import type { Money } from './money.ts';
 
 export interface AreaSnapshotOut {
   area_key: string;
   name: string;
-  budget: MoneyOutput | null;
-  committed: MoneyOutput | null;
-  forecast: MoneyOutput | null;
-  spent: MoneyOutput | null;
+  budget: Money | null;
+  committed: Money | null;
+  forecast: Money | null;
+  spent: Money | null;
 }

@@ -5,4 +5,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type MoneyInput = number | string | null;
+export type Money = string | null;
