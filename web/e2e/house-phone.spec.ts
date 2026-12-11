@@ -113,6 +113,8 @@ test("the House page does not scroll sideways at 390 px", async ({
   expect(widths.viewport).toBe(390);
   expect(widths.document).toBeLessThanOrEqual(390);
   expect(widths.main).toBeLessThanOrEqual(390);
-  await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toBeInViewport();
+  await expect(
+    page.getByRole("navigation", { name: "Mobile navigation" }),
+  ).toBeInViewport();
   await context.close();
 });
