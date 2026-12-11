@@ -383,13 +383,13 @@ function AddGroupForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex items-center gap-2">
+    <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="New group name..."
         aria-label="New group name"
-        className={cn("min-w-0 flex-1", baseInputClass)}
+        className={cn("min-w-48 flex-1", baseInputClass)}
       />
       <SegmentedControl<CategoryGroupResponseKind>
         options={KIND_OPTIONS}
