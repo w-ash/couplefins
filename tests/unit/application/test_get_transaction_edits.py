@@ -1,3 +1,5 @@
+import asyncio
+from collections.abc import Awaitable, Callable
 import uuid
 
 import pytest
@@ -88,6 +90,30 @@ async def test_returns_import_event_from_upload() -> None:
     assert result.import_event.person_id == person_id
     assert result.import_event.imported_at == upload.uploaded_at
     uow.uploads.get_by_id.assert_called_once_with(tx.upload_id)
+
+
+async def test_reads_one_statement_at_a_time() -> None:
+    """One session runs one statement at a time, so the reads must not overlap."""
+    uow = make_mock_uow()
+    tx, upload = _setup_uow_with_upload(uow)
+    in_flight = peak = 0
+
+    def read(value: object) -> Callable[..., Awaitable[object]]:
+        async def run(*_: object) -> object:
+            nonlocal in_flight, peak
+            in_flight += 1
+            peak = max(peak, in_flight)
+            await asyncio.sleep(0)
+            in_flight -= 1
+            return value
+
+        return run
+
+    uow.transaction_edits.get_by_transaction_id.side_effect = read([])
+    uow.uploads.get_by_id.side_effect = read(upload)
+    await get_transaction_edits(uow, transaction_id=tx.id)
+
+    assert peak == 1
 
 
 async def test_returns_none_import_event_when_upload_missing() -> None:

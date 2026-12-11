@@ -1,7 +1,6 @@
 """The couple's rows: searching them and editing their fields, tags, and
 splits, each edit recorded."""
 
-import asyncio
 from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -400,10 +399,8 @@ async def get_transaction_edits(
 ) -> GetTransactionEditsResult:
     """A row's edit history and the import that brought it in."""
     tx = await require_by_id(uow.transactions.get_by_id, transaction_id, "Transaction")
-    edits, upload = await asyncio.gather(
-        uow.transaction_edits.get_by_transaction_id(transaction_id),
-        uow.uploads.get_by_id(tx.upload_id),
-    )
+    edits = await uow.transaction_edits.get_by_transaction_id(transaction_id)
+    upload = await uow.uploads.get_by_id(tx.upload_id)
     import_event = (
         ImportEvent(person_id=upload.person_id, imported_at=upload.uploaded_at)
         if upload is not None
