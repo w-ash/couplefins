@@ -323,6 +323,9 @@ describe("UploadPage", () => {
     });
 
     expect(screen.getByText("Removed")).toBeInTheDocument();
+    expect(screen.getByText("Unchanged").nextElementSibling).toHaveTextContent(
+      "2",
+    );
     expect(screen.getByText("1 warning")).toBeInTheDocument();
     expect(screen.getByText(/linked to a settlement/)).toBeInTheDocument();
   });
@@ -533,6 +536,9 @@ describe("UploadPage", () => {
       screen.getByRole("heading", { name: "Upload Complete" }),
     ).toBeInTheDocument();
     expect(screen.getByText("New").nextElementSibling).toHaveTextContent("2");
+    expect(
+      screen.getByText("January 2026 · 1 household, 1 personal"),
+    ).toBeInTheDocument();
   });
 
   it("shows Review transactions link with correct month", async () => {
@@ -675,6 +681,10 @@ describe("UploadPage", () => {
     expect(
       screen.queryByRole("button", { name: /Upload Bob's CSV/ }),
     ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settle up" })).toHaveAttribute(
+      "href",
+      "/settle?year=2026&month=1",
+    );
   });
 
   it("renders multi-line server errors as a list", async () => {

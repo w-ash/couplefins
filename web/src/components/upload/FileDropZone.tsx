@@ -118,8 +118,11 @@ export function FileDropZone({
         ) : (
           <>
             <UploadCloud className="size-8 text-muted-foreground transition-transform duration-200 group-data-[state=dragging]:scale-110" />
-            <span className="text-sm text-muted-foreground">
+            <span className="text-sm text-muted-foreground pointer-coarse:hidden">
               Drop your CSV here, or click to browse
+            </span>
+            <span className="hidden text-sm text-muted-foreground pointer-coarse:inline">
+              Choose a CSV
             </span>
             <span
               id="dropzone-help"

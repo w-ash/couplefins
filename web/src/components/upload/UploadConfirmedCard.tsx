@@ -1,4 +1,4 @@
-import { ArrowRight, ListChecks, Plus, Upload } from "lucide-react";
+import { ArrowRight, HandCoins, ListChecks, Plus, Upload } from "lucide-react";
 import { Link } from "react-router";
 import type {
   PreviewUploadResponse,
@@ -10,8 +10,9 @@ import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
 import { AnimatedCheck } from "@/components/upload/AnimatedCheck";
+import { typeBreakdown } from "@/components/upload/UploadPreviewCards";
 import { cn } from "@/lib/cn";
-import { formatMonthYear, plural } from "@/lib/format";
+import { dotted, formatMonthYear, plural } from "@/lib/format";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 
 // Static classes, since Tailwind cannot see `grid-cols-${n}`.
@@ -51,9 +52,6 @@ export function UploadConfirmedCard({
   onReset: () => void;
 }) {
   const month = uploadMonth(preview);
-  const householdCount =
-    preview.new_transactions.filter((tx) => tx.household).length +
-    preview.changed_transactions.filter((ct) => ct.incoming.household).length;
   const partnerPending =
     partner !== undefined &&
     month !== null &&
@@ -71,7 +69,7 @@ export function UploadConfirmedCard({
       tone: "text-accent-foreground",
     },
     {
-      label: "Skipped",
+      label: "Unchanged",
       value: summary.skipped_count,
       tone: "text-muted-foreground",
     },
@@ -96,8 +94,10 @@ export function UploadConfirmedCard({
           </h2>
           {month && (
             <p className="text-sm text-muted-foreground">
-              {plural("household transaction", householdCount)} for{" "}
-              {formatMonthYear(month.year, month.month, "long")}
+              {dotted(
+                formatMonthYear(month.year, month.month, "long"),
+                typeBreakdown(preview.new_transactions),
+              )}
             </p>
           )}
         </div>
@@ -148,12 +148,21 @@ export function UploadConfirmedCard({
             <span className="flex-1">Review transactions</span>
             <ArrowRight className="size-4 text-muted-foreground" />
           </Link>
-          {partnerPending && (
+          {partnerPending ? (
             <button type="button" onClick={onReset} className={nextStepClass}>
               <Upload className="size-4 text-muted-foreground" />
               <span className="flex-1">Upload {partner.name}'s CSV</span>
               <ArrowRight className="size-4 text-muted-foreground" />
             </button>
+          ) : (
+            <Link
+              to={`/settle?year=${month.year}&month=${month.month}`}
+              className={nextStepClass}
+            >
+              <HandCoins className="size-4 text-muted-foreground" />
+              <span className="flex-1">Settle up</span>
+              <ArrowRight className="size-4 text-muted-foreground" />
+            </Link>
           )}
         </div>
       )}
