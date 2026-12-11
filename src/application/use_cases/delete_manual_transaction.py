@@ -4,7 +4,7 @@ from attrs import define
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.finalization import (
-    assert_periods_not_finalized,
+    assert_months_open,
     months_of,
 )
 from src.application.use_cases._shared.transactions import (
@@ -45,7 +45,7 @@ class DeleteManualTransactionUseCase:
                     "Only a hand-entered row can be deleted here; "
                     "an imported row changes with its import"
                 )
-            await assert_periods_not_finalized(uow, months_of([tx]))
+            await assert_months_open(uow, months_of([tx]))
             await delete_transactions_with_links(uow, [tx])
             await uow.commit()
             return DeleteManualTransactionResult(deleted=True)

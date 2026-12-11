@@ -5,8 +5,10 @@ from uuid import UUID
 
 from attrs import define
 
+from src.domain.categories import CategoryLookup, group_of
 from src.domain.constants import UNCATEGORIZED_GROUP_NAME
 from src.domain.entities.transaction import Transaction
+from src.domain.months import by_month_number
 from src.domain.spending_lens import (
     FlowSourceKind,
     HouseholdLens,
@@ -27,18 +29,11 @@ def _lens(person_id: UUID | None, person_ids: Sequence[UUID]) -> SpendingLens:
     return PersonalLens(person_id, person_ids)
 
 
-def _group_by_month(txs: list[Transaction]) -> dict[int, list[Transaction]]:
-    by_month: dict[int, list[Transaction]] = defaultdict(list)
-    for tx in txs:
-        by_month[tx.date.month].append(tx)
-    return by_month
-
-
 def _build_group_name_lookup(
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
 ) -> dict[UUID | None, str]:
     names: dict[UUID | None, str] = dict(category_lookup.values())
-    names[None] = "Uncategorized"
+    names[None] = UNCATEGORIZED_GROUP_NAME
     return names
 
 
@@ -132,7 +127,7 @@ class SpendingTrends:
 
 def compute_spending_trends(
     year_txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
     year: int,
     through_month: int | None = None,
     *,
@@ -150,7 +145,7 @@ def compute_spending_trends(
     spending (`PersonalLens`), which needs the couple's `person_ids`.
     """
     lens = _lens(person_id, person_ids)
-    by_month = _group_by_month(select(lens, year_txs))
+    by_month = by_month_number(select(lens, year_txs), lambda tx: tx.date)
 
     monthly_group_spending: list[MonthlyGroupSpending] = []
     monthly_totals: list[MonthlyTotal] = []
@@ -205,11 +200,11 @@ def compute_spending_trends(
 
 def _compute_trailing_average_from_expenses(
     expenses: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
     target_month: int,
     lens: SpendingLens,
 ) -> dict[UUID | None, Decimal]:
-    by_month = _group_by_month(expenses)
+    by_month = by_month_number(expenses, lambda tx: tx.date)
 
     prior_months = sorted(m for m in by_month if m < target_month)
     trailing_months = prior_months[-TRAILING_WINDOW:]
@@ -227,7 +222,7 @@ def _compute_trailing_average_from_expenses(
 
 def compute_comparison_cards(
     year_txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
     target_month: int,
     *,
     person_id: UUID | None = None,
@@ -285,19 +280,13 @@ def compute_comparison_cards(
     return cards
 
 
-def _group_of(
-    category_lookup: dict[str, tuple[UUID, str]], category: str
-) -> tuple[UUID | None, str]:
-    return category_lookup.get(category, (None, UNCATEGORIZED_GROUP_NAME))
-
-
 def _dominant_category(amount_by_category: dict[str, Decimal]) -> str:
     return max(amount_by_category, key=amount_by_category.__getitem__)
 
 
 def compute_spending_flow(
     year_txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
     *,
     person_id: UUID | None = None,
     person_ids: Sequence[UUID],
@@ -330,7 +319,7 @@ def compute_spending_flow(
         merchant_amount[tx.merchant] += amount
         merchant_count[tx.merchant] += 1
         merchant_categories[tx.merchant][tx.category] += amount
-        group_total[_group_of(category_lookup, tx.category)[0]] += amount
+        group_total[group_of(category_lookup, tx.category)[0]] += amount
 
     cells = [
         SpendingFlowCell(
@@ -343,7 +332,7 @@ def compute_spending_flow(
             transaction_count=cell_count[kind, pid, category],
         )
         for (kind, pid, category), amount in cell_amount.items()
-        for gid, gname in [_group_of(category_lookup, category)]
+        for gid, gname in [group_of(category_lookup, category)]
     ]
     cells.sort(
         key=lambda c: (-group_total[c.group_id], c.group_name, -c.amount, c.category)
@@ -355,7 +344,7 @@ def compute_spending_flow(
             amount=amount,
             transaction_count=merchant_count[merchant],
             category=dominant,
-            group_id=_group_of(category_lookup, dominant)[0],
+            group_id=group_of(category_lookup, dominant)[0],
         )
         for merchant, amount in sorted(
             merchant_amount.items(), key=lambda m: (-m[1], m[0])
@@ -373,7 +362,7 @@ def compute_spending_flow(
 def _category_totals(
     lens: SpendingLens,
     txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
 ) -> dict[str, Decimal]:
     return {
         cat.category: cat.total_amount
@@ -384,7 +373,7 @@ def _category_totals(
 
 def compute_category_comparisons(
     year_txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
     target_month: int,
     *,
     person_id: UUID | None = None,
@@ -394,7 +383,7 @@ def compute_category_comparisons(
     the trailing-window average per category, biggest swings first (a new
     category outranks any finite percentage, ties broken by dollars)."""
     lens = _lens(person_id, person_ids)
-    by_month = _group_by_month(select(lens, year_txs))
+    by_month = by_month_number(select(lens, year_txs), lambda tx: tx.date)
     current = _category_totals(lens, by_month.get(target_month, []), category_lookup)
 
     trailing_months = sorted(m for m in by_month if m < target_month)[-TRAILING_WINDOW:]
@@ -412,7 +401,7 @@ def compute_category_comparisons(
     for cat in set(current) | set(trailing_avg):
         amount = current.get(cat, Decimal(0))
         avg = trailing_avg.get(cat, Decimal(0))
-        gid, gname = _group_of(category_lookup, cat)
+        gid, gname = group_of(category_lookup, cat)
         delta = amount - avg
         comparisons.append(
             CategoryComparison(

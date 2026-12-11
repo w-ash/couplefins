@@ -29,11 +29,10 @@ from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_portion import SettlementPortion
 from src.domain.entities.transaction import Transaction
 from src.domain.filters import is_split_relevant, payer_of
-from src.domain.month_key import MonthKey
+from src.domain.money import ZERO
+from src.domain.months import MonthKey, month_of
 from src.domain.reconciliation import SettlementResult
 from src.domain.splits import compute_shares
-
-_ZERO = Decimal(0)
 
 
 class MonthSettlementStatus(StrEnum):
@@ -115,7 +114,7 @@ def sum_settlement_results(
     if len(person_ids) != CoupleDefaults.EXPECTED_PERSON_COUNT:
         return None
     person_a, person_b = sorted(person_ids)
-    signed = sum((_signed_result(result, person_a) for result in results), _ZERO)
+    signed = sum((_signed_result(result, person_a) for result in results), ZERO)
     return _result_from_signed(signed, person_a, person_b)
 
 
@@ -152,24 +151,24 @@ def plan_portions(
     them, and any surplus lands on the newest covered month. The portions
     sum to ``amount`` exactly.
     """
-    if not covered_months or amount <= _ZERO:
+    if not covered_months or amount <= ZERO:
         return ()
     covered = sorted(set(covered_months))
     needs = _covered_needs(months, from_person_id, covered)
-    portions = {key: need for key, need in needs.items() if need < _ZERO}
-    available = amount - sum(portions.values(), _ZERO)
+    portions = {key: need for key, need in needs.items() if need < ZERO}
+    available = amount - sum(portions.values(), ZERO)
     for key in covered:
-        paid = min(needs.get(key, _ZERO), available)
-        if paid > _ZERO:
+        paid = min(needs.get(key, ZERO), available)
+        if paid > ZERO:
             portions[key] = paid
             available -= paid
-    if available > _ZERO:
+    if available > ZERO:
         newest = covered[-1]
-        portions[newest] = portions.get(newest, _ZERO) + available
+        portions[newest] = portions.get(newest, ZERO) + available
     return tuple(
         PortionPlan(year=year, month=month, amount=amount)
         for (year, month), amount in sorted(portions.items())
-        if amount != _ZERO
+        if amount != ZERO
     )
 
 
@@ -191,8 +190,8 @@ def compute_ledger(
 
     charged: dict[MonthKey, Decimal] = {}
     for tx in transactions:
-        key = (tx.date.year, tx.date.month)
-        charged[key] = charged.get(key, _ZERO) + _signed_share(tx, person_a)
+        key = month_of(tx.date)
+        charged[key] = charged.get(key, ZERO) + _signed_share(tx, person_a)
 
     ordered = sorted(settlements, key=lambda s: (s.settled_at, s.created_at, s.id))
     portions_by_settlement: dict[UUID, list[SettlementPortion]] = {}
@@ -209,9 +208,9 @@ def compute_ledger(
         )
 
     keys = books.month_keys()
-    open_keys = [key for key in keys if books.balance(key) != _ZERO]
+    open_keys = [key for key in keys if books.balance(key) != ZERO]
     return SettlementLedger(
-        outstanding=books.result(sum((books.balance(k) for k in keys), _ZERO)),
+        outstanding=books.result(sum((books.balance(k) for k in keys), ZERO)),
         span=(min(open_keys), max(open_keys)) if open_keys else None,
         months=books.build_months(keys),
         years=books.build_years(keys),
@@ -232,7 +231,7 @@ def _signed_share(tx: Transaction, person_a: UUID) -> Decimal:
     ``compute_gross_settlement`` for that month exactly.
     """
     if not is_split_relevant(tx):
-        return _ZERO
+        return ZERO
     _, other_share = compute_shares(tx.amount, tx.payer_percentage)
     # Expense: the other person owes the payer. Refund: the reverse.
     owed_to_payer = other_share if tx.amount < 0 else -other_share
@@ -240,8 +239,8 @@ def _signed_share(tx: Transaction, person_a: UUID) -> Decimal:
 
 
 def _signed_result(result: SettlementResult | None, person_a: UUID) -> Decimal:
-    if result is None or result.amount == _ZERO:
-        return _ZERO
+    if result is None or result.amount == ZERO:
+        return ZERO
     return result.amount if result.from_person_id == person_a else -result.amount
 
 
@@ -253,7 +252,7 @@ def _resolved_portions(
     data, defensive) covers its settled_at month in full."""
     stored = portions_by_settlement.get(settlement.id)
     if not stored:
-        if settlement.amount == _ZERO:
+        if settlement.amount == ZERO:
             return ()
         return (
             PortionPlan(
@@ -281,13 +280,13 @@ class _Books:
         sign = 1 if settlement.from_person_id == self.person_a else -1
         for plan in resolved:
             key = (plan.year, plan.month)
-            self.paid[key] = self.paid.get(key, _ZERO) + sign * plan.amount
+            self.paid[key] = self.paid.get(key, ZERO) + sign * plan.amount
 
     def month_keys(self) -> list[MonthKey]:
         return sorted(set(self.charged) | set(self.paid))
 
     def balance(self, key: MonthKey) -> Decimal:
-        return self.charged.get(key, _ZERO) - self.paid.get(key, _ZERO)
+        return self.charged.get(key, ZERO) - self.paid.get(key, ZERO)
 
     def result(self, signed: Decimal) -> SettlementResult | None:
         return _result_from_signed(signed, self.person_a, self.person_b)
@@ -295,13 +294,13 @@ class _Books:
     def build_months(self, keys: list[MonthKey]) -> tuple[LedgerMonth, ...]:
         year_signed: dict[int, Decimal] = {}
         for key in keys:
-            year_signed[key[0]] = year_signed.get(key[0], _ZERO) + self.balance(key)
+            year_signed[key[0]] = year_signed.get(key[0], ZERO) + self.balance(key)
         return tuple(self._build_month(key, year_signed[key[0]]) for key in keys)
 
     def _build_month(self, key: MonthKey, year_balance: Decimal) -> LedgerMonth:
-        paid_signed = self.paid.get(key, _ZERO)
+        paid_signed = self.paid.get(key, ZERO)
         balance_signed = self.balance(key)
-        if balance_signed == _ZERO:
+        if balance_signed == ZERO:
             status = MonthSettlementStatus.SETTLED
         # Membership, not a non-zero `paid`: opposite-direction portions
         # landing on one month can cancel to zero.
@@ -312,15 +311,15 @@ class _Books:
         return LedgerMonth(
             year=key[0],
             month=key[1],
-            charged=self.result(self.charged.get(key, _ZERO)),
+            charged=self.result(self.charged.get(key, ZERO)),
             paid=self.result(paid_signed),
             balance=self.result(balance_signed),
             status=status,
             runs_against_year=(
-                balance_signed != _ZERO
+                balance_signed != ZERO
                 and (
-                    year_balance == _ZERO
-                    or (balance_signed > _ZERO) != (year_balance > _ZERO)
+                    year_balance == ZERO
+                    or (balance_signed > ZERO) != (year_balance > ZERO)
                 )
             ),
         )
@@ -329,18 +328,18 @@ class _Books:
         rows: list[LedgerYear] = []
         for year in sorted({key[0] for key in keys}):
             year_keys = [key for key in keys if key[0] == year]
-            charged_keys = [k for k in year_keys if self.charged.get(k, _ZERO) != _ZERO]
+            charged_keys = [k for k in year_keys if self.charged.get(k, ZERO) != ZERO]
             rows.append(
                 LedgerYear(
                     year=year,
                     charged=self.result(
-                        sum((self.charged.get(k, _ZERO) for k in year_keys), _ZERO)
+                        sum((self.charged.get(k, ZERO) for k in year_keys), ZERO)
                     ),
                     paid=self.result(
-                        sum((self.paid.get(k, _ZERO) for k in year_keys), _ZERO)
+                        sum((self.paid.get(k, ZERO) for k in year_keys), ZERO)
                     ),
                     balance=self.result(
-                        sum((self.balance(k) for k in year_keys), _ZERO)
+                        sum((self.balance(k) for k in year_keys), ZERO)
                     ),
                     span=(
                         (min(charged_keys), max(charged_keys)) if charged_keys else None
@@ -353,9 +352,9 @@ class _Books:
 def _result_from_signed(
     signed: Decimal, person_a: UUID, person_b: UUID
 ) -> SettlementResult | None:
-    if signed == _ZERO:
+    if signed == ZERO:
         return None
-    if signed > _ZERO:
+    if signed > ZERO:
         return SettlementResult(
             amount=signed, from_person_id=person_a, to_person_id=person_b
         )

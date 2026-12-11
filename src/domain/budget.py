@@ -5,7 +5,11 @@ from uuid import UUID
 
 from attrs import Factory, define
 
-from src.domain.categories import CategoryBreakdown, CategoryGroupBreakdown
+from src.domain.categories import (
+    CategoryBreakdown,
+    CategoryGroupBreakdown,
+    CategoryLookup,
+)
 from src.domain.constants import UNCATEGORIZED_GROUP_NAME
 from src.domain.entities.category_group import CategoryGroup, is_spending_kind
 from src.domain.entities.category_group_budget import CategoryGroupBudget
@@ -76,7 +80,7 @@ def determine_health(spent: Decimal, budget: Decimal) -> HealthStatus:
 
 def compute_average_monthly_spending(
     year_txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
     through_month: int,
     lens: SpendingLens = HOUSEHOLD_LENS,
 ) -> dict[UUID, Decimal]:
@@ -270,7 +274,7 @@ class BudgetOverviewInputs:
     month_budgets: list[CategoryGroupBudget]
     year_budgets: list[CategoryGroupBudget]
     year_txs: list[Transaction]
-    category_lookup: dict[str, tuple[UUID, str]]
+    category_lookup: CategoryLookup
     groups: list[CategoryGroup]
     year: int
     month: int

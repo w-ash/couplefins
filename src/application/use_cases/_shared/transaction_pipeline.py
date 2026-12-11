@@ -2,26 +2,25 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from src.application.use_cases._shared.entity_lookup import require_all
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.transaction_edit import TransactionEdit
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import ValidationError
 from src.domain.filters import is_joint_row
 from src.domain.formatting import FieldValue, field_str
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
-from .finalization import assert_periods_not_finalized, months_of
+from .finalization import assert_months_open, months_of
 
 
 async def fetch_and_validate(
     uow: UnitOfWorkProtocol, transaction_ids: list[UUID]
 ) -> dict[UUID, Transaction]:
-    found = await uow.transactions.get_by_ids(transaction_ids)
-    transactions: dict[UUID, Transaction] = {tx.id: tx for tx in found}
-    missing = set(transaction_ids) - transactions.keys()
-    if missing:
-        raise NotFoundError(f"Transaction {next(iter(missing))} not found")
+    transactions = await require_all(
+        uow.transactions.get_by_ids, transaction_ids, "Transaction"
+    )
 
-    await assert_periods_not_finalized(uow, months_of(transactions.values()))
+    await assert_months_open(uow, months_of(transactions.values()))
     return transactions
 
 

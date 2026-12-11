@@ -6,10 +6,6 @@ from attrs import define, evolve
 from src.application.use_cases._shared.command_validators import (
     Scope as ReconciliationScope,
 )
-from src.application.use_cases._shared.date_math import (
-    detect_single_month,
-    month_bounds,
-)
 from src.application.use_cases._shared.finalization import load_period_status
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
@@ -33,6 +29,10 @@ from src.application.use_cases._shared.upload_status import (
 from src.domain.entities.category_group import GroupKind
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
+from src.domain.months import (
+    month_bounds,
+    single_month,
+)
 from src.domain.reconciliation import (
     ReconciliationSummary,
     compute_gross_settlement,
@@ -82,7 +82,7 @@ class GetReconciliationCommand:
         person_id: UUID | None = None,
         tag_filter: TagFilter = ANY_TAGS,
     ) -> GetReconciliationCommand:
-        single = detect_single_month(start_date, end_date)
+        single = single_month(start_date, end_date)
         return cls(
             start_date=start_date,
             end_date=end_date,

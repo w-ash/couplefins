@@ -5,7 +5,6 @@ from attrs import Factory, define, field
 from src.application.use_cases._shared.command_validators import (
     optional_positive_int,
 )
-from src.application.use_cases._shared.date_math import month_bounds
 from src.application.use_cases._shared.reconciliation_context import (
     ReconciliationContext,
     load_reconciliation_context,
@@ -20,6 +19,7 @@ from src.application.use_cases._shared.upload_status import build_upload_statuse
 from src.domain.entities.settlement import Settlement
 from src.domain.exceptions import ValidationError
 from src.domain.ledger import MonthKey, SettlementLedger
+from src.domain.months import month_bounds
 from src.domain.reconciliation import SettlementResult
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 

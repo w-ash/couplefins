@@ -178,7 +178,7 @@ async def test_refuses_when_an_affected_month_is_finalized() -> None:
         )
     ]
 
-    with pytest.raises(PeriodFinalizedError, match="2026-01"):
+    with pytest.raises(PeriodFinalizedError, match="January 2026"):
         await _mark(uow)
 
     uow.transactions.rekey_batch.assert_not_called()

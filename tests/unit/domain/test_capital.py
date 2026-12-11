@@ -14,7 +14,7 @@ from src.domain.entities.co_owned_asset import CONTRIBUTION_KINDS, CoOwnedAsset
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError
 from src.domain.house import OwnerAmount
-from src.domain.month_key import months_through
+from src.domain.months import months_through
 from tests.fixtures.factories import (
     ALICE,
     BOB,

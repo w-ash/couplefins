@@ -32,7 +32,7 @@ from src.domain.categories import (
 from src.domain.entities.category import Category
 from src.domain.entities.category_group_budget import CategoryGroupBudget
 from src.domain.entities.person import Person
-from src.domain.month_key import shift_month
+from src.domain.months import shift_month
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.spending_lens import HouseholdLens, PersonalLens, SpendingLens
 

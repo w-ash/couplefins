@@ -108,7 +108,7 @@ class TestRecordSettlement:
             method="Venmo",
             linked_transaction_ids=[make_transaction().id],
         )
-        with pytest.raises(NotFoundError, match="Transactions not found"):
+        with pytest.raises(NotFoundError, match=r"Transaction .* not found"):
             await RecordSettlementUseCase().execute(command, uow)
 
     async def test_rejects_already_linked_transaction(self) -> None:

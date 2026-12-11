@@ -1,6 +1,5 @@
 from attrs import define
 
-from src.application.use_cases._shared.date_math import month_bounds
 from src.application.use_cases._shared.reconciliation_context import (
     ReconciliationContext,
 )
@@ -22,6 +21,7 @@ from src.domain.ledger import (
     SettlementLedger,
     compute_ledger,
 )
+from src.domain.months import month_bounds
 from src.domain.reconciliation import ReconciliationSummary, reconcile
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 

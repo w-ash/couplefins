@@ -12,6 +12,7 @@ from uuid import UUID
 from attrs import define, field
 
 from src.application.use_cases._shared.command_validators import positive_int
+from src.application.use_cases._shared.finalization import finalized_months, months_of
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
@@ -41,6 +42,7 @@ from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ValidationError
 from src.domain.ledger import LedgerMonth, LedgerYear, year_row
+from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 # The longest window one transactions read covers, counting both ends.
@@ -122,13 +124,7 @@ class ReadTransactionsUseCase:
                 tag_filter=command.tag_filter,
                 account_id=command.account_id,
             )
-            months = {(tx.date.year, tx.date.month) for tx in txs}
-            periods = (
-                await uow.reconciliation_periods.get_by_periods(months)
-                if months
-                else []
-            )
-            finalized = {(p.year, p.month) for p in periods if p.is_finalized}
+            finalized = await finalized_months(uow, months_of(txs))
             groups = build_category_lookup(ctx.categories, ctx.category_groups)
             rows: list[LedgerRow] = []
             for tx in sorted(txs, key=lambda t: (t.date, str(t.id))):
@@ -144,7 +140,7 @@ class ReadTransactionsUseCase:
                             for pid in ctx.person_ids
                             if pid in split.percentages
                         ),
-                        month_finalized=(tx.date.year, tx.date.month) in finalized,
+                        month_finalized=month_of(tx.date) in finalized,
                     )
                 )
             return ReadTransactionsResult(rows=rows)

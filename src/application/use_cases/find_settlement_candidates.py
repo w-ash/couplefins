@@ -13,7 +13,7 @@ from src.application.use_cases._shared.reconciliation_context import (
 )
 from src.application.use_cases._shared.settlement_math import load_ledger
 from src.application.use_cases._shared.transaction_reads import fetch_payer_rows
-from src.domain.date_math import month_bounds
+from src.domain.months import month_bounds
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.settlement_matching import (
     SettlementCandidate,

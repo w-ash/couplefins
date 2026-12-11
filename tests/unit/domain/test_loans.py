@@ -8,7 +8,6 @@ from decimal import Decimal
 import attrs
 import pytest
 
-from src.domain.date_math import add_months
 from src.domain.entities.loan import Loan, slugify
 from src.domain.entities.transaction import Transaction
 from src.domain.house import OwnerAmount
@@ -22,6 +21,7 @@ from src.domain.loans import (
     payment_splits,
     scheduled_due_dates,
 )
+from src.domain.months import add_months
 from tests.fixtures.factories import (
     ALICE,
     BOB,

@@ -5,7 +5,7 @@ from src.application.use_cases.bulk_update_mappings import (
     BulkUpdateMappingsUseCase,
     MappingEntry,
 )
-from src.domain.exceptions import ValidationError
+from src.domain.exceptions import NotFoundError
 from tests.fixtures.factories import make_category, make_category_group
 from tests.fixtures.mocks import make_mock_uow
 
@@ -50,12 +50,12 @@ async def test_uses_evolve_for_existing_categories() -> None:
     assert saved[0].include_personal is True  # preserved via evolve
 
 
-async def test_raises_validation_error_for_missing_group() -> None:
+async def test_raises_not_found_for_missing_group() -> None:
     uow = make_mock_uow()
     uow.category_groups.get_by_ids.return_value = []
     command = BulkUpdateMappingsCommand(
         mappings=[MappingEntry(category="Groceries", group_id=make_category_group().id)]
     )
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(NotFoundError, match="Category group"):
         await BulkUpdateMappingsUseCase().execute(command, uow)

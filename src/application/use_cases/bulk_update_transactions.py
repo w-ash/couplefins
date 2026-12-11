@@ -12,11 +12,12 @@ from src.domain.entities.transaction_edit import TransactionEdit
 from src.domain.exceptions import ValidationError
 from src.domain.filters import is_joint_row
 from src.domain.formatting import FieldValue
+from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
 
 from ._shared.command_validators import as_validation_error
-from ._shared.finalization import assert_period_not_finalized
+from ._shared.finalization import assert_months_open
 from ._shared.transaction_pipeline import (
     NO_PAYER_SPLIT,
     compute_edit,
@@ -168,7 +169,7 @@ async def apply_bulk_transaction_updates(
         tx = transactions[command.transaction_ids[0]]
         new_date = updates["date"]
         if new_date != tx.date and isinstance(new_date, date):
-            await assert_period_not_finalized(uow, new_date.year, new_date.month)
+            await assert_months_open(uow, [month_of(new_date)])
 
     all_edits: list[TransactionEdit] = []
     updated_transactions: list[Transaction] = []

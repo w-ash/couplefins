@@ -261,14 +261,11 @@ async def test_finalization_guard_on_new_period_when_date_changes() -> None:
     uow.transactions.get_by_ids.return_value = [tx]
     new_date = date(2026, 3, 10)
 
-    def fake_get_by_period(year: int, month: int):
-        if year == 2026 and month == 3:
-            return make_reconciliation_period(
-                year=2026, month=3, is_finalized=True, finalized_at=datetime.now(UTC)
-            )
-        return None
-
-    uow.reconciliation_periods.get_by_period.side_effect = fake_get_by_period
+    uow.reconciliation_periods.get_by_periods.return_value = [
+        make_reconciliation_period(
+            year=2026, month=3, is_finalized=True, finalized_at=datetime.now(UTC)
+        )
+    ]
     command = BulkUpdateTransactionsCommand(transaction_ids=[tx.id], date=new_date)
 
     with pytest.raises(PeriodFinalizedError):

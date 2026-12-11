@@ -6,7 +6,7 @@ from src.application.use_cases._shared.command_validators import (
     month_range,
     positive_int,
 )
-from src.application.use_cases._shared.finalization import assert_period_not_finalized
+from src.application.use_cases._shared.finalization import assert_months_open
 from src.domain.entities.category_group_budget import CategoryGroupBudget
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -40,9 +40,7 @@ class CopyBudgetsUseCase:
         self, command: CopyBudgetsCommand, uow: UnitOfWorkProtocol
     ) -> CopyBudgetsResult:
         async with uow:
-            await assert_period_not_finalized(
-                uow, command.target_year, command.target_month
-            )
+            await assert_months_open(uow, [(command.target_year, command.target_month)])
 
             source_household = await uow.category_group_budgets.get_by_month(
                 command.source_year, command.source_month, None

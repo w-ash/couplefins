@@ -28,9 +28,9 @@ async def test_confirmed_budget_update_rejected_when_month_finalized() -> None:
 
     uow = make_mock_uow()
     uow.category_groups.get_by_id.return_value = group
-    uow.reconciliation_periods.get_by_period.return_value = make_reconciliation_period(
-        year=2026, month=4, is_finalized=True
-    )
+    uow.reconciliation_periods.get_by_periods.return_value = [
+        make_reconciliation_period(year=2026, month=4, is_finalized=True)
+    ]
 
     action = PendingAction(
         action_id=uuid4(),

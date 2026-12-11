@@ -11,7 +11,6 @@ from src.application.use_cases._shared.command_validators import (
     positive_int,
     require_person_for_personal_scope,
 )
-from src.application.use_cases._shared.date_math import month_bounds, partition_by_month
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
@@ -29,7 +28,7 @@ from src.domain.budget import (
     HealthStatus,
     compute_budget_overview,
 )
-from src.domain.categories import build_category_lookup
+from src.domain.categories import CategoryLookup, build_category_lookup
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.category_group_budget import CategoryGroupBudget
 from src.domain.entities.person import Person
@@ -44,6 +43,7 @@ from src.domain.ledger import (
     sum_settlement_results,
     year_row,
 )
+from src.domain.months import by_month_number, month_bounds
 from src.domain.reconciliation import (
     ReconciliationSummary,
     SettlementResult,
@@ -259,7 +259,7 @@ def _build_budget_alerts(  # ruff: ignore[too-many-arguments, too-many-positiona
     month_budgets: list[CategoryGroupBudget],
     year_budgets: list[CategoryGroupBudget],
     year_txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
     category_groups: list[CategoryGroup],
     year: int,
     month: int,
@@ -324,7 +324,7 @@ def _compute_all_scope_data(
 ) -> _AllScopeData:
     # Every row at full amount, refunds netted — the same rule as the
     # household card, so "all" can never fall below "household".
-    by_month_all = partition_by_month(all_year_txs, lambda tx: tx.date.month)
+    by_month_all = by_month_number(all_year_txs, lambda tx: tx.date)
     spending_by_month = {
         m: total_spending(AllRowsLens(), txs) for m, txs in by_month_all.items()
     }
@@ -346,11 +346,11 @@ def _compute_personal_scope_data(  # ruff: ignore[too-many-arguments, too-many-p
     year: int,
     month_budgets: list[CategoryGroupBudget],
     year_budgets: list[CategoryGroupBudget],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
     category_groups: list[CategoryGroup],
 ) -> _PersonalScopeData:
     # Compute once per month, derive active-month and YTD from the results
-    by_month = partition_by_month(all_year_txs, lambda tx: tx.date.month)
+    by_month = by_month_number(all_year_txs, lambda tx: tx.date)
     month_results = {m: _compute_personal_spending(by_month[m], lens) for m in by_month}
 
     spending_month, household_share, personal_own = month_results.get(
@@ -411,9 +411,7 @@ class GetDashboardUseCase:
                 else [tx for tx in all_year_txs if tx.household]
             )
 
-            by_month_household = partition_by_month(
-                household_txs, lambda tx: tx.date.month
-            )
+            by_month_household = by_month_number(household_txs, lambda tx: tx.date)
 
             # Settlement math runs on the all-time ledger over
             # payer_percentage < 100 rows regardless of the household flag —

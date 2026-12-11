@@ -8,10 +8,10 @@ from attrs import Factory, define, field
 from src.application.use_cases._shared.command_validators import (
     month_keys,
     positive_decimal,
-    quantize_cents,
 )
+from src.application.use_cases._shared.entity_lookup import require_all
 from src.application.use_cases._shared.finalization import (
-    assert_periods_not_finalized,
+    assert_months_open,
     months_of,
 )
 from src.application.use_cases._shared.reconciliation_context import (
@@ -33,13 +33,14 @@ from src.domain.constants import CoupleDefaults
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_transaction_link import SettlementTransactionLink
 from src.domain.entities.transaction import Transaction
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import ValidationError
+from src.domain.money import to_cents
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
 @define(frozen=True, slots=True)
 class RecordSettlementCommand:
-    amount: Decimal = field(converter=quantize_cents, validator=positive_decimal)
+    amount: Decimal = field(converter=to_cents, validator=positive_decimal)
     from_person_id: uuid.UUID
     to_person_id: uuid.UUID
     method: str
@@ -73,13 +74,15 @@ class RecordSettlementUseCase:
 
             linked_txs: list[Transaction] = []
             if command.linked_transaction_ids:
-                linked_txs = await uow.transactions.get_by_ids(
-                    command.linked_transaction_ids
+                linked_txs = list(
+                    (
+                        await require_all(
+                            uow.transactions.get_by_ids,
+                            command.linked_transaction_ids,
+                            "Transaction",
+                        )
+                    ).values()
                 )
-                found_ids = {tx.id for tx in linked_txs}
-                missing = set(command.linked_transaction_ids) - found_ids
-                if missing:
-                    raise NotFoundError(f"Transactions not found: {missing}")
 
                 await assert_transactions_not_linked(
                     uow, command.linked_transaction_ids
@@ -98,7 +101,7 @@ class RecordSettlementUseCase:
             # Lock Month freezes transactions, not payments: recording a
             # settlement is always allowed, but linking flips is_settlement
             # on each linked transaction in its own month.
-            await assert_periods_not_finalized(
+            await assert_months_open(
                 uow,
                 months_of(linked_txs),
             )

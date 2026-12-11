@@ -16,7 +16,6 @@ from attrs import define, field
 from src.application.use_cases._shared.command_validators import (
     as_validation_error,
     build_validated,
-    quantize_cents,
 )
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.domain.entities.co_owned_asset import CoOwnedAsset
@@ -24,6 +23,7 @@ from src.domain.entities.loan import Loan, LoanKind, slugify
 from src.domain.entities.obligation import Obligation, ObligationKind
 from src.domain.exceptions import ValidationError
 from src.domain.loans import loan_tag
+from src.domain.money import to_cents
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 _RATE_EXP = Decimal("0.001")
@@ -50,11 +50,11 @@ class LoanTerms:
     name: str = field(converter=str.strip)
     lender: str = field(converter=str.strip)
     kind: LoanKind
-    principal: Decimal = field(converter=quantize_cents)
+    principal: Decimal = field(converter=to_cents)
     annual_rate: Decimal = field(converter=_quantize_rate)
-    payment: Decimal = field(converter=quantize_cents)
+    payment: Decimal = field(converter=to_cents)
     first_due_on: date
-    statement_balance: Decimal = field(converter=quantize_cents)
+    statement_balance: Decimal = field(converter=to_cents)
     statement_balance_as_of: date
     term_months: int | None = None
     notes: str = ""
@@ -68,7 +68,7 @@ class ObligationTerms:
 
     kind: ObligationKind
     description: str = field(converter=str.strip)
-    amount: Decimal = field(converter=quantize_cents)
+    amount: Decimal = field(converter=to_cents)
     due_on: date
     is_estimate: bool = False
     late_after: date | None = None

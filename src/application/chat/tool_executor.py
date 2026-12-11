@@ -14,7 +14,6 @@ Dispatch lives in registry.py — handlers here are wired to tool names
 via ToolSpec entries, never called by name from this module.
 """
 
-import calendar
 from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal
 from itertools import starmap
@@ -31,7 +30,12 @@ from src.application.use_cases._shared.command_validators import (
     assert_positive_decimal,
     person_for_scope,
 )
-from src.application.use_cases._shared.finalization import load_period_status, months_of
+from src.application.use_cases._shared.finalization import (
+    finalized_message,
+    finalized_months,
+    load_period_status,
+    months_of,
+)
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
@@ -140,7 +144,7 @@ from src.domain.house import (
     SharesSection,
 )
 from src.domain.ledger import MonthKey, SettlementLedger
-from src.domain.month_key import assert_month_key
+from src.domain.months import assert_month_key, month_label, month_of
 from src.domain.reconciliation import SettlementResult
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_payer_percentage
@@ -1069,10 +1073,6 @@ async def handle_get_adjustments_preview(
 # --- Mutation handlers (two-phase: propose only, never execute) ---
 
 
-def _month_label(year: int, month: int) -> str:
-    return f"{calendar.month_name[month]} {year}"
-
-
 def _parse_covered_months(tool_input: dict[str, object]) -> list[tuple[int, int]]:
     """Parse the optional covered_months list of "YYYY-MM" strings."""
     raw = cast(list[str], tool_input.get("covered_months") or [])
@@ -1094,18 +1094,8 @@ async def _assert_months_open(
     uow: UnitOfWorkProtocol, months: set[tuple[int, int]]
 ) -> None:
     """Raise ToolExecutionError if any of the given months is finalized."""
-    if not months:
-        return
-    periods = await uow.reconciliation_periods.get_by_periods(months)
-    finalized = sorted((p.year, p.month) for p in periods if p.is_finalized)
-    if not finalized:
-        return
-    labels = ", ".join(starmap(_month_label, finalized))
-    plural = len(finalized) > 1
-    raise ToolExecutionError(
-        f"{labels} {'are' if plural else 'is'} finalized. The user needs to "
-        f"unfinalize {'them' if plural else 'it'} before making changes."
-    )
+    if finalized := await finalized_months(uow, months):
+        raise ToolExecutionError(finalized_message(finalized))
 
 
 async def _check_finalization(year: int, month: int) -> None:
@@ -1190,7 +1180,7 @@ async def handle_update_budget(
     person_id = person_for_scope(scope, ctx.current_user)
     description = (
         f"Set {group_name} budget to ${amount:,.2f} "
-        f"for {_month_label(year, month)} ({scope})"
+        f"for {month_label(year, month)} ({scope})"
     )
     details: dict[str, object] = {
         "group_name": group_name,
@@ -1492,12 +1482,12 @@ async def handle_delete_budget(
     )
     if budget is None:
         raise ToolExecutionError(
-            f"No {scope} budget for {group_name} in {_month_label(year, month)}"
+            f"No {scope} budget for {group_name} in {month_label(year, month)}"
         )
 
     description = (
         f"Delete the {group_name} budget of ${_fmt(budget.monthly_amount):,.2f} "
-        f"for {_month_label(year, month)} ({scope})"
+        f"for {month_label(year, month)} ({scope})"
     )
     details: dict[str, object] = {
         "budget_id": str(budget.id),
@@ -1531,7 +1521,7 @@ async def handle_copy_budgets(
     source = [b for b in budgets if (b.year, b.month) == (from_year, from_month)]
     if not source:
         raise ToolExecutionError(
-            f"No budgets found for {_month_label(from_year, from_month)}"
+            f"No budgets found for {month_label(from_year, from_month)}"
         )
     target_keys = {
         (b.group_id, b.person_id)
@@ -1543,12 +1533,12 @@ async def handle_copy_budgets(
     if not to_copy:
         raise ToolExecutionError(
             f"All {len(source)} budgets already exist in "
-            f"{_month_label(to_year, to_month)} — nothing to copy"
+            f"{month_label(to_year, to_month)} — nothing to copy"
         )
 
     description = (
         f"Copy {len(to_copy)} budget{'s' if len(to_copy) != 1 else ''} from "
-        f"{_month_label(from_year, from_month)} to {_month_label(to_year, to_month)}"
+        f"{month_label(from_year, from_month)} to {month_label(to_year, to_month)}"
         + (f" ({skipped} already set, skipped)" if skipped else "")
     )
     details: dict[str, object] = {
@@ -1710,9 +1700,9 @@ async def handle_finalize_period(
         lambda uow: GetSettleUpDataUseCase().execute(command, uow)
     )
     if data.is_finalized:
-        raise ToolExecutionError(f"{_month_label(year, month)} is already finalized")
+        raise ToolExecutionError(f"{month_label(year, month)} is already finalized")
 
-    description = f"Finalize {_month_label(year, month)} (lock the month)"
+    description = f"Finalize {month_label(year, month)} (lock the month)"
     details: dict[str, object] = {
         "year": year,
         "month": month,
@@ -1739,9 +1729,9 @@ async def handle_unfinalize_period(
 
     is_finalized, _ = await execute_use_case(_query)
     if not is_finalized:
-        raise ToolExecutionError(f"{_month_label(year, month)} is not finalized")
+        raise ToolExecutionError(f"{month_label(year, month)} is not finalized")
 
-    description = f"Unlock {_month_label(year, month)} for editing"
+    description = f"Unlock {month_label(year, month)} for editing"
     details: dict[str, object] = {"year": year, "month": month}
     return _propose_action(
         ctx.current_user, "unfinalize_period", tool_input, description, details
@@ -1811,7 +1801,7 @@ async def handle_record_settlement(
     notes = cast(str, tool_input.get("notes", ""))
 
     coverage_note = (
-        " covering " + ", ".join(starmap(_month_label, covered_months))
+        " covering " + ", ".join(starmap(month_label, covered_months))
         if covered_months
         else ""
     )
@@ -1952,7 +1942,7 @@ async def handle_link_settlement_transaction(
                     f"{wrap(tx.merchant)} ({tx.date.isoformat()}) is already "
                     "marked as a settlement transfer"
                 )
-            await _assert_months_open(uow, {(tx.date.year, tx.date.month)})
+            await _assert_months_open(uow, {month_of(tx.date)})
             if settlement_id is not None:
                 settlement = await uow.settlements.get_by_id(settlement_id)
                 if settlement is None:
@@ -2012,7 +2002,7 @@ async def handle_unlink_settlement_transaction(
                     f"{wrap(tx.merchant)} ({tx.date.isoformat()}) is not linked "
                     "to that settlement — get_settlement_activity lists the links"
                 )
-            await _assert_months_open(uow, {(tx.date.year, tx.date.month)})
+            await _assert_months_open(uow, {month_of(tx.date)})
             return {
                 "merchant": UserData(tx.merchant),
                 "date": tx.date.isoformat(),

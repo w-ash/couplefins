@@ -196,9 +196,9 @@ class TestRecordManualTransaction:
 
     async def test_a_finalized_month_is_refused(self) -> None:
         uow = _uow()
-        uow.reconciliation_periods.get_by_period.return_value = (
+        uow.reconciliation_periods.get_by_periods.return_value = [
             make_reconciliation_period(year=2025, month=6, is_finalized=True)
-        )
+        ]
 
         with pytest.raises(PeriodFinalizedError):
             await _record(uow)

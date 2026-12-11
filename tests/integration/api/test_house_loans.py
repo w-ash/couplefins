@@ -6,7 +6,7 @@ from uuid import UUID
 from httpx import AsyncClient
 import pytest
 
-from src.domain.date_math import add_months
+from src.domain.months import add_months
 from tests.integration.api._joint import (
     HEADER,
     JOINT_LABEL,

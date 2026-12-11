@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from attrs import define, field
 
+from src.application.use_cases._shared.entity_lookup import require_all
 from src.application.use_cases._shared.transaction_pipeline import (
     NOT_A_SETTLEMENT_LEG,
     reject_joint_rows,
@@ -13,8 +14,9 @@ from src.application.use_cases._shared.transaction_pipeline import (
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_portion import SettlementPortion
 from src.domain.entities.transaction import Transaction
-from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.exceptions import ValidationError
 from src.domain.ledger import LedgerMonth, plan_portions
+from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -164,9 +166,7 @@ async def allocate_and_save_portions(
     ledger computed *before* the settlement was saved — the plan zeroes the
     pre-payment balances.
     """
-    covered = covered_months or [
-        (settlement.settled_at.year, settlement.settled_at.month)
-    ]
+    covered = covered_months or [month_of(settlement.settled_at)]
     plans = plan_portions(
         ledger_months, settlement.amount, settlement.from_person_id, covered
     )
@@ -188,9 +188,4 @@ async def validate_settlement_persons(
     if from_person_id == to_person_id:
         raise ValidationError("from_person_id and to_person_id must differ")
 
-    persons = await uow.persons.get_by_ids([from_person_id, to_person_id])
-    found_ids = {p.id for p in persons}
-    if from_person_id not in found_ids:
-        raise NotFoundError(f"Person {from_person_id} not found")
-    if to_person_id not in found_ids:
-        raise NotFoundError(f"Person {to_person_id} not found")
+    await require_all(uow.persons.get_by_ids, [from_person_id, to_person_id], "Person")

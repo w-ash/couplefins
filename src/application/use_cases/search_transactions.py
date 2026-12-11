@@ -24,8 +24,8 @@ from src.application.use_cases._shared.transaction_reads import (
     fetch_listed_rows,
     fetch_scoped_rows,
 )
-from src.domain.date_math import month_bounds
 from src.domain.entities.transaction import Transaction
+from src.domain.months import month_bounds
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 _DEFAULT_LIMIT = 20

@@ -22,7 +22,7 @@ and never stored.
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 import itertools
 from uuid import UUID
 
@@ -30,14 +30,14 @@ from attrs import define
 
 from src.domain.capital import share_kind
 from src.domain.constants import LOAN_TAG_PREFIX, SplitDefaults
-from src.domain.date_math import add_months
 from src.domain.entities.loan import Loan
 from src.domain.entities.obligation import Obligation
 from src.domain.entities.transaction import Transaction
 from src.domain.house import LoanFigures, OwnerAmount
+from src.domain.money import to_cents
+from src.domain.months import add_months, month_of
 from src.domain.splits import compute_shares, owner_shares
 
-_CENT = Decimal("0.01")
 _MONTHLY_RATE_DIVISOR = Decimal(100 * 12)
 
 
@@ -87,9 +87,9 @@ def split_payment(loan: Loan, tx: Transaction, balance_before: Decimal) -> Payme
     elif loan.kind == "interest_only":
         principal = Decimal(0)
     else:
-        accrued = (
+        accrued = to_cents(
             max(balance_before, Decimal(0)) * loan.annual_rate / _MONTHLY_RATE_DIVISOR
-        ).quantize(_CENT, rounding=ROUND_HALF_UP)
+        )
         principal = max(amount - accrued, Decimal(0))
     return PaymentSplit(
         transaction_id=tx.id,
@@ -162,7 +162,7 @@ def open_due_dates(
     payments = [
         o for o in obligations if o.loan_id == loan.id and o.kind == "loan_payment"
     ]
-    taken = {(o.due_on.year, o.due_on.month) for o in payments}
+    taken = {month_of(o.due_on) for o in payments}
     latest = max((o.due_on for o in payments), default=None)
     month_start = on_or_after.replace(day=1)
     start = (
@@ -171,7 +171,7 @@ def open_due_dates(
     return (
         day
         for day in scheduled_due_dates(loan)
-        if day >= start and (day.year, day.month) not in taken
+        if day >= start and month_of(day) not in taken
     )
 
 

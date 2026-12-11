@@ -5,7 +5,7 @@ from attrs import define
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.finalization import (
-    assert_periods_not_finalized,
+    assert_months_open,
     months_of,
 )
 from src.application.use_cases._shared.settlement_records import (
@@ -52,7 +52,7 @@ class MarkTransactionAsSettlementUseCase:
                 settlement = await require_by_id(
                     uow.settlements.get_by_id, command.settlement_id, "Settlement"
                 )
-            await assert_periods_not_finalized(uow, months_of([tx]))
+            await assert_months_open(uow, months_of([tx]))
             if command.is_settlement:
                 reject_joint_rows([tx], NOT_A_SETTLEMENT_LEG)
 

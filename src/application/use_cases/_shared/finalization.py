@@ -1,14 +1,16 @@
 from collections.abc import Iterable
 from datetime import datetime
+from itertools import starmap
 
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import PeriodFinalizedError
+from src.domain.months import MonthKey, month_label, month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
-def months_of(rows: Iterable[Transaction]) -> set[tuple[int, int]]:
-    """The (year, month) of each row's current date."""
-    return {(tx.date.year, tx.date.month) for tx in rows}
+def months_of(rows: Iterable[Transaction]) -> set[MonthKey]:
+    """The month of each row's current date."""
+    return {month_of(tx.date) for tx in rows}
 
 
 async def load_period_status(
@@ -19,26 +21,31 @@ async def load_period_status(
     return (period.is_finalized, period.finalized_at) if period else (False, None)
 
 
-async def assert_period_not_finalized(
-    uow: UnitOfWorkProtocol, year: int, month: int
-) -> None:
-    """Raises PeriodFinalizedError if the period is finalized."""
-    period = await uow.reconciliation_periods.get_by_period(year, month)
-    if period and period.is_finalized:
-        raise PeriodFinalizedError(
-            f"Period {year}-{month:02d} is finalized and cannot be modified"
-        )
+async def finalized_months(
+    uow: UnitOfWorkProtocol, months: Iterable[MonthKey]
+) -> set[MonthKey]:
+    """The given months that are finalized, in a single query."""
+    wanted = set(months)
+    if not wanted:
+        return set()
+    periods = await uow.reconciliation_periods.get_by_periods(wanted)
+    return {(p.year, p.month) for p in periods if p.is_finalized}
 
 
-async def assert_periods_not_finalized(
-    uow: UnitOfWorkProtocol, periods: set[tuple[int, int]]
+def finalized_message(months: Iterable[MonthKey]) -> str:
+    """Tell which months are finalized and what to do about it."""
+    labels = list(starmap(month_label, sorted(months)))
+    plural = len(labels) > 1
+    return (
+        f"{', '.join(labels)} "
+        f"{'are' if plural else 'is'} finalized. "
+        f"Unfinalize {'them' if plural else 'it'} to make changes."
+    )
+
+
+async def assert_months_open(
+    uow: UnitOfWorkProtocol, months: Iterable[MonthKey]
 ) -> None:
-    """Batch variant — checks multiple (year, month) pairs in a single query."""
-    if not periods:
-        return
-    existing = await uow.reconciliation_periods.get_by_periods(periods)
-    for period in existing:
-        if period.is_finalized:
-            raise PeriodFinalizedError(
-                f"Period {period.year}-{period.month:02d} is finalized and cannot be modified"
-            )
+    """Raises PeriodFinalizedError if any of the months is finalized."""
+    if finalized := await finalized_months(uow, months):
+        raise PeriodFinalizedError(finalized_message(finalized))

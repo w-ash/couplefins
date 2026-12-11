@@ -2,7 +2,7 @@
 
 A row tagged `share:<kind>` is a contribution of that kind. When the
 asset's settings count the kind, each owner is credited with their share of
-the row's amount (`share_amounts`): money out adds to the credit, and money
+the row's amount (`spent_share_amounts`): money out adds to the credit, and money
 in (a refund) takes it off, by the signed-amount convention. Whether refunds
 reduce credits is still the owners' call, so this rule is reversible. A
 repair counts only when its amount reaches the repair threshold.
@@ -32,8 +32,8 @@ from src.domain.entities.co_owned_asset import (
 )
 from src.domain.entities.transaction import Transaction
 from src.domain.house import OwnerAmount, ShareHistoryPoint, share_percentages
-from src.domain.month_key import MonthKey, months_through
-from src.domain.splits import share_amounts
+from src.domain.months import MonthKey, month_of, months_through
+from src.domain.splits import spent_share_amounts
 from src.domain.tags import tag_value
 
 type _Credit = tuple[MonthKey, ContributionKind, dict[UUID, Decimal]]
@@ -79,7 +79,7 @@ def _credits(
 ) -> Iterator[_Credit]:
     """The month, kind, and each owner's credit of each counted row.
 
-    The credits are the owners' shares of |amount| (`share_amounts`),
+    The credits are the owners' shares of |amount| (`spent_share_amounts`),
     positive for money out and negative for a refund, so they sum to
     -amount exactly. Raise InvariantViolationError as `share_amounts` does.
     """
@@ -87,13 +87,7 @@ def _credits(
         kind = _counted_kind(tx, asset)
         if kind is None:
             continue
-        sign = -1 if tx.amount > 0 else 1
-        shares = share_amounts(tx, person_ids)
-        yield (
-            (tx.date.year, tx.date.month),
-            kind,
-            {person: sign * shares[person] for person in person_ids},
-        )
+        yield month_of(tx.date), kind, spent_share_amounts(tx, person_ids)
 
 
 def _history(

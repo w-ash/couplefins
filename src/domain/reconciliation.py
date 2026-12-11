@@ -6,19 +6,20 @@ from attrs import define
 
 from src.domain.categories import (
     CategoryGroupBreakdown,
+    CategoryLookup,
     build_category_lookup,
+    group_of,
 )
 from src.domain.constants import (
-    UNCATEGORIZED_GROUP_NAME,
     CoupleDefaults,
 )
-from src.domain.date_math import month_bounds
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError
 from src.domain.filters import is_split_relevant, payer_of
+from src.domain.months import month_bounds
 from src.domain.spending_lens import SplitLens, compute_breakdowns
 from src.domain.splits import compute_shares
 
@@ -85,7 +86,7 @@ class ReconciliationSummary:
     split_transactions: list[Transaction]
     # Category → (group_id, group_name) lookup — exposed so callers reuse it
     # instead of rebuilding the identical dict in the same request.
-    category_lookup: dict[str, tuple[UUID, str]]
+    category_lookup: CategoryLookup
 
 
 def filter_split_transactions(
@@ -165,7 +166,7 @@ type _PayerGroupKey = tuple[UUID, UUID | None]
 def compute_payer_group_summaries(
     transactions: list[Transaction],
     person_ids: list[UUID],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
 ) -> list[PayerGroupSummary]:
     """Per-(payer x category-group) split aggregates.
 
@@ -185,7 +186,7 @@ def compute_payer_group_summaries(
 
     for tx in transactions:
         payer_share, _ = compute_shares(tx.amount, tx.payer_percentage)
-        gid, gname = category_lookup.get(tx.category, (None, UNCATEGORIZED_GROUP_NAME))
+        gid, gname = group_of(category_lookup, tx.category)
         group_names[gid] = gname
         key: _PayerGroupKey = (payer_of(tx), gid)
         sign = Decimal(1) if tx.amount < 0 else Decimal(-1)

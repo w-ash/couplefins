@@ -116,9 +116,9 @@ async def test_rejects_finalized_target_month() -> None:
     uow = make_mock_uow()
     alice = make_person(name="Alice")
 
-    uow.reconciliation_periods.get_by_period.return_value = make_reconciliation_period(
-        year=2026, month=2, is_finalized=True
-    )
+    uow.reconciliation_periods.get_by_periods.return_value = [
+        make_reconciliation_period(year=2026, month=2, is_finalized=True)
+    ]
 
     command = _base_command(person_id=alice.id)
     with pytest.raises(PeriodFinalizedError):

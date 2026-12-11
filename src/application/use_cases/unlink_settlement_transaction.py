@@ -5,8 +5,9 @@ from attrs import define
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.finalization import (
-    assert_periods_not_finalized,
+    assert_months_open,
 )
+from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -38,7 +39,7 @@ class UnlinkSettlementTransactionUseCase:
 
             # Lock Month freezes transactions, not payments: only the tx's
             # own month is guarded (unlinking flips its is_settlement).
-            await assert_periods_not_finalized(uow, {(tx.date.year, tx.date.month)})
+            await assert_months_open(uow, [month_of(tx.date)])
 
             deleted = await uow.settlement_transaction_links.delete_by_settlement_and_transaction(
                 command.settlement_id, command.transaction_id

@@ -7,14 +7,14 @@ from attrs import define, field
 from src.application.use_cases._shared.command_validators import (
     as_validation_error,
     non_empty,
-    quantize_cents,
 )
 from src.domain.entities.co_owned_asset import ContributionKind, CoOwnedAsset
+from src.domain.money import to_cents
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
 def _optional_cents(value: Decimal | None) -> Decimal | None:
-    return None if value is None else quantize_cents(value)
+    return None if value is None else to_cents(value)
 
 
 @define(frozen=True, slots=True)
@@ -25,7 +25,7 @@ class SaveCoOwnedAssetCommand:
     """
 
     name: str = field(validator=non_empty)
-    repair_threshold: Decimal = field(converter=quantize_cents)
+    repair_threshold: Decimal = field(converter=to_cents)
     qualifying_kinds: frozenset[ContributionKind]
     bank_balance: Decimal | None = field(default=None, converter=_optional_cents)
     bank_balance_as_of: date | None = None

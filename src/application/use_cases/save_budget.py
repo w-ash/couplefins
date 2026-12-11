@@ -10,7 +10,7 @@ from src.application.use_cases._shared.command_validators import (
 )
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.finalization import (
-    assert_period_not_finalized,
+    assert_months_open,
 )
 from src.domain.entities.category_group import is_spending_kind
 from src.domain.entities.category_group_budget import CategoryGroupBudget
@@ -45,7 +45,7 @@ class SaveBudgetUseCase:
                 raise ValidationError("Only spending groups can carry a budget")
             if command.person_id is not None:
                 await require_by_id(uow.persons.get_by_id, command.person_id, "Person")
-            await assert_period_not_finalized(uow, command.year, command.month)
+            await assert_months_open(uow, [(command.year, command.month)])
 
             existing = await uow.category_group_budgets.get_by_month(
                 command.year, command.month, command.person_id

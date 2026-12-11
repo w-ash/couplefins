@@ -12,7 +12,9 @@ from src.domain.splits import (
     owner_shares,
     person_share,
     share_amounts,
+    signed_person_share,
     signed_share_amounts,
+    spent_share_amounts,
 )
 from tests.fixtures.factories import ALICE, BOB, COUPLE_IDS, make_transaction
 
@@ -245,3 +247,57 @@ def test_signed_share_amounts_carry_the_sign_and_sum_to_the_amount(
     assert shares == expected
     assert sum(shares.values()) == amount
     assert all(not a.is_signed() for a in shares.values() if a == 0)
+
+
+def test_signed_share_expense_is_positive() -> None:
+    tx = make_transaction(
+        amount=Decimal(-100), payer_percentage=50, payer_person_id=ALICE.id
+    )
+    assert signed_person_share(tx, BOB.id, person_ids=COUPLE_IDS) == Decimal("50.00")
+
+
+def test_signed_share_refund_is_negative() -> None:
+    tx = make_transaction(
+        amount=Decimal(100), payer_percentage=50, payer_person_id=ALICE.id
+    )
+    assert signed_person_share(tx, ALICE.id, person_ids=COUPLE_IDS) == Decimal("-50.00")
+
+
+@pytest.mark.parametrize("amount", [Decimal("-33.33"), Decimal("33.33")])
+def test_spent_share_amounts_are_the_signed_shares_negated(amount: Decimal) -> None:
+    tx = make_transaction(payer_person_id=ALICE.id, payer_percentage=50, amount=amount)
+
+    spent = spent_share_amounts(tx, COUPLE_IDS)
+
+    assert spent == {
+        person: -share for person, share in signed_share_amounts(tx, COUPLE_IDS).items()
+    }
+    assert sum(spent.values()) == -amount
+
+
+@pytest.mark.parametrize(
+    ("amount", "payer_percentage", "viewer", "expected"),
+    [
+        # 50/50 household split: same share either side
+        (-100, 50, ALICE.id, "50.00"),
+        (-100, 50, BOB.id, "50.00"),
+        # custom split: payer keeps 70%
+        (-200, 70, ALICE.id, "140.00"),
+        (-200, 70, BOB.id, "60.00"),
+        # spotted: $0 for the payer, everything for the beneficiary
+        (-30, 0, ALICE.id, "0.00"),
+        (-30, 0, BOB.id, "30.00"),
+        # no split: all on the payer
+        (-60, 100, ALICE.id, "60.00"),
+        (-60, 100, BOB.id, "0.00"),
+    ],
+)
+def test_person_share(
+    amount: int, payer_percentage: int, viewer: UUID, expected: str
+) -> None:
+    tx = make_transaction(
+        amount=Decimal(amount),
+        payer_percentage=payer_percentage,
+        payer_person_id=ALICE.id,
+    )
+    assert person_share(tx, viewer, COUPLE_IDS) == Decimal(expected)

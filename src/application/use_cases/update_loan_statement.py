@@ -7,10 +7,10 @@ from attrs import define, field
 
 from src.application.use_cases._shared.command_validators import (
     as_validation_error,
-    quantize_cents,
 )
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.domain.entities.loan import Loan
+from src.domain.money import to_cents
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -19,7 +19,7 @@ class UpdateLoanStatementCommand:
     """The balance on the servicer's statement of ``as_of``."""
 
     loan_id: UUID
-    balance: Decimal = field(converter=quantize_cents)
+    balance: Decimal = field(converter=to_cents)
     as_of: date
 
 

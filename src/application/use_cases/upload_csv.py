@@ -9,7 +9,10 @@ from structlog.stdlib import get_logger
 
 from src.application.use_cases._shared.command_validators import non_empty
 from src.application.use_cases._shared.entity_lookup import require_by_id
-from src.application.use_cases._shared.finalization import assert_periods_not_finalized
+from src.application.use_cases._shared.finalization import (
+    assert_months_open,
+    months_of,
+)
 from src.application.use_cases._shared.transactions import (
     classify_against_existing,
     delete_transactions_with_links,
@@ -153,12 +156,9 @@ class UploadCsvUseCase:
             # Guard every month the upload touches by the row's CURRENT date:
             # removed rows and in-app date-edited updates can live in a month
             # with no incoming rows (date moved across the period boundary).
-            await assert_periods_not_finalized(
+            await assert_months_open(
                 uow,
-                {
-                    (tx.date.year, tx.date.month)
-                    for tx in [*incoming, *removed, *partition.updated_existing]
-                },
+                months_of([*incoming, *removed, *partition.updated_existing]),
             )
 
             on_progress(2, 4, "Classifying transactions")

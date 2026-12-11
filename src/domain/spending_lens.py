@@ -30,9 +30,10 @@ from attrs import define, field
 from src.domain.categories import (
     CategoryBreakdown,
     CategoryGroupBreakdown,
+    CategoryLookup,
     group_category_breakdowns,
+    group_of,
 )
-from src.domain.constants import UNCATEGORIZED_GROUP_NAME
 from src.domain.entities.transaction import Transaction
 from src.domain.filters import (
     is_joint_row,
@@ -40,8 +41,7 @@ from src.domain.filters import (
     is_split_relevant,
     payer_of,
 )
-from src.domain.person_spending import signed_person_share
-from src.domain.splits import person_share
+from src.domain.splits import person_share, signed_person_share
 
 # Where a row's money came from, as the spending-flow chart draws it. Full-
 # amount lenses answer with the payer; a person's lens answers with the kind
@@ -207,7 +207,7 @@ def total_spending(lens: SpendingLens, txs: list[Transaction]) -> Decimal:
 def compute_breakdowns(
     lens: SpendingLens,
     txs: list[Transaction],
-    category_lookup: dict[str, tuple[UUID, str]],
+    category_lookup: CategoryLookup,
 ) -> list[CategoryGroupBreakdown]:
     """Per-category, rolled up per group, under the lens. The single
     accumulator: it selects rows itself so a caller cannot skip the predicate."""
@@ -240,7 +240,7 @@ def compute_breakdowns(
             personal_amounts=dict(cat_personal.get(cat, {})),
         )
         for cat, amount in cat_total.items()
-        for gid, gname in [category_lookup.get(cat, (None, UNCATEGORIZED_GROUP_NAME))]
+        for gid, gname in [group_of(category_lookup, cat)]
     ]
     return group_category_breakdowns(breakdowns)
 

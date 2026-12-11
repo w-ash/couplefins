@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterable, Mapping
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -8,7 +8,7 @@ from attrs import Attribute
 from src.domain.constants import AREA_TAG_PREFIX
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
-from src.domain.month_key import MAX_MONTH, assert_month_key
+from src.domain.months import MAX_MONTH, assert_month_key
 from src.domain.tags import check_one_in_namespace
 
 Scope = Literal["household", "personal", "all"]
@@ -51,15 +51,6 @@ def person_for_scope(scope: Scope, user: Person) -> UUID | None:
     return user.id if scope == "personal" else None
 
 
-def quantize_cents(value: Decimal) -> Decimal:
-    """attrs converter — monetary amounts persist as exact cents.
-
-    Guards against float dust arriving via JSON (e.g. a frontend float sum
-    of 20.369999999999997), which would keep a month from netting to zero.
-    """
-    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
 def non_empty(
     _instance: object,
     attribute: Attribute[str] | Attribute[bytes],
@@ -100,7 +91,7 @@ def positive_decimal(
 
 def month_range(_instance: object, attribute: Attribute[int], value: int) -> None:
     if not 1 <= value <= MAX_MONTH:
-        raise ValueError(f"{attribute.name} must be 1-12, got {value}")
+        raise ValueError(f"{attribute.name} must be 1-{MAX_MONTH}, got {value}")
 
 
 def optional_month_range(

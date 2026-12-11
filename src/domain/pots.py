@@ -30,7 +30,7 @@ from src.domain.filters import (
     in_spending_category,
     is_reconciliation_relevant,
 )
-from src.domain.splits import share_amounts
+from src.domain.splits import share_amounts, spent_share_amounts
 from src.domain.tags import tag_value
 
 
@@ -130,9 +130,8 @@ def compute_owner_funds(
         elif is_reconciliation_relevant(tx) and in_spending_category(
             tx, non_spending_categories
         ):
-            sign = 1 if tx.amount < 0 else -1
-            for person, amount in share_amounts(tx, person_ids).items():
-                spent[person] += sign * amount
+            for person, amount in spent_share_amounts(tx, person_ids).items():
+                spent[person] += amount
     return tuple(
         OwnerFunds(
             person_id=person,

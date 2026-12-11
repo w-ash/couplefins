@@ -11,26 +11,23 @@ upstream by `exclude_non_spending`.
 """
 
 from collections.abc import Sequence
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from uuid import UUID
 
 from src.domain.constants import CoupleDefaults, SplitDefaults
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError
 from src.domain.filters import depositor_of, is_joint_row, payer_of
+from src.domain.money import ZERO, to_cents
 
-_QUANTIZE_EXP = Decimal("0.01")
 _HUNDRED = Decimal(100)
-_ZERO = Decimal(0)
 
 
 def compute_shares(amount: Decimal, payer_percentage: int) -> tuple[Decimal, Decimal]:
     """Return (payer_share, other_share) for a transaction amount and split."""
     abs_amount = abs(amount)
     payer_pct = Decimal(payer_percentage)
-    payer_share = (abs_amount * payer_pct / _HUNDRED).quantize(
-        _QUANTIZE_EXP, rounding=ROUND_HALF_UP
-    )
+    payer_share = to_cents(abs_amount * payer_pct / _HUNDRED)
     other_share = abs_amount - payer_share
     return payer_share, other_share
 
@@ -116,7 +113,19 @@ def signed_share_amounts(
     amounts = share_amounts(tx, person_ids)
     if tx.amount >= 0:
         return amounts
-    return {person_id: _ZERO - amount for person_id, amount in amounts.items()}
+    return {person_id: ZERO - amount for person_id, amount in amounts.items()}
+
+
+def spent_share_amounts(
+    tx: Transaction, person_ids: Sequence[UUID]
+) -> dict[UUID, Decimal]:
+    """Return each owner's share of the row with spend sign: positive for
+    money out, negative for a refund. These are the shares of
+    `signed_share_amounts` negated, so they sum to -amount exactly."""
+    return {
+        person_id: ZERO - amount
+        for person_id, amount in signed_share_amounts(tx, person_ids).items()
+    }
 
 
 def person_share(
@@ -131,3 +140,11 @@ def person_share(
     if person_id == other:
         return other_amount
     raise InvariantViolationError(f"Person {person_id} is not one of the couple")
+
+
+def signed_person_share(
+    tx: Transaction, person_id: UUID, *, person_ids: Sequence[UUID]
+) -> Decimal:
+    """One person's share with spend sign: an expense adds, a refund subtracts."""
+    magnitude = person_share(tx, person_id, person_ids)
+    return magnitude if tx.amount < 0 else -magnitude

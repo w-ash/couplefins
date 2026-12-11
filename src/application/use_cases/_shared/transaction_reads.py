@@ -23,6 +23,7 @@ from src.domain.entities.category_group import is_spending_kind
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError, ValidationError
 from src.domain.filters import depositor_of, exclude_non_spending
+from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.splits import (
     owner_shares,
@@ -171,7 +172,7 @@ async def fetch_latest_spending_month(
     latest = await uow.transactions.get_latest_household_transaction_date(
         excluding_categories=ctx.non_spending_categories, year=year
     )
-    return (latest.year, latest.month) if latest else None
+    return month_of(latest) if latest else None
 
 
 async def resolve_period(

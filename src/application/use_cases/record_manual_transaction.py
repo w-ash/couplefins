@@ -9,10 +9,9 @@ from src.application.use_cases._shared.command_validators import (
     as_validation_error,
     non_empty,
     positive_decimal,
-    quantize_cents,
 )
 from src.application.use_cases._shared.finalization import (
-    assert_period_not_finalized,
+    assert_months_open,
 )
 from src.application.use_cases._shared.transaction_reads import fetch_listed_rows
 from src.application.use_cases._shared.transactions import manual_accounts
@@ -27,6 +26,8 @@ from src.domain.entities.co_owned_asset import ContributionKind
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import MANUAL_IMPORTER, Upload, manual_upload_id
 from src.domain.exceptions import ValidationError
+from src.domain.money import to_cents
+from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_owner_shares
 
@@ -41,7 +42,7 @@ class RecordManualTransactionCommand:
 
     account_name: str = field(validator=non_empty)
     date: date
-    amount: Decimal = field(converter=quantize_cents, validator=positive_decimal)
+    amount: Decimal = field(converter=to_cents, validator=positive_decimal)
     description: str = field(validator=non_empty)
     share_kind: ContributionKind
     owner_shares: Mapping[uuid.UUID, int]
@@ -148,9 +149,7 @@ class RecordManualTransactionUseCase:
         async with uow:
             couple = [p.id for p in await uow.persons.get_all()]
             as_validation_error(check_owner_shares, command.owner_shares, couple)
-            await assert_period_not_finalized(
-                uow, command.date.year, command.date.month
-            )
+            await assert_months_open(uow, [month_of(command.date)])
             account = await _manual_account(uow, command, couple)
             await _ensure_category(uow)
             amount = -command.amount

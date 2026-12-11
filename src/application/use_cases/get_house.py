@@ -43,6 +43,7 @@ from src.domain.house import (
     with_shortfalls,
 )
 from src.domain.loans import loan_figures
+from src.domain.months import month_of
 from src.domain.obligations import obligation_figures, recently_paid, upcoming
 from src.domain.pots import (
     OwnerFunds,
@@ -192,9 +193,7 @@ async def _real_sections(
         "recent_activity": _recent_activity(rows.joint, ctx, joint),
     }
     if asset is not None:
-        capital = capital_accounts(
-            rows.shares, ctx.person_ids, asset, (as_of.year, as_of.month)
-        )
+        capital = capital_accounts(rows.shares, ctx.person_ids, asset, month_of(as_of))
         real["put_in"] = put_in_section(
             ctx.person_ids,
             capital.by_kind,

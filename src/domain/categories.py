@@ -3,12 +3,16 @@ from uuid import UUID
 
 from attrs import Factory, define
 
+from src.domain.constants import UNCATEGORIZED_GROUP_NAME
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import (
     CategoryGroup,
     GroupKind,
     is_spending_kind,
 )
+
+type CategoryLookup = dict[str, tuple[UUID, str]]
+"""Each mapped category's (group id, group name), by category name."""
 
 
 @define(frozen=True, slots=True)
@@ -34,13 +38,18 @@ class CategoryGroupBreakdown:
 def build_category_lookup(
     categories: list[Category],
     category_groups: list[CategoryGroup],
-) -> dict[str, tuple[UUID, str]]:
+) -> CategoryLookup:
     group_names = {g.id: g.name for g in category_groups}
     return {
         c.name: (c.group_id, group_names.get(c.group_id, "Unknown"))
         for c in categories
         if c.group_id is not None
     }
+
+
+def group_of(lookup: CategoryLookup, category: str) -> tuple[UUID | None, str]:
+    """The group of a category; an unmapped one is in the Uncategorized group."""
+    return lookup.get(category, (None, UNCATEGORIZED_GROUP_NAME))
 
 
 def get_personal_included_categories(categories: list[Category]) -> set[str]:

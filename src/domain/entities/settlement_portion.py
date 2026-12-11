@@ -3,7 +3,7 @@ from uuid import UUID
 
 from attrs import define
 
-from src.domain.month_key import assert_month_key
+from src.domain.months import assert_month_key
 
 
 @define(frozen=True, slots=True)

@@ -4,8 +4,8 @@ from uuid import UUID
 import attrs
 from attrs import define
 
+from src.application.use_cases._shared.entity_lookup import require_all
 from src.domain.entities.category import Category
-from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -32,11 +32,9 @@ class BulkUpdateMappingsUseCase:
     ) -> BulkUpdateMappingsResult:
         async with uow:
             group_ids = list({entry.group_id for entry in command.mappings})
-            groups = await uow.category_groups.get_by_ids(group_ids)
-            found_ids = {g.id for g in groups}
-            missing = set(group_ids) - found_ids
-            if missing:
-                raise ValidationError(f"Category group {next(iter(missing))} not found")
+            await require_all(
+                uow.category_groups.get_by_ids, group_ids, "Category group"
+            )
 
             all_categories = await uow.categories.get_all()
             by_name = {c.name: c for c in all_categories}

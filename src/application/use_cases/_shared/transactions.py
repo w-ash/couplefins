@@ -1,8 +1,9 @@
 from collections.abc import Iterable, Sequence
 from uuid import UUID
 
+from src.application.use_cases._shared.entity_lookup import require_all
 from src.application.use_cases._shared.finalization import (
-    assert_periods_not_finalized,
+    assert_months_open,
     months_of,
 )
 from src.application.use_cases._shared.transaction_reads import fetch_account_rows
@@ -15,7 +16,6 @@ from src.domain.entities.account import Account
 from src.domain.entities.category import Category
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import Upload, manual_upload_id
-from src.domain.exceptions import NotFoundError
 from src.domain.filters import is_joint_row, payer_of
 from src.domain.parsing.importer import ImportContext, ParseResult
 from src.domain.parsing.monarch_csv import parse_monarch_export
@@ -192,11 +192,7 @@ async def load_uploads(
     upload_ids = sorted({tx.upload_id for tx in transactions}, key=str)
     if not upload_ids:
         return {}
-    uploads = {u.id: u for u in await uow.uploads.get_by_ids(upload_ids)}
-    missing = [i for i in upload_ids if i not in uploads]
-    if missing:
-        raise NotFoundError(f"Upload {missing[0]} not found")
-    return uploads
+    return await require_all(uow.uploads.get_by_ids, upload_ids, "Upload")
 
 
 async def load_rows_to_move(
@@ -208,5 +204,5 @@ async def load_rows_to_move(
     when any row's month is finalized.
     """
     rows = await fetch_account_rows(uow, account_ids)
-    await assert_periods_not_finalized(uow, months_of(rows))
+    await assert_months_open(uow, months_of(rows))
     return rows, await load_uploads(uow, rows)

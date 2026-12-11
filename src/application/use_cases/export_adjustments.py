@@ -6,7 +6,6 @@ from src.application.use_cases._shared.command_validators import (
     month_range,
     positive_int,
 )
-from src.application.use_cases._shared.date_math import month_bounds
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
@@ -16,6 +15,7 @@ from src.domain.entities.person import Person
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.export.adjustments import Adjustment, compute_adjustments
 from src.domain.export.csv_renderer import render_adjustment_csv
+from src.domain.months import month_bounds
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 

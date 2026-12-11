@@ -458,7 +458,7 @@ async def test_rejects_removal_from_finalized_month() -> None:
     )
     command = _make_command(csv_text=csv, person_id=person.id)
 
-    with pytest.raises(PeriodFinalizedError, match="2026-02"):
+    with pytest.raises(PeriodFinalizedError, match="February 2026"):
         await UploadCsvUseCase().execute(command, uow)
 
     checked = uow.reconciliation_periods.get_by_periods.call_args[0][0]
@@ -514,7 +514,7 @@ async def test_rejects_accepted_change_to_finalized_month() -> None:
         accepted_change_ids=frozenset({edited.id}),
     )
 
-    with pytest.raises(PeriodFinalizedError, match="2026-02"):
+    with pytest.raises(PeriodFinalizedError, match="February 2026"):
         await UploadCsvUseCase().execute(command, uow)
 
     checked = uow.reconciliation_periods.get_by_periods.call_args[0][0]
@@ -538,7 +538,7 @@ async def test_rejects_upload_to_finalized_month() -> None:
     ]
     command = _make_command()
 
-    with pytest.raises(PeriodFinalizedError, match="2026-01"):
+    with pytest.raises(PeriodFinalizedError, match="January 2026"):
         await UploadCsvUseCase().execute(command, uow)
 
     uow.commit.assert_not_called()

@@ -72,9 +72,9 @@ async def test_finalized_period_raises() -> None:
     existing = make_category_group_budget(year=2026, month=1)
     uow = make_mock_uow()
     uow.category_group_budgets.get_by_id.return_value = existing
-    uow.reconciliation_periods.get_by_period.return_value = make_reconciliation_period(
-        year=2026, month=1, is_finalized=True
-    )
+    uow.reconciliation_periods.get_by_periods.return_value = [
+        make_reconciliation_period(year=2026, month=1, is_finalized=True)
+    ]
 
     command = DeleteBudgetCommand(budget_id=existing.id, person_id=UUID(int=1))
     with pytest.raises(PeriodFinalizedError):
