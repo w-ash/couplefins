@@ -9,7 +9,7 @@ import { Page } from "@/components/Page";
 import { PersonAccountSettings } from "@/components/PersonAccountSettings";
 import { Section } from "@/components/Section";
 import { SettlementMerchantsEditor } from "@/components/SettlementMerchantsEditor";
-import { TokensSettings } from "@/components/TokensSettings";
+import { TokensSettings } from "@/components/tokens/TokensSettings";
 
 export function SettingsPage() {
   const { hash } = useLocation();

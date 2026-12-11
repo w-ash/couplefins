@@ -312,6 +312,73 @@ describe("TokensSettings", () => {
     await waitFor(() => expect(revoked).toHaveBeenCalledWith("t-live"));
   });
 
+  it("rotates a token keeping its length, or to a chosen date", async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post("/api/v1/tokens/:id/rotate", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(
+          { token: token({ id: "t-next" }), secret: SECRET },
+          { status: 201 },
+        );
+      }),
+    );
+    renderWithProviders(<TokensSettings />);
+
+    const live = await screen.findByRole("listitem", { name: "nightly-sync" });
+    await userEvent.click(within(live).getByRole("button", { name: "Rotate" }));
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Rotate nightly-sync")).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("radio", { name: /Same length as before/ }),
+    ).toBeChecked();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Rotate Token" }),
+    );
+    expect(await within(dialog).findByTestId("token-secret")).toHaveTextContent(
+      SECRET,
+    );
+    expect(sent[0]).toEqual({ scopes: ["tracker:read"], expires: null });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+
+    await userEvent.click(within(live).getByRole("button", { name: "Rotate" }));
+    dialog = screen.getByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("radio", { name: /On a date/ }),
+    );
+    const submit = within(dialog).getByRole("button", { name: "Rotate Token" });
+    expect(submit).toBeDisabled();
+    await userEvent.type(
+      within(dialog).getByLabelText("Expiry date"),
+      "2027-03-01",
+    );
+    await userEvent.click(submit);
+    await waitFor(() =>
+      expect(sent[1]).toEqual({
+        scopes: ["tracker:read"],
+        expires: "2027-03-01",
+      }),
+    );
+  });
+
+  it("ends an overlap", async () => {
+    const ended = vi.fn();
+    server.use(
+      http.post("/api/v1/tokens/:id/end-overlap", ({ params }) => {
+        ended(params.id);
+        return HttpResponse.json(
+          token({ id: "t-overlap", state: "superseded" }),
+        );
+      }),
+    );
+    renderWithProviders(<TokensSettings />);
+    const overlap = await screen.findByRole("listitem", { name: "old-sync" });
+    await userEvent.click(
+      within(overlap).getByRole("button", { name: "End Overlap" }),
+    );
+    await waitFor(() => expect(ended).toHaveBeenCalledWith("t-overlap"));
+  });
+
   it("says why no token can be created when no role is set up", async () => {
     server.use(getGetTokenRolesMockHandler([]));
     renderWithProviders(<TokensSettings />);
