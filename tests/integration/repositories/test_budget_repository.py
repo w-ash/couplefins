@@ -8,14 +8,12 @@ from src.infrastructure.persistence.repositories.category_group_budget_repositor
 from src.infrastructure.persistence.repositories.category_group_repository import (
     CategoryGroupRepository,
 )
-from src.infrastructure.persistence.repositories.person_repository import (
-    PersonRepository,
-)
 from tests.fixtures.factories import (
+    ALICE,
     make_category_group,
     make_category_group_budget,
-    make_person,
 )
+from tests.integration.seed import seed_person
 
 
 async def _seed_group(session: AsyncSession) -> str:
@@ -23,13 +21,6 @@ async def _seed_group(session: AsyncSession) -> str:
     await CategoryGroupRepository(session).save(group)
     await session.commit()
     return str(group.id)
-
-
-async def _seed_person(session: AsyncSession, name: str = "Alice") -> str:
-    person = make_person(name=name)
-    await PersonRepository(session).save(person)
-    await session.commit()
-    return str(person.id)
 
 
 async def test_get_by_month_happy_path(db_session: AsyncSession) -> None:
@@ -114,7 +105,8 @@ async def test_household_and_personal_coexist(db_session: AsyncSession) -> None:
     from uuid import UUID
 
     group_id = UUID(await _seed_group(db_session))
-    person_id = UUID(await _seed_person(db_session))
+    await seed_person(db_session)
+    person_id = ALICE.id
     repo = CategoryGroupBudgetRepository(db_session)
 
     household = make_category_group_budget(

@@ -3,9 +3,6 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.infrastructure.persistence.repositories.person_repository import (
-    PersonRepository,
-)
 from src.infrastructure.persistence.repositories.settlement_portion_repository import (
     SettlementPortionRepository,
 )
@@ -18,6 +15,7 @@ from tests.fixtures.factories import (
     make_settlement,
     make_settlement_portion,
 )
+from tests.integration.seed import seed_person
 
 
 async def test_get_all_returns_settlements_across_periods(
@@ -25,9 +23,7 @@ async def test_get_all_returns_settlements_across_periods(
 ) -> None:
     """The all-time ledger fetch returns every settlement. Ordering is not
     guaranteed — the ledger sorts payments chronologically itself."""
-    persons = PersonRepository(db_session)
-    await persons.save(ALICE)
-    await persons.save(BOB)
+    await seed_person(db_session, ALICE, BOB)
 
     repo = SettlementRepository(db_session)
     jan = make_settlement(
@@ -57,9 +53,7 @@ async def test_get_all_empty_db(db_session: AsyncSession) -> None:
 
 
 async def test_portions_round_trip(db_session: AsyncSession) -> None:
-    persons = PersonRepository(db_session)
-    await persons.save(ALICE)
-    await persons.save(BOB)
+    await seed_person(db_session, ALICE, BOB)
 
     repo = SettlementRepository(db_session)
     settlement = make_settlement(

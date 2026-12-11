@@ -4,47 +4,23 @@ from decimal import Decimal
 import attrs
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.domain.entities.co_owned_asset import CoOwnedAsset
-from src.domain.entities.loan import Loan
-from src.infrastructure.persistence.repositories.co_owned_asset_repository import (
-    CoOwnedAssetRepository,
-)
-from src.infrastructure.persistence.repositories.loan_repository import (
-    LoanRepository,
-)
 from src.infrastructure.persistence.repositories.obligation_repository import (
     ObligationRepository,
-)
-from src.infrastructure.persistence.repositories.person_repository import (
-    PersonRepository,
 )
 from src.infrastructure.persistence.repositories.transaction_repository import (
     TransactionRepository,
 )
-from src.infrastructure.persistence.repositories.upload_repository import (
-    UploadRepository,
-)
 from tests.fixtures.factories import (
     ALICE,
-    make_co_owned_asset,
-    make_loan,
     make_obligation,
     make_transaction,
-    make_upload,
 )
-from tests.integration.seed import save_transactions
-
-
-async def _asset_and_loan(session: AsyncSession) -> tuple[CoOwnedAsset, Loan]:
-    asset = make_co_owned_asset()
-    loan = make_loan(asset_id=asset.id)
-    await CoOwnedAssetRepository(session).save(asset)
-    await LoanRepository(session).save(loan)
-    return asset, loan
+from tests.integration.seed import save_transactions, seed_asset, seed_loan, seed_upload
 
 
 async def test_obligations_round_trip_in_due_order(db_session: AsyncSession) -> None:
-    asset, loan = await _asset_and_loan(db_session)
+    asset = await seed_asset(db_session)
+    loan = await seed_loan(db_session, asset)
     repo = ObligationRepository(db_session)
     tax = make_obligation(
         asset_id=asset.id,
@@ -69,7 +45,8 @@ async def test_obligations_round_trip_in_due_order(db_session: AsyncSession) -> 
 
 
 async def test_delete_and_delete_by_ids(db_session: AsyncSession) -> None:
-    asset, _ = await _asset_and_loan(db_session)
+    asset = await seed_asset(db_session)
+    await seed_loan(db_session, asset)
     repo = ObligationRepository(db_session)
     first, second, third = (make_obligation(asset_id=asset.id) for _ in range(3))
     await repo.save_batch([first, second, third])
@@ -83,10 +60,9 @@ async def test_delete_and_delete_by_ids(db_session: AsyncSession) -> None:
 async def test_deleting_the_paying_row_leaves_the_obligation_unpaid(
     db_session: AsyncSession,
 ) -> None:
-    asset, _ = await _asset_and_loan(db_session)
-    upload = make_upload(person_id=ALICE.id)
-    await PersonRepository(db_session).save(ALICE)
-    await UploadRepository(db_session).save(upload)
+    asset = await seed_asset(db_session)
+    await seed_loan(db_session, asset)
+    upload = await seed_upload(db_session)
     [row] = await save_transactions(
         db_session,
         [make_transaction(upload_id=upload.id, payer_person_id=ALICE.id)],

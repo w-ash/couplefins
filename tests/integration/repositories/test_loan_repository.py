@@ -6,24 +6,15 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.domain.entities.co_owned_asset import CoOwnedAsset
-from src.infrastructure.persistence.repositories.co_owned_asset_repository import (
-    CoOwnedAssetRepository,
-)
 from src.infrastructure.persistence.repositories.loan_repository import (
     LoanRepository,
 )
 from tests.fixtures.factories import make_co_owned_asset, make_loan
-
-
-async def _asset(session: AsyncSession) -> CoOwnedAsset:
-    asset = make_co_owned_asset()
-    await CoOwnedAssetRepository(session).save(asset)
-    return asset
+from tests.integration.seed import seed_asset
 
 
 async def test_a_loan_round_trips(db_session: AsyncSession) -> None:
-    asset = await _asset(db_session)
+    asset = await seed_asset(db_session)
     repo = LoanRepository(db_session)
     loan = make_loan(
         asset_id=asset.id,
@@ -45,7 +36,7 @@ async def test_a_loan_round_trips(db_session: AsyncSession) -> None:
 async def test_a_replaced_loan_keeps_its_link_and_the_list_keeps_order(
     db_session: AsyncSession,
 ) -> None:
-    asset = await _asset(db_session)
+    asset = await seed_asset(db_session)
     repo = LoanRepository(db_session)
     old = make_loan(
         asset_id=asset.id,
@@ -69,7 +60,7 @@ async def test_a_replaced_loan_keeps_its_link_and_the_list_keeps_order(
 
 
 async def test_a_slug_is_unique(db_session: AsyncSession) -> None:
-    asset = await _asset(db_session)
+    asset = await seed_asset(db_session)
     repo = LoanRepository(db_session)
     await repo.save(make_loan(asset_id=asset.id))
 
@@ -78,7 +69,7 @@ async def test_a_slug_is_unique(db_session: AsyncSession) -> None:
 
 
 async def test_delete_removes_the_loan(db_session: AsyncSession) -> None:
-    asset = await _asset(db_session)
+    asset = await seed_asset(db_session)
     repo = LoanRepository(db_session)
     loan = make_loan(asset_id=asset.id)
     await repo.save(loan)

@@ -3,20 +3,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.infrastructure.persistence.repositories.account_repository import (
     AccountRepository,
 )
-from src.infrastructure.persistence.repositories.person_repository import (
-    PersonRepository,
-)
 from tests.fixtures.factories import (
     ALICE,
     make_account,
     make_joint_account,
 )
+from tests.integration.seed import seed_person
 
 
 async def test_add_missing_inserts_new_accounts_and_skips_existing(
     db_session: AsyncSession,
 ) -> None:
-    await PersonRepository(db_session).save(ALICE)
+    await seed_person(db_session)
     chase = make_account(name="Chase", owner_person_id=ALICE.id)
     joint = make_account(name="House", kind="joint")
     repo = AccountRepository(db_session)
@@ -30,7 +28,7 @@ async def test_add_missing_inserts_new_accounts_and_skips_existing(
 
 
 async def test_get_by_ids_and_delete_by_ids(db_session: AsyncSession) -> None:
-    await PersonRepository(db_session).save(ALICE)
+    await seed_person(db_session)
     chase = make_account(name="Chase", owner_person_id=ALICE.id)
     amex = make_account(name="Amex", owner_person_id=ALICE.id)
     joint = make_joint_account("Joint Checking")

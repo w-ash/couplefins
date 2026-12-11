@@ -6,42 +6,21 @@ import attrs
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.account import joint_account_id
-from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
-from src.domain.entities.upload import Upload
 from src.domain.parsing.importer import accounts_named_by
 from src.infrastructure.persistence.repositories.account_repository import (
     AccountRepository,
 )
-from src.infrastructure.persistence.repositories.person_repository import (
-    PersonRepository,
-)
 from src.infrastructure.persistence.repositories.transaction_repository import (
     TransactionRepository,
-)
-from src.infrastructure.persistence.repositories.upload_repository import (
-    UploadRepository,
 )
 from tests.fixtures.factories import (
     ALICE,
     BOB,
     make_joint_account,
     make_transaction,
-    make_upload,
 )
-from tests.integration.seed import save_transactions
-
-
-async def _seed_couple(session: AsyncSession) -> tuple[Person, Person, Upload]:
-    """Alice and Bob, and an upload of Alice's."""
-    alice = ALICE
-    bob = BOB
-    upload = make_upload(person_id=alice.id)
-    persons = PersonRepository(session)
-    await persons.save(alice)
-    await persons.save(bob)
-    await UploadRepository(session).save(upload)
-    return alice, bob, upload
+from tests.integration.seed import save_transactions, seed_upload
 
 
 async def _save_joint(session: AsyncSession, *txs: Transaction) -> None:
@@ -54,30 +33,26 @@ async def _save_joint(session: AsyncSession, *txs: Transaction) -> None:
 
 
 async def _seed_household_transactions(session: AsyncSession) -> None:
-    alice = ALICE
-    upload = make_upload(person_id=alice.id)
-
-    await PersonRepository(session).save(alice)
-    await UploadRepository(session).save(upload)
+    upload = await seed_upload(session)
 
     jan_tx = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 15),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
         amount=Decimal("-100.00"),
     )
     feb_tx = make_transaction(
         upload_id=upload.id,
         date=date(2026, 2, 10),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
         amount=Decimal("-60.00"),
     )
     non_household_tx = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 20),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=100,
         household=False,
         amount=Decimal("-30.00"),
@@ -113,34 +88,30 @@ async def test_household_by_date_range_boundary_dates(
     db_session: AsyncSession,
 ) -> None:
     repo = TransactionRepository(db_session)
-    alice = ALICE
-    upload = make_upload(person_id=alice.id)
-
-    await PersonRepository(db_session).save(alice)
-    await UploadRepository(db_session).save(upload)
+    upload = await seed_upload(db_session)
 
     start_tx = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 1),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
     )
     end_tx = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 31),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
     )
     before_tx = make_transaction(
         upload_id=upload.id,
         date=date(2025, 12, 31),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
     )
     after_tx = make_transaction(
         upload_id=upload.id,
         date=date(2026, 2, 1),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
     )
 
@@ -167,20 +138,20 @@ async def test_get_by_account_ids_and_original_date_range_coalesces_dates(
     """The dedup fetch spans every account asked for (the uploader's and a
     joint one) and matches on original_date-or-date."""
     repo = TransactionRepository(db_session)
-    alice, bob, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     joint_account = make_joint_account("Joint Checking")
     await AccountRepository(db_session).add_missing([joint_account])
 
     in_window = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 15),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         original_statement="IN WINDOW",
     )
     other_account = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 16),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         account="Amex",
         original_statement="OTHER ACCOUNT",
     )
@@ -196,19 +167,19 @@ async def test_get_by_account_ids_and_original_date_range_coalesces_dates(
         upload_id=upload.id,
         date=date(2026, 2, 20),
         original_date=date(2026, 1, 10),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         original_statement="EDITED OUT",
     )
     outside = make_transaction(
         upload_id=upload.id,
         date=date(2026, 2, 5),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         original_statement="OUTSIDE",
     )
     other_person = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 20),
-        payer_person_id=bob.id,
+        payer_person_id=BOB.id,
         original_statement="OTHER PERSON",
     )
     await save_transactions(
@@ -245,19 +216,12 @@ async def test_get_by_person_and_date_range_includes_beneficiary_rows(
     — e.g. a spotted front. A wholly personal row (pct=100) stays payer-only
     (v1.7.2)."""
     repo = TransactionRepository(db_session)
-    alice = ALICE
-    bob = BOB
-    upload = make_upload(person_id=alice.id)
-
-    persons = PersonRepository(db_session)
-    await persons.save(alice)
-    await persons.save(bob)
-    await UploadRepository(db_session).save(upload)
+    upload = await seed_upload(db_session, couple=True)
 
     spotted = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 10),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=0,
         household=False,
         tags=("bob",),
@@ -266,7 +230,7 @@ async def test_get_by_person_and_date_range_includes_beneficiary_rows(
     alice_own = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 12),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=100,
         household=False,
         tags=(),
@@ -276,14 +240,14 @@ async def test_get_by_person_and_date_range_includes_beneficiary_rows(
     await db_session.commit()
 
     bob_rows = await repo.get_by_person_and_date_range(
-        bob.id, date(2026, 1, 1), date(2026, 1, 31)
+        BOB.id, date(2026, 1, 1), date(2026, 1, 31)
     )
     bob_ids = {tx.id for tx in bob_rows}
     assert spotted.id in bob_ids
     assert alice_own.id not in bob_ids
 
     alice_rows = await repo.get_by_person_and_date_range(
-        alice.id, date(2026, 1, 1), date(2026, 1, 31)
+        ALICE.id, date(2026, 1, 1), date(2026, 1, 31)
     )
     alice_ids = {tx.id for tx in alice_rows}
     assert spotted.id in alice_ids
@@ -292,14 +256,11 @@ async def test_get_by_person_and_date_range_includes_beneficiary_rows(
 
 async def _seed_flagged_transaction(session: AsyncSession):
     """One saved transaction with both in-app flags set (linked + excluded)."""
-    alice = ALICE
-    upload = make_upload(person_id=alice.id)
-    await PersonRepository(session).save(alice)
-    await UploadRepository(session).save(upload)
+    upload = await seed_upload(session)
 
     tx = make_transaction(
         upload_id=upload.id,
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         merchant="Venmo",
         is_settlement=True,
         is_excluded=True,
@@ -354,25 +315,18 @@ async def test_get_all_settlement_relevant_spans_months_and_types(
     or household flag — shared, spotted, and personal splits — and excludes
     settlement transfers, excluded rows, and unsplit (pct=100) rows."""
     repo = TransactionRepository(db_session)
-    alice = ALICE
-    bob = BOB
-    upload = make_upload(person_id=alice.id)
-
-    persons = PersonRepository(db_session)
-    await persons.save(alice)
-    await persons.save(bob)
-    await UploadRepository(db_session).save(upload)
+    upload = await seed_upload(db_session, couple=True)
 
     shared_jan = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 15),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
     )
     spotted_mar = make_transaction(
         upload_id=upload.id,
         date=date(2026, 3, 10),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=0,
         household=False,
         tags=("bob",),
@@ -380,7 +334,7 @@ async def test_get_all_settlement_relevant_spans_months_and_types(
     personal_split_prev_year = make_transaction(
         upload_id=upload.id,
         date=date(2025, 11, 2),
-        payer_person_id=bob.id,
+        payer_person_id=BOB.id,
         payer_percentage=70,
         household=False,
         tags=("s70",),
@@ -388,21 +342,21 @@ async def test_get_all_settlement_relevant_spans_months_and_types(
     unsplit = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 20),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=100,
         household=True,
     )
     settlement_transfer = make_transaction(
         upload_id=upload.id,
         date=date(2026, 2, 1),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
         is_settlement=True,
     )
     excluded = make_transaction(
         upload_id=upload.id,
         date=date(2026, 2, 12),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
         is_excluded=True,
     )
@@ -437,19 +391,16 @@ async def test_latest_household_date_skips_excluded_categories(
     the latest date once its category is excluded; with nothing excluded
     it is the newest row."""
     repo = TransactionRepository(db_session)
-    alice = ALICE
-    upload = make_upload(person_id=alice.id)
-    await PersonRepository(db_session).save(alice)
-    await UploadRepository(db_session).save(upload)
+    upload = await seed_upload(db_session)
 
     dinner = make_transaction(
-        upload_id=upload.id, date=date(2026, 1, 20), payer_person_id=alice.id
+        upload_id=upload.id, date=date(2026, 1, 20), payer_person_id=ALICE.id
     )
     card_payment = make_transaction(
         upload_id=upload.id,
         date=date(2026, 2, 3),
         category="Credit Card Payment",
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
     )
     await save_transactions(db_session, [dinner, card_payment])
     await db_session.commit()
@@ -467,19 +418,16 @@ async def test_latest_household_date_scoped_to_a_year(
 ) -> None:
     """A named year anchors on its own latest month, not the newest overall."""
     repo = TransactionRepository(db_session)
-    alice = ALICE
-    upload = make_upload(person_id=alice.id)
-    await PersonRepository(db_session).save(alice)
-    await UploadRepository(db_session).save(upload)
+    upload = await seed_upload(db_session)
 
     await save_transactions(
         db_session,
         [
             make_transaction(
-                upload_id=upload.id, date=date(2024, 11, 4), payer_person_id=alice.id
+                upload_id=upload.id, date=date(2024, 11, 4), payer_person_id=ALICE.id
             ),
             make_transaction(
-                upload_id=upload.id, date=date(2026, 1, 20), payer_person_id=alice.id
+                upload_id=upload.id, date=date(2026, 1, 20), payer_person_id=ALICE.id
             ),
         ],
     )
@@ -511,7 +459,7 @@ async def test_latest_household_date_empty_db(db_session: AsyncSession) -> None:
 
 
 async def test_joint_row_round_trips_with_no_payer(db_session: AsyncSession) -> None:
-    _, _, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     joint = make_transaction(upload_id=upload.id, joint=True, account="Joint Checking")
     await _save_joint(db_session, joint)
 
@@ -523,31 +471,31 @@ async def test_joint_row_round_trips_with_no_payer(db_session: AsyncSession) -> 
 
 
 async def test_owner_shares_and_depositor_round_trip(db_session: AsyncSession) -> None:
-    alice, bob, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     joint = make_transaction(
         upload_id=upload.id,
         joint=True,
         account="Joint Checking",
         amount=Decimal("500.00"),
-        owner_shares={alice.id: 70, bob.id: 30},
-        depositor_person_id=bob.id,
+        owner_shares={ALICE.id: 70, BOB.id: 30},
+        depositor_person_id=BOB.id,
     )
     await _save_joint(db_session, joint)
 
     stored = await TransactionRepository(db_session).get_by_id(joint.id)
 
     assert stored is not None
-    assert stored.owner_shares == {alice.id: 70, bob.id: 30}
+    assert stored.owner_shares == {ALICE.id: 70, BOB.id: 30}
     assert all(isinstance(k, UUID) for k in stored.owner_shares)
-    assert stored.depositor_person_id == bob.id
+    assert stored.depositor_person_id == BOB.id
 
 
 async def test_settlement_reads_never_return_joint_rows(
     db_session: AsyncSession,
 ) -> None:
-    alice, _, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     split = make_transaction(
-        upload_id=upload.id, payer_person_id=alice.id, payer_percentage=50
+        upload_id=upload.id, payer_person_id=ALICE.id, payer_percentage=50
     )
     await save_transactions(db_session, [split])
     # A joint row with a split it should never have: the SQL filter still drops it.
@@ -571,13 +519,13 @@ async def test_update_mutable_fields_batch_preserves_joint_assignments(
     db_session: AsyncSession,
 ) -> None:
     """A re-import never clears a joint row's hand-set depositor or shares."""
-    alice, bob, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     joint = make_transaction(
         upload_id=upload.id,
         joint=True,
         account="Joint Checking",
-        owner_shares={alice.id: 60, bob.id: 40},
-        depositor_person_id=alice.id,
+        owner_shares={ALICE.id: 60, BOB.id: 40},
+        depositor_person_id=ALICE.id,
     )
     await _save_joint(db_session, joint)
     repo = TransactionRepository(db_session)
@@ -591,21 +539,21 @@ async def test_update_mutable_fields_batch_preserves_joint_assignments(
     stored = await repo.get_by_id(joint.id)
     assert stored is not None
     assert stored.merchant == "Renamed"
-    assert stored.owner_shares == {alice.id: 60, bob.id: 40}
-    assert stored.depositor_person_id == alice.id
+    assert stored.owner_shares == {ALICE.id: 60, BOB.id: 40}
+    assert stored.depositor_person_id == ALICE.id
 
 
 async def test_get_by_person_and_date_range_never_returns_joint_rows(
     db_session: AsyncSession,
 ) -> None:
-    alice, _, upload = await _seed_couple(db_session)
-    own = make_transaction(upload_id=upload.id, payer_person_id=alice.id)
+    upload = await seed_upload(db_session, couple=True)
+    own = make_transaction(upload_id=upload.id, payer_person_id=ALICE.id)
     await save_transactions(db_session, [own])
     joint = make_transaction(upload_id=upload.id, joint=True, account="Joint Checking")
     await _save_joint(db_session, joint)
 
     result = await TransactionRepository(db_session).get_by_person_and_date_range(
-        alice.id, date(2026, 1, 1), date(2026, 1, 31)
+        ALICE.id, date(2026, 1, 1), date(2026, 1, 31)
     )
 
     assert [tx.id for tx in result] == [own.id]
@@ -614,8 +562,8 @@ async def test_get_by_person_and_date_range_never_returns_joint_rows(
 async def test_get_by_date_range_payer_only_leaves_out_joint_rows(
     db_session: AsyncSession,
 ) -> None:
-    alice, _, upload = await _seed_couple(db_session)
-    own = make_transaction(upload_id=upload.id, payer_person_id=alice.id)
+    upload = await seed_upload(db_session, couple=True)
+    own = make_transaction(upload_id=upload.id, payer_person_id=ALICE.id)
     await save_transactions(db_session, [own])
     joint = make_transaction(upload_id=upload.id, joint=True, account="Joint Checking")
     await _save_joint(db_session, joint)
@@ -632,21 +580,21 @@ async def test_get_by_date_range_payer_only_leaves_out_joint_rows(
 async def test_get_by_account_ids_returns_every_row_of_those_accounts(
     db_session: AsyncSession,
 ) -> None:
-    alice, bob, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     alice_chase = make_transaction(
-        upload_id=upload.id, payer_person_id=alice.id, account="Chase"
+        upload_id=upload.id, payer_person_id=ALICE.id, account="Chase"
     )
     alice_chase_later = make_transaction(
         upload_id=upload.id,
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         account="Chase",
         date=date(2027, 6, 1),
     )
     bob_chase = make_transaction(
-        upload_id=upload.id, payer_person_id=bob.id, account="Chase"
+        upload_id=upload.id, payer_person_id=BOB.id, account="Chase"
     )
     alice_amex = make_transaction(
-        upload_id=upload.id, payer_person_id=alice.id, account="Amex"
+        upload_id=upload.id, payer_person_id=ALICE.id, account="Amex"
     )
     await save_transactions(
         db_session, [alice_chase, alice_chase_later, bob_chase, alice_amex]
@@ -670,16 +618,16 @@ async def test_get_by_account_ids_returns_every_row_of_those_accounts(
 async def test_rekey_batch_moves_personal_rows_into_a_joint_account(
     db_session: AsyncSession,
 ) -> None:
-    alice, _, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     personal = make_transaction(
         upload_id=upload.id,
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         account="Joint Checking",
         payer_percentage=50,
         household=False,
     )
     untouched = make_transaction(
-        upload_id=upload.id, payer_person_id=alice.id, account="Chase"
+        upload_id=upload.id, payer_person_id=ALICE.id, account="Chase"
     )
     await save_transactions(db_session, [personal, untouched])
     await AccountRepository(db_session).add_missing([
@@ -695,7 +643,7 @@ async def test_rekey_batch_moves_personal_rows_into_a_joint_account(
         payer_percentage=100,
         household=True,
         is_settlement=True,
-        depositor_person_id=alice.id,
+        depositor_person_id=ALICE.id,
         merchant="Ignored",
     )
     await repo.rekey_batch([joint])
@@ -709,18 +657,18 @@ async def test_rekey_batch_moves_personal_rows_into_a_joint_account(
 async def test_rekey_batch_back_to_personal_clears_joint_fields(
     db_session: AsyncSession,
 ) -> None:
-    alice, bob, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     joint = make_transaction(
         upload_id=upload.id,
         joint=True,
         account="Joint Checking",
-        owner_shares={alice.id: 60, bob.id: 40},
+        owner_shares={ALICE.id: 60, BOB.id: 40},
     )
     await _save_joint(db_session, joint)
     personal = make_transaction(
         id=joint.id,
         upload_id=upload.id,
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         account="Joint Checking",
     )
     await AccountRepository(db_session).add_missing(accounts_named_by([personal]))
@@ -731,7 +679,7 @@ async def test_rekey_batch_back_to_personal_clears_joint_fields(
 
     stored = await repo.get_by_id(joint.id)
     assert stored is not None
-    assert stored.payer_person_id == alice.id
+    assert stored.payer_person_id == ALICE.id
     assert stored.owner_shares is None
     assert stored.account_id == personal.account_id
 
@@ -741,23 +689,23 @@ async def test_get_by_tag_prefixes_returns_the_namespaces_outside_the_excluded(
 ) -> None:
     """All time and every account but the excluded, for each namespace;
     `share:` never matches `shared`."""
-    alice, _, upload = await _seed_couple(db_session)
+    upload = await seed_upload(db_session, couple=True)
     closing = make_transaction(
         upload_id=upload.id,
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         date=date(2024, 3, 1),
         tags=("shared", "share:closing"),
         is_excluded=True,
     )
     shared = make_transaction(
         upload_id=upload.id,
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         tags=("shared", "line:share"),
         original_statement="SHARED ONLY",
     )
     paydown = make_transaction(
         upload_id=upload.id,
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         tags=("loan:mortgage",),
         original_statement="PAYDOWN",
     )

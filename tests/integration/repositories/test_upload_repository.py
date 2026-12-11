@@ -7,9 +7,6 @@ from src.domain.entities.upload import MANUAL_IMPORTER
 from src.infrastructure.persistence.repositories.account_repository import (
     AccountRepository,
 )
-from src.infrastructure.persistence.repositories.person_repository import (
-    PersonRepository,
-)
 from src.infrastructure.persistence.repositories.transaction_repository import (
     TransactionRepository,
 )
@@ -24,14 +21,13 @@ from tests.fixtures.factories import (
     make_transaction,
     make_upload,
 )
-from tests.integration.seed import save_transactions
+from tests.integration.seed import save_transactions, seed_person
 
 
 async def test_uploads_with_transactions_in_range(db_session: AsyncSession) -> None:
-    person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    await person_repo.save(ALICE)
+    await seed_person(db_session)
 
     jan_upload = make_upload(person_id=ALICE.id, filename="jan.csv")
     feb_upload = make_upload(person_id=ALICE.id, filename="feb.csv")
@@ -60,10 +56,9 @@ async def test_uploads_with_transactions_in_range(db_session: AsyncSession) -> N
 
 
 async def test_excludes_out_of_range(db_session: AsyncSession) -> None:
-    person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    await person_repo.save(ALICE)
+    await seed_person(db_session)
 
     upload = make_upload(person_id=ALICE.id)
     await up_repo.save(upload)
@@ -83,10 +78,9 @@ async def test_excludes_out_of_range(db_session: AsyncSession) -> None:
 
 
 async def test_excludes_other_persons(db_session: AsyncSession) -> None:
-    person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    await person_repo.save_batch([ALICE, BOB])
+    await seed_person(db_session, ALICE, BOB)
 
     bob_upload = make_upload(person_id=BOB.id)
     await up_repo.save(bob_upload)
@@ -114,10 +108,9 @@ async def test_empty_person_ids(db_session: AsyncSession) -> None:
 
 
 async def test_get_all_with_transaction_counts(db_session: AsyncSession) -> None:
-    person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    await person_repo.save_batch([ALICE, BOB])
+    await seed_person(db_session, ALICE, BOB)
 
     alice_upload = make_upload(person_id=ALICE.id, filename="alice-jan.csv")
     bob_upload = make_upload(person_id=BOB.id, filename="bob-jan.csv")
@@ -169,11 +162,10 @@ async def test_get_all_with_transaction_counts(db_session: AsyncSession) -> None
 async def test_get_all_with_transaction_counts_empty_upload(
     db_session: AsyncSession,
 ) -> None:
-    person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
     person = make_person(name="Test")
-    await person_repo.save(person)
+    await seed_person(db_session, person)
 
     upload = make_upload(person_id=person.id, filename="empty.csv")
     await up_repo.save(upload)
@@ -189,10 +181,9 @@ async def test_get_all_with_transaction_counts_empty_upload(
 
 
 async def test_no_duplicate_uploads(db_session: AsyncSession) -> None:
-    person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    await person_repo.save(ALICE)
+    await seed_person(db_session)
 
     upload = make_upload(person_id=ALICE.id)
     await up_repo.save(upload)
@@ -224,9 +215,8 @@ async def test_manual_uploads_are_neither_history_nor_an_import(
 ) -> None:
     """US-HOUSE-11: a manual upload holds hand-entered rows; it is left out
     of Upload history and never counts as the person's upload for a month."""
-    person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
-    await person_repo.save_batch([ALICE, BOB])
+    await seed_person(db_session, ALICE, BOB)
     imported = make_upload(person_id=ALICE.id, filename="alice-jan.csv")
     manual = make_upload(person_id=BOB.id, importer=MANUAL_IMPORTER)
     await up_repo.save_batch([imported, manual])
