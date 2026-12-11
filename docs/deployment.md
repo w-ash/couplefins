@@ -273,6 +273,11 @@ ALTER SEQUENCE work_item_ref_seq RESTART WITH 1;
 COMMIT;
 ```
 
+Keep step 2's sync job paused until the back-out is done and the import has run again:
+its money push (`PUT /api/ext/v1/money/snapshots`) works while the tracker is closed, and
+a push in between could leave `cost_line_snapshots.item_ref` naming refs that the second
+import gives to other items.
+
 The first nine tables are the ones the import writes; `priority_list_step_items` and
 `work_captures` hold foreign keys to `work_items`, so `TRUNCATE` needs them in the list
 (no `CASCADE`). People, service tokens, and the finance tables are not touched. Step 1's
