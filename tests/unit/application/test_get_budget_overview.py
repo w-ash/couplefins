@@ -52,14 +52,13 @@ async def test_returns_empty_overview_when_no_data() -> None:
 
 
 async def test_personal_scope_calls_get_by_year() -> None:
-    uow = make_mock_uow()
+    uow = make_mock_uow(persons=[ALICE, BOB])
     group = make_category_group()
     budget = make_category_group_budget(group_id=group.id, person_id=ALICE.id)
 
     uow.category_group_budgets.get_by_year.return_value = [budget]
     uow.category_group_budgets.get_all.return_value = [budget]
     uow.category_groups.get_all.return_value = [group]
-    uow.persons.get_all.return_value = [ALICE, BOB]
     uow.transactions.get_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(
@@ -170,8 +169,7 @@ def test_personal_scope_requires_person_id() -> None:
 async def test_transfer_rows_never_reach_the_budget() -> None:
     """A credit card payment is money movement: dropped in both scopes, and
     its group gets no status row."""
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [ALICE, BOB]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     food = make_category_group(name="Food & Dining")
     transfer, card_payment = make_transfer_group()
     uow.category_groups.get_all.return_value = [food, transfer]

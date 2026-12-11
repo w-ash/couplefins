@@ -9,17 +9,14 @@ from tests.fixtures.mocks import make_mock_uow
 
 
 async def test_enriches_with_person_names() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
 
     from src.domain.entities.upload import UploadWithCounts
 
     uow.uploads.get_all_with_transaction_counts.return_value = [
         UploadWithCounts(
-            id=alice.id,
-            person_id=alice.id,
+            id=ALICE.id,
+            person_id=ALICE.id,
             filename="alice-jan.csv",
             uploaded_at=datetime(2026, 1, 15, 10, 0, tzinfo=UTC),
             transaction_count=47,
@@ -28,8 +25,8 @@ async def test_enriches_with_person_names() -> None:
             date_range_end=date(2026, 1, 31),
         ),
         UploadWithCounts(
-            id=bob.id,
-            person_id=bob.id,
+            id=BOB.id,
+            person_id=BOB.id,
             filename="bob-jan.csv",
             uploaded_at=datetime(2026, 1, 14, 9, 0, tzinfo=UTC),
             transaction_count=38,

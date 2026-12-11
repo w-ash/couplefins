@@ -75,27 +75,19 @@ def _agent(state: ChangeState, **kw: object) -> TrackerChange:
 def _uow(
     changes: list[TrackerChange], extra: list[WorkItem] | None = None
 ) -> AsyncMock:
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [ALICE]
-    lists = {
-        "work_items": [PROJECT, TASK, *(extra or [])],
-        "work_dates": [],
-        "places": [],
-        "parties": [],
-        "priority_lists": [],
-        "captures": [],
-    }
-    for name, rows in lists.items():
-        repo = AsyncMock()
-        repo.list_all.return_value = rows
-        setattr(uow, name, repo)
-    for name in ("work_links", "work_item_places"):
-        repo = AsyncMock()
+    uow = make_mock_uow(persons=[ALICE])
+    uow.work_items.list_all.return_value = [PROJECT, TASK, *(extra or [])]
+    for repo in (
+        uow.work_dates,
+        uow.places,
+        uow.parties,
+        uow.priority_lists,
+        uow.captures,
+    ):
+        repo.list_all.return_value = []
+    for repo in (uow.work_links, uow.work_item_places):
         repo.list_active.return_value = []
-        setattr(uow, name, repo)
-    uow.former_ids = AsyncMock()
     uow.former_ids.list_all.return_value = {}
-    uow.tracker_changes = AsyncMock()
     uow.tracker_changes.list_all.return_value = changes
     uow.tracker_changes.last_change_times.return_value = {}
     uow.tracker_changes.list_by_state.side_effect = lambda state: [

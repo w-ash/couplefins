@@ -182,7 +182,6 @@ class TestNestedIntegration:
             # Outer loop resumes:
             FakeScript(events=[TextDelta(text="Here's what I found.")]),
         ])
-        alice = ALICE
         command = ChatCommand(
             messages=[{"role": "user", "content": "audit our year"}],
             system=[],
@@ -191,8 +190,8 @@ class TestNestedIntegration:
             max_turns=4,
             max_tokens=16384,
             effort="high",
-            current_user=alice,
-            persons=[alice],
+            current_user=ALICE,
+            persons=[ALICE],
         )
 
         events = [e async for e in ChatUseCase(fake, execute_tool).execute(command)]

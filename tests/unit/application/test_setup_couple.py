@@ -29,10 +29,8 @@ def _make_use_case() -> SetupCoupleUseCase:
 
 async def test_creates_both_persons_and_commits() -> None:
     uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
     uow.persons.count.return_value = 0
-    uow.persons.save_batch.return_value = [alice, bob]
+    uow.persons.save_batch.return_value = [ALICE, BOB]
 
     result = await _make_use_case().execute(_make_command(), uow)
 

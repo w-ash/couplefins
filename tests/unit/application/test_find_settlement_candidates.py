@@ -31,8 +31,7 @@ class TestFindSettlementCandidates:
     ) -> None:
         # Today is past the span's end → the window clamps to today.
         _freeze_today(monkeypatch, date(2026, 4, 15))
-        uow = make_mock_uow()
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         # Outstanding March balance → span = (2026-03, 2026-03).
         uow.transactions.get_all_settlement_relevant.return_value = [
             make_transaction(
@@ -68,8 +67,7 @@ class TestFindSettlementCandidates:
     ) -> None:
         # Today is inside the span → the span's own end wins the clamp.
         _freeze_today(monkeypatch, date(2026, 2, 1))
-        uow = make_mock_uow()
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         uow.transactions.get_all_settlement_relevant.return_value = [
             make_transaction(
                 date=date(2026, 1, 10),
@@ -100,8 +98,7 @@ class TestFindSettlementCandidates:
         """Venmo legs live in the Transfer group — excluded from spending, but
         the candidate finder must still see them."""
         _freeze_today(monkeypatch, date(2026, 4, 15))
-        uow = make_mock_uow()
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         transfer_group = make_category_group(name="Transfer", kind="transfer")
         uow.categories.get_all.return_value = [
             make_category(name="Transfer", group_id=transfer_group.id)
@@ -138,8 +135,7 @@ class TestFindSettlementCandidates:
         # The couple owes an old March balance and settles it with a transfer
         # dated today (after the span) — it must appear in the default search.
         _freeze_today(monkeypatch, date(2026, 4, 15))
-        uow = make_mock_uow()
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         uow.transactions.get_all_settlement_relevant.return_value = [
             make_transaction(
                 date=date(2026, 3, 10),
@@ -181,8 +177,7 @@ class TestFindSettlementCandidates:
         uow.transactions.get_all_settlement_relevant.assert_not_called()
 
     async def test_nothing_outstanding_yields_no_candidates(self) -> None:
-        uow = make_mock_uow()
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
 
         command = FindSettlementCandidatesCommand(amount=Decimal("100.00"))
         result = await FindSettlementCandidatesUseCase().execute(command, uow)

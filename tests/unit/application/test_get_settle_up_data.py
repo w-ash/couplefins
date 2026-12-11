@@ -21,8 +21,6 @@ from tests.fixtures.mocks import make_mock_uow
 
 
 def _setup_uow(
-    alice,
-    bob,
     *,
     transactions: list | None = None,
     settlements: list | None = None,
@@ -31,22 +29,18 @@ def _setup_uow(
     groups: list | None = None,
     uploads: list | None = None,
 ):
-    """Wire both the ledger fetches (all-time) and the month audit fetches
-    from one dataset — mirroring a database where they are the same rows."""
+    """One dataset behind both the ledger fetches (all-time) and the month
+    audit fetches, as in a database where they are the same rows."""
     group = groups[0] if groups else make_category_group()
     category = (categories or [make_category(group_id=group.id)])[0]
-    txs = transactions or []
-
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [alice, bob]
-    uow.categories.get_all.return_value = categories or [category]
-    uow.category_groups.get_all.return_value = groups or [group]
-    # Ledger (all-time) fetches
-    uow.transactions.get_all_settlement_relevant.return_value = txs
-    uow.settlements.get_all.return_value = settlements or []
-    uow.settlement_portions.get_all.return_value = portions or []
-    # Month audit fetches — callers pass month-scoped rows via these kwargs
-    uow.transactions.get_settlement_relevant_by_date_range.return_value = txs
+    uow = make_mock_uow(
+        persons=[ALICE, BOB],
+        transactions=transactions or [],
+        settlements=settlements or [],
+        portions=portions or [],
+        groups=groups or [group],
+        categories=categories or [category],
+    )
     uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = (
         uploads or []
     )
@@ -63,30 +57,26 @@ def _year(result, year: int):
 
 class TestGetSettleUpData:
     async def test_returns_month_and_year_balances(self) -> None:
-        alice = ALICE
-        bob = BOB
         tx = make_transaction(
             date=date(2026, 1, 15),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             amount=Decimal("-100.00"),
             payer_percentage=50,
         )
         settlement = make_settlement(
             amount=Decimal("30.00"),
-            from_person_id=bob.id,
-            to_person_id=alice.id,
+            from_person_id=BOB.id,
+            to_person_id=ALICE.id,
             settled_at=datetime(2026, 2, 1, tzinfo=UTC),
         )
         portion = make_settlement_portion(
             settlement_id=settlement.id, year=2026, month=1, amount=Decimal("30.00")
         )
         uow = _setup_uow(
-            alice,
-            bob,
             transactions=[tx],
             settlements=[settlement],
             portions=[portion],
-            uploads=[make_upload(person_id=alice.id)],
+            uploads=[make_upload(person_id=ALICE.id)],
         )
 
         command = GetSettleUpDataCommand(year=2026, month=1)
@@ -97,12 +87,12 @@ class TestGetSettleUpData:
         jan = _month(result, 2026, 1)
         assert jan.charged is not None
         assert jan.charged.amount == Decimal("50.00")
-        assert jan.charged.from_person_id == bob.id
+        assert jan.charged.from_person_id == BOB.id
         assert jan.paid is not None
         assert jan.paid.amount == Decimal("30.00")
         assert jan.balance is not None
         assert jan.balance.amount == Decimal("20.00")
-        assert jan.balance.from_person_id == bob.id
+        assert jan.balance.from_person_id == BOB.id
         assert jan.status is MonthSettlementStatus.PARTIALLY_SETTLED
 
         year = _year(result, 2026)
@@ -124,15 +114,13 @@ class TestGetSettleUpData:
     async def test_month_row_is_the_drilldown_figure(self) -> None:
         """The month row and its drill-down Summary read the same object —
         the original bug was two computations disagreeing."""
-        alice = ALICE
-        bob = BOB
         tx = make_transaction(
             date=date(2026, 1, 15),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             amount=Decimal("-100.00"),
             payer_percentage=50,
         )
-        uow = _setup_uow(alice, bob, transactions=[tx])
+        uow = _setup_uow(transactions=[tx])
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2026, month=1), uow
@@ -146,25 +134,23 @@ class TestGetSettleUpData:
         assert rows[0].balance.amount == Decimal("50.00")
 
     async def test_settled_month_reads_settled(self) -> None:
-        alice = ALICE
-        bob = BOB
         tx = make_transaction(
             date=date(2026, 1, 15),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             amount=Decimal("-100.00"),
             payer_percentage=50,
         )
         settlement = make_settlement(
             amount=Decimal("50.00"),
-            from_person_id=bob.id,
-            to_person_id=alice.id,
+            from_person_id=BOB.id,
+            to_person_id=ALICE.id,
             settled_at=datetime(2026, 2, 1, tzinfo=UTC),
         )
         portion = make_settlement_portion(
             settlement_id=settlement.id, year=2026, month=1, amount=Decimal("50.00")
         )
         uow = _setup_uow(
-            alice, bob, transactions=[tx], settlements=[settlement], portions=[portion]
+            transactions=[tx], settlements=[settlement], portions=[portion]
         )
 
         result = await GetSettleUpDataUseCase().execute(
@@ -180,19 +166,17 @@ class TestGetSettleUpData:
     async def test_month_paid_past_charges_swings_direction(self) -> None:
         """The normal state: rent is settled in full, so a light month
         simply shows its balance the other way."""
-        alice = ALICE
-        bob = BOB
         tx = make_transaction(
             date=date(2026, 1, 15),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             amount=Decimal("-100.00"),
             payer_percentage=50,
         )
         # Bob owes Alice $50, but pays $1500 covering January.
         settlement = make_settlement(
             amount=Decimal("1500.00"),
-            from_person_id=bob.id,
-            to_person_id=alice.id,
+            from_person_id=BOB.id,
+            to_person_id=ALICE.id,
             settled_at=datetime(2026, 4, 26, tzinfo=UTC),
         )
         portion = make_settlement_portion(
@@ -202,7 +186,7 @@ class TestGetSettleUpData:
             amount=Decimal("1500.00"),
         )
         uow = _setup_uow(
-            alice, bob, transactions=[tx], settlements=[settlement], portions=[portion]
+            transactions=[tx], settlements=[settlement], portions=[portion]
         )
 
         result = await GetSettleUpDataUseCase().execute(
@@ -214,36 +198,34 @@ class TestGetSettleUpData:
         assert jan.charged.amount == Decimal("50.00")
         assert jan.balance is not None
         assert jan.balance.amount == Decimal("1450.00")
-        assert jan.balance.from_person_id == alice.id  # swung
+        assert jan.balance.from_person_id == ALICE.id  # swung
         assert jan.status is MonthSettlementStatus.PARTIALLY_SETTLED
         year = _year(result, 2026)
         assert year.balance is not None
         assert year.balance.amount == Decimal("1450.00")
-        assert year.balance.from_person_id == alice.id
+        assert year.balance.from_person_id == ALICE.id
 
     async def test_multi_portion_settlement_covers_several_months(self) -> None:
         """A blanket lump stores one portion per covered month — including a
         month that had already swung the other way."""
-        alice = ALICE
-        bob = BOB
         txs = [
             make_transaction(
                 date=date(2026, 1, 15),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 amount=Decimal("-100.00"),
                 payer_percentage=50,
             ),
             make_transaction(
                 date=date(2026, 2, 10),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 amount=Decimal("-60.00"),
                 payer_percentage=50,
             ),
         ]
         catch_up = make_settlement(
             amount=Decimal("80.00"),
-            from_person_id=bob.id,
-            to_person_id=alice.id,
+            from_person_id=BOB.id,
+            to_person_id=ALICE.id,
             settled_at=datetime(2026, 3, 1, tzinfo=UTC),
         )
         portions = [
@@ -260,9 +242,7 @@ class TestGetSettleUpData:
                 amount=Decimal("30.00"),
             ),
         ]
-        uow = _setup_uow(
-            alice, bob, transactions=txs, settlements=[catch_up], portions=portions
-        )
+        uow = _setup_uow(transactions=txs, settlements=[catch_up], portions=portions)
         # The month drill-down only sees February's rows.
         uow.transactions.get_settlement_relevant_by_date_range.return_value = [txs[1]]
 
@@ -285,26 +265,22 @@ class TestGetSettleUpData:
     async def test_december_portion_counts_toward_the_old_year(self) -> None:
         """A January payment recorded against December belongs to the old
         year — expected every January."""
-        alice = ALICE
-        bob = BOB
         tx = make_transaction(
             date=date(2026, 12, 15),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             amount=Decimal("-100.00"),
             payer_percentage=50,
         )
         payment = make_settlement(
             amount=Decimal("50.00"),
-            from_person_id=bob.id,
-            to_person_id=alice.id,
+            from_person_id=BOB.id,
+            to_person_id=ALICE.id,
             settled_at=datetime(2027, 1, 4, tzinfo=UTC),
         )
         portion = make_settlement_portion(
             settlement_id=payment.id, year=2026, month=12, amount=Decimal("50.00")
         )
-        uow = _setup_uow(
-            alice, bob, transactions=[tx], settlements=[payment], portions=[portion]
-        )
+        uow = _setup_uow(transactions=[tx], settlements=[payment], portions=[portion])
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2027, month=1), uow
@@ -320,9 +296,7 @@ class TestGetSettleUpData:
         assert year_2027.balance is None
 
     async def test_years_padded_with_requested_and_current_year(self) -> None:
-        alice = ALICE
-        bob = BOB
-        uow = _setup_uow(alice, bob)
+        uow = _setup_uow()
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2024, month=6), uow
@@ -337,22 +311,20 @@ class TestSettlementRelevantRows:
     async def test_non_household_split_rows_enter_balance_and_audit(self) -> None:
         """Spotted and personal-split rows (household=false) drive the
         settlement balance and appear in the audit splits."""
-        alice = ALICE
-        bob = BOB
         spotted = make_transaction(
             amount=Decimal("-40.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=0,
             household=False,
             tags=("bob",),
         )
         personal_split = make_transaction(
             amount=Decimal("-60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
             household=False,
         )
-        uow = _setup_uow(alice, bob, transactions=[spotted, personal_split])
+        uow = _setup_uow(transactions=[spotted, personal_split])
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2026, month=1), uow
@@ -362,18 +334,16 @@ class TestSettlementRelevantRows:
         jan = _month(result, 2026, 1)
         assert jan.charged is not None
         assert jan.charged.amount == Decimal("70.00")
-        assert jan.charged.from_person_id == bob.id
-        assert jan.charged.to_person_id == alice.id
+        assert jan.charged.from_person_id == BOB.id
+        assert jan.charged.to_person_id == ALICE.id
 
         by_payer = {ps.payer_person_id: ps for ps in result.payer_splits}
-        assert by_payer[alice.id].total_paid == Decimal("100.00")
-        assert by_payer[alice.id].transaction_count == 2
+        assert by_payer[ALICE.id].total_paid == Decimal("100.00")
+        assert by_payer[ALICE.id].transaction_count == 2
 
 
 class TestAuditSummaries:
     async def test_payer_splits_and_groups_populated(self) -> None:
-        alice = ALICE
-        bob = BOB
         food = make_category_group(name="Food & Dining")
         travel = make_category_group(name="Travel")
         food_cat = make_category(name="Dining Out", group_id=food.id)
@@ -383,20 +353,18 @@ class TestAuditSummaries:
         txs = [
             make_transaction(
                 category="Dining Out",
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 amount=Decimal("-100.00"),
                 payer_percentage=50,
             ),
             make_transaction(
                 category="Flights",
-                payer_person_id=bob.id,
+                payer_person_id=BOB.id,
                 amount=Decimal("-200.00"),
                 payer_percentage=70,
             ),
         ]
         uow = _setup_uow(
-            alice,
-            bob,
             transactions=txs,
             categories=[food_cat, travel_cat],
             groups=[food, travel],
@@ -411,20 +379,20 @@ class TestAuditSummaries:
         # Per-payer aggregate
         assert len(result.payer_splits) == 2
         by_payer = {ps.payer_person_id: ps for ps in result.payer_splits}
-        assert by_payer[alice.id].total_paid == Decimal("100.00")
-        assert by_payer[alice.id].total_share == Decimal("50.00")
-        assert by_payer[alice.id].transaction_count == 1
-        assert by_payer[bob.id].total_paid == Decimal("200.00")
-        assert by_payer[bob.id].total_share == Decimal("140.00")
-        assert by_payer[bob.id].transaction_count == 1
+        assert by_payer[ALICE.id].total_paid == Decimal("100.00")
+        assert by_payer[ALICE.id].total_share == Decimal("50.00")
+        assert by_payer[ALICE.id].transaction_count == 1
+        assert by_payer[BOB.id].total_paid == Decimal("200.00")
+        assert by_payer[BOB.id].total_share == Decimal("140.00")
+        assert by_payer[BOB.id].transaction_count == 1
 
         # Per-(payer x group) — Travel sorts before Food & Dining (larger total)
         assert len(result.payer_group_splits) == 2
         assert result.payer_group_splits[0].group_name == "Travel"
-        assert result.payer_group_splits[0].payer_person_id == bob.id
+        assert result.payer_group_splits[0].payer_person_id == BOB.id
         assert result.payer_group_splits[0].total_paid == Decimal("200.00")
         assert result.payer_group_splits[1].group_name == "Food & Dining"
-        assert result.payer_group_splits[1].payer_person_id == alice.id
+        assert result.payer_group_splits[1].payer_person_id == ALICE.id
 
         # The audit-row sum (paid - share) reconciles to the month's charge.
         # Alice fronted $100, owes $50 of it — Bob owes Alice $50.
@@ -432,16 +400,14 @@ class TestAuditSummaries:
         # Net: Alice owes Bob $10 → charged: from=Alice, to=Bob, $10.
         jan = _month(result, 2026, 1)
         assert jan.charged is not None
-        assert jan.charged.from_person_id == alice.id
-        assert jan.charged.to_person_id == bob.id
+        assert jan.charged.from_person_id == ALICE.id
+        assert jan.charged.to_person_id == BOB.id
         assert jan.charged.amount == Decimal("10.00")
 
 
 class TestFinalizationWarnings:
     def _setup_uow(
         self,
-        alice,
-        bob,
         *,
         uploads_for: list | None = None,
         has_balance: bool = False,
@@ -458,7 +424,7 @@ class TestFinalizationWarnings:
         if has_balance:
             txs.append(
                 make_transaction(
-                    payer_person_id=alice.id,
+                    payer_person_id=ALICE.id,
                     amount=Decimal("-100.00"),
                     payer_percentage=50,
                     category=category.name,
@@ -467,7 +433,7 @@ class TestFinalizationWarnings:
         if unmapped_category:
             txs.append(
                 make_transaction(
-                    payer_person_id=alice.id,
+                    payer_person_id=ALICE.id,
                     amount=Decimal("-10.00"),
                     payer_percentage=50,
                     category="Unmapped Thing",
@@ -477,8 +443,6 @@ class TestFinalizationWarnings:
         uploads = [make_upload(person_id=pid) for pid in (uploads_for or [])]
 
         uow = _setup_uow(
-            alice,
-            bob,
             transactions=txs,
             categories=categories,
             groups=[group],
@@ -494,9 +458,7 @@ class TestFinalizationWarnings:
         return uow
 
     async def test_warns_missing_upload(self) -> None:
-        alice = ALICE
-        bob = BOB
-        uow = self._setup_uow(alice, bob, uploads_for=[alice.id])
+        uow = self._setup_uow(uploads_for=[ALICE.id])
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2026, month=1), uow
@@ -504,11 +466,7 @@ class TestFinalizationWarnings:
         assert any("No upload from Bob" in w for w in result.finalization_warnings)
 
     async def test_warns_outstanding_balance_for_the_months_year(self) -> None:
-        alice = ALICE
-        bob = BOB
-        uow = self._setup_uow(
-            alice, bob, uploads_for=[alice.id, bob.id], has_balance=True
-        )
+        uow = self._setup_uow(uploads_for=[ALICE.id, BOB.id], has_balance=True)
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2026, month=1), uow
@@ -521,11 +479,7 @@ class TestFinalizationWarnings:
     async def test_ignores_a_balance_carried_by_another_year(self) -> None:
         """Locking a 2027 month answers for 2027 — a 2026 debt is not its
         problem."""
-        alice = ALICE
-        bob = BOB
-        uow = self._setup_uow(
-            alice, bob, uploads_for=[alice.id, bob.id], has_balance=True
-        )
+        uow = self._setup_uow(uploads_for=[ALICE.id, BOB.id], has_balance=True)
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2027, month=1), uow
@@ -533,11 +487,7 @@ class TestFinalizationWarnings:
         assert not any("Outstanding balance" in w for w in result.finalization_warnings)
 
     async def test_warns_unmapped_categories(self) -> None:
-        alice = ALICE
-        bob = BOB
-        uow = self._setup_uow(
-            alice, bob, uploads_for=[alice.id, bob.id], unmapped_category=True
-        )
+        uow = self._setup_uow(uploads_for=[ALICE.id, BOB.id], unmapped_category=True)
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2026, month=1), uow
@@ -545,9 +495,7 @@ class TestFinalizationWarnings:
         assert any("unmapped categories" in w for w in result.finalization_warnings)
 
     async def test_no_warnings_when_all_clear(self) -> None:
-        alice = ALICE
-        bob = BOB
-        uow = self._setup_uow(alice, bob, uploads_for=[alice.id, bob.id])
+        uow = self._setup_uow(uploads_for=[ALICE.id, BOB.id])
 
         result = await GetSettleUpDataUseCase().execute(
             GetSettleUpDataCommand(year=2026, month=1), uow
@@ -555,11 +503,7 @@ class TestFinalizationWarnings:
         assert result.finalization_warnings == []
 
     async def test_no_warnings_when_finalized(self) -> None:
-        alice = ALICE
-        bob = BOB
         uow = self._setup_uow(
-            alice,
-            bob,
             uploads_for=[],
             has_balance=True,
             unmapped_category=True,
@@ -573,13 +517,9 @@ class TestFinalizationWarnings:
 
 
 async def test_split_transfer_row_does_not_enter_the_ledger() -> None:
-    alice = ALICE
-    bob = BOB
     food = make_category_group(name="Food & Dining")
     transfer = make_category_group(name="Transfer", kind="transfer")
     uow = _setup_uow(
-        alice,
-        bob,
         groups=[food, transfer],
         categories=[
             make_category(name="Dining Out", group_id=food.id),
@@ -590,14 +530,14 @@ async def test_split_transfer_row_does_not_enter_the_ledger() -> None:
                 date=date(2026, 1, 5),
                 category="Dining Out",
                 amount=Decimal("-40.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 payer_percentage=50,
             ),
             make_transaction(
                 date=date(2026, 1, 6),
                 category="Credit Card Payment",
                 amount=Decimal("-900.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 payer_percentage=50,
             ),
         ],
@@ -610,4 +550,4 @@ async def test_split_transfer_row_does_not_enter_the_ledger() -> None:
     year = next(y for y in result.years if y.year == 2026)
     assert year.balance is not None
     assert year.balance.amount == Decimal("20.00")
-    assert year.balance.from_person_id == bob.id
+    assert year.balance.from_person_id == BOB.id

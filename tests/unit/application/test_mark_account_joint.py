@@ -65,8 +65,7 @@ def _row(
 
 
 def _uow(rows: list[Transaction]) -> AsyncMock:
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [ALICE, BOB]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.accounts.get_all.return_value = [
         make_account(id=PERSONAL_IDS[0], name=LABEL, owner_person_id=ALICE.id),
         make_account(id=PERSONAL_IDS[1], name=LABEL, owner_person_id=BOB.id),

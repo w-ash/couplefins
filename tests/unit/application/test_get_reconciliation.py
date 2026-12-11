@@ -23,10 +23,7 @@ def _make_command(year: int = 2026, month: int = 1) -> GetReconciliationCommand:
 
 
 async def test_happy_path_both_uploaded() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
 
     group = make_category_group(name="Food & Dining")
     category = make_category(name="Dining Out", group_id=group.id)
@@ -37,21 +34,21 @@ async def test_happy_path_both_uploaded() -> None:
         make_transaction(
             category="Dining Out",
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             category="Dining Out",
             amount=Decimal("-60.00"),
-            payer_person_id=bob.id,
+            payer_person_id=BOB.id,
             payer_percentage=50,
         ),
     ]
     uow.transactions.get_household_by_date_range.return_value = txs
 
     uploads = [
-        make_upload(person_id=alice.id),
-        make_upload(person_id=bob.id),
+        make_upload(person_id=ALICE.id),
+        make_upload(person_id=BOB.id),
     ]
     uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = uploads
 
@@ -72,24 +69,21 @@ async def test_happy_path_both_uploaded() -> None:
 async def test_settlement_covers_all_settlement_relevant_rows() -> None:
     """The settlement figure spans household AND non-household split rows,
     and is identical across scopes — both partners see the same number."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
 
     shared = make_transaction(
-        amount=Decimal("-100.00"), payer_person_id=alice.id, payer_percentage=50
+        amount=Decimal("-100.00"), payer_person_id=ALICE.id, payer_percentage=50
     )
     spotted = make_transaction(
         amount=Decimal("-40.00"),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=0,
         household=False,
         tags=("bob",),
     )
     personal_split = make_transaction(
         amount=Decimal("-60.00"),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
         household=False,
     )
@@ -109,9 +103,9 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
     expected = Decimal("120.00")
     for scope, person_id in (
         ("household", None),
-        ("all", alice.id),
-        ("all", bob.id),
-        ("personal", bob.id),
+        ("all", ALICE.id),
+        ("all", BOB.id),
+        ("personal", BOB.id),
     ):
         command = GetReconciliationCommand.from_month(
             2026, 1, scope=scope, person_id=person_id
@@ -119,8 +113,8 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
         result = await GetReconciliationUseCase().execute(command, uow)
         assert result.summary.settlement is not None, scope
         assert result.summary.settlement.amount == expected, scope
-        assert result.summary.settlement.from_person_id == bob.id, scope
-        assert result.summary.settlement.to_person_id == alice.id, scope
+        assert result.summary.settlement.from_person_id == BOB.id, scope
+        assert result.summary.settlement.to_person_id == ALICE.id, scope
 
     # The display set stays scope-appropriate: household scope shows only
     # the household row even though the settlement covers all three.
@@ -129,27 +123,24 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
 
 
 async def test_partial_upload_one_person() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
 
     txs = [
         make_transaction(
             amount=Decimal("-50.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
     uow.transactions.get_household_by_date_range.return_value = txs
     uow.uploads.get_by_person_ids_with_transactions_in_date_range.return_value = [
-        make_upload(person_id=alice.id)
+        make_upload(person_id=ALICE.id)
     ]
 
     result = await GetReconciliationUseCase().execute(_make_command(), uow)
 
-    alice_status = next(s for s in result.upload_statuses if s.person_id == alice.id)
-    bob_status = next(s for s in result.upload_statuses if s.person_id == bob.id)
+    alice_status = next(s for s in result.upload_statuses if s.person_id == ALICE.id)
+    bob_status = next(s for s in result.upload_statuses if s.person_id == BOB.id)
     assert alice_status.has_uploaded is True
     assert alice_status.upload_count == 1
     assert bob_status.has_uploaded is False
@@ -157,10 +148,7 @@ async def test_partial_upload_one_person() -> None:
 
 
 async def test_empty_month_no_transactions() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_household_by_date_range.return_value = []
 
     result = await GetReconciliationUseCase().execute(_make_command(), uow)
@@ -174,10 +162,7 @@ async def test_empty_month_no_transactions() -> None:
 
 
 async def test_unmapped_categories_detected() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.categories.get_all.return_value = [
         make_category(name="Dining Out"),
     ]
@@ -186,13 +171,13 @@ async def test_unmapped_categories_detected() -> None:
         make_transaction(
             category="Dining Out",
             amount=Decimal("-50.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             category="Unknown Service",
             amount=Decimal("-20.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
@@ -204,10 +189,7 @@ async def test_unmapped_categories_detected() -> None:
 
 
 async def test_multi_month_range_finalization_is_none() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_household_by_date_range.return_value = []
 
     command = GetReconciliationCommand.from_range(date(2026, 1, 1), date(2026, 3, 31))
@@ -222,10 +204,7 @@ async def test_multi_month_range_finalization_is_none() -> None:
 
 
 async def test_tags_passed_to_repository() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_household_by_date_range.return_value = []
 
     command = GetReconciliationCommand.from_month(
@@ -238,10 +217,7 @@ async def test_tags_passed_to_repository() -> None:
 
 
 async def test_no_tags_passes_none_to_repository() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_household_by_date_range.return_value = []
 
     command = GetReconciliationCommand.from_month(2026, 1)
@@ -264,10 +240,7 @@ def test_from_range_multi_month_no_single() -> None:
 async def test_transfer_rows_listed_but_left_out_of_the_math() -> None:
     """The Transactions page still shows card payments (with a badge); the
     summary, breakdowns, and settlement figure ignore them."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     food = make_category_group(name="Food & Dining")
     transfer, card_payment = make_transfer_group()
     uow.category_groups.get_all.return_value = [food, transfer]
@@ -278,13 +251,13 @@ async def test_transfer_rows_listed_but_left_out_of_the_math() -> None:
     dinner = make_transaction(
         category="Dining Out",
         amount=Decimal("-100.00"),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
     )
     payment = make_transaction(
         category="Credit Card Payment",
         amount=Decimal("-900.00"),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         payer_percentage=50,
     )
     uow.transactions.get_household_by_date_range.return_value = [dinner, payment]
@@ -308,16 +281,13 @@ async def test_transfer_rows_listed_but_left_out_of_the_math() -> None:
 async def test_tag_prefix_filters_the_rows_and_the_settlement() -> None:
     """`tag_prefix=line:` keeps the rows carrying a `line:` tag, in the list,
     the summary, and the settlement figure alike."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     mortgage = make_transaction(
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         amount=Decimal("-100.00"),
         tags=("shared", "line:mortgage"),
     )
-    dinner = make_transaction(payer_person_id=alice.id, amount=Decimal("-40.00"))
+    dinner = make_transaction(payer_person_id=ALICE.id, amount=Decimal("-40.00"))
     uow.transactions.get_household_by_date_range.return_value = [mortgage, dinner]
     uow.transactions.get_settlement_relevant_by_date_range.return_value = [
         mortgage,
@@ -332,4 +302,4 @@ async def test_tag_prefix_filters_the_rows_and_the_settlement() -> None:
     assert result.transactions == [mortgage]
     settlement = result.summary.settlement
     assert settlement is not None
-    assert (settlement.from_person_id, settlement.amount) == (bob.id, Decimal("50.00"))
+    assert (settlement.from_person_id, settlement.amount) == (BOB.id, Decimal("50.00"))

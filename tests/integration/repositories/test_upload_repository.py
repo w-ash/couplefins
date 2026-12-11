@@ -31,30 +31,29 @@ async def test_uploads_with_transactions_in_range(db_session: AsyncSession) -> N
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = ALICE
-    await person_repo.save(alice)
+    await person_repo.save(ALICE)
 
-    jan_upload = make_upload(person_id=alice.id, filename="jan.csv")
-    feb_upload = make_upload(person_id=alice.id, filename="feb.csv")
+    jan_upload = make_upload(person_id=ALICE.id, filename="jan.csv")
+    feb_upload = make_upload(person_id=ALICE.id, filename="feb.csv")
     await up_repo.save_batch([jan_upload, feb_upload])
 
     jan_tx = make_transaction(
         upload_id=jan_upload.id,
         date=date(2026, 1, 15),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         amount=Decimal("-50.00"),
     )
     feb_tx = make_transaction(
         upload_id=feb_upload.id,
         date=date(2026, 2, 10),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         amount=Decimal("-30.00"),
     )
     await save_transactions(db_session, [jan_tx, feb_tx])
     await db_session.commit()
 
     result = await up_repo.get_by_person_ids_with_transactions_in_date_range(
-        [alice.id], date(2026, 1, 1), date(2026, 1, 31)
+        [ALICE.id], date(2026, 1, 1), date(2026, 1, 31)
     )
     assert len(result) == 1
     assert result[0].id == jan_upload.id
@@ -64,22 +63,21 @@ async def test_excludes_out_of_range(db_session: AsyncSession) -> None:
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = ALICE
-    await person_repo.save(alice)
+    await person_repo.save(ALICE)
 
-    upload = make_upload(person_id=alice.id)
+    upload = make_upload(person_id=ALICE.id)
     await up_repo.save(upload)
 
     tx = make_transaction(
         upload_id=upload.id,
         date=date(2026, 3, 15),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
     )
     await save_transactions(db_session, [tx])
     await db_session.commit()
 
     result = await up_repo.get_by_person_ids_with_transactions_in_date_range(
-        [alice.id], date(2026, 1, 1), date(2026, 1, 31)
+        [ALICE.id], date(2026, 1, 1), date(2026, 1, 31)
     )
     assert result == []
 
@@ -88,23 +86,21 @@ async def test_excludes_other_persons(db_session: AsyncSession) -> None:
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = ALICE
-    bob = BOB
-    await person_repo.save_batch([alice, bob])
+    await person_repo.save_batch([ALICE, BOB])
 
-    bob_upload = make_upload(person_id=bob.id)
+    bob_upload = make_upload(person_id=BOB.id)
     await up_repo.save(bob_upload)
 
     tx = make_transaction(
         upload_id=bob_upload.id,
         date=date(2026, 1, 15),
-        payer_person_id=bob.id,
+        payer_person_id=BOB.id,
     )
     await save_transactions(db_session, [tx])
     await db_session.commit()
 
     result = await up_repo.get_by_person_ids_with_transactions_in_date_range(
-        [alice.id], date(2026, 1, 1), date(2026, 1, 31)
+        [ALICE.id], date(2026, 1, 1), date(2026, 1, 31)
     )
     assert result == []
 
@@ -121,25 +117,23 @@ async def test_get_all_with_transaction_counts(db_session: AsyncSession) -> None
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = ALICE
-    bob = BOB
-    await person_repo.save_batch([alice, bob])
+    await person_repo.save_batch([ALICE, BOB])
 
-    alice_upload = make_upload(person_id=alice.id, filename="alice-jan.csv")
-    bob_upload = make_upload(person_id=bob.id, filename="bob-jan.csv")
+    alice_upload = make_upload(person_id=ALICE.id, filename="alice-jan.csv")
+    bob_upload = make_upload(person_id=BOB.id, filename="bob-jan.csv")
     await up_repo.save_batch([alice_upload, bob_upload])
 
     tx1 = make_transaction(
         upload_id=alice_upload.id,
         date=date(2026, 1, 10),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         amount=Decimal("-50.00"),
         tags=("shared",),
     )
     tx2 = make_transaction(
         upload_id=alice_upload.id,
         date=date(2026, 1, 20),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         amount=Decimal("-30.00"),
         tags=(),
         payer_percentage=100,
@@ -148,7 +142,7 @@ async def test_get_all_with_transaction_counts(db_session: AsyncSession) -> None
     tx3 = make_transaction(
         upload_id=bob_upload.id,
         date=date(2026, 1, 15),
-        payer_person_id=bob.id,
+        payer_person_id=BOB.id,
         amount=Decimal("-100.00"),
         tags=("shared",),
     )
@@ -198,29 +192,28 @@ async def test_no_duplicate_uploads(db_session: AsyncSession) -> None:
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = ALICE
-    await person_repo.save(alice)
+    await person_repo.save(ALICE)
 
-    upload = make_upload(person_id=alice.id)
+    upload = make_upload(person_id=ALICE.id)
     await up_repo.save(upload)
 
     tx1 = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 10),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         merchant="Store A",
     )
     tx2 = make_transaction(
         upload_id=upload.id,
         date=date(2026, 1, 20),
-        payer_person_id=alice.id,
+        payer_person_id=ALICE.id,
         merchant="Store B",
     )
     await save_transactions(db_session, [tx1, tx2])
     await db_session.commit()
 
     result = await up_repo.get_by_person_ids_with_transactions_in_date_range(
-        [alice.id], date(2026, 1, 1), date(2026, 1, 31)
+        [ALICE.id], date(2026, 1, 1), date(2026, 1, 31)
     )
     assert len(result) == 1
     assert result[0].id == upload.id
@@ -233,15 +226,13 @@ async def test_manual_uploads_are_neither_history_nor_an_import(
     of Upload history and never counts as the person's upload for a month."""
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
-    alice = ALICE
-    bob = BOB
-    await person_repo.save_batch([alice, bob])
-    imported = make_upload(person_id=alice.id, filename="alice-jan.csv")
-    manual = make_upload(person_id=bob.id, importer=MANUAL_IMPORTER)
+    await person_repo.save_batch([ALICE, BOB])
+    imported = make_upload(person_id=ALICE.id, filename="alice-jan.csv")
+    manual = make_upload(person_id=BOB.id, importer=MANUAL_IMPORTER)
     await up_repo.save_batch([imported, manual])
     await save_transactions(
         db_session,
-        [make_transaction(upload_id=imported.id, payer_person_id=alice.id)],
+        [make_transaction(upload_id=imported.id, payer_person_id=ALICE.id)],
     )
     await AccountRepository(db_session).add_missing([make_joint_account("Escrow")])
     await TransactionRepository(db_session).save_batch([
@@ -253,10 +244,10 @@ async def test_manual_uploads_are_neither_history_nor_an_import(
 
     history = await up_repo.get_all_with_transaction_counts()
     in_range = await up_repo.get_by_person_ids_with_transactions_in_date_range(
-        [alice.id, bob.id], date(2026, 1, 1), date(2026, 1, 31)
+        [ALICE.id, BOB.id], date(2026, 1, 1), date(2026, 1, 31)
     )
     in_period = await up_repo.get_by_person_ids_with_transactions_in_period(
-        [alice.id, bob.id], 2026, 1
+        [ALICE.id, BOB.id], 2026, 1
     )
 
     assert [u.id for u in history] == [imported.id]

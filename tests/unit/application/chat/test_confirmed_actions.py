@@ -367,8 +367,7 @@ async def test_exec_bulk_passes_joint_changes_by_id() -> None:
     reach the use case keyed by person id."""
     user = ALICE
     deposit = make_transaction(joint=True, amount=Decimal("1600.00"))
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [ALICE, BOB]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_by_ids.return_value = [deposit]
     action = PendingAction(
         action_id=uuid4(),

@@ -185,9 +185,8 @@ class TestRecentActivity:
 
     @staticmethod
     async def _house(rows: list[Transaction]) -> GetHouseResult:
-        uow = make_mock_uow()
+        uow = make_mock_uow(persons=[ALICE, BOB])
         transfer, card_payment = make_transfer_group()
-        uow.persons.get_all.return_value = [ALICE, BOB]
         uow.category_groups.get_all.return_value = [transfer]
         uow.categories.get_all.return_value = [card_payment]
         uow.accounts.get_all.return_value = [TestRecentActivity.JOINT]
@@ -222,8 +221,7 @@ class TestRecentActivity:
         self,
     ) -> None:
         """Nothing real is read: no rows, loans, or obligations."""
-        uow = make_mock_uow()
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
 
         result = await GetHouseUseCase().execute(GetHouseCommand(), uow)
 
@@ -354,9 +352,8 @@ class TestJointFunds:
 
     @staticmethod
     async def _house(rows: list[Transaction]) -> GetHouseResult:
-        uow = make_mock_uow()
+        uow = make_mock_uow(persons=[ALICE, BOB])
         transfer, card_payment = make_transfer_group()
-        uow.persons.get_all.return_value = [ALICE, BOB]
         uow.category_groups.get_all.return_value = [transfer]
         uow.categories.get_all.return_value = [card_payment]
         uow.accounts.get_all.return_value = [TestJointFunds.JOINT]
@@ -471,9 +468,8 @@ class TestOwnerShares:
         rows: Iterable[Transaction] = ROWS,
         joint_rows: Iterable[Transaction] | None = None,
     ) -> GetHouseResult:
-        uow = make_mock_uow()
+        uow = make_mock_uow(persons=[ALICE, BOB])
         transfer, card_payment = make_transfer_group()
-        uow.persons.get_all.return_value = [ALICE, BOB]
         uow.category_groups.get_all.return_value = [transfer]
         uow.categories.get_all.return_value = [card_payment]
         uow.co_owned_assets.get_current.return_value = TestOwnerShares.ASSET
@@ -667,8 +663,7 @@ class TestLoansAndObligations:
         joint_rows: Iterable[Transaction] = (),
     ) -> HouseFigures:
         cls = TestLoansAndObligations
-        uow = make_mock_uow()
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         uow.co_owned_assets.get_current.return_value = cls.ASSET
         uow.accounts.get_all.return_value = [cls.JOINT]
         uow.transactions.get_by_account_ids.return_value = list(joint_rows)

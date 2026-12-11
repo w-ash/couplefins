@@ -68,9 +68,7 @@ class TestRecordSettlement:
 
     async def test_links_transactions(self) -> None:
         tx = make_transaction(payer_person_id=ALICE.id)
-        uow = make_mock_uow()
-        uow.persons.get_by_ids.return_value = [ALICE, BOB]
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         set_passthrough_save(uow)
         uow.transactions.get_by_ids.return_value = [tx]
         uow.transactions.update_mutable_fields.return_value = tx
@@ -143,9 +141,7 @@ class TestRecordSettlement:
         # Real transfer legs: sender's leg negative, recipient's positive.
         tx1 = make_transaction(payer_person_id=ALICE.id)
         tx2 = make_transaction(payer_person_id=BOB.id, amount=Decimal("50.00"))
-        uow = make_mock_uow()
-        uow.persons.get_by_ids.return_value = [ALICE, BOB]
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         set_passthrough_save(uow)
         uow.transactions.get_by_ids.return_value = [tx1, tx2]
         uow.transactions.update_mutable_fields.return_value = tx1
@@ -165,9 +161,7 @@ class TestRecordSettlement:
         show Alice sent the money — the stored direction is Alice → Bob."""
         sent = make_transaction(payer_person_id=ALICE.id, amount=Decimal("-1500.00"))
         received = make_transaction(payer_person_id=BOB.id, amount=Decimal("1500.00"))
-        uow = make_mock_uow()
-        uow.persons.get_by_ids.return_value = [ALICE, BOB]
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         set_passthrough_save(uow)
         uow.transactions.get_by_ids.return_value = [sent, received]
         uow.transactions.update_mutable_fields.return_value = sent
@@ -186,9 +180,7 @@ class TestRecordSettlement:
     @pytest.mark.parametrize("sign", [Decimal(-1), Decimal(1)])
     async def test_single_leg_derives_both_sides(self, sign: Decimal) -> None:
         tx = make_transaction(payer_person_id=ALICE.id, amount=sign * 50)
-        uow = make_mock_uow()
-        uow.persons.get_by_ids.return_value = [ALICE, BOB]
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         set_passthrough_save(uow)
         uow.transactions.get_by_ids.return_value = [tx]
         uow.transactions.update_mutable_fields.return_value = tx
@@ -211,9 +203,7 @@ class TestRecordSettlement:
         # Two negative legs from different payers — two senders.
         tx1 = make_transaction(payer_person_id=ALICE.id)
         tx2 = make_transaction(payer_person_id=BOB.id)
-        uow = make_mock_uow()
-        uow.persons.get_by_ids.return_value = [ALICE, BOB]
-        uow.persons.get_all.return_value = [ALICE, BOB]
+        uow = make_mock_uow(persons=[ALICE, BOB])
         uow.transactions.get_by_ids.return_value = [tx1, tx2]
 
         command = RecordSettlementCommand(

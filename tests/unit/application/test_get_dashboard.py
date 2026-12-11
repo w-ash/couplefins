@@ -44,47 +44,25 @@ def _make_command(
     return GetDashboardCommand(year=year, month=month)
 
 
-def _set_transactions(uow, txs):
-    """Set both dashboard fetches from one list, mirroring the SQL filters:
-    household rows for spending, settlement-relevant rows for balances."""
-    uow.transactions.get_household_by_year.return_value = [
-        tx for tx in txs if tx.household and not tx.is_settlement
-    ]
-    uow.transactions.get_settlement_relevant_by_date_range.return_value = (
-        filter_split_transactions(txs)
-    )
-    uow.transactions.get_all_settlement_relevant.return_value = (
-        filter_split_transactions(txs)
-    )
-
-
-def _setup_uow_base(uow, alice, bob, *, groups=None, categories=None):
-    uow.persons.get_all.return_value = [alice, bob]
-    uow.category_groups.get_all.return_value = groups or []
-    uow.categories.get_all.return_value = categories or []
-
-
 async def test_happy_path_current_month() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
     group = make_category_group(name="Food & Dining")
     category = make_category(name="Dining Out", group_id=group.id)
-    _setup_uow_base(uow, alice, bob, groups=[group], categories=[category])
 
     txs = [
         make_transaction(
             date=date(2026, 3, 10),
             category="Dining Out",
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(
+        persons=[ALICE, BOB], groups=[group], categories=[category], transactions=txs
+    )
     uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = [
-        make_upload(person_id=alice.id),
-        make_upload(person_id=bob.id),
+        make_upload(person_id=ALICE.id),
+        make_upload(person_id=BOB.id),
     ]
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
@@ -97,12 +75,8 @@ async def test_happy_path_current_month() -> None:
 
 
 async def test_empty_month_zeroed_summary() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
-    _set_transactions(uow, [])
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=[])
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -113,32 +87,28 @@ async def test_empty_month_zeroed_summary() -> None:
 
 
 async def test_multi_month_history() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 2, 10),
             amount=Decimal("-80.00"),
-            payer_person_id=bob.id,
+            payer_person_id=BOB.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 3, 5),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -158,16 +128,12 @@ async def test_now_card_and_month_history_household_spending_agree() -> None:
     separately) plus a split row: the now-card's household_spending_month
     and the Month History figure for that same month must be one number,
     not two different 'household spending' metrics on the same page."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 3, 5),
             amount=Decimal("-60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
             household=True,
         ),
@@ -177,12 +143,12 @@ async def test_now_card_and_month_history_household_spending_agree() -> None:
         make_transaction(
             date=date(2026, 3, 12),
             amount=Decimal("-40.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=100,
             household=True,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -194,22 +160,18 @@ async def test_now_card_and_month_history_household_spending_agree() -> None:
 async def test_month_with_only_spotted_rows_appears_in_history() -> None:
     """A month whose only activity is non-household split rows still shows
     in month history with its settlement balance."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 2, 10),
             amount=Decimal("-40.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=0,
             household=False,
             tags=("bob",),
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -218,38 +180,34 @@ async def test_month_with_only_spotted_rows_appears_in_history() -> None:
     assert feb.month == 2
     assert feb.total_household_spending == Decimal(0)
     assert feb.settlement_amount == Decimal("40.00")
-    assert feb.settlement_from_person_id == bob.id
-    assert feb.settlement_to_person_id == alice.id
+    assert feb.settlement_from_person_id == BOB.id
+    assert feb.settlement_to_person_id == ALICE.id
     assert feb.is_settled is False
 
 
 async def test_ytd_aggregates_across_months() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 2, 10),
             amount=Decimal("-60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 3, 5),
             amount=Decimal("-40.00"),
-            payer_person_id=bob.id,
+            payer_person_id=BOB.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -259,32 +217,28 @@ async def test_ytd_aggregates_across_months() -> None:
     # Alice overpaid by $60 → Bob owes Alice $60.
     assert result.ytd_settlement is not None
     assert result.ytd_settlement.amount == Decimal("60.00")
-    assert result.ytd_settlement.from_person_id == bob.id
-    assert result.ytd_settlement.to_person_id == alice.id
+    assert result.ytd_settlement.from_person_id == BOB.id
+    assert result.ytd_settlement.to_person_id == ALICE.id
 
 
 async def test_ytd_excludes_future_months() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         # April is after March (the requested month)
         make_transaction(
             date=date(2026, 4, 10),
             amount=Decimal("-200.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -295,50 +249,43 @@ async def test_ytd_excludes_future_months() -> None:
 
 
 async def test_settlement_history_entries() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
     jan_entry = result.month_history[-1]
     assert jan_entry.month == 1
     assert jan_entry.settlement_amount == Decimal("50.00")
-    assert jan_entry.settlement_from_person_id == bob.id
-    assert jan_entry.settlement_to_person_id == alice.id
+    assert jan_entry.settlement_from_person_id == BOB.id
+    assert jan_entry.settlement_to_person_id == ALICE.id
 
 
 async def test_personal_household_share_nets_refund() -> None:
     """A refund on a household split must reduce the personal share, not
     inflate it — mirrors the sign-aware fix in _compute_personal_spending."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
+    uow = make_mock_uow(persons=[ALICE, BOB])
 
     txs = [
         make_transaction(
             date=date(2026, 3, 10),
             amount=Decimal("-200.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
             household=True,
         ),
         make_transaction(
             date=date(2026, 3, 12),
             amount=Decimal("60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
             household=True,
         ),
@@ -350,7 +297,7 @@ async def test_personal_household_share_nets_refund() -> None:
     uow.category_group_budgets.get_by_year.return_value = []
 
     command = GetDashboardCommand(
-        year=2026, month=3, scope="personal", person_id=alice.id
+        year=2026, month=3, scope="personal", person_id=ALICE.id
     )
     result = await GetDashboardUseCase().execute(command, uow)
 
@@ -379,26 +326,22 @@ def test_resolve_active_month_falls_back_to_current_when_no_txs() -> None:
 
 async def test_auto_month_picks_latest_unfinalized_with_txs() -> None:
     """The 'getting started' case: data exists but no reconciliations yet."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 2, 10),
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 3, 5),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     # No explicit month → auto-detect
     result = await GetDashboardUseCase().execute(_make_command(month=None), uow)
@@ -409,26 +352,22 @@ async def test_auto_month_picks_latest_unfinalized_with_txs() -> None:
 
 
 async def test_auto_month_skips_finalized_months() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 2, 10),
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 3, 5),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
     # March is finalized
     uow.reconciliation_periods.get_by_year.return_value = [
         make_reconciliation_period(year=2026, month=3, is_finalized=True),
@@ -445,20 +384,16 @@ async def test_auto_month_skips_finalized_months() -> None:
 
 
 async def test_month_with_full_settlement_is_settled() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     settled_at = datetime(2026, 2, 1, 12, 0, tzinfo=UTC)
     _set_settlements(
@@ -466,8 +401,8 @@ async def test_month_with_full_settlement_is_settled() -> None:
         (
             make_settlement(
                 amount=Decimal("50.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=settled_at,
             ),
             2026,
@@ -484,20 +419,16 @@ async def test_month_with_full_settlement_is_settled() -> None:
 
 
 async def test_month_with_partial_settlement_is_not_settled() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     partial_at = datetime(2026, 2, 1, 12, 0, tzinfo=UTC)
     _set_settlements(
@@ -505,8 +436,8 @@ async def test_month_with_partial_settlement_is_not_settled() -> None:
         (
             make_settlement(
                 amount=Decimal("30.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=partial_at,
             ),
             2026,
@@ -527,20 +458,16 @@ async def test_month_with_partial_settlement_is_not_settled() -> None:
 
 
 async def test_multiple_settlements_summing_to_full() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-200.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     earlier = datetime(2026, 2, 1, 10, 0, tzinfo=UTC)
     later = datetime(2026, 2, 5, 14, 0, tzinfo=UTC)
@@ -549,8 +476,8 @@ async def test_multiple_settlements_summing_to_full() -> None:
         (
             make_settlement(
                 amount=Decimal("60.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=earlier,
             ),
             2026,
@@ -559,8 +486,8 @@ async def test_multiple_settlements_summing_to_full() -> None:
         (
             make_settlement(
                 amount=Decimal("40.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=later,
             ),
             2026,
@@ -579,25 +506,19 @@ async def test_waived_settlement_counts_as_settled() -> None:
     """The waiver must be built via RecordWaivedSettlementUseCase rather than
     a hand-fabricated Settlement — a fabricated amount previously masked the
     v1.7.0 waiver no-op (the use case computing $0 and writing nothing)."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
-    set_passthrough_save(uow)
-
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-10.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
-    uow.persons.get_by_ids.return_value = [alice, bob]
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
+    set_passthrough_save(uow)
 
     waive_result = await RecordWaivedSettlementUseCase().execute(
-        RecordWaivedSettlementCommand(from_person_id=bob.id, to_person_id=alice.id),
+        RecordWaivedSettlementCommand(from_person_id=BOB.id, to_person_id=ALICE.id),
         uow,
     )
     # Bob owes Alice 50% of $10 — the use case derives this from the same
@@ -617,34 +538,30 @@ async def test_waived_settlement_counts_as_settled() -> None:
 
 
 async def test_ytd_total_settled_accumulates_across_months() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 2, 10),
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     _set_settlements(
         uow,
         (
             make_settlement(
                 amount=Decimal("50.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=datetime(2026, 2, 1, tzinfo=UTC),
             ),
             2026,
@@ -653,8 +570,8 @@ async def test_ytd_total_settled_accumulates_across_months() -> None:
         (
             make_settlement(
                 amount=Decimal("40.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=datetime(2026, 3, 1, tzinfo=UTC),
             ),
             2026,
@@ -670,41 +587,37 @@ async def test_ytd_total_settled_accumulates_across_months() -> None:
 async def test_ytd_total_settled_scoped_by_settled_at_year() -> None:
     """Annotation-independent: everything paid during the viewed year counts,
     including un-annotated payments; other years' payments do not."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     uow.settlements.get_all.return_value = [
         make_settlement(
             amount=Decimal("50.00"),
-            from_person_id=bob.id,
-            to_person_id=alice.id,
+            from_person_id=BOB.id,
+            to_person_id=ALICE.id,
             settled_at=datetime(2026, 2, 1, tzinfo=UTC),
         ),
         # No portions — falls back to its settled_at month; paid during
         # 2026, still counts.
         make_settlement(
             amount=Decimal("80.00"),
-            from_person_id=bob.id,
-            to_person_id=alice.id,
+            from_person_id=BOB.id,
+            to_person_id=ALICE.id,
             settled_at=datetime(2026, 4, 12, tzinfo=UTC),
         ),
         # Paid in a different year — excluded.
         make_settlement(
             amount=Decimal("999.00"),
-            from_person_id=bob.id,
-            to_person_id=alice.id,
+            from_person_id=BOB.id,
+            to_person_id=ALICE.id,
             settled_at=datetime(2025, 12, 31, tzinfo=UTC),
         ),
     ]
@@ -716,20 +629,16 @@ async def test_ytd_total_settled_scoped_by_settled_at_year() -> None:
 
 async def test_portion_decides_the_month_not_settled_at() -> None:
     """A March payment whose portion covers January settles January."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     settled_at = datetime(2026, 3, 1, 9, 0, tzinfo=UTC)
     _set_settlements(
@@ -737,8 +646,8 @@ async def test_portion_decides_the_month_not_settled_at() -> None:
         (
             make_settlement(
                 amount=Decimal("50.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=settled_at,
             ),
             2026,
@@ -760,27 +669,23 @@ async def test_portion_decides_the_month_not_settled_at() -> None:
 
 
 async def test_zero_balance_month_is_trivially_settled() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     # Both pay equally → settlement amount = 0
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 1, 20),
             amount=Decimal("-100.00"),
-            payer_person_id=bob.id,
+            payer_person_id=BOB.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -793,20 +698,16 @@ async def test_zero_balance_month_is_trivially_settled() -> None:
 async def test_month_paid_past_charges_swings_direction() -> None:
     """A month paid past its charges simply shows its balance the other
     way — the normal state, not a special case."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 1, 15),
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     # Bob owes Alice $50, but pays $200 covering January.
     _set_settlements(
@@ -814,8 +715,8 @@ async def test_month_paid_past_charges_swings_direction() -> None:
         (
             make_settlement(
                 amount=Decimal("200.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=datetime(2026, 2, 1, tzinfo=UTC),
             ),
             2026,
@@ -832,19 +733,19 @@ async def test_month_paid_past_charges_swings_direction() -> None:
     assert jan.settlement_amount == Decimal("50.00")
     assert jan.settlement_remaining == Decimal("150.00")
     # Direction follows the swung balance: Alice now owes Bob.
-    assert jan.settlement_from_person_id == alice.id
-    assert jan.settlement_to_person_id == bob.id
+    assert jan.settlement_from_person_id == ALICE.id
+    assert jan.settlement_to_person_id == BOB.id
 
     # The swing rides through the year-to-date net and the balance alike.
     assert result.ytd_net_settlement is not None
     assert result.ytd_net_settlement.amount == Decimal("150.00")
     assert result.outstanding_balance is not None
     assert result.outstanding_balance.amount == Decimal("150.00")
-    assert result.outstanding_balance.from_person_id == alice.id
-    assert result.outstanding_balance.to_person_id == bob.id
+    assert result.outstanding_balance.from_person_id == ALICE.id
+    assert result.outstanding_balance.to_person_id == BOB.id
     assert result.settlement_year.balance is not None
     assert result.settlement_year.balance.amount == Decimal("150.00")
-    assert result.settlement_year.balance.from_person_id == alice.id
+    assert result.settlement_year.balance.from_person_id == ALICE.id
     assert result.settlement_year.charged is not None
     assert result.settlement_year.charged.amount == Decimal("50.00")
     assert result.settlement_year.paid is not None
@@ -852,28 +753,24 @@ async def test_month_paid_past_charges_swings_direction() -> None:
 
 
 async def test_net_settlement_partial_payment() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2026, 3, 10),
             amount=Decimal("-200.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     _set_settlements(
         uow,
         (
             make_settlement(
                 amount=Decimal("30.00"),
-                from_person_id=bob.id,
-                to_person_id=alice.id,
+                from_person_id=BOB.id,
+                to_person_id=ALICE.id,
                 settled_at=datetime(2026, 4, 1, tzinfo=UTC),
             ),
             2026,
@@ -886,7 +783,7 @@ async def test_net_settlement_partial_payment() -> None:
     # $100 gross - $30 paid = $70 outstanding; the month reads as partial.
     assert result.outstanding_balance is not None
     assert result.outstanding_balance.amount == Decimal("70.00")
-    assert result.outstanding_balance.from_person_id == bob.id
+    assert result.outstanding_balance.from_person_id == BOB.id
     march = next(e for e in result.month_history if e.month == 3)
     assert march.settlement_status == "partially_settled"
 
@@ -894,26 +791,22 @@ async def test_net_settlement_partial_payment() -> None:
 async def test_settlement_year_covers_only_the_requested_year() -> None:
     """The settlement card answers for one calendar year — a prior year's
     open balance rides in the all-time figure but not this one."""
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
     txs = [
         make_transaction(
             date=date(2025, 11, 4),
             amount=Decimal("-300.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 2, 9),
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
     ]
-    _set_transactions(uow, txs)
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=txs)
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -923,16 +816,12 @@ async def test_settlement_year_covers_only_the_requested_year() -> None:
     assert result.settlement_year.year == 2026
     assert result.settlement_year.balance is not None
     assert result.settlement_year.balance.amount == Decimal("40.00")
-    assert result.settlement_year.balance.from_person_id == bob.id
+    assert result.settlement_year.balance.from_person_id == BOB.id
     assert result.settlement_year.span == ((2026, 2), (2026, 2))
 
 
 async def test_settlement_year_is_empty_for_a_year_without_activity() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
-    _set_transactions(uow, [])
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=[])
 
     result = await GetDashboardUseCase().execute(_make_command(year=2027), uow)
 
@@ -944,12 +833,8 @@ async def test_settlement_year_is_empty_for_a_year_without_activity() -> None:
 
 
 async def test_no_settlements_yields_zero_ytd_total() -> None:
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    _setup_uow_base(uow, alice, bob)
 
-    _set_transactions(uow, [])
+    uow = make_mock_uow(persons=[ALICE, BOB], transactions=[])
 
     result = await GetDashboardUseCase().execute(_make_command(), uow)
 
@@ -957,36 +842,28 @@ async def test_no_settlements_yields_zero_ytd_total() -> None:
 
 
 async def test_transfer_rows_excluded_from_dashboard_spending_and_ledger() -> None:
-    alice = ALICE
-    bob = BOB
-    uow = make_mock_uow()
     food = make_category_group(name="Food & Dining")
     transfer = make_category_group(name="Transfer", kind="transfer")
-    _setup_uow_base(
-        uow,
-        alice,
-        bob,
+    uow = make_mock_uow(
+        persons=[ALICE, BOB],
         groups=[food, transfer],
         categories=[
             make_category(name="Dining Out", group_id=food.id),
             make_category(name="Credit Card Payment", group_id=transfer.id),
         ],
-    )
-    _set_transactions(
-        uow,
-        [
+        transactions=[
             make_transaction(
                 date=date(2026, 3, 5),
                 category="Dining Out",
                 amount=Decimal("-100.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 payer_percentage=50,
             ),
             make_transaction(
                 date=date(2026, 3, 6),
                 category="Credit Card Payment",
                 amount=Decimal("-900.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 payer_percentage=50,
             ),
         ],
@@ -1003,22 +880,19 @@ async def test_transfer_rows_excluded_from_dashboard_spending_and_ledger() -> No
 async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
     """My spending = my share of household + my personal + what my partner
     spotted for me; excluded rows never count."""
-    alice = ALICE
-    bob = BOB
-    uow = make_mock_uow()
-    _setup_uow_base(uow, alice, bob)
+    uow = make_mock_uow(persons=[ALICE, BOB])
     txs = [
         make_transaction(
             date=date(2026, 3, 5),
             amount=Decimal("-200.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
             household=True,
         ),
         make_transaction(
             date=date(2026, 3, 6),
             amount=Decimal("-40.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=100,
             household=False,
             tags=(),
@@ -1026,7 +900,7 @@ async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
         make_transaction(
             date=date(2026, 3, 7),
             amount=Decimal("-30.00"),
-            payer_person_id=bob.id,
+            payer_person_id=BOB.id,
             payer_percentage=0,
             household=False,
             tags=("alice",),
@@ -1034,7 +908,7 @@ async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
         make_transaction(
             date=date(2026, 3, 8),
             amount=Decimal("-999.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             household=True,
             is_excluded=True,
         ),
@@ -1046,7 +920,7 @@ async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
     uow.category_group_budgets.get_by_year.return_value = []
 
     result = await GetDashboardUseCase().execute(
-        GetDashboardCommand(year=2026, month=3, scope="personal", person_id=alice.id),
+        GetDashboardCommand(year=2026, month=3, scope="personal", person_id=ALICE.id),
         uow,
     )
 
@@ -1062,24 +936,20 @@ async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
 
 
 async def test_household_card_nets_refunds() -> None:
-    alice = ALICE
-    bob = BOB
-    uow = make_mock_uow()
-    _setup_uow_base(uow, alice, bob)
-    _set_transactions(
-        uow,
-        [
+    uow = make_mock_uow(
+        persons=[ALICE, BOB],
+        transactions=[
             make_transaction(
                 date=date(2026, 3, 5),
                 amount=Decimal("-100.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 payer_percentage=50,
                 household=True,
             ),
             make_transaction(
                 date=date(2026, 3, 9),
                 amount=Decimal("30.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 payer_percentage=50,
                 household=True,
             ),
@@ -1096,27 +966,24 @@ async def test_household_card_nets_refunds() -> None:
 async def test_all_scope_nets_refunds_and_never_reads_below_household() -> None:
     """A household refund lowers both cards by the same amount, so the gap
     between "all" and "household" is exactly the personal rows."""
-    alice = ALICE
-    bob = BOB
-    uow = make_mock_uow()
-    _setup_uow_base(uow, alice, bob)
+    uow = make_mock_uow(persons=[ALICE, BOB])
     txs = [
         make_transaction(
             date=date(2026, 3, 5),
             amount=Decimal("-500.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             household=True,
         ),
         make_transaction(
             date=date(2026, 3, 9),
             amount=Decimal("50.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             household=True,
         ),
         make_transaction(
             date=date(2026, 3, 12),
             amount=Decimal("-100.00"),
-            payer_person_id=bob.id,
+            payer_person_id=BOB.id,
             payer_percentage=100,
             household=False,
             tags=(),
@@ -1124,7 +991,7 @@ async def test_all_scope_nets_refunds_and_never_reads_below_household() -> None:
         make_transaction(
             date=date(2026, 3, 13),
             amount=Decimal("-999.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             household=True,
             is_excluded=True,
         ),

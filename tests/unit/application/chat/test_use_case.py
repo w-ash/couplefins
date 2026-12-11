@@ -41,7 +41,6 @@ def _pause_script() -> FakeScript:
 
 
 def _command(fake_messages: list[dict[str, object]], max_turns: int) -> ChatCommand:
-    alice = ALICE
     return ChatCommand(
         messages=fake_messages,
         system=[],
@@ -50,8 +49,8 @@ def _command(fake_messages: list[dict[str, object]], max_turns: int) -> ChatComm
         max_turns=max_turns,
         max_tokens=16384,
         effort="high",
-        current_user=alice,
-        persons=[alice],
+        current_user=ALICE,
+        persons=[ALICE],
     )
 
 

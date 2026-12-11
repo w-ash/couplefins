@@ -21,37 +21,32 @@ from tests.fixtures.mocks import make_mock_uow
 
 
 def _setup_uow():
-    uow = make_mock_uow()
-    alice = ALICE
-    bob = BOB
-    uow.persons.get_all.return_value = [alice, bob]
-
     food_group = make_category_group(name="Food & Dining")
-    uow.category_groups.get_all.return_value = [food_group]
-
-    category = make_category(name="Dining Out", group_id=food_group.id)
-    uow.categories.get_all.return_value = [category]
-
+    uow = make_mock_uow(
+        persons=[ALICE, BOB],
+        groups=[food_group],
+        categories=[make_category(name="Dining Out", group_id=food_group.id)],
+    )
     uow.category_group_budgets.get_by_month.return_value = []
     uow.category_group_budgets.get_by_year.return_value = []
 
-    return uow, alice, bob, food_group
+    return uow, food_group
 
 
 async def test_happy_path() -> None:
-    uow, alice, _, food_group = _setup_uow()
+    uow, food_group = _setup_uow()
     uow.transactions.get_household_by_year.return_value = [
         make_transaction(
             date=date(2026, 1, 10),
             category="Dining Out",
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
         make_transaction(
             date=date(2026, 2, 5),
             category="Dining Out",
             amount=Decimal("-60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
 
@@ -73,25 +68,25 @@ async def test_ytd_bounded_at_selected_month() -> None:
     """Viewing an earlier month must not pull in later months' spending —
     matches Budget/Dashboard's YTD, which is always bounded at the
     selected month."""
-    uow, alice, _, _food_group = _setup_uow()
+    uow, _food_group = _setup_uow()
     uow.transactions.get_household_by_year.return_value = [
         make_transaction(
             date=date(2026, 1, 10),
             category="Dining Out",
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
         make_transaction(
             date=date(2026, 2, 5),
             category="Dining Out",
             amount=Decimal("-60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
         make_transaction(
             date=date(2026, 3, 5),
             category="Dining Out",
             amount=Decimal("-1000.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
 
@@ -105,7 +100,7 @@ async def test_ytd_bounded_at_selected_month() -> None:
 
 
 async def test_no_data() -> None:
-    uow, _, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
 
     command = GetSpendingTrendsCommand(year=2026)
     result = await GetSpendingTrendsUseCase().execute(command, uow)
@@ -131,25 +126,25 @@ def test_invalid_month() -> None:
 
 
 async def test_comparison_cards_computed() -> None:
-    uow, alice, _, food_group = _setup_uow()
+    uow, food_group = _setup_uow()
     uow.transactions.get_household_by_year.return_value = [
         make_transaction(
             date=date(2026, 1, 10),
             category="Dining Out",
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
         make_transaction(
             date=date(2026, 2, 10),
             category="Dining Out",
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
         make_transaction(
             date=date(2026, 3, 10),
             category="Dining Out",
             amount=Decimal("-200.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
 
@@ -165,7 +160,7 @@ async def test_comparison_cards_computed() -> None:
 
 
 async def test_past_year_ytd_spans_full_year() -> None:
-    uow, alice, _bob, _food_group = _setup_uow()
+    uow, _food_group = _setup_uow()
     # A named year with no month opens on that year's latest month with
     # spending, so the YTD summaries reach it — not today's calendar month.
     uow.transactions.get_latest_household_transaction_date.return_value = date(
@@ -176,13 +171,13 @@ async def test_past_year_ytd_spans_full_year() -> None:
             date=date(2000, 1, 10),
             category="Dining Out",
             amount=Decimal("-40.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
         make_transaction(
             date=date(2000, 11, 10),
             category="Dining Out",
             amount=Decimal("-60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
     uow.transactions.get_household_by_year.return_value = txs
@@ -195,7 +190,7 @@ async def test_past_year_ytd_spans_full_year() -> None:
 
 
 async def test_persons_included() -> None:
-    uow, _alice, _bob, _ = _setup_uow()
+    uow, _ = _setup_uow()
 
     command = GetSpendingTrendsCommand(year=2026)
     result = await GetSpendingTrendsUseCase().execute(command, uow)
@@ -206,14 +201,14 @@ async def test_persons_included() -> None:
 
 
 async def test_comparison_year_returns_both_years() -> None:
-    uow, alice, _, _food_group = _setup_uow()
+    uow, _food_group = _setup_uow()
 
     current_txs = [
         make_transaction(
             date=date(2026, 1, 10),
             category="Dining Out",
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
     comparison_txs = [
@@ -221,7 +216,7 @@ async def test_comparison_year_returns_both_years() -> None:
             date=date(2025, 1, 10),
             category="Dining Out",
             amount=Decimal("-60.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
 
@@ -243,13 +238,13 @@ async def test_comparison_year_returns_both_years() -> None:
 async def test_comparison_year_defaults_to_the_year_before() -> None:
     """A caller naming no comparison year gets the resolved year minus one —
     the rule lives here alone, so the chart's dotted series is never absent."""
-    uow, alice, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
     uow.transactions.get_household_by_year.side_effect = lambda year: [
         make_transaction(
             date=date(year, 1, 10),
             category="Dining Out",
             amount=Decimal("-50.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
 
@@ -261,13 +256,13 @@ async def test_comparison_year_defaults_to_the_year_before() -> None:
 
 async def test_with_comparison_false_skips_the_second_year() -> None:
     """The chat tool reports one year, so it does not pay for the other."""
-    uow, alice, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
     uow.transactions.get_household_by_year.side_effect = lambda year: [
         make_transaction(
             date=date(year, 1, 10),
             category="Dining Out",
             amount=Decimal("-50.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
 
@@ -279,14 +274,14 @@ async def test_with_comparison_false_skips_the_second_year() -> None:
 
 
 async def test_comparison_year_no_data() -> None:
-    uow, alice, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
     uow.transactions.get_household_by_year.side_effect = lambda year: (
         [
             make_transaction(
                 date=date(2026, 1, 10),
                 category="Dining Out",
                 amount=Decimal("-50.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
             ),
         ]
         if year == 2026
@@ -315,20 +310,20 @@ def test_personal_scope_requires_person_id() -> None:
 async def test_personal_scope_reads_all_rows() -> None:
     """Personal scope must take the whole year: personal and spotted rows
     live outside the household fetch."""
-    uow, alice, bob, food_group = _setup_uow()
+    uow, food_group = _setup_uow()
     uow.transactions.get_by_year.return_value = [
         make_transaction(
             date=date(2026, 1, 10),
             category="Dining Out",
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         ),
         make_transaction(
             date=date(2026, 1, 12),
             category="Dining Out",
             amount=Decimal("-30.00"),
-            payer_person_id=bob.id,
+            payer_person_id=BOB.id,
             payer_percentage=0,
             household=False,
             tags=("alice",),
@@ -337,7 +332,7 @@ async def test_personal_scope_reads_all_rows() -> None:
             date=date(2026, 1, 14),
             category="Dining Out",
             amount=Decimal("-99.00"),
-            payer_person_id=bob.id,
+            payer_person_id=BOB.id,
             payer_percentage=100,
             household=False,
             tags=(),
@@ -345,7 +340,7 @@ async def test_personal_scope_reads_all_rows() -> None:
     ]
 
     command = GetSpendingTrendsCommand(
-        year=2026, month=1, scope="personal", person_id=alice.id
+        year=2026, month=1, scope="personal", person_id=ALICE.id
     )
     result = await GetSpendingTrendsUseCase().execute(command, uow)
 
@@ -361,19 +356,19 @@ async def test_personal_scope_reads_all_rows() -> None:
 
 
 async def test_personal_scope_comparison_year_uses_same_lens() -> None:
-    uow, alice, _, _food_group = _setup_uow()
+    uow, _food_group = _setup_uow()
     uow.transactions.get_by_year.side_effect = lambda year: [
         make_transaction(
             date=date(year, 3, 10),
             category="Dining Out",
             amount=Decimal("-100.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=50,
         )
     ]
 
     command = GetSpendingTrendsCommand(
-        year=2026, month=3, scope="personal", person_id=alice.id, comparison_year=2025
+        year=2026, month=3, scope="personal", person_id=ALICE.id, comparison_year=2025
     )
     result = await GetSpendingTrendsUseCase().execute(command, uow)
 
@@ -382,7 +377,7 @@ async def test_personal_scope_comparison_year_uses_same_lens() -> None:
 
 
 async def test_household_scope_fetches_household_rows() -> None:
-    uow, _, _, _food_group = _setup_uow()
+    uow, _food_group = _setup_uow()
 
     result = await GetSpendingTrendsUseCase().execute(
         GetSpendingTrendsCommand(year=2026, month=1), uow
@@ -393,7 +388,7 @@ async def test_household_scope_fetches_household_rows() -> None:
 
 
 async def test_transfer_rows_excluded_in_both_scopes_and_comparison_year() -> None:
-    uow, alice, _, food_group = _setup_uow()
+    uow, food_group = _setup_uow()
     transfer, card_payment = make_transfer_group()
     uow.category_groups.get_all.return_value = [food_group, transfer]
     uow.categories.get_all.return_value = [
@@ -407,13 +402,13 @@ async def test_transfer_rows_excluded_in_both_scopes_and_comparison_year() -> No
                 date=date(year, 1, 10),
                 category="Dining Out",
                 amount=Decimal("-80.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
             ),
             make_transaction(
                 date=date(year, 1, 12),
                 category="Credit Card Payment",
                 amount=Decimal("-3000.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
                 payer_percentage=100,
                 household=False,
                 tags=(),
@@ -425,7 +420,7 @@ async def test_transfer_rows_excluded_in_both_scopes_and_comparison_year() -> No
 
     for scope, person_id, expected in (
         ("household", None, Decimal("80.00")),
-        ("personal", alice.id, Decimal("40.00")),
+        ("personal", ALICE.id, Decimal("40.00")),
     ):
         result = await GetSpendingTrendsUseCase().execute(
             GetSpendingTrendsCommand(
@@ -471,15 +466,15 @@ def _year_rows(alice_id, bob_id) -> list[Transaction]:
 
 
 async def test_flows_cover_the_month_and_year_to_date() -> None:
-    uow, alice, bob, food_group = _setup_uow()
-    uow.transactions.get_household_by_year.return_value = _year_rows(alice.id, bob.id)
+    uow, food_group = _setup_uow()
+    uow.transactions.get_household_by_year.return_value = _year_rows(ALICE.id, BOB.id)
 
     result = await GetSpendingTrendsUseCase().execute(
         GetSpendingTrendsCommand(year=2026, month=2), uow
     )
 
     assert [(c.source_person_id, c.amount) for c in result.month_flow.cells] == [
-        (bob.id, Decimal("60.00"))
+        (BOB.id, Decimal("60.00"))
     ]
     # YTD stops at the selected month: March's sushi is not in it.
     assert sum(c.amount for c in result.ytd_flow.cells) == Decimal("140.00")
@@ -491,8 +486,8 @@ async def test_flows_cover_the_month_and_year_to_date() -> None:
 
 
 async def test_past_year_ytd_flow_spans_full_year() -> None:
-    uow, alice, bob, _ = _setup_uow()
-    uow.transactions.get_household_by_year.return_value = _year_rows(alice.id, bob.id)
+    uow, _ = _setup_uow()
+    uow.transactions.get_household_by_year.return_value = _year_rows(ALICE.id, BOB.id)
 
     result = await GetSpendingTrendsUseCase().execute(
         GetSpendingTrendsCommand(year=2026, month=1), uow
@@ -505,8 +500,8 @@ async def test_past_year_ytd_flow_spans_full_year() -> None:
 
 
 async def test_category_comparisons_computed() -> None:
-    uow, alice, bob, _ = _setup_uow()
-    uow.transactions.get_household_by_year.return_value = _year_rows(alice.id, bob.id)
+    uow, _ = _setup_uow()
+    uow.transactions.get_household_by_year.return_value = _year_rows(ALICE.id, BOB.id)
 
     result = await GetSpendingTrendsUseCase().execute(
         GetSpendingTrendsCommand(year=2026, month=3), uow
@@ -523,7 +518,7 @@ async def test_category_comparisons_computed() -> None:
 
 
 async def test_no_year_anchors_on_the_latest_spending_month() -> None:
-    uow, alice, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
     uow.transactions.get_latest_household_transaction_date.return_value = date(
         2026, 8, 14
     )
@@ -532,7 +527,7 @@ async def test_no_year_anchors_on_the_latest_spending_month() -> None:
             date=date(2026, 8, 3),
             category="Dining Out",
             amount=Decimal("-80.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
 
@@ -546,7 +541,7 @@ async def test_no_year_anchors_on_the_latest_spending_month() -> None:
 async def test_no_year_anchors_on_a_previous_year() -> None:
     """A December anchor in a closed year covers the whole year, because
     December is the month being viewed — not because the year is closed."""
-    uow, alice, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
     uow.transactions.get_latest_household_transaction_date.return_value = date(
         2020, 12, 3
     )
@@ -556,7 +551,7 @@ async def test_no_year_anchors_on_a_previous_year() -> None:
                 date=date(2020, 12, 3),
                 category="Dining Out",
                 amount=Decimal("-40.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
             ),
         ]
         if year == 2020
@@ -574,20 +569,20 @@ async def test_ytd_stops_at_the_viewed_month_in_a_past_year() -> None:
     being viewed. The page labels it "Jan-Mar" and compares it against the
     same span of the prior year, and Budget and Dashboard bound theirs the
     same way — a closed year is no exception."""
-    uow, alice, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
     uow.transactions.get_household_by_year.side_effect = lambda year: (
         [
             make_transaction(
                 date=date(2020, 3, 5),
                 category="Dining Out",
                 amount=Decimal("-40.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
             ),
             make_transaction(
                 date=date(2020, 9, 5),
                 category="Dining Out",
                 amount=Decimal("-500.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
             ),
         ]
         if year == 2020
@@ -604,7 +599,7 @@ async def test_ytd_stops_at_the_viewed_month_in_a_past_year() -> None:
 
 
 async def test_no_year_falls_back_to_today_when_there_are_no_transactions() -> None:
-    uow, _, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
 
     result = await GetSpendingTrendsUseCase().execute(GetSpendingTrendsCommand(), uow)
 
@@ -613,7 +608,7 @@ async def test_no_year_falls_back_to_today_when_there_are_no_transactions() -> N
 
 
 async def test_no_year_compares_against_the_year_before_the_anchor() -> None:
-    uow, alice, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
     uow.transactions.get_latest_household_transaction_date.return_value = date(
         2026, 3, 9
     )
@@ -623,7 +618,7 @@ async def test_no_year_compares_against_the_year_before_the_anchor() -> None:
                 date=date(year, 3, 1),
                 category="Dining Out",
                 amount=Decimal("-50.00"),
-                payer_person_id=alice.id,
+                payer_person_id=ALICE.id,
             ),
         ]
         if year in {2025, 2026}
@@ -636,7 +631,7 @@ async def test_no_year_compares_against_the_year_before_the_anchor() -> None:
 
 
 async def test_a_named_year_never_reaches_for_the_anchor() -> None:
-    uow, _, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
 
     result = await GetSpendingTrendsUseCase().execute(
         GetSpendingTrendsCommand(year=2026, month=2), uow
@@ -649,7 +644,7 @@ async def test_a_named_year_never_reaches_for_the_anchor() -> None:
 
 
 async def test_a_month_without_a_year_keeps_the_month() -> None:
-    uow, _, _, _ = _setup_uow()
+    uow, _ = _setup_uow()
     uow.transactions.get_latest_household_transaction_date.return_value = date(
         2025, 11, 20
     )

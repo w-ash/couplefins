@@ -73,9 +73,8 @@ def _rows():
 
 
 async def _ctx():
-    uow = make_mock_uow()
+    uow = make_mock_uow(persons=[ALICE, BOB])
     transfer, card_payment = make_transfer_group()
-    uow.persons.get_all.return_value = [ALICE, BOB]
     uow.category_groups.get_all.return_value = [transfer]
     uow.categories.get_all.return_value = [card_payment]
     return uow, await load_reconciliation_context(uow)
@@ -256,10 +255,9 @@ def test_transfer_rule_is_applied_only_in_the_reads_module() -> None:
 
 async def test_income_rows_are_not_spending_under_any_scope() -> None:
     """A paycheck is money in: listed, badged, never a (negative) expense."""
-    uow = make_mock_uow()
+    uow = make_mock_uow(persons=[ALICE, BOB])
     transfer, card_payment = make_transfer_group()
     income, paychecks = make_income_group()
-    uow.persons.get_all.return_value = [ALICE, BOB]
     uow.category_groups.get_all.return_value = [transfer, income]
     uow.categories.get_all.return_value = [card_payment, paychecks]
     ctx = await load_reconciliation_context(uow)
@@ -395,8 +393,7 @@ async def test_payer_rows_leave_out_joint_rows_at_the_read() -> None:
 
 
 async def _couple_ctx() -> ReconciliationContext:
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [ALICE, BOB]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     transfer, card = make_transfer_group()
     uow.category_groups.get_all.return_value = [transfer]
     uow.categories.get_all.return_value = [card]

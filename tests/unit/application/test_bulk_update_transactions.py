@@ -507,8 +507,7 @@ async def test_edits_carry_edited_by_person_id() -> None:
 
 
 def _joint_uow(*rows: Transaction) -> AsyncMock:
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [ALICE, BOB]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.transactions.get_by_ids.return_value = list(rows)
     return uow
 

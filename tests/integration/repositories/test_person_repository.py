@@ -22,9 +22,8 @@ async def test_save_and_retrieve_by_id(db_session: AsyncSession) -> None:
 
 async def test_save_batch_and_get_all(db_session: AsyncSession) -> None:
     repo = PersonRepository(db_session)
-    alice = ALICE
 
-    saved = await repo.save_batch([alice, BOB])
+    saved = await repo.save_batch([ALICE, BOB])
     await db_session.commit()
 
     assert len(saved) == 2

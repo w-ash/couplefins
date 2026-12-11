@@ -597,9 +597,8 @@ ALICE_UPLOAD = make_upload(person_id=ALICE.id)
 
 
 def _joint_uow(uploader: Person) -> AsyncMock:
-    uow = make_mock_uow()
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.persons.get_by_id.return_value = uploader
-    uow.persons.get_all.return_value = [ALICE, BOB]
     uow.accounts.get_all.return_value = [make_joint_account("Joint Checking")]
     uow.uploads.get_by_ids.return_value = [ALICE_UPLOAD]
     return uow

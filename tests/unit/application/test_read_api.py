@@ -48,8 +48,7 @@ def test_a_longer_or_backward_window_is_refused(
 async def test_rows_name_their_group_month_status_and_shares_in_couple_order() -> None:
     group = make_category_group(name="Food & Dining")
     category = make_category(name="Dining Out", group_id=group.id)
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [ALICE, BOB]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.categories.get_all.return_value = [category]
     uow.category_groups.get_all.return_value = [group]
     late = make_transaction(

@@ -50,8 +50,7 @@ BASE = RecordManualTransactionCommand(
 
 
 def _uow(existing: list[Transaction] | None = None) -> AsyncMock:
-    uow = make_mock_uow()
-    uow.persons.get_all.return_value = [ALICE, BOB]
+    uow = make_mock_uow(persons=[ALICE, BOB])
     uow.categories.get_by_name.return_value = None
     uow.transactions.get_by_date_range.return_value = existing or []
     return uow
