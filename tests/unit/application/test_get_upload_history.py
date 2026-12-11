@@ -4,14 +4,14 @@ from src.application.use_cases.get_upload_history import (
     GetUploadHistoryCommand,
     GetUploadHistoryUseCase,
 )
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.mocks import make_mock_uow
 
 
 async def test_enriches_with_person_names() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
 
     from src.domain.entities.upload import UploadWithCounts

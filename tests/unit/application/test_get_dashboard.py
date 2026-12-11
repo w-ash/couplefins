@@ -13,9 +13,10 @@ from src.application.use_cases.record_waived_settlement import (
 )
 from src.domain.reconciliation import filter_split_transactions
 from tests.fixtures.factories import (
+    ALICE,
+    BOB,
     make_category,
     make_category_group,
-    make_person,
     make_reconciliation_period,
     make_settlement,
     make_settlement_portion,
@@ -65,8 +66,8 @@ def _setup_uow_base(uow, alice, bob, *, groups=None, categories=None):
 
 async def test_happy_path_current_month() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     group = make_category_group(name="Food & Dining")
     category = make_category(name="Dining Out", group_id=group.id)
     _setup_uow_base(uow, alice, bob, groups=[group], categories=[category])
@@ -97,8 +98,8 @@ async def test_happy_path_current_month() -> None:
 
 async def test_empty_month_zeroed_summary() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     _set_transactions(uow, [])
@@ -114,8 +115,8 @@ async def test_empty_month_zeroed_summary() -> None:
 
 async def test_multi_month_history() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -160,8 +161,8 @@ async def test_now_card_and_month_history_household_spending_agree() -> None:
     and the Month History figure for that same month must be one number,
     not two different 'household spending' metrics on the same page."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -197,8 +198,8 @@ async def test_month_with_only_spotted_rows_appears_in_history() -> None:
     """A month whose only activity is non-household split rows still shows
     in month history with its settlement balance."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -228,8 +229,8 @@ async def test_month_with_only_spotted_rows_appears_in_history() -> None:
 
 async def test_ytd_aggregates_across_months() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -269,8 +270,8 @@ async def test_ytd_aggregates_across_months() -> None:
 
 async def test_ytd_excludes_future_months() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -301,8 +302,8 @@ async def test_ytd_excludes_future_months() -> None:
 
 async def test_settlement_history_entries() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -329,8 +330,8 @@ async def test_personal_household_share_nets_refund() -> None:
     """A refund on a household split must reduce the personal share, not
     inflate it — mirrors the sign-aware fix in _compute_personal_spending."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -387,8 +388,8 @@ def test_resolve_active_month_falls_back_to_current_when_no_txs() -> None:
 async def test_auto_month_picks_latest_unfinalized_with_txs() -> None:
     """The 'getting started' case: data exists but no reconciliations yet."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -418,8 +419,8 @@ async def test_auto_month_picks_latest_unfinalized_with_txs() -> None:
 
 async def test_auto_month_skips_finalized_months() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -455,8 +456,8 @@ async def test_auto_month_skips_finalized_months() -> None:
 
 async def test_month_with_full_settlement_is_settled() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -495,8 +496,8 @@ async def test_month_with_full_settlement_is_settled() -> None:
 
 async def test_month_with_partial_settlement_is_not_settled() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -539,8 +540,8 @@ async def test_month_with_partial_settlement_is_not_settled() -> None:
 
 async def test_multiple_settlements_summing_to_full() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -592,8 +593,8 @@ async def test_waived_settlement_counts_as_settled() -> None:
     a hand-fabricated Settlement — a fabricated amount previously masked the
     v1.7.0 waiver no-op (the use case computing $0 and writing nothing)."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
     set_passthrough_save(uow)
 
@@ -632,8 +633,8 @@ async def test_waived_settlement_counts_as_settled() -> None:
 
 async def test_ytd_total_settled_accumulates_across_months() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -686,8 +687,8 @@ async def test_ytd_total_settled_scoped_by_settled_at_year() -> None:
     """Annotation-independent: everything paid during the viewed year counts,
     including un-annotated payments; other years' payments do not."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -733,8 +734,8 @@ async def test_ytd_total_settled_scoped_by_settled_at_year() -> None:
 async def test_portion_decides_the_month_not_settled_at() -> None:
     """A March payment whose portion covers January settles January."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -778,8 +779,8 @@ async def test_portion_decides_the_month_not_settled_at() -> None:
 
 async def test_zero_balance_month_is_trivially_settled() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     # Both pay equally → settlement amount = 0
@@ -812,8 +813,8 @@ async def test_month_paid_past_charges_swings_direction() -> None:
     """A month paid past its charges simply shows its balance the other
     way — the normal state, not a special case."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -872,8 +873,8 @@ async def test_month_paid_past_charges_swings_direction() -> None:
 
 async def test_net_settlement_partial_payment() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -915,8 +916,8 @@ async def test_settlement_year_covers_only_the_requested_year() -> None:
     """The settlement card answers for one calendar year — a prior year's
     open balance rides in the all-time figure but not this one."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     txs = [
@@ -950,8 +951,8 @@ async def test_settlement_year_covers_only_the_requested_year() -> None:
 
 async def test_settlement_year_is_empty_for_a_year_without_activity() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
     _set_transactions(uow, [])
     uow.uploads.get_by_person_ids_with_transactions_in_period.return_value = []
@@ -967,8 +968,8 @@ async def test_settlement_year_is_empty_for_a_year_without_activity() -> None:
 
 async def test_no_settlements_yields_zero_ytd_total() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     _setup_uow_base(uow, alice, bob)
 
     _set_transactions(uow, [])
@@ -980,8 +981,8 @@ async def test_no_settlements_yields_zero_ytd_total() -> None:
 
 
 async def test_transfer_rows_excluded_from_dashboard_spending_and_ledger() -> None:
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow = make_mock_uow()
     food = make_category_group(name="Food & Dining")
     transfer = make_category_group(name="Transfer", kind="transfer")
@@ -1026,8 +1027,8 @@ async def test_transfer_rows_excluded_from_dashboard_spending_and_ledger() -> No
 async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
     """My spending = my share of household + my personal + what my partner
     spotted for me; excluded rows never count."""
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow = make_mock_uow()
     _setup_uow_base(uow, alice, bob)
     txs = [
@@ -1086,8 +1087,8 @@ async def test_personal_scope_figures_come_from_the_shared_lens() -> None:
 
 
 async def test_household_card_nets_refunds() -> None:
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow = make_mock_uow()
     _setup_uow_base(uow, alice, bob)
     _set_transactions(
@@ -1121,8 +1122,8 @@ async def test_household_card_nets_refunds() -> None:
 async def test_all_scope_nets_refunds_and_never_reads_below_household() -> None:
     """A household refund lowers both cards by the same amount, so the gap
     between "all" and "household" is exactly the personal rows."""
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow = make_mock_uow()
     _setup_uow_base(uow, alice, bob)
     txs = [

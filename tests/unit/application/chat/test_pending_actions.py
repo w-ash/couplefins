@@ -7,9 +7,7 @@ import pytest
 
 from src.application.chat.pending_actions import PendingAction, PendingActionStore
 from src.domain.exceptions import ActionExpiredError, ForbiddenError
-
-ALICE_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-BOB_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+from tests.fixtures.factories import ALICE, BOB
 
 
 def _make_store() -> PendingActionStore:
@@ -17,7 +15,7 @@ def _make_store() -> PendingActionStore:
 
 
 def _create_action(
-    store: PendingActionStore, person_id: uuid.UUID = ALICE_ID
+    store: PendingActionStore, person_id: uuid.UUID = ALICE.id
 ) -> PendingAction:
     return store.create(
         person_id=person_id,
@@ -31,7 +29,7 @@ def _create_action(
 def test_create_and_claim_succeeds() -> None:
     store = _make_store()
     action = _create_action(store)
-    claimed = store.claim(action.action_id, ALICE_ID)
+    claimed = store.claim(action.action_id, ALICE.id)
     assert claimed.action_id == action.action_id
     assert claimed.tool_name == "update_budget"
 
@@ -39,18 +37,18 @@ def test_create_and_claim_succeeds() -> None:
 def test_claim_removes_action() -> None:
     store = _make_store()
     action = _create_action(store)
-    store.claim(action.action_id, ALICE_ID)
+    store.claim(action.action_id, ALICE.id)
 
     with pytest.raises(ActionExpiredError):
-        store.claim(action.action_id, ALICE_ID)
+        store.claim(action.action_id, ALICE.id)
 
 
 def test_claim_wrong_person_raises_forbidden() -> None:
     store = _make_store()
-    action = _create_action(store, person_id=ALICE_ID)
+    action = _create_action(store, person_id=ALICE.id)
 
     with pytest.raises(ForbiddenError, match="another person"):
-        store.claim(action.action_id, BOB_ID)
+        store.claim(action.action_id, BOB.id)
 
 
 def test_claim_expired_raises() -> None:
@@ -70,30 +68,30 @@ def test_claim_expired_raises() -> None:
     store._actions[action.action_id] = expired_action
 
     with pytest.raises(ActionExpiredError, match="expired"):
-        store.claim(action.action_id, ALICE_ID)
+        store.claim(action.action_id, ALICE.id)
 
 
 def test_cancel_removes_action() -> None:
     store = _make_store()
     action = _create_action(store)
-    store.cancel(action.action_id, ALICE_ID)
+    store.cancel(action.action_id, ALICE.id)
 
     with pytest.raises(ActionExpiredError):
-        store.claim(action.action_id, ALICE_ID)
+        store.claim(action.action_id, ALICE.id)
 
 
 def test_cancel_idempotent_on_missing() -> None:
     store = _make_store()
     # Cancelling a nonexistent action should not raise
-    store.cancel(uuid.uuid4(), ALICE_ID)
+    store.cancel(uuid.uuid4(), ALICE.id)
 
 
 def test_cancel_wrong_person_raises_forbidden() -> None:
     store = _make_store()
-    action = _create_action(store, person_id=ALICE_ID)
+    action = _create_action(store, person_id=ALICE.id)
 
     with pytest.raises(ForbiddenError):
-        store.cancel(action.action_id, BOB_ID)
+        store.cancel(action.action_id, BOB.id)
 
 
 def test_evict_expired_on_create() -> None:

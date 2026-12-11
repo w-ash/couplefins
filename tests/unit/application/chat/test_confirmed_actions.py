@@ -12,7 +12,6 @@ from tests.fixtures.factories import (
     ALICE,
     BOB,
     make_category_group,
-    make_person,
     make_reconciliation_period,
     make_transaction,
 )
@@ -24,7 +23,7 @@ async def test_confirmed_budget_update_rejected_when_month_finalized() -> None:
     partner finalized it, then the user clicked Confirm — the use-case-level
     finalization guard must reject at execute time."""
     group = make_category_group()
-    user = make_person(name="Alice")
+    user = ALICE
 
     uow = make_mock_uow()
     uow.category_groups.get_by_id.return_value = group
@@ -64,7 +63,7 @@ async def test_confirmed_budget_update_rejected_when_month_finalized() -> None:
 
 async def test_exec_bulk_runs_tags_and_fields_in_one_uow() -> None:
     """Both mutations share a single UoW and a single commit."""
-    user = make_person(name="Alice")
+    user = ALICE
     tx = make_transaction(tags=("shared",), category="Dining Out")
 
     uow = make_mock_uow()
@@ -104,7 +103,7 @@ async def test_exec_bulk_atomic_rollback_on_field_failure() -> None:
     """A failing field update (unknown category) must not leave the tag
     change durably committed — the two mutations run as one atomic
     operation with a single commit at the very end."""
-    user = make_person(name="Alice")
+    user = ALICE
     tx = make_transaction(tags=("shared",), category="Dining Out")
 
     uow = make_mock_uow()
@@ -152,7 +151,7 @@ async def test_exec_bulk_atomic_rollback_on_field_failure() -> None:
 def _action(tool_name: str, details: dict[str, object]) -> PendingAction:
     return PendingAction(
         action_id=uuid4(),
-        person_id=make_person(name="Alice").id,
+        person_id=ALICE.id,
         tool_name=tool_name,
         tool_input={},
         description=f"{tool_name} proposal",
@@ -162,7 +161,7 @@ def _action(tool_name: str, details: dict[str, object]) -> PendingAction:
 
 
 async def test_exec_finalize_locks_open_period() -> None:
-    user = make_person(name="Alice")
+    user = ALICE
     uow = make_mock_uow()
     uow.reconciliation_periods.get_by_period.return_value = None
     saved = make_reconciliation_period(year=2026, month=3, is_finalized=True)
@@ -188,7 +187,7 @@ async def test_exec_finalize_locks_open_period() -> None:
 
 async def test_exec_finalize_toctou_already_finalized() -> None:
     """The partner finalized between propose and confirm — reject."""
-    user = make_person(name="Alice")
+    user = ALICE
     uow = make_mock_uow()
     uow.reconciliation_periods.get_by_period.return_value = make_reconciliation_period(
         year=2026, month=3, is_finalized=True
@@ -214,7 +213,7 @@ async def test_exec_delete_settlement_toctou_gone() -> None:
     """The settlement was deleted between propose and confirm — reject."""
     from src.domain.exceptions import NotFoundError
 
-    user = make_person(name="Alice")
+    user = ALICE
     uow = make_mock_uow()
     uow.settlements.get_by_id.return_value = None
 
@@ -239,7 +238,7 @@ async def test_exec_unlink_toctou_link_gone() -> None:
     pretend the confirmation changed anything."""
     from tests.fixtures.factories import make_settlement
 
-    user = make_person(name="Alice")
+    user = ALICE
     tx = make_transaction()
     settlement = make_settlement()
     uow = make_mock_uow()
@@ -268,7 +267,7 @@ async def test_exec_unlink_toctou_link_gone() -> None:
 async def test_exec_map_categories_uses_raw_details_values() -> None:
     """Details carry RAW category names (UserData marker, no tags) — the
     executor passes them through to the use case unchanged."""
-    user = make_person(name="Alice")
+    user = ALICE
     group = make_category_group()
     uow = make_mock_uow()
     uow.category_groups.get_by_ids.return_value = [group]
@@ -304,7 +303,7 @@ async def test_exec_map_categories_uses_raw_details_values() -> None:
 
 async def test_exec_split_batch_updates_every_entry() -> None:
     """The executor reads the splits list, not the flat single-entry keys."""
-    user = make_person(name="Alice")
+    user = ALICE
     tx_a = make_transaction(payer_percentage=50)
     tx_b = make_transaction(payer_percentage=50)
     uow = make_mock_uow()
@@ -336,7 +335,7 @@ async def test_exec_split_batch_updates_every_entry() -> None:
 async def test_exec_rename_group_preserves_transfer_kind() -> None:
     """A chat rename rebuilds the update command; it must carry the existing
     kind or the Transfer group would silently become spending again."""
-    user = make_person(name="Alice")
+    user = ALICE
     group = make_category_group(name="Transfer", kind="transfer")
     uow = make_mock_uow()
     uow.category_groups.get_all.return_value = [group]
@@ -368,7 +367,7 @@ async def test_exec_rename_group_preserves_transfer_kind() -> None:
 async def test_exec_bulk_passes_joint_changes_by_id() -> None:
     """US-JOINT-1/2: owner shares and depositor resolved at propose time
     reach the use case keyed by person id."""
-    user = make_person(name="Alice")
+    user = ALICE
     deposit = make_transaction(joint=True, amount=Decimal("1600.00"))
     uow = make_mock_uow()
     uow.persons.get_all.return_value = [ALICE, BOB]

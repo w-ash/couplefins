@@ -8,9 +8,9 @@ from src.application.use_cases.copy_budgets import (
 )
 from src.domain.exceptions import PeriodFinalizedError, ValidationError
 from tests.fixtures.factories import (
+    ALICE,
     make_category_group,
     make_category_group_budget,
-    make_person,
     make_reconciliation_period,
 )
 from tests.fixtures.mocks import make_mock_uow
@@ -28,7 +28,6 @@ def _base_command(person_id: ...) -> CopyBudgetsCommand:
 
 async def test_copies_household_and_personal_budgets() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
     food = make_category_group(name="Food")
     travel = make_category_group(name="Travel")
     personal_grp = make_category_group(name="Personal")
@@ -36,7 +35,7 @@ async def test_copies_household_and_personal_budgets() -> None:
     household_b1 = make_category_group_budget(group_id=food.id, year=2026, month=1)
     household_b2 = make_category_group_budget(group_id=travel.id, year=2026, month=1)
     personal_b = make_category_group_budget(
-        group_id=personal_grp.id, year=2026, month=1, person_id=alice.id
+        group_id=personal_grp.id, year=2026, month=1, person_id=ALICE.id
     )
 
     uow.category_group_budgets.get_by_month.side_effect = [
@@ -47,7 +46,7 @@ async def test_copies_household_and_personal_budgets() -> None:
     ]
     uow.category_group_budgets.save_batch.return_value = []
 
-    command = _base_command(person_id=alice.id)
+    command = _base_command(person_id=ALICE.id)
     result = await CopyBudgetsUseCase().execute(command, uow)
 
     assert result.copied_count == 3
@@ -61,7 +60,6 @@ async def test_copies_household_and_personal_budgets() -> None:
 
 async def test_skips_already_budgeted_groups() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
     food = make_category_group(name="Food")
     travel = make_category_group(name="Travel")
 
@@ -77,7 +75,7 @@ async def test_skips_already_budgeted_groups() -> None:
     ]
     uow.category_group_budgets.save_batch.return_value = []
 
-    command = _base_command(person_id=alice.id)
+    command = _base_command(person_id=ALICE.id)
     result = await CopyBudgetsUseCase().execute(command, uow)
 
     assert result.copied_count == 1
@@ -89,12 +87,11 @@ async def test_skips_already_budgeted_groups() -> None:
 async def test_does_not_copy_partner_personal_budgets() -> None:
     """Only household + caller's personal are copied, not partner's."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
     food = make_category_group(name="Food")
 
     household_b = make_category_group_budget(group_id=food.id, year=2026, month=1)
 
-    # get_by_month calls: source_household, source_personal (alice only), target_household, target_personal
+    # get_by_month calls: source_household, source_personal (ALICE only), target_household, target_personal
     uow.category_group_budgets.get_by_month.side_effect = [
         [household_b],  # source household
         [],  # source personal (Alice has none — Bob's are excluded by design)
@@ -103,35 +100,33 @@ async def test_does_not_copy_partner_personal_budgets() -> None:
     ]
     uow.category_group_budgets.save_batch.return_value = []
 
-    command = _base_command(person_id=alice.id)
+    command = _base_command(person_id=ALICE.id)
     result = await CopyBudgetsUseCase().execute(command, uow)
 
     assert result.copied_count == 1
-    # Verify get_by_month was called with alice.id for personal scope
+    # Verify get_by_month was called with ALICE.id for personal scope
     calls = uow.category_group_budgets.get_by_month.call_args_list
-    assert calls[1].args == (2026, 1, alice.id)  # source personal = alice only
+    assert calls[1].args == (2026, 1, ALICE.id)  # source personal = ALICE only
 
 
 async def test_rejects_finalized_target_month() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
 
     uow.reconciliation_periods.get_by_periods.return_value = [
         make_reconciliation_period(year=2026, month=2, is_finalized=True)
     ]
 
-    command = _base_command(person_id=alice.id)
+    command = _base_command(person_id=ALICE.id)
     with pytest.raises(PeriodFinalizedError):
         await CopyBudgetsUseCase().execute(command, uow)
 
 
 async def test_empty_source_copies_nothing() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
 
     uow.category_group_budgets.get_by_month.return_value = []
 
-    command = _base_command(person_id=alice.id)
+    command = _base_command(person_id=ALICE.id)
     result = await CopyBudgetsUseCase().execute(command, uow)
 
     assert result.copied_count == 0
@@ -142,7 +137,6 @@ async def test_empty_source_copies_nothing() -> None:
 
 async def test_preserves_exact_decimal_amounts() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
     food = make_category_group(name="Food")
 
     source = make_category_group_budget(
@@ -157,7 +151,7 @@ async def test_preserves_exact_decimal_amounts() -> None:
     ]
     uow.category_group_budgets.save_batch.return_value = []
 
-    command = _base_command(person_id=alice.id)
+    command = _base_command(person_id=ALICE.id)
     await CopyBudgetsUseCase().execute(command, uow)
 
     saved = uow.category_group_budgets.save_batch.call_args[0][0]
@@ -166,12 +160,11 @@ async def test_preserves_exact_decimal_amounts() -> None:
 
 
 def test_rejects_same_source_and_target_month() -> None:
-    alice = make_person(name="Alice")
     with pytest.raises(ValidationError, match="must differ"):
         CopyBudgetsCommand(
             source_year=2026,
             source_month=1,
             target_year=2026,
             target_month=1,
-            person_id=alice.id,
+            person_id=ALICE.id,
         )

@@ -5,7 +5,7 @@ from src.application.use_cases.setup_couple import (
     SetupCoupleUseCase,
 )
 from src.domain.exceptions import DuplicateError, ValidationError
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.mocks import make_mock_uow
 
 _PW1 = "password123"
@@ -29,8 +29,8 @@ def _make_use_case() -> SetupCoupleUseCase:
 
 async def test_creates_both_persons_and_commits() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.count.return_value = 0
     uow.persons.save_batch.return_value = [alice, bob]
 
@@ -50,8 +50,8 @@ async def test_hashes_passwords() -> None:
     uow = make_mock_uow()
     uow.persons.count.return_value = 0
     uow.persons.save_batch.return_value = [
-        make_person(name="Alice"),
-        make_person(name="Bob"),
+        ALICE,
+        BOB,
     ]
 
     await _make_use_case().execute(_make_command(), uow)
@@ -65,8 +65,8 @@ async def test_strips_whitespace_from_names() -> None:
     uow = make_mock_uow()
     uow.persons.count.return_value = 0
     uow.persons.save_batch.return_value = [
-        make_person(name="Alice"),
-        make_person(name="Bob"),
+        ALICE,
+        BOB,
     ]
 
     await _make_use_case().execute(
@@ -114,8 +114,8 @@ async def test_generates_unique_ids_for_each_person() -> None:
     uow = make_mock_uow()
     uow.persons.count.return_value = 0
     uow.persons.save_batch.return_value = [
-        make_person(name="Alice"),
-        make_person(name="Bob"),
+        ALICE,
+        BOB,
     ]
 
     await _make_use_case().execute(_make_command(), uow)

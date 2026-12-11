@@ -17,6 +17,8 @@ from src.infrastructure.persistence.repositories.upload_repository import (
     UploadRepository,
 )
 from tests.fixtures.factories import (
+    ALICE,
+    BOB,
     make_joint_account,
     make_person,
     make_transaction,
@@ -29,7 +31,7 @@ async def test_uploads_with_transactions_in_range(db_session: AsyncSession) -> N
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = make_person(name="Alice")
+    alice = ALICE
     await person_repo.save(alice)
 
     jan_upload = make_upload(person_id=alice.id, filename="jan.csv")
@@ -62,7 +64,7 @@ async def test_excludes_out_of_range(db_session: AsyncSession) -> None:
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = make_person(name="Alice")
+    alice = ALICE
     await person_repo.save(alice)
 
     upload = make_upload(person_id=alice.id)
@@ -86,8 +88,8 @@ async def test_excludes_other_persons(db_session: AsyncSession) -> None:
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     await person_repo.save_batch([alice, bob])
 
     bob_upload = make_upload(person_id=bob.id)
@@ -119,8 +121,8 @@ async def test_get_all_with_transaction_counts(db_session: AsyncSession) -> None
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     await person_repo.save_batch([alice, bob])
 
     alice_upload = make_upload(person_id=alice.id, filename="alice-jan.csv")
@@ -196,7 +198,7 @@ async def test_no_duplicate_uploads(db_session: AsyncSession) -> None:
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
 
-    alice = make_person(name="Alice")
+    alice = ALICE
     await person_repo.save(alice)
 
     upload = make_upload(person_id=alice.id)
@@ -231,8 +233,8 @@ async def test_manual_uploads_are_neither_history_nor_an_import(
     of Upload history and never counts as the person's upload for a month."""
     person_repo = PersonRepository(db_session)
     up_repo = UploadRepository(db_session)
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     await person_repo.save_batch([alice, bob])
     imported = make_upload(person_id=alice.id, filename="alice-jan.csv")
     manual = make_upload(person_id=bob.id, importer=MANUAL_IMPORTER)

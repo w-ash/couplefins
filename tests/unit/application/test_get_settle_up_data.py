@@ -7,9 +7,10 @@ from src.application.use_cases.get_settle_up_data import (
 )
 from src.domain.ledger import MonthSettlementStatus
 from tests.fixtures.factories import (
+    ALICE,
+    BOB,
     make_category,
     make_category_group,
-    make_person,
     make_reconciliation_period,
     make_settlement,
     make_settlement_portion,
@@ -62,8 +63,8 @@ def _year(result, year: int):
 
 class TestGetSettleUpData:
     async def test_returns_month_and_year_balances(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         tx = make_transaction(
             date=date(2026, 1, 15),
             payer_person_id=alice.id,
@@ -123,8 +124,8 @@ class TestGetSettleUpData:
     async def test_month_row_is_the_drilldown_figure(self) -> None:
         """The month row and its drill-down Summary read the same object —
         the original bug was two computations disagreeing."""
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         tx = make_transaction(
             date=date(2026, 1, 15),
             payer_person_id=alice.id,
@@ -145,8 +146,8 @@ class TestGetSettleUpData:
         assert rows[0].balance.amount == Decimal("50.00")
 
     async def test_settled_month_reads_settled(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         tx = make_transaction(
             date=date(2026, 1, 15),
             payer_person_id=alice.id,
@@ -179,8 +180,8 @@ class TestGetSettleUpData:
     async def test_month_paid_past_charges_swings_direction(self) -> None:
         """The normal state: rent is settled in full, so a light month
         simply shows its balance the other way."""
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         tx = make_transaction(
             date=date(2026, 1, 15),
             payer_person_id=alice.id,
@@ -223,8 +224,8 @@ class TestGetSettleUpData:
     async def test_multi_portion_settlement_covers_several_months(self) -> None:
         """A blanket lump stores one portion per covered month — including a
         month that had already swung the other way."""
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         txs = [
             make_transaction(
                 date=date(2026, 1, 15),
@@ -284,8 +285,8 @@ class TestGetSettleUpData:
     async def test_december_portion_counts_toward_the_old_year(self) -> None:
         """A January payment recorded against December belongs to the old
         year — expected every January."""
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         tx = make_transaction(
             date=date(2026, 12, 15),
             payer_person_id=alice.id,
@@ -319,8 +320,8 @@ class TestGetSettleUpData:
         assert year_2027.balance is None
 
     async def test_years_padded_with_requested_and_current_year(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         uow = _setup_uow(alice, bob)
 
         result = await GetSettleUpDataUseCase().execute(
@@ -336,8 +337,8 @@ class TestSettlementRelevantRows:
     async def test_non_household_split_rows_enter_balance_and_audit(self) -> None:
         """Spotted and personal-split rows (household=false) drive the
         settlement balance and appear in the audit splits."""
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         spotted = make_transaction(
             amount=Decimal("-40.00"),
             payer_person_id=alice.id,
@@ -371,8 +372,8 @@ class TestSettlementRelevantRows:
 
 class TestAuditSummaries:
     async def test_payer_splits_and_groups_populated(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         food = make_category_group(name="Food & Dining")
         travel = make_category_group(name="Travel")
         food_cat = make_category(name="Dining Out", group_id=food.id)
@@ -493,8 +494,8 @@ class TestFinalizationWarnings:
         return uow
 
     async def test_warns_missing_upload(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         uow = self._setup_uow(alice, bob, uploads_for=[alice.id])
 
         result = await GetSettleUpDataUseCase().execute(
@@ -503,8 +504,8 @@ class TestFinalizationWarnings:
         assert any("No upload from Bob" in w for w in result.finalization_warnings)
 
     async def test_warns_outstanding_balance_for_the_months_year(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         uow = self._setup_uow(
             alice, bob, uploads_for=[alice.id, bob.id], has_balance=True
         )
@@ -520,8 +521,8 @@ class TestFinalizationWarnings:
     async def test_ignores_a_balance_carried_by_another_year(self) -> None:
         """Locking a 2027 month answers for 2027 — a 2026 debt is not its
         problem."""
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         uow = self._setup_uow(
             alice, bob, uploads_for=[alice.id, bob.id], has_balance=True
         )
@@ -532,8 +533,8 @@ class TestFinalizationWarnings:
         assert not any("Outstanding balance" in w for w in result.finalization_warnings)
 
     async def test_warns_unmapped_categories(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         uow = self._setup_uow(
             alice, bob, uploads_for=[alice.id, bob.id], unmapped_category=True
         )
@@ -544,8 +545,8 @@ class TestFinalizationWarnings:
         assert any("unmapped categories" in w for w in result.finalization_warnings)
 
     async def test_no_warnings_when_all_clear(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         uow = self._setup_uow(alice, bob, uploads_for=[alice.id, bob.id])
 
         result = await GetSettleUpDataUseCase().execute(
@@ -554,8 +555,8 @@ class TestFinalizationWarnings:
         assert result.finalization_warnings == []
 
     async def test_no_warnings_when_finalized(self) -> None:
-        alice = make_person(name="Alice")
-        bob = make_person(name="Bob")
+        alice = ALICE
+        bob = BOB
         uow = self._setup_uow(
             alice,
             bob,
@@ -572,8 +573,8 @@ class TestFinalizationWarnings:
 
 
 async def test_split_transfer_row_does_not_enter_the_ledger() -> None:
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     food = make_category_group(name="Food & Dining")
     transfer = make_category_group(name="Transfer", kind="transfer")
     uow = _setup_uow(

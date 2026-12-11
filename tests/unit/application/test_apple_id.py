@@ -7,7 +7,7 @@ from src.application.use_cases.auth.apple_id import (
     link_apple_id,
 )
 from src.domain.exceptions import AuthenticationError, DuplicateError, NotFoundError
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE, make_person
 from tests.fixtures.mocks import make_mock_uow
 
 _SUB = "001234.abcdef.0001"
@@ -46,7 +46,7 @@ async def test_apple_login_rejects_unlinked_apple_id() -> None:
 
 async def test_link_sets_apple_sub_and_commits() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
+    alice = ALICE
     uow.persons.get_by_id.return_value = alice
     uow.persons.get_by_apple_sub.return_value = None
     _echo_save(uow)
@@ -75,7 +75,7 @@ async def test_relinking_the_same_apple_id_is_allowed() -> None:
 
 async def test_link_rejects_apple_id_held_by_partner() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
+    alice = ALICE
     bob = make_person(name="Bob", apple_sub=_SUB)
     uow.persons.get_by_id.return_value = alice
     uow.persons.get_by_apple_sub.return_value = bob

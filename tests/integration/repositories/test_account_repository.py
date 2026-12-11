@@ -6,15 +6,18 @@ from src.infrastructure.persistence.repositories.account_repository import (
 from src.infrastructure.persistence.repositories.person_repository import (
     PersonRepository,
 )
-from tests.fixtures.factories import make_account, make_joint_account, make_person
+from tests.fixtures.factories import (
+    ALICE,
+    make_account,
+    make_joint_account,
+)
 
 
 async def test_add_missing_inserts_new_accounts_and_skips_existing(
     db_session: AsyncSession,
 ) -> None:
-    alice = make_person(name="Alice")
-    await PersonRepository(db_session).save(alice)
-    chase = make_account(name="Chase", owner_person_id=alice.id)
+    await PersonRepository(db_session).save(ALICE)
+    chase = make_account(name="Chase", owner_person_id=ALICE.id)
     joint = make_account(name="House", kind="joint")
     repo = AccountRepository(db_session)
     await repo.add_missing([chase])
@@ -27,10 +30,9 @@ async def test_add_missing_inserts_new_accounts_and_skips_existing(
 
 
 async def test_get_by_ids_and_delete_by_ids(db_session: AsyncSession) -> None:
-    alice = make_person(name="Alice")
-    await PersonRepository(db_session).save(alice)
-    chase = make_account(name="Chase", owner_person_id=alice.id)
-    amex = make_account(name="Amex", owner_person_id=alice.id)
+    await PersonRepository(db_session).save(ALICE)
+    chase = make_account(name="Chase", owner_person_id=ALICE.id)
+    amex = make_account(name="Amex", owner_person_id=ALICE.id)
     joint = make_joint_account("Joint Checking")
     repo = AccountRepository(db_session)
     await repo.add_missing([chase, amex, joint])

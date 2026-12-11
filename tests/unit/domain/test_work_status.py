@@ -6,10 +6,10 @@ import pytest
 
 from src.domain.entities.work import ItemDate, WorkItem, WorkLink
 from src.domain.work_status import build_tracker, decide_by, item_view
+from tests.fixtures.factories import ALICE
 
 NOW = datetime(2026, 12, 10, 9, tzinfo=UTC)
 TODAY = NOW.date()
-ALICE = uuid4()
 
 
 def item(type_: str = "task", parent: UUID | None = None, **kw: object) -> WorkItem:
@@ -23,7 +23,7 @@ def item(type_: str = "task", parent: UUID | None = None, **kw: object) -> WorkI
         "created_at": NOW - timedelta(days=30),
     }
     if type_ in {"project", "decision"}:
-        fields["owner_person_id"] = ALICE
+        fields["owner_person_id"] = ALICE.id
     if type_ == "decision":
         fields["pick"] = "one"
     fields.update(kw)

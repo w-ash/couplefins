@@ -6,9 +6,9 @@ import pytest
 from src.application.use_cases.save_budget import SaveBudgetCommand, SaveBudgetUseCase
 from src.domain.exceptions import NotFoundError, PeriodFinalizedError, ValidationError
 from tests.fixtures.factories import (
+    ALICE,
     make_category_group,
     make_category_group_budget,
-    make_person,
     make_reconciliation_period,
 )
 from tests.fixtures.mocks import make_mock_uow
@@ -102,7 +102,7 @@ def test_rejects_negative_amount() -> None:
 async def test_saves_personal_budget_with_person_id() -> None:
     uow = make_mock_uow()
     group = make_category_group()
-    person = make_person(name="Alice")
+    person = ALICE
     uow.category_groups.get_by_id.return_value = group
     uow.persons.get_by_id.return_value = person
     uow.category_group_budgets.get_by_month.return_value = []

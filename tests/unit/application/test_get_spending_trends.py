@@ -10,9 +10,10 @@ from src.application.use_cases.get_spending_trends import (
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import (
+    ALICE,
+    BOB,
     make_category,
     make_category_group,
-    make_person,
     make_transaction,
     make_transfer_group,
 )
@@ -21,8 +22,8 @@ from tests.fixtures.mocks import make_mock_uow
 
 def _setup_uow():
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
 
     food_group = make_category_group(name="Food & Dining")

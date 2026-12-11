@@ -7,13 +7,13 @@ from src.application.use_cases.update_person import (
     UpdatePersonUseCase,
 )
 from src.domain.exceptions import NotFoundError
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE, make_person
 from tests.fixtures.mocks import make_mock_uow
 
 
 async def test_updates_adjustment_account() -> None:
     uow = make_mock_uow()
-    person = make_person(name="Alice")
+    person = ALICE
     uow.persons.get_by_id.return_value = person
     uow.persons.save.return_value = make_person(
         id=person.id, name="Alice", adjustment_account="Shared Adjustments"
@@ -30,7 +30,7 @@ async def test_updates_adjustment_account() -> None:
 
 async def test_updates_theme_preference() -> None:
     uow = make_mock_uow()
-    person = make_person(name="Alice")
+    person = ALICE
     uow.persons.get_by_id.return_value = person
     uow.persons.save.return_value = make_person(
         id=person.id, name="Alice", theme_preference="dark"
@@ -46,7 +46,7 @@ async def test_updates_theme_preference() -> None:
 
 async def test_no_changes_skips_save() -> None:
     uow = make_mock_uow()
-    person = make_person(name="Alice")
+    person = ALICE
     uow.persons.get_by_id.return_value = person
 
     command = UpdatePersonCommand(id=person.id)
@@ -59,7 +59,7 @@ async def test_no_changes_skips_save() -> None:
 
 async def test_updates_chat_voice() -> None:
     uow = make_mock_uow()
-    person = make_person(name="Alice")
+    person = ALICE
     uow.persons.get_by_id.return_value = person
     uow.persons.save.return_value = make_person(
         id=person.id, name="Alice", chat_voice="standard"

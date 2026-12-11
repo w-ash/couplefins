@@ -286,15 +286,14 @@ async def test_personal_scope_is_every_row_where_my_share_is_positive() -> None:
     my share of household splits, my own rows, and what my partner spotted
     for me — never a row where my share is zero."""
     uow, ctx = await _ctx()
-    bob = BOB
     split_rent = make_transaction(
-        category="Rent", payer_person_id=bob.id, payer_percentage=50
+        category="Rent", payer_person_id=BOB.id, payer_percentage=50
     )
     partner_ticket = make_transaction(
-        category="Concerts", payer_person_id=bob.id, payer_percentage=100
+        category="Concerts", payer_person_id=BOB.id, payer_percentage=100
     )
     spotted_for_me = make_transaction(
-        category="Parking", household=False, payer_person_id=bob.id, payer_percentage=0
+        category="Parking", household=False, payer_person_id=BOB.id, payer_percentage=0
     )
     i_spotted = make_transaction(
         category="Parking",

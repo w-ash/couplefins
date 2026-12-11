@@ -7,9 +7,10 @@ from src.application.use_cases.get_reconciliation import (
     GetReconciliationUseCase,
 )
 from tests.fixtures.factories import (
+    ALICE,
+    BOB,
     make_category,
     make_category_group,
-    make_person,
     make_transaction,
     make_transfer_group,
     make_upload,
@@ -23,8 +24,8 @@ def _make_command(year: int = 2026, month: int = 1) -> GetReconciliationCommand:
 
 async def test_happy_path_both_uploaded() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
 
     group = make_category_group(name="Food & Dining")
@@ -72,8 +73,8 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
     """The settlement figure spans household AND non-household split rows,
     and is identical across scopes — both partners see the same number."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     uow.category_groups.get_all.return_value = []
     uow.categories.get_all.return_value = []
@@ -132,8 +133,8 @@ async def test_settlement_covers_all_settlement_relevant_rows() -> None:
 
 async def test_partial_upload_one_person() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     uow.category_groups.get_all.return_value = []
     uow.categories.get_all.return_value = []
@@ -162,8 +163,8 @@ async def test_partial_upload_one_person() -> None:
 
 async def test_empty_month_no_transactions() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     uow.category_groups.get_all.return_value = []
     uow.categories.get_all.return_value = []
@@ -182,8 +183,8 @@ async def test_empty_month_no_transactions() -> None:
 
 async def test_unmapped_categories_detected() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     uow.category_groups.get_all.return_value = []
     uow.categories.get_all.return_value = [
@@ -214,8 +215,8 @@ async def test_unmapped_categories_detected() -> None:
 
 async def test_multi_month_range_finalization_is_none() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     uow.category_groups.get_all.return_value = []
     uow.categories.get_all.return_value = []
@@ -235,8 +236,8 @@ async def test_multi_month_range_finalization_is_none() -> None:
 
 async def test_tags_passed_to_repository() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     uow.category_groups.get_all.return_value = []
     uow.categories.get_all.return_value = []
@@ -254,8 +255,8 @@ async def test_tags_passed_to_repository() -> None:
 
 async def test_no_tags_passes_none_to_repository() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     uow.category_groups.get_all.return_value = []
     uow.categories.get_all.return_value = []
@@ -283,8 +284,8 @@ async def test_transfer_rows_listed_but_left_out_of_the_math() -> None:
     """The Transactions page still shows card payments (with a badge); the
     summary, breakdowns, and settlement figure ignore them."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     food = make_category_group(name="Food & Dining")
     transfer, card_payment = make_transfer_group()
@@ -328,8 +329,8 @@ async def test_tag_prefix_filters_the_rows_and_the_settlement() -> None:
     """`tag_prefix=line:` keeps the rows carrying a `line:` tag, in the list,
     the summary, and the settlement figure alike."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     uow.persons.get_all.return_value = [alice, bob]
     mortgage = make_transaction(
         payer_person_id=alice.id,

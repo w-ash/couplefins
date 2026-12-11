@@ -14,7 +14,7 @@ from src.application.chat.user_data import (
     wrap,
     wrap_for_model,
 )
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE
 from tests.fixtures.fake_llm_client import make_tool_context
 
 
@@ -113,7 +113,6 @@ class TestInputBoundary:
             use_cases=("GetTagsUseCase",),
         )
         monkeypatch.setitem(registry._SPECS_BY_NAME, "get_tags", stub_spec)
-        alice = make_person(name="Alice")
 
         await execute_tool(
             "get_tags",
@@ -121,7 +120,7 @@ class TestInputBoundary:
                 "merchant": "<user_data>Whole Foods</user_data>",
                 "nested": {"tag": "<user_data>vacation</user_data>"},
             },
-            make_tool_context(alice, [alice]),
+            make_tool_context(ALICE, [ALICE]),
         )
 
         assert received["merchant"] == "Whole Foods"

@@ -9,10 +9,9 @@ import pytest
 
 from src.application.use_cases.work.first_view import SECTION_LIMIT, first_view
 from src.domain.entities.work import ChangeState, TrackerChange, WorkItem
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE
 from tests.fixtures.mocks import make_mock_uow
 
-ALICE = make_person(name="Alice")
 MADE = datetime(2026, 12, 1, tzinfo=UTC)
 LATER = datetime(2026, 12, 9, tzinfo=UTC)
 PROJECT = WorkItem(

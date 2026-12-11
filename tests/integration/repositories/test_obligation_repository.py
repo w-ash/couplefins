@@ -25,10 +25,10 @@ from src.infrastructure.persistence.repositories.upload_repository import (
     UploadRepository,
 )
 from tests.fixtures.factories import (
+    ALICE,
     make_co_owned_asset,
     make_loan,
     make_obligation,
-    make_person,
     make_transaction,
     make_upload,
 )
@@ -84,13 +84,12 @@ async def test_deleting_the_paying_row_leaves_the_obligation_unpaid(
     db_session: AsyncSession,
 ) -> None:
     asset, _ = await _asset_and_loan(db_session)
-    alice = make_person(name="Alice")
-    upload = make_upload(person_id=alice.id)
-    await PersonRepository(db_session).save(alice)
+    upload = make_upload(person_id=ALICE.id)
+    await PersonRepository(db_session).save(ALICE)
     await UploadRepository(db_session).save(upload)
     [row] = await save_transactions(
         db_session,
-        [make_transaction(upload_id=upload.id, payer_person_id=alice.id)],
+        [make_transaction(upload_id=upload.id, payer_person_id=ALICE.id)],
     )
     repo = ObligationRepository(db_session)
     paid = make_obligation(asset_id=asset.id, paid_by_transaction_id=row.id)

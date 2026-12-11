@@ -19,7 +19,6 @@ from tests.fixtures.factories import (
     make_category,
     make_category_group,
     make_category_group_budget,
-    make_person,
     make_transaction,
 )
 
@@ -679,8 +678,8 @@ def test_household_split_spending_matches_reconcile_net() -> None:
     group total must equal reconcile()'s net_household_spending — the same
     underlying money, aggregated two different ways."""
     food_gid = UUID("aaaaaaaa-0000-0000-0000-000000000001")
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     group = make_category_group(id=food_gid, name="Food & Dining")
     category = make_category(name="Groceries", group_id=food_gid)
     lookup = {"Groceries": (food_gid, "Food & Dining")}

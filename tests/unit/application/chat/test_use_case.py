@@ -19,7 +19,7 @@ from src.domain.exceptions import (
     ResponseTruncatedError,
     ToolExecutionError,
 )
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE
 from tests.fixtures.fake_llm_client import FakeLLMClient, FakeScript
 
 _PAUSED_RAW_CONTENT: list[dict[str, object]] = [
@@ -41,7 +41,7 @@ def _pause_script() -> FakeScript:
 
 
 def _command(fake_messages: list[dict[str, object]], max_turns: int) -> ChatCommand:
-    alice = make_person(name="Alice")
+    alice = ALICE
     return ChatCommand(
         messages=fake_messages,
         system=[],

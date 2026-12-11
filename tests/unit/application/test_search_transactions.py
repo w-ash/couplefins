@@ -18,15 +18,13 @@ from tests.fixtures.factories import (
 )
 from tests.fixtures.mocks import make_mock_uow
 
-ALICE_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-BOB_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 GROUP_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
 
 
 async def test_default_scope_is_all() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [
-        make_transaction(merchant="Whole Foods", payer_person_id=ALICE_ID),
+        make_transaction(merchant="Whole Foods", payer_person_id=ALICE.id),
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3)
@@ -40,7 +38,7 @@ async def test_default_scope_is_all() -> None:
 async def test_household_scope_uses_household_fetch() -> None:
     uow = make_mock_uow()
     uow.transactions.get_household_by_date_range.return_value = [
-        make_transaction(merchant="Whole Foods", payer_person_id=ALICE_ID),
+        make_transaction(merchant="Whole Foods", payer_person_id=ALICE.id),
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3, scope="household")
@@ -56,12 +54,12 @@ async def test_personal_scope_reads_the_window_and_keeps_my_share() -> None:
     uow.persons.get_all.return_value = [ALICE, BOB]
     uow.transactions.get_by_date_range.return_value = [
         make_transaction(
-            merchant="Whole Foods", payer_person_id=ALICE_ID, household=False
+            merchant="Whole Foods", payer_person_id=ALICE.id, household=False
         ),
     ]
 
     command = SearchTransactionsCommand(
-        year=2026, month=3, scope="personal", person_id=ALICE_ID
+        year=2026, month=3, scope="personal", person_id=ALICE.id
     )
     result = await SearchTransactionsUseCase().execute(command, uow)
 
@@ -77,18 +75,18 @@ async def test_personal_scope_is_every_row_where_my_share_is_positive() -> None:
     uow = make_mock_uow()
     uow.persons.get_all.return_value = [ALICE, BOB]
     uow.transactions.get_by_date_range.return_value = [
-        make_transaction(merchant="Rent", payer_person_id=ALICE_ID, household=True),
-        make_transaction(merchant="Hobby", payer_person_id=ALICE_ID, household=False),
+        make_transaction(merchant="Rent", payer_person_id=ALICE.id, household=True),
+        make_transaction(merchant="Hobby", payer_person_id=ALICE.id, household=False),
         make_transaction(
             merchant="Their ticket",
-            payer_person_id=BOB_ID,
+            payer_person_id=BOB.id,
             household=True,
             payer_percentage=100,
         ),
     ]
 
     command = SearchTransactionsCommand(
-        year=2026, month=3, scope="personal", person_id=ALICE_ID
+        year=2026, month=3, scope="personal", person_id=ALICE.id
     )
     result = await SearchTransactionsUseCase().execute(command, uow)
 
@@ -138,9 +136,9 @@ async def test_all_scope_keeps_transfer_rows() -> None:
 async def test_filters_by_merchant_substring() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [
-        make_transaction(merchant="Whole Foods", payer_person_id=ALICE_ID),
-        make_transaction(merchant="Trader Joe's", payer_person_id=ALICE_ID),
-        make_transaction(merchant="Whole Foods Market", payer_person_id=ALICE_ID),
+        make_transaction(merchant="Whole Foods", payer_person_id=ALICE.id),
+        make_transaction(merchant="Trader Joe's", payer_person_id=ALICE.id),
+        make_transaction(merchant="Whole Foods Market", payer_person_id=ALICE.id),
     ]
 
     command = SearchTransactionsCommand(year=2026, month=3, merchant="whole foods")
@@ -153,8 +151,8 @@ async def test_filters_by_merchant_substring() -> None:
 async def test_filters_by_category_group() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [
-        make_transaction(category="Groceries", payer_person_id=ALICE_ID),
-        make_transaction(category="Dining Out", payer_person_id=ALICE_ID),
+        make_transaction(category="Groceries", payer_person_id=ALICE.id),
+        make_transaction(category="Dining Out", payer_person_id=ALICE.id),
     ]
     uow.categories.get_all.return_value = [
         make_category(name="Groceries", group_id=GROUP_ID),
@@ -171,7 +169,7 @@ async def test_filters_by_category_group() -> None:
 async def test_limits_results() -> None:
     uow = make_mock_uow()
     uow.transactions.get_by_date_range.return_value = [
-        make_transaction(merchant=f"Store {i}", payer_person_id=ALICE_ID)
+        make_transaction(merchant=f"Store {i}", payer_person_id=ALICE.id)
         for i in range(30)
     ]
 

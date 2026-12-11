@@ -9,10 +9,11 @@ from src.application.use_cases.get_budget_overview import (
 )
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import (
+    ALICE,
+    BOB,
     make_category,
     make_category_group,
     make_category_group_budget,
-    make_person,
     make_transaction,
     make_transfer_group,
 )
@@ -57,23 +58,22 @@ async def test_returns_empty_overview_when_no_data() -> None:
 
 async def test_personal_scope_calls_get_by_year() -> None:
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
     group = make_category_group()
-    budget = make_category_group_budget(group_id=group.id, person_id=alice.id)
+    budget = make_category_group_budget(group_id=group.id, person_id=ALICE.id)
 
     uow.category_group_budgets.get_by_year.return_value = [budget]
     uow.category_group_budgets.get_all.return_value = [budget]
     uow.categories.get_all.return_value = []
     uow.category_groups.get_all.return_value = [group]
-    uow.persons.get_all.return_value = [alice, make_person(name="Bob")]
+    uow.persons.get_all.return_value = [ALICE, BOB]
     uow.transactions.get_by_year.return_value = []
 
     command = GetBudgetOverviewCommand(
-        year=2026, month=1, scope="personal", person_id=alice.id
+        year=2026, month=1, scope="personal", person_id=ALICE.id
     )
     result = await GetBudgetOverviewUseCase().execute(command, uow)
 
-    uow.category_group_budgets.get_by_year.assert_called_once_with(2026, alice.id)
+    uow.category_group_budgets.get_by_year.assert_called_once_with(2026, ALICE.id)
     uow.transactions.get_by_year.assert_called_once_with(2026)
     assert result.budgets == [budget]
 
@@ -190,8 +190,7 @@ async def test_transfer_rows_never_reach_the_budget() -> None:
     """A credit card payment is money movement: dropped in both scopes, and
     its group gets no status row."""
     uow = make_mock_uow()
-    alice = make_person(name="Alice")
-    uow.persons.get_all.return_value = [alice, make_person(name="Bob")]
+    uow.persons.get_all.return_value = [ALICE, BOB]
     food = make_category_group(name="Food & Dining")
     transfer, card_payment = make_transfer_group()
     uow.category_groups.get_all.return_value = [food, transfer]
@@ -202,12 +201,12 @@ async def test_transfer_rows_never_reach_the_budget() -> None:
     uow.category_group_budgets.get_by_year.return_value = []
     txs = [
         make_transaction(
-            category="Dining Out", amount=Decimal("-80.00"), payer_person_id=alice.id
+            category="Dining Out", amount=Decimal("-80.00"), payer_person_id=ALICE.id
         ),
         make_transaction(
             category="Credit Card Payment",
             amount=Decimal("-2000.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
             payer_percentage=100,
             household=False,
             tags=(),
@@ -215,7 +214,7 @@ async def test_transfer_rows_never_reach_the_budget() -> None:
         make_transaction(
             category="Credit Card Payment",
             amount=Decimal("-500.00"),
-            payer_person_id=alice.id,
+            payer_person_id=ALICE.id,
         ),
     ]
     uow.transactions.get_household_by_year.return_value = txs
@@ -226,7 +225,7 @@ async def test_transfer_rows_never_reach_the_budget() -> None:
     )
     personal = await GetBudgetOverviewUseCase().execute(
         GetBudgetOverviewCommand(
-            year=2026, month=1, scope="personal", person_id=alice.id
+            year=2026, month=1, scope="personal", person_id=ALICE.id
         ),
         uow,
     )

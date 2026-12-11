@@ -23,8 +23,9 @@ from src.infrastructure.persistence.repositories.upload_repository import (
     UploadRepository,
 )
 from tests.fixtures.factories import (
+    ALICE,
+    BOB,
     make_joint_account,
-    make_person,
     make_transaction,
     make_upload,
 )
@@ -33,8 +34,8 @@ from tests.integration.seed import save_transactions
 
 async def _seed_couple(session: AsyncSession) -> tuple[Person, Person, Upload]:
     """Alice and Bob, and an upload of Alice's."""
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     upload = make_upload(person_id=alice.id)
     persons = PersonRepository(session)
     await persons.save(alice)
@@ -53,7 +54,7 @@ async def _save_joint(session: AsyncSession, *txs: Transaction) -> None:
 
 
 async def _seed_household_transactions(session: AsyncSession) -> None:
-    alice = make_person(name="Alice")
+    alice = ALICE
     upload = make_upload(person_id=alice.id)
 
     await PersonRepository(session).save(alice)
@@ -112,7 +113,7 @@ async def test_household_by_date_range_boundary_dates(
     db_session: AsyncSession,
 ) -> None:
     repo = TransactionRepository(db_session)
-    alice = make_person(name="Alice")
+    alice = ALICE
     upload = make_upload(person_id=alice.id)
 
     await PersonRepository(db_session).save(alice)
@@ -244,8 +245,8 @@ async def test_get_by_person_and_date_range_includes_beneficiary_rows(
     — e.g. a spotted front. A wholly personal row (pct=100) stays payer-only
     (v1.7.2)."""
     repo = TransactionRepository(db_session)
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     upload = make_upload(person_id=alice.id)
 
     persons = PersonRepository(db_session)
@@ -291,7 +292,7 @@ async def test_get_by_person_and_date_range_includes_beneficiary_rows(
 
 async def _seed_flagged_transaction(session: AsyncSession):
     """One saved transaction with both in-app flags set (linked + excluded)."""
-    alice = make_person(name="Alice")
+    alice = ALICE
     upload = make_upload(person_id=alice.id)
     await PersonRepository(session).save(alice)
     await UploadRepository(session).save(upload)
@@ -353,8 +354,8 @@ async def test_get_all_settlement_relevant_spans_months_and_types(
     or household flag — shared, spotted, and personal splits — and excludes
     settlement transfers, excluded rows, and unsplit (pct=100) rows."""
     repo = TransactionRepository(db_session)
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
+    alice = ALICE
+    bob = BOB
     upload = make_upload(person_id=alice.id)
 
     persons = PersonRepository(db_session)
@@ -436,7 +437,7 @@ async def test_latest_household_date_skips_excluded_categories(
     the latest date once its category is excluded; with nothing excluded
     it is the newest row."""
     repo = TransactionRepository(db_session)
-    alice = make_person(name="Alice")
+    alice = ALICE
     upload = make_upload(person_id=alice.id)
     await PersonRepository(db_session).save(alice)
     await UploadRepository(db_session).save(upload)
@@ -466,7 +467,7 @@ async def test_latest_household_date_scoped_to_a_year(
 ) -> None:
     """A named year anchors on its own latest month, not the newest overall."""
     repo = TransactionRepository(db_session)
-    alice = make_person(name="Alice")
+    alice = ALICE
     upload = make_upload(person_id=alice.id)
     await PersonRepository(db_session).save(alice)
     await UploadRepository(db_session).save(upload)

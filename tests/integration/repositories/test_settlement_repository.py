@@ -13,7 +13,8 @@ from src.infrastructure.persistence.repositories.settlement_repository import (
     SettlementRepository,
 )
 from tests.fixtures.factories import (
-    make_person,
+    ALICE,
+    BOB,
     make_settlement,
     make_settlement_portion,
 )
@@ -24,23 +25,21 @@ async def test_get_all_returns_settlements_across_periods(
 ) -> None:
     """The all-time ledger fetch returns every settlement. Ordering is not
     guaranteed — the ledger sorts payments chronologically itself."""
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
     persons = PersonRepository(db_session)
-    await persons.save(alice)
-    await persons.save(bob)
+    await persons.save(ALICE)
+    await persons.save(BOB)
 
     repo = SettlementRepository(db_session)
     jan = make_settlement(
         amount=Decimal("50.00"),
-        from_person_id=alice.id,
-        to_person_id=bob.id,
+        from_person_id=ALICE.id,
+        to_person_id=BOB.id,
         settled_at=datetime(2026, 2, 1, tzinfo=UTC),
     )
     prev_year = make_settlement(
         amount=Decimal("30.00"),
-        from_person_id=bob.id,
-        to_person_id=alice.id,
+        from_person_id=BOB.id,
+        to_person_id=ALICE.id,
         settled_at=datetime(2025, 12, 1, tzinfo=UTC),
     )
     await repo.save(jan)
@@ -58,15 +57,13 @@ async def test_get_all_empty_db(db_session: AsyncSession) -> None:
 
 
 async def test_portions_round_trip(db_session: AsyncSession) -> None:
-    alice = make_person(name="Alice")
-    bob = make_person(name="Bob")
     persons = PersonRepository(db_session)
-    await persons.save(alice)
-    await persons.save(bob)
+    await persons.save(ALICE)
+    await persons.save(BOB)
 
     repo = SettlementRepository(db_session)
     settlement = make_settlement(
-        amount=Decimal("90.00"), from_person_id=alice.id, to_person_id=bob.id
+        amount=Decimal("90.00"), from_person_id=ALICE.id, to_person_id=BOB.id
     )
     await repo.save(settlement)
 

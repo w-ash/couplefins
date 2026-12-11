@@ -1,11 +1,11 @@
 from src.application.use_cases.list_persons import list_persons
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.mocks import make_mock_uow
 
 
 async def test_returns_all_persons() -> None:
     uow = make_mock_uow()
-    persons = [make_person(name="Alice"), make_person(name="Bob")]
+    persons = [ALICE, BOB]
     uow.persons.get_all.return_value = persons
 
     result = await list_persons(uow)

@@ -1,7 +1,6 @@
 """Research subagent: toolset isolation, summary return, truncation path."""
 
 from unittest.mock import AsyncMock
-import uuid
 
 from src.application.chat.events import TextDelta
 from src.application.chat.protocols import LLMResponse, ToolUseBlock
@@ -14,15 +13,13 @@ from src.application.chat.subagent import run_subagent
 from src.application.chat.use_case import ChatCommand, ChatUseCase
 from src.application.chat.user_data import UserData
 from src.config.settings import ChatConfig
-from tests.fixtures.factories import make_person
+from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.fake_llm_client import (
     FakeLLMClient,
     FakeScript,
     make_tool_context,
 )
 
-ALICE = make_person(name="Alice", id=uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
-BOB = make_person(name="Bob", id=uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))
 PERSONS = [ALICE, BOB]
 
 _CFG = ChatConfig(subagent_max_turns=3, subagent_effort="low")
@@ -185,7 +182,7 @@ class TestNestedIntegration:
             # Outer loop resumes:
             FakeScript(events=[TextDelta(text="Here's what I found.")]),
         ])
-        alice = make_person(name="Alice")
+        alice = ALICE
         command = ChatCommand(
             messages=[{"role": "user", "content": "audit our year"}],
             system=[],
