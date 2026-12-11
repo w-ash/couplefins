@@ -10,11 +10,11 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "biome check src/ && tsc --noEmit && vite build",
-    "format": "biome check --write src/",
+    "check": "biome check src/ e2e/ && tsc --noEmit && vite build",
+    "format": "biome check --write src/ e2e/",
     "pregenerate": "cd .. && uv run python scripts/export_openapi.py",
     "generate": "orval",
-    "screenshots": "playwright test"
+    "screenshots": "playwright test e2e/screenshots.spec.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

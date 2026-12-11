@@ -11,7 +11,6 @@
  * titles differ from `work.spec.ts`'s, so the two specs can run side by side.
  */
 
-import { join } from "node:path";
 import {
   type APIRequestContext,
   type BrowserContext,
@@ -20,15 +19,17 @@ import {
   request,
   test,
 } from "@playwright/test";
-
-const API = process.env.E2E_API_URL ?? "http://localhost:8021";
-const SHOTS = process.env.E2E_SHOTS;
-const PASSWORD = "password";
-
-const VIEWPORTS = [
-  { name: "phone", width: 390, height: 844 },
-  { name: "laptop", width: 1280, height: 800 },
-] as const;
+import {
+  API,
+  cells,
+  login,
+  personId,
+  post,
+  setupCouple,
+  shoot,
+  signedIn,
+  VIEWPORTS,
+} from "./helpers";
 
 const AS_OF = new Date().toISOString().slice(0, 10);
 const AS_OF_LABEL = `From the plan model, as of ${new Intl.DateTimeFormat(
@@ -40,16 +41,6 @@ let alice: APIRequestContext;
 let pusher: APIRequestContext;
 let reader: APIRequestContext;
 let aliceId: string;
-
-async function post<T = string>(
-  api: APIRequestContext,
-  path: string,
-  data: unknown,
-): Promise<T> {
-  const res = await api.post(`/api/v1${path}`, { data });
-  expect(res.ok(), await res.text()).toBe(true);
-  return res.json();
-}
 
 /** A context that sends a service token on every request. */
 async function bearer(
@@ -68,26 +59,9 @@ async function bearer(
 }
 
 test.beforeAll(async () => {
-  const anon = await request.newContext({ baseURL: API });
-  // A rerun finds the couple already set up; logging in is all it needs.
-  await anon.post("/api/v1/persons/setup", {
-    data: {
-      name1: "Alice",
-      name2: "Bob",
-      password1: PASSWORD,
-      password2: PASSWORD,
-    },
-  });
-  alice = await request.newContext({ baseURL: API });
-  const res = await alice.post("/api/v1/auth/login", {
-    data: { name: "Alice", password: PASSWORD },
-  });
-  expect(res.status(), await res.text()).toBe(200);
-  const persons = (await (await alice.get("/api/v1/persons/")).json()) as {
-    id: string;
-    name: string;
-  }[];
-  aliceId = persons.find((p) => p.name === "Alice")?.id as string;
+  await setupCouple();
+  alice = await login("Alice");
+  aliceId = await personId(alice, "Alice");
   pusher = await bearer("money-push", ["snapshots:write"]);
   reader = await bearer("sync", ["tracker:read"]);
 });
@@ -205,29 +179,6 @@ async function push(data: Seeded, tag: string) {
   expect((await res.json()).unmatched).toEqual([]);
 }
 
-/** Each page scrolls inside `main`; let it grow so a full-page shot holds it all. */
-const UNSCROLL =
-  "main{overflow:visible!important}.h-screen{height:auto!important;overflow:visible!important}";
-
-async function shoot(page: Page, name: string, width: string) {
-  if (!SHOTS) return;
-  const style = await page.addStyleTag({ content: UNSCROLL });
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(150);
-    await page.screenshot({
-      path: join(SHOTS, `${name}-${width}-${scheme}.png`),
-      fullPage: true,
-    });
-  }
-  await page.emulateMedia({ colorScheme: "light" });
-  await style.evaluate((el) => el.remove());
-}
-
-function cells(row: ReturnType<Page["getByRole"]>) {
-  return row.getByRole("cell");
-}
-
 for (const vp of VIEWPORTS) {
   test.describe(`Plan figures at ${vp.name} width`, () => {
     test.describe.configure({ mode: "serial" });
@@ -238,10 +189,7 @@ for (const vp of VIEWPORTS) {
     test.beforeAll(async ({ browser }) => {
       data = await seed(vp.name);
       await push(data, vp.name);
-      context = await browser.newContext({
-        storageState: await alice.storageState(),
-        viewport: { width: vp.width, height: vp.height },
-      });
+      context = await signedIn(browser, alice, vp);
       page = await context.newPage();
     });
 

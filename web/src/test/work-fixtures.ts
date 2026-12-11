@@ -294,7 +294,6 @@ export function makeChange(
   };
 }
 
-/** Serve the Work reads: the first view, the tracker, the people, and empty lists. */
 /** A cost line from the plan model, with no figures unless given. */
 export function makeCostLine(
   overrides: Partial<CostLineOut> = {},
@@ -386,6 +385,7 @@ const NO_COSTS: CostLinesResponse = {
 
 export const NO_AREAS: AreaViewResponse = { as_of: null, areas: [] };
 
+/** Serve the Work reads: the first view, the tracker, the people, and empty lists. */
 export function serveWork({
   firstView = makeFirstView(),
   tracker = makeTracker(),

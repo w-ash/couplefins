@@ -12,34 +12,28 @@
  * its own items, named with the width, so the two runs never touch each other's.
  */
 
-import { join } from "node:path";
 import {
   type APIRequestContext,
-  type Browser,
   type BrowserContext,
   expect,
   type Page,
-  request,
   test,
 } from "@playwright/test";
+import {
+  daysFromNow,
+  login,
+  personId,
+  post,
+  section,
+  setupCouple,
+  shoot,
+  signedIn,
+  VIEWPORTS,
+} from "./helpers";
 
-const API = process.env.E2E_API_URL ?? "http://localhost:8021";
-const SHOTS = process.env.E2E_SHOTS;
-const PASSWORD = "password";
 const MCP_VERSION = "2026-07-28";
 
-const VIEWPORTS = [
-  { name: "phone", width: 390, height: 844 },
-  { name: "laptop", width: 1280, height: 800 },
-] as const;
-
 const NO_REF = /\bW-\d+/;
-
-function daysFromNow(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 // -- The API, as Alice, Bob, and an agent --
 
@@ -53,25 +47,6 @@ interface People {
 }
 
 let people: People;
-
-async function login(name: string): Promise<APIRequestContext> {
-  const api = await request.newContext({ baseURL: API });
-  const res = await api.post("/api/v1/auth/login", {
-    data: { name, password: PASSWORD },
-  });
-  expect(res.status(), await res.text()).toBe(200);
-  return api;
-}
-
-async function post<T = string>(
-  api: APIRequestContext,
-  path: string,
-  data: unknown,
-): Promise<T> {
-  const res = await api.post(`/api/v1${path}`, { data });
-  expect(res.ok(), await res.text()).toBe(true);
-  return res.json();
-}
 
 /** One MCP tool call as the agent, as `tests/integration/work/test_agent_face.py` does. */
 async function tool(
@@ -118,24 +93,11 @@ async function agentRef(title: string): Promise<string> {
 }
 
 test.beforeAll(async () => {
-  const anon = await request.newContext({ baseURL: API });
-  // A rerun finds the couple already set up; logging in is all it needs.
-  await anon.post("/api/v1/persons/setup", {
-    data: {
-      name1: "Alice",
-      name2: "Bob",
-      password1: PASSWORD,
-      password2: PASSWORD,
-    },
-  });
+  const anon = await setupCouple();
   const alice = await login("Alice");
   const bob = await login("Bob");
-  const persons = (await (await alice.get("/api/v1/persons/")).json()) as {
-    id: string;
-    name: string;
-  }[];
-  const aliceId = persons.find((p) => p.name === "Alice")?.id as string;
-  const bobId = persons.find((p) => p.name === "Bob")?.id as string;
+  const aliceId = await personId(alice, "Alice");
+  const bobId = await personId(alice, "Bob");
   // A name per setup: each worker (and a rerun) makes its own token.
   const issued = await post<{ secret: string }>(alice, "/tokens", {
     name: `checker-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
@@ -239,45 +201,8 @@ async function seed(tag: string): Promise<Seeded> {
   return { shed, fence, pad, decision, t };
 }
 
-async function signedIn(
-  browser: Browser,
-  as: APIRequestContext,
-  viewport: {
-    width: number;
-    height: number;
-  },
-): Promise<BrowserContext> {
-  return browser.newContext({
-    storageState: await as.storageState(),
-    viewport,
-  });
-}
-
 async function noRef(page: Page) {
   await expect(page.locator("main")).not.toContainText(NO_REF);
-}
-
-function section(page: Page, name: string) {
-  return page.getByRole("region", { name });
-}
-
-/** Each page scrolls inside `main`; let it grow so a full-page shot holds it all. */
-const UNSCROLL =
-  "main{overflow:visible!important}.h-screen{height:auto!important;overflow:visible!important}";
-
-async function shoot(page: Page, name: string, width: string) {
-  if (!SHOTS) return;
-  const style = await page.addStyleTag({ content: UNSCROLL });
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(150);
-    await page.screenshot({
-      path: join(SHOTS, `${name}-${width}-${scheme}.png`),
-      fullPage: true,
-    });
-  }
-  await page.emulateMedia({ colorScheme: "light" });
-  await style.evaluate((el) => el.remove());
 }
 
 for (const vp of VIEWPORTS) {
@@ -428,9 +353,7 @@ for (const vp of VIEWPORTS) {
       await form.getByLabel("Target").fill(daysFromNow(30));
       const saveItem = form.getByRole("button", { name: "Save changes" });
       await expect(saveItem).toBeDisabled();
-      await expect(
-        form.getByText("Why (needed)"),
-      ).toBeVisible();
+      await expect(form.getByText("Why (needed)")).toBeVisible();
 
       // A refusal shows its reason in plain words.
       await form.getByLabel("Target").fill("");
