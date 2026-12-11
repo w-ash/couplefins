@@ -147,7 +147,8 @@ error="invalid_token"`. The sync job does not use it.
 A token sees only the tools its scopes allow: `agent-read` the two read tools,
 `agent-write` all six. A write tool called with an `agent-read` token answers a scope
 error and writes nothing. `dry_run` defaults to true. Every write
-needs `why` and `source`; `item` is a ref (`W-12`) or a former ID.
+needs `why` and `source`; `item` is a ref (`W-12`) or a former ID. `add_work_item`
+refuses a field given both beside `fields` and in it (`title` beside `fields.title`).
 
 `agent_label` is optional: a short name the agent gives itself, 1 to 40 letters, digits,
 spaces, dots, dashes, or underscores, starting with a letter or digit (trimmed; empty
