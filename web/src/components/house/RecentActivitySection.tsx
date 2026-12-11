@@ -1,7 +1,7 @@
 import type { ActivityRowResponse } from "@/api/generated/model";
-import { Card } from "@/components/Card";
 import { PersonBadge } from "@/components/PersonBadge";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Pill } from "@/components/Pill";
+import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
   amountColorClass,
@@ -9,56 +9,59 @@ import {
   formatDate,
   formatSignedCurrency,
 } from "@/lib/format";
-import { type Owner, ownerAmount } from "@/lib/house";
-import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
-import { ActivityKindPill } from "./ActivityKindPill";
+import { ACTIVITY_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+  wideOnlyClass,
+} from "@/lib/layout";
+import { usePersonMaps } from "@/lib/persons";
 
 export function RecentActivitySection({
   activity,
   owners,
-  getPersonName,
-  getPersonColor,
-  example = false,
+  example,
 }: {
-  example?: boolean;
+  example: boolean;
   activity: ActivityRowResponse[];
   owners: Owner[];
-  getPersonName: (id: string) => string;
-  getPersonColor: (id: string) => string;
 }) {
+  const { getPersonName, getPersonColor } = usePersonMaps(owners);
   const sharesText = (row: ActivityRowResponse) =>
     owners
       .map((o) => `${o.name} ${formatCurrency(ownerAmount(row.shares, o.id))}`)
       .join(" · ");
 
   return (
-    <Card as="section" aria-labelledby="house-activity">
-      <SectionHeader
-        example={example}
-        id="house-activity"
-        title="Recent activity"
-        description="The latest movement on the joint accounts."
-      />
+    <Section
+      example={example}
+      id="house-activity"
+      title="Recent activity"
+      description="The latest movement on the joint accounts."
+    >
       {activity.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No activity yet.</p>
+        <SectionEmpty>No activity yet.</SectionEmpty>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className={tableHeaderRowClass}>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Date
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Who
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={cn(headerCellClass, wideOnlyClass)}>
                   Kind
                 </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={cn(headerCellClass, wideOnlyClass)}>
                   Budget line
                 </th>
-                <th scope="col" className={cn(amountCellClass, "font-medium")}>
+                <th scope="col" className={amountHeaderCellClass}>
                   Amount
                 </th>
               </tr>
@@ -67,7 +70,7 @@ export function RecentActivitySection({
               {activity.map((row) => (
                 <tr
                   key={row.id}
-                  className="border-b border-border/60 align-top"
+                  className="border-b border-border-muted align-top"
                 >
                   <td className={cn(cellClass, "whitespace-nowrap")}>
                     {formatDate(row.date)}
@@ -86,10 +89,12 @@ export function RecentActivitySection({
                       "—"
                     )}
                   </td>
-                  <td className={cellClass}>
-                    <ActivityKindPill kind={row.kind} />
+                  <td className={cn(cellClass, wideOnlyClass)}>
+                    <Pill>{ACTIVITY_KIND_LABELS[row.kind]}</Pill>
                   </td>
-                  <td className={cellClass}>{row.budget_line ?? "—"}</td>
+                  <td className={cn(cellClass, wideOnlyClass)}>
+                    {row.budget_line ?? "—"}
+                  </td>
                   <td
                     className={cn(
                       amountCellClass,
@@ -107,6 +112,6 @@ export function RecentActivitySection({
           </table>
         </div>
       )}
-    </Card>
+    </Section>
   );
 }

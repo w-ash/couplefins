@@ -1,14 +1,11 @@
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { NavLink } from "react-router";
+import { cn } from "@/lib/cn";
 import { PRIMARY_ROUTES } from "@/lib/navigation";
 import { MoreSheet } from "./MoreSheet";
 
-export function BottomNav({
-  chatAvailable = false,
-}: {
-  chatAvailable?: boolean;
-}) {
+export function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false);
 
   return (
@@ -23,11 +20,12 @@ export function BottomNav({
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10px] transition-colors ${
+                cn(
+                  "flex flex-1 flex-col items-center gap-0.5 border-t-2 pb-1.5 pt-2 text-[10px] transition-colors",
                   isActive
-                    ? "border-t-2 border-primary font-medium text-primary"
-                    : "border-t-2 border-transparent text-muted-foreground"
-                }`
+                    ? "border-primary font-medium text-primary"
+                    : "border-transparent text-muted-foreground",
+                )
               }
             >
               <Icon className="size-5" />
@@ -45,11 +43,7 @@ export function BottomNav({
         </div>
       </nav>
 
-      <MoreSheet
-        open={moreOpen}
-        onClose={() => setMoreOpen(false)}
-        chatAvailable={chatAvailable}
-      />
+      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
     </>
   );
 }

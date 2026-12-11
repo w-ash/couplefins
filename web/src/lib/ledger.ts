@@ -3,6 +3,7 @@ import type {
   LedgerSettlementResponse,
   LedgerYearResponse,
   MonthReference,
+  SettlementCandidateResponse,
   SettlementPortionResponse,
 } from "@/api/generated/model";
 import {
@@ -132,4 +133,109 @@ export function formatPortionPeriod(
 /** Months since year zero — lets a span test span a year boundary. */
 function monthIndex(p: SettlementPortionResponse): number {
   return p.year * 12 + p.month;
+}
+
+/** One key per calendar month, for lookups and React keys. */
+export function ledgerMonthKey(m: MonthReference): string {
+  return `${m.year}-${m.month}`;
+}
+
+/** A bank transfer leg picked to record a settlement. */
+export type SelectedCandidate = Pick<
+  SettlementCandidateResponse,
+  "id" | "date" | "amount" | "merchant" | "payer_person_id"
+>;
+
+/**
+ * The amount the picked legs settle: the larger side of a sent/received pair,
+ * in integer cents, since a float sum of two transfers would persist dust like
+ * 20.369999999999997 and the month would never net to zero.
+ */
+export function computeSettlementAmount(
+  candidates: SelectedCandidate[],
+): number {
+  const cents = (n: number) => Math.round(Math.abs(n) * 100);
+  const side = (sign: 1 | -1) =>
+    candidates
+      .filter((c) => (c.amount >= 0 ? 1 : -1) === sign)
+      .reduce((sum, c) => sum + cents(c.amount), 0);
+  return Math.max(side(1), side(-1)) / 100;
+}
+
+/**
+ * Who paid whom, read from the legs: a negative leg's payer is the sender, a
+ * positive leg's payer the recipient. A single leg fills the other side with
+ * the other member of the couple. Contradictory legs (two senders, two
+ * recipients, or the same person on both sides) yield null, never a guess
+ * from the outstanding-balance direction.
+ */
+export function deriveSettlementDirection(
+  candidates: SelectedCandidate[],
+  persons: Array<{ id: string }>,
+): { from_person_id: string; to_person_id: string } | null {
+  const payers = (keep: (amount: number) => boolean) => [
+    ...new Set(
+      candidates.filter((c) => keep(c.amount)).map((c) => c.payer_person_id),
+    ),
+  ];
+  const senders = payers((a) => a < 0);
+  const recipients = payers((a) => a > 0);
+  if (senders.length > 1 || recipients.length > 1) return null;
+  if (senders.length + recipients.length === 0) return null;
+  const other = (id: string | null | undefined) =>
+    persons.find((p) => p.id !== id)?.id ?? null;
+  const from = senders[0] ?? other(recipients[0]);
+  const to = recipients[0] ?? other(senders[0]);
+  if (from === null || to === null || from === to) return null;
+  return { from_person_id: from, to_person_id: to };
+}
+
+/**
+ * The candidate legs as transfers: each sent leg paired with a received leg of
+ * the same amount from the other person, nearest date first, and the legs left
+ * over on their own. Both lists are largest amount first.
+ */
+export function pairTransfers<T extends SelectedCandidate>(
+  candidates: T[],
+): { pairs: T[][]; singles: T[][] } {
+  const cents = (c: T) => Math.round(c.amount * 100);
+  const byDate = [...candidates].sort((a, b) => a.date.localeCompare(b.date));
+  const used = new Set<string>();
+  const pairs: T[][] = [];
+  const singles: T[][] = [];
+  for (const leg of byDate) {
+    if (used.has(leg.id)) continue;
+    used.add(leg.id);
+    // Every unused leg is dated on or after this one, so the first match is the nearest.
+    const other = byDate.find(
+      (o) =>
+        !used.has(o.id) &&
+        cents(o) === -cents(leg) &&
+        o.payer_person_id !== leg.payer_person_id,
+    );
+    if (other) used.add(other.id);
+    (other ? pairs : singles).push(other ? [leg, other] : [leg]);
+  }
+  const largestFirst = (a: T[], b: T[]) =>
+    Math.abs(b[0].amount) - Math.abs(a[0].amount);
+  return {
+    pairs: pairs.sort(largestFirst),
+    singles: singles.sort(largestFirst),
+  };
+}
+
+/** How far a month's payments got: none, some, all of it, or past it. */
+export type MonthPaidState = "unpaid" | "partial" | "settled" | "paid";
+
+/**
+ * A month's state in the app's words. A month paid past zero shows its
+ * balance running back the other way, or holds no charge at all: it is
+ * "paid", not partly settled.
+ */
+export function monthPaidState(m: LedgerMonthResponse): MonthPaidState {
+  if (m.status === "settled") return "settled";
+  if (m.status === "carried_forward") return "unpaid";
+  const pastZero =
+    m.charged === null || m.balance?.from_person_id === m.charged.to_person_id;
+  return pastZero ? "paid" : "partial";
 }

@@ -6,8 +6,7 @@ export type ToolKind = "read" | "write" | "agentic";
 export interface ToolCall {
   id: string;
   name: string;
-  /** Sent by the backend on tool_start; absent on frames from older streams. */
-  kind?: ToolKind;
+  kind: ToolKind;
   result?: unknown;
   isError?: boolean;
 }
@@ -52,7 +51,7 @@ interface ChatState {
     messageId: string,
     toolId: string,
     name: string,
-    kind?: ToolKind,
+    kind: ToolKind,
   ) => void;
   setToolResult: (
     messageId: string,
@@ -132,7 +131,7 @@ export const useChatStore = create<ChatState>()((set) => ({
       })),
     })),
 
-  addToolCall: (messageId, toolId, name, kind = "read") =>
+  addToolCall: (messageId, toolId, name, kind) =>
     set((s) => ({
       messages: updateMessage(s.messages, messageId, (m) => ({
         ...m,

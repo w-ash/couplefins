@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Upload } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/api/client";
 import { PageEmpty, PageError, PageLoading } from "./PageStates";
 
 describe("PageLoading", () => {
@@ -17,7 +18,10 @@ describe("PageError", () => {
   it("renders error message and Try Again button", () => {
     const onRetry = vi.fn();
     render(
-      <PageError error={new Error("Something broke")} onRetry={onRetry} />,
+      <PageError
+        error={new ApiError(404, "NOT_FOUND", "Something broke")}
+        onRetry={onRetry}
+      />,
     );
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByText("Something broke")).toBeInTheDocument();

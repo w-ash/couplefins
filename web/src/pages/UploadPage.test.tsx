@@ -2,25 +2,14 @@ import { fireEvent } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useIdentityStore } from "@/lib/identity";
+import { ALICE, ALICE_ID, BOB, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import { renderWithProviders, screen, waitFor } from "../test/test-utils";
 import { UploadPage } from "./UploadPage";
 
 const persons = [
-  {
-    id: "p1",
-    name: "Alice",
-    adjustment_account: "adj-1",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-  {
-    id: "p2",
-    name: "Bob",
-    adjustment_account: "adj-2",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
+  { ...ALICE, adjustment_account: "adj-1" },
+  { ...BOB, adjustment_account: "adj-2" },
 ];
 
 const previewResponseAllNew = {
@@ -129,7 +118,7 @@ function setFileAndSubmit() {
 
 describe("UploadPage", () => {
   beforeEach(() => {
-    useIdentityStore.setState({ currentPersonId: "p1" });
+    useIdentityStore.setState({ currentPersonId: ALICE_ID });
     server.use(
       http.get("/api/v1/persons/", () => HttpResponse.json(persons)),
       http.get("/api/v1/uploads/history", () =>
@@ -204,6 +193,48 @@ describe("UploadPage", () => {
       await screen.findByText("1 household, 1 personal, 2 joint"),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Joint").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("lists five new rows and shows the rest in place on request", async () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({
+      ...previewResponseAllNew.new_transactions[0],
+      merchant: `Shop ${i + 1}`,
+    }));
+    server.use(
+      http.post("/api/v1/uploads/preview", () =>
+        HttpResponse.json({ ...previewResponseAllNew, new_transactions: rows }),
+      ),
+    );
+    renderWithProviders(<UploadPage />);
+    setFileAndSubmit();
+
+    const more = await screen.findByRole("button", { name: "Show 2 more" });
+    expect(screen.queryByText("Shop 6")).not.toBeInTheDocument();
+    fireEvent.click(more);
+    // Each row shows twice: as a phone card and as a table row.
+    expect(screen.getAllByText("Shop 7")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(screen.queryByText("Shop 7")).not.toBeInTheDocument();
+  });
+
+  it("lists every row that confirming would remove", async () => {
+    const removed = Array.from({ length: 7 }, (_, i) => ({
+      ...previewResponseWithRemovals.removed_transactions[0],
+      merchant: `Gone ${i + 1}`,
+    }));
+    server.use(
+      http.post("/api/v1/uploads/preview", () =>
+        HttpResponse.json({
+          ...previewResponseWithRemovals,
+          removed_transactions: removed,
+        }),
+      ),
+    );
+    renderWithProviders(<UploadPage />);
+    setFileAndSubmit();
+
+    expect(await screen.findByText("Gone 7")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /more/ })).toBeNull();
   });
 
   it("shows nothing-to-import message when all unchanged", async () => {
@@ -292,6 +323,9 @@ describe("UploadPage", () => {
     });
 
     expect(screen.getByText("Removed")).toBeInTheDocument();
+    expect(screen.getByText("Unchanged").nextElementSibling).toHaveTextContent(
+      "2",
+    );
     expect(screen.getByText("1 warning")).toBeInTheDocument();
     expect(screen.getByText(/linked to a settlement/)).toBeInTheDocument();
   });
@@ -344,7 +378,7 @@ describe("UploadPage", () => {
           entries: [
             {
               upload_id: "u1",
-              person_id: "p1",
+              person_id: ALICE_ID,
               person_name: "Alice",
               filename: "march-2026.csv",
               uploaded_at: new Date().toISOString(),
@@ -360,10 +394,8 @@ describe("UploadPage", () => {
 
     renderWithProviders(<UploadPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Past Uploads")).toBeInTheDocument();
-    });
-    expect(screen.getByText("march-2026.csv")).toBeInTheDocument();
+    expect(await screen.findByText("march-2026.csv")).toBeInTheDocument();
+    expect(screen.getByText("Past Uploads")).toBeInTheDocument();
     expect(screen.getByText("47 transactions")).toBeInTheDocument();
     expect(screen.getByText("23 household")).toBeInTheDocument();
   });
@@ -372,7 +404,7 @@ describe("UploadPage", () => {
     renderWithProviders(<UploadPage />);
 
     await waitFor(() => {
-      expect(screen.getByText("No uploads yet")).toBeInTheDocument();
+      expect(screen.getByText("No uploads yet.")).toBeInTheDocument();
     });
   });
 
@@ -463,7 +495,7 @@ describe("UploadPage", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
   });
 
-  it("shows confirmed card with stats and animated check after upload", async () => {
+  it("shows the confirmed card with its counts after upload", async () => {
     server.use(
       http.post("/api/v1/uploads/preview", () =>
         HttpResponse.json(previewResponseAllNew),
@@ -500,9 +532,13 @@ describe("UploadPage", () => {
       expect(screen.getByText("Upload Complete")).toBeInTheDocument();
     });
 
-    expect(document.querySelector(".animated-check")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("New")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Upload Complete" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("New").nextElementSibling).toHaveTextContent("2");
+    expect(
+      screen.getByText("January 2026 · 1 household, 1 personal"),
+    ).toBeInTheDocument();
   });
 
   it("shows Review transactions link with correct month", async () => {
@@ -595,7 +631,7 @@ describe("UploadPage", () => {
           entries: [
             {
               upload_id: "u2",
-              person_id: "p2",
+              person_id: BOB_ID,
               person_name: "Bob",
               filename: "jan-2026.csv",
               uploaded_at: new Date().toISOString(),
@@ -645,6 +681,10 @@ describe("UploadPage", () => {
     expect(
       screen.queryByRole("button", { name: /Upload Bob's CSV/ }),
     ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settle up" })).toHaveAttribute(
+      "href",
+      "/settle?year=2026&month=1",
+    );
   });
 
   it("renders multi-line server errors as a list", async () => {

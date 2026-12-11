@@ -9,7 +9,7 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "screenshots",
+      name: "e2e",
       use: {
         browserName: "chromium",
       },

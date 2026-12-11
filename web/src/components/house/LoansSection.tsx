@@ -1,25 +1,22 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import {
   useAddLoanPaymentObligations,
   useListLoans,
 } from "@/api/generated/house/house";
 import type { LoanResponse, PastLoanResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
+import { FormError } from "@/components/form";
 import {
   type LoanAction,
   LoanActionDialog,
 } from "@/components/house/LoanActionDialogs";
 import { LoanDialog } from "@/components/house/LoanDialog";
-import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { PersonBadge } from "@/components/PersonBadge";
 import { Pill } from "@/components/Pill";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { StatsGrid } from "@/components/StatsGrid";
-import { useInvalidateHouse } from "@/hooks/useInvalidateHouse";
 import { cn } from "@/lib/cn";
 import {
   formatCurrency,
@@ -27,21 +24,28 @@ import {
   formatPercent,
   plural,
 } from "@/lib/format";
-import { LOAN_KIND_LABELS, type Owner, ownerAmount } from "@/lib/house";
+import {
+  detailsSummaryClass,
+  LOAN_KIND_LABELS,
+  type Owner,
+  ownerAmount,
+} from "@/lib/house";
 import { selectInputClass } from "@/lib/input-styles";
 import { nestedCardClass } from "@/lib/layout";
+import { usePersonMaps } from "@/lib/persons";
+import { useInvalidate } from "@/lib/query-keys";
 
 const PAYMENT_COUNTS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 function AddPaymentsControl({ loan }: { loan: LoanResponse }) {
-  const invalidate = useInvalidateHouse();
+  const invalidate = useInvalidate("house");
   const [months, setMonths] = useState(3);
   const [added, setAdded] = useState<number | null>(null);
   const mutation = useAddLoanPaymentObligations({
     mutation: {
       onSuccess: (res) => {
         invalidate();
-        setAdded(res.status === 201 ? res.data.length : 0);
+        setAdded(res.length);
       },
     },
   });
@@ -68,7 +72,6 @@ function AddPaymentsControl({ loan }: { loan: LoanResponse }) {
       <Button
         variant="secondary"
         size="sm"
-        className="min-h-11"
         loading={mutation.isPending}
         aria-label={`Add next ${months} payments for ${loan.name}`}
         onClick={() => {
@@ -86,11 +89,7 @@ function AddPaymentsControl({ loan }: { loan: LoanResponse }) {
             Nothing to add
           </span>
         ))}
-      {mutation.isError && (
-        <InlineError>
-          {errorMessage(mutation.error, "Failed to add payments")}
-        </InlineError>
-      )}
+      <FormError error={mutation.error} fallback="Failed to add payments" />
     </div>
   );
 }
@@ -105,10 +104,10 @@ function PastLoans({
   if (pastLoans.length === 0) return null;
   return (
     <details className="mt-4 text-sm">
-      <summary className="cursor-pointer font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <summary className={detailsSummaryClass}>
         Past loans ({pastLoans.length})
       </summary>
-      <ul className="mt-2 divide-y divide-border/60">
+      <SectionList className="mt-2">
         {pastLoans.map((p) => {
           const replacement = p.replaced_by_loan_id
             ? loanName(p.replaced_by_loan_id)
@@ -126,7 +125,7 @@ function PastLoans({
             </li>
           );
         })}
-      </ul>
+      </SectionList>
     </details>
   );
 }
@@ -135,19 +134,17 @@ export function LoansSection({
   loans,
   pastLoans,
   owners,
-  getPersonColor,
-  example = false,
+  example,
 }: {
-  example?: boolean;
+  example: boolean;
   loans: LoanResponse[];
   pastLoans: PastLoanResponse[];
   owners: Owner[];
-  getPersonColor: (id: string) => string;
 }) {
-  const { data: res } = useListLoans();
-  const records = res?.status === 200 ? res.data : [];
-  const [recording, setRecording] = useState(false);
-  const [replacing, setReplacing] = useState<LoanResponse | null>(null);
+  const { getPersonColor } = usePersonMaps(owners);
+  const { data: records = [] } = useListLoans();
+  /** The open loan form: a new loan, or the loan being replaced. */
+  const [form, setForm] = useState<LoanResponse | "new" | null>(null);
   const [action, setAction] = useState<{
     kind: LoanAction;
     loan: LoanResponse;
@@ -157,24 +154,23 @@ export function LoansSection({
     [...loans, ...pastLoans].find((l) => l.id === id)?.name;
 
   return (
-    <Card as="section" aria-labelledby="house-loans">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <SectionHeader
-          example={example}
-          id="house-loans"
-          title="Loans"
-          description="What is owed on the house and who pays what."
-        />
+    <Section
+      example={example}
+      id="house-loans"
+      title="Loans"
+      description="What is owed on the house and who pays what."
+      action={
         <Button
           variant="secondary"
           icon={<Plus className="size-4" />}
-          onClick={() => setRecording(true)}
+          onClick={() => setForm("new")}
         >
           Record a loan
         </Button>
-      </div>
+      }
+    >
       {loans.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No loans recorded yet.</p>
+        <SectionEmpty>No loans recorded yet.</SectionEmpty>
       ) : (
         <div className="space-y-4">
           {loans.map((loan) => {
@@ -231,11 +227,10 @@ export function LoansSection({
                 </div>
                 {!example && (
                   <>
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border-muted pt-3">
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="min-h-11"
                         aria-label={`Update statement for ${loan.name}`}
                         onClick={() => setAction({ kind: "statement", loan })}
                       >
@@ -244,16 +239,14 @@ export function LoansSection({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="min-h-11"
                         aria-label={`Replace ${loan.name} at refinance`}
-                        onClick={() => setReplacing(loan)}
+                        onClick={() => setForm(loan)}
                       >
                         Replace at refinance
                       </Button>
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="min-h-11"
                         aria-label={`Close ${loan.name}`}
                         onClick={() => setAction({ kind: "close", loan })}
                       >
@@ -262,7 +255,6 @@ export function LoansSection({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="min-h-11"
                         aria-label={`Delete ${loan.name}`}
                         onClick={() => setAction({ kind: "delete", loan })}
                       >
@@ -280,24 +272,20 @@ export function LoansSection({
         </div>
       )}
       <PastLoans pastLoans={pastLoans} loanName={loanName} />
-      <LoanDialog open={recording} onClose={() => setRecording(false)} />
       <LoanDialog
-        open={replacing !== null}
+        open={form !== null}
         replacing={
-          replacing
-            ? {
-                loan: replacing,
-                record: records.find((r) => r.id === replacing.id),
-              }
-            : null
+          form === null || form === "new"
+            ? null
+            : { loan: form, record: records.find((r) => r.id === form.id) }
         }
-        onClose={() => setReplacing(null)}
+        onClose={() => setForm(null)}
       />
       <LoanActionDialog
         action={action?.kind ?? null}
         loan={action?.loan ?? null}
         onClose={() => setAction(null)}
       />
-    </Card>
+    </Section>
   );
 }

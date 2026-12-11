@@ -1,3 +1,5 @@
+import { cn } from "@/lib/cn";
+
 type BadgeSize = "xs" | "sm" | "base" | "lg";
 
 const sizeStyles: Record<BadgeSize, string> = {
@@ -18,7 +20,11 @@ export function PersonBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full ${sizeStyles[size]} ${accentColor}`}
+      className={cn(
+        "inline-flex items-center rounded-full",
+        sizeStyles[size],
+        accentColor,
+      )}
     >
       {name}
     </span>

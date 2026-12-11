@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import type { ChatSSECallbacks, ConfirmationPayload } from "@/api/chat-sse";
 import { sendChatMessage } from "@/api/chat-sse";
 import { Button } from "@/components/Button";
+import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
@@ -61,7 +62,7 @@ function buildCallbacks(assistantId: string): ChatSSECallbacks {
     onToken: (t) => useChatStore.getState().appendToken(assistantId, t),
     onToolStart: (name, id, kind) =>
       useChatStore.getState().addToolCall(assistantId, id, name, kind),
-    onToolResult: (_name, toolUseId, result, isError) =>
+    onToolResult: (toolUseId, result, isError) =>
       useChatStore
         .getState()
         .setToolResult(assistantId, toolUseId, result, isError),
@@ -85,18 +86,14 @@ function startStream(
   const controller = new AbortController();
   useChatStore.getState().setAbortController(controller);
 
-  const apiMessages = buildApiMessages();
-  const callbacks = buildCallbacks(assistantId);
-  const effort = EFFORT_API_VALUES[useChatStore.getState().effort];
-
-  sendChatMessage(
-    apiMessages,
-    callbacks,
-    controller.signal,
+  sendChatMessage({
+    messages: buildApiMessages(),
+    callbacks: buildCallbacks(assistantId),
+    signal: controller.signal,
     confirmation,
-    effort,
+    effort: EFFORT_API_VALUES[useChatStore.getState().effort],
     page,
-  );
+  });
 }
 
 export function ChatPanel({ fullScreen = false }: { fullScreen?: boolean }) {
@@ -207,14 +204,7 @@ export function ChatPanel({ fullScreen = false }: { fullScreen?: boolean }) {
       {!fullScreen && (
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-medium text-foreground">Ask</h2>
-          <button
-            type="button"
-            onClick={closePanel}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
-            aria-label="Close chat"
-          >
-            <X className="size-4" />
-          </button>
+          <IconButton label="Close chat" icon={X} onClick={closePanel} />
         </div>
       )}
 

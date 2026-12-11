@@ -22,7 +22,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-export const CATEGORY_ICON_REGISTRY: Record<string, LucideIcon> = {
+const CATEGORY_ICON_REGISTRY: Record<string, LucideIcon> = {
   wallet: Wallet,
   home: Home,
   car: Car,

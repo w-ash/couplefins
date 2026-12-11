@@ -1,68 +1,24 @@
-import { type Query, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { ApiError } from "@/api/client";
 import type {
   ChangeResponse,
   DateKind,
   ItemStatus,
   ItemType,
   PartyKind,
+  Pick as PickKind,
   TrackerResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
-import { formatDate, formatShortDate } from "@/lib/format";
+import { dotted, formatDate, formatShortDate } from "@/lib/format";
 
-/** Every Work query's key starts with this path. */
-const WORK_PATH = "/api/v1/work";
+/** The link back to the Work page, above each page it opens. */
+export const WORK_BACK = { to: "/work", label: "Work" };
 
-/** True for a query that reads the tracker; a `work` event refetches all of them. */
-export function isWorkQuery(query: Query): boolean {
-  const first = query.queryKey[0];
-  return typeof first === "string" && first.startsWith(WORK_PATH);
-}
+/** Statuses that end an item. */
+const CLOSED = new Set<ItemStatus>(["done", "dropped", "merged"]);
 
-/** Returns a function that refetches every Work query. */
-export function useInvalidateWork(): () => void {
-  const queryClient = useQueryClient();
-  return () => {
-    queryClient.invalidateQueries({ predicate: isWorkQuery });
-  };
-}
-
-/** Mutation options that refetch every Work query, then call `onDone`. */
-export function useWorkSaved(onDone: () => void) {
-  const invalidate = useInvalidateWork();
-  return {
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onDone();
-      },
-    },
-  };
-}
-
-const STATE_LABELS: Record<string, string> = {
-  proposed: "Proposed",
-  on_hold: "On hold",
-  inactive: "Waits on a choice",
-  blocked: "Blocked",
-  waiting: "Waiting",
-  ready: "Ready",
-  underway: "Underway",
-  late: "Late",
-  open: "Open",
-  decided: "Decided",
-  final: "Final",
-  not_started: "Not started",
-  done: "Done",
-  dropped: "Dropped",
-  merged: "Merged",
-};
-
-/** An item's computed state in words; an unknown state as sent. */
-export function stateLabel(state: string): string {
-  return STATE_LABELS[state] ?? state;
+export function isClosed(item: WorkItemResponse): boolean {
+  return CLOSED.has(item.status);
 }
 
 export const STATUS_LABELS: Record<ItemStatus, string> = {
@@ -75,6 +31,22 @@ export const STATUS_LABELS: Record<ItemStatus, string> = {
   final: "Final",
   merged: "Merged",
 };
+
+const STATE_LABELS: Record<string, string> = {
+  ...STATUS_LABELS,
+  inactive: "Waits on a choice",
+  blocked: "Blocked",
+  waiting: "Waiting",
+  ready: "Ready",
+  underway: "Underway",
+  late: "Late",
+  not_started: "Not started",
+};
+
+/** An item's computed state in words; an unknown state as sent. */
+export function stateLabel(state: string): string {
+  return STATE_LABELS[state] ?? state;
+}
 
 /** Statuses a person sets in the item form; the others come from a choice or a merge. */
 export const SETTABLE_STATUSES: ItemStatus[] = [
@@ -92,13 +64,6 @@ export const TYPE_LABELS: Record<ItemType, string> = {
   option: "Option",
 };
 
-export const HEALTH_LABELS: Record<string, string> = {
-  on_track: "On track",
-  at_risk: "At risk",
-  late: "Late",
-  not_known: "Not known",
-};
-
 /** What each flag means, in words: each says the status may be out of date. */
 const FLAG_LABELS: Record<string, string> = {
   no_news: "no news for two weeks",
@@ -106,6 +71,14 @@ const FLAG_LABELS: Record<string, string> = {
   waiting_overdue: "waiting longer than expected",
   started_unchosen: "work started under an option not chosen",
 };
+
+export const PICK_LABELS: Record<PickKind, string> = {
+  one: "Pick one",
+  any: "Pick any",
+};
+
+/** Who may settle a decision, besides one named person. */
+export const DECIDER_LABELS = { either: "Either of us", both: "Both of us" };
 
 export const DATE_KIND_LABELS: Record<DateKind, string> = {
   start: "Start",
@@ -137,32 +110,17 @@ export function statusText(status: {
   status_source: string | null;
   status_at: string | null;
 }): string {
-  return [
+  return dotted(
     status.status_by,
     status.status_source,
     status.status_at ? formatShortDate(status.status_at) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  );
 }
 
 /** The words for a stale status, or null when none of its flags says so. */
 export function staleText(flags: readonly string[]): string | null {
   const words = flags.map((f) => FLAG_LABELS[f]).filter(Boolean);
   return words.length ? `May be out of date: ${words.join("; ")}` : null;
-}
-
-const REFUSAL_CODES = new Set(["VALIDATION_ERROR", "CONSTRAINT"]);
-
-/** A refused write in plain words. A loop names no items, so no ref reaches the page. */
-export function refusalText(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    if (error.code === "LOOP") {
-      return "That would make a loop: an item would end up waiting on itself, through its blockers or the items above it.";
-    }
-    if (REFUSAL_CODES.has(error.code)) return error.message;
-  }
-  return fallback;
 }
 
 // -- The tracker, indexed --
@@ -216,6 +174,38 @@ export function useTrackerIndex(
       .sort((a, b) => a.title.localeCompare(b.title));
     return { items, children, descendants, names, projects };
   }, [tracker, persons]);
+}
+
+/** A dated fact for the page, or null when the date is unset. */
+export function dated(label: string, value: string | null, source?: string) {
+  if (!value) return null;
+  return `${label} ${formatDate(value)}${source ? ` (${source})` : ""}`;
+}
+
+/** Everything known about an item, in short phrases. */
+export function itemFacts(item: WorkItemResponse, index: TrackerIndex): string {
+  const name = (id: string | null) => (id ? index.names.get(id) : undefined);
+  return dotted(
+    item.doer_party_id && `Done by ${name(item.doer_party_id)}`,
+    item.waiting_on_party_id &&
+      `Waiting on ${name(item.waiting_on_party_id)}${
+        item.asked_on ? `, asked ${formatDate(item.asked_on)}` : ""
+      }`,
+    dated("Expected", item.expect_by),
+    item.blocker_ids.length > 0 &&
+      `Blocked by ${item.blocker_ids.map((b) => name(b) ?? "an item").join(", ")}`,
+    item.place_ids.length > 0 &&
+      `At ${item.place_ids.map((p) => name(p) ?? "a place").join(", ")}`,
+    ...item.dates.map((d) =>
+      dated(DATE_KIND_LABELS[d.kind], d.value, d.source),
+    ),
+    dated("Target", item.target),
+    item.firm_due &&
+      `Firm due ${formatDate(item.firm_due)}, set by ${name(
+        item.firm_due_set_by_party_id,
+      )}; a miss costs ${item.miss_cost}`,
+    dated("Starts after", item.starts_after),
+  );
 }
 
 // -- The change log, in words --
@@ -283,8 +273,10 @@ export function valueText(
   names: Map<string, string>,
 ): string {
   if (value === null || value === "") return "none";
-  if (field === "decided_by" && value === "both") return "both of us";
-  if (field === "pick") return value === "any" ? "pick any" : "pick one";
+  if (field === "decided_by" && value === "both") {
+    return DECIDER_LABELS.both.toLowerCase();
+  }
+  if (field === "pick") return PICK_LABELS[value as PickKind].toLowerCase();
   if (field === "status" && value in STATUS_LABELS) {
     return STATUS_LABELS[value as ItemStatus];
   }

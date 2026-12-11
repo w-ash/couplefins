@@ -35,6 +35,11 @@ const TOOL_LABELS: Record<string, string> = {
   unlink_settlement_transaction: "settlement unlink",
   manage_settlement_merchant: "merchant pattern change",
   delegate_analysis: "deep analysis",
+  get_house_summary: "house summary",
+  search_work: "work",
+  get_work_item: "work item",
+  add_work_item: "new work item",
+  update_work_item: "work item update",
 };
 
 export function ToolCallIndicator({ toolCall }: { toolCall: ToolCall }) {

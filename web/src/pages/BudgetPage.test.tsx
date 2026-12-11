@@ -1,10 +1,44 @@
 import { fireEvent } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { BudgetOverviewResponse } from "@/api/generated/model";
+import type {
+  BudgetOverviewResponse,
+  GroupBudgetStatusResponse,
+} from "@/api/generated/model";
 import { server } from "@/test/server";
 import { renderWithProviders, screen, waitFor } from "@/test/test-utils";
 import { BudgetPage } from "./BudgetPage";
+
+function makeGroupStatus(
+  overrides: Partial<GroupBudgetStatusResponse> = {},
+): GroupBudgetStatusResponse {
+  return {
+    group_id: "g1",
+    group_name: "Food & Dining",
+    budget_id: null,
+    monthly_budget: null,
+    monthly_spent: 0,
+    ytd_budget: null,
+    ytd_spent: 0,
+    monthly_health: null,
+    ytd_health: null,
+    average_monthly_spending: 0,
+    budgeted_months: 0,
+    categories: [],
+    ...overrides,
+  };
+}
+
+function makeCategory(category: string, total_amount: number) {
+  return {
+    category,
+    total_amount,
+    transaction_count: 1,
+    include_personal: false,
+    household_amount: 0,
+    personal_amounts: [],
+  };
+}
 
 // The backend always returns a status for every seeded category group,
 // budgeted or not — group_statuses is never actually empty. The gate for
@@ -13,34 +47,8 @@ const emptyOverview: BudgetOverviewResponse = {
   year: 2026,
   month: 3,
   group_statuses: [
-    {
-      group_id: "g1",
-      group_name: "Food & Dining",
-      budget_id: null,
-      monthly_budget: null,
-      monthly_spent: 0,
-      ytd_budget: null,
-      ytd_spent: 0,
-      monthly_health: null,
-      ytd_health: null,
-      average_monthly_spending: 0,
-      budgeted_months: 0,
-      categories: [],
-    },
-    {
-      group_id: "g2",
-      group_name: "Auto & Transport",
-      budget_id: null,
-      monthly_budget: null,
-      monthly_spent: 0,
-      ytd_budget: null,
-      ytd_spent: 0,
-      monthly_health: null,
-      ytd_health: null,
-      average_monthly_spending: 0,
-      budgeted_months: 0,
-      categories: [],
-    },
+    makeGroupStatus(),
+    makeGroupStatus({ group_id: "g2", group_name: "Auto & Transport" }),
   ],
   total_monthly_budget: 0,
   total_monthly_spent: 0,
@@ -58,9 +66,7 @@ const overviewWithData: BudgetOverviewResponse = {
   year: 2026,
   month: 3,
   group_statuses: [
-    {
-      group_id: "g1",
-      group_name: "Food & Dining",
+    makeGroupStatus({
       budget_id: "b1",
       monthly_budget: 500,
       monthly_spent: 350,
@@ -71,60 +77,25 @@ const overviewWithData: BudgetOverviewResponse = {
       average_monthly_spending: 366.67,
       budgeted_months: 3,
       categories: [
-        {
-          category: "Groceries",
-          total_amount: 200,
-          transaction_count: 5,
-          include_personal: false,
-          household_amount: 0,
-          personal_amounts: [],
-        },
-        {
-          category: "Dining Out",
-          total_amount: 150,
-          transaction_count: 3,
-          include_personal: false,
-          household_amount: 0,
-          personal_amounts: [],
-        },
+        makeCategory("Groceries", 200),
+        makeCategory("Dining Out", 150),
       ],
-    },
-    {
+    }),
+    makeGroupStatus({
       group_id: "g2",
       group_name: "Auto & Transport",
-      budget_id: null,
-      monthly_budget: null,
       monthly_spent: 75,
-      ytd_budget: null,
       ytd_spent: 200,
-      monthly_health: null,
-      ytd_health: null,
       average_monthly_spending: 66.67,
-      budgeted_months: 0,
-      categories: [
-        {
-          category: "Gas",
-          total_amount: 75,
-          transaction_count: 2,
-          include_personal: false,
-          household_amount: 0,
-          personal_amounts: [],
-        },
-      ],
-    },
+      categories: [makeCategory("Gas", 75)],
+    }),
   ],
   total_monthly_budget: 500,
   total_monthly_spent: 350,
   total_ytd_budget: 1500,
   total_ytd_spent: 1100,
   budgets: [
-    {
-      id: "b1",
-      group_id: "g1",
-      monthly_amount: 500,
-      year: 2026,
-      month: 1,
-    },
+    { id: "b1", group_id: "g1", monthly_amount: 500, year: 2026, month: 1 },
   ],
 };
 
@@ -132,29 +103,15 @@ const overviewWithUncategorized: BudgetOverviewResponse = {
   ...overviewWithData,
   group_statuses: [
     ...overviewWithData.group_statuses,
-    {
+    makeGroupStatus({
       group_id: null,
       group_name: "Uncategorized",
-      budget_id: null,
-      monthly_budget: null,
       monthly_spent: 40,
-      ytd_budget: null,
       ytd_spent: 40,
-      monthly_health: null,
-      ytd_health: null,
-      average_monthly_spending: 0,
-      budgeted_months: 0,
       categories: [
-        {
-          category: "Totally New Category",
-          total_amount: 40,
-          transaction_count: 1,
-          include_personal: false,
-          household_amount: 40,
-          personal_amounts: [],
-        },
+        { ...makeCategory("Totally New Category", 40), household_amount: 40 },
       ],
-    },
+    }),
   ],
 };
 
@@ -166,17 +123,7 @@ const overviewWithYtdOnlyCategory: BudgetOverviewResponse = {
     s.group_id === "g1"
       ? {
           ...s,
-          ytd_categories: [
-            ...s.categories,
-            {
-              category: "Fast Food",
-              total_amount: 90,
-              transaction_count: 2,
-              include_personal: false,
-              household_amount: 0,
-              personal_amounts: [],
-            },
-          ],
+          ytd_categories: [...s.categories, makeCategory("Fast Food", 90)],
         }
       : s,
   ),
@@ -291,12 +238,8 @@ describe("BudgetPage", () => {
 
     renderWithProviders(<BudgetPage />);
 
-    await waitFor(() => {
-      // Text appears in both mobile and desktop layouts
-      expect(screen.getAllByText("Food & Dining").length).toBeGreaterThan(0);
-    });
-
-    expect(screen.getAllByText("On track").length).toBeGreaterThan(0);
+    expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
+    expect(screen.getByText("On track")).toBeInTheDocument();
   });
 
   it("renders unbudgeted groups section", async () => {
@@ -308,9 +251,7 @@ describe("BudgetPage", () => {
 
     renderWithProviders(<BudgetPage />);
 
-    await waitFor(() => {
-      expect(screen.getAllByText("Auto & Transport").length).toBeGreaterThan(0);
-    });
+    expect(await screen.findByText("Auto & Transport")).toBeInTheDocument();
 
     expect(screen.getByText("Spending without a budget")).toBeInTheDocument();
   });
@@ -324,9 +265,7 @@ describe("BudgetPage", () => {
 
     renderWithProviders(<BudgetPage />);
 
-    await waitFor(() => {
-      expect(screen.getAllByText("Uncategorized").length).toBeGreaterThan(0);
-    });
+    expect(await screen.findByText("Uncategorized")).toBeInTheDocument();
 
     // It has no budget, so it lands in the unbudgeted section with everything else.
     expect(screen.getByText("Spending without a budget")).toBeInTheDocument();
@@ -356,12 +295,52 @@ describe("BudgetPage", () => {
     expect(screen.getByText("Year to date")).toBeInTheDocument();
   });
 
-  it("has sort options", () => {
-    renderWithProviders(<BudgetPage />);
+  it("offers sorting only once two groups are budgeted", async () => {
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json(overviewWithData),
+      ),
+    );
+    const { unmount } = renderWithProviders(<BudgetPage />);
+    expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
+    expect(screen.queryByText("Urgency")).not.toBeInTheDocument();
+    unmount();
 
-    expect(screen.getByText("Urgency")).toBeInTheDocument();
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json({
+          ...overviewWithData,
+          group_statuses: overviewWithData.group_statuses.map((s) => ({
+            ...s,
+            monthly_budget: 100,
+          })),
+        }),
+      ),
+    );
+    renderWithProviders(<BudgetPage />);
+    expect(await screen.findByText("Urgency")).toBeInTheDocument();
     expect(screen.getByText("Spending")).toBeInTheDocument();
     expect(screen.getByText("Name")).toBeInTheDocument();
+  });
+
+  it("labels the true share spent and leaves out groups with no spending", async () => {
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json({
+          ...overviewWithData,
+          group_statuses: [
+            { ...overviewWithData.group_statuses[0], monthly_spent: 825 },
+            ...overviewWithData.group_statuses.slice(1),
+            makeGroupStatus({ group_id: "g3", group_name: "Travel" }),
+          ],
+        }),
+      ),
+    );
+    renderWithProviders(<BudgetPage />);
+
+    expect(await screen.findByText("165%")).toBeInTheDocument();
+    expect(screen.getByText("Auto & Transport")).toBeInTheDocument();
+    expect(screen.queryByText("Travel")).not.toBeInTheDocument();
   });
 
   it("shows add budget button", async () => {
@@ -403,9 +382,7 @@ describe("BudgetPage", () => {
 
     renderWithProviders(<BudgetPage />);
 
-    await waitFor(() => {
-      expect(screen.getAllByText("Food & Dining").length).toBeGreaterThan(0);
-    });
+    expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
 
@@ -422,9 +399,7 @@ describe("BudgetPage", () => {
 
     renderWithProviders(<BudgetPage />);
 
-    await waitFor(() => {
-      expect(screen.getAllByText("Food & Dining").length).toBeGreaterThan(0);
-    });
+    expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Year to date"));
     fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
@@ -444,9 +419,7 @@ describe("BudgetPage", () => {
 
     renderWithProviders(<BudgetPage />);
 
-    await waitFor(() => {
-      expect(screen.getAllByText("Food & Dining").length).toBeGreaterThan(0);
-    });
+    expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
 
@@ -459,5 +432,53 @@ describe("BudgetPage", () => {
     expect(
       screen.getByText("Monthly tracking for this group will stop."),
     ).toBeInTheDocument();
+  });
+
+  it("deletes the budget when the removal is confirmed", async () => {
+    let deleted = "";
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json(overviewWithData),
+      ),
+      http.delete("/api/v1/budgets/:budgetId", ({ params }) => {
+        deleted = String(params.budgetId);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderWithProviders(<BudgetPage />);
+
+    expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
+    fireEvent.click(screen.getByText("Remove budget"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Budget" }));
+
+    await waitFor(() => expect(deleted).toBe("b1"));
+  });
+
+  it("keeps the edit open and says why when saving fails", async () => {
+    server.use(
+      http.get("/api/v1/budgets/overview", () =>
+        HttpResponse.json(overviewWithData),
+      ),
+      http.put("/api/v1/budgets/:budgetId", () =>
+        HttpResponse.json(
+          { error: { code: "LOCKED", message: "March is locked." } },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    renderWithProviders(<BudgetPage />);
+
+    fireEvent.click(await screen.findByLabelText("Expand Food & Dining"));
+    fireEvent.click(screen.getByText("Edit amount"));
+    fireEvent.change(screen.getByLabelText("New budget amount"), {
+      target: { value: "600" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Budget" }));
+
+    expect(await screen.findByText("March is locked.")).toBeInTheDocument();
+    expect(screen.getByLabelText("New budget amount")).toHaveValue(600);
   });
 });

@@ -1,7 +1,5 @@
-import type { HouseResponse } from "@/api/generated/model";
-
-export const ALICE_ID = "00000000-0000-0000-0000-000000000001";
-export const BOB_ID = "00000000-0000-0000-0000-000000000002";
+import type { HouseResponse, LoanRecordResponse } from "@/api/generated/model";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 
 const owners = (a: number, b: number) => [
   { person_id: ALICE_ID, amount: a },
@@ -226,6 +224,32 @@ export function makeHouseResponse(
         shares: owners(562.5, 375),
       },
     ],
+    ...overrides,
+  };
+}
+
+/** A loan record as the loans list serves it; override any field. */
+export function makeLoanRecord(
+  overrides: Partial<LoanRecordResponse> = {},
+): LoanRecordResponse {
+  return {
+    id: "loan-1",
+    name: "Family loan",
+    slug: "family-loan",
+    tag: "loan:family-loan",
+    lender: "Example Bank",
+    kind: "interest_only",
+    principal: 250000,
+    annual_rate: 4.5,
+    payment: 937.5,
+    term_months: 360,
+    first_due_on: "2026-01-01",
+    statement_balance: 250000,
+    statement_balance_as_of: "2026-10-01",
+    replaced_by_loan_id: null,
+    closed_on: null,
+    notes: "",
+    created_at: "2026-01-01T00:00:00Z",
     ...overrides,
   };
 }

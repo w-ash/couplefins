@@ -3,11 +3,26 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { getCategoryGroupIcon } from "@/lib/category-icons";
-import { formatCurrency, getDeltaColorClass } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import {
+  formatCurrency,
+  formatPercent,
+  getDeltaColorClass,
+} from "@/lib/format";
+import { textLinkClass } from "@/lib/input-styles";
 import type { GroupRow } from "@/lib/insights-data";
-import { tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+  wideOnlyClass,
+} from "@/lib/layout";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 import { MiniTrendLine } from "./MiniTrendLine";
+
+const wideAmountHeaderClass = cn(amountHeaderCellClass, wideOnlyClass);
 
 function DeltaChip({ delta }: { delta: GroupRow["delta"] }) {
   if (!delta) return <span className="text-muted-foreground">—</span>;
@@ -21,7 +36,7 @@ function DeltaChip({ delta }: { delta: GroupRow["delta"] }) {
   const rounded = Math.round(delta.pct);
   return (
     <span
-      className={`text-xs tabular-nums ${getDeltaColorClass(delta.pct)}`}
+      className={cn("text-xs tabular-nums", getDeltaColorClass(delta.pct))}
       title={delta.label}
     >
       {rounded > 0 ? "+" : ""}
@@ -48,23 +63,35 @@ export function GroupBreakdownTable({
   selectedMonth: number;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
-  const cellClass = "py-2 pr-3";
   return (
-    <div className="overflow-x-auto" data-testid="group-breakdown">
-      <table className="w-full min-w-[560px] text-sm">
+    <div className="relative overflow-x-auto" data-testid="group-breakdown">
+      <table className="w-full text-sm">
         <thead>
-          <tr className={`${tableHeaderRowClass} text-xs`}>
-            <th className={`${cellClass} font-medium`}>Group</th>
-            <th className={`${cellClass} w-28 font-medium`}>Trend</th>
-            <th className={`${cellClass} text-right font-medium`}>Amount</th>
-            <th className={`${cellClass} text-right font-medium`}>Share</th>
-            <th className={`${cellClass} text-right font-medium`}>Change</th>
+          <tr className={cn(tableHeaderRowClass, "text-xs")}>
+            <th scope="col" className={headerCellClass}>
+              Group
+            </th>
             <th
-              className={`${cellClass} hidden text-right font-medium sm:table-cell`}
+              scope="col"
+              className={cn(headerCellClass, "w-28", wideOnlyClass)}
             >
+              Trend
+            </th>
+            <th scope="col" className={amountHeaderCellClass}>
+              Amount
+            </th>
+            <th scope="col" className={wideAmountHeaderClass}>
+              Share
+            </th>
+            <th scope="col" className={wideAmountHeaderClass}>
+              Change
+            </th>
+            <th scope="col" className={wideAmountHeaderClass}>
               Txns
             </th>
-            <th className="py-2" />
+            <th scope="col" className={cellClass}>
+              <span className="sr-only">Transactions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -96,7 +123,7 @@ export function GroupBreakdownTable({
                     {row.name}
                   </button>
                 </td>
-                <td className={`${cellClass} w-28`}>
+                <td className={cn(cellClass, "w-28", wideOnlyClass)}>
                   <MiniTrendLine
                     trend={row.trend}
                     priorTrend={row.priorTrend}
@@ -104,28 +131,37 @@ export function GroupBreakdownTable({
                     selectedMonth={selectedMonth}
                   />
                 </td>
-                <td
-                  className={`${cellClass} text-right tabular-nums text-foreground`}
-                >
+                <td className={cn(amountCellClass, "text-foreground")}>
                   {formatCurrency(row.amount)}
                 </td>
                 <td
-                  className={`${cellClass} text-right tabular-nums text-muted-foreground`}
+                  className={cn(
+                    amountCellClass,
+                    "text-muted-foreground",
+                    wideOnlyClass,
+                  )}
                 >
-                  {Math.round(row.share * 100)}%
+                  {formatPercent(row.share * 100, 0)}
                 </td>
-                <td className={`${cellClass} text-right`}>
+                <td className={cn(cellClass, "text-right", wideOnlyClass)}>
                   <DeltaChip delta={row.delta} />
                 </td>
                 <td
-                  className={`${cellClass} hidden text-right tabular-nums text-muted-foreground sm:table-cell`}
+                  className={cn(
+                    amountCellClass,
+                    "text-muted-foreground",
+                    wideOnlyClass,
+                  )}
                 >
                   {row.transactionCount}
                 </td>
-                <td className="py-2 text-right">
+                <td className={cn(cellClass, "text-right")}>
                   <Link
                     to={buildTransactionsUrl(row.link)}
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                    className={cn(
+                      textLinkClass,
+                      "inline-flex items-center gap-1 text-xs",
+                    )}
                     aria-label={`View ${row.name} transactions`}
                   >
                     View <ArrowRight className="size-3" aria-hidden />

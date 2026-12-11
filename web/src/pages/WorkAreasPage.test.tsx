@@ -1,9 +1,8 @@
 import { HttpResponse, http } from "msw";
-import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { AreaViewResponse } from "@/api/generated/model";
 import { server } from "@/test/server";
-import { renderWithProviders, screen, within } from "@/test/test-utils";
+import { renderRoute, screen, userEvent, within } from "@/test/test-utils";
 import { makeAreaTrends } from "@/test/work-visual-fixtures";
 import { WorkAreasPage } from "./WorkAreasPage";
 
@@ -36,12 +35,7 @@ function renderAreas(trends = makeAreaTrends()) {
     http.get("/api/v1/work/areas/trends", () => HttpResponse.json(trends)),
     http.get("/api/v1/work/areas", () => HttpResponse.json(AREAS)),
   );
-  return renderWithProviders(
-    <Routes>
-      <Route path="/work/areas" element={<WorkAreasPage />} />
-    </Routes>,
-    { routerProps: { initialEntries: ["/work/areas"] } },
-  );
+  return renderRoute(<WorkAreasPage />, { path: "/work/areas" });
 }
 
 function figure(area: HTMLElement, label: string): string | null {
@@ -52,7 +46,10 @@ describe("WorkAreasPage", () => {
   it("lists one row per dated snapshot, with its figures", async () => {
     renderAreas();
     const yard = await screen.findByRole("region", { name: "Yard" });
-    const rows = within(yard).getAllByRole("row", { hidden: true }).slice(1);
+    await userEvent.click(
+      within(yard).getByRole("button", { name: "Figures by date" }),
+    );
+    const rows = within(yard).getAllByRole("row").slice(1);
     expect(rows.map((r) => r.textContent)).toEqual([
       "Nov 1$10,000.00$1,000.00$9,800.00Within budget",
       "Nov 15$10,000.00$2,500.50$10,300.00Up to 5% over",

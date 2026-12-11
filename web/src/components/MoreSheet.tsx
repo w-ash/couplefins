@@ -1,31 +1,31 @@
 import { User } from "lucide-react";
 import { NavLink } from "react-router";
-import { useSecondaryRoutes } from "@/hooks/useSecondaryRoutes";
-import { CHAT_ROUTE } from "@/lib/navigation";
+import { useFeatures } from "@/hooks/useFeatures";
+import { cn } from "@/lib/cn";
+import { CHAT_ROUTE, visibleSecondaryRoutes } from "@/lib/navigation";
 import { BottomSheet } from "./BottomSheet";
 import { LoggedInUser } from "./LoggedInUser";
 
 const sheetLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+  cn(
+    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
     isActive
       ? "bg-accent font-medium text-accent-foreground"
-      : "text-foreground hover:bg-muted"
-  }`;
+      : "text-foreground hover:bg-muted",
+  );
 
 export function MoreSheet({
   open,
   onClose,
-  chatAvailable = false,
 }: {
   open: boolean;
   onClose: () => void;
-  chatAvailable?: boolean;
 }) {
-  const secondaryRoutes = useSecondaryRoutes();
+  const { chat, tracker } = useFeatures();
   return (
     <BottomSheet open={open} onClose={onClose}>
       <div className="space-y-0.5">
-        {secondaryRoutes.map(({ to, label, icon: Icon }) => (
+        {visibleSecondaryRoutes(tracker).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -36,7 +36,7 @@ export function MoreSheet({
             {label}
           </NavLink>
         ))}
-        {chatAvailable && (
+        {chat && (
           <NavLink
             to={CHAT_ROUTE.to}
             onClick={onClose}

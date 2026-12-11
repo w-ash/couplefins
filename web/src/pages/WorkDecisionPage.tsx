@@ -4,13 +4,11 @@ import { useParams } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { Dialog } from "@/components/Dialog";
 import { InlineSuccess } from "@/components/InlineSuccess";
-import { PageHeader } from "@/components/PageHeader";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageStates";
+import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
-import { ResponsiveDialog } from "@/components/ResponsiveDialog";
-import { SectionHeader } from "@/components/SectionHeader";
-import { BackLink } from "@/components/work/BackLink";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { ChooseForm, DecisionActions } from "@/components/work/DecisionForms";
 import { DecisionTree } from "@/components/work/DecisionTree";
 import { HistoryList } from "@/components/work/HistoryList";
@@ -19,25 +17,27 @@ import { CostLines } from "@/components/work/PlanFigures";
 import { StatePill } from "@/components/work/StatePill";
 import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
-import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/format";
-import { useIdentityStore } from "@/lib/identity";
-import { PAGE_PADDING } from "@/lib/layout";
-import { itemPath, type TrackerIndex } from "@/lib/work";
+import { dotted, formatDate } from "@/lib/format";
+import {
+  DECIDER_LABELS,
+  itemPath,
+  PICK_LABELS,
+  type TrackerIndex,
+  WORK_BACK,
+} from "@/lib/work";
 
 type Editing = "change" | "option" | null;
 
 /** Who settles a decision, in words. */
 function decider(decision: WorkItemResponse, index: TrackerIndex): string {
-  if (!decision.decided_by) return "Either of us decides";
-  if (decision.decided_by === "both") return "Both of us decide";
+  if (!decision.decided_by) return `${DECIDER_LABELS.either} decides`;
+  if (decision.decided_by === "both") return `${DECIDER_LABELS.both} decide`;
   return `${index.names.get(decision.decided_by) ?? "One of us"} decides`;
 }
 
 export function WorkDecisionPage() {
   const { id = "" } = useParams();
-  const { tracker, persons, index, isLoading, error, refetch } = useWorkData();
-  const readerId = useIdentityStore((s) => s.currentPersonId);
+  const { index, isLoading, error, refetch } = useWorkData();
   const [editing, setEditing] = useState<Editing>(null);
   const [recorded, setRecorded] = useState<string | null>(null);
   const close = () => setEditing(null);
@@ -52,39 +52,39 @@ export function WorkDecisionPage() {
     decision && ["open", "on_hold", "decided"].includes(decision.status);
   const settled = decision && ["decided", "final"].includes(decision.status);
 
+  const projectPath = project && itemPath(project);
   return (
-    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
-      <BackLink
-        to={project ? (itemPath(project) ?? undefined) : undefined}
-        label={project?.title}
-      />
-      {isLoading && <PageLoading label="Loading the decision..." />}
-      {!isLoading && !tracker && (
-        <PageError error={error} onRetry={() => refetch()} />
-      )}
-      {tracker && !decision && (
-        <PageEmpty
-          icon={<Signpost />}
-          heading="No such decision"
-          description="It may have been merged into another. Go back to Work to find it."
-        />
-      )}
-      {tracker && decision && (
-        <>
-          <PageHeader
-            icon={<Signpost className="size-6" />}
-            title={decision.title}
-          />
+    <Page
+      width="4xl"
+      icon={<Signpost className="size-6" />}
+      title={decision?.title}
+      back={
+        project && projectPath
+          ? { to: projectPath, label: project.title }
+          : WORK_BACK
+      }
+    >
+      <Loaded
+        query={{ data: decision, isLoading, error, refetch }}
+        label="Loading the decision..."
+        notFound={{
+          icon: <Signpost />,
+          heading: "No such decision",
+          description:
+            "It may have been merged into another. Go back to Work to find it.",
+        }}
+      >
+        {(decision) => (
           <div className="space-y-4 sm:space-y-6">
             <Card className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <StatePill state={decision.state} />
                 <span className="text-sm text-muted-foreground">
-                  {decision.pick === "any" ? "Pick any" : "Pick one"}
+                  {PICK_LABELS[decision.pick ?? "one"]}
                 </span>
               </div>
               <p className="text-sm text-muted-foreground">
-                {[
+                {dotted(
                   decision.decide_by &&
                     `Decide by ${formatDate(decision.decide_by)}`,
                   decider(decision, index),
@@ -92,9 +92,7 @@ export function WorkDecisionPage() {
                     `Owner ${index.names.get(decision.owner_person_id)}`,
                   decision.fallback_option_id &&
                     `Fallback ${index.names.get(decision.fallback_option_id)}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                )}
               </p>
               {decision.outcome && (
                 <p className="text-sm text-foreground">
@@ -121,14 +119,13 @@ export function WorkDecisionPage() {
               </div>
             </Card>
 
-            <Card as="section" aria-labelledby="work-options">
-              <SectionHeader id="work-options" title="Options" />
+            <Section id="work-options" title="Options">
               {options.length === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground">
+                <SectionEmpty>
                   No options yet. Add one, or record the outcome in words.
-                </p>
+                </SectionEmpty>
               ) : (
-                <ul className="mt-1 divide-y divide-border-muted">
+                <SectionList>
                   {options.map((option) => (
                     <OptionRow
                       key={option.id}
@@ -137,48 +134,38 @@ export function WorkDecisionPage() {
                       index={index}
                     />
                   ))}
-                </ul>
+                </SectionList>
               )}
-            </Card>
+            </Section>
 
             {choosing && (
-              <Card
-                as="section"
-                aria-labelledby="work-choose"
+              <Section
+                id="work-choose"
+                title={
+                  decision.status === "decided" ? "Choose again" : "Choose"
+                }
                 className="space-y-3"
               >
-                <SectionHeader
-                  id="work-choose"
-                  title={
-                    decision.status === "decided" ? "Choose again" : "Choose"
-                  }
-                />
                 <ChooseForm
                   decision={decision}
                   options={options}
                   onRecorded={setRecorded}
                 />
-              </Card>
+              </Section>
             )}
             {settled && (
-              <Card
-                as="section"
-                aria-labelledby="work-settle"
+              <Section
+                id="work-settle"
+                title={
+                  decision.status === "decided" ? "Confirm or reopen" : "Reopen"
+                }
                 className="space-y-3"
               >
-                <SectionHeader
-                  id="work-settle"
-                  title={
-                    decision.status === "decided"
-                      ? "Confirm or reopen"
-                      : "Reopen"
-                  }
-                />
                 {recorded && (
                   <InlineSuccess>Recorded: {recorded}</InlineSuccess>
                 )}
                 <DecisionActions decision={decision} />
-              </Card>
+              </Section>
             )}
 
             <CostLines
@@ -196,10 +183,10 @@ export function WorkDecisionPage() {
 
             <HistoryList recordId={decision.id} names={index.names} />
           </div>
-        </>
-      )}
+        )}
+      </Loaded>
 
-      <ResponsiveDialog
+      <Dialog
         open={editing !== null}
         onClose={close}
         title={editing === "option" ? "Add an option" : "Change the decision"}
@@ -209,15 +196,12 @@ export function WorkDecisionPage() {
             item={editing === "change" ? decision : null}
             type={editing === "option" ? "option" : undefined}
             parentId={editing === "option" ? decision.id : null}
-            readerId={readerId}
-            persons={persons}
-            parties={tracker?.parties ?? []}
             options={options}
             onDone={close}
           />
         )}
-      </ResponsiveDialog>
-    </div>
+      </Dialog>
+    </Page>
   );
 }
 

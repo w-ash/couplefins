@@ -1,28 +1,24 @@
-import { Calendar, ChevronLeft, ChevronRight, Grid3X3, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Calendar, ChevronLeft, ChevronRight, Grid3X3 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import type { ChevronProps, DateRange as RdpDateRange } from "react-day-picker";
 import { DayPicker } from "react-day-picker";
-import { BottomSheet } from "@/components/BottomSheet";
 import { MonthGrid } from "@/components/MonthGrid";
+import { ResponsivePopover } from "@/components/ResponsivePopover";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import type { DateRange } from "@/lib/date-range";
+import { cn } from "@/lib/cn";
 import {
+  type DateRange,
   formatRangeLabel,
   lastMonth,
   lastThreeMonths,
   lastYear,
   matchesPreset,
-  parseDate,
   thisMonth,
   thisYear,
-  toDateStr,
 } from "@/lib/date-range";
+import { currentYear, localISODate, parseDate } from "@/lib/format";
 import { selectInputClass, triggerButtonClass } from "@/lib/input-styles";
-
-import { useClickOutside } from "@/lib/use-click-outside";
-
-// ─── Presets ───
 
 const presets: Array<{ label: string; fn: () => DateRange }> = [
   { label: "This Month", fn: thisMonth },
@@ -32,53 +28,64 @@ const presets: Array<{ label: string; fn: () => DateRange }> = [
   { label: "Last Year", fn: lastYear },
 ];
 
-// ─── Preset sidebar ───
-
+/** The preset ranges: a sidebar on desktop, a row of chips on phones. */
 function Presets({
   startDate,
   endDate,
   onSelect,
+  chips,
 }: {
   startDate: string;
   endDate: string;
   onSelect: (range: DateRange) => void;
+  chips: boolean;
 }) {
   return (
-    <div className="flex w-36 flex-col gap-0.5 border-r border-border-muted px-2 py-3">
-      <p className="mb-1.5 px-2.5 text-xs font-medium tracking-wider text-muted-foreground/70 uppercase">
-        Quick select
-      </p>
-      {presets.map((p) => {
-        const active = matchesPreset(startDate, endDate, p.fn);
-        return (
-          <button
-            key={p.label}
-            type="button"
-            onClick={() => onSelect(p.fn())}
-            className={`rounded-md px-2.5 py-2 text-left text-sm transition-colors ${
-              active
-                ? "bg-accent font-medium text-accent-foreground"
-                : "text-popover-foreground hover:bg-accent hover:text-accent-foreground"
-            }`}
-          >
-            {p.label}
-          </button>
-        );
-      })}
+    <div
+      className={cn(
+        "flex",
+        chips
+          ? "gap-2 overflow-x-auto border-b border-border-muted px-4 py-2"
+          : "w-36 flex-col gap-0.5 border-r border-border-muted px-2 py-3",
+      )}
+    >
+      {!chips && (
+        <p className="mb-1.5 px-2.5 text-xs font-medium tracking-wider text-muted-foreground/70 uppercase">
+          Quick select
+        </p>
+      )}
+      {presets.map((p) => (
+        <button
+          key={p.label}
+          type="button"
+          onClick={() => onSelect(p.fn())}
+          className={cn(
+            "text-sm transition-colors",
+            chips
+              ? "shrink-0 rounded-full px-3 py-1.5"
+              : "rounded-md px-2.5 py-2 text-left",
+            matchesPreset(startDate, endDate, p.fn)
+              ? "bg-accent font-medium text-accent-foreground"
+              : "text-popover-foreground hover:bg-accent hover:text-accent-foreground",
+          )}
+        >
+          {p.label}
+        </button>
+      ))}
     </div>
   );
 }
-
-// ─── Calendar range picker ───
 
 const CALENDAR_START = new Date(2024, 0);
 const CALENDAR_END = new Date(2027, 11);
 
 function CalendarRange({
+  months,
   startDate,
   endDate,
   onRangeChange,
 }: {
+  months: number;
   startDate: string;
   endDate: string;
   onRangeChange: (range: DateRange) => void;
@@ -100,8 +107,8 @@ function CalendarRange({
       setPendingRange(range);
       if (range?.from && range?.to) {
         onRangeChange({
-          startDate: toDateStr(range.from),
-          endDate: toDateStr(range.to),
+          startDate: localISODate(range.from),
+          endDate: localISODate(range.to),
         });
       }
     },
@@ -114,7 +121,7 @@ function CalendarRange({
       selected={pendingRange}
       onSelect={handleSelect}
       defaultMonth={parseDate(startDate)}
-      numberOfMonths={2}
+      numberOfMonths={months}
       fixedWeeks
       startMonth={CALENDAR_START}
       endMonth={CALENDAR_END}
@@ -163,16 +170,14 @@ function DayPickerChevron({ orientation }: ChevronProps) {
   );
 }
 
-// ─── Date input fields ───
-
-const dateInputClass = `w-[7.5rem] tabular-nums ${selectInputClass}`;
+const dateInputClass = cn("w-[7.5rem] tabular-nums", selectInputClass);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isValidDateStr(s: string): boolean {
   if (!DATE_RE.test(s)) return false;
   const d = parseDate(s);
-  return toDateStr(d) === s;
+  return localISODate(d) === s;
 }
 
 function DateInputFields({
@@ -241,201 +246,92 @@ function DateInputFields({
   );
 }
 
-// ─── Shared content (used by both mobile + desktop) ───
-
-function ViewToggleAndContent({
-  view,
-  setView,
-  startDate,
-  endDate,
-  onSelect,
-  onRangeChange,
-  gridYear,
-}: {
-  view: "months" | "calendar";
-  setView: (v: "months" | "calendar") => void;
-  startDate: string;
-  endDate: string;
-  onSelect: (range: DateRange) => void;
-  onRangeChange: (range: DateRange) => void;
-  gridYear: number;
-}) {
-  return (
-    <>
-      <SegmentedControl
-        options={[
-          {
-            value: "months",
-            label: "Months",
-            icon: <Grid3X3 className="size-3" />,
-          },
-          {
-            value: "calendar",
-            label: "Calendar",
-            icon: <Calendar className="size-3" />,
-          },
-        ]}
-        value={view}
-        onChange={setView}
-        size="sm"
-      />
-      <div className="mt-3">
-        {view === "months" ? (
-          <MonthGrid
-            startDate={startDate}
-            endDate={endDate}
-            onSelect={onSelect}
-            initialYear={gridYear}
-          />
-        ) : (
-          <CalendarRange
-            startDate={startDate}
-            endDate={endDate}
-            onRangeChange={onRangeChange}
-          />
-        )}
-      </div>
-    </>
-  );
-}
-
-// ─── Orchestrator ───
-
-interface DateRangePickerProps {
-  startDate: string;
-  endDate: string;
-  setDateRange: (range: DateRange) => void;
-}
-
+/** Picks a period by preset, by month, by calendar, or by typed dates. */
 export function DateRangePicker({
   startDate,
   endDate,
   setDateRange,
-}: DateRangePickerProps) {
-  const [open, setOpen] = useState(false);
+}: {
+  startDate: string;
+  endDate: string;
+  setDateRange: (range: DateRange) => void;
+}) {
   const [view, setView] = useState<"months" | "calendar">("months");
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
   const isMobile = useIsMobile();
-  useClickOutside(ref, open && !isMobile, close);
-
-  const label = formatRangeLabel(startDate, endDate);
-
-  // Default the month grid to the year of the current start date
-  const gridYear = useMemo(
-    () =>
-      Number.parseInt(startDate.slice(0, 4), 10) || new Date().getFullYear(),
-    [startDate],
-  );
-
-  const applyAndClose = useCallback(
-    (range: DateRange) => {
-      setDateRange(range);
-      setOpen(false);
-    },
-    [setDateRange],
-  );
 
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        className={triggerButtonClass}
-      >
-        <Calendar className="size-4 text-muted-foreground" />
-        {label}
-      </button>
-
-      {open && isMobile && (
-        <BottomSheet open variant="fullscreen" onClose={close}>
-          <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between border-b border-border-muted px-4 py-3">
-              <h2 className="text-sm font-medium text-foreground">
-                Date range
-              </h2>
-              <button
-                type="button"
-                onClick={close}
-                className="p-2 text-muted-foreground"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-            <div className="flex gap-2 overflow-x-auto border-b border-border-muted px-4 py-2">
-              {presets.map((p) => {
-                const active = matchesPreset(startDate, endDate, p.fn);
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => applyAndClose(p.fn())}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-sm transition-colors ${
-                      active
-                        ? "bg-accent font-medium text-accent-foreground"
-                        : "text-popover-foreground hover:bg-accent"
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              <ViewToggleAndContent
-                view={view}
-                setView={setView}
-                startDate={startDate}
-                endDate={endDate}
-                onSelect={applyAndClose}
-                onRangeChange={setDateRange}
-                gridYear={gridYear}
-              />
-            </div>
-            <div className="border-t border-border-muted px-4 py-3">
-              <DateInputFields
-                startDate={startDate}
-                endDate={endDate}
-                onRangeChange={setDateRange}
-              />
-            </div>
-          </div>
-        </BottomSheet>
-      )}
-
-      {open && !isMobile && (
-        <div
-          role="dialog"
-          aria-label="Choose date range"
-          className="absolute right-0 top-full z-50 mt-1.5 flex overflow-hidden rounded-xl border border-border bg-popover shadow-lg"
-        >
-          <Presets
-            startDate={startDate}
-            endDate={endDate}
-            onSelect={applyAndClose}
-          />
-          <div className="flex flex-col gap-3 p-4">
-            <ViewToggleAndContent
-              view={view}
-              setView={setView}
+    <ResponsivePopover
+      trigger={
+        <>
+          <Calendar className="size-4 text-muted-foreground" />
+          {formatRangeLabel(startDate, endDate)}
+        </>
+      }
+      triggerClassName={cn(triggerButtonClass, "min-h-11")}
+      align="end"
+      variant="fullscreen"
+      title="Choose date range"
+      popoverClassName="overflow-hidden"
+    >
+      {(close) => {
+        const apply = (range: DateRange) => {
+          setDateRange(range);
+          close();
+        };
+        return (
+          <div className={cn("flex", isMobile && "flex-col")}>
+            <Presets
               startDate={startDate}
               endDate={endDate}
-              onSelect={applyAndClose}
-              onRangeChange={setDateRange}
-              gridYear={gridYear}
+              onSelect={apply}
+              chips={isMobile}
             />
-            <div className="mt-1 border-t border-border-muted pt-3">
-              <DateInputFields
-                startDate={startDate}
-                endDate={endDate}
-                onRangeChange={setDateRange}
+            <div className="flex flex-col gap-3 p-4">
+              <SegmentedControl
+                options={[
+                  {
+                    value: "months",
+                    label: "Months",
+                    icon: <Grid3X3 className="size-3" />,
+                  },
+                  {
+                    value: "calendar",
+                    label: "Calendar",
+                    icon: <Calendar className="size-3" />,
+                  },
+                ]}
+                value={view}
+                onChange={setView}
+                size="sm"
               />
+              {view === "months" ? (
+                <MonthGrid
+                  startDate={startDate}
+                  endDate={endDate}
+                  onSelect={apply}
+                  initialYear={
+                    Number.parseInt(startDate.slice(0, 4), 10) || currentYear()
+                  }
+                />
+              ) : (
+                <CalendarRange
+                  months={isMobile ? 1 : 2}
+                  startDate={startDate}
+                  endDate={endDate}
+                  onRangeChange={setDateRange}
+                />
+              )}
+              <div className="mt-1 border-t border-border-muted pt-3">
+                <DateInputFields
+                  startDate={startDate}
+                  endDate={endDate}
+                  onRangeChange={setDateRange}
+                />
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        );
+      }}
+    </ResponsivePopover>
   );
 }

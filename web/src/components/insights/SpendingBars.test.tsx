@@ -10,8 +10,8 @@ describe("SpendingBars", () => {
     const cells = Array.from({ length: 12 }, (_, i) =>
       cell({ category: `C${i}`, amount: 100 }),
     );
-    const slices = foldSlices(buildCategorySlices(cells, ctx), ctx, 8);
-    renderWithProviders(<SpendingBars slices={slices} />);
+    const slices = foldSlices(buildCategorySlices(cells, ctx), ctx);
+    renderWithProviders(<SpendingBars slices={slices} drill={() => null} />);
     const other = screen.getByRole("link", { name: /Everything else \(4\)/ });
     const fill = other.querySelector("div > div") as HTMLElement;
     expect(fill.style.width).toBe("100%");

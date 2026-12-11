@@ -1,9 +1,10 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { TransactionResponse } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
 import { makeLedgerMonth, makeLedgerSettlement } from "@/test/ledger-fixtures";
+import { ALICE_ID, BOB_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
+import { makeTx } from "@/test/transaction-fixtures";
 import {
   renderWithProviders,
   screen,
@@ -12,80 +13,6 @@ import {
   within,
 } from "../test/test-utils";
 import { TransactionsPage } from "./TransactionsPage";
-
-function makeTx(overrides: Partial<TransactionResponse>): TransactionResponse {
-  const tx: TransactionResponse = {
-    id: "tx",
-    date: "2026-01-15",
-    merchant: "Generic Merchant",
-    category: "Generic",
-    account: "Chase",
-    amount: -50,
-    notes: "",
-    tags: [],
-    payer_person_id: "p1",
-    payer_percentage: 50,
-    household: true,
-    is_excluded: false,
-    is_settlement: false,
-    is_transfer: false,
-    is_income: false,
-    original_date: null,
-    original_amount: null,
-    is_joint: false,
-    account_id: "a1",
-    shares: {},
-    share_amounts: {},
-    owner_shares: null,
-    depositor_person_id: null,
-    ...overrides,
-  };
-  // Mirror the server: per-person shares follow the payer split unless a
-  // test pins them.
-  if (!overrides.shares && tx.payer_person_id) {
-    const other = tx.payer_person_id === "p1" ? "p2" : "p1";
-    tx.shares = {
-      [tx.payer_person_id]: tx.payer_percentage,
-      [other]: 100 - tx.payer_percentage,
-    };
-  }
-  // Mirror the server: the first owner (the payer of a personal row, p1 of a
-  // joint row) takes the half-up cent; the other takes the remainder.
-  if (!overrides.share_amounts) {
-    const ids = Object.keys(tx.shares);
-    const first =
-      tx.is_joint || !tx.payer_person_id ? ids[0] : tx.payer_person_id;
-    const second = ids.find((id) => id !== first);
-    if (first && second) {
-      const cents = Math.round(Math.abs(tx.amount) * 100);
-      const firstCents = Math.floor(
-        (cents * (tx.shares[first] ?? 0) + 50) / 100,
-      );
-      tx.share_amounts = {
-        [first]: firstCents / 100,
-        [second]: (cents - firstCents) / 100,
-      };
-    }
-  }
-  return tx;
-}
-
-const persons = [
-  {
-    id: "p1",
-    name: "Alice",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-  {
-    id: "p2",
-    name: "Bob",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-];
 
 const reconciliationResponse = {
   start_date: "2026-01-01",
@@ -98,10 +25,10 @@ const reconciliationResponse = {
   total_household_refunds: 0.0,
   net_household_spending: 160.0,
   person_summaries: [
-    { person_id: "p1", total_paid: 100.0, total_share: 80.0 },
-    { person_id: "p2", total_paid: 60.0, total_share: 80.0 },
+    { person_id: ALICE_ID, total_paid: 100.0, total_share: 80.0 },
+    { person_id: BOB_ID, total_paid: 60.0, total_share: 80.0 },
   ],
-  settlement: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
+  settlement: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
   category_group_breakdowns: [
     {
       group_id: "g1",
@@ -135,7 +62,7 @@ const reconciliationResponse = {
       category: "Dining Out",
       amount: -100,
       tags: ["shared"],
-      payer_person_id: "p1",
+      payer_person_id: ALICE_ID,
     }),
     makeTx({
       id: "tx2",
@@ -145,18 +72,18 @@ const reconciliationResponse = {
       account: "Amex",
       amount: -60,
       tags: ["shared"],
-      payer_person_id: "p2",
+      payer_person_id: BOB_ID,
     }),
   ],
   upload_statuses: [
     {
-      person_id: "p1",
+      person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: true,
       upload_count: 1,
     },
     {
-      person_id: "p2",
+      person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: true,
       upload_count: 1,
@@ -177,22 +104,22 @@ const emptyResponse = {
   total_household_refunds: 0.0,
   net_household_spending: 0.0,
   person_summaries: [
-    { person_id: "p1", total_paid: 0.0, total_share: 0.0 },
-    { person_id: "p2", total_paid: 0.0, total_share: 0.0 },
+    { person_id: ALICE_ID, total_paid: 0.0, total_share: 0.0 },
+    { person_id: BOB_ID, total_paid: 0.0, total_share: 0.0 },
   ],
-  settlement: { amount: 0.0, from_person_id: "p1", to_person_id: "p2" },
+  settlement: { amount: 0.0, from_person_id: ALICE_ID, to_person_id: BOB_ID },
   category_group_breakdowns: [],
   transaction_count: 0,
   transactions: [],
   upload_statuses: [
     {
-      person_id: "p1",
+      person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: false,
       upload_count: 0,
     },
     {
-      person_id: "p2",
+      person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: false,
       upload_count: 0,
@@ -210,9 +137,9 @@ const settleUpEmptyResponse = {
   years: [
     {
       year: 2026,
-      charged: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
+      charged: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
       paid: null,
-      balance: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
+      balance: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
       span: { start: { year: 2026, month: 1 }, end: { year: 2026, month: 1 } },
     },
   ],
@@ -220,14 +147,14 @@ const settleUpEmptyResponse = {
     makeLedgerMonth({
       year: 2026,
       month: 1,
-      charged: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
-      balance: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
+      charged: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
+      balance: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
       status: "carried_forward",
     }),
   ],
   settlements: [],
   upload_statuses: reconciliationResponse.upload_statuses,
-  persons: persons.map((p) => ({ id: p.id, name: p.name })),
+  persons: PERSONS.map((p) => ({ id: p.id, name: p.name })),
   is_finalized: false,
   finalized_at: null,
   transaction_count: 2,
@@ -239,9 +166,9 @@ const settleUpEmptyResponse = {
 
 describe("TransactionsPage", () => {
   beforeEach(() => {
-    useIdentityStore.setState({ currentPersonId: "p1" });
+    useIdentityStore.setState({ currentPersonId: ALICE_ID });
     server.use(
-      http.get("/api/v1/persons/", () => HttpResponse.json(persons)),
+      http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)),
       http.get("/api/v1/reconciliation", () =>
         HttpResponse.json(reconciliationResponse),
       ),
@@ -250,24 +177,16 @@ describe("TransactionsPage", () => {
       ),
       http.get("/api/v1/category-groups", () => HttpResponse.json([])),
       http.get("/api/v1/tags", () => HttpResponse.json([])),
-      http.get("/api/v1/persons/:personId/adjustments/:year/:month", () =>
-        HttpResponse.json({
-          adjustments: [],
-          person_name: "Alice",
-          adjustment_count: 0,
-        }),
-      ),
     );
   });
 
-  it("renders the three header cards (Settlement, Imported, In view)", async () => {
-    renderWithProviders(<TransactionsPage />);
+  it("renders the three header cards, the balance named for its month", async () => {
+    renderWithProviders(<TransactionsPage />, {
+      routerProps: { initialEntries: ["/transactions?year=2026&month=1"] },
+    });
 
     await waitFor(() => {
-      // "Settlement" appears as both card label and filter chip; allow both.
-      expect(screen.getAllByText("Settlement").length).toBeGreaterThanOrEqual(
-        1,
-      );
+      expect(screen.getByText("January balance")).toBeInTheDocument();
       expect(screen.getByText("Imported")).toBeInTheDocument();
       expect(screen.getByText("In view")).toBeInTheDocument();
     });
@@ -285,18 +204,18 @@ describe("TransactionsPage", () => {
               month: 1,
               charged: {
                 amount: 1350.0,
-                from_person_id: "p1",
-                to_person_id: "p2",
+                from_person_id: ALICE_ID,
+                to_person_id: BOB_ID,
               },
               paid: {
                 amount: 1000.0,
-                from_person_id: "p1",
-                to_person_id: "p2",
+                from_person_id: ALICE_ID,
+                to_person_id: BOB_ID,
               },
               balance: {
                 amount: 350.0,
-                from_person_id: "p1",
-                to_person_id: "p2",
+                from_person_id: ALICE_ID,
+                to_person_id: BOB_ID,
               },
               status: "partially_settled",
             }),
@@ -305,8 +224,8 @@ describe("TransactionsPage", () => {
             makeLedgerSettlement({
               id: "s1",
               amount: 1000.0,
-              from_person_id: "p1",
-              to_person_id: "p2",
+              from_person_id: ALICE_ID,
+              to_person_id: BOB_ID,
               method: "Venmo",
               settled_at: "2026-01-25T00:00:00Z",
               created_at: "2026-01-25T00:00:00Z",
@@ -357,8 +276,8 @@ describe("TransactionsPage", () => {
         screen.getByText(/2 transactions · \$160\.00 imported/),
       ).toBeInTheDocument();
     });
+    expect(screen.getByText("Loading balance...")).toBeInTheDocument();
     expect(screen.queryByText("Settled")).not.toBeInTheDocument();
-    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
   it("renders the Imported card with tx count and total throughput", async () => {
@@ -386,7 +305,7 @@ describe("TransactionsPage", () => {
               category: "Cash & ATM",
               amount: -1000,
               tags: ["settlement"],
-              payer_person_id: "p1",
+              payer_person_id: ALICE_ID,
               payer_percentage: 100,
               household: false,
               is_settlement: true,
@@ -420,7 +339,7 @@ describe("TransactionsPage", () => {
               category: "Cash & ATM",
               amount: -1000,
               tags: ["settlement"],
-              payer_person_id: "p1",
+              payer_person_id: ALICE_ID,
               payer_percentage: 100,
               household: false,
               is_settlement: true,
@@ -457,6 +376,13 @@ describe("TransactionsPage", () => {
       expect(screen.getByText("Restaurant")).toBeInTheDocument();
       expect(screen.getByText("Grocery Store")).toBeInTheDocument();
     });
+  });
+
+  it("names the payer and split under the merchant, for phones", async () => {
+    renderWithProviders(<TransactionsPage />);
+    const merchantCell = (await screen.findByText("Restaurant")).closest("td");
+    if (!merchantCell) throw new Error("merchant cell not found");
+    expect(merchantCell).toHaveTextContent("Alice50%");
   });
 
   it("ignores malformed amount params instead of filtering everything out", async () => {
@@ -499,7 +425,7 @@ describe("TransactionsPage", () => {
           category: "Parking & Tolls",
           amount: -45,
           tags: ["bob"],
-          payer_person_id: "p1",
+          payer_person_id: ALICE_ID,
           payer_percentage: 0,
           household: false,
         }),
@@ -543,7 +469,7 @@ describe("TransactionsPage", () => {
               merchant: "Chase Card Payment",
               category: "Credit Card Payment",
               amount: -4000,
-              payer_person_id: "p1",
+              payer_person_id: ALICE_ID,
               payer_percentage: 100,
               household: false,
               is_transfer: true,
@@ -567,6 +493,101 @@ describe("TransactionsPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("saves an edit only from the Save button, not from Enter in Notes", async () => {
+    let body: unknown;
+    server.use(
+      http.patch("/api/v1/transactions/tx1", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(reconciliationResponse.transactions[0]);
+      }),
+    );
+    renderWithProviders(<TransactionsPage />);
+    await userEvent.click(await screen.findByText("Restaurant"));
+
+    const notes = screen.getByLabelText("Notes");
+    await userEvent.type(notes, "Birthday{Enter}dinner");
+    expect(notes).toHaveValue("Birthday\ndinner");
+    expect(body).toBeUndefined();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(body).toEqual({ notes: "Birthday\ndinner" }));
+  });
+
+  it("opens a row without taking focus, and clears a discuss flag in one tap", async () => {
+    let body: unknown;
+    server.use(
+      http.get("/api/v1/reconciliation", () =>
+        HttpResponse.json({
+          ...reconciliationResponse,
+          transactions: [
+            {
+              ...reconciliationResponse.transactions[0],
+              tags: ["shared", "discuss"],
+            },
+          ],
+        }),
+      ),
+      http.patch("/api/v1/transactions/tx1", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(reconciliationResponse.transactions[0]);
+      }),
+    );
+    renderWithProviders(<TransactionsPage />);
+    await userEvent.click(await screen.findByText("Restaurant"));
+
+    expect(screen.getByLabelText("Date")).not.toHaveFocus();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Mark discussed" }),
+    );
+    await waitFor(() => expect(body).toEqual({ tags: ["shared"] }));
+  });
+
+  it("bulk-edits the split and tags of the selected rows in one review", async () => {
+    let update: unknown;
+    let tags: unknown;
+    server.use(
+      http.patch("/api/v1/transactions/bulk-update", async ({ request }) => {
+        update = await request.json();
+        return HttpResponse.json({ updated_count: 2 });
+      }),
+      http.post("/api/v1/transactions/bulk-tags", async ({ request }) => {
+        tags = await request.json();
+        return HttpResponse.json({ updated_count: 2 });
+      }),
+    );
+    renderWithProviders(<TransactionsPage />);
+    await screen.findByText("Restaurant");
+    await userEvent.click(screen.getByRole("button", { name: "Bulk Edit" }));
+    await userEvent.click(screen.getByLabelText("Select all"));
+    await userEvent.type(screen.getByLabelText("Split"), "60");
+    const tagInput = within(screen.getByRole("toolbar")).getAllByRole(
+      "combobox",
+    )[1];
+    await userEvent.type(tagInput, "trip{ArrowDown}{Enter}");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Review Changes" }),
+    );
+
+    expect(screen.getByText("Set split to 60%")).toBeInTheDocument();
+    expect(screen.getByText("Add tags: trip")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Apply Changes" }),
+    );
+
+    expect(
+      await screen.findByText("Updated split, tags on 2 transactions"),
+    ).toBeInTheDocument();
+    expect(update).toEqual({
+      transaction_ids: ["tx2", "tx1"],
+      payer_percentage: 60,
+    });
+    expect(tags).toEqual({
+      transaction_ids: ["tx2", "tx1"],
+      action: "add",
+      tags: ["trip"],
+    });
+  });
+
   describe("joint rows", () => {
     const jointRow = makeTx({
       id: "tx-joint",
@@ -578,7 +599,7 @@ describe("TransactionsPage", () => {
       payer_person_id: null,
       is_joint: true,
       payer_percentage: 100,
-      shares: { p1: 50, p2: 50 },
+      shares: { [ALICE_ID]: 50, [BOB_ID]: 50 },
     });
     const deposit = makeTx({
       id: "tx-dep",
@@ -589,7 +610,7 @@ describe("TransactionsPage", () => {
       amount: 500,
       payer_person_id: null,
       is_joint: true,
-      shares: { p1: 50, p2: 50 },
+      shares: { [ALICE_ID]: 50, [BOB_ID]: 50 },
       depositor_person_id: null,
     });
 
@@ -616,11 +637,12 @@ describe("TransactionsPage", () => {
       expect(await screen.findAllByText("Joint · Joint Checking")).toHaveLength(
         2,
       );
+      // Each joint row marks itself twice: in Paid by, and under the merchant for phones.
       expect(
         screen.getAllByTitle(
           "Joint account — outside settlement; shares by owner",
         ),
-      ).toHaveLength(2);
+      ).toHaveLength(4);
     });
 
     it("offers owner shares, not the split editor, on a joint row", async () => {
@@ -659,7 +681,9 @@ describe("TransactionsPage", () => {
         screen.getByRole("button", { name: "Save Changes" }),
       );
       await waitFor(() =>
-        expect(body).toEqual({ owner_shares: { p1: 70, p2: 30 } }),
+        expect(body).toEqual({
+          owner_shares: { [ALICE_ID]: 70, [BOB_ID]: 30 },
+        }),
       );
     });
 
@@ -673,8 +697,8 @@ describe("TransactionsPage", () => {
               ...reconciliationResponse.transactions,
               {
                 ...jointRow,
-                owner_shares: { p1: 70, p2: 30 },
-                shares: { p1: 70, p2: 30 },
+                owner_shares: { [ALICE_ID]: 70, [BOB_ID]: 30 },
+                shares: { [ALICE_ID]: 70, [BOB_ID]: 30 },
               },
             ],
           }),
@@ -716,7 +740,9 @@ describe("TransactionsPage", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Save Changes" }),
       );
-      await waitFor(() => expect(body).toEqual({ depositor_person_id: "p2" }));
+      await waitFor(() =>
+        expect(body).toEqual({ depositor_person_id: BOB_ID }),
+      );
     });
 
     it("counts unassigned deposits in a filter chip", async () => {
@@ -749,11 +775,11 @@ describe("TransactionsPage", () => {
 
       await userEvent.click(rowCheckbox("Water Utility"));
       expect(await screen.findByLabelText(/Alice/)).toBeInTheDocument();
-      expect(document.getElementById("bulk-split")).toBeNull();
+      expect(screen.queryByLabelText("Split")).not.toBeInTheDocument();
 
       await userEvent.click(rowCheckbox("Restaurant"));
       expect(screen.queryByLabelText(/Alice/)).not.toBeInTheDocument();
-      expect(document.getElementById("bulk-split")).not.toBeNull();
+      expect(screen.getByLabelText("Split")).toBeInTheDocument();
     });
   });
 });

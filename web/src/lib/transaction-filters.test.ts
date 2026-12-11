@@ -10,7 +10,6 @@ import {
   isInHouseholdScope,
   isInPersonalScope,
   isInSpottedScope,
-  isSettlementLinked,
   isSpendingRow,
   isUnassignedDeposit,
   myPercentage,
@@ -20,6 +19,8 @@ import {
   sumMyShares,
   sumNet,
 } from "@/lib/transaction-filters";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
+import { makeTx } from "@/test/transaction-fixtures";
 
 // ─── cycleSortState ───
 
@@ -61,63 +62,6 @@ describe("cycleSortState", () => {
 });
 
 // ─── sortList ───
-
-function makeTx(overrides: Partial<TransactionResponse>): TransactionResponse {
-  const tx: TransactionResponse = {
-    id: "1",
-    date: "2025-01-15",
-    merchant: "Grocery Store",
-    category: "Groceries",
-    account: "Chase",
-    amount: -50,
-    notes: "",
-    tags: [],
-    payer_person_id: "p1",
-    payer_percentage: 50,
-    household: true,
-    is_excluded: false,
-    is_settlement: false,
-    is_transfer: false,
-    is_income: false,
-    original_date: null,
-    original_amount: null,
-    is_joint: false,
-    account_id: "a1",
-    shares: {},
-    share_amounts: {},
-    owner_shares: null,
-    depositor_person_id: null,
-    ...overrides,
-  };
-  // Mirror the server: per-person shares follow the payer split unless a
-  // test pins them.
-  if (!overrides.shares && tx.payer_person_id) {
-    const other = tx.payer_person_id === "p1" ? "p2" : "p1";
-    tx.shares = {
-      [tx.payer_person_id]: tx.payer_percentage,
-      [other]: 100 - tx.payer_percentage,
-    };
-  }
-  // Mirror the server: the first owner (the payer of a personal row, p1 of a
-  // joint row) takes the half-up cent; the other takes the remainder.
-  if (!overrides.share_amounts) {
-    const ids = Object.keys(tx.shares);
-    const first =
-      tx.is_joint || !tx.payer_person_id ? ids[0] : tx.payer_person_id;
-    const second = ids.find((id) => id !== first);
-    if (first && second) {
-      const cents = Math.round(Math.abs(tx.amount) * 100);
-      const firstCents = Math.floor(
-        (cents * (tx.shares[first] ?? 0) + 50) / 100,
-      );
-      tx.share_amounts = {
-        [first]: firstCents / 100,
-        [second]: (cents - firstCents) / 100,
-      };
-    }
-  }
-  return tx;
-}
 
 describe("sortList", () => {
   const groups = new Map([
@@ -259,8 +203,8 @@ describe("notes and discuss counts", () => {
 // ─── isInPersonalScope ───
 
 describe("isInPersonalScope", () => {
-  const me = "p1";
-  const partner = "p2";
+  const me = ALICE_ID;
+  const partner = BOB_ID;
 
   it("includes a household split where my share is positive (my share of the couple's spending)", () => {
     const mine = makeTx({
@@ -373,8 +317,8 @@ describe("isInPersonalScope", () => {
 // ─── isInSpottedScope ───
 
 describe("isInSpottedScope", () => {
-  const me = "p1";
-  const partner = "p2";
+  const me = ALICE_ID;
+  const partner = BOB_ID;
 
   it("includes I-paid-zero-share non-household (I spotted them)", () => {
     const tx = makeTx({
@@ -455,8 +399,8 @@ describe("isInSpottedScope", () => {
 // ─── bucketTransactions ───
 
 describe("bucketTransactions", () => {
-  const me = "p1";
-  const partner = "p2";
+  const me = ALICE_ID;
+  const partner = BOB_ID;
 
   it("classifies one tx into each canonical bucket", () => {
     const txs = [
@@ -508,25 +452,9 @@ describe("bucketTransactions", () => {
     expect(b.total).toEqual({ count: 6, amount: 240 });
     expect(b.household).toEqual({ count: 2, amount: 160 });
     expect(b.personal).toEqual({ count: 2, amount: 65 });
-    expect(b.personalSplit).toEqual({ count: 1, amount: 40 });
     expect(b.spotted).toEqual({ count: 1, amount: 10 });
     expect(b.excluded).toEqual({ count: 1, amount: 5 });
     expect(b.partnerPaid).toEqual({ count: 0, amount: 0 });
-  });
-
-  it("counts a positive household amount as a refund sub-bucket", () => {
-    const txs = [
-      makeTx({
-        id: "r",
-        amount: 30,
-        household: true,
-        payer_person_id: me,
-        payer_percentage: 50,
-      }),
-    ];
-    const b = bucketTransactions(txs, me);
-    expect(b.householdRefunds).toEqual({ count: 1, amount: 30 });
-    expect(b.household).toEqual({ count: 1, amount: 30 });
   });
 
   it("routes non-household partner-paid rows to partnerPaid", () => {
@@ -633,8 +561,8 @@ describe("bucketTransactions", () => {
 // ─── computeScopeCounts ───
 
 describe("computeScopeCounts", () => {
-  const me = "p1";
-  const partner = "p2";
+  const me = ALICE_ID;
+  const partner = BOB_ID;
 
   it("returns counts for each scope based on the same dataset", () => {
     const txs = [
@@ -720,18 +648,6 @@ describe("previewScopeKind", () => {
   });
 });
 
-// ─── isSettlementLinked ───
-
-describe("isSettlementLinked", () => {
-  it("returns true when tx.is_settlement is true", () => {
-    expect(isSettlementLinked(makeTx({ is_settlement: true }))).toBe(true);
-  });
-
-  it("returns false for the default fixture (is_settlement=false)", () => {
-    expect(isSettlementLinked(makeTx({}))).toBe(false);
-  });
-});
-
 // ─── sumNet ───
 
 describe("sumNet", () => {
@@ -763,7 +679,7 @@ describe("sumNet", () => {
 // ─── transfers ───
 
 describe("transfer rows", () => {
-  const me = "p1";
+  const me = ALICE_ID;
 
   it("isSpendingRow drops settlement, excluded, and transfer rows", () => {
     expect(isSpendingRow(makeTx({}))).toBe(true);
@@ -821,8 +737,8 @@ describe("transfer rows", () => {
 // ─── sumMyShares ───
 
 describe("sumMyShares", () => {
-  const me = "p1";
-  const partner = "p2";
+  const me = ALICE_ID;
+  const partner = BOB_ID;
 
   it("nets the viewer's share of each row, negated like sumNet", () => {
     const txs = [
@@ -855,7 +771,7 @@ describe("sumMyShares", () => {
 });
 
 describe("income rows", () => {
-  const me = "p1";
+  const me = ALICE_ID;
 
   it("are never spending under any scope", () => {
     const paycheck = makeTx({
@@ -892,10 +808,10 @@ describe("myPercentage", () => {
     tx.payer_person_id === me ? tx.payer_percentage : 100 - tx.payer_percentage;
 
   it("equals the payer formula on personal rows", () => {
-    for (const payer of ["p1", "p2"]) {
+    for (const payer of [ALICE_ID, BOB_ID]) {
       for (const pct of [0, 30, 50, 100]) {
         const tx = makeTx({ payer_person_id: payer, payer_percentage: pct });
-        for (const me of ["p1", "p2"]) {
+        for (const me of [ALICE_ID, BOB_ID]) {
           expect(myPercentage(tx, me)).toBe(oldFormula(tx, me));
         }
       }
@@ -906,15 +822,15 @@ describe("myPercentage", () => {
     const tx = makeTx({
       is_joint: true,
       payer_person_id: null,
-      shares: { p1: 70, p2: 30 },
+      shares: { [ALICE_ID]: 70, [BOB_ID]: 30 },
     });
-    expect(myPercentage(tx, "p1")).toBe(70);
-    expect(myPercentage(tx, "p2")).toBe(30);
-    expect(isInPersonalScope(tx, "p2")).toBe(true);
+    expect(myPercentage(tx, ALICE_ID)).toBe(70);
+    expect(myPercentage(tx, BOB_ID)).toBe(30);
+    expect(isInPersonalScope(tx, BOB_ID)).toBe(true);
   });
 
   it("is zero when the row has no shares", () => {
-    expect(myPercentage(makeTx({ shares: {} }), "p1")).toBe(0);
+    expect(myPercentage(makeTx({ shares: {} }), ALICE_ID)).toBe(0);
   });
 });
 
@@ -924,9 +840,9 @@ describe("joint rows and scopes", () => {
       is_joint: true,
       payer_person_id: null,
       payer_percentage: 0,
-      shares: { p1: 50, p2: 50 },
+      shares: { [ALICE_ID]: 50, [BOB_ID]: 50 },
     });
-    expect(isInSpottedScope(tx, "p1")).toBe(false);
+    expect(isInSpottedScope(tx, ALICE_ID)).toBe(false);
   });
 
   it("classifies a joint preview row as joint", () => {
@@ -953,9 +869,9 @@ describe("isUnassignedDeposit", () => {
   });
 
   it("skips assigned, excluded, non-credit, and non-joint rows", () => {
-    expect(isUnassignedDeposit({ ...deposit, depositor_person_id: "p1" })).toBe(
-      false,
-    );
+    expect(
+      isUnassignedDeposit({ ...deposit, depositor_person_id: ALICE_ID }),
+    ).toBe(false);
     expect(isUnassignedDeposit({ ...deposit, is_excluded: true })).toBe(false);
     expect(isUnassignedDeposit({ ...deposit, amount: -20 })).toBe(false);
     expect(isUnassignedDeposit({ ...deposit, is_joint: false })).toBe(false);

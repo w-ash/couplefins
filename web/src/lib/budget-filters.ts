@@ -1,12 +1,27 @@
 import { useEnumParam } from "@/hooks/useEnumParam";
-import { type PersonScope, usePersonScopeParam } from "@/lib/person-scope";
+import { PERSON_SCOPE_OPTIONS, usePersonScopeParam } from "@/lib/person-scope";
 
-export type BudgetScope = PersonScope;
 export type ViewMode = "monthly" | "ytd";
 export type SortMode = "urgency" | "spending" | "name";
 
-const VIEW_MODES = new Set<ViewMode>(["monthly", "ytd"]);
-const SORT_MODES = new Set<SortMode>(["urgency", "spending", "name"]);
+/** The person lens, with the personal option named for a budget. */
+export const BUDGET_SCOPE_OPTIONS = PERSON_SCOPE_OPTIONS.map((o) =>
+  o.value === "personal" ? { ...o, label: "My Budget" } : o,
+);
+
+export const VIEW_OPTIONS: { value: ViewMode; label: string }[] = [
+  { value: "monthly", label: "Monthly" },
+  { value: "ytd", label: "Year to date" },
+];
+
+export const SORT_OPTIONS: { value: SortMode; label: string }[] = [
+  { value: "urgency", label: "Urgency" },
+  { value: "spending", label: "Spending" },
+  { value: "name", label: "Name" },
+];
+
+const VIEW_MODES = new Set(VIEW_OPTIONS.map((o) => o.value));
+const SORT_MODES = new Set(SORT_OPTIONS.map((o) => o.value));
 
 export function useBudgetFilters() {
   const [scope, setScope] = usePersonScopeParam();

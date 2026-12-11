@@ -10,11 +10,11 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "biome check src/ && tsc --noEmit && vite build",
-    "format": "biome check --write src/",
+    "check": "biome check src/ e2e/ && tsc --noEmit && tsc --noEmit -p e2e && vite build",
+    "format": "biome check --write src/ e2e/",
     "pregenerate": "cd .. && uv run python scripts/export_openapi.py",
     "generate": "orval",
-    "screenshots": "playwright test"
+    "screenshots": "E2E_SHOTS=screenshots playwright test e2e/screenshots.spec.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
@@ -24,6 +24,7 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

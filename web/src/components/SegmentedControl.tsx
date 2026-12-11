@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { cn } from "@/lib/cn";
 
 interface SegmentedControlProps<T extends string> {
   options: Array<{ value: T; label: string; icon?: ReactNode }>;
@@ -66,13 +67,19 @@ export function SegmentedControl<T extends string>({
     <div
       ref={containerRef}
       role="radiogroup"
-      className={`relative flex ${shapeClass} bg-muted/50 p-0.5`}
+      className={cn(
+        "relative flex max-w-full overflow-x-auto bg-muted/50 p-0.5",
+        shapeClass,
+      )}
     >
       {/* Sliding indicator */}
       {indicator && (
         <div
           aria-hidden
-          className={`absolute top-0.5 bottom-0.5 ${shapeClass} bg-card shadow-sm transition-[transform,width] duration-200 ease-out`}
+          className={cn(
+            "absolute top-0.5 bottom-0.5 bg-card shadow-sm transition-[transform,width] duration-200 ease-out",
+            shapeClass,
+          )}
           style={{
             transform: `translateX(${indicator.left}px)`,
             width: indicator.width,
@@ -90,11 +97,14 @@ export function SegmentedControl<T extends string>({
             ref={(el) => {
               if (el) labelRefs.current.set(option.value, el);
             }}
-            className={`relative z-10 flex-1 cursor-pointer select-none whitespace-nowrap text-center has-focus-visible:outline-none has-focus-visible:ring-2 has-focus-visible:ring-ring inline-flex items-center justify-center gap-1.5 ${shapeClass} px-3 ${sizeClass} font-medium transition-colors duration-150 ${
+            className={cn(
+              "relative z-10 inline-flex flex-1 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-center font-medium transition-colors duration-150 has-focus-visible:outline-none has-focus-visible:ring-2 has-focus-visible:ring-ring",
+              shapeClass,
+              sizeClass,
               isActive
                 ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+                : "text-muted-foreground hover:text-foreground",
+            )}
           >
             <input
               type="radio"

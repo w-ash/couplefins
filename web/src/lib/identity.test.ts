@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { useIdentityStore } from "./identity";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { signedIn, useIdentityStore } from "./identity";
+
+const ALICE = { id: "abc-123", name: "Alice" };
 
 describe("identity store", () => {
   beforeEach(() => {
@@ -9,33 +11,29 @@ describe("identity store", () => {
     });
   });
 
-  it("starts with null currentPersonId", () => {
+  it("starts with no one signed in", () => {
     expect(useIdentityStore.getState().currentPersonId).toBeNull();
   });
 
-  it("sets currentPersonId", () => {
-    useIdentityStore.getState().setCurrentPersonId("abc-123");
+  it("sets from auth response, and clears", () => {
+    useIdentityStore.getState().setFromAuthResponse(ALICE);
     expect(useIdentityStore.getState().currentPersonId).toBe("abc-123");
-  });
+    expect(useIdentityStore.getState().currentPersonName).toBe("Alice");
 
-  it("clears identity", () => {
-    useIdentityStore.getState().setCurrentPersonId("abc-123");
     useIdentityStore.getState().clearIdentity();
     expect(useIdentityStore.getState().currentPersonId).toBeNull();
     expect(useIdentityStore.getState().currentPersonName).toBeNull();
   });
 
-  it("sets from auth response", () => {
-    useIdentityStore
-      .getState()
-      .setFromAuthResponse({ id: "abc-123", name: "Alice" });
+  it("holds the person a sign-in returns, then runs onSuccess", () => {
+    const onSuccess = vi.fn();
+    signedIn(onSuccess).mutation.onSuccess(ALICE);
     expect(useIdentityStore.getState().currentPersonId).toBe("abc-123");
-    expect(useIdentityStore.getState().currentPersonName).toBe("Alice");
+    expect(onSuccess).toHaveBeenCalledOnce();
   });
 
   it("does not persist to localStorage", () => {
-    useIdentityStore.getState().setCurrentPersonId("abc-123");
-    const stored = localStorage.getItem("couplefins:currentPersonId");
-    expect(stored).toBeNull();
+    useIdentityStore.getState().setFromAuthResponse(ALICE);
+    expect(localStorage.length).toBe(0);
   });
 });

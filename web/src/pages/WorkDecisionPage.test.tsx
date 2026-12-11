@@ -1,34 +1,32 @@
 import { HttpResponse, http } from "msw";
-import { Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ChooseRequest, ItemStatus } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
+import { ALICE_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
-  renderWithProviders,
+  renderRoute,
   screen,
   userEvent,
   waitFor,
   within,
 } from "@/test/test-utils";
 import {
-  ALICE_ID,
   IDS,
   makeChange,
   makeRoofCosts,
   makeTracker,
   serveWork,
+  trackerDown,
 } from "@/test/work-fixtures";
 import { makeVisualTracker, V } from "@/test/work-visual-fixtures";
 import { WorkDecisionPage } from "./WorkDecisionPage";
 
 function renderDecision(id: string = IDS.roof) {
-  return renderWithProviders(
-    <Routes>
-      <Route path="/work/decisions/:id" element={<WorkDecisionPage />} />
-    </Routes>,
-    { routerProps: { initialEntries: [`/work/decisions/${id}`] } },
-  );
+  return renderRoute(<WorkDecisionPage />, {
+    path: "/work/decisions/:id",
+    url: `/work/decisions/${id}`,
+  });
 }
 
 /** Each cell of a table row, as shown. */
@@ -280,5 +278,29 @@ describe("WorkDecisionPage", () => {
       expect(edge(option, work)).toHaveAttribute("data-kind", "parent");
       expect(edge(option, work)).toHaveAttribute("data-broken", "false");
     }
+  });
+
+  it("says so when no decision has the id", async () => {
+    serveWork();
+    renderDecision("missing");
+    expect(
+      await screen.findByRole("heading", { name: "No such decision" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the load error, then the decision after Try Again", async () => {
+    serveWork();
+    server.use(trackerDown());
+    renderDecision();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "An unexpected error occurred",
+    );
+    serveWork();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Try Again" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Shed roof" }),
+    ).toBeInTheDocument();
   });
 });

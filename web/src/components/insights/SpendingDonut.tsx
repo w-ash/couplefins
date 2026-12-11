@@ -7,55 +7,49 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
-import { formatCurrency } from "@/lib/format";
-import type { SliceDatum } from "@/lib/spending-flow";
+import {
+  ChartTooltipRow,
+  ChartTooltipShell,
+  chartTooltip,
+} from "@/components/charts";
+import { dotted, formatCurrency, formatPercent, plural } from "@/lib/format";
+import type { DrillTo, SliceDatum } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
-import { ChartTooltipRow, ChartTooltipShell } from "./chart-tooltip";
 
-function DonutTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: Array<{ payload?: unknown }>;
-}) {
-  const slice = payload?.[0]?.payload as SliceDatum | undefined;
-  if (!active || !slice) return null;
-  return (
-    <ChartTooltipShell>
-      <ChartTooltipRow
-        label={slice.name}
-        value={formatCurrency(slice.amount)}
-        swatch={slice.color}
-      />
-      <p className="mt-0.5 text-muted-foreground">
-        {Math.round(slice.share * 100)}% · {slice.transactionCount} transactions
-      </p>
-    </ChartTooltipShell>
-  );
-}
+const donutTooltip = chartTooltip<SliceDatum>((slice) => (
+  <ChartTooltipShell>
+    <ChartTooltipRow
+      label={slice.name}
+      value={formatCurrency(slice.amount)}
+      swatch={slice.color}
+    />
+    <p className="mt-0.5 text-muted-foreground">
+      {dotted(
+        formatPercent(slice.share * 100, 0),
+        plural("transaction", slice.transactionCount),
+      )}
+    </p>
+  </ChartTooltipShell>
+));
 
 export function SpendingDonut({
   slices,
   centerLabel,
   total,
-  canDrill,
-  onDrill,
-  height = 280,
+  drill,
 }: {
   slices: SliceDatum[];
   centerLabel: string;
   total: number;
   /** A slice that can drill opens its breakdown instead of navigating. */
-  canDrill?: (slice: SliceDatum) => boolean;
-  onDrill?: (slice: SliceDatum) => void;
-  height?: number;
+  drill: DrillTo;
 }) {
   const navigate = useNavigate();
   const handleClick = (item: PieSectorDataItem) => {
     const slice = item.payload as SliceDatum | undefined;
     if (!slice) return;
-    if (canDrill?.(slice) && onDrill) onDrill(slice);
+    const open = drill(slice);
+    if (open) open();
     else navigate(buildTransactionsUrl(slice.link));
   };
 
@@ -75,7 +69,7 @@ export function SpendingDonut({
           {centerLabel}
         </span>
       </div>
-      <ResponsiveContainer width="100%" height={height}>
+      <ResponsiveContainer width="100%" height={280}>
         <PieChart margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
           <Pie
             data={slices}
@@ -97,7 +91,7 @@ export function SpendingDonut({
               <Cell key={slice.id} fill={slice.color} />
             ))}
           </Pie>
-          <Tooltip content={<DonutTooltip />} />
+          <Tooltip content={donutTooltip} />
         </PieChart>
       </ResponsiveContainer>
     </div>

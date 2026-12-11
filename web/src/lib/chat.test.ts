@@ -74,7 +74,7 @@ describe("chat store", () => {
     const msgId = useChatStore.getState().startAssistantMessage();
     useChatStore
       .getState()
-      .addToolCall(msgId, "tc-1", "get_settlement_balance");
+      .addToolCall(msgId, "tc-1", "get_settlement_balance", "read");
 
     let msg = useChatStore.getState().messages[0];
     expect(msg.toolCalls).toHaveLength(1);

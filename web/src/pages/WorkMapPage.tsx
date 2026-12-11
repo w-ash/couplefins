@@ -2,11 +2,12 @@ import { Network } from "lucide-react";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import { Card } from "@/components/Card";
+import { NamedOptions, Select } from "@/components/form";
+import { Loaded, Page } from "@/components/Page";
 import { WorkGraph } from "@/components/work/WorkGraph";
-import { WorkViewShell } from "@/components/work/WorkViewShell";
+import { WorkViewsNav } from "@/components/work/WorkViewsNav";
 import { useWorkData } from "@/hooks/useWorkData";
-import { cn } from "@/lib/cn";
-import { selectInputClass } from "@/lib/input-styles";
+import { WORK_BACK } from "@/lib/work";
 import { graphOf, mapItems } from "@/lib/work-visuals";
 
 /** Open work and its links: what each item is part of, and what it waits on. */
@@ -19,40 +20,39 @@ export function WorkMapPage() {
     [index, projectId],
   );
   return (
-    <WorkViewShell
+    <Page
+      width="5xl"
       icon={<Network className="size-6" />}
       title="Map"
-      isLoading={isLoading}
-      ready={!!tracker}
-      error={error}
-      onRetry={() => refetch()}
+      back={WORK_BACK}
+      nav={<WorkViewsNav />}
     >
-      <Card as="section" aria-label="Map" className="space-y-4 max-sm:p-4">
-        <label className="block max-w-sm space-y-1 text-sm">
-          <span className="text-muted-foreground">Show</span>
-          <select
-            className={cn("w-full", selectInputClass)}
-            value={projectId ?? ""}
-            onChange={(e) =>
-              setParams(e.target.value ? { project: e.target.value } : {})
-            }
-          >
-            <option value="">All open work</option>
-            {index.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        {graph.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No open work to map. Add a project on the Work page.
-          </p>
-        ) : (
-          <WorkGraph graph={graph} index={index} label="Dependency map" />
+      <Loaded
+        query={{ data: tracker, isLoading, error, refetch }}
+        label="Loading the work..."
+      >
+        {() => (
+          <Card as="section" aria-label="Map" className="space-y-4 max-sm:p-4">
+            <div className="max-w-sm">
+              <Select
+                label="Show"
+                value={projectId ?? ""}
+                onChange={(v) => setParams(v ? { project: v } : {})}
+              >
+                <option value="">All open work</option>
+                <NamedOptions records={index.projects} />
+              </Select>
+            </div>
+            {graph.items.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No open work to map. Add a project on the Work page.
+              </p>
+            ) : (
+              <WorkGraph graph={graph} index={index} label="Dependency map" />
+            )}
+          </Card>
         )}
-      </Card>
-    </WorkViewShell>
+      </Loaded>
+    </Page>
   );
 }

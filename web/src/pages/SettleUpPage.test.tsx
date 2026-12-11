@@ -3,9 +3,17 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type {
   LedgerMonthResponse,
   LedgerSettlementResponse,
+  SettleUpDataResponse,
 } from "@/api/generated/model";
+import { localISODate } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
-import { makeLedgerMonth, makeLedgerSettlement } from "@/test/ledger-fixtures";
+import {
+  makeLedgerMonth,
+  makeLedgerSettlement,
+  makePayerSplit,
+  makeSettleUpData,
+} from "@/test/ledger-fixtures";
+import { ALICE_ID, BOB_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -21,45 +29,30 @@ import { SettleUpPage } from "./SettleUpPage";
 // settled 1:1 each month, so every month swings to Alice's favor.
 const Y = new Date().getFullYear();
 
-const ALICE = "p1";
-const BOB = "p2";
-
-const persons = [
-  {
-    id: ALICE,
-    name: "Alice",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-  {
-    id: BOB,
-    name: "Bob",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-];
-
 const uploadedStatuses = [
   {
-    person_id: ALICE,
+    person_id: ALICE_ID,
     person_name: "Alice",
     has_uploaded: true,
     upload_count: 1,
   },
-  { person_id: BOB, person_name: "Bob", has_uploaded: true, upload_count: 1 },
+  {
+    person_id: BOB_ID,
+    person_name: "Bob",
+    has_uploaded: true,
+    upload_count: 1,
+  },
 ];
 
 const aliceOwesBob = (amount: number) => ({
   amount,
-  from_person_id: ALICE,
-  to_person_id: BOB,
+  from_person_id: ALICE_ID,
+  to_person_id: BOB_ID,
 });
 const bobOwesAlice = (amount: number) => ({
   amount,
-  from_person_id: BOB,
-  to_person_id: ALICE,
+  from_person_id: BOB_ID,
+  to_person_id: ALICE_ID,
 });
 
 // One $1,500 rent settlement (Alice's half of the rent Check), one portion at
@@ -72,14 +65,27 @@ function rentSettlement(
   return makeLedgerSettlement({
     id,
     amount: 1500.0,
-    from_person_id: ALICE,
-    to_person_id: BOB,
+    from_person_id: ALICE_ID,
+    to_person_id: BOB_ID,
     method: "venmo",
     settled_at: `${Y}-04-26T12:00:00Z`,
     created_at: `${Y}-04-26T12:00:00Z`,
     portions: [{ year: Y, month, amount: 1500.0 }],
     ...overrides,
   });
+}
+
+function venmoLeg(id: string, date: string, amount: number, payer: string) {
+  return {
+    id,
+    date,
+    merchant: "Venmo",
+    amount,
+    payer_person_id: payer,
+    category: "Transfers",
+    score: 90,
+    match_reasons: ["amount match"],
+  };
 }
 
 function makeMonth(
@@ -91,7 +97,7 @@ function makeMonth(
 // The acceptance numbers: Jan 25.00 / Feb 1,200.00 / Mar 150.00,
 // year 1,375.00 — every month's direction matches the year's, so no row
 // names a person.
-const productionResponse = {
+const productionResponse = makeSettleUpData({
   year: Y,
   month: 1,
   years: [
@@ -132,33 +138,25 @@ const productionResponse = {
     rentSettlement("r3", 3),
   ],
   upload_statuses: uploadedStatuses,
-  persons: [
-    { id: ALICE, name: "Alice" },
-    { id: BOB, name: "Bob" },
-  ],
-  is_finalized: false,
-  finalized_at: null,
   transaction_count: 40,
   latest_transaction_month: { year: Y, month: 3 },
-  finalization_warnings: [],
   payer_splits: [
-    {
-      payer_person_id: BOB,
+    makePayerSplit({
+      payer_person_id: BOB_ID,
       fronted: 3000.0,
       their_share: 1500.0,
       partner_share: 1500.0,
       transaction_count: 1,
-    },
-    {
-      payer_person_id: ALICE,
+    }),
+    makePayerSplit({
+      payer_person_id: ALICE_ID,
       fronted: 50.0,
       their_share: 25.0,
       partner_share: 25.0,
       transaction_count: 2,
-    },
+    }),
   ],
-  payer_group_splits: [],
-};
+});
 
 // Last year's December still carries $80 — scoped behind its own year tab.
 const crossYearResponse = {
@@ -200,11 +198,9 @@ const allSettledResponse = {
       span: { start: { year: Y, month: 1 }, end: { year: Y, month: 3 } },
     },
   ],
-  months: productionResponse.months.map((m) => ({
-    ...m,
-    balance: null,
-    status: "settled",
-  })),
+  months: productionResponse.months.map((m) =>
+    makeMonth({ ...m, balance: null, status: "settled" }),
+  ),
 };
 
 const emptyResponse = {
@@ -214,13 +210,13 @@ const emptyResponse = {
   settlements: [],
   upload_statuses: [
     {
-      person_id: ALICE,
+      person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: false,
       upload_count: 0,
     },
     {
-      person_id: BOB,
+      person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: false,
       upload_count: 0,
@@ -238,7 +234,7 @@ const emptyWithPriorDataResponse = {
 
 // Echo the requested year/month back so any drill-down month resolves as
 // "ready" — mirrors the real API, whose month-scoped fields follow params.
-function serveSettleUp(fixture: Record<string, unknown>) {
+function serveSettleUp(fixture: SettleUpDataResponse) {
   server.use(
     http.get("/api/v1/settle-up", ({ request }) => {
       const url = new URL(request.url);
@@ -252,17 +248,13 @@ function serveSettleUp(fixture: Record<string, unknown>) {
 }
 
 function monthsCard() {
-  return within(
-    screen
-      .getByRole("heading", { name: "Months" })
-      .closest("div") as HTMLElement,
-  );
+  return within(screen.getByRole("region", { name: "Months" }));
 }
 
 describe("SettleUpPage", () => {
   beforeEach(() => {
-    useIdentityStore.setState({ currentPersonId: ALICE });
-    server.use(http.get("/api/v1/persons/", () => HttpResponse.json(persons)));
+    useIdentityStore.setState({ currentPersonId: ALICE_ID });
+    server.use(http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)));
     server.use(
       http.get("/api/v1/settlements/candidates", () => HttpResponse.json([])),
     );
@@ -388,6 +380,8 @@ describe("SettleUpPage", () => {
     // Three rows, each stating its amount and payer exactly once.
     expect(history.getAllByText("$1,500.00")).toHaveLength(3);
     expect(history.getAllByText("Alice")).toHaveLength(3);
+    // Phones hide the payer and date columns; the period cell says them.
+    expect(history.getAllByText("Alice · Apr 26 · venmo")).toHaveLength(3);
     // A lone portion equals the settlement, so it carries no amount of its own.
     expect(history.queryByText(/→/)).not.toBeInTheDocument();
     // Nor is a single-portion row expandable.
@@ -530,8 +524,8 @@ describe("SettleUpPage", () => {
     });
     expect(waived).toMatchObject({
       waive_year: Y,
-      from_person_id: BOB,
-      to_person_id: ALICE,
+      from_person_id: BOB_ID,
+      to_person_id: ALICE_ID,
     });
   });
 
@@ -546,7 +540,7 @@ describe("SettleUpPage", () => {
             date: `${Y}-04-26`,
             merchant: "Venmo",
             amount: -1375.0,
-            payer_person_id: BOB,
+            payer_person_id: BOB_ID,
             category: "Transfers",
             score: 90,
             match_reasons: ["amount match"],
@@ -556,7 +550,7 @@ describe("SettleUpPage", () => {
             date: `${Y}-04-26`,
             merchant: "Venmo",
             amount: 1375.0,
-            payer_person_id: ALICE,
+            payer_person_id: ALICE_ID,
             category: "Transfers",
             score: 90,
             match_reasons: ["amount match"],
@@ -576,11 +570,7 @@ describe("SettleUpPage", () => {
       routerProps: { initialEntries: [`/settle?year=${Y}&month=1`] },
     });
 
-    await waitFor(() => {
-      expect(screen.getByText("2 matching transfers")).toBeInTheDocument();
-    });
-    await user.click(screen.getByText("2 matching transfers"));
-    await user.click(screen.getAllByRole("checkbox")[0]);
+    await user.click(await screen.findByRole("checkbox"));
 
     // The viewed month is the default portion; February joins for a lump.
     expect(
@@ -598,13 +588,78 @@ describe("SettleUpPage", () => {
       expect(recorded).not.toBeNull();
     });
     expect(recorded).toMatchObject({
-      from_person_id: BOB,
-      to_person_id: ALICE,
+      from_person_id: BOB_ID,
+      to_person_id: ALICE_ID,
       covered_months: [
         { year: Y, month: 1 },
         { year: Y, month: 2 },
       ],
     });
+  });
+
+  it("records the transfer's own date as the paid date", async () => {
+    const user = userEvent.setup();
+    let settledAt = "";
+    server.use(
+      http.get("/api/v1/settlements/candidates", () =>
+        HttpResponse.json([
+          venmoLeg("t1", `${Y}-04-26`, -1375.0, BOB_ID),
+          venmoLeg("t2", `${Y}-04-27`, 1375.0, ALICE_ID),
+        ]),
+      ),
+      http.post("/api/v1/settlements", async ({ request }) => {
+        ({ settled_at: settledAt } = (await request.json()) as {
+          settled_at: string;
+        });
+        return HttpResponse.json(
+          { settlement: rentSettlement("new", 1), warnings: [] },
+          { status: 201 },
+        );
+      }),
+    );
+
+    renderWithProviders(<SettleUpPage />, {
+      routerProps: { initialEntries: [`/settle?year=${Y}&month=1`] },
+    });
+
+    await user.click(await screen.findByRole("checkbox"));
+    await user.click(
+      screen.getByRole("button", { name: /Mark as settlement/ }),
+    );
+
+    await waitFor(() => expect(settledAt).not.toBe(""));
+    // The newest leg's day, in the reader's time zone.
+    expect(localISODate(new Date(settledAt))).toBe(`${Y}-04-27`);
+  });
+
+  it("covers the month the page opened on, not the oldest open month", async () => {
+    // The bare URL redirects to the newest row (March) after the first render.
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v1/settlements/candidates", () =>
+        HttpResponse.json([venmoLeg("t1", `${Y}-03-01`, -1375.0, BOB_ID)]),
+      ),
+    );
+
+    renderWithProviders(<SettleUpPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: new RegExp(`March ${Y}`) }),
+      ).toHaveAttribute("aria-expanded", "true");
+    });
+    await user.click(await screen.findByText(/Show 1 unmatched transaction/));
+    await user.click(screen.getByRole("checkbox"));
+
+    expect(
+      screen.getByRole("button", { name: `Mar ${Y}`, pressed: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: `Jan ${Y}`, pressed: false }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Mark as settlement for Mar/ }),
+    ).toBeInTheDocument();
   });
 
   it("sends the legs' sender and recipient, not the outstanding direction", async () => {
@@ -621,7 +676,7 @@ describe("SettleUpPage", () => {
             date: `${Y}-07-06`,
             merchant: "Venmo",
             amount: -1500.0,
-            payer_person_id: ALICE,
+            payer_person_id: ALICE_ID,
             category: "Transfers",
             score: 90,
             match_reasons: ["amount match"],
@@ -631,7 +686,7 @@ describe("SettleUpPage", () => {
             date: `${Y}-07-06`,
             merchant: "Venmo",
             amount: 1500.0,
-            payer_person_id: BOB,
+            payer_person_id: BOB_ID,
             category: "Transfers",
             score: 90,
             match_reasons: ["amount match"],
@@ -640,6 +695,14 @@ describe("SettleUpPage", () => {
       ),
       http.post("/api/v1/settlements", async ({ request }) => {
         recorded = (await request.json()) as Record<string, unknown>;
+        // The refetch then carries the new settlement, which remounts the card.
+        serveSettleUp({
+          ...productionResponse,
+          settlements: [
+            ...productionResponse.settlements,
+            rentSettlement("new", 1),
+          ],
+        });
         return HttpResponse.json(
           { settlement: rentSettlement("new", 1), warnings: [] },
           { status: 201 },
@@ -651,12 +714,7 @@ describe("SettleUpPage", () => {
       routerProps: { initialEntries: [`/settle?year=${Y}&month=1`] },
     });
 
-    await waitFor(() => {
-      expect(screen.getByText("2 matching transfers")).toBeInTheDocument();
-    });
-    await user.click(screen.getByText("2 matching transfers"));
-    await user.click(screen.getAllByRole("checkbox")[0]);
-    await user.click(screen.getAllByRole("checkbox")[1]);
+    await user.click(await screen.findByRole("checkbox"));
 
     await user.click(
       screen.getByRole("button", { name: /Mark as settlement/ }),
@@ -666,12 +724,39 @@ describe("SettleUpPage", () => {
       expect(recorded).not.toBeNull();
     });
     expect(recorded).toMatchObject({
-      from_person_id: ALICE,
-      to_person_id: BOB,
+      from_person_id: ALICE_ID,
+      to_person_id: BOB_ID,
     });
     expect(
-      await screen.findByText(/Settlement linked — Alice paid Bob \$1,500\.00/),
+      await screen.findByText(
+        `Settlement linked — Alice paid Bob $1,500.00 for Jan ${Y}`,
+      ),
     ).toBeInTheDocument();
+    // The refetch landed and the message outlived it.
+    await waitFor(() =>
+      expect(
+        within(
+          screen.getByRole("table", { name: "Settlement History" }),
+        ).getAllByText("$1,500.00"),
+      ).toHaveLength(4),
+    );
+    expect(
+      screen.getByText(
+        `Settlement linked — Alice paid Bob $1,500.00 for Jan ${Y}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("offers the link card first, under the hero, while the year owes", async () => {
+    renderWithProviders(<SettleUpPage />);
+
+    const link = await screen.findByRole("group", {
+      name: "Link bank transactions",
+    });
+    const months = screen.getByRole("region", { name: "Months" });
+    expect(
+      link.compareDocumentPosition(months) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("shows the year as settled and hides link and waive actions", async () => {
@@ -689,16 +774,20 @@ describe("SettleUpPage", () => {
     expect(screen.queryByText("Waive Balance")).not.toBeInTheDocument();
   });
 
-  it("renders each month's status chip", async () => {
+  it("renders each month's status in plain words", async () => {
     const mixed = {
       ...productionResponse,
       months: [
-        makeMonth({
-          month: 1,
-          balance: null,
-          status: "settled",
-        }),
+        makeMonth({ month: 1, balance: null, status: "settled" }),
+        // February's rent payment took it past zero.
         productionResponse.months[1],
+        makeMonth({
+          month: 4,
+          charged: aliceOwesBob(400.0),
+          paid: aliceOwesBob(100.0),
+          balance: aliceOwesBob(300.0),
+          status: "partially_settled",
+        }),
         makeMonth({
           month: 5,
           charged: aliceOwesBob(400.0),
@@ -711,11 +800,14 @@ describe("SettleUpPage", () => {
 
     renderWithProviders(<SettleUpPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText(/settled Apr 26/)).toBeInTheDocument();
-    });
-    expect(screen.getByText("partially settled")).toBeInTheDocument();
-    expect(screen.getByText("carried forward")).toBeInTheDocument();
+    const row = async (name: string) =>
+      (await screen.findByRole("button", { name: new RegExp(`${name} ${Y}`) }))
+        .textContent;
+    expect(await row("January")).toContain("settled Apr 26");
+    expect(await row("February")).toContain("paid Apr 26");
+    expect(await row("April")).toContain("partially settled");
+    expect(await row("May")).toContain("unpaid");
+    expect(screen.queryByText(/carried forward/)).not.toBeInTheDocument();
   });
 
   it("opens the month from the URL with its drill-down expanded", async () => {

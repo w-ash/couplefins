@@ -137,9 +137,7 @@ function BudgetCard({ result }: { result: BudgetResult }) {
       </p>
       {result.groups.map((g) => {
         const pct =
-          g.budget != null && g.budget > 0
-            ? Math.min((g.spent / g.budget) * 100, 100)
-            : 0;
+          g.budget != null && g.budget > 0 ? (g.spent / g.budget) * 100 : 0;
         const style = getHealthStyle(g.health);
         return (
           <div key={g.name} className="space-y-0.5">
@@ -403,27 +401,27 @@ function isPendingConfirmation(
 
 export function ToolResultCard({
   toolCall,
-  confirmationState,
+  confirmationStates,
   onConfirm,
   onCancel,
 }: {
   toolCall: ToolCall;
-  confirmationState?: ConfirmationState;
-  onConfirm?: (actionId: string) => void;
-  onCancel?: (actionId: string) => void;
+  confirmationStates: Record<string, ConfirmationState>;
+  onConfirm: (actionId: string) => void;
+  onCancel: (actionId: string) => void;
 }) {
   if (toolCall.result === undefined || toolCall.isError) return null;
   const result = toolCall.result;
 
   // Mutation tools return pending_confirmation → render ConfirmationCard
-  if (isPendingConfirmation(result) && onConfirm && onCancel) {
+  if (isPendingConfirmation(result)) {
     return (
       <ConfirmationCard
         actionId={result.action_id}
         description={result.description}
         details={result.details}
         toolName={toolCall.name}
-        state={confirmationState ?? "pending"}
+        state={confirmationStates[result.action_id] ?? "pending"}
         onConfirm={onConfirm}
         onCancel={onCancel}
       />

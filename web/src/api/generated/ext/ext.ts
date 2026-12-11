@@ -91,18 +91,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getOwnTokenResponse200 = {
-  data: TokenSelfResponse
-  status: 200
-}
-
-export type getOwnTokenResponseSuccess = (getOwnTokenResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getOwnTokenResponse = (getOwnTokenResponseSuccess)
-
 export const getGetOwnTokenUrl = () => {
 
 
@@ -115,9 +103,9 @@ export const getGetOwnTokenUrl = () => {
  * The calling token's name, role, scopes, and expiry, so a job can check itself.
  * @summary Get Own Token
  */
-export const getOwnToken = async ( options?: Parameters<typeof customFetch>[1]): Promise<getOwnTokenResponse> => {
+export const getOwnToken = async ( options?: Parameters<typeof customFetch>[1]): Promise<TokenSelfResponse> => {
 
-  return customFetch<getOwnTokenResponse>(getGetOwnTokenUrl(),
+  return customFetch<TokenSelfResponse>(getGetOwnTokenUrl(),
   {
     ...options,
     method: 'GET'
@@ -216,25 +204,6 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
 
 
 
-export type importTrackerBatchResponse200 = {
-  data: ImportResponse
-  status: 200
-}
-
-export type importTrackerBatchResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type importTrackerBatchResponseSuccess = (importTrackerBatchResponse200) & {
-  headers: Headers;
-};
-export type importTrackerBatchResponseError = (importTrackerBatchResponse422) & {
-  headers: Headers;
-};
-
-export type importTrackerBatchResponse = (importTrackerBatchResponseSuccess | importTrackerBatchResponseError)
-
 export const getImportTrackerBatchUrl = () => {
 
 
@@ -247,9 +216,9 @@ export const getImportTrackerBatchUrl = () => {
  * Apply one import batch whole or not at all; the same batch again adds nothing.
  * @summary Import Tracker Batch
  */
-export const importTrackerBatch = async (importBatchRequest: ImportBatchRequest, options?: Parameters<typeof customFetch>[1]): Promise<importTrackerBatchResponse> => {
+export const importTrackerBatch = async (importBatchRequest: ImportBatchRequest, options?: Parameters<typeof customFetch>[1]): Promise<ImportResponse> => {
 
-  return customFetch<importTrackerBatchResponse>(getImportTrackerBatchUrl(),
+  return customFetch<ImportResponse>(getImportTrackerBatchUrl(),
   {
     ...options,
     method: 'POST',
@@ -310,19 +279,7 @@ export const useImportTrackerBatch = <TError = HTTPValidationError,
       > => {
       return useMutation(getImportTrackerBatchMutationOptions(options), queryClient);
     }
-    export type getTrackerChecksResponse200 = {
-  data: ChecksResponse
-  status: 200
-}
-
-export type getTrackerChecksResponseSuccess = (getTrackerChecksResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getTrackerChecksResponse = (getTrackerChecksResponseSuccess)
-
-export const getGetTrackerChecksUrl = () => {
+    export const getGetTrackerChecksUrl = () => {
 
 
 
@@ -334,9 +291,9 @@ export const getGetTrackerChecksUrl = () => {
  * Counts, every link, loops, open work not under a project or unowned, former IDs.
  * @summary Get Tracker Checks
  */
-export const getTrackerChecks = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTrackerChecksResponse> => {
+export const getTrackerChecks = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChecksResponse> => {
 
-  return customFetch<getTrackerChecksResponse>(getGetTrackerChecksUrl(),
+  return customFetch<ChecksResponse>(getGetTrackerChecksUrl(),
   {
     ...options,
     method: 'GET'
@@ -435,18 +392,6 @@ export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTracker
 
 
 
-export type getTrackerVersionResponse200 = {
-  data: VersionResponse
-  status: 200
-}
-
-export type getTrackerVersionResponseSuccess = (getTrackerVersionResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getTrackerVersionResponse = (getTrackerVersionResponseSuccess)
-
 export const getGetTrackerVersionUrl = () => {
 
 
@@ -459,9 +404,9 @@ export const getGetTrackerVersionUrl = () => {
  * The newest change's id, from memory: no database query once loaded.
  * @summary Get Tracker Version
  */
-export const getTrackerVersion = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTrackerVersionResponse> => {
+export const getTrackerVersion = async ( options?: Parameters<typeof customFetch>[1]): Promise<VersionResponse> => {
 
-  return customFetch<getTrackerVersionResponse>(getGetTrackerVersionUrl(),
+  return customFetch<VersionResponse>(getGetTrackerVersionUrl(),
   {
     ...options,
     method: 'GET'
@@ -560,18 +505,6 @@ export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTracke
 
 
 
-export type getTrackerExportResponse200 = {
-  data: ExportResponse
-  status: 200
-}
-
-export type getTrackerExportResponseSuccess = (getTrackerExportResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getTrackerExportResponse = (getTrackerExportResponseSuccess)
-
 export const getGetTrackerExportUrl = () => {
 
 
@@ -584,9 +517,9 @@ export const getGetTrackerExportUrl = () => {
  * Every current record, each item with its dates, and the changes apart.
  * @summary Get Tracker Export
  */
-export const getTrackerExport = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTrackerExportResponse> => {
+export const getTrackerExport = async ( options?: Parameters<typeof customFetch>[1]): Promise<ExportResponse> => {
 
-  return customFetch<getTrackerExportResponse>(getGetTrackerExportUrl(),
+  return customFetch<ExportResponse>(getGetTrackerExportUrl(),
   {
     ...options,
     method: 'GET'
@@ -685,18 +618,6 @@ export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTracker
 
 
 
-export type getMetaResponse200 = {
-  data: ReadMetaResponse
-  status: 200
-}
-
-export type getMetaResponseSuccess = (getMetaResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getMetaResponse = (getMetaResponseSuccess)
-
 export const getGetMetaUrl = () => {
 
 
@@ -709,9 +630,9 @@ export const getGetMetaUrl = () => {
  * The API and app versions, the couple, and every account.
  * @summary Get Meta
  */
-export const getMeta = async ( options?: Parameters<typeof customFetch>[1]): Promise<getMetaResponse> => {
+export const getMeta = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReadMetaResponse> => {
 
-  return customFetch<getMetaResponse>(getGetMetaUrl(),
+  return customFetch<ReadMetaResponse>(getGetMetaUrl(),
   {
     ...options,
     method: 'GET'
@@ -810,25 +731,6 @@ export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError =
 
 
 
-export type getTransactionsResponse200 = {
-  data: ReadTransactionsResponse
-  status: 200
-}
-
-export type getTransactionsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getTransactionsResponseSuccess = (getTransactionsResponse200) & {
-  headers: Headers;
-};
-export type getTransactionsResponseError = (getTransactionsResponse422) & {
-  headers: Headers;
-};
-
-export type getTransactionsResponse = (getTransactionsResponseSuccess | getTransactionsResponseError)
-
 export const getGetTransactionsUrl = (params: GetTransactionsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -856,9 +758,9 @@ export const getGetTransactionsUrl = (params: GetTransactionsParams,) => {
  * Every row from `from` to `to`, both included, at most 366 days.
  * @summary Get Transactions
  */
-export const getTransactions = async (params: GetTransactionsParams, options?: Parameters<typeof customFetch>[1]): Promise<getTransactionsResponse> => {
+export const getTransactions = async (params: GetTransactionsParams, options?: Parameters<typeof customFetch>[1]): Promise<ReadTransactionsResponse> => {
 
-  return customFetch<getTransactionsResponse>(getGetTransactionsUrl(params),
+  return customFetch<ReadTransactionsResponse>(getGetTransactionsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -957,25 +859,6 @@ export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransact
 
 
 
-export type getSettlementsResponse200 = {
-  data: ReadSettlementsResponse
-  status: 200
-}
-
-export type getSettlementsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getSettlementsResponseSuccess = (getSettlementsResponse200) & {
-  headers: Headers;
-};
-export type getSettlementsResponseError = (getSettlementsResponse422) & {
-  headers: Headers;
-};
-
-export type getSettlementsResponse = (getSettlementsResponseSuccess | getSettlementsResponseError)
-
 export const getGetSettlementsUrl = (params: GetSettlementsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -995,9 +878,9 @@ export const getGetSettlementsUrl = (params: GetSettlementsParams,) => {
  * The settlements with a portion in the year, as Settle Up lists them.
  * @summary Get Settlements
  */
-export const getSettlements = async (params: GetSettlementsParams, options?: Parameters<typeof customFetch>[1]): Promise<getSettlementsResponse> => {
+export const getSettlements = async (params: GetSettlementsParams, options?: Parameters<typeof customFetch>[1]): Promise<ReadSettlementsResponse> => {
 
-  return customFetch<getSettlementsResponse>(getGetSettlementsUrl(params),
+  return customFetch<ReadSettlementsResponse>(getGetSettlementsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1096,25 +979,6 @@ export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlemen
 
 
 
-export type getBalancesResponse200 = {
-  data: ReadBalancesResponse
-  status: 200
-}
-
-export type getBalancesResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getBalancesResponseSuccess = (getBalancesResponse200) & {
-  headers: Headers;
-};
-export type getBalancesResponseError = (getBalancesResponse422) & {
-  headers: Headers;
-};
-
-export type getBalancesResponse = (getBalancesResponseSuccess | getBalancesResponseError)
-
 export const getGetBalancesUrl = (params: GetBalancesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -1134,9 +998,9 @@ export const getGetBalancesUrl = (params: GetBalancesParams,) => {
  * The year's months and total, direction-resolved as Settle Up shows them.
  * @summary Get Balances
  */
-export const getBalances = async (params: GetBalancesParams, options?: Parameters<typeof customFetch>[1]): Promise<getBalancesResponse> => {
+export const getBalances = async (params: GetBalancesParams, options?: Parameters<typeof customFetch>[1]): Promise<ReadBalancesResponse> => {
 
-  return customFetch<getBalancesResponse>(getGetBalancesUrl(params),
+  return customFetch<ReadBalancesResponse>(getGetBalancesUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1235,25 +1099,6 @@ export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, 
 
 
 
-export type putMoneySnapshotsResponse200 = {
-  data: SnapshotPushResponse
-  status: 200
-}
-
-export type putMoneySnapshotsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type putMoneySnapshotsResponseSuccess = (putMoneySnapshotsResponse200) & {
-  headers: Headers;
-};
-export type putMoneySnapshotsResponseError = (putMoneySnapshotsResponse422) & {
-  headers: Headers;
-};
-
-export type putMoneySnapshotsResponse = (putMoneySnapshotsResponseSuccess | putMoneySnapshotsResponseError)
-
 export const getPutMoneySnapshotsUrl = () => {
 
 
@@ -1266,9 +1111,9 @@ export const getPutMoneySnapshotsUrl = () => {
  * One push of the plan model's figures, stored whole under its as_of.
  * @summary Put Money Snapshots
  */
-export const putMoneySnapshots = async (snapshotPushRequest: SnapshotPushRequest, options?: Parameters<typeof customFetch>[1]): Promise<putMoneySnapshotsResponse> => {
+export const putMoneySnapshots = async (snapshotPushRequest: SnapshotPushRequest, options?: Parameters<typeof customFetch>[1]): Promise<SnapshotPushResponse> => {
 
-  return customFetch<putMoneySnapshotsResponse>(getPutMoneySnapshotsUrl(),
+  return customFetch<SnapshotPushResponse>(getPutMoneySnapshotsUrl(),
   {
     ...options,
     method: 'PUT',
@@ -1329,26 +1174,7 @@ export const usePutMoneySnapshots = <TError = HTTPValidationError,
       > => {
       return useMutation(getPutMoneySnapshotsMutationOptions(options), queryClient);
     }
-    export type getTrackerNoticesResponse200 = {
-  data: NoticesResponse
-  status: 200
-}
-
-export type getTrackerNoticesResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getTrackerNoticesResponseSuccess = (getTrackerNoticesResponse200) & {
-  headers: Headers;
-};
-export type getTrackerNoticesResponseError = (getTrackerNoticesResponse422) & {
-  headers: Headers;
-};
-
-export type getTrackerNoticesResponse = (getTrackerNoticesResponseSuccess | getTrackerNoticesResponseError)
-
-export const getGetTrackerNoticesUrl = (params?: GetTrackerNoticesParams,) => {
+    export const getGetTrackerNoticesUrl = (params?: GetTrackerNoticesParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -1367,9 +1193,9 @@ export const getGetTrackerNoticesUrl = (params?: GetTrackerNoticesParams,) => {
  * One notice per person for the day: firm dues first, then what only they can do.
  * @summary Get Tracker Notices
  */
-export const getTrackerNotices = async (params?: GetTrackerNoticesParams, options?: Parameters<typeof customFetch>[1]): Promise<getTrackerNoticesResponse> => {
+export const getTrackerNotices = async (params?: GetTrackerNoticesParams, options?: Parameters<typeof customFetch>[1]): Promise<NoticesResponse> => {
 
-  return customFetch<getTrackerNoticesResponse>(getGetTrackerNoticesUrl(params),
+  return customFetch<NoticesResponse>(getGetTrackerNoticesUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1468,25 +1294,6 @@ export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTracke
 
 
 
-export type tickItemResponse200 = {
-  data: TickResponse
-  status: 200
-}
-
-export type tickItemResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type tickItemResponseSuccess = (tickItemResponse200) & {
-  headers: Headers;
-};
-export type tickItemResponseError = (tickItemResponse422) & {
-  headers: Headers;
-};
-
-export type tickItemResponse = (tickItemResponseSuccess | tickItemResponseError)
-
 export const getTickItemUrl = (ref: string,) => {
 
 
@@ -1500,9 +1307,9 @@ export const getTickItemUrl = (ref: string,) => {
  * @summary Tick Item
  */
 export const tickItem = async (ref: string,
-    tickRequest: TickRequest, options?: Parameters<typeof customFetch>[1]): Promise<tickItemResponse> => {
+    tickRequest: TickRequest, options?: Parameters<typeof customFetch>[1]): Promise<TickResponse> => {
 
-  return customFetch<tickItemResponse>(getTickItemUrl(ref),
+  return customFetch<TickResponse>(getTickItemUrl(ref),
   {
     ...options,
     method: 'POST',
@@ -1563,26 +1370,7 @@ export const useTickItem = <TError = HTTPValidationError,
       > => {
       return useMutation(getTickItemMutationOptions(options), queryClient);
     }
-    export type untickItemResponse200 = {
-  data: TickResponse
-  status: 200
-}
-
-export type untickItemResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type untickItemResponseSuccess = (untickItemResponse200) & {
-  headers: Headers;
-};
-export type untickItemResponseError = (untickItemResponse422) & {
-  headers: Headers;
-};
-
-export type untickItemResponse = (untickItemResponseSuccess | untickItemResponseError)
-
-export const getUntickItemUrl = (ref: string,) => {
+    export const getUntickItemUrl = (ref: string,) => {
 
 
 
@@ -1595,9 +1383,9 @@ export const getUntickItemUrl = (ref: string,) => {
  * @summary Untick Item
  */
 export const untickItem = async (ref: string,
-    tickRequest: TickRequest, options?: Parameters<typeof customFetch>[1]): Promise<untickItemResponse> => {
+    tickRequest: TickRequest, options?: Parameters<typeof customFetch>[1]): Promise<TickResponse> => {
 
-  return customFetch<untickItemResponse>(getUntickItemUrl(ref),
+  return customFetch<TickResponse>(getUntickItemUrl(ref),
   {
     ...options,
     method: 'POST',
@@ -1658,26 +1446,7 @@ export const useUntickItem = <TError = HTTPValidationError,
       > => {
       return useMutation(getUntickItemMutationOptions(options), queryClient);
     }
-    export type captureResponse200 = {
-  data: CaptureResponse
-  status: 200
-}
-
-export type captureResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type captureResponseSuccess = (captureResponse200) & {
-  headers: Headers;
-};
-export type captureResponseError = (captureResponse422) & {
-  headers: Headers;
-};
-
-export type captureResponse = (captureResponseSuccess | captureResponseError)
-
-export const getCaptureUrl = () => {
+    export const getCaptureUrl = () => {
 
 
 
@@ -1689,9 +1458,9 @@ export const getCaptureUrl = () => {
  * A thought captured on a phone, to file later.
  * @summary Capture
  */
-export const capture = async (captureRequest: CaptureRequest, options?: Parameters<typeof customFetch>[1]): Promise<captureResponse> => {
+export const capture = async (captureRequest: CaptureRequest, options?: Parameters<typeof customFetch>[1]): Promise<CaptureResponse> => {
 
-  return customFetch<captureResponse>(getCaptureUrl(),
+  return customFetch<CaptureResponse>(getCaptureUrl(),
   {
     ...options,
     method: 'POST',
@@ -1752,19 +1521,7 @@ export const useCapture = <TError = HTTPValidationError,
       > => {
       return useMutation(getCaptureMutationOptions(options), queryClient);
     }
-    export type getOpenItemsResponse200 = {
-  data: OpenItemsResponse
-  status: 200
-}
-
-export type getOpenItemsResponseSuccess = (getOpenItemsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getOpenItemsResponse = (getOpenItemsResponseSuccess)
-
-export const getGetOpenItemsUrl = () => {
+    export const getGetOpenItemsUrl = () => {
 
 
 
@@ -1776,9 +1533,9 @@ export const getGetOpenItemsUrl = () => {
  * Open items with what would show progress, for the morning check.
  * @summary Get Open Items
  */
-export const getOpenItems = async ( options?: Parameters<typeof customFetch>[1]): Promise<getOpenItemsResponse> => {
+export const getOpenItems = async ( options?: Parameters<typeof customFetch>[1]): Promise<OpenItemsResponse> => {
 
-  return customFetch<getOpenItemsResponse>(getGetOpenItemsUrl(),
+  return customFetch<OpenItemsResponse>(getGetOpenItemsUrl(),
   {
     ...options,
     method: 'GET'

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import type { SetAsideSectionResponse } from "@/api/generated/model";
-import { Card } from "@/components/Card";
-import { SectionHeader } from "@/components/SectionHeader";
+import type {
+  OwnerDepositsResponse,
+  SetAsideSectionResponse,
+} from "@/api/generated/model";
+import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
   amountColorClass,
@@ -10,14 +12,31 @@ import {
   formatSignedCurrency,
 } from "@/lib/format";
 import { forOwner, type Owner } from "@/lib/house";
-import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
+import {
+  amountCellClass,
+  amountHeaderCellClass,
+  cellClass,
+  headerCellClass,
+  tableHeaderRowClass,
+  wideOnlyClass,
+} from "@/lib/layout";
 
 /** The cell of a bank figure not entered yet. */
 const NO_BANK_BALANCE = (
   <span title="Enter the bank balance in House settings">—</span>
 );
 
-const DEPOSIT_COLUMNS = ["Own", "Gift", "Share of payments", "Unspent"];
+/** The deposit columns; a phone leaves out the own and gift parts that Unspent nets. */
+const DEPOSIT_COLUMNS: {
+  label: string;
+  value: (d: OwnerDepositsResponse) => number;
+  className?: string;
+}[] = [
+  { label: "Own", value: (d) => d.own_deposits, className: wideOnlyClass },
+  { label: "Gift", value: (d) => d.gift_deposits, className: wideOnlyClass },
+  { label: "Share of payments", value: (d) => d.share_of_payments },
+  { label: "Unspent", value: (d) => d.unspent, className: "font-medium" },
+];
 
 function FooterRow({
   label,
@@ -39,31 +58,30 @@ function FooterRow({
 export function SetAsideSection({
   setAside,
   owners,
-  example = false,
+  example,
 }: {
-  example?: boolean;
+  example: boolean;
   setAside: SetAsideSectionResponse;
   owners: Owner[];
 }) {
   return (
-    <Card as="section" aria-labelledby="house-set-aside">
-      <SectionHeader
-        example={example}
-        id="house-set-aside"
-        title="Set aside"
-        description="The balance of each bucket, beside the balance last entered from the bank."
-      />
+    <Section
+      example={example}
+      id="house-set-aside"
+      title="Set aside"
+      description="The balance of each bucket, beside the balance last entered from the bank."
+    >
       {setAside.buckets.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No money set aside yet.</p>
+        <SectionEmpty>No money set aside yet.</SectionEmpty>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className={tableHeaderRowClass}>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
+                <th scope="col" className={headerCellClass}>
                   Bucket
                 </th>
-                <th scope="col" className={cn(amountCellClass, "font-medium")}>
+                <th scope="col" className={amountHeaderCellClass}>
                   Set aside
                 </th>
               </tr>
@@ -72,7 +90,7 @@ export function SetAsideSection({
               {setAside.buckets.map((b) => (
                 <tr
                   key={b.name}
-                  className="border-b border-border/60 align-top"
+                  className="border-b border-border-muted align-top"
                 >
                   <td
                     className={cn(
@@ -137,16 +155,16 @@ export function SetAsideSection({
             <table aria-labelledby="house-deposits" className="w-full text-sm">
               <thead>
                 <tr className={tableHeaderRowClass}>
-                  <th scope="col" className={cn(cellClass, "font-medium")}>
+                  <th scope="col" className={headerCellClass}>
                     Owner
                   </th>
-                  {DEPOSIT_COLUMNS.map((label) => (
+                  {DEPOSIT_COLUMNS.map((c) => (
                     <th
-                      key={label}
+                      key={c.label}
                       scope="col"
-                      className={cn(amountCellClass, "font-medium")}
+                      className={cn(amountHeaderCellClass, c.className)}
                     >
-                      {label}
+                      {c.label}
                     </th>
                   ))}
                 </tr>
@@ -156,20 +174,16 @@ export function SetAsideSection({
                   const d = forOwner(setAside.owners, o.id);
                   return (
                     d && (
-                      <tr key={o.id} className="border-b border-border/60">
+                      <tr key={o.id} className="border-b border-border-muted">
                         <td className={cellClass}>{o.name}</td>
-                        <td className={amountCellClass}>
-                          {formatCurrency(d.own_deposits)}
-                        </td>
-                        <td className={amountCellClass}>
-                          {formatCurrency(d.gift_deposits)}
-                        </td>
-                        <td className={amountCellClass}>
-                          {formatCurrency(d.share_of_payments)}
-                        </td>
-                        <td className={cn(amountCellClass, "font-medium")}>
-                          {formatCurrency(d.unspent)}
-                        </td>
+                        {DEPOSIT_COLUMNS.map((c) => (
+                          <td
+                            key={c.label}
+                            className={cn(amountCellClass, c.className)}
+                          >
+                            {formatCurrency(c.value(d))}
+                          </td>
+                        ))}
                       </tr>
                     )
                   );
@@ -179,6 +193,6 @@ export function SetAsideSection({
           </div>
         </>
       )}
-    </Card>
+    </Section>
   );
 }

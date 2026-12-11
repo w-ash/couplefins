@@ -2,18 +2,15 @@ import { Plus, Users } from "lucide-react";
 import { useState } from "react";
 import type { PartyResponse, PlaceResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
-import { PageHeader } from "@/components/PageHeader";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { Dialog } from "@/components/Dialog";
+import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
-import { ResponsiveDialog } from "@/components/ResponsiveDialog";
-import { SectionHeader } from "@/components/SectionHeader";
-import { BackLink } from "@/components/work/BackLink";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { PartyForm, PlaceForm } from "@/components/work/RecordForms";
+import { RowAction } from "@/components/work/RowAction";
 import { useWorkData } from "@/hooks/useWorkData";
-import { cn } from "@/lib/cn";
-import { PAGE_PADDING } from "@/lib/layout";
-import { PARTY_KIND_LABELS } from "@/lib/work";
+import { dotted } from "@/lib/format";
+import { PARTY_KIND_LABELS, WORK_BACK } from "@/lib/work";
 
 type Editing =
   | { kind: "party"; party: PartyResponse | null }
@@ -22,9 +19,10 @@ type Editing =
 
 /** The parties and places the tracker names, each added or changed here. */
 export function WorkRecordsPage() {
-  const { tracker, persons, index, isLoading, error, refetch } = useWorkData();
+  const { tracker, index, isLoading, error, refetch } = useWorkData();
   const [editing, setEditing] = useState<Editing>(null);
   const close = () => setEditing(null);
+  const target = editing?.kind === "party" ? editing.party : editing?.place;
   const parties = [...(tracker?.parties ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -33,92 +31,76 @@ export function WorkRecordsPage() {
   );
 
   return (
-    <div className={cn("mx-auto max-w-4xl", PAGE_PADDING)}>
-      <BackLink />
-      <PageHeader
-        icon={<Users className="size-6" />}
-        title="Parties and places"
-      />
-      {isLoading && <PageLoading label="Loading..." />}
-      {!isLoading && !tracker && (
-        <PageError error={error} onRetry={() => refetch()} />
-      )}
-      {tracker && (
-        <div className="space-y-4 sm:space-y-6">
-          <RecordCard
-            id="work-parties"
-            title="Parties"
-            empty="No parties yet."
-            addLabel="Add a party"
-            onAdd={() => setEditing({ kind: "party", party: null })}
-          >
-            {parties.map((p) => (
-              <RecordRow
-                key={p.id}
-                name={p.name}
-                detail={[
-                  p.trade,
-                  p.member_of_id && index.names.get(p.member_of_id),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                pill={PARTY_KIND_LABELS[p.kind]}
-                onEdit={() => setEditing({ kind: "party", party: p })}
-              />
-            ))}
-          </RecordCard>
-          <RecordCard
-            id="work-places"
-            title="Places"
-            empty="No places yet."
-            addLabel="Add a place"
-            onAdd={() => setEditing({ kind: "place", place: null })}
-          >
-            {places.map((p) => (
-              <RecordRow
-                key={p.id}
-                name={p.name}
-                detail={
-                  p.part_of_id ? `Part of ${index.names.get(p.part_of_id)}` : ""
-                }
-                onEdit={() => setEditing({ kind: "place", place: p })}
-              />
-            ))}
-          </RecordCard>
-        </div>
-      )}
-      <ResponsiveDialog
-        open={editing?.kind === "party"}
+    <Page
+      width="4xl"
+      icon={<Users className="size-6" />}
+      title="Parties and places"
+      back={WORK_BACK}
+    >
+      <Loaded
+        query={{ data: tracker, isLoading, error, refetch }}
+        label="Loading parties and places..."
+      >
+        {() => (
+          <div className="space-y-4 sm:space-y-6">
+            <RecordCard
+              id="work-parties"
+              title="Parties"
+              empty="No parties yet."
+              addLabel="Add a party"
+              onAdd={() => setEditing({ kind: "party", party: null })}
+            >
+              {parties.map((p) => (
+                <RecordRow
+                  key={p.id}
+                  name={p.name}
+                  detail={dotted(
+                    p.trade,
+                    p.member_of_id && index.names.get(p.member_of_id),
+                  )}
+                  pill={PARTY_KIND_LABELS[p.kind]}
+                  onEdit={() => setEditing({ kind: "party", party: p })}
+                />
+              ))}
+            </RecordCard>
+            <RecordCard
+              id="work-places"
+              title="Places"
+              empty="No places yet."
+              addLabel="Add a place"
+              onAdd={() => setEditing({ kind: "place", place: null })}
+            >
+              {places.map((p) => (
+                <RecordRow
+                  key={p.id}
+                  name={p.name}
+                  detail={
+                    p.part_of_id
+                      ? `Part of ${index.names.get(p.part_of_id)}`
+                      : ""
+                  }
+                  onEdit={() => setEditing({ kind: "place", place: p })}
+                />
+              ))}
+            </RecordCard>
+          </div>
+        )}
+      </Loaded>
+      <Dialog
+        open={editing !== null}
         onClose={close}
         title={
-          editing?.kind === "party" && editing.party
-            ? "Change the party"
-            : "Add a party"
+          editing ? `${target ? "Change" : "Add"} the ${editing.kind}` : ""
         }
       >
         {editing?.kind === "party" && (
-          <PartyForm
-            party={editing.party}
-            parties={parties}
-            persons={persons}
-            onDone={close}
-          />
+          <PartyForm party={editing.party} parties={parties} onDone={close} />
         )}
-      </ResponsiveDialog>
-      <ResponsiveDialog
-        open={editing?.kind === "place"}
-        onClose={close}
-        title={
-          editing?.kind === "place" && editing.place
-            ? "Change the place"
-            : "Add a place"
-        }
-      >
         {editing?.kind === "place" && (
           <PlaceForm place={editing.place} places={places} onDone={close} />
         )}
-      </ResponsiveDialog>
-    </div>
+      </Dialog>
+    </Page>
   );
 }
 
@@ -138,9 +120,10 @@ function RecordCard({
   children: React.ReactNode[];
 }) {
   return (
-    <Card as="section" aria-labelledby={id}>
-      <div className="flex items-center justify-between gap-3">
-        <SectionHeader id={id} title={title} />
+    <Section
+      id={id}
+      title={title}
+      action={
         <Button
           size="sm"
           variant="secondary"
@@ -149,13 +132,14 @@ function RecordCard({
         >
           {addLabel}
         </Button>
-      </div>
+      }
+    >
       {children.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
+        <SectionEmpty>{empty}</SectionEmpty>
       ) : (
-        <ul className="mt-2 divide-y divide-border-muted">{children}</ul>
+        <SectionList>{children}</SectionList>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -179,14 +163,7 @@ function RecordRow({
         </p>
         {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
       </div>
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label={`Change: ${name}`}
-        className="min-h-8 text-xs font-medium text-primary hover:underline"
-      >
-        Change
-      </button>
+      <RowAction label="Change" item={name} onClick={onEdit} />
     </li>
   );
 }

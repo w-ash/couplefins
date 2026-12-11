@@ -1,18 +1,13 @@
-import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
-import { renderWithProviders, screen, within } from "@/test/test-utils";
-import { serveWork } from "@/test/work-fixtures";
+import { server } from "@/test/server";
+import { renderRoute, screen, userEvent, within } from "@/test/test-utils";
+import { serveWork, trackerDown } from "@/test/work-fixtures";
 import { makeVisualTracker } from "@/test/work-visual-fixtures";
 import { WorkTimelinePage } from "./WorkTimelinePage";
 
 function renderTimeline() {
   serveWork({ tracker: makeVisualTracker() });
-  return renderWithProviders(
-    <Routes>
-      <Route path="/work/timeline" element={<WorkTimelinePage />} />
-    </Routes>,
-    { routerProps: { initialEntries: ["/work/timeline"] } },
-  );
+  return renderRoute(<WorkTimelinePage />, { path: "/work/timeline" });
 }
 
 function row(list: HTMLElement, title: string) {
@@ -57,5 +52,22 @@ describe("WorkTimelinePage", () => {
       screen.getByText("1 open item dated outside these six weeks."),
     ).toBeInTheDocument();
     expect(screen.getByText("Dec 7")).toBeInTheDocument();
+  });
+
+  it("shows the load error, then the timeline after Try Again", async () => {
+    serveWork();
+    server.use(trackerDown());
+    renderRoute(<WorkTimelinePage />, { path: "/work/timeline" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "An unexpected error occurred",
+    );
+    expect(screen.queryByRole("list", { name: "Dated work" })).toBeNull();
+    serveWork({ tracker: makeVisualTracker() });
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Try Again" }));
+    expect(
+      await screen.findByRole("list", { name: "Dated work" }),
+    ).toBeInTheDocument();
   });
 });

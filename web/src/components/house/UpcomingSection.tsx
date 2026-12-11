@@ -1,6 +1,5 @@
 import { AlertTriangle, Plus } from "lucide-react";
-import { useState } from "react";
-import { errorMessage } from "@/api/client";
+import { type ReactNode, useState } from "react";
 import {
   useDeleteObligation,
   useListObligations,
@@ -13,33 +12,36 @@ import type {
   PastLoanResponse,
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { ConfirmDialog } from "@/components/Dialog";
+import { FormError } from "@/components/form";
 import { MarkPaidDialog } from "@/components/house/MarkPaidDialog";
 import {
   type EditingObligation,
   ObligationDialog,
 } from "@/components/house/ObligationDialog";
-import { InlineError } from "@/components/InlineError";
 import { Pill } from "@/components/Pill";
-import { SectionHeader } from "@/components/SectionHeader";
-import { useInvalidateHouse } from "@/hooks/useInvalidateHouse";
-import { cn } from "@/lib/cn";
-import { formatCurrency, formatDate } from "@/lib/format";
-import { OBLIGATION_KIND_LABELS, OBLIGATION_STATUS_LABELS } from "@/lib/house";
-import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
+import { ToneBadge } from "@/components/ToneBadge";
+import { dotted, formatCurrency, formatDate } from "@/lib/format";
+import {
+  detailsSummaryClass,
+  OBLIGATION_KIND_LABELS,
+  OBLIGATION_STATUS_LABELS,
+} from "@/lib/house";
+import { useSaved } from "@/lib/query-keys";
+import type { Tone } from "@/lib/tone";
 
-const STATUS_CLASSES: Record<ObligationStatus, string> = {
-  due: "",
-  late: "bg-negative/10 text-negative",
-  paid: "bg-positive/10 text-positive",
+const STATUS_TONES: Record<ObligationStatus, Tone> = {
+  due: "muted",
+  late: "destructive",
+  paid: "primary",
 };
 
 function StatusPill({ status }: { status: ObligationStatus }) {
   return (
-    <Pill className={STATUS_CLASSES[status]}>
+    <ToneBadge tone={STATUS_TONES[status]}>
       {OBLIGATION_STATUS_LABELS[status]}
-    </Pill>
+    </ToneBadge>
   );
 }
 
@@ -50,61 +52,66 @@ function DeleteObligationDialog({
   obligation: ObligationResponse | null;
   onClose: () => void;
 }) {
-  const invalidate = useInvalidateHouse();
-  const mutation = useDeleteObligation({
-    mutation: {
-      onSuccess: () => {
-        invalidate();
-        onClose();
-      },
-    },
-  });
+  const mutation = useDeleteObligation(useSaved("house", onClose));
   return (
-    <Dialog open={obligation !== null} onClose={onClose} size="sm">
-      {obligation && (
-        <>
-          <DialogHeader
-            title="Delete obligation"
-            subtitle={`${obligation.name}, ${formatCurrency(obligation.amount)} due ${formatDate(obligation.due)}.`}
-            onClose={onClose}
-          />
-          {mutation.isError && (
-            <div className="mt-3">
-              <InlineError>
-                {errorMessage(
-                  mutation.error,
-                  "Failed to delete the obligation",
-                )}
-              </InlineError>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              loading={mutation.isPending}
-              onClick={() => mutation.mutate({ obligationId: obligation.id })}
-            >
-              Delete obligation
-            </Button>
-          </DialogFooter>
-        </>
-      )}
-    </Dialog>
+    <ConfirmDialog
+      open={obligation !== null}
+      onClose={onClose}
+      title="Delete obligation"
+      confirmLabel="Delete obligation"
+      tone="destructive"
+      mutation={mutation}
+      errorFallback="Failed to delete the obligation"
+      onConfirm={() =>
+        obligation && mutation.mutate({ obligationId: obligation.id })
+      }
+    >
+      {obligation &&
+        `${obligation.name}, ${formatCurrency(obligation.amount)} due ${formatDate(obligation.due)}.`}
+    </ConfirmDialog>
   );
 }
 
-function WhatCell({ o }: { o: ObligationResponse }) {
+/** One obligation: what and when, its amount, then its actions. */
+function ObligationRow({
+  o,
+  children,
+}: {
+  o: ObligationResponse;
+  children?: ReactNode;
+}) {
   return (
-    <td className={cellClass}>
-      <span className="font-medium">{o.name}</span>
-      <span className="ml-2 text-xs text-muted-foreground">
-        {OBLIGATION_KIND_LABELS[o.kind]}
-      </span>
-      {o.is_estimate && <Pill className="ml-2">estimate</Pill>}
-    </td>
+    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-start justify-between gap-3 text-sm">
+        <div className="min-w-0 space-y-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-foreground">{o.name}</span>
+            <span className="text-xs text-muted-foreground">
+              {OBLIGATION_KIND_LABELS[o.kind]}
+            </span>
+            {o.is_estimate && <Pill>estimate</Pill>}
+            <StatusPill status={o.status} />
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {dotted(
+              `Due ${formatDate(o.due)}`,
+              o.late_after && `late after ${formatDate(o.late_after)}`,
+              o.pays_from && `paid from ${o.pays_from}`,
+            )}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-medium tabular-nums">{formatCurrency(o.amount)}</p>
+          {o.shortfall != null && (
+            <p className="mt-0.5 flex items-center justify-end gap-1 text-xs font-medium text-warning-muted-foreground">
+              <AlertTriangle className="size-3.5" aria-hidden />
+              Short by {formatCurrency(o.shortfall)}
+            </p>
+          )}
+        </div>
+      </div>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    </li>
   );
 }
 
@@ -124,68 +131,27 @@ function RecentlyPaid({
   if (paid.length === 0) return null;
   return (
     <details className="mt-4" open={paid.length <= 3}>
-      <summary className="cursor-pointer text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <summary className={detailsSummaryClass}>
         Recently paid ({paid.length})
       </summary>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className={tableHeaderRowClass}>
-              <th scope="col" className={cn(cellClass, "font-medium")}>
-                What
-              </th>
-              <th scope="col" className={cn(cellClass, "font-medium")}>
-                Status
-              </th>
-              <th scope="col" className={cn(cellClass, "font-medium")}>
-                Due
-              </th>
-              <th scope="col" className={cn(amountCellClass, "font-medium")}>
-                Amount
-              </th>
-              <th
-                scope="col"
-                className={cn(cellClass, "text-right font-medium")}
+      <SectionList className="mt-2">
+        {paid.map((o) => (
+          <ObligationRow key={o.id} o={o}>
+            {!example && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={unmarking}
+                aria-label={`Unmark ${o.name}`}
+                onClick={() => onUnmark(o)}
               >
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {paid.map((o) => (
-              <tr key={o.id} className="border-b border-border/60 align-top">
-                <WhatCell o={o} />
-                <td className={cellClass}>
-                  <StatusPill status={o.status} />
-                </td>
-                <td className={cn(cellClass, "whitespace-nowrap")}>
-                  {formatDate(o.due)}
-                </td>
-                <td className={amountCellClass}>{formatCurrency(o.amount)}</td>
-                <td className={cn(cellClass, "text-right")}>
-                  {!example && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="min-h-11"
-                      disabled={unmarking}
-                      aria-label={`Unmark ${o.name}`}
-                      onClick={() => onUnmark(o)}
-                    >
-                      Unmark
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {error != null && (
-        <div className="mt-2">
-          <InlineError>{errorMessage(error, "Failed to unmark")}</InlineError>
-        </div>
-      )}
+                Unmark
+              </Button>
+            )}
+          </ObligationRow>
+        ))}
+      </SectionList>
+      <FormError error={error} fallback="Failed to unmark" />
     </details>
   );
 }
@@ -194,142 +160,79 @@ export function UpcomingSection({
   upcoming,
   recentPaid,
   loans,
-  pastLoans = [],
-  example = false,
+  pastLoans,
+  example,
 }: {
-  example?: boolean;
-  pastLoans?: PastLoanResponse[];
+  example: boolean;
+  pastLoans: PastLoanResponse[];
   upcoming: ObligationResponse[];
   recentPaid: ObligationResponse[];
   loans: LoanResponse[];
 }) {
-  const invalidate = useInvalidateHouse();
-  const { data: res } = useListObligations();
-  const records = res?.status === 200 ? res.data : [];
-  const [recording, setRecording] = useState(false);
-  const [editing, setEditing] = useState<EditingObligation | null>(null);
+  const { data: records = [] } = useListObligations();
+  const [form, setForm] = useState<EditingObligation | "new" | null>(null);
   const [marking, setMarking] = useState<ObligationResponse | null>(null);
   const [deleting, setDeleting] = useState<ObligationResponse | null>(null);
-  const unmark = useMarkObligationPaid({
-    mutation: { onSuccess: invalidate },
-  });
+  const unmark = useMarkObligationPaid(useSaved("house"));
 
   return (
-    <Card as="section" aria-labelledby="house-upcoming">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <SectionHeader
-          example={example}
-          id="house-upcoming"
-          title="Upcoming"
-          description="Obligations coming due and the bucket that pays each."
-        />
+    <Section
+      example={example}
+      id="house-upcoming"
+      title="Upcoming"
+      description="Obligations coming due and the bucket that pays each."
+      action={
         <Button
           variant="secondary"
           icon={<Plus className="size-4" />}
-          onClick={() => setRecording(true)}
+          onClick={() => setForm("new")}
         >
           Record an obligation
         </Button>
-      </div>
+      }
+    >
       {upcoming.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing coming due.</p>
+        <SectionEmpty>Nothing coming due.</SectionEmpty>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className={tableHeaderRowClass}>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
-                  What
-                </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
-                  Status
-                </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
-                  Due
-                </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
-                  Late after
-                </th>
-                <th scope="col" className={cn(cellClass, "font-medium")}>
-                  Paid from
-                </th>
-                <th scope="col" className={cn(amountCellClass, "font-medium")}>
-                  Amount
-                </th>
-                <th
-                  scope="col"
-                  className={cn(cellClass, "text-right font-medium")}
-                >
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {upcoming.map((o) => (
-                <tr key={o.id} className="border-b border-border/60 align-top">
-                  <WhatCell o={o} />
-                  <td className={cellClass}>
-                    <StatusPill status={o.status} />
-                  </td>
-                  <td className={cn(cellClass, "whitespace-nowrap")}>
-                    {formatDate(o.due)}
-                  </td>
-                  <td className={cn(cellClass, "whitespace-nowrap")}>
-                    {o.late_after ? formatDate(o.late_after) : "—"}
-                  </td>
-                  <td className={cellClass}>{o.pays_from ?? "—"}</td>
-                  <td className={amountCellClass}>
-                    {formatCurrency(o.amount)}
-                    {o.shortfall != null && (
-                      <p className="mt-0.5 flex items-center justify-end gap-1 text-xs font-medium text-warning-muted-foreground">
-                        <AlertTriangle className="size-3.5" aria-hidden />
-                        Short by {formatCurrency(o.shortfall)}
-                      </p>
-                    )}
-                  </td>
-                  <td className={cn(cellClass, "text-right")}>
-                    {!example && (
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="min-h-11"
-                          aria-label={`Mark ${o.name} paid`}
-                          onClick={() => setMarking(o)}
-                        >
-                          Mark paid
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="min-h-11"
-                          aria-label={`Edit ${o.name}`}
-                          onClick={() =>
-                            setEditing({
-                              obligation: o,
-                              record: records.find((r) => r.id === o.id),
-                            })
-                          }
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="min-h-11"
-                          aria-label={`Delete ${o.name}`}
-                          onClick={() => setDeleting(o)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <SectionList>
+          {upcoming.map((o) => (
+            <ObligationRow key={o.id} o={o}>
+              {!example && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Mark ${o.name} paid`}
+                    onClick={() => setMarking(o)}
+                  >
+                    Mark paid
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Edit ${o.name}`}
+                    onClick={() =>
+                      setForm({
+                        obligation: o,
+                        record: records.find((r) => r.id === o.id),
+                      })
+                    }
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Delete ${o.name}`}
+                    onClick={() => setDeleting(o)}
+                  >
+                    Delete
+                  </Button>
+                </>
+              )}
+            </ObligationRow>
+          ))}
+        </SectionList>
       )}
       <RecentlyPaid
         paid={recentPaid}
@@ -341,22 +244,17 @@ export function UpcomingSection({
         }
       />
       <ObligationDialog
-        open={recording}
-        loans={loans}
-        onClose={() => setRecording(false)}
-      />
-      <ObligationDialog
-        open={editing !== null}
-        editing={editing}
-        loans={loans}
-        pastLoans={pastLoans}
-        onClose={() => setEditing(null)}
+        open={form !== null}
+        editing={form === "new" ? null : form}
+        // An obligation being edited may belong to a loan since closed.
+        loans={form === "new" ? loans : [...loans, ...pastLoans]}
+        onClose={() => setForm(null)}
       />
       <MarkPaidDialog obligation={marking} onClose={() => setMarking(null)} />
       <DeleteObligationDialog
         obligation={deleting}
         onClose={() => setDeleting(null)}
       />
-    </Card>
+    </Section>
   );
 }

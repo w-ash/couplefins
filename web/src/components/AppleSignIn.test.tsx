@@ -6,29 +6,21 @@ import {
 } from "@/api/generated/auth/auth.msw";
 import type { PersonResponse } from "@/api/generated/model";
 import { LoginPage } from "@/pages/LoginPage";
+import { ALICE } from "@/test/persons";
 import { server } from "@/test/server";
 import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
 import { AccountSettings } from "./AccountSettings";
-
-const alice: PersonResponse = {
-  id: "p1",
-  name: "Alice",
-  adjustment_account: "",
-  theme_preference: "system",
-  chat_voice: "fiona",
-  apple_linked: false,
-};
 
 const persons = [
   { name: "Alice", has_password: true },
   { name: "Bob", has_password: true },
 ];
 
-function mockApple(enabled: boolean, me: PersonResponse = alice) {
+function mockApple(enabled: boolean, me: PersonResponse = ALICE) {
   server.use(
     getListAuthProvidersMockHandler({ apple: enabled }),
     getGetMeMockHandler(me),
-    http.get("*/api/v1/persons", () => HttpResponse.json([alice])),
+    http.get("*/api/v1/persons", () => HttpResponse.json([ALICE])),
   );
 }
 
@@ -95,13 +87,13 @@ describe("AccountSettings Apple ID section", () => {
     server.use(
       getListAuthProvidersMockHandler({ apple: true }),
       http.get("*/api/v1/auth/me", () =>
-        HttpResponse.json({ ...alice, apple_linked: linked }),
+        HttpResponse.json({ ...ALICE, apple_linked: linked }),
       ),
       http.delete("*/api/v1/auth/apple", () => {
         linked = false;
-        return HttpResponse.json({ ...alice, apple_linked: false });
+        return HttpResponse.json({ ...ALICE, apple_linked: false });
       }),
-      http.get("*/api/v1/persons", () => HttpResponse.json([alice])),
+      http.get("*/api/v1/persons", () => HttpResponse.json([ALICE])),
     );
     window.history.replaceState(null, "", "/account?apple=linked");
     renderWithProviders(<AccountSettings />);

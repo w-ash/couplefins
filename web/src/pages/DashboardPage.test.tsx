@@ -2,6 +2,7 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DashboardResponse } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -12,23 +13,6 @@ import {
 } from "../test/test-utils";
 import { DashboardPage } from "./DashboardPage";
 
-const persons = [
-  {
-    id: "p1",
-    name: "Alice",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-  {
-    id: "p2",
-    name: "Bob",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-];
-
 const dashboardResponse = {
   scope: "household",
   current_person_id: null,
@@ -38,23 +22,23 @@ const dashboardResponse = {
   current_month_net_household_spending: 160.0,
   current_month_transaction_count: 2,
   current_month_person_summaries: [
-    { person_id: "p1", total_paid: 100.0, total_share: 80.0 },
-    { person_id: "p2", total_paid: 60.0, total_share: 80.0 },
+    { person_id: ALICE_ID, total_paid: 100.0, total_share: 80.0 },
+    { person_id: BOB_ID, total_paid: 60.0, total_share: 80.0 },
   ],
   current_month_settlement: {
     amount: 20.0,
-    from_person_id: "p2",
-    to_person_id: "p1",
+    from_person_id: BOB_ID,
+    to_person_id: ALICE_ID,
   },
   upload_statuses: [
     {
-      person_id: "p1",
+      person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: true,
       upload_count: 1,
     },
     {
-      person_id: "p2",
+      person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: true,
       upload_count: 1,
@@ -64,22 +48,22 @@ const dashboardResponse = {
   household_spending_ytd: 160.0,
   ytd_settlement: {
     amount: 20.0,
-    from_person_id: "p2",
-    to_person_id: "p1",
+    from_person_id: BOB_ID,
+    to_person_id: ALICE_ID,
   },
   // No payments yet: January's gross is carried forward in full, so the
   // outstanding balance equals it and YTD-settled is zero.
   ytd_net_settlement: {
     amount: 20.0,
-    from_person_id: "p2",
-    to_person_id: "p1",
+    from_person_id: BOB_ID,
+    to_person_id: ALICE_ID,
   },
   ytd_total_settled: 0.0,
   settlement_year: {
     year: 2026,
-    charged: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
+    charged: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
     paid: null,
-    balance: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
+    balance: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
     span: {
       start: { year: 2026, month: 1 },
       end: { year: 2026, month: 1 },
@@ -91,8 +75,8 @@ const dashboardResponse = {
       month: 1,
       total_household_spending: 160.0,
       settlement_amount: 20.0,
-      settlement_from_person_id: "p2",
-      settlement_to_person_id: "p1",
+      settlement_from_person_id: BOB_ID,
+      settlement_to_person_id: ALICE_ID,
       is_finalized: false,
       is_settled: false,
       settlement_status: "carried_forward",
@@ -101,8 +85,8 @@ const dashboardResponse = {
     },
   ],
   persons: [
-    { id: "p1", name: "Alice" },
-    { id: "p2", name: "Bob" },
+    { id: ALICE_ID, name: "Alice" },
+    { id: BOB_ID, name: "Bob" },
   ],
   unmapped_categories: [],
   is_finalized: false,
@@ -118,23 +102,23 @@ const emptyResponse = {
   current_month_net_household_spending: 0.0,
   current_month_transaction_count: 0,
   current_month_person_summaries: [
-    { person_id: "p1", total_paid: 0.0, total_share: 0.0 },
-    { person_id: "p2", total_paid: 0.0, total_share: 0.0 },
+    { person_id: ALICE_ID, total_paid: 0.0, total_share: 0.0 },
+    { person_id: BOB_ID, total_paid: 0.0, total_share: 0.0 },
   ],
   current_month_settlement: {
     amount: 0.0,
-    from_person_id: "p1",
-    to_person_id: "p2",
+    from_person_id: ALICE_ID,
+    to_person_id: BOB_ID,
   },
   upload_statuses: [
     {
-      person_id: "p1",
+      person_id: ALICE_ID,
       person_name: "Alice",
       has_uploaded: false,
       upload_count: 0,
     },
     {
-      person_id: "p2",
+      person_id: BOB_ID,
       person_name: "Bob",
       has_uploaded: false,
       upload_count: 0,
@@ -154,8 +138,8 @@ const emptyResponse = {
   },
   month_history: [],
   persons: [
-    { id: "p1", name: "Alice" },
-    { id: "p2", name: "Bob" },
+    { id: ALICE_ID, name: "Alice" },
+    { id: BOB_ID, name: "Bob" },
   ],
   unmapped_categories: [],
   is_finalized: false,
@@ -164,9 +148,8 @@ const emptyResponse = {
 
 describe("DashboardPage", () => {
   beforeEach(() => {
-    useIdentityStore.setState({ currentPersonId: "p1" });
+    useIdentityStore.setState({ currentPersonId: ALICE_ID });
     server.use(
-      http.get("/api/v1/persons/", () => HttpResponse.json(persons)),
       http.get("/api/v1/dashboard", () => HttpResponse.json(dashboardResponse)),
     );
   });
@@ -220,9 +203,10 @@ describe("DashboardPage", () => {
     await waitFor(() => {
       expect(screen.getByText("Household spending")).toBeInTheDocument();
       expect(screen.getByText("Household YTD")).toBeInTheDocument();
-      expect(screen.getByText("YTD balance")).toBeInTheDocument();
-      expect(screen.getByText("Settled this year")).toBeInTheDocument();
     });
+    // The hero carries the year's balance and payments; no tile repeats them.
+    expect(screen.queryByText("YTD balance")).not.toBeInTheDocument();
+    expect(screen.queryByText("Settled this year")).not.toBeInTheDocument();
   });
 
   it("shows partial upload status when only one person uploaded", async () => {
@@ -230,13 +214,13 @@ describe("DashboardPage", () => {
       ...dashboardResponse,
       upload_statuses: [
         {
-          person_id: "p1",
+          person_id: ALICE_ID,
           person_name: "Alice",
           has_uploaded: true,
           upload_count: 1,
         },
         {
-          person_id: "p2",
+          person_id: BOB_ID,
           person_name: "Bob",
           has_uploaded: false,
           upload_count: 0,
@@ -255,21 +239,13 @@ describe("DashboardPage", () => {
     });
   });
 
-  it("month history rows link to transactions page", async () => {
-    const user = userEvent.setup();
+  it("links each month history row to that month's transactions", async () => {
     renderWithProviders(<DashboardPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText("Month History")).toBeInTheDocument();
-    });
-
-    const table = screen.getByText("Month History").closest("div");
-    if (!table) throw new Error("Expected history container to exist");
-    const row = within(table).getByText("January 2026").closest("tr");
-    if (!row) throw new Error("Expected row to exist");
-    await user.click(row);
-
-    expect(row).toHaveClass("cursor-pointer");
+    const table = await screen.findByRole("region", { name: "Month History" });
+    expect(
+      within(table).getByRole("link", { name: "January 2026" }),
+    ).toHaveAttribute("href", "/transactions?year=2026&month=1");
   });
 
   it("shows unsettled month with pending indicator text", async () => {
@@ -291,7 +267,7 @@ describe("DashboardPage", () => {
     renderWithProviders(<DashboardPage />);
 
     await waitFor(() => {
-      const table = screen.getByText("Month History").closest("div");
+      const table = screen.getByRole("region", { name: "Month History" });
       if (!table) throw new Error("Expected history container");
       // Assert the formatted amount too — a missing settlement_remaining
       // renders "$NaN", which /owes/ alone would still match.
@@ -316,12 +292,20 @@ describe("DashboardPage", () => {
           ...dashboardResponse,
           settlement_year: {
             year: 2026,
-            charged: { amount: 70.0, from_person_id: "p2", to_person_id: "p1" },
-            paid: { amount: 50.0, from_person_id: "p2", to_person_id: "p1" },
+            charged: {
+              amount: 70.0,
+              from_person_id: BOB_ID,
+              to_person_id: ALICE_ID,
+            },
+            paid: {
+              amount: 50.0,
+              from_person_id: BOB_ID,
+              to_person_id: ALICE_ID,
+            },
             balance: {
               amount: 20.0,
-              from_person_id: "p2",
-              to_person_id: "p1",
+              from_person_id: BOB_ID,
+              to_person_id: ALICE_ID,
             },
             span: {
               start: { year: 2026, month: 1 },
@@ -347,8 +331,16 @@ describe("DashboardPage", () => {
           ...dashboardResponse,
           settlement_year: {
             year: 2026,
-            charged: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
-            paid: { amount: 20.0, from_person_id: "p2", to_person_id: "p1" },
+            charged: {
+              amount: 20.0,
+              from_person_id: BOB_ID,
+              to_person_id: ALICE_ID,
+            },
+            paid: {
+              amount: 20.0,
+              from_person_id: BOB_ID,
+              to_person_id: ALICE_ID,
+            },
             balance: null,
             span: {
               start: { year: 2026, month: 1 },
@@ -373,14 +365,22 @@ describe("DashboardPage", () => {
       ytd_total_settled: 30.0,
       ytd_net_settlement: {
         amount: 40.0,
-        from_person_id: "p2",
-        to_person_id: "p1",
+        from_person_id: BOB_ID,
+        to_person_id: ALICE_ID,
       },
       settlement_year: {
         year: 2026,
-        charged: { amount: 70.0, from_person_id: "p2", to_person_id: "p1" },
-        paid: { amount: 30.0, from_person_id: "p2", to_person_id: "p1" },
-        balance: { amount: 40.0, from_person_id: "p2", to_person_id: "p1" },
+        charged: {
+          amount: 70.0,
+          from_person_id: BOB_ID,
+          to_person_id: ALICE_ID,
+        },
+        paid: { amount: 30.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
+        balance: {
+          amount: 40.0,
+          from_person_id: BOB_ID,
+          to_person_id: ALICE_ID,
+        },
         span: {
           start: { year: 2026, month: 1 },
           end: { year: 2026, month: 2 },
@@ -395,8 +395,8 @@ describe("DashboardPage", () => {
           // $50 gross, $40 already applied — the row must show the $10
           // remaining, not the gross.
           settlement_remaining: 10.0,
-          settlement_from_person_id: "p2",
-          settlement_to_person_id: "p1",
+          settlement_from_person_id: BOB_ID,
+          settlement_to_person_id: ALICE_ID,
           is_finalized: false,
           is_settled: false,
           settlement_status: "partially_settled",
@@ -408,8 +408,8 @@ describe("DashboardPage", () => {
           total_household_spending: 160.0,
           settlement_amount: 20.0,
           settlement_remaining: 0.0,
-          settlement_from_person_id: "p2",
-          settlement_to_person_id: "p1",
+          settlement_from_person_id: BOB_ID,
+          settlement_to_person_id: ALICE_ID,
           is_finalized: true,
           is_settled: true,
           settlement_status: "settled",
@@ -424,9 +424,13 @@ describe("DashboardPage", () => {
     renderWithProviders(<DashboardPage />);
 
     await waitFor(() => {
-      const table = screen.getByText("Month History").closest("div");
+      const table = screen.getByRole("region", { name: "Month History" });
       if (!table) throw new Error("Expected history container");
       expect(within(table).getByText("All settled")).toBeInTheDocument();
+      // January is locked: the lock reads as a word, not an icon alone.
+      expect(
+        within(table).getByRole("rowheader", { name: /January 2026/ }),
+      ).toHaveTextContent("Locked");
       expect(within(table).getByText("· partial")).toBeInTheDocument();
       // Remaining balance, not the $50 gross.
       expect(within(table).getByText(/\$10\.00/)).toBeInTheDocument();
@@ -448,7 +452,7 @@ describe("DashboardPage", () => {
     const personalResponse = {
       ...dashboardResponse,
       scope: "personal",
-      current_person_id: "p1",
+      current_person_id: ALICE_ID,
       my_spending_month: 95.0,
       my_household_share_month: 80.0,
       my_personal_spending_month: 15.0,
@@ -465,7 +469,7 @@ describe("DashboardPage", () => {
       budget_alerts: [],
       upload_statuses: [
         {
-          person_id: "p1",
+          person_id: ALICE_ID,
           person_name: "Alice",
           has_uploaded: true,
           upload_count: 1,
@@ -490,13 +494,17 @@ describe("DashboardPage", () => {
       expect(screen.getByText("Household share")).toBeInTheDocument();
       expect(screen.getByText("Personal only")).toBeInTheDocument();
     });
+    expect(screen.getByRole("link", { name: "January 2026" })).toHaveAttribute(
+      "href",
+      "/transactions?year=2026&month=1&scope=personal",
+    );
   });
 
   it("shows budget alerts in personal scope", async () => {
     const personalResponse = {
       ...dashboardResponse,
       scope: "personal",
-      current_person_id: "p1",
+      current_person_id: ALICE_ID,
       my_spending_month: 95.0,
       my_household_share_month: 80.0,
       my_personal_spending_month: 15.0,
@@ -513,7 +521,7 @@ describe("DashboardPage", () => {
       ],
       upload_statuses: [
         {
-          person_id: "p1",
+          person_id: ALICE_ID,
           person_name: "Alice",
           has_uploaded: true,
           upload_count: 1,

@@ -1,11 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { renderWithProviders, screen } from "@/test/test-utils";
+import { describe, expect, it, vi } from "vitest";
+import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
 import { ToolResultCard } from "./ToolResultCard";
+
+const CONFIRM = {
+  confirmationStates: {},
+  onConfirm: vi.fn(),
+  onCancel: vi.fn(),
+};
 
 describe("ToolResultCard", () => {
   it("returns null when result is undefined", () => {
     const { container } = renderWithProviders(
-      <ToolResultCard toolCall={{ id: "1", name: "get_settlement_balance" }} />,
+      <ToolResultCard
+        {...CONFIRM}
+        toolCall={{ id: "1", name: "get_settlement_balance", kind: "read" }}
+      />,
     );
     expect(container.innerHTML).toBe("");
   });
@@ -13,9 +22,11 @@ describe("ToolResultCard", () => {
   it("returns null when isError is true", () => {
     const { container } = renderWithProviders(
       <ToolResultCard
+        {...CONFIRM}
         toolCall={{
           id: "1",
           name: "get_settlement_balance",
+          kind: "read",
           result: { error: "oops" },
           isError: true,
         }}
@@ -27,10 +38,44 @@ describe("ToolResultCard", () => {
   it("returns null for unknown tool names with an empty result", () => {
     const { container } = renderWithProviders(
       <ToolResultCard
-        toolCall={{ id: "1", name: "unknown_tool", result: {} }}
+        {...CONFIRM}
+        toolCall={{ id: "1", name: "unknown_tool", kind: "read", result: {} }}
       />,
     );
     expect(container.innerHTML).toBe("");
+  });
+
+  it("shows a proposed change for confirmation, in its recorded state", async () => {
+    const onConfirm = vi.fn();
+    const toolCall = {
+      id: "1",
+      name: "update_budget",
+      kind: "write" as const,
+      result: {
+        status: "pending_confirmation",
+        action_id: "act-1",
+        description: "Set the Food budget",
+        details: { group_name: "Food", amount: 400, scope: "household" },
+      },
+    };
+    const { unmount } = renderWithProviders(
+      <ToolResultCard {...CONFIRM} toolCall={toolCall} onConfirm={onConfirm} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(onConfirm).toHaveBeenCalledWith("act-1");
+    unmount();
+
+    renderWithProviders(
+      <ToolResultCard
+        {...CONFIRM}
+        toolCall={toolCall}
+        confirmationStates={{ "act-1": "confirmed" }}
+      />,
+    );
+    expect(screen.getByText("Updated")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Confirm" }),
+    ).not.toBeInTheDocument();
   });
 
   describe("GenericToolResultCard (default branch)", () => {
@@ -39,9 +84,11 @@ describe("ToolResultCard", () => {
       // model-facing user_data tags before the frontend sees values.
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_upload_history",
+            kind: "read",
             result: {
               total_count: 3,
               person: "Alice",
@@ -59,9 +106,11 @@ describe("ToolResultCard", () => {
     it("renders a list of objects as a compact table", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_upload_history",
+            kind: "read",
             result: {
               uploads: [
                 {
@@ -88,9 +137,11 @@ describe("ToolResultCard", () => {
     it("renders scalar lists inline and empty lists as none", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_tags",
+            kind: "read",
             result: {
               tags: ["discuss", "shared"],
               unmapped_categories: [],
@@ -105,9 +156,11 @@ describe("ToolResultCard", () => {
     it("renders nested objects inline", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_settlement_activity",
+            kind: "read",
             result: {
               outstanding: { amount: 147.5, from: "Alice", to: "Bob" },
             },
@@ -124,9 +177,11 @@ describe("ToolResultCard", () => {
     it("renders from/to names and amount", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_settlement_balance",
+            kind: "read",
             result: {
               month: "2026-03",
               is_finalized: false,
@@ -149,9 +204,11 @@ describe("ToolResultCard", () => {
     it("leads with the remaining balance after a partial payment", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_settlement_balance",
+            kind: "read",
             result: {
               month: "2026-03",
               is_finalized: false,
@@ -174,9 +231,11 @@ describe("ToolResultCard", () => {
     it("names the reversed debtor after an overpayment", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_settlement_balance",
+            kind: "read",
             result: {
               month: "2026-03",
               is_finalized: false,
@@ -199,9 +258,11 @@ describe("ToolResultCard", () => {
     it("shows settled state when the balance is fully paid", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_settlement_balance",
+            kind: "read",
             result: {
               month: "2026-03",
               is_finalized: false,
@@ -221,9 +282,11 @@ describe("ToolResultCard", () => {
     it("renders status message when no owed amount", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_settlement_balance",
+            kind: "read",
             result: {
               month: "2026-03",
               is_finalized: false,
@@ -243,9 +306,11 @@ describe("ToolResultCard", () => {
     it("renders the all-months total outstanding with its span", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_settlement_balance",
+            kind: "read",
             result: {
               scope: "all_months",
               outstanding: { amount: 642, from: "Bob", to: "Alice" },
@@ -268,9 +333,11 @@ describe("ToolResultCard", () => {
     it("renders the all-months settled status", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_settlement_balance",
+            kind: "read",
             result: {
               scope: "all_months",
               outstanding: null,
@@ -314,9 +381,11 @@ describe("ToolResultCard", () => {
     it("renders each group with spent/budget", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_budget_overview",
+            kind: "read",
             result: budgetResult,
           }}
         />,
@@ -329,9 +398,11 @@ describe("ToolResultCard", () => {
     it("renders total row", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_budget_overview",
+            kind: "read",
             result: budgetResult,
           }}
         />,
@@ -343,9 +414,11 @@ describe("ToolResultCard", () => {
     it("renders scope label", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_budget_overview",
+            kind: "read",
             result: budgetResult,
           }}
         />,
@@ -383,9 +456,11 @@ describe("ToolResultCard", () => {
     it("renders table with correct columns", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "search_transactions",
+            kind: "read",
             result: searchResult,
           }}
         />,
@@ -400,9 +475,11 @@ describe("ToolResultCard", () => {
     it("renders transaction data", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "search_transactions",
+            kind: "read",
             result: searchResult,
           }}
         />,
@@ -415,9 +492,11 @@ describe("ToolResultCard", () => {
     it("shows 'Showing N of M' when truncated", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "search_transactions",
+            kind: "read",
             result: searchResult,
           }}
         />,
@@ -430,9 +509,11 @@ describe("ToolResultCard", () => {
     it("does not show truncation message when all shown", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "search_transactions",
+            kind: "read",
             result: { ...searchResult, total_count: 2 },
           }}
         />,
@@ -445,9 +526,11 @@ describe("ToolResultCard", () => {
     it("renders group table with total row", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_spending_by_group",
+            kind: "read",
             result: {
               month: "2026-03",
               groups: [
@@ -470,9 +553,11 @@ describe("ToolResultCard", () => {
     it("renders year and group count", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_spending_trends",
+            kind: "read",
             result: {
               year: 2026,
               groups: [{ name: "Food" }, { name: "Travel" }, { name: "Auto" }],
@@ -490,9 +575,11 @@ describe("ToolResultCard", () => {
     it("renders upload status for each person", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_dashboard_status",
+            kind: "read",
             result: {
               month: "2026-03",
               uploads: [
@@ -513,9 +600,11 @@ describe("ToolResultCard", () => {
     it("shows finalization status", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_dashboard_status",
+            kind: "read",
             result: {
               month: "2026-03",
               uploads: [],
@@ -534,9 +623,11 @@ describe("ToolResultCard", () => {
     it("renders finalization warnings", () => {
       renderWithProviders(
         <ToolResultCard
+          {...CONFIRM}
           toolCall={{
             id: "1",
             name: "get_dashboard_status",
+            kind: "read",
             result: {
               month: "2026-03",
               uploads: [],

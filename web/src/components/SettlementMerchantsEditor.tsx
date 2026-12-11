@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { errorMessage } from "@/api/client";
+import { Plus, Trash2 } from "lucide-react";
+import { type FormEvent, useState } from "react";
 import type { SettlementMerchantResponse } from "@/api/generated/model";
 import {
   getGetSettlementMerchantsQueryKey,
@@ -10,8 +9,11 @@ import {
   usePostSettlementMerchant,
 } from "@/api/generated/settings/settings";
 import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { FormError } from "@/components/form";
+import { IconButton } from "@/components/IconButton";
+import { Loaded } from "@/components/Page";
+import { SectionEmpty } from "@/components/Section";
+import { cn } from "@/lib/cn";
 import { baseInputClass } from "@/lib/input-styles";
 
 function MerchantRow({
@@ -33,19 +35,13 @@ function MerchantRow({
           {merchant.merchant_pattern}
         </p>
       </div>
-      <button
-        type="button"
+      <IconButton
+        label={`Remove ${merchant.name}`}
+        icon={Trash2}
+        tone="destructive"
+        pending={isDeleting}
         onClick={onDelete}
-        disabled={isDeleting}
-        className="shrink-0 rounded-md p-2.5 sm:p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`Remove ${merchant.name}`}
-      >
-        {isDeleting ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Trash2 className="size-4" />
-        )}
-      </button>
+      />
     </div>
   );
 }
@@ -64,7 +60,7 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
     },
   });
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedPattern = pattern.trim();
@@ -83,14 +79,14 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
           onChange={(e) => setName(e.target.value)}
           placeholder="Name (e.g. Venmo)"
           aria-label="Merchant name"
-          className={`min-w-0 ${baseInputClass}`}
+          className={cn("min-w-0", baseInputClass)}
         />
         <input
           value={pattern}
           onChange={(e) => setPattern(e.target.value)}
           placeholder="Pattern (e.g. venmo)"
           aria-label="Merchant pattern"
-          className={`min-w-0 font-mono ${baseInputClass}`}
+          className={cn("min-w-0 font-mono", baseInputClass)}
         />
       </div>
       <p className="text-xs text-muted-foreground/70">
@@ -106,11 +102,7 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
       >
         Add Merchant
       </Button>
-      {mutation.isError && (
-        <InlineError>
-          {errorMessage(mutation.error, "Failed to add merchant")}
-        </InlineError>
-      )}
+      <FormError error={mutation.error} fallback="Failed to add merchant" />
     </form>
   );
 }
@@ -118,13 +110,8 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
 export function SettlementMerchantsEditor() {
   const queryClient = useQueryClient();
 
-  const {
-    data: merchantsResponse,
-    isLoading,
-    isError,
-    refetch,
-  } = useGetSettlementMerchants();
-  const merchants = merchantsResponse?.data ?? [];
+  const merchantsQuery = useGetSettlementMerchants();
+  const merchants = merchantsQuery.data ?? [];
 
   function invalidate() {
     queryClient.invalidateQueries({
@@ -143,44 +130,39 @@ export function SettlementMerchantsEditor() {
     },
   });
 
-  if (isLoading) {
-    return <PageLoading label="Loading merchants..." />;
-  }
-
-  if (isError) {
-    return (
-      <PageError
-        error={new Error("Failed to load settlement merchants.")}
-        onRetry={() => refetch()}
-      />
-    );
-  }
-
   return (
-    <div className="space-y-3">
-      {merchants.length > 0 && (
-        <div className="space-y-2">
-          {merchants.map((m) => (
-            <MerchantRow
-              key={m.id}
-              merchant={m}
-              onDelete={() => {
-                setDeletingId(m.id);
-                deleteMutation.mutate({ merchantId: m.id });
-              }}
-              isDeleting={deletingId === m.id && deleteMutation.isPending}
-            />
-          ))}
+    <Loaded
+      query={merchantsQuery}
+      label="Loading merchants..."
+      errorFallback="Failed to load settlement merchants."
+    >
+      {() => (
+        <div className="space-y-3">
+          {merchants.length > 0 && (
+            <div className="space-y-2">
+              {merchants.map((m) => (
+                <MerchantRow
+                  key={m.id}
+                  merchant={m}
+                  onDelete={() => {
+                    setDeletingId(m.id);
+                    deleteMutation.mutate({ merchantId: m.id });
+                  }}
+                  isDeleting={deletingId === m.id && deleteMutation.isPending}
+                />
+              ))}
+            </div>
+          )}
+
+          {merchants.length === 0 && (
+            <SectionEmpty>
+              No settlement merchants configured yet. Add one below.
+            </SectionEmpty>
+          )}
+
+          <AddMerchantForm onSuccess={invalidate} />
         </div>
       )}
-
-      {merchants.length === 0 && (
-        <p className="py-2 text-sm text-muted-foreground">
-          No settlement merchants configured yet. Add one below.
-        </p>
-      )}
-
-      <AddMerchantForm onSuccess={invalidate} />
-    </div>
+    </Loaded>
   );
 }

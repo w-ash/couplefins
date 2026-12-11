@@ -1,22 +1,10 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
-import { MONTHS } from "./format";
+import { formatFullDate, formatMonthYear, localISODate } from "./format";
 
 export interface DateRange {
   startDate: string;
   endDate: string;
-}
-
-export function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-export function toDateStr(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-export function parseDate(s: string): Date {
-  return new Date(`${s}T00:00:00`);
 }
 
 function lastDayOfMonth(year: number, month: number): number {
@@ -27,10 +15,9 @@ export function monthStartEnd(
   year: number,
   month: number,
 ): { startDate: string; endDate: string } {
-  const last = lastDayOfMonth(year, month);
   return {
-    startDate: `${year}-${pad(month)}-01`,
-    endDate: `${year}-${pad(month)}-${pad(last)}`,
+    startDate: localISODate(new Date(year, month - 1, 1)),
+    endDate: localISODate(new Date(year, month, 0)),
   };
 }
 
@@ -59,7 +46,7 @@ export function thisYear(): DateRange {
   const now = new Date();
   return {
     startDate: `${now.getFullYear()}-01-01`,
-    endDate: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    endDate: localISODate(now),
   };
 }
 
@@ -67,21 +54,6 @@ export function lastYear(): DateRange {
   const y = new Date().getFullYear() - 1;
   return { startDate: `${y}-01-01`, endDate: `${y}-12-31` };
 }
-
-export const MONTHS_SHORT = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 export function matchesPreset(
   startDate: string,
@@ -124,20 +96,12 @@ export function isSingleMonth(
   return { year: sy, month: sm };
 }
 
-const shortDateFmt = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-
 export function formatRangeLabel(startDate: string, endDate: string): string {
   const single = isSingleMonth(startDate, endDate);
   if (single) {
-    return `${MONTHS[single.month - 1]} ${single.year}`;
+    return formatMonthYear(single.year, single.month, "long");
   }
-  const start = parseDate(startDate);
-  const end = parseDate(endDate);
-  return `${shortDateFmt.format(start)} \u2013 ${shortDateFmt.format(end)}`;
+  return `${formatFullDate(startDate)} \u2013 ${formatFullDate(endDate)}`;
 }
 
 export function useDateRange() {
@@ -147,7 +111,7 @@ export function useDateRange() {
     const sd = searchParams.get("startDate");
     const ed = searchParams.get("endDate");
     if (sd && ed) return { startDate: sd, endDate: ed };
-    // Fall back to year/month params for backward compat
+    // A link may name one month as year and month instead.
     const y = searchParams.get("year");
     const m = searchParams.get("month");
     if (y && m) return monthStartEnd(Number(y), Number(m));

@@ -8,10 +8,11 @@ import {
   useEndLink,
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { DialogActions } from "@/components/ResponsiveDialog";
-import { useInvalidateWork } from "@/lib/work";
-import { isClosed } from "@/lib/work-visuals";
-import { NamedOptions, RefusalError, Select } from "./fields";
+import { DialogActions } from "@/components/Dialog";
+import { FormError, NamedOptions, Select } from "@/components/form";
+import { IconButton } from "@/components/IconButton";
+import { useSaved } from "@/lib/query-keys";
+import { isClosed } from "@/lib/work";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 /** What blocks an item and where it happens: add or end each. */
@@ -26,11 +27,10 @@ export function LinksForm({
   names: Map<string, string>;
   onDone: () => void;
 }) {
-  const invalidate = useInvalidateWork();
   const [blocker, setBlocker] = useState("");
   const [place, setPlace] = useState("");
   const [why, setWhy] = useState("");
-  const mutation = { mutation: { onSuccess: invalidate } };
+  const mutation = useSaved("work");
   const addLink = useAddLink(mutation);
   const endLink = useEndLink(mutation);
   const addPlace = useAddItemPlace(mutation);
@@ -75,11 +75,7 @@ export function LinksForm({
           <div className="flex-1">
             <Select label="Add a blocker" value={blocker} onChange={setBlocker}>
               <option value="">Choose an item</option>
-              {blockerChoices.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.title}
-                </option>
-              ))}
+              <NamedOptions records={blockerChoices} />
             </Select>
           </div>
           <Button
@@ -144,10 +140,7 @@ export function LinksForm({
           </Button>
         </div>
       </section>
-      <RefusalError
-        error={failed?.error}
-        fallback="Could not save the change"
-      />
+      <FormError error={failed?.error} fallback="Could not save the change" />
       <DialogActions>
         <Button variant="secondary" onClick={onDone}>
           Done
@@ -161,14 +154,7 @@ function Row({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <li className="flex items-center justify-between gap-2 rounded-lg border border-border-muted px-3 py-1.5 text-sm">
       <span>{label}</span>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Remove ${label}`}
-        className="rounded-md p-1 text-muted-foreground hover:text-foreground"
-      >
-        <X className="size-4" />
-      </button>
+      <IconButton label={`Remove ${label}`} icon={X} onClick={onRemove} />
     </li>
   );
 }

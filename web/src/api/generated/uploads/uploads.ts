@@ -54,18 +54,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type uploadHistoryResponse200 = {
-  data: UploadHistoryResponse
-  status: 200
-}
-
-export type uploadHistoryResponseSuccess = (uploadHistoryResponse200) & {
-  headers: Headers;
-};
-;
-
-export type uploadHistoryResponse = (uploadHistoryResponseSuccess)
-
 export const getUploadHistoryUrl = () => {
 
 
@@ -77,9 +65,9 @@ export const getUploadHistoryUrl = () => {
 /**
  * @summary Upload History
  */
-export const uploadHistory = async ( options?: Parameters<typeof customFetch>[1]): Promise<uploadHistoryResponse> => {
+export const uploadHistory = async ( options?: Parameters<typeof customFetch>[1]): Promise<UploadHistoryResponse> => {
 
-  return customFetch<uploadHistoryResponse>(getUploadHistoryUrl(),
+  return customFetch<UploadHistoryResponse>(getUploadHistoryUrl(),
   {
     ...options,
     method: 'GET'
@@ -166,25 +154,6 @@ export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory
 
 
 
-export type postUploadPreviewResponse200 = {
-  data: PreviewUploadResponse
-  status: 200
-}
-
-export type postUploadPreviewResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type postUploadPreviewResponseSuccess = (postUploadPreviewResponse200) & {
-  headers: Headers;
-};
-export type postUploadPreviewResponseError = (postUploadPreviewResponse422) & {
-  headers: Headers;
-};
-
-export type postUploadPreviewResponse = (postUploadPreviewResponseSuccess | postUploadPreviewResponseError)
-
 export const getPostUploadPreviewUrl = () => {
 
 
@@ -196,11 +165,11 @@ export const getPostUploadPreviewUrl = () => {
 /**
  * @summary Post Upload Preview
  */
-export const postUploadPreview = async (bodyPostUploadPreview: BodyPostUploadPreview, options?: Parameters<typeof customFetch>[1]): Promise<postUploadPreviewResponse> => {
+export const postUploadPreview = async (bodyPostUploadPreview: BodyPostUploadPreview, options?: Parameters<typeof customFetch>[1]): Promise<PreviewUploadResponse> => {
     const formData = new FormData();
 formData.append(`file`, bodyPostUploadPreview.file);
 
-  return customFetch<postUploadPreviewResponse>(getPostUploadPreviewUrl(),
+  return customFetch<PreviewUploadResponse>(getPostUploadPreviewUrl(),
   {
     ...options,
     method: 'POST'
@@ -258,26 +227,7 @@ export const usePostUploadPreview = <TError = HTTPValidationError,
       > => {
       return useMutation(getPostUploadPreviewMutationOptions(options), queryClient);
     }
-    export type postUploadResponse201 = {
-  data: UploadSummaryResponse
-  status: 201
-}
-
-export type postUploadResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type postUploadResponseSuccess = (postUploadResponse201) & {
-  headers: Headers;
-};
-export type postUploadResponseError = (postUploadResponse422) & {
-  headers: Headers;
-};
-
-export type postUploadResponse = (postUploadResponseSuccess | postUploadResponseError)
-
-export const getPostUploadUrl = () => {
+    export const getPostUploadUrl = () => {
 
 
 
@@ -288,14 +238,14 @@ export const getPostUploadUrl = () => {
 /**
  * @summary Post Upload
  */
-export const postUpload = async (bodyPostUpload: BodyPostUpload, options?: Parameters<typeof customFetch>[1]): Promise<postUploadResponse> => {
+export const postUpload = async (bodyPostUpload: BodyPostUpload, options?: Parameters<typeof customFetch>[1]): Promise<UploadSummaryResponse> => {
     const formData = new FormData();
 formData.append(`file`, bodyPostUpload.file);
 if(bodyPostUpload.accepted_change_ids !== undefined) {
  formData.append(`accepted_change_ids`, bodyPostUpload.accepted_change_ids);
  }
 
-  return customFetch<postUploadResponse>(getPostUploadUrl(),
+  return customFetch<UploadSummaryResponse>(getPostUploadUrl(),
   {
     ...options,
     method: 'POST'

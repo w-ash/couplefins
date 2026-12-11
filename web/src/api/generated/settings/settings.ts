@@ -76,18 +76,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getSettlementMerchantsResponse200 = {
-  data: SettlementMerchantResponse[]
-  status: 200
-}
-
-export type getSettlementMerchantsResponseSuccess = (getSettlementMerchantsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getSettlementMerchantsResponse = (getSettlementMerchantsResponseSuccess)
-
 export const getGetSettlementMerchantsUrl = () => {
 
 
@@ -99,9 +87,9 @@ export const getGetSettlementMerchantsUrl = () => {
 /**
  * @summary Get Settlement Merchants
  */
-export const getSettlementMerchants = async ( options?: Parameters<typeof customFetch>[1]): Promise<getSettlementMerchantsResponse> => {
+export const getSettlementMerchants = async ( options?: Parameters<typeof customFetch>[1]): Promise<SettlementMerchantResponse[]> => {
 
-  return customFetch<getSettlementMerchantsResponse>(getGetSettlementMerchantsUrl(),
+  return customFetch<SettlementMerchantResponse[]>(getGetSettlementMerchantsUrl(),
   {
     ...options,
     method: 'GET'
@@ -188,25 +176,6 @@ export function useGetSettlementMerchants<TData = Awaited<ReturnType<typeof getS
 
 
 
-export type postSettlementMerchantResponse201 = {
-  data: SettlementMerchantResponse
-  status: 201
-}
-
-export type postSettlementMerchantResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type postSettlementMerchantResponseSuccess = (postSettlementMerchantResponse201) & {
-  headers: Headers;
-};
-export type postSettlementMerchantResponseError = (postSettlementMerchantResponse422) & {
-  headers: Headers;
-};
-
-export type postSettlementMerchantResponse = (postSettlementMerchantResponseSuccess | postSettlementMerchantResponseError)
-
 export const getPostSettlementMerchantUrl = () => {
 
 
@@ -218,9 +187,9 @@ export const getPostSettlementMerchantUrl = () => {
 /**
  * @summary Post Settlement Merchant
  */
-export const postSettlementMerchant = async (createSettlementMerchantRequest: CreateSettlementMerchantRequest, options?: Parameters<typeof customFetch>[1]): Promise<postSettlementMerchantResponse> => {
+export const postSettlementMerchant = async (createSettlementMerchantRequest: CreateSettlementMerchantRequest, options?: Parameters<typeof customFetch>[1]): Promise<SettlementMerchantResponse> => {
 
-  return customFetch<postSettlementMerchantResponse>(getPostSettlementMerchantUrl(),
+  return customFetch<SettlementMerchantResponse>(getPostSettlementMerchantUrl(),
   {
     ...options,
     method: 'POST',
@@ -278,26 +247,7 @@ export const usePostSettlementMerchant = <TError = HTTPValidationError,
       > => {
       return useMutation(getPostSettlementMerchantMutationOptions(options), queryClient);
     }
-    export type deleteSettlementMerchantResponse200 = {
-  data: DeleteSettlementMerchant200
-  status: 200
-}
-
-export type deleteSettlementMerchantResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type deleteSettlementMerchantResponseSuccess = (deleteSettlementMerchantResponse200) & {
-  headers: Headers;
-};
-export type deleteSettlementMerchantResponseError = (deleteSettlementMerchantResponse422) & {
-  headers: Headers;
-};
-
-export type deleteSettlementMerchantResponse = (deleteSettlementMerchantResponseSuccess | deleteSettlementMerchantResponseError)
-
-export const getDeleteSettlementMerchantUrl = (merchantId: string,) => {
+    export const getDeleteSettlementMerchantUrl = (merchantId: string,) => {
 
 
 
@@ -308,9 +258,9 @@ export const getDeleteSettlementMerchantUrl = (merchantId: string,) => {
 /**
  * @summary Delete Settlement Merchant
  */
-export const deleteSettlementMerchant = async (merchantId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteSettlementMerchantResponse> => {
+export const deleteSettlementMerchant = async (merchantId: string, options?: Parameters<typeof customFetch>[1]): Promise<DeleteSettlementMerchant200> => {
 
-  return customFetch<deleteSettlementMerchantResponse>(getDeleteSettlementMerchantUrl(merchantId),
+  return customFetch<DeleteSettlementMerchant200>(getDeleteSettlementMerchantUrl(merchantId),
   {
     ...options,
     method: 'DELETE'
@@ -368,19 +318,7 @@ export const useDeleteSettlementMerchant = <TError = HTTPValidationError,
       > => {
       return useMutation(getDeleteSettlementMerchantMutationOptions(options), queryClient);
     }
-    export type getAccountsResponse200 = {
-  data: AccountsResponse
-  status: 200
-}
-
-export type getAccountsResponseSuccess = (getAccountsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getAccountsResponse = (getAccountsResponseSuccess)
-
-export const getGetAccountsUrl = () => {
+    export const getGetAccountsUrl = () => {
 
 
 
@@ -391,9 +329,9 @@ export const getGetAccountsUrl = () => {
 /**
  * @summary Get Accounts
  */
-export const getAccounts = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAccountsResponse> => {
+export const getAccounts = async ( options?: Parameters<typeof customFetch>[1]): Promise<AccountsResponse> => {
 
-  return customFetch<getAccountsResponse>(getGetAccountsUrl(),
+  return customFetch<AccountsResponse>(getGetAccountsUrl(),
   {
     ...options,
     method: 'GET'
@@ -480,25 +418,6 @@ export function useGetAccounts<TData = Awaited<ReturnType<typeof getAccounts>>, 
 
 
 
-export type markAccountJointResponse201 = {
-  data: MarkAccountJointResponse
-  status: 201
-}
-
-export type markAccountJointResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type markAccountJointResponseSuccess = (markAccountJointResponse201) & {
-  headers: Headers;
-};
-export type markAccountJointResponseError = (markAccountJointResponse422) & {
-  headers: Headers;
-};
-
-export type markAccountJointResponse = (markAccountJointResponseSuccess | markAccountJointResponseError)
-
 export const getMarkAccountJointUrl = () => {
 
 
@@ -510,9 +429,9 @@ export const getMarkAccountJointUrl = () => {
 /**
  * @summary Mark Account Joint
  */
-export const markAccountJoint = async (markAccountJointRequest: MarkAccountJointRequest, options?: Parameters<typeof customFetch>[1]): Promise<markAccountJointResponse> => {
+export const markAccountJoint = async (markAccountJointRequest: MarkAccountJointRequest, options?: Parameters<typeof customFetch>[1]): Promise<MarkAccountJointResponse> => {
 
-  return customFetch<markAccountJointResponse>(getMarkAccountJointUrl(),
+  return customFetch<MarkAccountJointResponse>(getMarkAccountJointUrl(),
   {
     ...options,
     method: 'POST',
@@ -570,26 +489,7 @@ export const useMarkAccountJoint = <TError = HTTPValidationError,
       > => {
       return useMutation(getMarkAccountJointMutationOptions(options), queryClient);
     }
-    export type unmarkAccountJointResponse200 = {
-  data: UnmarkAccountJointResponse
-  status: 200
-}
-
-export type unmarkAccountJointResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type unmarkAccountJointResponseSuccess = (unmarkAccountJointResponse200) & {
-  headers: Headers;
-};
-export type unmarkAccountJointResponseError = (unmarkAccountJointResponse422) & {
-  headers: Headers;
-};
-
-export type unmarkAccountJointResponse = (unmarkAccountJointResponseSuccess | unmarkAccountJointResponseError)
-
-export const getUnmarkAccountJointUrl = (label: string,) => {
+    export const getUnmarkAccountJointUrl = (label: string,) => {
 
 
 
@@ -600,9 +500,9 @@ export const getUnmarkAccountJointUrl = (label: string,) => {
 /**
  * @summary Unmark Account Joint
  */
-export const unmarkAccountJoint = async (label: string, options?: Parameters<typeof customFetch>[1]): Promise<unmarkAccountJointResponse> => {
+export const unmarkAccountJoint = async (label: string, options?: Parameters<typeof customFetch>[1]): Promise<UnmarkAccountJointResponse> => {
 
-  return customFetch<unmarkAccountJointResponse>(getUnmarkAccountJointUrl(label),
+  return customFetch<UnmarkAccountJointResponse>(getUnmarkAccountJointUrl(label),
   {
     ...options,
     method: 'DELETE'

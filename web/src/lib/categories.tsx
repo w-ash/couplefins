@@ -1,18 +1,11 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
-import {
-  getGetCategoryGroupsQueryKey,
-  getGetUnmappedCategoriesQueryKey,
-  useGetCategoryGroups,
-} from "@/api/generated/category-groups/category-groups";
+import { useMemo } from "react";
+import { useGetCategoryGroups } from "@/api/generated/category-groups/category-groups";
 import type { CategoryGroupResponse } from "@/api/generated/model";
 import type { ComboboxOption } from "@/components/Combobox";
-import { ENTITY_QUERY_KEYS } from "@/hooks/useRealtimeSync";
 import { getCategoryGroupIcon } from "@/lib/category-icons";
 
 export function useGroupIconMap(): Map<string, string | null> {
-  const { data: response } = useGetCategoryGroups();
-  const categoryGroups = response?.data;
+  const { data: categoryGroups } = useGetCategoryGroups();
   return useMemo(
     () => new Map((categoryGroups ?? []).map((g) => [g.id, g.icon])),
     [categoryGroups],
@@ -36,15 +29,20 @@ export function useGroupOptions(
   );
 }
 
-export function useInvalidateCategories() {
-  const queryClient = useQueryClient();
-  return useCallback(() => {
-    for (const queryKey of [
-      getGetCategoryGroupsQueryKey(),
-      getGetUnmappedCategoriesQueryKey(),
-      ...ENTITY_QUERY_KEYS.category_groups,
-    ]) {
-      queryClient.invalidateQueries({ queryKey });
-    }
-  }, [queryClient]);
+/** Every category as an option, under its group's name. */
+export function categoryOptions(
+  groups: CategoryGroupResponse[],
+): ComboboxOption[] {
+  return groups.flatMap((g) =>
+    g.categories.map((c) => ({ value: c.name, label: c.name, group: g.name })),
+  );
+}
+
+/** Category name to its group's name. */
+export function categoryGroupNames(
+  groups: CategoryGroupResponse[],
+): Map<string, string> {
+  return new Map(
+    groups.flatMap((g) => g.categories.map((c) => [c.name, g.name])),
+  );
 }

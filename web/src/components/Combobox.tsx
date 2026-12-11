@@ -18,6 +18,8 @@ export interface ComboboxOption {
 }
 
 interface ComboboxProps {
+  /** The input's id, so a label can name it. */
+  id?: string;
   mode: "single" | "multi";
   options: ComboboxOption[];
   value: string | string[];
@@ -28,7 +30,55 @@ interface ComboboxProps {
   className?: string;
 }
 
+function optionClass(highlighted: boolean): string {
+  return cn(
+    "flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm",
+    highlighted
+      ? "bg-accent text-accent-foreground"
+      : "text-popover-foreground",
+  );
+}
+
+/** A chip with a button that removes it. */
+export function RemovableChip({
+  label,
+  onRemove,
+  focused,
+  disabled,
+}: {
+  label: string;
+  onRemove: () => void;
+  /** Set only in a combobox, where the arrow keys move between chips: the button then leaves the tab order. */
+  focused?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-full py-px pr-0.5 pl-2.5 text-xs font-medium text-primary",
+        focused ? "bg-primary/20 ring-1 ring-primary" : "bg-primary/10",
+      )}
+    >
+      {label}
+      <button
+        type="button"
+        aria-label={`Remove ${label}`}
+        tabIndex={focused === undefined ? undefined : -1}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove();
+        }}
+        disabled={disabled}
+        className="rounded-full p-1 hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="size-3" aria-hidden />
+      </button>
+    </span>
+  );
+}
+
 export function Combobox({
+  id,
   mode,
   options,
   value,
@@ -130,11 +180,20 @@ export function Combobox({
     [mode, value, onChange, closeDropdown],
   );
 
-  const createAndSelect = useCallback(() => {
-    const trimmed = query.trim();
-    if (!trimmed) return;
-    selectOption(trimmed);
-  }, [query, selectOption]);
+  // Text typed since the last choice.
+  const typed =
+    query.trim() !== "" && query !== (mode === "single" ? singleLabel : "");
+
+  /** Chooses the option the typed text names, else the text itself. */
+  const selectTyped = useCallback(() => {
+    const q = query.trim().toLowerCase();
+    const next =
+      options.find(
+        (o) => o.value.toLowerCase() === q || o.label.toLowerCase() === q,
+      )?.value ?? query.trim();
+    if (selectedSet.has(next)) setQuery("");
+    else selectOption(next);
+  }, [query, options, selectedSet, selectOption]);
 
   const removeChip = useCallback(
     (chipValue: string) => {
@@ -232,10 +291,14 @@ export function Combobox({
           if (highlightedIndex < flatFiltered.length) {
             selectOption(flatFiltered[highlightedIndex].value);
           } else if (showCreate) {
-            createAndSelect();
+            selectTyped();
           }
+        } else if (allowCreate && typed) {
+          e.preventDefault();
+          e.stopPropagation();
+          selectTyped();
         }
-        // If dropdown closed, let Enter propagate to parent (form save)
+        // Otherwise let Enter propagate to the parent (form save)
       } else if (e.key === "Escape") {
         if (open) {
           e.preventDefault();
@@ -265,8 +328,10 @@ export function Combobox({
       totalItems,
       flatFiltered,
       showCreate,
+      allowCreate,
+      typed,
       selectOption,
-      createAndSelect,
+      selectTyped,
       removeChip,
       closeDropdown,
     ],
@@ -297,39 +362,25 @@ export function Combobox({
   return (
     <div ref={containerRef} className={cn("relative", className)}>
       <div
-        className={`flex flex-wrap items-center gap-1 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm ${
+        className={cn(
+          "flex flex-wrap items-center gap-1 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm",
           disabled
             ? "border-input opacity-60"
             : open
               ? "border-ring ring-1 ring-ring"
-              : "border-input"
-        }`}
+              : "border-input",
+        )}
       >
         {/* Multi-mode chips */}
         {mode === "multi" &&
           (value as string[]).map((v, i) => (
-            <span
+            <RemovableChip
               key={v}
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                focusedChipIndex === i
-                  ? "bg-primary/20 text-primary ring-1 ring-primary"
-                  : "bg-primary/10 text-primary"
-              }`}
-            >
-              {v}
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  removeChip(v);
-                }}
-                disabled={disabled}
-                className="rounded-full hover:bg-primary/20"
-              >
-                <X className="size-3" />
-              </button>
-            </span>
+              label={v}
+              onRemove={() => removeChip(v)}
+              focused={focusedChipIndex === i}
+              disabled={disabled}
+            />
           ))}
 
         {mode === "single" && singleOption?.icon && !open && (
@@ -340,6 +391,7 @@ export function Combobox({
 
         <input
           ref={inputRef}
+          id={id}
           type="text"
           role="combobox"
           aria-expanded={open}
@@ -395,11 +447,7 @@ export function Combobox({
                   tabIndex={-1}
                   aria-selected={isSelected}
                   data-option-index={idx}
-                  className={`flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm ${
-                    isHighlighted
-                      ? "bg-accent text-accent-foreground"
-                      : "text-popover-foreground"
-                  }`}
+                  className={optionClass(isHighlighted)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   onMouseDown={(e) => {
                     e.preventDefault();
@@ -426,15 +474,11 @@ export function Combobox({
               tabIndex={-1}
               aria-selected={false}
               data-option-index={flatFiltered.length}
-              className={`flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm ${
-                highlightedIndex === flatFiltered.length
-                  ? "bg-accent text-accent-foreground"
-                  : "text-popover-foreground"
-              }`}
+              className={optionClass(highlightedIndex === flatFiltered.length)}
               onMouseEnter={() => setHighlightedIndex(flatFiltered.length)}
               onMouseDown={(e) => {
                 e.preventDefault();
-                createAndSelect();
+                selectTyped();
               }}
             >
               <Plus className="size-3.5" />

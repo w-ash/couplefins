@@ -3,6 +3,9 @@ import { LogOut } from "lucide-react";
 import { Link } from "react-router";
 import { useLogout } from "@/api/generated/auth/auth";
 import { useGetPersons } from "@/api/generated/persons/persons";
+import { IconButton } from "@/components/IconButton";
+import { PersonAvatar } from "@/components/PersonAvatar";
+import { cn } from "@/lib/cn";
 import { useIdentityStore } from "@/lib/identity";
 import { usePersonMaps } from "@/lib/persons";
 
@@ -14,8 +17,8 @@ export function LoggedInUser({
 }) {
   const currentPersonId = useIdentityStore((s) => s.currentPersonId);
   const currentPersonName = useIdentityStore((s) => s.currentPersonName);
-  const { data: personsResponse } = useGetPersons();
-  const { getPersonColor } = usePersonMaps(personsResponse?.data);
+  const { data: persons } = useGetPersons();
+  const { getPersonIndex } = usePersonMaps(persons);
   const queryClient = useQueryClient();
 
   const logoutMutation = useLogout({
@@ -30,29 +33,29 @@ export function LoggedInUser({
   if (!currentPersonName) return null;
 
   return (
-    <div className={`flex items-center gap-2 ${compact ? "" : "px-3 py-1"}`}>
+    <div className={cn("flex items-center gap-2", !compact && "px-3 py-1")}>
       <Link
         to="/account"
-        className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg transition-colors hover:bg-muted ${compact ? "-mx-1 px-1 py-1" : "py-0.5"}`}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2 rounded-lg transition-colors hover:bg-muted",
+          compact ? "-mx-1 px-1 py-1" : "py-0.5",
+        )}
       >
-        <div
-          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getPersonColor(currentPersonId ?? "")}`}
-        >
-          {currentPersonName.charAt(0).toUpperCase()}
-        </div>
+        <PersonAvatar
+          name={currentPersonName}
+          index={getPersonIndex(currentPersonId ?? "")}
+          size="sm"
+        />
         <span className="flex-1 truncate text-sm font-medium text-foreground">
           {currentPersonName}
         </span>
       </Link>
-      <button
-        type="button"
+      <IconButton
+        label="Log out"
+        icon={LogOut}
+        pending={logoutMutation.isPending}
         onClick={() => logoutMutation.mutate()}
-        disabled={logoutMutation.isPending}
-        aria-label="Log out"
-        className={`shrink-0 rounded-md text-muted-foreground transition-colors hover:text-foreground ${compact ? "p-1" : "p-1.5"} disabled:opacity-50`}
-      >
-        <LogOut className="size-4" />
-      </button>
+      />
     </div>
   );
 }

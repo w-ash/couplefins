@@ -70,17 +70,4 @@ describe("SegmentedControl", () => {
     );
     expect(screen.getByRole("radiogroup")).toBeDefined();
   });
-
-  it("applies rounded-full when shape is pill", () => {
-    render(
-      <SegmentedControl
-        options={options}
-        value="a"
-        onChange={() => {}}
-        shape="pill"
-      />,
-    );
-    const container = screen.getByRole("radiogroup");
-    expect(container.className).toContain("rounded-full");
-  });
 });

@@ -1,35 +1,30 @@
 import type { SharesSectionResponse } from "@/api/generated/model";
-import { Card } from "@/components/Card";
 import { PersonBadge } from "@/components/PersonBadge";
 import { ProgressBar } from "@/components/ProgressBar";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section } from "@/components/Section";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { forOwner, type Owner } from "@/lib/house";
 import { nestedCardClass } from "@/lib/layout";
-import { getPersonBarColor } from "@/types/person";
+import { getPersonBarColor, usePersonMaps } from "@/lib/persons";
 import { ShareHistoryChart } from "./ShareHistoryChart";
 
 export function SharesSection({
   shares,
   owners,
-  getPersonColor,
-  getPersonIndex,
-  example = false,
+  example,
 }: {
-  example?: boolean;
+  example: boolean;
   shares: SharesSectionResponse;
   owners: Owner[];
-  getPersonColor: (id: string) => string;
-  getPersonIndex: (id: string) => number;
 }) {
+  const { getPersonColor, getPersonIndex } = usePersonMaps(owners);
   return (
-    <Card as="section" aria-labelledby="house-shares">
-      <SectionHeader
-        example={example}
-        id="house-shares"
-        title="Shares"
-        description="Each owner's share of the house, now and over time."
-      />
+    <Section
+      example={example}
+      id="house-shares"
+      title="Shares"
+      description="Each owner's share of the house, now and over time."
+    >
       <div className="grid gap-3 sm:grid-cols-2">
         {owners.map((o) => {
           const share = forOwner(shares.now, o.id);
@@ -58,12 +53,8 @@ export function SharesSection({
         })}
       </div>
       <div className="mt-4">
-        <ShareHistoryChart
-          history={shares.history}
-          owners={owners}
-          getPersonIndex={getPersonIndex}
-        />
+        <ShareHistoryChart history={shares.history} owners={owners} />
       </div>
-    </Card>
+    </Section>
   );
 }

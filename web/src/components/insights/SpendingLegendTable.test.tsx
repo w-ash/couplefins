@@ -13,7 +13,10 @@ const ctx = makeFlowContext();
 describe("SpendingLegendTable", () => {
   it("renders rows with amounts, shares, and links", () => {
     renderWithProviders(
-      <SpendingLegendTable slices={buildGroupSlices(MONTH_FLOW.cells, ctx)} />,
+      <SpendingLegendTable
+        slices={buildGroupSlices(MONTH_FLOW.cells, ctx)}
+        drill={() => null}
+      />,
     );
     expect(screen.getByRole("link", { name: /Travel/ })).toHaveAttribute(
       "href",
@@ -23,31 +26,27 @@ describe("SpendingLegendTable", () => {
     expect(screen.getByText("31%")).toBeInTheDocument();
   });
 
-  it("drills a row when allowed and shows the breadcrumb", async () => {
-    const onDrill = vi.fn();
-    const onBack = vi.fn();
+  it("drills a row that has a breakdown", async () => {
+    const open = vi.fn();
     renderWithProviders(
       <SpendingLegendTable
         slices={buildGroupSlices(MONTH_FLOW.cells, ctx)}
-        canDrill={() => true}
-        onDrill={onDrill}
-        breadcrumb={{ label: "Food & Dining", onBack }}
+        drill={(slice) => (slice.name === "Travel" ? open : null)}
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: /Travel/ }));
-    expect(onDrill).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Travel" }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "All groups" }));
-    expect(onBack).toHaveBeenCalled();
+    expect(open).toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /Food & Dining/ })).toBeVisible();
   });
 
   it("expands Everything else to show its members and a link", async () => {
     const cells = Array.from({ length: 11 }, (_, i) =>
       cell({ category: `Cat ${i}`, amount: 100 - i }),
     );
-    const slices = foldSlices(buildCategorySlices(cells, ctx), ctx, 8);
-    renderWithProviders(<SpendingLegendTable slices={slices} />);
+    const slices = foldSlices(buildCategorySlices(cells, ctx), ctx);
+    renderWithProviders(
+      <SpendingLegendTable slices={slices} drill={() => null} />,
+    );
     const toggle = screen.getByRole("button", {
       name: /Everything else \(3\)/,
     });

@@ -2,7 +2,7 @@ import type {
   MonthlyGroupSpendingItem,
   SpendingTrendsResponse,
 } from "@/api/generated/model";
-import { MONTHS, SHORT_MONTHS } from "@/lib/format";
+import { formatMonthYear, MONTHS, SHORT_MONTHS } from "@/lib/format";
 import type { InsightsPeriod } from "@/lib/insights-filters";
 import {
   type FlowContext,
@@ -29,14 +29,14 @@ export function periodLabel(
   month: number,
   period: InsightsPeriod,
 ): string {
-  if (period === "month") return `${MONTHS[month - 1]} ${year}`;
-  if (month === 1) return `${MONTHS[0]} ${year}`;
+  if (period === "month") return formatMonthYear(year, month, "long");
+  if (month === 1) return formatMonthYear(year, 1, "long");
   return `${SHORT_MONTHS[0]}–${SHORT_MONTHS[month - 1]} ${year}`;
 }
 
 // ─── Headline ───
 
-export interface Headline {
+interface Headline {
   label: string;
   total: number;
   /** Spoken comparison to the previous period, when one exists. */
@@ -93,7 +93,7 @@ export function buildHeadline(
 
 // ─── Monthly stack ───
 
-export interface StackSeries {
+interface StackSeries {
   key: string;
   name: string;
   color: string;
@@ -171,7 +171,7 @@ export interface TrendPoint {
   amount: number;
 }
 
-export interface GroupCategoryRow {
+interface GroupCategoryRow {
   name: string;
   amount: number;
   transactionCount: number;
@@ -344,7 +344,7 @@ export function detectCreep(
   return null;
 }
 
-export const MAX_NOTABLE = 5;
+const MAX_NOTABLE = 5;
 
 export function buildNotable(
   data: SpendingTrendsResponse,

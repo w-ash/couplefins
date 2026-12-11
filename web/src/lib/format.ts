@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useSearchParams } from "react-router";
 
 export const MONTHS = [
@@ -17,9 +18,13 @@ export const MONTHS = [
 
 export const SHORT_MONTHS = MONTHS.map((m) => m.slice(0, 3));
 
-/** Short month and year, e.g. "Sep 2026". */
-export function formatMonthYear(year: number, month: number): string {
-  return `${SHORT_MONTHS[month - 1]} ${year}`;
+/** Month and year: "Sep 2026" (short) or "September 2026" (long). */
+export function formatMonthYear(
+  year: number,
+  month: number,
+  style: "short" | "long" = "short",
+): string {
+  return `${(style === "long" ? MONTHS : SHORT_MONTHS)[month - 1]} ${year}`;
 }
 
 export function currentYear(): number {
@@ -57,8 +62,20 @@ const currencyFmt = new Intl.NumberFormat("en-US", {
   currency: "USD",
 });
 
+const compactCurrencyFmt = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** A YYYY-MM-DD date at local midnight. */
+export function parseDate(dateStr: string): Date {
+  return new Date(`${dateStr}T00:00:00`);
+}
+
 export function formatDate(dateStr: string): string {
-  return dateFmt.format(new Date(`${dateStr}T00:00:00`));
+  return dateFmt.format(parseDate(dateStr));
 }
 
 // Short "Mon DD" format for an ISO timestamp (e.g. settlement.settled_at).
@@ -72,9 +89,10 @@ const fullDateFmt = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-/** "Dec 9, 2026" for an ISO timestamp. */
-export function formatFullDate(iso: string): string {
-  return fullDateFmt.format(new Date(iso));
+/** "Dec 9, 2026" for a YYYY-MM-DD date or an ISO timestamp. */
+export function formatFullDate(value: string): string {
+  const date = value.length === 10 ? parseDate(value) : new Date(value);
+  return fullDateFmt.format(date);
 }
 
 export function formatDateTime(isoString: string): string {
@@ -85,9 +103,21 @@ export function formatCurrency(amount: number): string {
   return currencyFmt.format(amount);
 }
 
-/** A decimal string from the API as currency, or an em dash when absent. */
-export function formatMoney(value: string | null): string {
+/** "a · b · c", without the empty parts. */
+export function dotted(
+  ...parts: (string | null | undefined | false)[]
+): string {
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** An amount, or a decimal string from the API, as currency; an em dash when absent. */
+export function formatMoney(value: string | number | null): string {
   return value === null ? "—" : formatCurrency(Number(value));
+}
+
+/** "$12.5K" for an axis tick. */
+export function formatCompactCurrency(amount: number): string {
+  return compactCurrencyFmt.format(amount);
 }
 
 /** A percent with a fixed number of decimals, e.g. "6.00%" for (6, 2). */
@@ -207,8 +237,8 @@ export function formatDateRange(
   end: string | null,
 ): string | null {
   if (!start || !end) return null;
-  const s = new Date(`${start}T00:00:00`);
-  const e = new Date(`${end}T00:00:00`);
+  const s = parseDate(start);
+  const e = parseDate(end);
   const sMonth = SHORT_MONTHS[s.getMonth()];
   const eMonth = SHORT_MONTHS[e.getMonth()];
   if (sMonth === eMonth)
@@ -243,6 +273,24 @@ export function useMonthYearParams(): { year?: number; month?: number } {
     year: Number(searchParams.get("year")) || undefined,
     month: Number(searchParams.get("month")) || undefined,
   };
+}
+
+/** Returns the one writer of the URL's `?year&month`; other params stay. */
+export function useSetMonthParams() {
+  const [, setSearchParams] = useSearchParams();
+  return useCallback(
+    (
+      period: { year: number; month: number },
+      options?: { replace?: boolean },
+    ) =>
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("year", String(period.year));
+        next.set("month", String(period.month));
+        return next;
+      }, options),
+    [setSearchParams],
+  );
 }
 
 export function useMonthYear(): { year: number; month: number } {

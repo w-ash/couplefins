@@ -1,5 +1,11 @@
-import { Plus, Upload } from "lucide-react";
-import { type KeyboardEvent, useMemo, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router";
 import { useGetBudgets } from "@/api/generated/budgets/budgets";
 import {
@@ -10,25 +16,35 @@ import {
   usePutCategoryGroup,
 } from "@/api/generated/category-groups/category-groups";
 import type {
+  BudgetResponse,
   CategoryGroupResponse,
   CategoryGroupResponseKind,
+  UpdateCategoryGroupRequest,
 } from "@/api/generated/model";
-import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
-import { Dialog } from "@/components/Dialog";
+import { Dialog, DialogForm } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
+import { Field, FormError } from "@/components/form";
 import {
   GroupKindPill,
   NON_SPENDING_CAPTION,
 } from "@/components/GroupKindPill";
-import { InlineError } from "@/components/InlineError";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { bothQueries, Loaded } from "@/components/Page";
+import { SectionEmpty } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
-import { useGroupOptions, useInvalidateCategories } from "@/lib/categories";
+import { useGroupOptions } from "@/lib/categories";
 import { getCategoryGroupIcon, ICON_OPTIONS } from "@/lib/category-icons";
-import { baseInputClass } from "@/lib/input-styles";
+import { cn } from "@/lib/cn";
+import { formatCurrency } from "@/lib/format";
+import {
+  baseInputClass,
+  inputSurfaceClass,
+  textLinkClass,
+} from "@/lib/input-styles";
+import { useSaved } from "@/lib/query-keys";
 
 const KIND_OPTIONS: Array<{ value: CategoryGroupResponseKind; label: string }> =
   [
@@ -37,9 +53,7 @@ const KIND_OPTIONS: Array<{ value: CategoryGroupResponseKind; label: string }> =
     { value: "income", label: "Income" },
   ];
 
-// -- Icon picker sheet --
-
-function IconPickerSheet({
+function IconPicker({
   open,
   onClose,
   currentIcon,
@@ -51,9 +65,8 @@ function IconPickerSheet({
   onSelect: (icon: string) => void;
 }) {
   return (
-    <BottomSheet open={open} onClose={onClose}>
-      <p className="mb-3 text-sm font-medium text-foreground">Choose an icon</p>
-      <div className="grid grid-cols-5 gap-1 pb-2">
+    <Dialog open={open} onClose={onClose} title="Choose an icon" size="sm">
+      <div className="grid grid-cols-5 gap-1">
         {ICON_OPTIONS.map(({ name, Icon }) => (
           <button
             key={name}
@@ -62,22 +75,99 @@ function IconPickerSheet({
               onSelect(name);
               onClose();
             }}
-            className={`rounded-md p-2.5 transition-colors ${
+            className={cn(
+              "rounded-md p-2.5 transition-colors",
               name === currentIcon
                 ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
             aria-label={name}
           >
             <Icon className="mx-auto size-5" />
           </button>
         ))}
       </div>
-    </BottomSheet>
+    </Dialog>
   );
 }
 
-// -- Group card --
+/** Removing a group: its categories move to another group first, and its budgets go with it. */
+function DeleteGroupForm({
+  group,
+  allGroups,
+  onDone,
+}: {
+  group: CategoryGroupResponse;
+  allGroups: CategoryGroupResponse[];
+  onDone: () => void;
+}) {
+  const [moveTo, setMoveTo] = useState("");
+  const moveOptions = useGroupOptions(
+    useMemo(
+      () => allGroups.filter((g) => g.id !== group.id),
+      [allGroups, group.id],
+    ),
+  );
+  const { data: budgets = [] } = useGetBudgets();
+  const latestBudget = budgets
+    .filter((b) => b.group_id === group.id)
+    .reduce<BudgetResponse | null>(
+      (latest, b) =>
+        !latest ||
+        b.year > latest.year ||
+        (b.year === latest.year && b.month > latest.month)
+          ? b
+          : latest,
+      null,
+    );
+  const mutation = useDeleteCategoryGroup(useSaved("category_groups", onDone));
+  const count = group.categories.length;
+
+  return (
+    <DialogForm
+      onSubmit={() =>
+        mutation.mutate({
+          groupId: group.id,
+          params: moveTo ? { move_categories_to: moveTo } : undefined,
+        })
+      }
+      canSave={count === 0 || moveTo !== ""}
+      mutation={mutation}
+      errorFallback="Could not remove the group"
+      submitLabel={count > 0 ? "Move & Remove" : "Remove Group"}
+      tone="destructive"
+      onCancel={onDone}
+    >
+      <div className="space-y-1 text-sm text-muted-foreground">
+        {count > 0 && (
+          <p>
+            {count} {count === 1 ? "category" : "categories"} will need a new
+            home.
+          </p>
+        )}
+        {latestBudget && (
+          <p>
+            The {formatCurrency(latestBudget.monthly_amount)}/mo budget will
+            also be removed.
+          </p>
+        )}
+        {count === 0 && !latestBudget && <p>This group is empty.</p>}
+      </div>
+      {count > 0 && (
+        <Field label="Move to">
+          <Combobox
+            mode="single"
+            options={moveOptions}
+            value={moveTo}
+            onChange={(v) => setMoveTo(v as string)}
+            placeholder="Select a group..."
+            allowCreate={false}
+          />
+        </Field>
+      )}
+    </DialogForm>
+  );
+}
 
 function GroupCard({
   group,
@@ -86,80 +176,23 @@ function GroupCard({
   group: CategoryGroupResponse;
   allGroups: CategoryGroupResponse[];
 }) {
-  const invalidate = useInvalidateCategories();
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(group.name);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
-  const [moveToGroupId, setMoveToGroupId] = useState<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Lazy-fetch budgets only when delete dialog is open
-  const { data: budgetsResponse } = useGetBudgets({
-    query: { enabled: confirmDelete },
-  });
-  const groupBudgets = useMemo(
-    () => (budgetsResponse?.data ?? []).filter((b) => b.group_id === group.id),
-    [budgetsResponse, group.id],
+  const updateMutation = usePutCategoryGroup(
+    useSaved("category_groups", () => setEditing(false)),
   );
 
-  // Combobox options: all groups except this one
-  const otherGroups = useMemo(
-    () => allGroups.filter((g) => g.id !== group.id),
-    [allGroups, group.id],
-  );
-  const moveOptions = useGroupOptions(otherGroups);
-
-  const updateMutation = usePutCategoryGroup({
-    mutation: {
-      onSuccess: () => {
-        setEditing(false);
-        invalidate();
-      },
-    },
-  });
-
-  const deleteGroupMutation = useDeleteCategoryGroup({
-    mutation: {
-      onSuccess: () => {
-        setConfirmDelete(false);
-        setMoveToGroupId("");
-        invalidate();
-      },
-    },
-  });
-
-  const hasCategories = group.categories.length > 0;
-  const hasBudgets = groupBudgets.length > 0;
-  const latestBudget = hasBudgets
-    ? groupBudgets.reduce((latest, b) =>
-        b.year > latest.year ||
-        (b.year === latest.year && b.month > latest.month)
-          ? b
-          : latest,
-      )
-    : null;
-
-  function handleSaveRename() {
-    const trimmed = editName.trim();
-    if (trimmed && trimmed !== group.name) {
-      updateMutation.mutate({
-        groupId: group.id,
-        data: { name: trimmed, icon: group.icon, kind: group.kind },
-      });
-    } else {
-      setEditing(false);
-      setEditName(group.name);
-    }
-  }
-
-  function handleRenameKeyDown(e: KeyboardEvent) {
-    if (e.key === "Enter") handleSaveRename();
-    if (e.key === "Escape") {
-      setEditing(false);
-      setEditName(group.name);
-    }
+  function update(patch: Partial<UpdateCategoryGroupRequest>) {
+    const { name, icon, kind } = group;
+    updateMutation.mutate({
+      groupId: group.id,
+      data: { name, icon, kind, ...patch },
+    });
   }
 
   function startEditing() {
@@ -173,25 +206,23 @@ function GroupCard({
     setEditName(group.name);
   }
 
-  function handleCancelDelete() {
-    setConfirmDelete(false);
-    setMoveToGroupId("");
+  function saveRename() {
+    const trimmed = editName.trim();
+    if (trimmed && trimmed !== group.name) update({ name: trimmed });
+    else cancelEditing();
   }
 
-  function handleConfirmDelete() {
-    deleteGroupMutation.mutate({
-      groupId: group.id,
-      params: moveToGroupId ? { move_categories_to: moveToGroupId } : undefined,
-    });
+  function handleRenameKeyDown(e: KeyboardEvent) {
+    if (e.key === "Enter") saveRename();
+    if (e.key === "Escape") cancelEditing();
   }
 
   const GroupIcon = getCategoryGroupIcon(group.icon);
 
   return (
     <>
-      <div className="rounded-xl border border-border bg-card shadow-sm">
-        {/* Primary row — clean, read-only (or rename input) */}
-        <div className="flex items-center gap-3 p-4">
+      <Card padding="none">
+        <div className="flex min-h-13 items-center gap-3 px-4 py-1">
           {editing ? (
             <>
               <ExpandChevron expanded={expanded} />
@@ -199,11 +230,14 @@ function GroupCard({
                 ref={inputRef}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                onBlur={handleSaveRename}
+                onBlur={saveRename}
                 onKeyDown={handleRenameKeyDown}
                 onClick={(e) => e.stopPropagation()}
                 aria-label="Group name"
-                className="min-w-0 flex-1 rounded-lg border border-input bg-card px-2.5 py-1 text-sm font-medium text-foreground shadow-sm focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+                className={cn(
+                  inputSurfaceClass,
+                  "min-w-0 flex-1 px-2.5 py-1 font-medium",
+                )}
               />
               <span className="text-xs text-muted-foreground tabular-nums">
                 {group.categories.length}
@@ -212,8 +246,9 @@ function GroupCard({
           ) : (
             <button
               type="button"
+              aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
             >
               <ExpandChevron expanded={expanded} />
               <GroupIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -228,13 +263,11 @@ function GroupCard({
           )}
         </div>
 
-        {/* Expanded: category list + action bar */}
         <div
           className="grid transition-[grid-template-rows] duration-200"
           style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}
         >
           <div className="overflow-hidden">
-            {/* Category list */}
             {group.categories.length > 0 ? (
               <ul className="border-t border-border-muted px-4 py-3">
                 {group.categories.map((cat) => (
@@ -251,19 +284,13 @@ function GroupCard({
               </p>
             )}
 
-            {/* Kind: spending vs money movement */}
             <div className="flex flex-col gap-1.5 border-t border-border-muted px-4 py-3">
               <div className="flex items-center gap-3">
                 <span className="text-xs text-muted-foreground">Counts as</span>
                 <SegmentedControl<CategoryGroupResponseKind>
                   options={KIND_OPTIONS}
                   value={group.kind}
-                  onChange={(kind) =>
-                    updateMutation.mutate({
-                      groupId: group.id,
-                      data: { name: group.name, icon: group.icon, kind },
-                    })
-                  }
+                  onChange={(kind) => update({ kind })}
                   size="sm"
                 />
               </div>
@@ -272,148 +299,65 @@ function GroupCard({
                   {NON_SPENDING_CAPTION}
                 </p>
               )}
-              {updateMutation.isError && (
-                <InlineError>
-                  {updateMutation.error instanceof Error
-                    ? updateMutation.error.message
-                    : "Couldn't update this group"}
-                </InlineError>
-              )}
+              <FormError
+                error={updateMutation.error}
+                fallback="Couldn't update this group"
+              />
             </div>
 
-            {/* Action bar */}
-            <div className="flex items-center gap-4 border-t border-border-muted px-4 py-3">
+            <div className="flex flex-wrap items-center gap-x-4 border-t border-border-muted px-4 py-1 *:min-h-11">
               {editing ? (
                 <>
-                  <button
-                    type="button"
-                    onClick={handleSaveRename}
-                    className="text-sm font-medium text-primary transition-colors hover:text-primary/80"
-                  >
+                  <Button variant="quiet" tone="primary" onClick={saveRename}>
                     Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={cancelEditing}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                  >
+                  </Button>
+                  <Button variant="quiet" onClick={cancelEditing}>
                     Cancel
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="quiet"
                     onClick={() => setIconPickerOpen(true)}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                   >
                     Change Icon
-                  </button>
-                  <button
-                    type="button"
-                    onClick={startEditing}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                  >
+                  </Button>
+                  <Button variant="quiet" onClick={startEditing}>
                     Rename
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(true)}
-                    className="text-sm text-destructive transition-colors hover:text-destructive/80"
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    tone="destructive"
+                    onClick={() => setDeleting(true)}
                   >
                     Delete Group
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* Icon picker bottom sheet */}
-      <IconPickerSheet
+      <IconPicker
         open={iconPickerOpen}
         onClose={() => setIconPickerOpen(false)}
         currentIcon={group.icon}
-        onSelect={(icon) =>
-          updateMutation.mutate({
-            groupId: group.id,
-            data: { name: group.name, icon, kind: group.kind },
-          })
-        }
+        onSelect={(icon) => update({ icon })}
       />
 
-      {/* Delete confirmation dialog */}
       <Dialog
-        open={confirmDelete}
-        onClose={handleCancelDelete}
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        title={`Remove “${group.name}”?`}
         size="sm"
-        aria-labelledby={`delete-${group.id}-title`}
       >
-        <h3
-          id={`delete-${group.id}-title`}
-          className="font-medium text-foreground"
-        >
-          Remove &ldquo;{group.name}&rdquo;?
-        </h3>
-        <div className="mt-2 space-y-1 text-sm text-muted-foreground">
-          {hasCategories && (
-            <p>
-              {group.categories.length}{" "}
-              {group.categories.length === 1 ? "category" : "categories"} will
-              need a new home.
-            </p>
-          )}
-          {hasBudgets && latestBudget && (
-            <p>
-              The ${latestBudget.monthly_amount.toLocaleString()}/mo budget will
-              also be removed.
-            </p>
-          )}
-          {!hasCategories && !hasBudgets && <p>This group is empty.</p>}
-        </div>
-
-        {hasCategories && (
-          <div className="mt-3">
-            <label
-              htmlFor={`move-${group.id}`}
-              className="mb-1 block text-sm font-medium text-foreground"
-            >
-              Move to
-            </label>
-            <Combobox
-              mode="single"
-              options={moveOptions}
-              value={moveToGroupId}
-              onChange={(v) => setMoveToGroupId(v as string)}
-              placeholder="Select a group..."
-              allowCreate={false}
-            />
-          </div>
-        )}
-
-        <div className="mt-5 flex gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleCancelDelete}
-            className="flex-1"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={handleConfirmDelete}
-            disabled={hasCategories && !moveToGroupId}
-            loading={deleteGroupMutation.isPending}
-            className="flex-1"
-          >
-            {hasCategories ? "Move & Remove" : "Remove Group"}
-          </Button>
-        </div>
+        <DeleteGroupForm
+          group={group}
+          allGroups={allGroups}
+          onDone={() => setDeleting(false)}
+        />
       </Dialog>
     </>
   );
@@ -422,34 +366,30 @@ function GroupCard({
 // -- Add group input --
 
 function AddGroupForm() {
-  const invalidate = useInvalidateCategories();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<CategoryGroupResponseKind>("expense");
 
-  const createMutation = usePostCategoryGroup({
-    mutation: {
-      onSuccess: () => {
-        setName("");
-        setKind("expense");
-        invalidate();
-      },
-    },
-  });
+  const createMutation = usePostCategoryGroup(
+    useSaved("category_groups", () => {
+      setName("");
+      setKind("expense");
+    }),
+  );
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
     if (trimmed) createMutation.mutate({ data: { name: trimmed, kind } });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex items-center gap-2">
+    <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="New group name..."
         aria-label="New group name"
-        className={`min-w-0 flex-1 ${baseInputClass}`}
+        className={cn("min-w-48 flex-1", baseInputClass)}
       />
       <SegmentedControl<CategoryGroupResponseKind>
         options={KIND_OPTIONS}
@@ -473,70 +413,46 @@ function AddGroupForm() {
 // -- Main editor --
 
 export function CategoryMappingEditor() {
-  const {
-    data: groupsResponse,
-    isLoading: groupsLoading,
-    isError: groupsError,
-    refetch: refetchGroups,
-  } = useGetCategoryGroups();
-  const groups = groupsResponse?.data ?? [];
+  const query = bothQueries(useGetCategoryGroups(), useGetUnmappedCategories());
+  return (
+    <Loaded
+      query={query}
+      label="Loading categories..."
+      errorFallback="Failed to load categories."
+    >
+      {([groups, unmapped]) => <Groups groups={groups} unmapped={unmapped} />}
+    </Loaded>
+  );
+}
 
-  const {
-    data: unmappedResponse,
-    isLoading: unmappedLoading,
-    isError: unmappedError,
-    refetch: refetchUnmapped,
-  } = useGetUnmappedCategories();
-  const unmapped = unmappedResponse?.data ?? [];
-  // Loading
-  if (groupsLoading || unmappedLoading) {
-    return <PageLoading label="Loading categories..." />;
-  }
-
-  // Error
-  if (groupsError || unmappedError) {
-    return (
-      <PageError
-        error={new Error("Failed to load categories.")}
-        onRetry={() => {
-          refetchGroups();
-          refetchUnmapped();
-        }}
-      />
-    );
-  }
-
-  // Empty — no groups and no unmapped
+function Groups({
+  groups,
+  unmapped,
+}: {
+  groups: CategoryGroupResponse[];
+  unmapped: string[];
+}) {
   if (groups.length === 0 && unmapped.length === 0) {
     return (
       <div className="space-y-4">
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <Upload className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            No categories yet.{" "}
-            <Link
-              to="/upload"
-              className="font-medium text-primary underline-offset-2 hover:underline"
-            >
-              Upload a CSV
-            </Link>{" "}
-            to get started.
-          </p>
-        </div>
+        <SectionEmpty>
+          No categories yet.{" "}
+          <Link to="/upload" className={textLinkClass}>
+            Upload a CSV
+          </Link>{" "}
+          to get started.
+        </SectionEmpty>
         <AddGroupForm />
       </div>
     );
   }
 
-  // Data state
   return (
     <div className="space-y-4">
-      {/* Unmapped banner */}
       {unmapped.length > 0 && (
         <UnmappedCategoriesWarning categories={unmapped} />
       )}
 
-      {/* Groups */}
       <div className="space-y-2">
         {groups.map((group) => (
           <GroupCard key={group.id} group={group} allGroups={groups} />

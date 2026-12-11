@@ -129,6 +129,10 @@ describe("InsightsPage", () => {
         screen.getByRole("heading", { name: "No spending data" }),
       ).toBeInTheDocument();
     });
+    expect(screen.getByRole("link", { name: "Upload CSV" })).toHaveAttribute(
+      "href",
+      "/upload",
+    );
   });
 
   it("shows the period total with a comparison sentence", async () => {

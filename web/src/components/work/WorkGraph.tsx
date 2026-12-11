@@ -1,8 +1,12 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
+import { ChartLegend } from "@/components/charts";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { cn } from "@/lib/cn";
+import { stateTone, type Tone } from "@/lib/tone";
 import {
+  isClosed,
   STATUS_LABELS,
   stateLabel,
   type TrackerIndex,
@@ -10,7 +14,6 @@ import {
 } from "@/lib/work";
 import {
   type EdgeKind,
-  isClosed,
   layoutGraph,
   type MapEdge,
   type MapGraph,
@@ -18,16 +21,15 @@ import {
   type PlacedEdge,
   type PlacedNode,
 } from "@/lib/work-visuals";
-import { type StateTone, stateTone } from "./StatePill";
 
-const STRIPE: Record<StateTone, string> = {
+const STRIPE: Record<Tone, string> = {
   destructive: "fill-destructive",
   warning: "fill-warning",
   primary: "fill-primary",
   muted: "fill-muted-foreground/40",
 };
 
-const PILL: Record<StateTone, [string, string]> = {
+const PILL: Record<Tone, [string, string]> = {
   destructive: ["fill-destructive-muted", "fill-destructive-muted-foreground"],
   warning: ["fill-warning-muted", "fill-warning-muted-foreground"],
   primary: ["fill-primary-muted", "fill-primary-muted-foreground"],
@@ -232,9 +234,10 @@ function Legend({ kinds, broken }: { kinds: Set<EdgeKind>; broken: boolean }) {
   }
   if (entries.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {entries.map((e) => (
-        <li key={e.key} className="flex items-center gap-1.5">
+    <ChartLegend
+      items={entries.map((e) => ({
+        label: e.label,
+        swatch: (
           <svg width={22} height={10} aria-hidden>
             <path
               d="M1,5 L21,5"
@@ -251,10 +254,9 @@ function Legend({ kinds, broken }: { kinds: Set<EdgeKind>; broken: boolean }) {
               />
             )}
           </svg>
-          {e.label}
-        </li>
-      ))}
-    </ul>
+        ),
+      }))}
+    />
   );
 }
 
@@ -275,6 +277,7 @@ export function WorkGraph({
   direction?: "LR" | "TB";
 }) {
   const navigate = useNavigate();
+  const [wordsOpen, setWordsOpen] = useState(false);
   const arrow = useId().replaceAll(":", "");
   const layout = useMemo(
     () => layoutGraph(graph, direction),
@@ -339,26 +342,31 @@ export function WorkGraph({
         </svg>
       </div>
       {graph.edges.length > 0 && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">
+        <div>
+          <DisclosureButton
+            expanded={wordsOpen}
+            onToggle={() => setWordsOpen(!wordsOpen)}
+          >
             Links in words ({graph.edges.length}
             {broken.length > 0 && `, ${broken.length} broken`})
-          </summary>
-          <ul aria-label="Links" className="mt-2 space-y-1">
-            {graph.edges.map((edge) => (
-              <li
-                key={`${edge.kind}-${edge.from}-${edge.to}`}
-                className={
-                  edge.broken
-                    ? "text-destructive-muted-foreground"
-                    : "text-foreground"
-                }
-              >
-                {edgeWords(edge, items)}
-              </li>
-            ))}
-          </ul>
-        </details>
+          </DisclosureButton>
+          {wordsOpen && (
+            <ul aria-label="Links" className="mt-2 space-y-1 text-sm">
+              {graph.edges.map((edge) => (
+                <li
+                  key={`${edge.kind}-${edge.from}-${edge.to}`}
+                  className={
+                    edge.broken
+                      ? "text-destructive-muted-foreground"
+                      : "text-foreground"
+                  }
+                >
+                  {edgeWords(edge, items)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

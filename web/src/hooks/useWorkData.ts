@@ -9,11 +9,10 @@ const NO_PERSONS: PersonResponse[] = [];
 export function useWorkData() {
   const tracker = useGetTracker();
   const persons = useGetPersons();
-  const data = tracker.data?.status === 200 ? tracker.data.data : undefined;
-  const people = persons.data?.status === 200 ? persons.data.data : NO_PERSONS;
-  const index = useTrackerIndex(data, people);
+  const people = persons.data ?? NO_PERSONS;
+  const index = useTrackerIndex(tracker.data, people);
   return {
-    tracker: data,
+    tracker: tracker.data,
     persons: people,
     index,
     isLoading: tracker.isLoading,

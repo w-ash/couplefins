@@ -1,10 +1,14 @@
 import { create } from "zustand";
 
+interface Identity {
+  id: string;
+  name: string;
+}
+
 interface IdentityState {
   currentPersonId: string | null;
   currentPersonName: string | null;
-  setFromAuthResponse: (person: { id: string; name: string }) => void;
-  setCurrentPersonId: (id: string) => void;
+  setFromAuthResponse: (person: Identity) => void;
   clearIdentity: () => void;
 }
 
@@ -13,13 +17,18 @@ export const useIdentityStore = create<IdentityState>()((set) => ({
   currentPersonName: null,
   setFromAuthResponse: (person) =>
     set({ currentPersonId: person.id, currentPersonName: person.name }),
-  setCurrentPersonId: (id) => set({ currentPersonId: id }),
   clearIdentity: () => set({ currentPersonId: null, currentPersonName: null }),
 }));
 
-// One-time cleanup of legacy localStorage key
-try {
-  localStorage.removeItem("couplefins:currentPersonId");
-} catch {
-  // SSR or restricted storage — ignore
+/** Mutation options for a call that signs a person in: hold who they are, then run `onSuccess`. */
+export function signedIn(onSuccess: () => void) {
+  return {
+    mutation: {
+      // The generated response type is `unknown`; the server sends the person.
+      onSuccess: (person: unknown) => {
+        useIdentityStore.getState().setFromAuthResponse(person as Identity);
+        onSuccess();
+      },
+    },
+  };
 }

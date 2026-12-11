@@ -1,36 +1,42 @@
-import type { ReactNode } from "react";
-import { InfoPopover } from "@/components/InfoPopover";
+import { useId } from "react";
+import { cn } from "@/lib/cn";
 
 interface Stat {
   label: string;
   value: string;
   description?: string;
   valueClassName?: string;
-  info?: ReactNode;
 }
 
+/** Columns by tile count: one row from `sm` up, two or one columns on phones. */
+const COLUMNS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-3",
+  4: "grid-cols-2 sm:grid-cols-4",
+};
+
+/** Figure tiles, each named by its label. */
 export function StatsGrid({ stats }: { stats: Stat[] }) {
+  const id = useId();
   return (
-    <div
-      className={`grid gap-3 ${stats.length <= 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4"}`}
-    >
-      {stats.map((stat) => (
-        <div
+    <div className={cn("grid gap-3", COLUMNS[stats.length])}>
+      {stats.map((stat, i) => (
+        <figure
           key={stat.label}
+          aria-labelledby={`${id}-${i}`}
           className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-sm"
         >
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-xs font-medium text-muted-foreground">
-              {stat.label}
-            </p>
-            {stat.info && (
-              <InfoPopover label={`About ${stat.label}`}>
-                {stat.info}
-              </InfoPopover>
-            )}
-          </div>
+          <figcaption
+            id={`${id}-${i}`}
+            className="text-xs font-medium text-muted-foreground"
+          >
+            {stat.label}
+          </figcaption>
           <p
-            className={`mt-1 text-lg font-semibold tabular-nums text-right ${stat.valueClassName ?? "text-foreground"}`}
+            className={cn(
+              "mt-1 text-right text-lg font-semibold tabular-nums",
+              stat.valueClassName ?? "text-foreground",
+            )}
           >
             {stat.value}
           </p>
@@ -39,7 +45,7 @@ export function StatsGrid({ stats }: { stats: Stat[] }) {
               {stat.description}
             </p>
           )}
-        </div>
+        </figure>
       ))}
     </div>
   );

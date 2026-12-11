@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
+import { ALICE, ALICE_ID, BOB, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -10,22 +11,7 @@ import {
 } from "@/test/test-utils";
 import { SettingsPage } from "./SettingsPage";
 
-const persons = [
-  {
-    id: "p1",
-    name: "Alice",
-    adjustment_account: "Alice Adj",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-  {
-    id: "p2",
-    name: "Bob",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "fiona",
-  },
-];
+const persons = [{ ...ALICE, adjustment_account: "Alice Adj" }, BOB];
 
 const accounts = {
   accounts: [
@@ -33,15 +19,20 @@ const accounts = {
       id: "a1",
       name: "Joint Checking",
       kind: "personal",
-      owner_person_id: "p1",
+      owner_person_id: ALICE_ID,
     },
     {
       id: "a2",
       name: "Joint Checking",
       kind: "personal",
-      owner_person_id: "p2",
+      owner_person_id: BOB_ID,
     },
-    { id: "a3", name: "Alice Visa", kind: "personal", owner_person_id: "p1" },
+    {
+      id: "a3",
+      name: "Alice Visa",
+      kind: "personal",
+      owner_person_id: ALICE_ID,
+    },
     { id: "a4", name: "Household Pool", kind: "joint", owner_person_id: null },
   ],
 };

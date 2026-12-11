@@ -1,8 +1,7 @@
 import type { LineGroupResponse } from "@/api/generated/model";
 import { useGetCostLines } from "@/api/generated/work/work";
-import { Card } from "@/components/Card";
 import { Pill } from "@/components/Pill";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import { formatFullDate, formatMoney } from "@/lib/format";
 
@@ -12,7 +11,7 @@ const NO_SNAPSHOT = "No figures from the plan model yet.";
 export function AsOf({ asOf }: { asOf: string }) {
   return (
     <p className="text-xs text-muted-foreground">
-      From the plan model, as of {formatFullDate(`${asOf}T00:00:00`)}
+      From the plan model, as of {formatFullDate(asOf)}
     </p>
   );
 }
@@ -49,25 +48,23 @@ export function CostLines({
   itemId: string;
   empty: string;
 }) {
-  const { data } = useGetCostLines(itemId);
-  const view = data?.status === 200 ? data.data : undefined;
+  const { data: view } = useGetCostLines(itemId);
   if (!view) return null;
   return (
-    <Card as="section" aria-labelledby="work-costs" className="space-y-4">
-      <div>
-        <SectionHeader id="work-costs" title="Costs" />
-        {view.as_of && <AsOf asOf={view.as_of} />}
-      </div>
+    <Section
+      id="work-costs"
+      title="Costs"
+      meta={view.as_of && <AsOf asOf={view.as_of} />}
+      className="space-y-4"
+    >
       {!view.as_of || view.groups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {view.as_of ? empty : NO_SNAPSHOT}
-        </p>
+        <SectionEmpty>{view.as_of ? empty : NO_SNAPSHOT}</SectionEmpty>
       ) : (
         view.groups.map((group) => (
           <LineGroup key={group.item_id} group={group} />
         ))
       )}
-    </Card>
+    </Section>
   );
 }
 

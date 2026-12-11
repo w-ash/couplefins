@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { makePerson } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -79,16 +80,16 @@ describe("SetupPage", () => {
     expect(screen.getByRole("button", { name: "Get Started" })).toBeEnabled();
   });
 
-  it("warns when both names match", async () => {
+  it("warns as an alert when both names match", async () => {
     renderWithProviders(<SetupPage />);
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Person 1"), "Alice");
     await user.type(screen.getByLabelText("Person 2"), "Alice");
 
-    expect(
-      screen.getByText("Both names are the same — are you sure?"),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Both names are the same — are you sure?",
+    );
   });
 
   it("submits names and passwords to the API in a single request", async () => {
@@ -98,20 +99,8 @@ describe("SetupPage", () => {
         capturedBody = (await request.json()) as Record<string, string>;
         return HttpResponse.json(
           [
-            {
-              id: crypto.randomUUID(),
-              name: capturedBody.name1,
-              adjustment_account: "",
-              theme_preference: "system",
-              chat_voice: "fiona",
-            },
-            {
-              id: crypto.randomUUID(),
-              name: capturedBody.name2,
-              adjustment_account: "",
-              theme_preference: "system",
-              chat_voice: "fiona",
-            },
+            makePerson({ id: crypto.randomUUID(), name: capturedBody.name1 }),
+            makePerson({ id: crypto.randomUUID(), name: capturedBody.name2 }),
           ],
           { status: 201 },
         );
@@ -133,7 +122,7 @@ describe("SetupPage", () => {
     });
   });
 
-  it("shows error on API failure", async () => {
+  it("shows the server's refusal as an alert", async () => {
     server.use(
       http.post("/api/v1/persons/setup", () => {
         return HttpResponse.json(
@@ -149,41 +138,7 @@ describe("SetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Get Started" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Name is required")).toBeInTheDocument();
-    });
-  });
-
-  it("shows warning with role=alert when names match", async () => {
-    renderWithProviders(<SetupPage />);
-    const user = userEvent.setup();
-
-    await user.type(screen.getByLabelText("Person 1"), "Alice");
-    await user.type(screen.getByLabelText("Person 2"), "Alice");
-
-    const warning = screen.getByRole("alert");
-    expect(warning).toHaveTextContent(
-      "Both names are the same — are you sure?",
-    );
-  });
-
-  it("shows error with role=alert on API failure", async () => {
-    server.use(
-      http.post("/api/v1/persons/setup", () => {
-        return HttpResponse.json(
-          { error: { code: "VALIDATION_ERROR", message: "Name is required" } },
-          { status: 422 },
-        );
-      }),
-    );
-
-    renderWithProviders(<SetupPage />);
-    const user = userEvent.setup();
-    await fillForm(user);
-    await user.click(screen.getByRole("button", { name: "Get Started" }));
-
-    await waitFor(() => {
-      const alert = screen.getByRole("alert");
-      expect(alert).toHaveTextContent("Name is required");
+      expect(screen.getByRole("alert")).toHaveTextContent("Name is required");
     });
   });
 

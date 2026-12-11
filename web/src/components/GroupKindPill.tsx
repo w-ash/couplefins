@@ -2,7 +2,7 @@ import type { CategoryGroupResponseKind } from "@/api/generated/model";
 import { Pill } from "@/components/Pill";
 
 /** A group kind that is not spending, and the caption Settings shows for it. */
-export type NonSpendingKind = Exclude<CategoryGroupResponseKind, "expense">;
+type NonSpendingKind = Exclude<CategoryGroupResponseKind, "expense">;
 
 export const NON_SPENDING_CAPTION =
   "Excluded from spending, budgets, and settlement";

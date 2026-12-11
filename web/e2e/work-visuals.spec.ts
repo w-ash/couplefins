@@ -13,39 +13,27 @@
  * width; the plan model's figures are pushed once, with the sync job's token.
  */
 
-import { join } from "node:path";
 import {
   type APIRequestContext,
   expect,
   type Page,
-  request,
   test,
 } from "@playwright/test";
+import {
+  daysFromNow,
+  escapeRegExp,
+  login,
+  post,
+  setupCouple,
+  shoot,
+  signedIn,
+  VIEWPORTS,
+} from "./helpers";
 
-const API = process.env.E2E_API_URL ?? "http://localhost:8061";
-const SHOTS = process.env.E2E_SHOTS;
-const PASSWORD = "password";
 const WHY = { why: "Seeded for the test" };
 const RUN = Date.now().toString(36).slice(-3);
 
-const VIEWPORTS = [
-  { name: "phone", width: 390, height: 844 },
-  { name: "laptop", width: 1280, height: 800 },
-] as const;
-
-function daysFromNow(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 let alice: APIRequestContext;
-
-async function post<T = string>(path: string, data: unknown): Promise<T> {
-  const res = await alice.post(`/api/v1${path}`, { data });
-  expect(res.ok(), await res.text()).toBe(true);
-  return res.json();
-}
 
 async function setDate(id: string, kind: string, value: string, why: string) {
   const res = await alice.put(`/api/v1/work/items/${id}/dates/${kind}`, {
@@ -55,24 +43,11 @@ async function setDate(id: string, kind: string, value: string, why: string) {
 }
 
 test.beforeAll(async () => {
-  const anon = await request.newContext({ baseURL: API });
-  // A rerun finds the couple already set up; logging in is all it needs.
-  await anon.post("/api/v1/persons/setup", {
-    data: {
-      name1: "Alice",
-      name2: "Bob",
-      password1: PASSWORD,
-      password2: PASSWORD,
-    },
-  });
-  alice = await request.newContext({ baseURL: API });
-  const login = await alice.post("/api/v1/auth/login", {
-    data: { name: "Alice", password: PASSWORD },
-  });
-  expect(login.status(), await login.text()).toBe(200);
+  const anon = await setupCouple();
+  alice = await login("Alice");
 
   // The plan model's push: the yard drifts to 7% over its budget.
-  const issued = await post<{ secret: string }>("/tokens", {
+  const issued = await post<{ secret: string }>(alice, "/tokens", {
     name: `plan-model-${Date.now()}`,
     role: "sync",
     expires: "365d",
@@ -125,7 +100,7 @@ async function seed(width: string): Promise<Seeded> {
     id: string;
   };
   const item = (data: Record<string, unknown>) =>
-    post("/work/items", { ...WHY, ...data });
+    post(alice, "/work/items", { ...WHY, ...data });
   const shed = await item({
     type: "project",
     title: t("Build the shed"),
@@ -151,7 +126,7 @@ async function seed(width: string): Promise<Seeded> {
   await setDate(pad, "start", daysFromNow(4), "The plan");
   await setDate(pad, "finish", daysFromNow(8), "The plan");
   await setDate(pad, "finish", daysFromNow(15), "The concrete comes later");
-  await post(`/work/items/${pad}/links`, { ...WHY, blocker_id: fence });
+  await post(alice, `/work/items/${pad}/links`, { ...WHY, blocker_id: fence });
   const frame = await item({
     type: "task",
     title: t("Frame done"),
@@ -175,7 +150,10 @@ async function seed(width: string): Promise<Seeded> {
     title: t("Paint the shed"),
     parent_id: shed,
   });
-  await post(`/work/items/${paint}/links`, { ...WHY, blocker_id: oldPaint });
+  await post(alice, `/work/items/${paint}/links`, {
+    ...WHY,
+    blocker_id: oldPaint,
+  });
   const dropped = await alice.patch(`/api/v1/work/items/${oldPaint}`, {
     data: { ...WHY, changes: { status: "dropped" } },
   });
@@ -200,37 +178,18 @@ async function seed(width: string): Promise<Seeded> {
     await item({ type: "task", title: t(work), parent_id: id });
   }
 
-  const yard = await post<{ id: string }>("/work/places", {
+  const yard = await post<{ id: string }>(alice, "/work/places", {
     ...WHY,
     name: t("Back yard"),
   });
-  await post("/work/places", { ...WHY, name: t("Garage") });
+  await post(alice, "/work/places", { ...WHY, name: t("Garage") });
   for (const id of [pad, quote]) {
-    await post(`/work/items/${id}/places`, { ...WHY, place_id: yard.id });
-  }
-  return { shed, beds, t };
-}
-
-/**
- * Each page scrolls inside `main`; let it grow so a full-page shot holds it all, and hide
- * the phone's fixed bottom bar, which would sit over the middle of a tall shot.
- */
-const UNSCROLL =
-  'main{overflow:visible!important}.h-screen{height:auto!important;overflow:visible!important}nav[aria-label="Mobile navigation"]{display:none!important}';
-
-async function shoot(page: Page, name: string, width: string) {
-  if (!SHOTS) return;
-  const style = await page.addStyleTag({ content: UNSCROLL });
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(150);
-    await page.screenshot({
-      path: join(SHOTS, `${name}-${width}-${scheme}.png`),
-      fullPage: true,
+    await post(alice, `/work/items/${id}/places`, {
+      ...WHY,
+      place_id: yard.id,
     });
   }
-  await page.emulateMedia({ colorScheme: "light" });
-  await style.evaluate((el) => el.remove());
+  return { shed, beds, t };
 }
 
 for (const vp of VIEWPORTS) {
@@ -241,10 +200,7 @@ for (const vp of VIEWPORTS) {
 
     test.beforeAll(async ({ browser }) => {
       data = await seed(vp.name);
-      const context = await browser.newContext({
-        storageState: await alice.storageState(),
-        viewport: { width: vp.width, height: vp.height },
-      });
+      const context = await signedIn(browser, alice, vp);
       page = await context.newPage();
     });
 
@@ -263,7 +219,7 @@ for (const vp of VIEWPORTS) {
       await expect(map).toBeVisible();
       await expect(
         map.getByRole("link", {
-          name: new RegExp(`^${escape(data.t("Pour the pad"))},`),
+          name: new RegExp(`^${escapeRegExp(data.t("Pour the pad"))},`),
         }),
       ).toBeAttached();
       await expect(
@@ -345,7 +301,7 @@ for (const vp of VIEWPORTS) {
       ]) {
         await expect(
           tree.getByRole("link", {
-            name: new RegExp(`^${escape(data.t(title))},`),
+            name: new RegExp(`^${escapeRegExp(data.t(title))},`),
           }),
         ).toBeAttached();
       }
@@ -356,9 +312,4 @@ for (const vp of VIEWPORTS) {
       await shoot(page, "decision-tree", vp.name);
     });
   });
-}
-
-/** A title as a literal inside a regular expression. */
-function escape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

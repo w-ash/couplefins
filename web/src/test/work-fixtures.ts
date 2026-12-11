@@ -6,14 +6,11 @@ import type {
   CostLinesResponse,
   FirstViewLine,
   FirstViewResponse,
-  PersonResponse,
   TrackerResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
-import { ALICE_ID, BOB_ID } from "@/test/house-fixtures";
+import { ALICE_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
-
-export { ALICE_ID, BOB_ID };
 
 export const IDS = {
   shed: "10000000-0000-0000-0000-000000000001",
@@ -28,25 +25,6 @@ export const IDS = {
   firm: "20000000-0000-0000-0000-000000000001",
   yard: "30000000-0000-0000-0000-000000000001",
 };
-
-export const PERSONS: PersonResponse[] = [
-  {
-    id: ALICE_ID,
-    name: "Alice",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "",
-    apple_linked: false,
-  },
-  {
-    id: BOB_ID,
-    name: "Bob",
-    adjustment_account: "",
-    theme_preference: "system",
-    chat_voice: "",
-    apple_linked: false,
-  },
-];
 
 function makeLine(overrides: Partial<FirstViewLine> = {}): FirstViewLine {
   return {
@@ -317,7 +295,6 @@ export function makeChange(
   };
 }
 
-/** Serve the Work reads: the first view, the tracker, the people, and empty lists. */
 /** A cost line from the plan model, with no figures unless given. */
 export function makeCostLine(
   overrides: Partial<CostLineOut> = {},
@@ -407,8 +384,9 @@ const NO_COSTS: CostLinesResponse = {
   forecast: "0",
 };
 
-export const NO_AREAS: AreaViewResponse = { as_of: null, areas: [] };
+const NO_AREAS: AreaViewResponse = { as_of: null, areas: [] };
 
+/** Serve the Work reads: the first view, the tracker, the people, and empty lists. */
 export function serveWork({
   firstView = makeFirstView(),
   tracker = makeTracker(),
@@ -430,6 +408,16 @@ export function serveWork({
     http.get("/api/v1/work/areas", () => HttpResponse.json(areas)),
     http.get("/api/v1/work/items/:id/cost-lines", () =>
       HttpResponse.json(costs),
+    ),
+  );
+}
+
+/** The tracker read failing, as the API sends a server error. */
+export function trackerDown() {
+  return http.get("/api/v1/work/tracker", () =>
+    HttpResponse.json(
+      { error: { code: "INTERNAL_ERROR", message: "The tracker is down." } },
+      { status: 500 },
     ),
   );
 }

@@ -73,18 +73,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getPersonsResponse200 = {
-  data: PersonResponse[]
-  status: 200
-}
-
-export type getPersonsResponseSuccess = (getPersonsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getPersonsResponse = (getPersonsResponseSuccess)
-
 export const getGetPersonsUrl = () => {
 
 
@@ -96,9 +84,9 @@ export const getGetPersonsUrl = () => {
 /**
  * @summary Get Persons
  */
-export const getPersons = async ( options?: Parameters<typeof customFetch>[1]): Promise<getPersonsResponse> => {
+export const getPersons = async ( options?: Parameters<typeof customFetch>[1]): Promise<PersonResponse[]> => {
 
-  return customFetch<getPersonsResponse>(getGetPersonsUrl(),
+  return customFetch<PersonResponse[]>(getGetPersonsUrl(),
   {
     ...options,
     method: 'GET'
@@ -185,25 +173,6 @@ export function useGetPersons<TData = Awaited<ReturnType<typeof getPersons>>, TE
 
 
 
-export type setupCoupleResponse201 = {
-  data: PersonResponse[]
-  status: 201
-}
-
-export type setupCoupleResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type setupCoupleResponseSuccess = (setupCoupleResponse201) & {
-  headers: Headers;
-};
-export type setupCoupleResponseError = (setupCoupleResponse422) & {
-  headers: Headers;
-};
-
-export type setupCoupleResponse = (setupCoupleResponseSuccess | setupCoupleResponseError)
-
 export const getSetupCoupleUrl = () => {
 
 
@@ -215,9 +184,9 @@ export const getSetupCoupleUrl = () => {
 /**
  * @summary Setup Couple
  */
-export const setupCouple = async (setupCoupleRequest: SetupCoupleRequest, options?: Parameters<typeof customFetch>[1]): Promise<setupCoupleResponse> => {
+export const setupCouple = async (setupCoupleRequest: SetupCoupleRequest, options?: Parameters<typeof customFetch>[1]): Promise<PersonResponse[]> => {
 
-  return customFetch<setupCoupleResponse>(getSetupCoupleUrl(),
+  return customFetch<PersonResponse[]>(getSetupCoupleUrl(),
   {
     ...options,
     method: 'POST',
@@ -275,26 +244,7 @@ export const useSetupCouple = <TError = HTTPValidationError,
       > => {
       return useMutation(getSetupCoupleMutationOptions(options), queryClient);
     }
-    export type updatePersonResponse200 = {
-  data: PersonResponse
-  status: 200
-}
-
-export type updatePersonResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type updatePersonResponseSuccess = (updatePersonResponse200) & {
-  headers: Headers;
-};
-export type updatePersonResponseError = (updatePersonResponse422) & {
-  headers: Headers;
-};
-
-export type updatePersonResponse = (updatePersonResponseSuccess | updatePersonResponseError)
-
-export const getUpdatePersonUrl = (personId: string,) => {
+    export const getUpdatePersonUrl = (personId: string,) => {
 
 
 
@@ -306,9 +256,9 @@ export const getUpdatePersonUrl = (personId: string,) => {
  * @summary Update Person
  */
 export const updatePerson = async (personId: string,
-    updatePersonRequest: UpdatePersonRequest, options?: Parameters<typeof customFetch>[1]): Promise<updatePersonResponse> => {
+    updatePersonRequest: UpdatePersonRequest, options?: Parameters<typeof customFetch>[1]): Promise<PersonResponse> => {
 
-  return customFetch<updatePersonResponse>(getUpdatePersonUrl(personId),
+  return customFetch<PersonResponse>(getUpdatePersonUrl(personId),
   {
     ...options,
     method: 'PATCH',
@@ -366,26 +316,7 @@ export const useUpdatePerson = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdatePersonMutationOptions(options), queryClient);
     }
-    export type previewAdjustmentsResponse200 = {
-  data: AdjustmentPreviewResponse
-  status: 200
-}
-
-export type previewAdjustmentsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type previewAdjustmentsResponseSuccess = (previewAdjustmentsResponse200) & {
-  headers: Headers;
-};
-export type previewAdjustmentsResponseError = (previewAdjustmentsResponse422) & {
-  headers: Headers;
-};
-
-export type previewAdjustmentsResponse = (previewAdjustmentsResponseSuccess | previewAdjustmentsResponseError)
-
-export const getPreviewAdjustmentsUrl = (personId: string,
+    export const getPreviewAdjustmentsUrl = (personId: string,
     year: number,
     month: number,) => {
 
@@ -400,9 +331,9 @@ export const getPreviewAdjustmentsUrl = (personId: string,
  */
 export const previewAdjustments = async (personId: string,
     year: number,
-    month: number, options?: Parameters<typeof customFetch>[1]): Promise<previewAdjustmentsResponse> => {
+    month: number, options?: Parameters<typeof customFetch>[1]): Promise<AdjustmentPreviewResponse> => {
 
-  return customFetch<previewAdjustmentsResponse>(getPreviewAdjustmentsUrl(personId,year,month),
+  return customFetch<AdjustmentPreviewResponse>(getPreviewAdjustmentsUrl(personId,year,month),
   {
     ...options,
     method: 'GET'
@@ -501,25 +432,6 @@ export function usePreviewAdjustments<TData = Awaited<ReturnType<typeof previewA
 
 
 
-export type exportAdjustmentsResponse200 = {
-  data: unknown
-  status: 200
-}
-
-export type exportAdjustmentsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type exportAdjustmentsResponseSuccess = (exportAdjustmentsResponse200) & {
-  headers: Headers;
-};
-export type exportAdjustmentsResponseError = (exportAdjustmentsResponse422) & {
-  headers: Headers;
-};
-
-export type exportAdjustmentsResponse = (exportAdjustmentsResponseSuccess | exportAdjustmentsResponseError)
-
 export const getExportAdjustmentsUrl = (personId: string,
     year: number,
     month: number,) => {
@@ -535,9 +447,9 @@ export const getExportAdjustmentsUrl = (personId: string,
  */
 export const exportAdjustments = async (personId: string,
     year: number,
-    month: number, options?: Parameters<typeof customFetch>[1]): Promise<exportAdjustmentsResponse> => {
+    month: number, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
 
-  return customFetch<exportAdjustmentsResponse>(getExportAdjustmentsUrl(personId,year,month),
+  return customFetch<unknown>(getExportAdjustmentsUrl(personId,year,month),
   {
     ...options,
     method: 'GET'

@@ -1,15 +1,15 @@
-import { Check, Copy, Loader2 } from "lucide-react";
-import { memo, useCallback } from "react";
+import { Loader2 } from "lucide-react";
+import { memo } from "react";
 import { Streamdown } from "streamdown";
+import { CopyButton } from "@/components/CopyButton";
 import "streamdown/styles.css";
-import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import type {
   ChatMessage as ChatMessageType,
   ConfirmationState,
 } from "@/lib/chat";
 import { cn } from "@/lib/cn";
 import { stripUserData } from "@/lib/format";
-import { CodeExecutionCard } from "./CodeExecutionCard";
+import { CodeExecutionCard, monoBlockClass } from "./CodeExecutionCard";
 import { ToolCallIndicator } from "./ToolCallIndicator";
 import { ToolResultCard } from "./ToolResultCard";
 
@@ -61,10 +61,7 @@ const markdownComponents = {
     </blockquote>
   ),
   pre: ({ children, ...props }: React.HTMLAttributes<HTMLPreElement>) => (
-    <pre
-      className="mb-2 overflow-x-auto rounded-lg bg-background p-3 font-mono text-xs leading-normal last:mb-0"
-      {...props}
-    >
+    <pre className={cn(monoBlockClass, "mb-2 last:mb-0")} {...props}>
       {children}
     </pre>
   ),
@@ -129,31 +126,6 @@ const markdownComponents = {
   ),
 };
 
-function CopyButton({ content }: { content: string }) {
-  const { copied, markCopied } = useCopyFeedback();
-
-  const handleCopy = useCallback(async () => {
-    await navigator.clipboard.writeText(content);
-    markCopied();
-  }, [content, markCopied]);
-
-  return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      title={copied ? "Copied" : "Copy"}
-      aria-label={copied ? "Copied" : "Copy message"}
-      className={cn(
-        "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:text-foreground",
-        "max-md:size-11",
-        "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100",
-      )}
-    >
-      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-    </button>
-  );
-}
-
 // Memoized: the store's updateMessage preserves identity of untouched
 // messages, so streaming one message no longer re-renders the whole list.
 export const ChatMessage = memo(function ChatMessage({
@@ -163,9 +135,9 @@ export const ChatMessage = memo(function ChatMessage({
   onCancel,
 }: {
   message: ChatMessageType;
-  confirmationStates?: Record<string, ConfirmationState>;
-  onConfirm?: (actionId: string) => void;
-  onCancel?: (actionId: string) => void;
+  confirmationStates: Record<string, ConfirmationState>;
+  onConfirm: (actionId: string) => void;
+  onCancel: (actionId: string) => void;
 }) {
   const isUser = message.role === "user";
   // The model sees user_data tags in its tool results and may echo them
@@ -226,24 +198,25 @@ export const ChatMessage = memo(function ChatMessage({
               <ToolCallIndicator key={tc.id} toolCall={tc} />
             ))}
           </div>
-          {message.toolCalls.map((tc) => {
-            const result = tc.result as Record<string, unknown> | undefined;
-            const actionId = result?.action_id as string | undefined;
-            return (
-              <ToolResultCard
-                key={`result-${tc.id}`}
-                toolCall={tc}
-                confirmationState={
-                  actionId ? confirmationStates?.[actionId] : undefined
-                }
-                onConfirm={onConfirm}
-                onCancel={onCancel}
-              />
-            );
-          })}
+          {message.toolCalls.map((tc) => (
+            <ToolResultCard
+              key={`result-${tc.id}`}
+              toolCall={tc}
+              confirmationStates={confirmationStates}
+              onConfirm={onConfirm}
+              onCancel={onCancel}
+            />
+          ))}
         </div>
       )}
-      {showCopy && <CopyButton content={content} />}
+      {showCopy && (
+        <CopyButton
+          iconOnly
+          label="Copy message"
+          onCopy={() => navigator.clipboard.writeText(content)}
+          className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
+        />
+      )}
     </div>
   );
 });

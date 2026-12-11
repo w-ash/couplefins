@@ -1,18 +1,20 @@
 import { Link } from "react-router";
-import { formatCurrency } from "@/lib/format";
-import type { SliceDatum } from "@/lib/spending-flow";
+import { cn } from "@/lib/cn";
+import { formatCurrency, formatPercent } from "@/lib/format";
+import type { DrillTo, SliceDatum } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
+
+const rowClass =
+  "block rounded-md px-1.5 py-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Proportional horizontal bars, biggest first — the most readable form for
  * a dozen rows. Each row links to its transactions; a drillable row drills. */
 export function SpendingBars({
   slices,
-  canDrill,
-  onDrill,
+  drill,
 }: {
   slices: SliceDatum[];
-  canDrill?: (slice: SliceDatum) => boolean;
-  onDrill?: (slice: SliceDatum) => void;
+  drill: DrillTo;
 }) {
   // "Everything else" comes last but can outweigh the largest single slice.
   const max = Math.max(0, ...slices.map((s) => s.amount));
@@ -27,7 +29,7 @@ export function SpendingBars({
               <span className="shrink-0 tabular-nums text-foreground">
                 {formatCurrency(slice.amount)}
                 <span className="ml-1.5 text-xs text-muted-foreground">
-                  {Math.round(slice.share * 100)}%
+                  {formatPercent(slice.share * 100, 0)}
                 </span>
               </span>
             </div>
@@ -39,20 +41,19 @@ export function SpendingBars({
             </div>
           </>
         );
-        const className =
-          "block rounded-md px-1.5 py-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+        const open = drill(slice);
         return (
           <li key={slice.id}>
-            {canDrill?.(slice) && onDrill ? (
+            {open ? (
               <button
                 type="button"
-                className={`w-full text-left ${className}`}
-                onClick={() => onDrill(slice)}
+                className={cn("w-full text-left", rowClass)}
+                onClick={open}
               >
                 {body}
               </button>
             ) : (
-              <Link to={buildTransactionsUrl(slice.link)} className={className}>
+              <Link to={buildTransactionsUrl(slice.link)} className={rowClass}>
                 {body}
               </Link>
             )}

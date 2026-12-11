@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { ChangeResponse, UndoResponse } from "@/api/generated/model";
 import {
   useGetAgentChanges,
@@ -6,18 +6,14 @@ import {
   useSettleChange,
   useUndoChange,
 } from "@/api/generated/work/work";
+import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
-import { Card } from "@/components/Card";
-import { SectionHeader } from "@/components/SectionHeader";
-import { WarningBanner } from "@/components/WarningBanner";
-import { formatShortDate } from "@/lib/format";
-import {
-  changeAuthor,
-  changeWords,
-  useInvalidateWork,
-  valueText,
-} from "@/lib/work";
-import { RefusalError } from "./fields";
+import { FormError } from "@/components/form";
+import { Loaded, type QueryState } from "@/components/Page";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
+import { dotted, formatDateTime } from "@/lib/format";
+import { useInvalidate, useSaved } from "@/lib/query-keys";
+import { changeAuthor, changeWords, valueText } from "@/lib/work";
 
 /** One agent change: the record, the change in words, its source, when, and why. */
 function ChangeSummary({
@@ -35,13 +31,11 @@ function ChangeSummary({
       </p>
       <p className="text-sm text-foreground">{words ?? "Made this item"}</p>
       <p className="text-xs text-muted-foreground">
-        {[
+        {dotted(
           changeAuthor(change, names),
           change.source,
-          formatShortDate(change.at),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+          formatDateTime(change.at),
+        )}
       </p>
       <p className="text-xs text-muted-foreground">{change.why}</p>
     </div>
@@ -53,98 +47,113 @@ function ReviewCard({
   title,
   description,
   empty,
-  count,
+  query,
+  label,
   children,
 }: {
   id: string;
   title: string;
   description: string;
   empty: string;
-  count: number;
-  children: React.ReactNode;
+  query: QueryState<ChangeResponse[]>;
+  label: string;
+  children: (changes: ChangeResponse[]) => ReactNode;
 }) {
   return (
-    <Card as="section" aria-labelledby={id}>
-      <SectionHeader id={id} title={title} />
-      <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-      {count === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border-muted">{children}</ul>
-      )}
-    </Card>
+    <Section id={id} title={title} description={description}>
+      <Loaded query={query} label={label} inline>
+        {(changes) =>
+          changes.length === 0 ? (
+            <SectionEmpty>{empty}</SectionEmpty>
+          ) : (
+            <SectionList>{children(changes)}</SectionList>
+          )
+        }
+      </Loaded>
+    </Section>
   );
 }
 
 /** Agent changes held for the reader, each applied or refused. */
 export function HeldChanges({ names }: { names: Map<string, string> }) {
-  const invalidate = useInvalidateWork();
-  const { data } = useGetHeld();
-  const held = data?.status === 200 ? data.data : [];
-  const settle = useSettleChange({ mutation: { onSuccess: invalidate } });
+  const query = useGetHeld();
+  const settle = useSettleChange(useSaved("work"));
   return (
     <ReviewCard
       id="work-held"
       title="Held for you"
       description="Changes an agent asked for that wait on you."
       empty="Nothing is held for you."
-      count={held.length}
+      query={query}
+      label="Loading held changes..."
     >
-      {held.map((change) => {
-        const stale =
-          change.value_read !== null && change.value_read !== change.old_value;
-        return (
-          <li key={change.id} className="space-y-2 py-3">
-            <ChangeSummary change={change} names={names} />
-            {stale && (
-              <WarningBanner
-                role="status"
-                title="Changed since the agent read it"
-              >
-                <p className="text-sm text-warning-muted-foreground">
-                  The agent read{" "}
-                  <strong>
-                    {valueText(change.field, change.value_read, names)}
-                  </strong>
-                  ; it is now{" "}
-                  <strong>
-                    {valueText(change.field, change.old_value, names)}
-                  </strong>
-                  .
-                </p>
-              </WarningBanner>
-            )}
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                disabled={settle.isPending}
-                onClick={() =>
-                  settle.mutate({ changeId: change.id, data: { apply: true } })
-                }
-              >
-                Apply
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={settle.isPending}
-                onClick={() =>
-                  settle.mutate({ changeId: change.id, data: { apply: false } })
-                }
-              >
-                Refuse
-              </Button>
-            </div>
-          </li>
-        );
-      })}
-      {settle.isError && (
-        <li className="py-2">
-          <RefusalError
-            error={settle.error}
-            fallback="Could not settle the change"
-          />
-        </li>
+      {(held) => (
+        <>
+          {held.map((change) => {
+            const stale =
+              change.value_read !== null &&
+              change.value_read !== change.old_value;
+            return (
+              <li key={change.id} className="space-y-2 py-3">
+                <ChangeSummary change={change} names={names} />
+                {stale && (
+                  <Banner
+                    tone="warning"
+                    role="status"
+                    title="Changed since the agent read it"
+                  >
+                    <p>
+                      The agent read{" "}
+                      <strong>
+                        {valueText(change.field, change.value_read, names)}
+                      </strong>
+                      ; it is now{" "}
+                      <strong>
+                        {valueText(change.field, change.old_value, names)}
+                      </strong>
+                      .
+                    </p>
+                  </Banner>
+                )}
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    disabled={settle.isPending}
+                    onClick={() =>
+                      settle.mutate({
+                        changeId: change.id,
+                        data: { apply: true },
+                      })
+                    }
+                  >
+                    Apply
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={settle.isPending}
+                    onClick={() =>
+                      settle.mutate({
+                        changeId: change.id,
+                        data: { apply: false },
+                      })
+                    }
+                  >
+                    Refuse
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+          {settle.isError && (
+            <li className="py-2">
+              <FormError
+                error={settle.error}
+                fallback="Could not settle the change"
+              />
+            </li>
+          )}
+        </>
       )}
     </ReviewCard>
   );
@@ -152,16 +161,13 @@ export function HeldChanges({ names }: { names: Map<string, string> }) {
 
 /** Agent changes on the reader's items, each with an Undo. */
 export function AgentChanges({ names }: { names: Map<string, string> }) {
-  const invalidate = useInvalidateWork();
-  const { data } = useGetAgentChanges();
-  const changes = data?.status === 200 ? data.data : [];
+  const invalidate = useInvalidate("work");
+  const query = useGetAgentChanges();
   const [kept, setKept] = useState<Record<string, UndoResponse>>({});
   const undo = useUndoChange({
     mutation: {
       onSuccess: (res, { changeId }) => {
-        if (res.status === 200 && !res.data.undone) {
-          setKept((k) => ({ ...k, [changeId]: res.data }));
-        }
+        if (!res.undone) setKept((k) => ({ ...k, [changeId]: res }));
         invalidate();
       },
     },
@@ -172,47 +178,56 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
       title="Agent changes on your items"
       description="Applied at once; undo any of them."
       empty="No agent has changed your items."
-      count={changes.length}
+      query={query}
+      label="Loading agent changes..."
     >
-      {changes.map((change) => {
-        const result = kept[change.id];
-        return (
-          <li key={change.id} className="space-y-2 py-3">
-            <ChangeSummary change={change} names={names} />
-            {result ? (
-              <WarningBanner role="status" title="Not undone: changed since">
-                <p className="text-sm text-warning-muted-foreground">
-                  The agent set{" "}
-                  <strong>
-                    {valueText(change.field, result.agent_value, names)}
-                  </strong>
-                  ; it is now{" "}
-                  <strong>
-                    {valueText(change.field, result.current_value, names)}
-                  </strong>
-                  .
-                </p>
-              </WarningBanner>
-            ) : (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={undo.isPending}
-                onClick={() => undo.mutate({ changeId: change.id })}
-              >
-                Undo
-              </Button>
-            )}
-          </li>
-        );
-      })}
-      {undo.isError && (
-        <li className="py-2">
-          <RefusalError
-            error={undo.error}
-            fallback="Could not undo the change"
-          />
-        </li>
+      {(changes) => (
+        <>
+          {changes.map((change) => {
+            const result = kept[change.id];
+            return (
+              <li key={change.id} className="space-y-2 py-3">
+                <ChangeSummary change={change} names={names} />
+                {result ? (
+                  <Banner
+                    tone="warning"
+                    role="status"
+                    title="Not undone: changed since"
+                  >
+                    <p>
+                      The agent set{" "}
+                      <strong>
+                        {valueText(change.field, result.agent_value, names)}
+                      </strong>
+                      ; it is now{" "}
+                      <strong>
+                        {valueText(change.field, result.current_value, names)}
+                      </strong>
+                      .
+                    </p>
+                  </Banner>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={undo.isPending}
+                    onClick={() => undo.mutate({ changeId: change.id })}
+                  >
+                    Undo
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+          {undo.isError && (
+            <li className="py-2">
+              <FormError
+                error={undo.error}
+                fallback="Could not undo the change"
+              />
+            </li>
+          )}
+        </>
       )}
     </ReviewCard>
   );

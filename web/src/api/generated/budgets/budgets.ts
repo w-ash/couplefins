@@ -76,25 +76,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getBudgetOverviewResponse200 = {
-  data: BudgetOverviewResponse
-  status: 200
-}
-
-export type getBudgetOverviewResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type getBudgetOverviewResponseSuccess = (getBudgetOverviewResponse200) & {
-  headers: Headers;
-};
-export type getBudgetOverviewResponseError = (getBudgetOverviewResponse422) & {
-  headers: Headers;
-};
-
-export type getBudgetOverviewResponse = (getBudgetOverviewResponseSuccess | getBudgetOverviewResponseError)
-
 export const getGetBudgetOverviewUrl = (params?: GetBudgetOverviewParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -113,9 +94,9 @@ export const getGetBudgetOverviewUrl = (params?: GetBudgetOverviewParams,) => {
 /**
  * @summary Get Budget Overview
  */
-export const getBudgetOverview = async (params?: GetBudgetOverviewParams, options?: Parameters<typeof customFetch>[1]): Promise<getBudgetOverviewResponse> => {
+export const getBudgetOverview = async (params?: GetBudgetOverviewParams, options?: Parameters<typeof customFetch>[1]): Promise<BudgetOverviewResponse> => {
 
-  return customFetch<getBudgetOverviewResponse>(getGetBudgetOverviewUrl(params),
+  return customFetch<BudgetOverviewResponse>(getGetBudgetOverviewUrl(params),
   {
     ...options,
     method: 'GET'
@@ -202,18 +183,6 @@ export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudget
 
 
 
-export type getBudgetsResponse200 = {
-  data: BudgetResponse[]
-  status: 200
-}
-
-export type getBudgetsResponseSuccess = (getBudgetsResponse200) & {
-  headers: Headers;
-};
-;
-
-export type getBudgetsResponse = (getBudgetsResponseSuccess)
-
 export const getGetBudgetsUrl = () => {
 
 
@@ -225,9 +194,9 @@ export const getGetBudgetsUrl = () => {
 /**
  * @summary Get Budgets
  */
-export const getBudgets = async ( options?: Parameters<typeof customFetch>[1]): Promise<getBudgetsResponse> => {
+export const getBudgets = async ( options?: Parameters<typeof customFetch>[1]): Promise<BudgetResponse[]> => {
 
-  return customFetch<getBudgetsResponse>(getGetBudgetsUrl(),
+  return customFetch<BudgetResponse[]>(getGetBudgetsUrl(),
   {
     ...options,
     method: 'GET'
@@ -314,25 +283,6 @@ export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TE
 
 
 
-export type postBudgetResponse201 = {
-  data: BudgetResponse
-  status: 201
-}
-
-export type postBudgetResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type postBudgetResponseSuccess = (postBudgetResponse201) & {
-  headers: Headers;
-};
-export type postBudgetResponseError = (postBudgetResponse422) & {
-  headers: Headers;
-};
-
-export type postBudgetResponse = (postBudgetResponseSuccess | postBudgetResponseError)
-
 export const getPostBudgetUrl = () => {
 
 
@@ -344,9 +294,9 @@ export const getPostBudgetUrl = () => {
 /**
  * @summary Post Budget
  */
-export const postBudget = async (saveBudgetRequest: SaveBudgetRequest, options?: Parameters<typeof customFetch>[1]): Promise<postBudgetResponse> => {
+export const postBudget = async (saveBudgetRequest: SaveBudgetRequest, options?: Parameters<typeof customFetch>[1]): Promise<BudgetResponse> => {
 
-  return customFetch<postBudgetResponse>(getPostBudgetUrl(),
+  return customFetch<BudgetResponse>(getPostBudgetUrl(),
   {
     ...options,
     method: 'POST',
@@ -404,26 +354,7 @@ export const usePostBudget = <TError = HTTPValidationError,
       > => {
       return useMutation(getPostBudgetMutationOptions(options), queryClient);
     }
-    export type copyBudgetsResponse201 = {
-  data: CopyBudgetsResponse
-  status: 201
-}
-
-export type copyBudgetsResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type copyBudgetsResponseSuccess = (copyBudgetsResponse201) & {
-  headers: Headers;
-};
-export type copyBudgetsResponseError = (copyBudgetsResponse422) & {
-  headers: Headers;
-};
-
-export type copyBudgetsResponse = (copyBudgetsResponseSuccess | copyBudgetsResponseError)
-
-export const getCopyBudgetsUrl = () => {
+    export const getCopyBudgetsUrl = () => {
 
 
 
@@ -434,9 +365,9 @@ export const getCopyBudgetsUrl = () => {
 /**
  * @summary Copy Budgets
  */
-export const copyBudgets = async (copyBudgetsRequest: CopyBudgetsRequest, options?: Parameters<typeof customFetch>[1]): Promise<copyBudgetsResponse> => {
+export const copyBudgets = async (copyBudgetsRequest: CopyBudgetsRequest, options?: Parameters<typeof customFetch>[1]): Promise<CopyBudgetsResponse> => {
 
-  return customFetch<copyBudgetsResponse>(getCopyBudgetsUrl(),
+  return customFetch<CopyBudgetsResponse>(getCopyBudgetsUrl(),
   {
     ...options,
     method: 'POST',
@@ -494,26 +425,7 @@ export const useCopyBudgets = <TError = HTTPValidationError,
       > => {
       return useMutation(getCopyBudgetsMutationOptions(options), queryClient);
     }
-    export type putBudgetResponse200 = {
-  data: BudgetResponse
-  status: 200
-}
-
-export type putBudgetResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type putBudgetResponseSuccess = (putBudgetResponse200) & {
-  headers: Headers;
-};
-export type putBudgetResponseError = (putBudgetResponse422) & {
-  headers: Headers;
-};
-
-export type putBudgetResponse = (putBudgetResponseSuccess | putBudgetResponseError)
-
-export const getPutBudgetUrl = (budgetId: string,) => {
+    export const getPutBudgetUrl = (budgetId: string,) => {
 
 
 
@@ -525,9 +437,9 @@ export const getPutBudgetUrl = (budgetId: string,) => {
  * @summary Put Budget
  */
 export const putBudget = async (budgetId: string,
-    updateBudgetRequest: UpdateBudgetRequest, options?: Parameters<typeof customFetch>[1]): Promise<putBudgetResponse> => {
+    updateBudgetRequest: UpdateBudgetRequest, options?: Parameters<typeof customFetch>[1]): Promise<BudgetResponse> => {
 
-  return customFetch<putBudgetResponse>(getPutBudgetUrl(budgetId),
+  return customFetch<BudgetResponse>(getPutBudgetUrl(budgetId),
   {
     ...options,
     method: 'PUT',
@@ -585,26 +497,7 @@ export const usePutBudget = <TError = HTTPValidationError,
       > => {
       return useMutation(getPutBudgetMutationOptions(options), queryClient);
     }
-    export type deleteBudgetResponse204 = {
-  data: void
-  status: 204
-}
-
-export type deleteBudgetResponse422 = {
-  data: HTTPValidationError
-  status: 422
-}
-
-export type deleteBudgetResponseSuccess = (deleteBudgetResponse204) & {
-  headers: Headers;
-};
-export type deleteBudgetResponseError = (deleteBudgetResponse422) & {
-  headers: Headers;
-};
-
-export type deleteBudgetResponse = (deleteBudgetResponseSuccess | deleteBudgetResponseError)
-
-export const getDeleteBudgetUrl = (budgetId: string,) => {
+    export const getDeleteBudgetUrl = (budgetId: string,) => {
 
 
 
@@ -615,9 +508,9 @@ export const getDeleteBudgetUrl = (budgetId: string,) => {
 /**
  * @summary Delete Budget
  */
-export const deleteBudget = async (budgetId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteBudgetResponse> => {
+export const deleteBudget = async (budgetId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<deleteBudgetResponse>(getDeleteBudgetUrl(budgetId),
+  return customFetch<void>(getDeleteBudgetUrl(budgetId),
   {
     ...options,
     method: 'DELETE'

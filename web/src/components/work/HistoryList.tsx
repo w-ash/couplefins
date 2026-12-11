@@ -1,8 +1,8 @@
 import type { ChangeResponse } from "@/api/generated/model";
 import { useGetHistory } from "@/api/generated/work/work";
-import { Card } from "@/components/Card";
+import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
-import { SectionHeader } from "@/components/SectionHeader";
+import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { formatDateTime } from "@/lib/format";
 import { changeAuthor, changeWords } from "@/lib/work";
 
@@ -42,39 +42,41 @@ export function HistoryList({
   recordId: string;
   names: Map<string, string>;
 }) {
-  const { data } = useGetHistory(recordId);
-  const changes = data?.status === 200 ? data.data : [];
-  const list = entries(changes, names);
+  const query = useGetHistory(recordId);
   return (
-    <Card as="section" aria-labelledby="work-history">
-      <SectionHeader id="work-history" title="History" />
-      {list.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">No changes yet.</p>
-      ) : (
-        <ol className="mt-2 divide-y divide-border-muted">
-          {list.map(({ key, first, lines }) => (
-            <li key={key} className="space-y-1 py-2.5 text-sm">
-              <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">
-                  {changeAuthor(first, names)}
-                </span>
-                {first.source && <span>{first.source}</span>}
-                <time dateTime={first.at}>{formatDateTime(first.at)}</time>
-                {STATE_WORDS[first.state] && (
-                  <Pill>{STATE_WORDS[first.state]}</Pill>
-                )}
-              </p>
-              <p className="text-foreground">{first.why}</p>
-              <ul className="text-muted-foreground">
-                {lines.map((line, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: lines of one entry never reorder
-                  <li key={i}>{line}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Card>
+    <Section id="work-history" title="History">
+      <Loaded query={query} label="Loading changes..." inline>
+        {(changes) => {
+          const list = entries(changes, names);
+          return list.length === 0 ? (
+            <SectionEmpty>No changes yet.</SectionEmpty>
+          ) : (
+            <SectionList ordered>
+              {list.map(({ key, first, lines }) => (
+                <li key={key} className="space-y-1 py-2.5 text-sm">
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground">
+                      {changeAuthor(first, names)}
+                    </span>
+                    {first.source && <span>{first.source}</span>}
+                    <time dateTime={first.at}>{formatDateTime(first.at)}</time>
+                    {STATE_WORDS[first.state] && (
+                      <Pill>{STATE_WORDS[first.state]}</Pill>
+                    )}
+                  </p>
+                  <p className="text-foreground">{first.why}</p>
+                  <ul className="text-muted-foreground">
+                    {lines.map((line, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: lines of one entry never reorder
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </SectionList>
+          );
+        }}
+      </Loaded>
+    </Section>
   );
 }

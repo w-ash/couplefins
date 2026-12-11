@@ -1,23 +1,23 @@
-import { type FormEvent, useState } from "react";
-import { errorMessage } from "@/api/client";
+import { type FormEvent, type ReactNode, useState } from "react";
 import {
   useChangePassword,
   useResetPartnerPassword,
 } from "@/api/generated/auth/auth";
 import { useGetPersons } from "@/api/generated/persons/persons";
+import { useTemporary } from "@/hooks/useTemporary";
 import { useIdentityStore } from "@/lib/identity";
-import { baseInputClass, inputErrorClass } from "@/lib/input-styles";
-import { getPasswordErrors, MIN_PASSWORD_LENGTH } from "@/lib/password";
+import { getPasswordErrors } from "@/lib/password";
 import { AppleIdSettings, useAppleEnabled } from "./AppleSignIn";
 import { Button } from "./Button";
-import { InlineError } from "./InlineError";
+import { Field, FormError, NewPasswordFields } from "./form";
 import { InlineSuccess } from "./InlineSuccess";
+import { PasswordInput } from "./PasswordInput";
 
 function ChangeMyPassword() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useTemporary(false);
 
   const mutation = useChangePassword({
     mutation: {
@@ -32,86 +32,38 @@ function ChangeMyPassword() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setSuccess(false);
     if (!canSubmit) return;
     mutation.mutate({
       data: { current_password: currentPassword, new_password: newPassword },
     });
   }
 
-  const { tooShort, mismatch, isValid } = getPasswordErrors(
-    newPassword,
-    confirmPassword,
-  );
+  const { isValid } = getPasswordErrors(newPassword, confirmPassword);
   const canSubmit = currentPassword && isValid && !mutation.isPending;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label
-          htmlFor="current-pw"
-          className="mb-1.5 block text-sm text-secondary-foreground"
-        >
-          Current password
-        </label>
-        <input
-          id="current-pw"
-          type="password"
+      <Field label="Current password">
+        <PasswordInput
           autoComplete="current-password"
           value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
+          onChange={setCurrentPassword}
           disabled={mutation.isPending}
-          className={`w-full ${baseInputClass}`}
         />
-      </div>
-      <div>
-        <label
-          htmlFor="new-pw"
-          className="mb-1.5 block text-sm text-secondary-foreground"
-        >
-          New password
-        </label>
-        <input
-          id="new-pw"
-          type="password"
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          disabled={mutation.isPending}
-          className={`w-full ${baseInputClass} ${tooShort ? inputErrorClass : ""}`}
-        />
-        {tooShort && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            At least {MIN_PASSWORD_LENGTH} characters
-          </p>
-        )}
-      </div>
-      <div>
-        <label
-          htmlFor="confirm-new-pw"
-          className="mb-1.5 block text-sm text-secondary-foreground"
-        >
-          Confirm new password
-        </label>
-        <input
-          id="confirm-new-pw"
-          type="password"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          disabled={mutation.isPending}
-          className={`w-full ${baseInputClass} ${mismatch ? inputErrorClass : ""}`}
-        />
-        {mismatch && (
-          <p className="mt-1 text-xs text-negative">Passwords don't match</p>
-        )}
-      </div>
+      </Field>
+      <NewPasswordFields
+        label="New password"
+        password={newPassword}
+        confirm={confirmPassword}
+        onPassword={setNewPassword}
+        onConfirm={setConfirmPassword}
+        disabled={mutation.isPending}
+      />
       <div aria-live="polite" aria-atomic="true">
-        {mutation.error && (
-          <InlineError>
-            {errorMessage(mutation.error, "Failed to change password")}
-          </InlineError>
-        )}
+        <FormError
+          error={mutation.error}
+          fallback="Failed to change password"
+        />
         {success && <InlineSuccess>Password changed</InlineSuccess>}
       </div>
       <Button
@@ -129,13 +81,12 @@ function ChangeMyPassword() {
 
 function ResetPartnerPassword() {
   const currentPersonId = useIdentityStore((s) => s.currentPersonId);
-  const { data: personsResponse } = useGetPersons();
-  const persons = personsResponse?.data;
+  const { data: persons } = useGetPersons();
 
   const partner = persons?.find((p) => p.id !== currentPersonId);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useTemporary(false);
 
   const mutation = useResetPartnerPassword({
     mutation: {
@@ -149,15 +100,11 @@ function ResetPartnerPassword() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setSuccess(false);
     if (!canSubmit) return;
     mutation.mutate({ data: { new_password: newPassword } });
   }
 
-  const { tooShort, mismatch, isValid } = getPasswordErrors(
-    newPassword,
-    confirmPassword,
-  );
+  const { isValid } = getPasswordErrors(newPassword, confirmPassword);
   const canSubmit = isValid && !mutation.isPending;
 
   return (
@@ -166,54 +113,16 @@ function ResetPartnerPassword() {
         Reset {partner?.name ?? "your partner"}'s password. They'll need the new
         password to log in.
       </p>
-      <div>
-        <label
-          htmlFor="partner-new-pw"
-          className="mb-1.5 block text-sm text-secondary-foreground"
-        >
-          New password for {partner?.name ?? "partner"}
-        </label>
-        <input
-          id="partner-new-pw"
-          type="password"
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          disabled={mutation.isPending}
-          className={`w-full ${baseInputClass} ${tooShort ? inputErrorClass : ""}`}
-        />
-        {tooShort && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            At least {MIN_PASSWORD_LENGTH} characters
-          </p>
-        )}
-      </div>
-      <div>
-        <label
-          htmlFor="partner-confirm-pw"
-          className="mb-1.5 block text-sm text-secondary-foreground"
-        >
-          Confirm password
-        </label>
-        <input
-          id="partner-confirm-pw"
-          type="password"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          disabled={mutation.isPending}
-          className={`w-full ${baseInputClass} ${mismatch ? inputErrorClass : ""}`}
-        />
-        {mismatch && (
-          <p className="mt-1 text-xs text-negative">Passwords don't match</p>
-        )}
-      </div>
+      <NewPasswordFields
+        label={`New password for ${partner?.name ?? "partner"}`}
+        password={newPassword}
+        confirm={confirmPassword}
+        onPassword={setNewPassword}
+        onConfirm={setConfirmPassword}
+        disabled={mutation.isPending}
+      />
       <div aria-live="polite" aria-atomic="true">
-        {mutation.error && (
-          <InlineError>
-            {errorMessage(mutation.error, "Failed to reset password")}
-          </InlineError>
-        )}
+        <FormError error={mutation.error} fallback="Failed to reset password" />
         {success && (
           <InlineSuccess>
             {partner?.name ?? "Partner"}'s password has been reset
@@ -233,41 +142,30 @@ function ResetPartnerPassword() {
   );
 }
 
-function AppleIdSection() {
-  if (!useAppleEnabled()) return null;
+function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <>
-      <hr className="border-border" />
-      <div>
-        <h3 className="mb-3 font-medium text-sm text-foreground">
-          Sign in with Apple
-        </h3>
-        <AppleIdSettings />
-      </div>
-    </>
+    <div>
+      <h3 className="mb-3 font-medium text-sm text-foreground">{title}</h3>
+      {children}
+    </div>
   );
 }
 
 export function AccountSettings() {
+  const appleEnabled = useAppleEnabled();
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="mb-3 font-medium text-sm text-foreground">
-          Change my password
-        </h3>
+    <div className="divide-y divide-border *:py-6 *:first:pt-0 *:last:pb-0">
+      <Part title="Change my password">
         <ChangeMyPassword />
-      </div>
-
-      <hr className="border-border" />
-
-      <div>
-        <h3 className="mb-3 font-medium text-sm text-foreground">
-          Reset partner's password
-        </h3>
+      </Part>
+      <Part title="Reset partner's password">
         <ResetPartnerPassword />
-      </div>
-
-      <AppleIdSection />
+      </Part>
+      {appleEnabled && (
+        <Part title="Sign in with Apple">
+          <AppleIdSettings />
+        </Part>
+      )}
     </div>
   );
 }

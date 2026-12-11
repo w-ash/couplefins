@@ -20,7 +20,6 @@ function makeCallbacks() {
     tokens: [] as string[],
     toolStarts: [] as { name: string; id: string; kind: string }[],
     toolResults: [] as {
-      name: string;
       id: string;
       summary: unknown;
       isError: boolean;
@@ -40,8 +39,8 @@ function makeCallbacks() {
     onToolStart(name: string, id: string, kind: string) {
       cb.toolStarts.push({ name, id, kind });
     },
-    onToolResult(name: string, id: string, summary: unknown, isError: boolean) {
-      cb.toolResults.push({ name, id, summary, isError });
+    onToolResult(id: string, summary: unknown, isError: boolean) {
+      cb.toolResults.push({ id, summary, isError });
     },
     onCodeStart(id: string, command: string) {
       cb.codeStarts.push({ id, command });
@@ -85,11 +84,11 @@ describe("sendChatMessage", () => {
     );
 
     const cb = makeCallbacks();
-    await sendChatMessage(
-      [{ role: "user", content: "Hi" }],
-      cb,
-      new AbortController().signal,
-    );
+    await sendChatMessage({
+      messages: [{ role: "user", content: "Hi" }],
+      callbacks: cb,
+      signal: new AbortController().signal,
+    });
 
     expect(cb.tokens).toEqual(["Hello", " world"]);
     expect(cb.doneCount).toBe(1);
@@ -104,11 +103,11 @@ describe("sendChatMessage", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const cb = makeCallbacks();
-    await sendChatMessage(
-      [{ role: "user", content: "Hi" }],
-      cb,
-      new AbortController().signal,
-    );
+    await sendChatMessage({
+      messages: [{ role: "user", content: "Hi" }],
+      callbacks: cb,
+      signal: new AbortController().signal,
+    });
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     const sentBody = JSON.parse(init.body as string) as {
@@ -129,8 +128,13 @@ describe("sendChatMessage", () => {
 
     const cb = makeCallbacks();
     const signal = new AbortController().signal;
-    await sendChatMessage([], cb, signal, undefined, undefined, "budget");
-    await sendChatMessage([], cb, signal);
+    await sendChatMessage({
+      messages: [],
+      callbacks: cb,
+      signal,
+      page: "budget",
+    });
+    await sendChatMessage({ messages: [], callbacks: cb, signal });
 
     const bodies = fetchMock.mock.calls.map(
       (call) =>
@@ -156,8 +160,7 @@ describe("sendChatMessage", () => {
         id: "tc-2",
         kind: "write",
       },
-      // No kind field (older stream) — client defaults to "read".
-      { type: "tool_start", name: "get_tags", id: "tc-3" },
+      { type: "tool_start", name: "get_tags", id: "tc-3", kind: "read" },
       {
         type: "tool_result",
         name: "get_settlement_balance",
@@ -178,7 +181,11 @@ describe("sendChatMessage", () => {
     );
 
     const cb = makeCallbacks();
-    await sendChatMessage([], cb, new AbortController().signal);
+    await sendChatMessage({
+      messages: [],
+      callbacks: cb,
+      signal: new AbortController().signal,
+    });
 
     expect(cb.toolStarts).toEqual([
       { name: "get_settlement_balance", id: "tc-1", kind: "read" },
@@ -186,12 +193,7 @@ describe("sendChatMessage", () => {
       { name: "get_tags", id: "tc-3", kind: "read" },
     ]);
     expect(cb.toolResults).toEqual([
-      {
-        name: "get_settlement_balance",
-        id: "tc-1",
-        summary: { amount: 147.5 },
-        isError: false,
-      },
+      { id: "tc-1", summary: { amount: 147.5 }, isError: false },
     ]);
     expect(cb.tokens).toEqual(["Alice owes Bob $147.50"]);
   });
@@ -218,7 +220,11 @@ describe("sendChatMessage", () => {
     );
 
     const cb = makeCallbacks();
-    await sendChatMessage([], cb, new AbortController().signal);
+    await sendChatMessage({
+      messages: [],
+      callbacks: cb,
+      signal: new AbortController().signal,
+    });
 
     expect(cb.codeStarts).toEqual([
       { id: "srvtoolu_1", command: "print(total)" },
@@ -247,7 +253,11 @@ describe("sendChatMessage", () => {
     );
 
     const cb = makeCallbacks();
-    await sendChatMessage([], cb, new AbortController().signal);
+    await sendChatMessage({
+      messages: [],
+      callbacks: cb,
+      signal: new AbortController().signal,
+    });
 
     expect(cb.errors).toEqual([
       { code: "MAX_ROUNDS_EXCEEDED", message: "Too many rounds" },
@@ -268,7 +278,11 @@ describe("sendChatMessage", () => {
     );
 
     const cb = makeCallbacks();
-    await sendChatMessage([], cb, new AbortController().signal);
+    await sendChatMessage({
+      messages: [],
+      callbacks: cb,
+      signal: new AbortController().signal,
+    });
 
     expect(cb.errors).toEqual([
       { code: "CHAT_UNAVAILABLE", message: "No API key" },
@@ -287,7 +301,11 @@ describe("sendChatMessage", () => {
     );
 
     const cb = makeCallbacks();
-    await sendChatMessage([], cb, new AbortController().signal);
+    await sendChatMessage({
+      messages: [],
+      callbacks: cb,
+      signal: new AbortController().signal,
+    });
 
     expect(cb.errors).toEqual([
       {
@@ -317,7 +335,11 @@ describe("sendChatMessage", () => {
     );
 
     const cb = makeCallbacks();
-    await sendChatMessage([], cb, new AbortController().signal);
+    await sendChatMessage({
+      messages: [],
+      callbacks: cb,
+      signal: new AbortController().signal,
+    });
 
     expect(cb.tokens).toEqual(["Hel", "lo"]);
     expect(cb.doneCount).toBe(1);

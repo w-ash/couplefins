@@ -1,23 +1,12 @@
-import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
-import {
-  renderWithProviders,
-  screen,
-  userEvent,
-  within,
-} from "@/test/test-utils";
+import { renderRoute, screen, userEvent, within } from "@/test/test-utils";
 import { serveWork } from "@/test/work-fixtures";
 import { makeVisualTracker, V } from "@/test/work-visual-fixtures";
 import { WorkMapPage } from "./WorkMapPage";
 
 function renderMap() {
   serveWork({ tracker: makeVisualTracker() });
-  return renderWithProviders(
-    <Routes>
-      <Route path="/work/map" element={<WorkMapPage />} />
-    </Routes>,
-    { routerProps: { initialEntries: ["/work/map"] } },
-  );
+  return renderRoute(<WorkMapPage />, { path: "/work/map" });
 }
 
 function drawnEdge(map: Element, from: string, to: string) {
@@ -44,7 +33,10 @@ describe("WorkMapPage", () => {
         within(map).getByRole("link", { name: new RegExp(`^${title},`) }),
       ).toBeInTheDocument();
     }
-    const links = screen.getByRole("list", { name: "Links", hidden: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: /Links in words/ }),
+    );
+    const links = screen.getByRole("list", { name: "Links" });
     expect(links).toHaveTextContent("Pour the pad waits on Fix the fence");
   });
 
@@ -62,7 +54,10 @@ describe("WorkMapPage", () => {
     expect(
       drawnEdge(map, V.fence, V.pad)?.querySelector("path"),
     ).not.toHaveClass("stroke-destructive");
-    const links = screen.getByRole("list", { name: "Links", hidden: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: /Links in words/ }),
+    );
+    const links = screen.getByRole("list", { name: "Links" });
     expect(links).toHaveTextContent(
       "Paint the shed waits on Order the old paint. Broken: Order the old paint is Dropped",
     );
