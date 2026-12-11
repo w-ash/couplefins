@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { CaptureOut, WorkItemResponse } from "@/api/generated/model";
 import { useDismissCapture, useFileCapture } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
-import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+import { Dialog } from "@/components/Dialog";
 import { Section, SectionList } from "@/components/Section";
 import { formatShortDate } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
@@ -69,7 +69,7 @@ export function CaptureList({
         ))}
       </SectionList>
 
-      <ResponsiveDialog
+      <Dialog
         open={acting?.kind === "file"}
         onClose={close}
         title="File as a task"
@@ -81,8 +81,8 @@ export function CaptureList({
             onDone={close}
           />
         )}
-      </ResponsiveDialog>
-      <ResponsiveDialog
+      </Dialog>
+      <Dialog
         open={acting?.kind === "dismiss"}
         onClose={close}
         title="Dismiss the capture"
@@ -90,7 +90,7 @@ export function CaptureList({
         {acting?.kind === "dismiss" && (
           <DismissForm capture={acting.capture} onDone={close} />
         )}
-      </ResponsiveDialog>
+      </Dialog>
     </Section>
   );
 }

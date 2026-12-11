@@ -1,15 +1,12 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
 import {
   useDeleteManualEntry,
   useListManualEntries,
 } from "@/api/generated/house/house";
 import type { ManualEntryResponse } from "@/api/generated/model";
-import { Button } from "@/components/Button";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { ConfirmDialog } from "@/components/Dialog";
 import { IconButton } from "@/components/IconButton";
-import { InlineError } from "@/components/InlineError";
 import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { SectionEmpty } from "@/components/Section";
@@ -35,36 +32,19 @@ function DeleteConfirm({
 }) {
   const mutation = useDeleteManualEntry(useSaved("house", onClose));
   return (
-    <Dialog open={entry !== null} onClose={onClose} size="sm">
-      {entry && (
-        <>
-          <DialogHeader
-            title="Delete credit"
-            subtitle={`${entry.description}, ${formatCurrency(entry.amount)}. It leaves the shares.`}
-            onClose={onClose}
-          />
-          {mutation.isError && (
-            <div className="mt-3">
-              <InlineError>
-                {errorMessage(mutation.error, "Failed to delete credit")}
-              </InlineError>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              loading={mutation.isPending}
-              onClick={() => mutation.mutate({ transactionId: entry.id })}
-            >
-              Delete credit
-            </Button>
-          </DialogFooter>
-        </>
-      )}
-    </Dialog>
+    <ConfirmDialog
+      open={entry !== null}
+      onClose={onClose}
+      title="Delete credit"
+      confirmLabel="Delete credit"
+      tone="destructive"
+      mutation={mutation}
+      errorFallback="Failed to delete credit"
+      onConfirm={() => entry && mutation.mutate({ transactionId: entry.id })}
+    >
+      {entry &&
+        `${entry.description}, ${formatCurrency(entry.amount)}. It leaves the shares.`}
+    </ConfirmDialog>
   );
 }
 

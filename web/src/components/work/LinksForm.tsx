@@ -8,8 +8,8 @@ import {
   useEndLink,
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
+import { DialogActions } from "@/components/Dialog";
 import { IconButton } from "@/components/IconButton";
-import { DialogActions } from "@/components/ResponsiveDialog";
 import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
 import { NamedOptions, RefusalError, Select } from "./fields";

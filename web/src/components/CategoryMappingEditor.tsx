@@ -13,11 +13,10 @@ import type {
   CategoryGroupResponse,
   CategoryGroupResponseKind,
 } from "@/api/generated/model";
-import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
-import { Dialog } from "@/components/Dialog";
+import { Dialog, DialogActions } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import {
   GroupKindPill,
@@ -45,9 +44,9 @@ const KIND_OPTIONS: Array<{ value: CategoryGroupResponseKind; label: string }> =
     { value: "income", label: "Income" },
   ];
 
-// -- Icon picker sheet --
+// -- Icon picker --
 
-function IconPickerSheet({
+function IconPicker({
   open,
   onClose,
   currentIcon,
@@ -59,9 +58,8 @@ function IconPickerSheet({
   onSelect: (icon: string) => void;
 }) {
   return (
-    <BottomSheet open={open} onClose={onClose}>
-      <p className="mb-3 text-sm font-medium text-foreground">Choose an icon</p>
-      <div className="grid grid-cols-5 gap-1 pb-2">
+    <Dialog open={open} onClose={onClose} title="Choose an icon" size="sm">
+      <div className="grid grid-cols-5 gap-1">
         {ICON_OPTIONS.map(({ name, Icon }) => (
           <button
             key={name}
@@ -81,7 +79,7 @@ function IconPickerSheet({
           </button>
         ))}
       </div>
-    </BottomSheet>
+    </Dialog>
   );
 }
 
@@ -324,8 +322,7 @@ function GroupCard({
         </div>
       </Card>
 
-      {/* Icon picker bottom sheet */}
-      <IconPickerSheet
+      <IconPicker
         open={iconPickerOpen}
         onClose={() => setIconPickerOpen(false)}
         currentIcon={group.icon}
@@ -341,16 +338,10 @@ function GroupCard({
       <Dialog
         open={confirmDelete}
         onClose={handleCancelDelete}
+        title={`Remove “${group.name}”?`}
         size="sm"
-        aria-labelledby={`delete-${group.id}-title`}
       >
-        <h3
-          id={`delete-${group.id}-title`}
-          className="font-medium text-foreground"
-        >
-          Remove &ldquo;{group.name}&rdquo;?
-        </h3>
-        <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+        <div className="space-y-1 text-sm text-muted-foreground">
           {hasCategories && (
             <p>
               {group.categories.length}{" "}
@@ -386,28 +377,19 @@ function GroupCard({
           </div>
         )}
 
-        <div className="mt-5 flex gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleCancelDelete}
-            className="flex-1"
-          >
+        <DialogActions>
+          <Button variant="secondary" onClick={handleCancelDelete}>
             Cancel
           </Button>
           <Button
-            type="button"
             variant="destructive"
-            size="sm"
             onClick={handleConfirmDelete}
             disabled={hasCategories && !moveToGroupId}
             loading={deleteGroupMutation.isPending}
-            className="flex-1"
           >
             {hasCategories ? "Move & Remove" : "Remove Group"}
           </Button>
-        </div>
+        </DialogActions>
       </Dialog>
     </>
   );

@@ -8,7 +8,7 @@ import {
   usePreviewAdjustments,
 } from "@/api/generated/persons/persons";
 import { Button } from "@/components/Button";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { Dialog, DialogActions } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded } from "@/components/Page";
@@ -93,83 +93,80 @@ export function AdjustmentExportDialog({
   }, [personId, year, month, setSuccessMessage]);
 
   return (
-    <Dialog open={open} onClose={onClose}>
-      <DialogHeader
-        title="Export Adjustments"
-        subtitle={monthLabel}
-        onClose={onClose}
-      />
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Export Adjustments"
+      subtitle={monthLabel}
+    >
+      {!hasAccount && (
+        <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+          <p>
+            Set up your adjustment account in{" "}
+            <Link
+              to="/settings"
+              onClick={onClose}
+              className="font-medium text-primary underline underline-offset-2"
+            >
+              Settings
+            </Link>{" "}
+            to enable export.
+          </p>
+        </div>
+      )}
 
-      <div className="mt-4">
-        {!hasAccount && (
-          <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-            <p>
-              Set up your adjustment account in{" "}
-              <Link
-                to="/settings"
-                onClick={onClose}
-                className="font-medium text-primary underline underline-offset-2"
-              >
-                Settings
-              </Link>{" "}
-              to enable export.
-            </p>
-          </div>
-        )}
-
-        {hasAccount && (
-          <Loaded
-            query={previewQuery}
-            label="Loading adjustments..."
-            errorFallback="Failed to load preview"
-          >
-            {(preview) =>
-              preview.adjustments.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  No adjustments for {monthLabel}.
+      {hasAccount && (
+        <Loaded
+          query={previewQuery}
+          label="Loading adjustments..."
+          errorFallback="Failed to load preview"
+        >
+          {(preview) =>
+            preview.adjustments.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No adjustments for {monthLabel}.
+              </p>
+            ) : (
+              <>
+                <p className="mb-3 text-sm text-muted-foreground">
+                  {preview.adjustment_count}{" "}
+                  {plural("adjustment", preview.adjustment_count)} for your
+                  Monarch account
                 </p>
-              ) : (
-                <>
-                  <p className="mb-3 text-sm text-muted-foreground">
-                    {preview.adjustment_count}{" "}
-                    {plural("adjustment", preview.adjustment_count)} for your
-                    Monarch account
-                  </p>
-                  <div className="max-h-64 overflow-y-auto overflow-x-auto rounded-lg border border-border">
-                    <table className="w-full text-sm">
-                      <thead className="sticky top-0 bg-card">
-                        <tr className={tableHeaderRowClass}>
-                          <th className="px-3 py-2 font-medium">Date</th>
-                          <th className="px-3 py-2 font-medium">Merchant</th>
-                          <th className="hidden px-3 py-2 font-medium sm:table-cell">
-                            Category
-                          </th>
-                          <th className="px-3 py-2 text-right font-medium">
-                            Amount
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {preview.adjustments.map((adj) => (
-                          <AdjustmentRow key={adj.dedup_id} adj={adj} />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )
-            }
-          </Loaded>
-        )}
+                <div className="max-h-64 overflow-y-auto overflow-x-auto rounded-lg border border-border">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-card">
+                      <tr className={tableHeaderRowClass}>
+                        <th className="px-3 py-2 font-medium">Date</th>
+                        <th className="px-3 py-2 font-medium">Merchant</th>
+                        <th className="hidden px-3 py-2 font-medium sm:table-cell">
+                          Category
+                        </th>
+                        <th className="px-3 py-2 text-right font-medium">
+                          Amount
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.adjustments.map((adj) => (
+                        <AdjustmentRow key={adj.dedup_id} adj={adj} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )
+          }
+        </Loaded>
+      )}
 
-        {downloadError && (
-          <div className="mt-3">
-            <InlineError>{downloadError}</InlineError>
-          </div>
-        )}
-      </div>
+      {downloadError && (
+        <div className="mt-3">
+          <InlineError>{downloadError}</InlineError>
+        </div>
+      )}
 
-      <DialogFooter>
+      <DialogActions>
         {successMessage && <InlineSuccess>{successMessage}</InlineSuccess>}
         <Button variant="secondary" size="sm" onClick={onClose}>
           Close
@@ -186,7 +183,7 @@ export function AdjustmentExportDialog({
             Download CSV
           </Button>
         )}
-      </DialogFooter>
+      </DialogActions>
     </Dialog>
   );
 }

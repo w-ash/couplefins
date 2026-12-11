@@ -7,9 +7,8 @@ import {
   useUnmarkAccountJoint,
 } from "@/api/generated/settings/settings";
 import { Button } from "@/components/Button";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { ConfirmDialog } from "@/components/Dialog";
 import { JointPill } from "@/components/GroupKindPill";
-import { InlineError } from "@/components/InlineError";
 import { Loaded } from "@/components/Page";
 import { PersonBadge } from "@/components/PersonBadge";
 import { SectionEmpty } from "@/components/Section";
@@ -55,11 +54,7 @@ export function AccountsSettings() {
   const unmarkMutation = useUnmarkAccountJoint(saved);
   const mutation = pending?.joint ? unmarkMutation : markMutation;
 
-  function close() {
-    setPending(null);
-    markMutation.reset();
-    unmarkMutation.reset();
-  }
+  const close = () => setPending(null);
 
   function confirm() {
     if (!pending) return;
@@ -117,42 +112,23 @@ export function AccountsSettings() {
             </ul>
           )}
 
-          <Dialog open={pending !== null} onClose={close} size="sm">
-            {pending && (
-              <>
-                <DialogHeader
-                  title={
-                    pending.joint
-                      ? `Unmark ${pending.name}?`
-                      : `Mark ${pending.name} joint?`
-                  }
-                  onClose={close}
-                />
-                <p className="mt-3 text-sm text-muted-foreground">
-                  {pending.joint
-                    ? "Existing rows under this label go back to the partner who uploaded them, and return to settlement."
-                    : "Existing rows under this label move out of settlement and lose their payer, with shares by owner. Duplicate rows both of you imported collapse to one."}
-                </p>
-                {mutation.isError && (
-                  <div className="mt-3">
-                    <InlineError>
-                      {mutation.error instanceof Error
-                        ? mutation.error.message
-                        : "Could not update the account"}
-                    </InlineError>
-                  </div>
-                )}
-                <DialogFooter>
-                  <Button variant="secondary" onClick={close}>
-                    Cancel
-                  </Button>
-                  <Button onClick={confirm} loading={mutation.isPending}>
-                    {pending.joint ? "Unmark" : "Mark joint"}
-                  </Button>
-                </DialogFooter>
-              </>
-            )}
-          </Dialog>
+          <ConfirmDialog
+            open={pending !== null}
+            onClose={close}
+            title={
+              pending?.joint
+                ? `Unmark ${pending.name}?`
+                : `Mark ${pending?.name} joint?`
+            }
+            confirmLabel={pending?.joint ? "Unmark" : "Mark joint"}
+            mutation={mutation}
+            errorFallback="Could not update the account"
+            onConfirm={confirm}
+          >
+            {pending?.joint
+              ? "Existing rows under this label go back to the partner who uploaded them, and return to settlement."
+              : "Existing rows under this label move out of settlement and lose their payer, with shares by owner. Duplicate rows both of you imported collapse to one."}
+          </ConfirmDialog>
         </div>
       )}
     </Loaded>

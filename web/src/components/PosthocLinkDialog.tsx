@@ -11,7 +11,7 @@ import {
 } from "@/api/generated/settlements/settlements";
 import { Button } from "@/components/Button";
 import { CandidateChecklist } from "@/components/CandidateChecklist";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { Dialog, DialogActions } from "@/components/Dialog";
 import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { PersonBadge } from "@/components/PersonBadge";
@@ -118,31 +118,36 @@ export function PosthocLinkDialog({
   const linked = settlement.linked_transactions ?? [];
 
   return (
-    <Dialog open={open} onClose={onClose}>
-      <DialogHeader title="Link bank transactions" onClose={onClose}>
-        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-          <PersonBadge
-            name={getPersonName(settlement.from_person_id)}
-            accentColor={getPersonColor(settlement.from_person_id)}
-            size="xs"
-          />
-          <span>paid</span>
-          <PersonBadge
-            name={getPersonName(settlement.to_person_id)}
-            accentColor={getPersonColor(settlement.to_person_id)}
-            size="xs"
-          />
-          <span className="tabular-nums">
-            {formatCurrency(settlement.amount)}
-          </span>
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground/70">
-          Linked transactions are excluded from spending totals.
-        </p>
-      </DialogHeader>
-
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Link bank transactions"
+      subtitle={
+        <>
+          <p className="flex flex-wrap items-center gap-1.5">
+            <PersonBadge
+              name={getPersonName(settlement.from_person_id)}
+              accentColor={getPersonColor(settlement.from_person_id)}
+              size="xs"
+            />
+            <span>paid</span>
+            <PersonBadge
+              name={getPersonName(settlement.to_person_id)}
+              accentColor={getPersonColor(settlement.to_person_id)}
+              size="xs"
+            />
+            <span className="tabular-nums">
+              {formatCurrency(settlement.amount)}
+            </span>
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground/70">
+            Linked transactions are excluded from spending totals.
+          </p>
+        </>
+      }
+    >
       {linked.length > 0 && (
-        <div className="mt-4">
+        <div className="mb-4">
           <p className="mb-2 text-xs font-medium text-muted-foreground">
             Already linked
           </p>
@@ -161,7 +166,7 @@ export function PosthocLinkDialog({
         </div>
       )}
 
-      <div className="mt-4">
+      <div>
         <CandidateChecklist
           amount={settlement.amount.toFixed(2)}
           // Start the search where the payment's oldest recorded portion
@@ -181,7 +186,7 @@ export function PosthocLinkDialog({
         </div>
       )}
 
-      <DialogFooter>
+      <DialogActions>
         <Button variant="secondary" size="sm" onClick={onClose}>
           Close
         </Button>
@@ -196,7 +201,7 @@ export function PosthocLinkDialog({
             Link {plural("transaction", selectedIds.length)}
           </Button>
         )}
-      </DialogFooter>
+      </DialogActions>
     </Dialog>
   );
 }

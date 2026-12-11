@@ -7,7 +7,7 @@ import {
 } from "@/api/generated/house/house";
 import type { LoanResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { ConfirmDialog, Dialog, DialogActions } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
 import { cn } from "@/lib/cn";
 import { formatCurrency, localISODate } from "@/lib/format";
@@ -38,12 +38,7 @@ function StatementForm({
         });
       }}
     >
-      <DialogHeader
-        title="Update statement"
-        subtitle={`The balance on the latest ${loan.name} statement.`}
-        onClose={onClose}
-      />
-      <div className="mt-4 space-y-3">
+      <div className="space-y-3">
         <label className={fieldLabelClass}>
           Balance
           <input
@@ -72,7 +67,7 @@ function StatementForm({
           </InlineError>
         </div>
       )}
-      <DialogFooter>
+      <DialogActions>
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
@@ -83,7 +78,7 @@ function StatementForm({
         >
           Save statement
         </Button>
-      </DialogFooter>
+      </DialogActions>
     </form>
   );
 }
@@ -106,22 +101,15 @@ function CloseForm({
         mutation.mutate({ loanId: loan.id, data: { closed_on: closedOn } });
       }}
     >
-      <DialogHeader
-        title="Close loan"
-        subtitle={`${loan.name} moves to past loans. Its history stays.`}
-        onClose={onClose}
-      />
-      <div className="mt-4">
-        <label className={fieldLabelClass}>
-          Closed on
-          <input
-            type="date"
-            value={closedOn}
-            onChange={(e) => setClosedOn(e.target.value)}
-            className={cn("w-full", baseInputClass)}
-          />
-        </label>
-      </div>
+      <label className={fieldLabelClass}>
+        Closed on
+        <input
+          type="date"
+          value={closedOn}
+          onChange={(e) => setClosedOn(e.target.value)}
+          className={cn("w-full", baseInputClass)}
+        />
+      </label>
       {mutation.isError && (
         <div className="mt-3">
           <InlineError>
@@ -129,7 +117,7 @@ function CloseForm({
           </InlineError>
         </div>
       )}
-      <DialogFooter>
+      <DialogActions>
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
@@ -140,46 +128,8 @@ function CloseForm({
         >
           Close loan
         </Button>
-      </DialogFooter>
+      </DialogActions>
     </form>
-  );
-}
-
-function DeleteForm({
-  loan,
-  onClose,
-}: {
-  loan: LoanResponse;
-  onClose: () => void;
-}) {
-  const mutation = useDeleteLoan(useSaved("house", onClose));
-  return (
-    <>
-      <DialogHeader
-        title="Delete loan"
-        subtitle={`${loan.name}, ${formatCurrency(loan.balance)} owed. A loan with linked payments cannot be deleted; close it instead.`}
-        onClose={onClose}
-      />
-      {mutation.isError && (
-        <div className="mt-3">
-          <InlineError>
-            {errorMessage(mutation.error, "Failed to delete the loan")}
-          </InlineError>
-        </div>
-      )}
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          variant="destructive"
-          loading={mutation.isPending}
-          onClick={() => mutation.mutate({ loanId: loan.id })}
-        >
-          Delete loan
-        </Button>
-      </DialogFooter>
-    </>
   );
 }
 
@@ -195,18 +145,42 @@ export function LoanActionDialog({
   loan: LoanResponse | null;
   onClose: () => void;
 }) {
-  const open = action !== null && loan !== null;
+  const deletion = useDeleteLoan(useSaved("house", onClose));
   return (
-    <Dialog open={open} onClose={onClose} size="sm">
-      {open && action === "statement" && (
-        <StatementForm loan={loan} onClose={onClose} />
-      )}
-      {open && action === "close" && (
-        <CloseForm loan={loan} onClose={onClose} />
-      )}
-      {open && action === "delete" && (
-        <DeleteForm loan={loan} onClose={onClose} />
-      )}
-    </Dialog>
+    <>
+      <Dialog
+        open={action === "statement"}
+        onClose={onClose}
+        title="Update statement"
+        subtitle={loan && `The balance on the latest ${loan.name} statement.`}
+        size="sm"
+      >
+        {loan && <StatementForm loan={loan} onClose={onClose} />}
+      </Dialog>
+      <Dialog
+        open={action === "close"}
+        onClose={onClose}
+        title="Close loan"
+        subtitle={
+          loan && `${loan.name} moves to past loans. Its history stays.`
+        }
+        size="sm"
+      >
+        {loan && <CloseForm loan={loan} onClose={onClose} />}
+      </Dialog>
+      <ConfirmDialog
+        open={action === "delete"}
+        onClose={onClose}
+        title="Delete loan"
+        confirmLabel="Delete loan"
+        tone="destructive"
+        mutation={deletion}
+        errorFallback="Failed to delete the loan"
+        onConfirm={() => loan && deletion.mutate({ loanId: loan.id })}
+      >
+        {loan &&
+          `${loan.name}, ${formatCurrency(loan.balance)} owed. A loan with linked payments cannot be deleted; close it instead.`}
+      </ConfirmDialog>
+    </>
   );
 }

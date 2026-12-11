@@ -36,7 +36,7 @@ import {
   type SelectedCandidate,
 } from "@/components/CandidateChecklist";
 import { Card } from "@/components/Card";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { ConfirmDialog } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { FinalizationBanner } from "@/components/FinalizationBanner";
 import { IconButton } from "@/components/IconButton";
@@ -386,53 +386,27 @@ function WaiveAction({
           Waive Balance
         </Button>
       </div>
-      {mutation.isError && (
-        <div className="mt-2">
-          <InlineError>
-            {mutation.error instanceof Error
-              ? mutation.error.message
-              : "Failed to waive balance"}
-          </InlineError>
-        </div>
-      )}
-      {confirmOpen && (
-        <Dialog size="sm" open onClose={() => setConfirmOpen(false)}>
-          <DialogHeader
-            title={`Waive the ${year} balance?`}
-            onClose={() => setConfirmOpen(false)}
-          />
-          <p className="mt-3 text-sm text-muted-foreground">
-            {fromName} owes {toName} {amount} for {year}. Waiving clears it;
-            other years stay open.
-          </p>
-          <DialogFooter>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setConfirmOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                mutation.mutate({
-                  data: {
-                    waive_year: year,
-                    from_person_id: balance.from_person_id,
-                    to_person_id: balance.to_person_id,
-                    notes: `${year} balance waived`,
-                  },
-                });
-              }}
-              loading={mutation.isPending}
-              loadingText="Waiving..."
-            >
-              Waive Balance
-            </Button>
-          </DialogFooter>
-        </Dialog>
-      )}
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title={`Waive the ${year} balance?`}
+        confirmLabel="Waive Balance"
+        mutation={mutation}
+        errorFallback="Failed to waive balance"
+        onConfirm={() =>
+          mutation.mutate({
+            data: {
+              waive_year: year,
+              from_person_id: balance.from_person_id,
+              to_person_id: balance.to_person_id,
+              notes: `${year} balance waived`,
+            },
+          })
+        }
+      >
+        {fromName} owes {toName} {amount} for {year}. Waiving clears it; other
+        years stay open.
+      </ConfirmDialog>
     </div>
   );
 }

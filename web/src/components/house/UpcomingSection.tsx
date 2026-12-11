@@ -13,7 +13,7 @@ import type {
   PastLoanResponse,
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { ConfirmDialog } from "@/components/Dialog";
 import { MarkPaidDialog } from "@/components/house/MarkPaidDialog";
 import {
   type EditingObligation,
@@ -59,39 +59,21 @@ function DeleteObligationDialog({
 }) {
   const mutation = useDeleteObligation(useSaved("house", onClose));
   return (
-    <Dialog open={obligation !== null} onClose={onClose} size="sm">
-      {obligation && (
-        <>
-          <DialogHeader
-            title="Delete obligation"
-            subtitle={`${obligation.name}, ${formatCurrency(obligation.amount)} due ${formatDate(obligation.due)}.`}
-            onClose={onClose}
-          />
-          {mutation.isError && (
-            <div className="mt-3">
-              <InlineError>
-                {errorMessage(
-                  mutation.error,
-                  "Failed to delete the obligation",
-                )}
-              </InlineError>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              loading={mutation.isPending}
-              onClick={() => mutation.mutate({ obligationId: obligation.id })}
-            >
-              Delete obligation
-            </Button>
-          </DialogFooter>
-        </>
-      )}
-    </Dialog>
+    <ConfirmDialog
+      open={obligation !== null}
+      onClose={onClose}
+      title="Delete obligation"
+      confirmLabel="Delete obligation"
+      tone="destructive"
+      mutation={mutation}
+      errorFallback="Failed to delete the obligation"
+      onConfirm={() =>
+        obligation && mutation.mutate({ obligationId: obligation.id })
+      }
+    >
+      {obligation &&
+        `${obligation.name}, ${formatCurrency(obligation.amount)} due ${formatDate(obligation.due)}.`}
+    </ConfirmDialog>
   );
 }
 

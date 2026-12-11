@@ -5,9 +5,9 @@ import type { ItemType, WorkItemResponse } from "@/api/generated/model";
 import { useUpdateItem } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { Dialog } from "@/components/Dialog";
 import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
-import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { DateForm } from "@/components/work/DateForm";
 import { RefusalError } from "@/components/work/fields";
@@ -181,7 +181,7 @@ export function WorkProjectPage() {
         )}
       </Loaded>
 
-      <ResponsiveDialog
+      <Dialog
         open={editing?.kind === "change" || editing?.kind === "add"}
         onClose={close}
         title={
@@ -201,8 +201,8 @@ export function WorkProjectPage() {
             onDone={close}
           />
         )}
-      </ResponsiveDialog>
-      <ResponsiveDialog
+      </Dialog>
+      <Dialog
         open={editing?.kind === "dates"}
         onClose={close}
         title="Set a date"
@@ -210,8 +210,8 @@ export function WorkProjectPage() {
         {editing?.kind === "dates" && (
           <DateForm item={editing.item} onDone={close} />
         )}
-      </ResponsiveDialog>
-      <ResponsiveDialog
+      </Dialog>
+      <Dialog
         open={editing?.kind === "links"}
         onClose={close}
         title="Blockers and places"
@@ -224,7 +224,7 @@ export function WorkProjectPage() {
             onDone={close}
           />
         )}
-      </ResponsiveDialog>
+      </Dialog>
     </Page>
   );
 }

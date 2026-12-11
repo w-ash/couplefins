@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/Button";
+import { DialogActions } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
-import { DialogActions } from "@/components/ResponsiveDialog";
 import { cn } from "@/lib/cn";
 import {
   baseInputClass,

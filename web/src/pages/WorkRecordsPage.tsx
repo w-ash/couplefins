@@ -2,9 +2,9 @@ import { Plus, Users } from "lucide-react";
 import { useState } from "react";
 import type { PartyResponse, PlaceResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
+import { Dialog } from "@/components/Dialog";
 import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
-import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { PartyForm, PlaceForm } from "@/components/work/RecordForms";
 import { useWorkData } from "@/hooks/useWorkData";
@@ -86,7 +86,7 @@ export function WorkRecordsPage() {
           </div>
         )}
       </Loaded>
-      <ResponsiveDialog
+      <Dialog
         open={editing?.kind === "party"}
         onClose={close}
         title={
@@ -103,8 +103,8 @@ export function WorkRecordsPage() {
             onDone={close}
           />
         )}
-      </ResponsiveDialog>
-      <ResponsiveDialog
+      </Dialog>
+      <Dialog
         open={editing?.kind === "place"}
         onClose={close}
         title={
@@ -116,7 +116,7 @@ export function WorkRecordsPage() {
         {editing?.kind === "place" && (
           <PlaceForm place={editing.place} places={places} onDone={close} />
         )}
-      </ResponsiveDialog>
+      </Dialog>
     </Page>
   );
 }

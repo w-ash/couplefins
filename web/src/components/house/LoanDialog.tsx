@@ -7,7 +7,7 @@ import type {
   LoanResponse,
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { Dialog, DialogActions } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
 import { cn } from "@/lib/cn";
 import { localISODate } from "@/lib/format";
@@ -25,6 +25,10 @@ const KINDS = Object.keys(LOAN_KIND_LABELS) as LoanKind[];
 export interface ReplacingLoan {
   loan: LoanResponse;
   record: LoanRecordResponse | undefined;
+}
+
+function loanTitle(replacing: ReplacingLoan | null) {
+  return replacing ? "Replace at refinance" : "Record a loan";
 }
 
 function LoanForm({
@@ -100,22 +104,9 @@ function LoanForm({
     }
   }
 
-  const title = replacing ? "Replace at refinance" : "Record a loan";
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="flex max-h-[calc(90dvh-3rem)] flex-col"
-    >
-      <DialogHeader
-        title={title}
-        subtitle={
-          replacing
-            ? `Enter the new loan's terms. It needs its own name and payment tag; ${replacing.loan.name} closes on the date below.`
-            : "A loan on the house, with its latest statement."
-        }
-        onClose={onClose}
-      />
-      <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto p-1">
+    <form onSubmit={handleSubmit}>
+      <div className="space-y-3">
         {replacing && (
           <label className={fieldLabelClass}>
             Old loan closes on
@@ -254,7 +245,7 @@ function LoanForm({
           </InlineError>
         </div>
       )}
-      <DialogFooter>
+      <DialogActions>
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
@@ -263,9 +254,9 @@ function LoanForm({
           disabled={!canSubmit}
           loading={mutation.isPending}
         >
-          {title}
+          {loanTitle(replacing)}
         </Button>
-      </DialogFooter>
+      </DialogActions>
     </form>
   );
 }
@@ -281,8 +272,17 @@ export function LoanDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose}>
-      {open && <LoanForm replacing={replacing} onClose={onClose} />}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={loanTitle(replacing)}
+      subtitle={
+        replacing
+          ? `Enter the new loan's terms. It needs its own name and payment tag; ${replacing.loan.name} closes on the date below.`
+          : "A loan on the house, with its latest statement."
+      }
+    >
+      <LoanForm replacing={replacing} onClose={onClose} />
     </Dialog>
   );
 }

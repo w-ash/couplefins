@@ -3,7 +3,7 @@ import { errorMessage } from "@/api/client";
 import { useRecordManualEntry } from "@/api/generated/house/house";
 import type { ContributionKind } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { Dialog, DialogActions } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
 import {
   OwnerSharesEditor,
@@ -69,16 +69,8 @@ function CreditForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="flex max-h-[calc(90dvh-3rem)] flex-col"
-    >
-      <DialogHeader
-        title="Record a credit"
-        subtitle="A contribution that passed through no imported account."
-        onClose={onClose}
-      />
-      <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto p-1">
+    <form onSubmit={handleSubmit}>
+      <div className="space-y-3">
         <label className={fieldLabelClass}>
           Account name
           <input
@@ -157,7 +149,7 @@ function CreditForm({
           </InlineError>
         </div>
       )}
-      <DialogFooter>
+      <DialogActions>
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
@@ -168,7 +160,7 @@ function CreditForm({
         >
           Record a credit
         </Button>
-      </DialogFooter>
+      </DialogActions>
     </form>
   );
 }
@@ -184,8 +176,13 @@ export function ManualCreditDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose}>
-      {open && <CreditForm owners={owners} onClose={onClose} />}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Record a credit"
+      subtitle="A contribution that passed through no imported account."
+    >
+      <CreditForm owners={owners} onClose={onClose} />
     </Dialog>
   );
 }

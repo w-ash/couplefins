@@ -11,7 +11,7 @@ import type {
   ObligationResponse,
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { Dialog, DialogActions } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
 import { cn } from "@/lib/cn";
 import { OBLIGATION_KIND_LABELS } from "@/lib/house";
@@ -88,18 +88,9 @@ function ObligationForm({
   }
 
   const selectableLoans = editing ? [...loans, ...pastLoans] : loans;
-  const title = editing ? "Edit obligation" : "Record an obligation";
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="flex max-h-[calc(90dvh-3rem)] flex-col"
-    >
-      <DialogHeader
-        title={title}
-        subtitle="Something that comes due, and the pot that pays it."
-        onClose={onClose}
-      />
-      <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto p-1">
+    <form onSubmit={handleSubmit}>
+      <div className="space-y-3">
         <label className={fieldLabelClass}>
           Kind
           <select
@@ -208,7 +199,7 @@ function ObligationForm({
           </InlineError>
         </div>
       )}
-      <DialogFooter>
+      <DialogActions>
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
@@ -219,7 +210,7 @@ function ObligationForm({
         >
           {editing ? "Save obligation" : "Record an obligation"}
         </Button>
-      </DialogFooter>
+      </DialogActions>
     </form>
   );
 }
@@ -239,15 +230,18 @@ export function ObligationDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose}>
-      {open && (
-        <ObligationForm
-          editing={editing}
-          loans={loans}
-          pastLoans={pastLoans}
-          onClose={onClose}
-        />
-      )}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={editing ? "Edit obligation" : "Record an obligation"}
+      subtitle="Something that comes due, and the pot that pays it."
+    >
+      <ObligationForm
+        editing={editing}
+        loans={loans}
+        pastLoans={pastLoans}
+        onClose={onClose}
+      />
     </Dialog>
   );
 }

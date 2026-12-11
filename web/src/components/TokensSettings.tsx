@@ -28,12 +28,12 @@ import {
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { CopyButton } from "@/components/CopyButton";
+import { ConfirmDialog, Dialog, DialogActions } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { InlineError } from "@/components/InlineError";
 import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { type RadioCardOption, RadioCards } from "@/components/RadioCards";
-import { DialogActions, ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
@@ -48,7 +48,7 @@ import {
   selectInputClass,
 } from "@/lib/input-styles";
 import { usePersonMaps } from "@/lib/persons";
-import { useInvalidate } from "@/lib/query-keys";
+import { useInvalidate, useSaved } from "@/lib/query-keys";
 
 // -- State display --
 
@@ -563,49 +563,6 @@ function RotateTokenForm({
   );
 }
 
-// -- Revoke --
-
-function RevokeConfirm({
-  token,
-  onDone,
-  onCancel,
-}: {
-  token: TokenResponse;
-  onDone: () => void;
-  onCancel: () => void;
-}) {
-  const mutation = useRevokeToken({ mutation: { onSuccess: onDone } });
-  return (
-    <div>
-      <p className="text-sm text-muted-foreground">
-        Anything using{" "}
-        <span className="font-mono text-foreground">{token.name}</span> is
-        refused from its next request. This cannot be undone.
-      </p>
-      {mutation.isError && (
-        <div className="mt-3">
-          <InlineError>
-            {errorMessage(mutation.error, "Could not revoke the token")}
-          </InlineError>
-        </div>
-      )}
-      <DialogActions>
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          variant="destructive"
-          loading={mutation.isPending}
-          loadingText="Revoking"
-          onClick={() => mutation.mutate({ tokenId: token.id })}
-        >
-          Revoke Token
-        </Button>
-      </DialogActions>
-    </div>
-  );
-}
-
 // -- List --
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -763,11 +720,10 @@ function TokenRow({
           )}
           {canRevoke && (
             <Button
-              variant="secondary"
-              size="sm"
+              variant="quiet"
+              tone="destructive"
               onClick={onRevoke}
               icon={<Ban className="size-3.5" />}
-              className="text-destructive"
             >
               Revoke
             </Button>
@@ -784,14 +740,14 @@ type Panel =
   | { kind: "revoke"; token: TokenResponse }
   | { kind: "secret"; issued: IssuedTokenResponse };
 
-function panelTitle(panel: Panel): string {
+type FormPanel = Exclude<Panel, { kind: "revoke" }>;
+
+function panelTitle(panel: FormPanel): string {
   switch (panel.kind) {
     case "create":
       return "Create a token";
     case "rotate":
       return `Rotate ${panel.token.name}`;
-    case "revoke":
-      return `Revoke ${panel.token.name}?`;
     case "secret":
       return "Copy your token now";
   }
@@ -817,6 +773,9 @@ export function TokensSettings() {
   }
 
   const close = () => setPanel(null);
+  const revoking = panel?.kind === "revoke" ? panel.token : null;
+  const formPanel = panel?.kind === "revoke" ? null : panel;
+  const revoke = useRevokeToken(useSaved("tokens", close));
 
   const endOverlap = useEndTokenOverlap({
     mutation: {
@@ -905,11 +864,10 @@ export function TokensSettings() {
             )}
           </div>
 
-          <ResponsiveDialog
-            open={panel !== null}
+          <Dialog
+            open={formPanel !== null}
             onClose={close}
-            title={panel ? panelTitle(panel) : ""}
-            size={panel?.kind === "revoke" ? "sm" : "default"}
+            title={formPanel ? panelTitle(formPanel) : ""}
           >
             {panel?.kind === "create" && (
               <CreateTokenForm
@@ -927,20 +885,26 @@ export function TokensSettings() {
                 onCancel={close}
               />
             )}
-            {panel?.kind === "revoke" && (
-              <RevokeConfirm
-                token={panel.token}
-                onDone={() => {
-                  invalidate();
-                  close();
-                }}
-                onCancel={close}
-              />
-            )}
             {panel?.kind === "secret" && (
               <SecretView issued={panel.issued} onDone={close} />
             )}
-          </ResponsiveDialog>
+          </Dialog>
+          <ConfirmDialog
+            open={revoking !== null}
+            onClose={close}
+            title={`Revoke ${revoking?.name}?`}
+            confirmLabel="Revoke Token"
+            tone="destructive"
+            mutation={revoke}
+            errorFallback="Could not revoke the token"
+            onConfirm={() =>
+              revoking && revoke.mutate({ tokenId: revoking.id })
+            }
+          >
+            Anything using{" "}
+            <span className="font-mono text-foreground">{revoking?.name}</span>{" "}
+            is refused from its next request. This cannot be undone.
+          </ConfirmDialog>
         </div>
       )}
     </Loaded>

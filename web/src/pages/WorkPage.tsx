@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import type { FirstViewResponse } from "@/api/generated/model";
 import { useGetFirstView } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
+import { Dialog } from "@/components/Dialog";
 import { Loaded, Page } from "@/components/Page";
-import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { Section, SectionEmpty } from "@/components/Section";
 import { CaptureList } from "@/components/work/CaptureList";
 import { FirstViewSection } from "@/components/work/FirstViewSection";
@@ -103,7 +103,7 @@ export function WorkPage() {
         )}
       </Loaded>
 
-      <ResponsiveDialog
+      <Dialog
         open={form === "list"}
         onClose={close}
         title="Write a new priority list"
@@ -115,12 +115,8 @@ export function WorkPage() {
             onDone={close}
           />
         )}
-      </ResponsiveDialog>
-      <ResponsiveDialog
-        open={form === "project"}
-        onClose={close}
-        title="Add a project"
-      >
+      </Dialog>
+      <Dialog open={form === "project"} onClose={close} title="Add a project">
         <ItemForm
           item={null}
           type="project"
@@ -129,7 +125,7 @@ export function WorkPage() {
           parties={tracker?.parties ?? []}
           onDone={close}
         />
-      </ResponsiveDialog>
+      </Dialog>
     </Page>
   );
 }

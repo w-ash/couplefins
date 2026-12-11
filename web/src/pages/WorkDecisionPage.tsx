@@ -4,10 +4,10 @@ import { useParams } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { Dialog } from "@/components/Dialog";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
-import { ResponsiveDialog } from "@/components/ResponsiveDialog";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { ChooseForm, DecisionActions } from "@/components/work/DecisionForms";
 import { DecisionTree } from "@/components/work/DecisionTree";
@@ -182,7 +182,7 @@ export function WorkDecisionPage() {
         )}
       </Loaded>
 
-      <ResponsiveDialog
+      <Dialog
         open={editing !== null}
         onClose={close}
         title={editing === "option" ? "Add an option" : "Change the decision"}
@@ -199,7 +199,7 @@ export function WorkDecisionPage() {
             onDone={close}
           />
         )}
-      </ResponsiveDialog>
+      </Dialog>
     </Page>
   );
 }

@@ -17,7 +17,7 @@ import { useGetPersons } from "@/api/generated/persons/persons";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Combobox, type ComboboxOption } from "@/components/Combobox";
-import { Dialog } from "@/components/Dialog";
+import { ConfirmDialog } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Loaded, Page } from "@/components/Page";
@@ -480,49 +480,19 @@ function BudgetGroupRow({
         </div>
       </Card>
 
-      {/* Delete confirmation dialog */}
-      {hasBudget && (
-        <Dialog
-          open={confirmDelete}
-          onClose={() => setConfirmDelete(false)}
-          size="sm"
-          aria-labelledby={`delete-budget-${status.group_id}-title`}
-        >
-          <h3
-            id={`delete-budget-${status.group_id}-title`}
-            className="font-medium text-foreground"
-          >
-            Remove {status.group_name} budget for{" "}
-            {formatMonthYear(year, month, "long")}?
-          </h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Monthly tracking for this group will stop.
-          </p>
-          <div className="mt-5 flex gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setConfirmDelete(false)}
-              className="flex-1"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                if (status.budget_id) onDelete(status.budget_id);
-                setConfirmDelete(false);
-              }}
-              className="flex-1"
-            >
-              Remove Budget
-            </Button>
-          </div>
-        </Dialog>
-      )}
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={`Remove ${status.group_name} budget for ${formatMonthYear(year, month, "long")}?`}
+        confirmLabel="Remove Budget"
+        tone="destructive"
+        onConfirm={() => {
+          if (status.budget_id) onDelete(status.budget_id);
+          setConfirmDelete(false);
+        }}
+      >
+        Monthly tracking for this group will stop.
+      </ConfirmDialog>
     </>
   );
 }
