@@ -81,6 +81,15 @@ describe("WorkProjectPage", () => {
     expect(container.textContent).not.toMatch(/\bW-\d+/);
   });
 
+  it("shows the project's health as a pill beside its state", async () => {
+    serveWork();
+    renderProject();
+
+    const health = await screen.findByText("On track");
+    expect(health).toHaveClass("bg-primary-muted");
+    expect(health.querySelector("svg")).not.toBeNull();
+  });
+
   it("opens at the linked task's row and highlights it", async () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     serveWork();

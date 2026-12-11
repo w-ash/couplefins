@@ -17,7 +17,7 @@ import { ItemForm } from "@/components/work/ItemForm";
 import { ItemTitle } from "@/components/work/ItemTitle";
 import { LinksForm } from "@/components/work/LinksForm";
 import { CostLines } from "@/components/work/PlanFigures";
-import { StatePill } from "@/components/work/StatePill";
+import { HealthPill, StatePill } from "@/components/work/StatePill";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
 import { formatDate, plural } from "@/lib/format";
@@ -25,7 +25,6 @@ import { useIdentityStore } from "@/lib/identity";
 import { PAGE_PADDING } from "@/lib/layout";
 import {
   DATE_KIND_LABELS,
-  HEALTH_LABELS,
   itemPath,
   itemRowId,
   staleText,
@@ -106,12 +105,10 @@ export function WorkProjectPage() {
             <Card className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <StatePill state={project.state} />
-                {project.health && (
+                {project.health && <HealthPill health={project.health} />}
+                {project.health === "not_known" && project.undated > 0 && (
                   <span className="text-sm text-muted-foreground">
-                    {HEALTH_LABELS[project.health]}
-                    {project.health === "not_known" &&
-                      project.undated > 0 &&
-                      `: ${plural("task", project.undated)} with no date`}
+                    {plural("task", project.undated)} with no date
                   </span>
                 )}
               </div>
