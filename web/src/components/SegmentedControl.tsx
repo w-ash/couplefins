@@ -67,7 +67,10 @@ export function SegmentedControl<T extends string>({
     <div
       ref={containerRef}
       role="radiogroup"
-      className={cn("relative flex bg-muted/50 p-0.5", shapeClass)}
+      className={cn(
+        "relative flex max-w-full overflow-x-auto bg-muted/50 p-0.5",
+        shapeClass,
+      )}
     >
       {/* Sliding indicator */}
       {indicator && (

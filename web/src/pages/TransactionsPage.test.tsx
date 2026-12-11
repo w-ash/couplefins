@@ -513,6 +513,35 @@ describe("TransactionsPage", () => {
     await waitFor(() => expect(body).toEqual({ notes: "Birthday\ndinner" }));
   });
 
+  it("opens a row without taking focus, and clears a discuss flag in one tap", async () => {
+    let body: unknown;
+    server.use(
+      http.get("/api/v1/reconciliation", () =>
+        HttpResponse.json({
+          ...reconciliationResponse,
+          transactions: [
+            {
+              ...reconciliationResponse.transactions[0],
+              tags: ["shared", "discuss"],
+            },
+          ],
+        }),
+      ),
+      http.patch("/api/v1/transactions/tx1", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(reconciliationResponse.transactions[0]);
+      }),
+    );
+    renderWithProviders(<TransactionsPage />);
+    await userEvent.click(await screen.findByText("Restaurant"));
+
+    expect(screen.getByLabelText("Date")).not.toHaveFocus();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Mark discussed" }),
+    );
+    await waitFor(() => expect(body).toEqual({ tags: ["shared"] }));
+  });
+
   it("bulk-edits the split and tags of the selected rows in one review", async () => {
     let update: unknown;
     let tags: unknown;

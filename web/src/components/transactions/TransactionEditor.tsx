@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type {
   TransactionResponse,
   UpdateTransactionRequest,
@@ -26,6 +26,7 @@ import {
 } from "@/lib/format";
 import { baseInputClass, inputErrorClass } from "@/lib/input-styles";
 import { useSaved } from "@/lib/query-keys";
+import { DISCUSS_TAG, hasDiscussTag } from "@/lib/transaction-filters";
 
 const SCOPE_OPTIONS = [
   { value: "household", label: "Household" },
@@ -36,7 +37,10 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
-/** One row's fields as a form. It saves only the fields that changed. */
+/**
+ * One row's fields as a form. It saves only the fields that changed; a row flagged
+ * for discussion also offers to save with the flag removed.
+ */
 export function TransactionEditor({
   tx,
   lookups,
@@ -65,8 +69,6 @@ export function TransactionEditor({
   const mutation = useUpdateTransaction(useSaved("transactions", onSaved));
   const saving = mutation.isPending;
   const isJoint = tx.is_joint;
-  const firstInputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => firstInputRef.current?.focus(), []);
 
   const parsedAmount = Number.parseFloat(amount);
   const parsedSplit = parsePercent(split);
@@ -144,7 +146,6 @@ export function TransactionEditor({
           }
         >
           <input
-            ref={firstInputRef}
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
@@ -280,7 +281,7 @@ export function TransactionEditor({
           Exclude
         </label>
 
-        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+        <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
           <Button
             variant="secondary"
             size="sm"
@@ -289,6 +290,21 @@ export function TransactionEditor({
           >
             Cancel
           </Button>
+          {hasDiscussTag(tx) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                save({
+                  ...fields,
+                  tags: tags.filter((t) => t.toLowerCase() !== DISCUSS_TAG),
+                })
+              }
+              disabled={saving}
+            >
+              Mark discussed
+            </Button>
+          )}
           <Button
             type="submit"
             size="sm"
