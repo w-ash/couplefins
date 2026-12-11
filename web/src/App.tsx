@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { lazy, Suspense, useEffect } from "react";
+import { type ComponentType, lazy, useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { AuthShell } from "@/components/AuthShell";
 import { PageError, Spinner } from "@/components/PageStates";
@@ -21,126 +21,65 @@ import { SettleUpPage } from "./pages/SettleUpPage";
 import { SetupPage } from "./pages/SetupPage";
 import { UploadPage } from "./pages/UploadPage";
 
-const TransactionsPage = lazy(() =>
-  import("./pages/TransactionsPage").then((m) => ({
-    default: m.TransactionsPage,
-  })),
-);
-const InsightsPage = lazy(() =>
-  import("./pages/InsightsPage").then((m) => ({ default: m.InsightsPage })),
-);
-const HousePage = lazy(() =>
-  import("./pages/HousePage").then((m) => ({ default: m.HousePage })),
-);
-const WorkPage = lazy(() =>
-  import("./pages/WorkPage").then((m) => ({ default: m.WorkPage })),
-);
-const WorkProjectPage = lazy(() =>
-  import("./pages/WorkProjectPage").then((m) => ({
-    default: m.WorkProjectPage,
-  })),
-);
-const WorkDecisionPage = lazy(() =>
-  import("./pages/WorkDecisionPage").then((m) => ({
-    default: m.WorkDecisionPage,
-  })),
-);
-const WorkReviewPage = lazy(() =>
-  import("./pages/WorkReviewPage").then((m) => ({ default: m.WorkReviewPage })),
-);
-const WorkRecordsPage = lazy(() =>
-  import("./pages/WorkRecordsPage").then((m) => ({
-    default: m.WorkRecordsPage,
-  })),
-);
-const WorkMapPage = lazy(() =>
-  import("./pages/WorkMapPage").then((m) => ({ default: m.WorkMapPage })),
-);
-const WorkTimelinePage = lazy(() =>
-  import("./pages/WorkTimelinePage").then((m) => ({
-    default: m.WorkTimelinePage,
-  })),
-);
-const WorkAreasPage = lazy(() =>
-  import("./pages/WorkAreasPage").then((m) => ({ default: m.WorkAreasPage })),
-);
-const WorkPlacesPage = lazy(() =>
-  import("./pages/WorkPlacesPage").then((m) => ({ default: m.WorkPlacesPage })),
-);
-const AskPage = lazy(() =>
-  import("./pages/AskPage").then((m) => ({ default: m.AskPage })),
-);
-
-function RouteLoading() {
-  return (
-    <div className="flex items-center justify-center py-24">
-      <Spinner />
-    </div>
-  );
+/** A page loaded on first visit: `name` is its export from the module. */
+function lazyPage<K extends string>(
+  load: () => Promise<Record<K, ComponentType>>,
+  name: K,
+): ComponentType {
+  return lazy<ComponentType>(() => load().then((m) => ({ default: m[name] })));
 }
+
+const PAGES: [string, ComponentType][] = [
+  [
+    "transactions",
+    lazyPage(() => import("./pages/TransactionsPage"), "TransactionsPage"),
+  ],
+  ["settle", SettleUpPage],
+  ["budget", BudgetPage],
+  ["insights", lazyPage(() => import("./pages/InsightsPage"), "InsightsPage")],
+  ["house", lazyPage(() => import("./pages/HousePage"), "HousePage")],
+  ["work", lazyPage(() => import("./pages/WorkPage"), "WorkPage")],
+  [
+    "work/projects/:id",
+    lazyPage(() => import("./pages/WorkProjectPage"), "WorkProjectPage"),
+  ],
+  [
+    "work/decisions/:id",
+    lazyPage(() => import("./pages/WorkDecisionPage"), "WorkDecisionPage"),
+  ],
+  [
+    "work/review",
+    lazyPage(() => import("./pages/WorkReviewPage"), "WorkReviewPage"),
+  ],
+  [
+    "work/records",
+    lazyPage(() => import("./pages/WorkRecordsPage"), "WorkRecordsPage"),
+  ],
+  ["work/map", lazyPage(() => import("./pages/WorkMapPage"), "WorkMapPage")],
+  [
+    "work/timeline",
+    lazyPage(() => import("./pages/WorkTimelinePage"), "WorkTimelinePage"),
+  ],
+  [
+    "work/areas",
+    lazyPage(() => import("./pages/WorkAreasPage"), "WorkAreasPage"),
+  ],
+  [
+    "work/places",
+    lazyPage(() => import("./pages/WorkPlacesPage"), "WorkPlacesPage"),
+  ],
+  ["upload", UploadPage],
+  ["settings", SettingsPage],
+  ["account", AccountPage],
+  ["ask", lazyPage(() => import("./pages/AskPage"), "AskPage")],
+];
 
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
       { index: true, element: <DashboardPage /> },
-      {
-        path: "transactions",
-        element: (
-          <Suspense fallback={<RouteLoading />}>
-            <TransactionsPage />
-          </Suspense>
-        ),
-      },
-      { path: "settle", element: <SettleUpPage /> },
-      { path: "budget", element: <BudgetPage /> },
-      {
-        path: "insights",
-        element: (
-          <Suspense fallback={<RouteLoading />}>
-            <InsightsPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: "house",
-        element: (
-          <Suspense fallback={<RouteLoading />}>
-            <HousePage />
-          </Suspense>
-        ),
-      },
-      ...(
-        [
-          ["work", WorkPage],
-          ["work/projects/:id", WorkProjectPage],
-          ["work/decisions/:id", WorkDecisionPage],
-          ["work/review", WorkReviewPage],
-          ["work/records", WorkRecordsPage],
-          ["work/map", WorkMapPage],
-          ["work/timeline", WorkTimelinePage],
-          ["work/areas", WorkAreasPage],
-          ["work/places", WorkPlacesPage],
-        ] as const
-      ).map(([path, Page]) => ({
-        path,
-        element: (
-          <Suspense fallback={<RouteLoading />}>
-            <Page />
-          </Suspense>
-        ),
-      })),
-      { path: "upload", element: <UploadPage /> },
-      { path: "settings", element: <SettingsPage /> },
-      { path: "account", element: <AccountPage /> },
-      {
-        path: "ask",
-        element: (
-          <Suspense fallback={<RouteLoading />}>
-            <AskPage />
-          </Suspense>
-        ),
-      },
+      ...PAGES.map(([path, Page]) => ({ path, element: <Page /> })),
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },

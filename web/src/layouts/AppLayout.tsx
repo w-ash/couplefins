@@ -6,6 +6,10 @@ import { ChatEdgeTab } from "@/components/chat/ChatEdgeTab";
 import { Spinner } from "@/components/PageStates";
 import { Sidebar } from "@/components/Sidebar";
 import { TokenExpiryBanner } from "@/components/TokenExpiryBanner";
+import { useFeatures } from "@/hooks/useFeatures";
+import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { useChatStore } from "@/lib/chat";
 
 const ChatPanel = lazy(() =>
   import("@/components/chat/ChatPanel").then((m) => ({
@@ -13,19 +17,21 @@ const ChatPanel = lazy(() =>
   })),
 );
 
-import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
-import { useRealtimeSync } from "@/hooks/useRealtimeSync";
-import { useChatStore } from "@/lib/chat";
+function Loading() {
+  return (
+    <div className="flex flex-1 items-center justify-center py-24">
+      <Spinner />
+    </div>
+  );
+}
 
 const DB_KEEPALIVE_MS = 4 * 60 * 1000;
 
 export function AppLayout() {
   useRealtimeSync();
-  const healthQuery = useHealthCheck({
-    query: { refetchInterval: DB_KEEPALIVE_MS },
-  });
-  const health = healthQuery.data;
-  const chatAvailable = health?.chat_available ?? false;
+  // The periodic health check keeps the database awake.
+  useHealthCheck({ query: { refetchInterval: DB_KEEPALIVE_MS } });
+  const chatAvailable = useFeatures().chat;
 
   const isPanelOpen = useChatStore((s) => s.isPanelOpen);
 
@@ -48,25 +54,21 @@ export function AppLayout() {
         className="min-w-0 flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
       >
         <TokenExpiryBanner />
-        <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </main>
       {chatAvailable &&
         (isPanelOpen ? (
           <div className="hidden w-96 shrink-0 border-l border-border bg-card md:flex">
-            <Suspense
-              fallback={
-                <div className="flex flex-1 items-center justify-center">
-                  <Spinner />
-                </div>
-              }
-            >
+            <Suspense fallback={<Loading />}>
               <ChatPanel />
             </Suspense>
           </div>
         ) : (
           <ChatEdgeTab />
         ))}
-      <BottomNav chatAvailable={chatAvailable} />
+      <BottomNav />
     </div>
   );
 }
