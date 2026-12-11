@@ -188,6 +188,7 @@ class _Builder:
         self.export = export
         self.read: TrackerRead = export.read
         self.persons: dict[UUID, Person] = {p.id: p for p in export.persons}
+        self.place_names = {p.id: p.name for p in self.read.places.values()}
 
     def item_ref(self, item_id: UUID | None) -> ItemRef | None:
         item = self.read.items.get(item_id) if item_id else None
@@ -230,7 +231,6 @@ class _Builder:
 
     def item(self, item: WorkItem) -> ExportItem:
         view = self.read.views[item.id]
-        place_names = {p.id: p.name for p in self.read.places.values()}
         return ExportItem(
             ref=format_ref(item.ref),
             former_ids=sorted(self.read.former_ids.get(item.id, [])),
@@ -248,9 +248,9 @@ class _Builder:
                 and (r := self.item_ref(x.blocker_id)) is not None
             ],
             places=[
-                PlaceRef(id=ip.place_id, name=place_names[ip.place_id])
+                PlaceRef(id=ip.place_id, name=self.place_names[ip.place_id])
                 for ip in self.read.item_places
-                if ip.item_id == item.id and ip.place_id in place_names
+                if ip.item_id == item.id and ip.place_id in self.place_names
             ],
             doer=self.party(item.doer_party_id),
             waiting_on=self.party(item.waiting_on_party_id),
@@ -284,8 +284,6 @@ class _Builder:
     def response(self) -> ExportResponse:
         read = self.read
         party_names = {p.id: p.name for p in read.parties.values()}
-        place_names = {p.id: p.name for p in read.places.values()}
-        refs = {i.id: format_ref(i.ref) for i in read.items.values()}
         return ExportResponse(
             version=self.export.version,
             exported_at=read.now,
@@ -312,7 +310,7 @@ class _Builder:
                     id=p.id,
                     name=p.name,
                     other_names=list(p.other_names),
-                    part_of=_named(p.part_of_id, place_names),
+                    part_of=_named(p.part_of_id, self.place_names),
                     area_key=p.area_key,
                 )
                 for p in sorted(read.places.values(), key=lambda p: str(p.id))
@@ -349,7 +347,7 @@ class _Builder:
                 for c in sorted(self.export.captures, key=lambda c: str(c.id))
             ],
             changes=[
-                _change(c, refs.get(c.record_id))
+                _change(c, self.ref_of(c.record_id))
                 for c in sorted(self.export.changes, key=lambda c: str(c.id))
             ],
         )
