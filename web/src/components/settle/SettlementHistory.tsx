@@ -15,6 +15,7 @@ import { PosthocLinkDialog } from "@/components/settle/PosthocLinkDialog";
 import { type People, Person } from "@/components/settle/people";
 import { cn } from "@/lib/cn";
 import {
+  dotted,
   formatCurrency,
   formatShortDate,
   plural,
@@ -99,15 +100,28 @@ function SettlementRow({
         ) : (
           <span className="ml-5">{period}</span>
         )}
+        {/* Phones drop the payer and date columns; the row says them here. */}
+        <p className="ml-5 text-xs text-muted-foreground capitalize sm:hidden">
+          {dotted(
+            s.is_waived ? "Waived" : fromName,
+            formatShortDate(s.settled_at),
+            s.method,
+          )}
+        </p>
       </td>
-      <td className={cellClass}>
+      <td className={cn(cellClass, "hidden sm:table-cell")}>
         {s.is_waived ? (
           <Pill>Waived</Pill>
         ) : (
           <Person people={people} id={s.from_person_id} />
         )}
       </td>
-      <td className={cn(cellClass, "whitespace-nowrap text-muted-foreground")}>
+      <td
+        className={cn(
+          cellClass,
+          "hidden whitespace-nowrap text-muted-foreground sm:table-cell",
+        )}
+      >
         {formatShortDate(s.settled_at)}
         {s.method && <span className="capitalize"> · {s.method}</span>}
       </td>
@@ -204,8 +218,17 @@ export function SettlementHistory({
               <th className={cn(headerCellClass, "whitespace-nowrap")}>
                 Period
               </th>
-              <th className={headerCellClass}>Payer</th>
-              <th className={cn(headerCellClass, "whitespace-nowrap")}>Paid</th>
+              <th className={cn(headerCellClass, "hidden sm:table-cell")}>
+                Payer
+              </th>
+              <th
+                className={cn(
+                  headerCellClass,
+                  "hidden whitespace-nowrap sm:table-cell",
+                )}
+              >
+                Paid
+              </th>
               <th className={amountHeaderCellClass}>Amount</th>
               <th className={cellClass}>
                 <span className="sr-only">Actions</span>

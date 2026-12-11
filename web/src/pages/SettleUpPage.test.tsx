@@ -380,6 +380,8 @@ describe("SettleUpPage", () => {
     // Three rows, each stating its amount and payer exactly once.
     expect(history.getAllByText("$1,500.00")).toHaveLength(3);
     expect(history.getAllByText("Alice")).toHaveLength(3);
+    // Phones hide the payer and date columns; the period cell says them.
+    expect(history.getAllByText("Alice · Apr 26 · venmo")).toHaveLength(3);
     // A lone portion equals the settlement, so it carries no amount of its own.
     expect(history.queryByText(/→/)).not.toBeInTheDocument();
     // Nor is a single-portion row expandable.
