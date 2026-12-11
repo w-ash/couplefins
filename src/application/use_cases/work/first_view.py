@@ -91,8 +91,11 @@ class _Lines:
         self.read = read
         self.names = names
         self.last_status: dict[UUID, TrackerChange] = {}
+        # Only an applied change sets the current value. A held change waits; a settled
+        # one applied, if at all, as the settler's own change; an undone one has a
+        # newer change that reverses it.
         for c in sorted(changes, key=lambda c: c.at):
-            if c.field in {"status", "ref"}:
+            if c.field in {"status", "ref"} and c.state == "applied":
                 self.last_status[c.record_id] = c
 
     def project_of(self, item: WorkItem) -> WorkItem | None:
