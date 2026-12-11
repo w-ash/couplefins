@@ -43,13 +43,15 @@ from src.application.use_cases.delete_settlement import (
     DeleteSettlementCommand,
     DeleteSettlementUseCase,
 )
-from src.application.use_cases.finalize_period import (
-    FinalizePeriodCommand,
-    FinalizePeriodUseCase,
-)
 from src.application.use_cases.mark_transaction_as_settlement import (
     MarkTransactionAsSettlementCommand,
     MarkTransactionAsSettlementUseCase,
+)
+from src.application.use_cases.periods import (
+    FinalizePeriodCommand,
+    UnfinalizePeriodCommand,
+    finalize_period,
+    unfinalize_period,
 )
 from src.application.use_cases.record_settlement import (
     RecordSettlementCommand,
@@ -63,10 +65,6 @@ from src.application.use_cases.settlement_merchants import (
     CreateSettlementMerchantCommand,
     create_settlement_merchant,
     delete_settlement_merchant,
-)
-from src.application.use_cases.unfinalize_period import (
-    UnfinalizePeriodCommand,
-    UnfinalizePeriodUseCase,
 )
 from src.application.use_cases.unlink_settlement_transaction import (
     UnlinkSettlementTransactionCommand,
@@ -340,14 +338,12 @@ async def exec_finalize(
         notes=cast(str, details.get("notes") or ""),
     )
     # Raises if the period was finalized between propose and confirm.
-    result = await execute_use_case(
-        lambda uow: FinalizePeriodUseCase().execute(command, uow)
-    )
+    period = await execute_use_case(finalize_period, command)
     return {
         "status": "confirmed",
         "description": action.description,
-        "finalized_at": result.period.finalized_at.isoformat()
-        if result.period.finalized_at
+        "finalized_at": period.finalized_at.isoformat()
+        if period.finalized_at
         else None,
     }
 
@@ -361,7 +357,7 @@ async def exec_unfinalize(
         month=cast(int, details["month"]),
     )
     # Raises if the period is no longer finalized.
-    await execute_use_case(lambda uow: UnfinalizePeriodUseCase().execute(command, uow))
+    await execute_use_case(unfinalize_period, command)
     return {"status": "confirmed", "description": action.description}
 
 

@@ -1,9 +1,6 @@
 import pytest
 
-from src.application.use_cases.finalize_period import (
-    FinalizePeriodCommand,
-    FinalizePeriodUseCase,
-)
+from src.application.use_cases.periods import FinalizePeriodCommand, finalize_period
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import make_reconciliation_period
 from tests.fixtures.mocks import make_mock_uow
@@ -14,11 +11,11 @@ async def test_creates_period_when_none_exists() -> None:
     uow.reconciliation_periods.save.side_effect = lambda p: p
 
     command = FinalizePeriodCommand(year=2026, month=1, notes="Reviewed")
-    result = await FinalizePeriodUseCase().execute(command, uow)
+    result = await finalize_period(uow, command)
 
-    assert result.period.is_finalized is True
-    assert result.period.finalized_at is not None
-    assert result.period.notes == "Reviewed"
+    assert result.is_finalized is True
+    assert result.finalized_at is not None
+    assert result.notes == "Reviewed"
     uow.reconciliation_periods.save.assert_called_once()
     uow.commit.assert_called_once()
 
@@ -30,11 +27,11 @@ async def test_evolves_existing_unfinalized_period() -> None:
     uow.reconciliation_periods.save.side_effect = lambda p: p
 
     command = FinalizePeriodCommand(year=2026, month=1)
-    result = await FinalizePeriodUseCase().execute(command, uow)
+    result = await finalize_period(uow, command)
 
-    assert result.period.id == existing.id
-    assert result.period.is_finalized is True
-    assert result.period.finalized_at is not None
+    assert result.id == existing.id
+    assert result.is_finalized is True
+    assert result.finalized_at is not None
     uow.commit.assert_called_once()
 
 
@@ -45,7 +42,7 @@ async def test_rejects_already_finalized() -> None:
 
     command = FinalizePeriodCommand(year=2026, month=1)
     with pytest.raises(ValidationError, match="already finalized"):
-        await FinalizePeriodUseCase().execute(command, uow)
+        await finalize_period(uow, command)
 
     uow.commit.assert_not_called()
 

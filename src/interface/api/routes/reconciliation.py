@@ -6,18 +6,15 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
+from src.application.use_cases import periods
 from src.application.use_cases._shared.transaction_reads import TagFilter
-from src.application.use_cases.finalize_period import (
-    FinalizePeriodCommand,
-    FinalizePeriodUseCase,
-)
 from src.application.use_cases.get_reconciliation import (
     GetReconciliationCommand,
     GetReconciliationUseCase,
 )
-from src.application.use_cases.unfinalize_period import (
+from src.application.use_cases.periods import (
+    FinalizePeriodCommand,
     UnfinalizePeriodCommand,
-    UnfinalizePeriodUseCase,
 )
 from src.domain.entities.person import Person
 from src.domain.exceptions import ValidationError
@@ -89,21 +86,17 @@ def _build_command(
 @router.post("/reconciliation/finalize")
 async def finalize_period(body: FinalizePeriodRequest) -> PeriodStatusResponse:
     command = FinalizePeriodCommand(year=body.year, month=body.month, notes=body.notes)
-    result = await execute_use_case(
-        lambda uow: FinalizePeriodUseCase().execute(command, uow)
-    )
+    period = await execute_use_case(periods.finalize_period, command)
     event_bus.broadcast("reconciliation")
-    return PeriodStatusResponse.from_domain(result.period)
+    return PeriodStatusResponse.from_domain(period)
 
 
 @router.post("/reconciliation/unfinalize")
 async def unfinalize_period(body: UnfinalizePeriodRequest) -> PeriodStatusResponse:
     command = UnfinalizePeriodCommand(year=body.year, month=body.month)
-    result = await execute_use_case(
-        lambda uow: UnfinalizePeriodUseCase().execute(command, uow)
-    )
+    period = await execute_use_case(periods.unfinalize_period, command)
     event_bus.broadcast("reconciliation")
-    return PeriodStatusResponse.from_domain(result.period)
+    return PeriodStatusResponse.from_domain(period)
 
 
 @router.get("/reconciliation/period-status")
