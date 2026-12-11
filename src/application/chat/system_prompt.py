@@ -1,6 +1,6 @@
 """Couplefins domain primer + system prompt composition.
 
-Three XML-tagged blocks composed per request (v1.9.2):
+Three XML-tagged blocks composed per request:
 
 - Block A — the domain primer: stable within a deploy (voice, scope, tool
   habits, untrusted-content rules, domain model, response format, mutation
@@ -20,7 +20,7 @@ Three XML-tagged blocks composed per request (v1.9.2):
 from datetime import date
 import functools
 
-from src.application.chat.voices import VOICE_NAMES, get_voice
+from src.application.chat.voices import VOICE_NAMES, VOICES
 from src.domain.entities.person import Person
 
 
@@ -196,13 +196,13 @@ def _primer(voice_name: str) -> str:
     Zero per-request values — byte-stable across users and days, so the
     model-side prompt cache survives everything but a deploy or a voice
     switch. The combined token count of tools + this block must stay above
-    4096 for Opus 4.8 prompt caching to activate (the minimum cacheable
-    prefix rose from 2048 on Sonnet 4.6); the domain model section is
+    4096, the model's minimum cacheable prefix, for prompt caching to
+    activate; the domain model section is
     intentionally thorough to keep that floor met. Callers resolve the
     voice-name fallback BEFORE this cache key, so unknown names can never
     poison the keyspace.
     """
-    voice = get_voice(voice_name)
+    voice = VOICES[voice_name]
     identity = (
         f"<identity>\n{voice['identity']}\n\n"
         "You are helping a couple manage their household finances on "
