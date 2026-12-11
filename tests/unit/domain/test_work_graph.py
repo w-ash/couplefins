@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
 
-from src.domain.work_graph import GraphItem, GraphLink, find_loop, loop_after
+from src.domain.work_graph import GraphItem, GraphLink, find_loop
 
 
 def _ids(n: int) -> list[UUID]:
@@ -57,13 +57,13 @@ def test_inherited_blocker_closes_a_loop() -> None:
     ]
     links = [GraphLink(item_id=parent, blocker_id=other)]
     assert find_loop(items, links) is None
-    assert loop_after({i.id: i for i in items}, links, added=[GraphLink(other, child)])
+    assert find_loop(items, [*links, GraphLink(other, child)])
 
 
 def test_move_under_own_descendant_loops() -> None:
     p, a, b = _ids(3)
-    items = {i.id: i for i in [GraphItem(p, None), GraphItem(a, p), GraphItem(b, a)]}
-    assert loop_after(items, [], moved=GraphItem(a, b)) is not None
+    moved = [GraphItem(p, None), GraphItem(a, b), GraphItem(b, a)]
+    assert find_loop(moved, []) is not None
 
 
 def test_task_waiting_on_another_project_is_fine() -> None:

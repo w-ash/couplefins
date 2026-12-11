@@ -9,7 +9,7 @@ a parent reaches everything under it through the parent's start.
 A write is refused when the graph it would make has a cycle.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Literal
 from uuid import UUID
 
@@ -88,17 +88,3 @@ def _dedupe(ids: list[UUID]) -> list[UUID]:
         if i not in seen:
             seen.append(i)
     return seen
-
-
-def loop_after(
-    items: Mapping[UUID, GraphItem],
-    links: Iterable[GraphLink],
-    *,
-    moved: GraphItem | None = None,
-    added: Iterable[GraphLink] = (),
-) -> list[UUID] | None:
-    """The loop that a parent change (``moved``) or new links (``added``) would close."""
-    graph = dict(items)
-    if moved is not None:
-        graph[moved.id] = moved
-    return find_loop(graph.values(), [*links, *added])

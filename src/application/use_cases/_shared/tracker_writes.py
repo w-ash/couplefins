@@ -31,7 +31,7 @@ from src.domain.exceptions import (
     ValidationError,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_graph import GraphItem, GraphLink, loop_after
+from src.domain.work_graph import GraphItem, GraphLink, find_loop
 
 ITEMS: Final = "work_items"
 LINKS: Final = "work_links"
@@ -221,14 +221,12 @@ async def check_no_loop(
     """Under the graph lock, refuse a write that would close a loop (rule 1)."""
     await uow.work_items.lock_graph()
     items = await uow.work_items.list_all()
-    graph = {i.id: GraphItem(i.id, i.parent_id) for i in items}
-    for m in moved:
-        graph[m.id] = GraphItem(m.id, m.parent_id)
+    graph = {i.id: GraphItem(i.id, i.parent_id) for i in [*items, *moved]}
     links = [
         GraphLink(link.item_id, link.blocker_id)
         for link in await uow.work_links.list_active()
     ]
-    loop = loop_after(graph, links, added=list(starmap(GraphLink, added)))
+    loop = find_loop(graph.values(), [*links, *starmap(GraphLink, added)])
     if loop:
         by_id = {i.id: i for i in items}
         names = [format_ref(by_id[i].ref) if i in by_id else str(i) for i in loop]
