@@ -33,9 +33,8 @@ from src.application.chat.protocols import (
 # Tool-result clearing (context editing, beta): once the conversation
 # passes the trigger, the oldest tool results are cleared server-side,
 # keeping the most recent 3 tool interactions. clear_at_least makes each
-# cache invalidation buy meaningful savings. Turns multiply in v1.8.3
-# (sandbox rounds + subagent loops), so growth is bounded here rather than
-# client-side.
+# cache invalidation buy meaningful savings. Sandbox rounds and subagent
+# loops multiply turns, so growth is bounded here rather than client-side.
 _CONTEXT_MANAGEMENT_BETA = "context-management-2025-06-27"
 _CONTEXT_MANAGEMENT: BetaContextManagementConfigParam = {
     "edits": [

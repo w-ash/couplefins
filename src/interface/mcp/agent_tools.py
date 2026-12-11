@@ -15,6 +15,7 @@ from uuid import UUID
 from attrs import define
 
 from src.application.chat.protocols import ToolContext
+from src.application.chat.tools import tool_schema
 from src.application.chat.tracker_tools import (
     GET_WORK_ITEM_SCHEMA,
     ITEM_PROP,
@@ -77,94 +78,78 @@ _WRITE_PROPS: Final[dict[str, object]] = {
     },
 }
 
-UPDATE_SCHEMA: dict[str, object] = {
-    "name": "update_work_item",
-    "description": (
+UPDATE_SCHEMA = tool_schema(
+    "update_work_item",
+    (
         "Change an item's fields. Status (open, on_hold, done), the doer, waits, a firm "
         "due, and lead time apply at once; owner, title, target, area, sharing, drop, "
         "and decision settings are held for the person this token acts for; notes are "
         "never changed by an agent. Pass expect with the values you read: a stale field "
         "is held. Dates use set_work_date."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "item": ITEM_PROP,
-            "changes": {
-                "type": "object",
-                "description": f"Field to new value. Fields: {', '.join(sorted(UPDATABLE))}.",
-            },
-            "expect": {
-                "type": "object",
-                "description": "Field to the value you read before writing.",
-            },
-            **_WRITE_PROPS,
+    {
+        "item": ITEM_PROP,
+        "changes": {
+            "type": "object",
+            "description": f"Field to new value. Fields: {', '.join(sorted(UPDATABLE))}.",
         },
-        "required": ["item", "changes", "why", "source"],
+        "expect": {
+            "type": "object",
+            "description": "Field to the value you read before writing.",
+        },
+        **_WRITE_PROPS,
     },
-}
+    ["item", "changes", "why", "source"],
+)
 
-CREATE_SCHEMA: dict[str, object] = {
-    "name": "add_work_item",
-    "description": (
+CREATE_SCHEMA = tool_schema(
+    "add_work_item",
+    (
         "Add an item. A task applies at once under its parent; a project, decision, or "
         "option lands Proposed until an owner says yes."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "type": {"type": "string", "enum": list(ITEM_TYPES)},
-            "title": {"type": "string"},
-            "parent": {
-                **ITEM_PROP,
-                "description": "The parent's ref; none for a project.",
-            },
-            "fields": {
-                "type": "object",
-                "description": "Other fields, as update_work_item.",
-            },
-            **_WRITE_PROPS,
+    {
+        "type": {"type": "string", "enum": list(ITEM_TYPES)},
+        "title": {"type": "string"},
+        "parent": {
+            **ITEM_PROP,
+            "description": "The parent's ref; none for a project.",
         },
-        "required": ["type", "title", "why", "source"],
+        "fields": {
+            "type": "object",
+            "description": "Other fields, as update_work_item.",
+        },
+        **_WRITE_PROPS,
     },
-}
+    ["type", "title", "why", "source"],
+)
 
-DATE_SCHEMA: dict[str, object] = {
-    "name": "set_work_date",
-    "description": (
+DATE_SCHEMA = tool_schema(
+    "set_work_date",
+    (
         "Set, move, or clear one of an item's dates (start, finish, booked, started), "
         "with the source that states it. A move needs a why."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "item": ITEM_PROP,
-            "kind": {"type": "string", "enum": list(DATE_KINDS)},
-            "value": {"type": ["string", "null"], "description": "YYYY-MM-DD or null."},
-            "expect": {"type": ["string", "null"], "description": "The date you read."},
-            **_WRITE_PROPS,
-        },
-        "required": ["item", "kind", "value", "why", "source"],
+    {
+        "item": ITEM_PROP,
+        "kind": {"type": "string", "enum": list(DATE_KINDS)},
+        "value": {"type": ["string", "null"], "description": "YYYY-MM-DD or null."},
+        "expect": {"type": ["string", "null"], "description": "The date you read."},
+        **_WRITE_PROPS,
     },
-}
+    ["item", "kind", "value", "why", "source"],
+)
 
-BLOCKER_SCHEMA: dict[str, object] = {
-    "name": "add_work_blocker",
-    "description": "Record that one item blocks another, as a source states.",
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "item": ITEM_PROP,
-            "blocker": {**ITEM_PROP, "description": "The item that blocks it."},
-            **_WRITE_PROPS,
-        },
-        "required": ["item", "blocker", "why", "source"],
+BLOCKER_SCHEMA = tool_schema(
+    "add_work_blocker",
+    "Record that one item blocks another, as a source states.",
+    {
+        "item": ITEM_PROP,
+        "blocker": {**ITEM_PROP, "description": "The item that blocks it."},
+        **_WRITE_PROPS,
     },
-}
+    ["item", "blocker", "why", "source"],
+)
 
 type Handler = Callable[
     [Mapping[str, object], ServicePrincipal, ToolContext], Awaitable[dict[str, object]]

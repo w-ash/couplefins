@@ -12,6 +12,7 @@ from typing import Final, cast
 from src.application.chat.pending_actions import PendingAction, propose
 from src.application.chat.persons import name_of, person_named
 from src.application.chat.protocols import ToolContext
+from src.application.chat.tools import tool_schema
 from src.application.chat.user_data import UserData, mark, wrap, wrap_for_model
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
@@ -46,98 +47,81 @@ _WHY_PROP: Final = {
 }
 LIST_LIMIT: Final = 60
 
-SEARCH_WORK_SCHEMA: dict[str, object] = {
-    "name": "search_work",
-    "description": (
+SEARCH_WORK_SCHEMA = tool_schema(
+    "search_work",
+    (
         "List work tracker items (projects, tasks, decisions, options) with their "
         "computed state. Filter by text, type, state, or open only. Each item names "
         "its ref (W-12), which other work tools take."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "query": {"type": "string", "description": "Words in the title or notes."},
-            "type": {"type": "string", "enum": list(ITEM_TYPES)},
-            "state": {"type": "string", "description": "A computed state, e.g. late."},
-            "open_only": {"type": "boolean", "description": "Default true."},
-        },
-        "required": [],
+    {
+        "query": {"type": "string", "description": "Words in the title or notes."},
+        "type": {"type": "string", "enum": list(ITEM_TYPES)},
+        "state": {"type": "string", "description": "A computed state, e.g. late."},
+        "open_only": {"type": "boolean", "description": "Default true."},
     },
-}
+)
 
-GET_WORK_ITEM_SCHEMA: dict[str, object] = {
-    "name": "get_work_item",
-    "description": (
+GET_WORK_ITEM_SCHEMA = tool_schema(
+    "get_work_item",
+    (
         "One work item in full: fields, computed state and flags, dates with their "
         "sources, blockers, places, items under it, and its change history."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {"item": ITEM_PROP},
-        "required": ["item"],
-    },
-}
+    {"item": ITEM_PROP},
+    ["item"],
+)
 
 _UPDATABLE_FIELDS: Final = ("title", "status", "notes", "target", "owner")
 
-UPDATE_WORK_ITEM_SCHEMA: dict[str, object] = {
-    "name": "update_work_item",
-    "description": (
+UPDATE_WORK_ITEM_SCHEMA = tool_schema(
+    "update_work_item",
+    (
         "Propose a change to a work item: title, status, notes, target date, or the "
         "owner of a project or decision. Returns a pending confirmation; nothing "
         "changes until the user confirms. A decision's choice is made on its page."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "item": ITEM_PROP,
-            "title": {"type": "string"},
-            "status": {
-                "type": "string",
-                "enum": [
-                    s for s in ITEM_STATUSES if s not in {"decided", "final", "merged"}
-                ],
-            },
-            "notes": {"type": "string"},
-            "target": {
-                "type": "string",
-                "description": "YYYY-MM-DD, or empty to clear.",
-            },
-            "owner": {"type": "string", "description": "A person's name."},
-            "why": _WHY_PROP,
+    {
+        "item": ITEM_PROP,
+        "title": {"type": "string"},
+        "status": {
+            "type": "string",
+            "enum": [
+                s for s in ITEM_STATUSES if s not in {"decided", "final", "merged"}
+            ],
         },
-        "required": ["item", "why"],
+        "notes": {"type": "string"},
+        "target": {
+            "type": "string",
+            "description": "YYYY-MM-DD, or empty to clear.",
+        },
+        "owner": {"type": "string", "description": "A person's name."},
+        "why": _WHY_PROP,
     },
-}
+    ["item", "why"],
+)
 
-ADD_WORK_ITEM_SCHEMA: dict[str, object] = {
-    "name": "add_work_item",
-    "description": (
+ADD_WORK_ITEM_SCHEMA = tool_schema(
+    "add_work_item",
+    (
         "Propose a new work item: a project (no parent), or a task, decision, or "
         "option under a parent item. Returns a pending confirmation."
     ),
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "type": {"type": "string", "enum": list(ITEM_TYPES)},
-            "title": {"type": "string"},
-            "parent": {
-                **ITEM_PROP,
-                "description": "The parent's ref; none for a project.",
-            },
-            "owner": {
-                "type": "string",
-                "description": "Owner of a project or decision.",
-            },
-            "why": _WHY_PROP,
+    {
+        "type": {"type": "string", "enum": list(ITEM_TYPES)},
+        "title": {"type": "string"},
+        "parent": {
+            **ITEM_PROP,
+            "description": "The parent's ref; none for a project.",
         },
-        "required": ["type", "title", "why"],
+        "owner": {
+            "type": "string",
+            "description": "Owner of a project or decision.",
+        },
+        "why": _WHY_PROP,
     },
-}
+    ["type", "title", "why"],
+)
 
 
 async def find_work_item(key: object) -> WorkItem:

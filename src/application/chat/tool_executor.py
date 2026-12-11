@@ -1,17 +1,10 @@
-"""Chat tool handlers — each dispatches to existing use cases.
+"""Chat tool handlers. Each runs the app's use cases and returns a concise
+summary, not raw entities.
 
-Each tool call runs its own execute_use_case() with a fresh UoW,
-matching the existing pattern where use cases own their transaction
-boundaries. Results are projected into concise summary dicts — not
-raw entity dumps.
-
-Mutation tools (update_budget, update_transaction_split,
-bulk_update_transactions) store a pending action and return a
-confirmation prompt — they never execute directly. Execution happens
-via the confirmation path in the route handler.
-
-Dispatch lives in registry.py — handlers here are wired to tool names
-via ToolSpec entries, never called by name from this module.
+A read runs its use cases at once, each in its own unit of work. A write
+proposes: it checks what it can, stores a pending action with the commit that
+carries it out, and returns a confirmation card; the commit runs only when
+the person confirms. registry.py binds the handlers to tool names.
 """
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
@@ -183,6 +176,23 @@ _MIN_MERCHANT_PATTERN = 2
 
 def _fmt(amount: Decimal) -> float:
     return float(round(amount, 2))
+
+
+def _split(payer_percentage: int) -> str:
+    return f"{payer_percentage}/{100 - payer_percentage}"
+
+
+def _tx_row(t: Transaction, persons: list[Person]) -> dict[str, object]:
+    """One transaction as the model reads it."""
+    return {
+        "id": str(t.id),
+        "date": t.date.isoformat(),
+        "merchant": UserData(t.merchant),
+        "amount": _fmt(t.amount),
+        "category": UserData(t.category),
+        "payer": _person_name(t.payer_person_id, persons),
+        "split": _split(t.payer_percentage),
+    }
 
 
 # UserData marks free-text values imported from CSVs or typed by the couple —
@@ -385,19 +395,10 @@ async def handle_search_transactions(
         search_transactions, command
     )
 
-    txns: list[dict[str, object]] = []
-    for t in result.transactions:
-        split = f"{t.payer_percentage}/{100 - t.payer_percentage}"
-        txns.append({
-            "id": str(t.id),
-            "date": t.date.isoformat(),
-            "merchant": UserData(t.merchant),
-            "amount": _fmt(t.amount),
-            "category": UserData(t.category),
-            "payer": _person_name(t.payer_person_id, ctx.persons),
-            "split": split,
-            "household": t.household,
-        })
+    txns = [
+        {**_tx_row(t, ctx.persons), "household": t.household}
+        for t in result.transactions
+    ]
     return {
         "scope": scope,
         "total_count": result.total_count,
@@ -736,7 +737,7 @@ async def handle_get_budgets(
 ) -> dict[str, object]:
     year = cast(int, tool_input["year"])
     month = cast(int | None, tool_input.get("month"))
-    scope = cast(str, tool_input.get("scope", "all"))
+    scope = _scope_from_input(tool_input, allowed=_SCOPES, default="all")
 
     budgets = await execute_use_case(list_budgets, ctx.current_user.id)
     groups = await execute_use_case(list_category_groups)
@@ -880,18 +881,7 @@ async def handle_get_reconciliation_report(
         largest = sorted(spending_rows, key=lambda t: abs(t.amount), reverse=True)[
             :_MAX_LIST_ROWS
         ]
-        summary["largest_transactions"] = [
-            {
-                "id": str(t.id),
-                "date": t.date.isoformat(),
-                "merchant": UserData(t.merchant),
-                "amount": _fmt(t.amount),
-                "category": UserData(t.category),
-                "payer": _person_name(t.payer_person_id, ctx.persons),
-                "split": f"{t.payer_percentage}/{100 - t.payer_percentage}",
-            }
-            for t in largest
-        ]
+        summary["largest_transactions"] = [_tx_row(t, ctx.persons) for t in largest]
     return summary
 
 
@@ -1189,8 +1179,8 @@ async def handle_update_transaction_split(
                 "date": tx.date.isoformat(),
                 "amount": _fmt(tx.amount),
                 "payer": _person_name(tx.payer_person_id, ctx.persons),
-                "current_split": f"{tx.payer_percentage}/{100 - tx.payer_percentage}",
-                "new_split": f"{entry.payer_percentage}/{100 - entry.payer_percentage}",
+                "current_split": _split(tx.payer_percentage),
+                "new_split": _split(entry.payer_percentage),
             })
         return rows
 
@@ -1350,7 +1340,7 @@ def _bulk_parts(changes: dict[str, object]) -> list[str]:
     if "payer_percentage" in changes:
         pct = cast(int, changes["payer_percentage"])
         as_validation_error(check_payer_percentage, pct)
-        parts.append(f"split to {pct}/{100 - pct}")
+        parts.append(f"split to {_split(pct)}")
     if "is_excluded" in changes:
         parts.append("exclude" if changes["is_excluded"] else "include")
     if "category" in changes:
@@ -1369,7 +1359,8 @@ async def handle_bulk_update_transactions(
     raw_ids = cast(list[str], tool_input["transaction_ids"])
     if len(raw_ids) > _MAX_BULK_TRANSACTIONS:
         raise ToolExecutionError(
-            f"Maximum 100 transactions per bulk update, got {len(raw_ids)}"
+            f"Maximum {_MAX_BULK_TRANSACTIONS} transactions per bulk update, "
+            f"got {len(raw_ids)}"
         )
 
     transaction_ids = [_uuid(tid, "transaction ID") for tid in raw_ids]

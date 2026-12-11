@@ -1,17 +1,14 @@
 """Single source of truth for the chat assistant's capability surface.
 
-Every chat tool is declared here as a ToolSpec binding its JSON schema to its
-propose/read handler, its confirmed-mutation executor (write tools only), and
-the application use cases it exposes. The API tool list, the tool dispatch,
-and the confirmation dispatch are all derived from REGISTRY — there is no
-second place to keep in sync.
+Every chat tool is declared here once, as a ToolSpec binding its JSON schema
+to its handler and the use cases it exposes. The API tool list and the tool
+dispatch derive from REGISTRY; a write's confirmation runs the commit its
+proposal stored.
 
 The parity contract: anything a human can do through the app, the chatbot can
-do for them — and nothing more. The classification sets below make that
-contract explicit and testable (see tests/unit/application/chat/
-test_registry_parity.py): every use case in src/application/use_cases must be
-reachable from a ToolSpec or explicitly accounted for as blacklisted
-(human-only), mechanically excluded (file I/O), or internal plumbing.
+do for them — and nothing more. Every use case in src/application/use_cases
+is reachable from a ToolSpec or named in NOT_IN_CHAT with the reason
+(tests/unit/application/chat/test_registry_parity.py).
 """
 
 from collections.abc import Awaitable, Callable, Mapping
@@ -364,7 +361,7 @@ def _stamp_cache(tools_out: list[dict[str, object]], idx: int) -> None:
         tools_out[idx]["cache_control"] = {"type": "ephemeral"}
 
 
-# --- Page-contextual tool routing (v1.9.0) ---------------------------------
+# --- Page-contextual tool routing ------------------------------------------
 #
 # Rule-based context routing: the web client sends the coarse UI section the
 # user is on, and the deferred read tools relevant to that section are
@@ -404,6 +401,16 @@ _TOOL_CEILING = 10
 _MAX_PROMOTED_PER_PAGE = _TOOL_CEILING - sum(1 for s in REGISTRY if not s.defer_loading)
 
 
+def _require_read(name: str, where: str) -> ToolSpec:
+    """The read tool ``name``. Raise ValueError naming ``where`` otherwise."""
+    spec = _SPECS_BY_NAME.get(name)
+    if spec is None:
+        raise ValueError(f"{where}: unknown tool {name!r}")
+    if spec.kind != "read":
+        raise ValueError(f"{where}: {name!r} is {spec.kind!r}, not a read")
+    return spec
+
+
 def _validate_page_hints(hints: Mapping[str, tuple[str, ...]]) -> None:
     """Fail at import if the hint map drifts from the registry.
 
@@ -426,18 +433,10 @@ def _validate_page_hints(hints: Mapping[str, tuple[str, ...]]) -> None:
                 f"exceeds the derived ceiling of {_MAX_PROMOTED_PER_PAGE}"
             )
         for name in names:
-            spec = _SPECS_BY_NAME.get(name)
-            if spec is None:
-                raise ValueError(f"_PAGE_TOOL_HINTS[{page!r}]: unknown tool {name!r}")
-            if not spec.defer_loading:
+            if not _require_read(name, f"_PAGE_TOOL_HINTS[{page!r}]").defer_loading:
                 raise ValueError(
                     f"_PAGE_TOOL_HINTS[{page!r}]: {name!r} is already loaded "
                     "(not deferred) — promoting it is a no-op that wastes budget"
-                )
-            if spec.kind != "read":
-                raise ValueError(
-                    f"_PAGE_TOOL_HINTS[{page!r}]: {name!r} is {spec.kind!r}; "
-                    "only deferred reads may be promoted"
                 )
 
 
@@ -477,8 +476,8 @@ def build_tools(
       segment is rewritten on navigation. Empty (no breakpoint) when the
       page promotes nothing.
     - **rest** — the raw ``{type, name}`` server-tool blocks (which reject a
-      cache stamp — the pre-v1.9.0 placement on tool_search was invalid)
-      and the deferred pool surfaced on demand via tool search. Uncached.
+      cache stamp) and the deferred pool surfaced on demand via tool search.
+      Uncached.
 
     Order within each tier follows registry order (deterministic —
     reordering invalidates the cache). Shallow copies keep stamps off the
@@ -539,13 +538,7 @@ def _validate_subagent_hot(names: frozenset[str]) -> None:
     just silently shrink the subagent's loaded set.
     """
     for name in names:
-        spec = _SPECS_BY_NAME.get(name)
-        if spec is None:
-            raise ValueError(f"_SUBAGENT_HOT_TOOLS: unknown tool {name!r}")
-        if spec.kind != "read":
-            raise ValueError(
-                f"_SUBAGENT_HOT_TOOLS: {name!r} is {spec.kind!r}, not a read"
-            )
+        _require_read(name, "_SUBAGENT_HOT_TOOLS")
 
 
 _validate_subagent_hot(_SUBAGENT_HOT_TOOLS)
