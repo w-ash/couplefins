@@ -154,7 +154,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 export function AccountSettings() {
   const appleEnabled = useAppleEnabled();
   return (
-    <div className="space-y-6 divide-y divide-border *:not-first:pt-6">
+    <div className="divide-y divide-border *:py-6 *:first:pt-0 *:last:pb-0">
       <Part title="Change my password">
         <ChangeMyPassword />
       </Part>
