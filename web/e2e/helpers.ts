@@ -98,7 +98,7 @@ export function escapeRegExp(text: string): string {
  * the phone's fixed bottom bar, which would sit over the middle of a tall shot.
  */
 const UNSCROLL =
-  'main{overflow:visible!important}.h-screen{height:auto!important;overflow:visible!important}nav[aria-label="Mobile navigation"]{display:none!important}';
+  'main{overflow:visible!important}.h-screen{height:auto!important;min-height:100vh;overflow:visible!important}nav[aria-label="Mobile navigation"]{display:none!important}';
 
 /** Fails when the page is wider than its viewport, so it would scroll sideways. */
 export async function expectNoSideScroll(page: Page) {
