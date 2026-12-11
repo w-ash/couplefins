@@ -18,7 +18,7 @@ function renderDropZone(
       onFile={onFile}
       disabled={overrides.disabled ?? false}
       currentFile={overrides.currentFile ?? null}
-      maxSizeBytes={overrides.maxSizeBytes}
+      maxSizeBytes={overrides.maxSizeBytes ?? 10_000}
     />,
   );
   return { onFile, ...result };
@@ -48,12 +48,10 @@ describe("FileDropZone", () => {
     const zone = getZone();
 
     fireEvent.dragEnter(zone, { dataTransfer: { files: [] } });
-    expect(zone.className).toContain("border-primary");
-    expect(zone.className).toContain("bg-accent");
+    expect(zone).toHaveAttribute("data-state", "dragging");
 
     fireEvent.dragLeave(zone, { dataTransfer: { files: [] } });
-    expect(zone.className).not.toContain("border-primary");
-    expect(zone.className).toContain("border-border");
+    expect(zone).toHaveAttribute("data-state", "idle");
   });
 
   it("handles nested dragEnter/dragLeave correctly", () => {
@@ -62,13 +60,13 @@ describe("FileDropZone", () => {
 
     fireEvent.dragEnter(zone, { dataTransfer: { files: [] } });
     fireEvent.dragEnter(zone, { dataTransfer: { files: [] } });
-    expect(zone.className).toContain("border-primary");
+    expect(zone).toHaveAttribute("data-state", "dragging");
 
     fireEvent.dragLeave(zone, { dataTransfer: { files: [] } });
-    expect(zone.className).toContain("border-primary");
+    expect(zone).toHaveAttribute("data-state", "dragging");
 
     fireEvent.dragLeave(zone, { dataTransfer: { files: [] } });
-    expect(zone.className).not.toContain("border-primary");
+    expect(zone).not.toHaveAttribute("data-state", "dragging");
   });
 
   it("calls onFile when a file is selected via input change", () => {
@@ -110,10 +108,10 @@ describe("FileDropZone", () => {
     const zone = getZone();
 
     fireEvent.dragEnter(zone, { dataTransfer: { files: [] } });
-    expect(zone.className).toContain("border-primary");
+    expect(zone).toHaveAttribute("data-state", "dragging");
 
     fireEvent.drop(zone, { dataTransfer: { files: [csvFile()] } });
-    expect(zone.className).not.toContain("border-primary");
+    expect(zone).not.toHaveAttribute("data-state", "dragging");
   });
 
   it("rejects non-CSV files with an error", () => {
@@ -147,8 +145,7 @@ describe("FileDropZone", () => {
       .getByText(".csv files only")
       .closest("label") as HTMLLabelElement;
 
-    expect(zone.className).toContain("opacity-50");
-    expect(zone.className).toContain("cursor-not-allowed");
+    expect(zone).toHaveAttribute("aria-disabled", "true");
     expect(zone).toHaveAttribute("tabindex", "-1");
 
     fireEvent.drop(zone, { dataTransfer: { files: [csvFile()] } });

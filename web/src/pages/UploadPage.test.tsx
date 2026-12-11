@@ -450,7 +450,7 @@ describe("UploadPage", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
   });
 
-  it("shows confirmed card with stats and animated check after upload", async () => {
+  it("shows the confirmed card with its counts after upload", async () => {
     server.use(
       http.post("/api/v1/uploads/preview", () =>
         HttpResponse.json(previewResponseAllNew),
@@ -487,9 +487,10 @@ describe("UploadPage", () => {
       expect(screen.getByText("Upload Complete")).toBeInTheDocument();
     });
 
-    expect(document.querySelector(".animated-check")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("New")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Upload Complete" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("New").nextElementSibling).toHaveTextContent("2");
   });
 
   it("shows Review transactions link with correct month", async () => {

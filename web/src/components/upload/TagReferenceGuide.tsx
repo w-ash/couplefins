@@ -2,6 +2,7 @@ import { Tag } from "lucide-react";
 import { useState } from "react";
 import { Card } from "@/components/Card";
 import { ExpandChevron } from "@/components/ExpandChevron";
+import { tableHeaderRowClass } from "@/lib/layout";
 
 const ROWS = [
   {
@@ -58,12 +59,13 @@ const LABELS = [
   {
     tag: "share:<kind>",
     what: "Contribution kind",
-    detail: "Reserved for v1.15.4: a qualifying contribution kind",
+    detail:
+      "A payment toward the co-owned home, e.g. share:repair: credits each owner's share when the home counts that kind",
   },
   {
     tag: "loan:<slug>",
     what: "Loan",
-    detail: "Reserved for v1.15.5: the loan a payment pays",
+    detail: "The loan a payment pays; the slug comes from the loan's name",
   },
   {
     tag: "area:<key>",
@@ -87,9 +89,9 @@ function GuideTable({
   tagHeading: string;
 }) {
   return (
-    <table className="w-full text-left text-sm">
+    <table className="w-full text-sm">
       <thead>
-        <tr className="border-b border-border-muted text-xs text-muted-foreground">
+        <tr className={tableHeaderRowClass}>
           <th className="pb-2 pr-4 font-medium">{tagHeading}</th>
           <th className="pb-2 pr-4 font-medium">What happens</th>
           <th className="hidden pb-2 font-medium sm:table-cell">Example</th>

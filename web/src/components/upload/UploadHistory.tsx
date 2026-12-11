@@ -1,21 +1,22 @@
 import { useState } from "react";
 import type { UploadHistoryEntryResponse } from "@/api/generated/model";
+import { useGetPersons } from "@/api/generated/persons/persons";
 import { useUploadHistory } from "@/api/generated/uploads/uploads";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { Loaded } from "@/components/Page";
 import { PersonBadge } from "@/components/PersonBadge";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { formatDateRange, formatRelativeTime, plural } from "@/lib/format";
-import { getPersonAccentColor } from "@/lib/persons";
+import { usePersonMaps } from "@/lib/persons";
 
 const INITIAL_LIMIT = 6;
 
 function HistoryEntry({
   entry,
-  personIndex,
+  accentColor,
 }: {
   entry: UploadHistoryEntryResponse;
-  personIndex: number;
+  accentColor: string;
 }) {
   const dateRange = formatDateRange(
     entry.date_range_start,
@@ -27,7 +28,7 @@ function HistoryEntry({
       <div className="flex items-center gap-2">
         <PersonBadge
           name={entry.person_name}
-          accentColor={getPersonAccentColor(personIndex)}
+          accentColor={accentColor}
           size="xs"
         />
         <span className="min-w-0 truncate text-sm font-medium text-foreground">
@@ -83,14 +84,7 @@ function HistoryEntries({
   entries: UploadHistoryEntryResponse[];
 }) {
   const [expanded, setExpanded] = useState(false);
-
-  // Build person index map from unique person_ids in order of appearance
-  const personIndexMap = new Map<string, number>();
-  for (const e of entries) {
-    if (!personIndexMap.has(e.person_id)) {
-      personIndexMap.set(e.person_id, personIndexMap.size);
-    }
-  }
+  const { getPersonColor } = usePersonMaps(useGetPersons().data);
 
   const visible = expanded ? entries : entries.slice(0, INITIAL_LIMIT);
   const remaining = entries.length - INITIAL_LIMIT;
@@ -102,7 +96,7 @@ function HistoryEntries({
           <HistoryEntry
             key={entry.upload_id}
             entry={entry}
-            personIndex={personIndexMap.get(entry.person_id) ?? 0}
+            accentColor={getPersonColor(entry.person_id)}
           />
         ))}
       </SectionList>

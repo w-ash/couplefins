@@ -1,16 +1,12 @@
-interface AnimatedCheckProps {
-  size?: number;
-  className?: string;
-}
-
-export function AnimatedCheck({ size = 48, className }: AnimatedCheckProps) {
+/** A check that draws itself once; the `animated-check` class lets reduced motion skip it. */
+export function AnimatedCheck() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={40}
+      height={40}
       viewBox="0 0 60 60"
       fill="none"
-      className={className ? `animated-check ${className}` : "animated-check"}
+      className="animated-check"
       aria-hidden="true"
     >
       <circle

@@ -11,13 +11,6 @@ describe("AnimatedCheck", () => {
     expect(svg?.querySelector("path")).toBeInTheDocument();
   });
 
-  it("applies custom size", () => {
-    const { container } = render(<AnimatedCheck size={32} />);
-    const svg = container.querySelector("svg");
-    expect(svg).toHaveAttribute("width", "32");
-    expect(svg).toHaveAttribute("height", "32");
-  });
-
   it("has animated-check class for reduced-motion targeting", () => {
     const { container } = render(<AnimatedCheck />);
     const svg = container.querySelector("svg");

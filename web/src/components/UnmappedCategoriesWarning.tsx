@@ -1,10 +1,18 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
-import { useGetCategoryGroups } from "@/api/generated/category-groups/category-groups";
+import {
+  useGetCategoryGroups,
+  usePutCategoryMappings,
+} from "@/api/generated/category-groups/category-groups";
 import { Banner } from "@/components/Banner";
-import { UnmappedCategoryRow } from "@/components/UnmappedCategoryRow";
+import { Combobox } from "@/components/Combobox";
 import { useGroupOptions } from "@/lib/categories";
+import { useInvalidate } from "@/lib/query-keys";
 
+/**
+ * Names the categories no group holds. Each one can be assigned to a group in place;
+ * `compact` lists them with a link to Settings instead.
+ */
 export function UnmappedCategoriesWarning({
   categories,
   className,
@@ -12,20 +20,25 @@ export function UnmappedCategoriesWarning({
 }: {
   categories: string[];
   className?: string;
-  /** Show a plain list with a Settings link instead of inline Combobox assignment. */
   compact?: boolean;
 }) {
   const { data: groups = [] } = useGetCategoryGroups();
   const groupOptions = useGroupOptions(groups);
+  const invalidate = useInvalidate("category_groups");
+  // An assigned category leaves the list at once, before the refetch lands.
+  const [assigned, setAssigned] = useState<ReadonlySet<string>>(new Set());
+  const assign = usePutCategoryMappings({
+    mutation: {
+      onSuccess: (_, { data }) => {
+        invalidate();
+        setAssigned(
+          (prev) => new Set([...prev, ...data.mappings.map((m) => m.category)]),
+        );
+      },
+    },
+  });
 
-  // Track locally assigned categories so they disappear immediately
-  const [assigned, setAssigned] = useState<Set<string>>(new Set());
-
-  const visible = useMemo(
-    () => categories.filter((cat) => !assigned.has(cat)),
-    [categories, assigned],
-  );
-
+  const visible = categories.filter((cat) => !assigned.has(cat));
   if (visible.length === 0) return null;
 
   return (
@@ -42,14 +55,31 @@ export function UnmappedCategoriesWarning({
         </ul>
       ) : (
         <div className="space-y-2">
-          {visible.map((cat) => (
-            <UnmappedCategoryRow
-              key={cat}
-              category={cat}
-              groupOptions={groupOptions}
-              onAssigned={(c) => setAssigned((prev) => new Set([...prev, c]))}
-              labelClassName="text-warning-muted-foreground"
-            />
+          {visible.map((category) => (
+            <div
+              key={category}
+              className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
+            >
+              <span className="min-w-0 flex-1 truncate text-sm text-warning-muted-foreground">
+                {category}
+              </span>
+              <Combobox
+                mode="single"
+                options={groupOptions}
+                value=""
+                onChange={(groupId) =>
+                  assign.mutate({
+                    data: {
+                      mappings: [{ category, group_id: groupId as string }],
+                    },
+                  })
+                }
+                disabled={assign.isPending}
+                allowCreate={false}
+                placeholder="Assign to group..."
+                className="w-full sm:w-48"
+              />
+            </div>
           ))}
         </div>
       )}

@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { ALICE_ID, BOB_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
 import { renderWithProviders, screen, waitFor } from "@/test/test-utils";
 import { UploadHistory } from "./UploadHistory";
@@ -102,5 +103,26 @@ describe("UploadHistory", () => {
     // Only 6 visible initially
     expect(screen.queryByText("upload-7.csv")).not.toBeInTheDocument();
     expect(screen.getByText("Show older uploads (2 more)")).toBeInTheDocument();
+  });
+
+  it("colours each person as the rest of the app does, whatever the upload order", async () => {
+    server.use(
+      http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)),
+      http.get("/api/v1/uploads/history", () =>
+        HttpResponse.json({
+          entries: [
+            { ...historyEntries[1], person_id: BOB_ID },
+            { ...historyEntries[0], person_id: ALICE_ID },
+          ],
+        }),
+      ),
+    );
+
+    renderWithProviders(<UploadHistory />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Bob")).toHaveClass("bg-person-1-muted"),
+    );
+    expect(screen.getByText("Alice")).toHaveClass("bg-person-0-muted");
   });
 });
