@@ -114,9 +114,6 @@ class ImportChangeIn(BaseModel):
     source: str | None = None
     # Optional; the app keys a change by its content when none is sent.
     key: str | None = None
-    # Accepted for the record's sake; every imported change is the import's.
-    actor_kind: str | None = None
-    channel: str | None = None
 
 
 class ImportBatchRequest(BaseModel):
@@ -150,7 +147,7 @@ class ImportBatchRequest(BaseModel):
             changes=tuple(
                 build_validated(
                     ImportChange,
-                    c.model_dump(exclude={"at", "actor_kind", "channel"}),
+                    c.model_dump(exclude={"at"}),
                     at=_aware(c.at),
                 )
                 for c in self.changes

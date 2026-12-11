@@ -35,7 +35,7 @@ from src.interface.api.routes.category_groups import router as category_groups_r
 from src.interface.api.routes.chat import router as chat_router
 from src.interface.api.routes.dashboard import router as dashboard_router
 from src.interface.api.routes.events import router as events_router
-from src.interface.api.routes.ext import EXT_PREFIX, router as ext_router
+from src.interface.api.routes.ext import router as ext_router
 from src.interface.api.routes.health import router as health_router
 from src.interface.api.routes.house import router as house_router
 from src.interface.api.routes.insights import router as insights_router
@@ -47,6 +47,7 @@ from src.interface.api.routes.tokens import router as tokens_router
 from src.interface.api.routes.transactions import router as transactions_router
 from src.interface.api.routes.uploads import router as uploads_router
 from src.interface.api.routes.work import router as work_router
+from src.interface.api.schemas.ext import EXT_PREFIX
 from src.interface.mcp.remote import MCP_PATH, RemoteMcpApp
 
 logger = get_logger()

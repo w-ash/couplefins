@@ -369,6 +369,7 @@ async def test_bad_ranges_get_422(ledger: Ledger, params: dict[str, str]) -> Non
         f"{EXT}/transactions", params=params, auth=ledger.sync
     )
     assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 async def test_a_full_leap_year_is_allowed(ledger: Ledger) -> None:
@@ -383,6 +384,12 @@ async def test_bad_year_gets_422(ledger: Ledger) -> None:
         f"{EXT}/balances", params={"year": 0}, auth=ledger.sync
     )
     assert response.status_code == 422
+    assert response.json() == {
+        "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "year: Input should be greater than or equal to 1",
+        }
+    }
 
 
 class TestScopes:

@@ -19,6 +19,4 @@ export interface ImportChangeIn {
   why: string;
   source?: string | null;
   key?: string | null;
-  actor_kind?: string | null;
-  channel?: string | null;
 }

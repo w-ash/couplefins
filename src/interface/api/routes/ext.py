@@ -36,7 +36,7 @@ from src.interface.api.dependencies import (
     require_scope,
 )
 from src.interface.api.routes.work import run_and_broadcast
-from src.interface.api.schemas.ext import TokenSelfResponse
+from src.interface.api.schemas.ext import ErrorResponse, TokenSelfResponse
 from src.interface.api.schemas.money import SnapshotPushRequest, SnapshotPushResponse
 from src.interface.api.schemas.read_api import (
     ReadBalancesResponse,
@@ -62,9 +62,11 @@ from src.interface.api.schemas.tracker_ext import (
 )
 from src.interface.api.schemas.types import Year
 
-EXT_PREFIX = "/api/ext/v1"
-
-router = APIRouter(tags=["ext"], dependencies=[Depends(refuse_undeclared_scope)])
+router = APIRouter(
+    tags=["ext"],
+    dependencies=[Depends(refuse_undeclared_scope)],
+    responses={422: {"model": ErrorResponse, "description": "Refused"}},
+)
 
 # The Read API's one scope, held by `sync` tokens.
 FINANCE_READ = require_scope("finance:read")

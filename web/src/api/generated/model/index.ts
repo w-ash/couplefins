@@ -128,6 +128,8 @@ export * from './deleteSettlementResponse';
 export * from './dismissCaptureRequest.ts';
 export * from './effortLevel.ts';
 export * from './effortLevel';
+export * from './errorDetail.ts';
+export * from './errorResponse.ts';
 export * from './expiryChoice.ts';
 export * from './exportCapture.ts';
 export * from './exportChange.ts';

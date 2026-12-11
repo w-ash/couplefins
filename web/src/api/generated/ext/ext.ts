@@ -27,12 +27,12 @@ import type {
   CaptureRequest,
   CaptureResponse,
   ChecksResponse,
+  ErrorResponse,
   ExportResponse,
   GetBalancesParams,
   GetSettlementsParams,
   GetTrackerNoticesParams,
   GetTransactionsParams,
-  HTTPValidationError,
   ImportBatchRequest,
   ImportResponse,
   NoticesResponse,
@@ -125,7 +125,7 @@ export const getGetOwnTokenQueryKey = () => {
     }
 
 
-export const getGetOwnTokenQueryOptions = <TData = Awaited<ReturnType<typeof getOwnToken>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetOwnTokenQueryOptions = <TData = Awaited<ReturnType<typeof getOwnToken>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -144,14 +144,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetOwnTokenQueryResult = NonNullable<Awaited<ReturnType<typeof getOwnToken>>>
-export type GetOwnTokenQueryError = unknown
+export type GetOwnTokenQueryError = ErrorResponse
 
 
 /**
  * The calling token's name, role, scopes, and expiry, so a job can check itself.
  * @summary Get Own Token
  */
-export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = unknown>(
+export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getOwnToken>>,
@@ -165,7 +165,7 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
  * The calling token's name, role, scopes, and expiry, so a job can check itself.
  * @summary Get Own Token
  */
-export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = unknown>(
+export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getOwnToken>>,
@@ -179,7 +179,7 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
  * The calling token's name, role, scopes, and expiry, so a job can check itself.
  * @summary Get Own Token
  */
-export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = unknown>(
+export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -187,7 +187,7 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
  * The calling token's name, role, scopes, and expiry, so a job can check itself.
  * @summary Get Own Token
  */
-export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = unknown>(
+export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -233,7 +233,7 @@ export const importTrackerBatch = async (importBatchRequest: ImportBatchRequest,
 
 export const getImportTrackerBatchMutationKey = () => ['importTrackerBatch'] as const;
 
-export const getImportTrackerBatchMutationOptions = <TError = HTTPValidationError,
+export const getImportTrackerBatchMutationOptions = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importTrackerBatch>>, TError,ImportTrackerBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof importTrackerBatch>>, TError,ImportTrackerBatchMutationVariables, TContext> => {
 
@@ -262,14 +262,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ImportTrackerBatchMutationResult = NonNullable<Awaited<ReturnType<typeof importTrackerBatch>>>
     export type ImportTrackerBatchMutationBody = ImportBatchRequest
-    export type ImportTrackerBatchMutationError = HTTPValidationError
+    export type ImportTrackerBatchMutationError = ErrorResponse
     export type ImportTrackerBatchMutationVariables = {data: ImportBatchRequest}
 
     /**
  * Apply one import batch whole or not at all; the same batch again adds nothing.
  * @summary Import Tracker Batch
  */
-export const useImportTrackerBatch = <TError = HTTPValidationError,
+export const useImportTrackerBatch = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importTrackerBatch>>, TError,ImportTrackerBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof importTrackerBatch>>,
@@ -313,7 +313,7 @@ export const getGetTrackerChecksQueryKey = () => {
     }
 
 
-export const getGetTrackerChecksQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetTrackerChecksQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -332,14 +332,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetTrackerChecksQueryResult = NonNullable<Awaited<ReturnType<typeof getTrackerChecks>>>
-export type GetTrackerChecksQueryError = unknown
+export type GetTrackerChecksQueryError = ErrorResponse
 
 
 /**
  * Counts, every link, loops, open work not under a project or unowned, former IDs.
  * @summary Get Tracker Checks
  */
-export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>(
+export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrackerChecks>>,
@@ -353,7 +353,7 @@ export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTracker
  * Counts, every link, loops, open work not under a project or unowned, former IDs.
  * @summary Get Tracker Checks
  */
-export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>(
+export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrackerChecks>>,
@@ -367,7 +367,7 @@ export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTracker
  * Counts, every link, loops, open work not under a project or unowned, former IDs.
  * @summary Get Tracker Checks
  */
-export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>(
+export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -375,7 +375,7 @@ export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTracker
  * Counts, every link, loops, open work not under a project or unowned, former IDs.
  * @summary Get Tracker Checks
  */
-export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = unknown>(
+export function useGetTrackerChecks<TData = Awaited<ReturnType<typeof getTrackerChecks>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerChecks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -426,7 +426,7 @@ export const getGetTrackerVersionQueryKey = () => {
     }
 
 
-export const getGetTrackerVersionQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetTrackerVersionQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -445,14 +445,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetTrackerVersionQueryResult = NonNullable<Awaited<ReturnType<typeof getTrackerVersion>>>
-export type GetTrackerVersionQueryError = unknown
+export type GetTrackerVersionQueryError = ErrorResponse
 
 
 /**
  * The newest change's id, from memory: no database query once loaded.
  * @summary Get Tracker Version
  */
-export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>(
+export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrackerVersion>>,
@@ -466,7 +466,7 @@ export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTracke
  * The newest change's id, from memory: no database query once loaded.
  * @summary Get Tracker Version
  */
-export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>(
+export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrackerVersion>>,
@@ -480,7 +480,7 @@ export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTracke
  * The newest change's id, from memory: no database query once loaded.
  * @summary Get Tracker Version
  */
-export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>(
+export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -488,7 +488,7 @@ export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTracke
  * The newest change's id, from memory: no database query once loaded.
  * @summary Get Tracker Version
  */
-export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = unknown>(
+export function useGetTrackerVersion<TData = Awaited<ReturnType<typeof getTrackerVersion>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -539,7 +539,7 @@ export const getGetTrackerExportQueryKey = () => {
     }
 
 
-export const getGetTrackerExportQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetTrackerExportQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -558,14 +558,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetTrackerExportQueryResult = NonNullable<Awaited<ReturnType<typeof getTrackerExport>>>
-export type GetTrackerExportQueryError = unknown
+export type GetTrackerExportQueryError = ErrorResponse
 
 
 /**
  * Every current record, each item with its dates, and the changes apart.
  * @summary Get Tracker Export
  */
-export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>(
+export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrackerExport>>,
@@ -579,7 +579,7 @@ export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTracker
  * Every current record, each item with its dates, and the changes apart.
  * @summary Get Tracker Export
  */
-export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>(
+export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrackerExport>>,
@@ -593,7 +593,7 @@ export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTracker
  * Every current record, each item with its dates, and the changes apart.
  * @summary Get Tracker Export
  */
-export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>(
+export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -601,7 +601,7 @@ export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTracker
  * Every current record, each item with its dates, and the changes apart.
  * @summary Get Tracker Export
  */
-export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = unknown>(
+export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -652,7 +652,7 @@ export const getGetMetaQueryKey = () => {
     }
 
 
-export const getGetMetaQueryOptions = <TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetMetaQueryOptions = <TData = Awaited<ReturnType<typeof getMeta>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -671,14 +671,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getMeta>>>
-export type GetMetaQueryError = unknown
+export type GetMetaQueryError = ErrorResponse
 
 
 /**
  * The API and app versions, the couple, and every account.
  * @summary Get Meta
  */
-export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>(
+export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getMeta>>,
@@ -692,7 +692,7 @@ export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError =
  * The API and app versions, the couple, and every account.
  * @summary Get Meta
  */
-export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>(
+export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getMeta>>,
@@ -706,7 +706,7 @@ export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError =
  * The API and app versions, the couple, and every account.
  * @summary Get Meta
  */
-export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>(
+export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -714,7 +714,7 @@ export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError =
  * The API and app versions, the couple, and every account.
  * @summary Get Meta
  */
-export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = unknown>(
+export function useGetMeta<TData = Awaited<ReturnType<typeof getMeta>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -780,7 +780,7 @@ export const getGetTransactionsQueryKey = (params?: GetTransactionsParams,) => {
     }
 
 
-export const getGetTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof getTransactions>>, TError = ErrorResponse>(params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -799,14 +799,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof getTransactions>>>
-export type GetTransactionsQueryError = HTTPValidationError
+export type GetTransactionsQueryError = ErrorResponse
 
 
 /**
  * Every row from `from` to `to`, both included, at most 366 days.
  * @summary Get Transactions
  */
-export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(
+export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = ErrorResponse>(
  params: GetTransactionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTransactions>>,
@@ -820,7 +820,7 @@ export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransact
  * Every row from `from` to `to`, both included, at most 366 days.
  * @summary Get Transactions
  */
-export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(
+export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = ErrorResponse>(
  params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTransactions>>,
@@ -834,7 +834,7 @@ export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransact
  * Every row from `from` to `to`, both included, at most 366 days.
  * @summary Get Transactions
  */
-export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(
+export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = ErrorResponse>(
  params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -842,7 +842,7 @@ export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransact
  * Every row from `from` to `to`, both included, at most 366 days.
  * @summary Get Transactions
  */
-export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = HTTPValidationError>(
+export function useGetTransactions<TData = Awaited<ReturnType<typeof getTransactions>>, TError = ErrorResponse>(
  params: GetTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -900,7 +900,7 @@ export const getGetSettlementsQueryKey = (params?: GetSettlementsParams,) => {
     }
 
 
-export const getGetSettlementsQueryOptions = <TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetSettlementsQueryOptions = <TData = Awaited<ReturnType<typeof getSettlements>>, TError = ErrorResponse>(params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -919,14 +919,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetSettlementsQueryResult = NonNullable<Awaited<ReturnType<typeof getSettlements>>>
-export type GetSettlementsQueryError = HTTPValidationError
+export type GetSettlementsQueryError = ErrorResponse
 
 
 /**
  * The settlements with a portion in the year, as Settle Up lists them.
  * @summary Get Settlements
  */
-export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(
+export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = ErrorResponse>(
  params: GetSettlementsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSettlements>>,
@@ -940,7 +940,7 @@ export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlemen
  * The settlements with a portion in the year, as Settle Up lists them.
  * @summary Get Settlements
  */
-export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(
+export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = ErrorResponse>(
  params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSettlements>>,
@@ -954,7 +954,7 @@ export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlemen
  * The settlements with a portion in the year, as Settle Up lists them.
  * @summary Get Settlements
  */
-export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(
+export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = ErrorResponse>(
  params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -962,7 +962,7 @@ export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlemen
  * The settlements with a portion in the year, as Settle Up lists them.
  * @summary Get Settlements
  */
-export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = HTTPValidationError>(
+export function useGetSettlements<TData = Awaited<ReturnType<typeof getSettlements>>, TError = ErrorResponse>(
  params: GetSettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1020,7 +1020,7 @@ export const getGetBalancesQueryKey = (params?: GetBalancesParams,) => {
     }
 
 
-export const getGetBalancesQueryOptions = <TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetBalancesQueryOptions = <TData = Awaited<ReturnType<typeof getBalances>>, TError = ErrorResponse>(params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1039,14 +1039,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetBalancesQueryResult = NonNullable<Awaited<ReturnType<typeof getBalances>>>
-export type GetBalancesQueryError = HTTPValidationError
+export type GetBalancesQueryError = ErrorResponse
 
 
 /**
  * The year's months and total, direction-resolved as Settle Up shows them.
  * @summary Get Balances
  */
-export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(
+export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = ErrorResponse>(
  params: GetBalancesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getBalances>>,
@@ -1060,7 +1060,7 @@ export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, 
  * The year's months and total, direction-resolved as Settle Up shows them.
  * @summary Get Balances
  */
-export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(
+export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = ErrorResponse>(
  params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getBalances>>,
@@ -1074,7 +1074,7 @@ export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, 
  * The year's months and total, direction-resolved as Settle Up shows them.
  * @summary Get Balances
  */
-export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(
+export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = ErrorResponse>(
  params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1082,7 +1082,7 @@ export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, 
  * The year's months and total, direction-resolved as Settle Up shows them.
  * @summary Get Balances
  */
-export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = HTTPValidationError>(
+export function useGetBalances<TData = Awaited<ReturnType<typeof getBalances>>, TError = ErrorResponse>(
  params: GetBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1128,7 +1128,7 @@ export const putMoneySnapshots = async (snapshotPushRequest: SnapshotPushRequest
 
 export const getPutMoneySnapshotsMutationKey = () => ['putMoneySnapshots'] as const;
 
-export const getPutMoneySnapshotsMutationOptions = <TError = HTTPValidationError,
+export const getPutMoneySnapshotsMutationOptions = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putMoneySnapshots>>, TError,PutMoneySnapshotsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof putMoneySnapshots>>, TError,PutMoneySnapshotsMutationVariables, TContext> => {
 
@@ -1157,14 +1157,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PutMoneySnapshotsMutationResult = NonNullable<Awaited<ReturnType<typeof putMoneySnapshots>>>
     export type PutMoneySnapshotsMutationBody = SnapshotPushRequest
-    export type PutMoneySnapshotsMutationError = HTTPValidationError
+    export type PutMoneySnapshotsMutationError = ErrorResponse
     export type PutMoneySnapshotsMutationVariables = {data: SnapshotPushRequest}
 
     /**
  * One push of the plan model's figures, stored whole under its as_of.
  * @summary Put Money Snapshots
  */
-export const usePutMoneySnapshots = <TError = HTTPValidationError,
+export const usePutMoneySnapshots = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putMoneySnapshots>>, TError,PutMoneySnapshotsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof putMoneySnapshots>>,
@@ -1215,7 +1215,7 @@ export const getGetTrackerNoticesQueryKey = (params?: GetTrackerNoticesParams,) 
     }
 
 
-export const getGetTrackerNoticesQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = HTTPValidationError>(params?: GetTrackerNoticesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerNotices>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetTrackerNoticesQueryOptions = <TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(params?: GetTrackerNoticesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerNotices>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1234,14 +1234,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetTrackerNoticesQueryResult = NonNullable<Awaited<ReturnType<typeof getTrackerNotices>>>
-export type GetTrackerNoticesQueryError = HTTPValidationError
+export type GetTrackerNoticesQueryError = ErrorResponse
 
 
 /**
  * One notice per person for the day: firm dues first, then what only they can do.
  * @summary Get Tracker Notices
  */
-export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = HTTPValidationError>(
+export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(
  params: undefined |  GetTrackerNoticesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerNotices>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrackerNotices>>,
@@ -1255,7 +1255,7 @@ export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTracke
  * One notice per person for the day: firm dues first, then what only they can do.
  * @summary Get Tracker Notices
  */
-export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = HTTPValidationError>(
+export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(
  params?: GetTrackerNoticesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerNotices>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getTrackerNotices>>,
@@ -1269,7 +1269,7 @@ export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTracke
  * One notice per person for the day: firm dues first, then what only they can do.
  * @summary Get Tracker Notices
  */
-export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = HTTPValidationError>(
+export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(
  params?: GetTrackerNoticesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerNotices>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1277,7 +1277,7 @@ export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTracke
  * One notice per person for the day: firm dues first, then what only they can do.
  * @summary Get Tracker Notices
  */
-export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = HTTPValidationError>(
+export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(
  params?: GetTrackerNoticesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrackerNotices>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1324,7 +1324,7 @@ export const tickItem = async (ref: string,
 
 export const getTickItemMutationKey = () => ['tickItem'] as const;
 
-export const getTickItemMutationOptions = <TError = HTTPValidationError,
+export const getTickItemMutationOptions = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tickItem>>, TError,TickItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof tickItem>>, TError,TickItemMutationVariables, TContext> => {
 
@@ -1353,14 +1353,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TickItemMutationResult = NonNullable<Awaited<ReturnType<typeof tickItem>>>
     export type TickItemMutationBody = TickRequest
-    export type TickItemMutationError = HTTPValidationError
+    export type TickItemMutationError = ErrorResponse
     export type TickItemMutationVariables = {ref: string;data: TickRequest}
 
     /**
  * A tick on a person's phone: the item is done, as that person.
  * @summary Tick Item
  */
-export const useTickItem = <TError = HTTPValidationError,
+export const useTickItem = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tickItem>>, TError,TickItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof tickItem>>,
@@ -1400,7 +1400,7 @@ export const untickItem = async (ref: string,
 
 export const getUntickItemMutationKey = () => ['untickItem'] as const;
 
-export const getUntickItemMutationOptions = <TError = HTTPValidationError,
+export const getUntickItemMutationOptions = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof untickItem>>, TError,UntickItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof untickItem>>, TError,UntickItemMutationVariables, TContext> => {
 
@@ -1429,14 +1429,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UntickItemMutationResult = NonNullable<Awaited<ReturnType<typeof untickItem>>>
     export type UntickItemMutationBody = TickRequest
-    export type UntickItemMutationError = HTTPValidationError
+    export type UntickItemMutationError = ErrorResponse
     export type UntickItemMutationVariables = {ref: string;data: TickRequest}
 
     /**
  * An untick: reverses that person's own tick, or is held when the item moved since.
  * @summary Untick Item
  */
-export const useUntickItem = <TError = HTTPValidationError,
+export const useUntickItem = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof untickItem>>, TError,UntickItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof untickItem>>,
@@ -1475,7 +1475,7 @@ export const capture = async (captureRequest: CaptureRequest, options?: Paramete
 
 export const getCaptureMutationKey = () => ['capture'] as const;
 
-export const getCaptureMutationOptions = <TError = HTTPValidationError,
+export const getCaptureMutationOptions = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof capture>>, TError,CaptureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof capture>>, TError,CaptureMutationVariables, TContext> => {
 
@@ -1504,14 +1504,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CaptureMutationResult = NonNullable<Awaited<ReturnType<typeof capture>>>
     export type CaptureMutationBody = CaptureRequest
-    export type CaptureMutationError = HTTPValidationError
+    export type CaptureMutationError = ErrorResponse
     export type CaptureMutationVariables = {data: CaptureRequest}
 
     /**
  * A thought captured on a phone, to file later.
  * @summary Capture
  */
-export const useCapture = <TError = HTTPValidationError,
+export const useCapture = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof capture>>, TError,CaptureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof capture>>,
@@ -1555,7 +1555,7 @@ export const getGetOpenItemsQueryKey = () => {
     }
 
 
-export const getGetOpenItemsQueryOptions = <TData = Awaited<ReturnType<typeof getOpenItems>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetOpenItemsQueryOptions = <TData = Awaited<ReturnType<typeof getOpenItems>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1574,14 +1574,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetOpenItemsQueryResult = NonNullable<Awaited<ReturnType<typeof getOpenItems>>>
-export type GetOpenItemsQueryError = unknown
+export type GetOpenItemsQueryError = ErrorResponse
 
 
 /**
  * Open items with what would show progress, for the morning check.
  * @summary Get Open Items
  */
-export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>, TError = unknown>(
+export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenItems>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getOpenItems>>,
@@ -1595,7 +1595,7 @@ export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>
  * Open items with what would show progress, for the morning check.
  * @summary Get Open Items
  */
-export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>, TError = unknown>(
+export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenItems>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getOpenItems>>,
@@ -1609,7 +1609,7 @@ export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>
  * Open items with what would show progress, for the morning check.
  * @summary Get Open Items
  */
-export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>, TError = unknown>(
+export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1617,7 +1617,7 @@ export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>
  * Open items with what would show progress, for the morning check.
  * @summary Get Open Items
  */
-export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>, TError = unknown>(
+export function useGetOpenItems<TData = Awaited<ReturnType<typeof getOpenItems>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

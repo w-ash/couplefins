@@ -1,5 +1,9 @@
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from pydantic import TypeAdapter
+from pydantic_core import ErrorDetails
 from sqlalchemy.exc import IntegrityError
 from structlog.stdlib import get_logger
 
@@ -19,6 +23,7 @@ from src.domain.exceptions import (
     TrackerClosedError,
     ValidationError,
 )
+from src.interface.api.schemas.ext import EXT_PREFIX
 
 logger = get_logger()
 
@@ -74,6 +79,23 @@ async def _handle_unhandled_error(_: Request, exc: Exception) -> JSONResponse:
     return _error_response(500, "INTERNAL_ERROR", "An internal error occurred")
 
 
+_ERRORS = TypeAdapter(list[ErrorDetails])
+
+
+async def _handle_request_validation(
+    request: Request, exc: RequestValidationError
+) -> Response:
+    """Answer an ext request that fails its schema in the ext error shape."""
+    if not request.url.path.startswith(EXT_PREFIX):
+        return await request_validation_exception_handler(request, exc)
+    problems = (
+        f"{'.'.join(str(part) for part in error['loc'][1:]) or error['loc'][0]}: "
+        f"{error['msg']}"
+        for error in _ERRORS.validate_python(exc.errors())
+    )
+    return _error_response(422, "VALIDATION_ERROR", "; ".join(problems))
+
+
 # Plain words for the work tracker's named constraints, so a refused row says why.
 _CONSTRAINT_MESSAGES: dict[str, str] = {
     "ck_work_items_parent": "A project has no parent, and every other item has one",
@@ -106,4 +128,5 @@ def register_error_handlers(app: FastAPI) -> None:
         app.exception_handler(exc_type)(_handle_domain_error)
     app.exception_handler(InvariantViolationError)(_handle_invariant_error)
     app.exception_handler(IntegrityError)(_handle_integrity_error)
+    app.exception_handler(RequestValidationError)(_handle_request_validation)
     app.exception_handler(Exception)(_handle_unhandled_error)

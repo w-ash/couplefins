@@ -120,7 +120,9 @@ async def test_a_line_with_no_area_or_two_is_refused(work: WorkApi) -> None:
     )
     unknown = _push(lines=[{"line_key": "L1", "area_key": "attic", "label": "Shed"}])
     for body in (no_area, two, unknown):
-        assert (await work.client.put(PUSH, json=body, auth=bearer)).status_code == 422
+        response = await work.client.put(PUSH, json=body, auth=bearer)
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 async def test_lines_resolve_by_ref_or_former_id_and_sum_per_option(

@@ -448,3 +448,23 @@ async def test_other_roles_get_403_on_the_import_and_checks(
     assert imported.status_code == 403, imported.text
     assert checks.status_code == 403, checks.text
     assert (await work.items()) == {}
+
+
+async def test_a_record_that_fails_the_schema_gets_the_ext_error(
+    work: WorkApi,
+) -> None:
+    bearer = await importer_token(work)
+
+    response = await send_import(
+        work.client,
+        bearer,
+        {"items": [{"key": "T9", "type": "task", "status": "open"}]},
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json() == {
+        "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "items.0.title: Field required",
+        }
+    }

@@ -7,7 +7,9 @@ Within v1 changes are additive. Money is a decimal string. Dates are `YYYY-MM-DD
 ISO 8601 with an offset. Errors are `{"error": {"code", "message"}}`: 401 for a missing,
 unknown, expired, revoked, or rotated-away token; 403 for a token without the route's
 scope; 409 `TRACKER_CLOSED` for a tracker write before the cutover; 422 for a refused
-row, with `code` `VALIDATION_ERROR`, `LOOP`, or `CONSTRAINT` and a plain message.
+request or row, with `code` `VALIDATION_ERROR`, `LOOP`, or `CONSTRAINT` and a plain
+message. A body or parameter that fails its schema is `VALIDATION_ERROR` too, and its
+message names each failing field by path (`items.0.title: Field required`).
 
 Clients call the canonical host, `https://couplefins.com`; any other host answers 308,
 and a client may drop the header when it follows a redirect to another host.
@@ -73,7 +75,7 @@ and adds nothing, so a batch sent twice adds nothing the second time.
   "links":   [{"item": "AC-104", "blocker": "DC-12", "key": null}],
   "changes": [{"item": "DC-12", "at": "2026-11-01", "field": "outcome",
                "old_value": null, "new_value": "...", "why": "...", "source": "...",
-               "key": null, "actor_kind": "import", "channel": "import"}]
+               "key": null}]
 }
 ```
 
@@ -86,8 +88,7 @@ and adds nothing, so a batch sent twice adds nothing the second time.
 - A decision's `pick` defaults to `one`. Owners go on projects and decisions only.
 - A link's key defaults to `<item>><blocker>`; a change's to a digest of its content.
   A change's `at` is a date (midnight UTC) or a time; it keeps that date in the log.
-  `actor_kind` and `channel` are accepted and ignored: every imported change is
-  recorded as the import's.
+  Every imported change is recorded as the import's.
 - Refused: a new item's former ID already in use, two records with one key, a key that
   names nothing, an option not under a decision, a decided decision with no chosen
   option or outcome, and a batch that would close a loop.
