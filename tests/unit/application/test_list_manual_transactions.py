@@ -2,10 +2,7 @@ from datetime import date
 
 import attrs
 
-from src.application.use_cases.list_manual_transactions import (
-    ListManualTransactionsCommand,
-    ListManualTransactionsUseCase,
-)
+from src.application.use_cases.manual_transactions import list_manual_transactions
 from src.domain.entities.upload import MANUAL_IMPORTER, manual_upload_id
 from tests.fixtures.factories import (
     ALICE,
@@ -36,11 +33,9 @@ async def test_lists_the_hand_entered_accounts_rows_newest_first() -> None:
     ]
     uow.transactions.get_by_account_ids.return_value = [older, newer]
 
-    result = await ListManualTransactionsUseCase().execute(
-        ListManualTransactionsCommand(), uow
-    )
+    result = await list_manual_transactions(uow)
 
-    assert result.transactions == [newer, older]
+    assert result == [newer, older]
     uow.uploads.get_by_ids.assert_awaited_once_with([
         manual_upload_id(escrow.id),
         manual_upload_id(checking.id),
@@ -52,9 +47,7 @@ async def test_no_joint_account_reads_no_uploads() -> None:
     uow = make_mock_uow()
     uow.accounts.get_all.return_value = [make_account(owner_person_id=ALICE.id)]
 
-    result = await ListManualTransactionsUseCase().execute(
-        ListManualTransactionsCommand(), uow
-    )
+    result = await list_manual_transactions(uow)
 
-    assert result.transactions == []
+    assert result == []
     uow.uploads.get_by_ids.assert_not_called()

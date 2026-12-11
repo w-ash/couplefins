@@ -3,23 +3,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
-from src.application.use_cases import loans, obligations
-from src.application.use_cases.delete_manual_transaction import (
-    DeleteManualTransactionCommand,
-    DeleteManualTransactionUseCase,
-)
+from src.application.use_cases import loans, manual_transactions, obligations
 from src.application.use_cases.get_co_owned_asset import (
     GetCoOwnedAssetCommand,
     GetCoOwnedAssetUseCase,
 )
 from src.application.use_cases.get_house import GetHouseCommand, GetHouseUseCase
-from src.application.use_cases.list_manual_transactions import (
-    ListManualTransactionsCommand,
-    ListManualTransactionsUseCase,
-)
-from src.application.use_cases.record_manual_transaction import (
-    RecordManualTransactionUseCase,
-)
 from src.application.use_cases.save_co_owned_asset import SaveCoOwnedAssetUseCase
 from src.domain.entities.person import Person
 from src.infrastructure.events.event_bus import event_bus
@@ -75,11 +64,8 @@ async def save_co_owned_asset(body: SaveCoOwnedAssetRequest) -> CoOwnedAssetResp
 
 @router.get("/house/manual-entries")
 async def list_manual_entries() -> list[ManualEntryResponse]:
-    command = ListManualTransactionsCommand()
-    result = await execute_use_case(
-        lambda uow: ListManualTransactionsUseCase().execute(command, uow)
-    )
-    return [ManualEntryResponse.from_domain(tx) for tx in result.transactions]
+    result = await execute_use_case(manual_transactions.list_manual_transactions)
+    return [ManualEntryResponse.from_domain(tx) for tx in result]
 
 
 @router.post("/house/manual-entries", status_code=201)
@@ -88,21 +74,18 @@ async def record_manual_entry(
     current_user: Person = Depends(get_current_user),
 ) -> ManualEntryResponse:
     command = body.to_command(entered_by=current_user.id)
-    result = await execute_use_case(
-        lambda uow: RecordManualTransactionUseCase().execute(command, uow)
-    )
+    row = await execute_use_case(manual_transactions.record_manual_transaction, command)
     event_bus.broadcast("house", "transactions", "accounts")  # first adds the account
-    return ManualEntryResponse.from_domain(result.transaction)
+    return ManualEntryResponse.from_domain(row)
 
 
 @router.delete("/house/manual-entries/{transaction_id}")
 async def delete_manual_entry(transaction_id: UUID) -> dict[str, bool]:
-    command = DeleteManualTransactionCommand(transaction_id=transaction_id)
-    result = await execute_use_case(
-        lambda uow: DeleteManualTransactionUseCase().execute(command, uow)
+    await execute_use_case(
+        manual_transactions.delete_manual_transaction, transaction_id
     )
     event_bus.broadcast("house", "transactions")
-    return {"deleted": result.deleted}
+    return {"deleted": True}
 
 
 @router.get("/house/loans")

@@ -9,9 +9,9 @@ import uuid
 import attrs
 import pytest
 
-from src.application.use_cases.record_manual_transaction import (
+from src.application.use_cases.manual_transactions import (
     RecordManualTransactionCommand,
-    RecordManualTransactionUseCase,
+    record_manual_transaction,
 )
 from src.domain.constants import HOUSE_CONTRIBUTION_CATEGORY
 from src.domain.entities.account import (
@@ -68,8 +68,7 @@ def _with_escrow(uow: AsyncMock) -> None:
 
 async def _record(uow: AsyncMock, **overrides: object) -> Transaction:
     command = attrs.evolve(BASE, **overrides)
-    result = await RecordManualTransactionUseCase().execute(command, uow)
-    return result.transaction
+    return await record_manual_transaction(uow, command)
 
 
 class TestRecordManualTransaction:

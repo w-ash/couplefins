@@ -1,7 +1,11 @@
+"""Hand-entered rows: contributions to the home that passed through no
+imported account."""
+
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 import uuid
+from uuid import UUID
 
 from attrs import define, field
 
@@ -10,11 +14,16 @@ from src.application.use_cases._shared.command_validators import (
     non_empty,
     positive_decimal,
 )
-from src.application.use_cases._shared.finalization import (
-    assert_months_open,
+from src.application.use_cases._shared.entity_lookup import require_by_id
+from src.application.use_cases._shared.finalization import assert_months_open, months_of
+from src.application.use_cases._shared.transaction_reads import (
+    fetch_account_rows,
+    fetch_listed_rows,
 )
-from src.application.use_cases._shared.transaction_reads import fetch_listed_rows
-from src.application.use_cases._shared.transactions import manual_accounts
+from src.application.use_cases._shared.transactions import (
+    delete_transactions_with_links,
+    manual_accounts,
+)
 from src.domain.constants import (
     HOUSE_CONTRIBUTION_CATEGORY,
     SHARE_TAG_PREFIX,
@@ -48,11 +57,6 @@ class RecordManualTransactionCommand:
     owner_shares: Mapping[uuid.UUID, int]
     entered_by_person_id: uuid.UUID
     document_ref: str = ""
-
-
-@define(frozen=True, slots=True)
-class RecordManualTransactionResult:
-    transaction: Transaction
 
 
 async def _next_occurrence(
@@ -131,48 +135,74 @@ async def _ensure_category(uow: UnitOfWorkProtocol) -> None:
     )
 
 
-@define(slots=True)
-class RecordManualTransactionUseCase:
-    async def execute(
-        self, command: RecordManualTransactionCommand, uow: UnitOfWorkProtocol
-    ) -> RecordManualTransactionResult:
-        """Record a contribution as a row of a hand-entered joint account.
+async def record_manual_transaction(
+    uow: UnitOfWorkProtocol, command: RecordManualTransactionCommand
+) -> Transaction:
+    """Record a contribution as a row of a hand-entered joint account.
 
-        The row has no payer and is split by the owner shares. It is
-        excluded, so it counts in no spending lens and never in settlement;
-        its `share:<kind>` tag credits the owners' capital. The account, its
-        manual upload, and the row's category are added on first use. Raise
-        ValidationError when the owner shares do not name the couple or the
-        account name is an imported account's label, and PeriodFinalizedError
-        when the row's month is finalized.
-        """
-        async with uow:
-            couple = [p.id for p in await uow.persons.get_all()]
-            as_validation_error(check_owner_shares, command.owner_shares, couple)
-            await assert_months_open(uow, [month_of(command.date)])
-            account = await _manual_account(uow, command, couple)
-            await _ensure_category(uow)
-            amount = -command.amount
-            key = (command.date, amount, command.description)
-            row = Transaction(
-                id=uuid.uuid4(),
-                upload_id=manual_upload_id(account.id),
-                date=command.date,
-                merchant=command.description,
-                category=HOUSE_CONTRIBUTION_CATEGORY,
-                account=account.name,
-                account_id=account.id,
-                original_statement=command.description,
-                occurrence=await _next_occurrence(uow, account, key),
-                notes=command.document_ref,
-                amount=amount,
-                tags=(f"{SHARE_TAG_PREFIX}{command.share_kind}",),
-                payer_person_id=None,
-                payer_percentage=SplitDefaults.MAX_PAYER_PERCENTAGE,
-                household=False,
-                is_excluded=True,
-                owner_shares=command.owner_shares,
-            )
-            await uow.transactions.save_batch([row])
-            await uow.commit()
-            return RecordManualTransactionResult(transaction=row)
+    The row has no payer and is split by the owner shares. It is
+    excluded, so it counts in no spending lens and never in settlement;
+    its `share:<kind>` tag credits the owners' capital. The account, its
+    manual upload, and the row's category are added on first use. Raise
+    ValidationError when the owner shares do not name the couple or the
+    account name is an imported account's label, and PeriodFinalizedError
+    when the row's month is finalized.
+    """
+    couple = [p.id for p in await uow.persons.get_all()]
+    as_validation_error(check_owner_shares, command.owner_shares, couple)
+    await assert_months_open(uow, [month_of(command.date)])
+    account = await _manual_account(uow, command, couple)
+    await _ensure_category(uow)
+    amount = -command.amount
+    key = (command.date, amount, command.description)
+    row = Transaction(
+        id=uuid.uuid4(),
+        upload_id=manual_upload_id(account.id),
+        date=command.date,
+        merchant=command.description,
+        category=HOUSE_CONTRIBUTION_CATEGORY,
+        account=account.name,
+        account_id=account.id,
+        original_statement=command.description,
+        occurrence=await _next_occurrence(uow, account, key),
+        notes=command.document_ref,
+        amount=amount,
+        tags=(f"{SHARE_TAG_PREFIX}{command.share_kind}",),
+        payer_person_id=None,
+        payer_percentage=SplitDefaults.MAX_PAYER_PERCENTAGE,
+        household=False,
+        is_excluded=True,
+        owner_shares=command.owner_shares,
+    )
+    await uow.transactions.save_batch([row])
+    await uow.commit()
+    return row
+
+
+async def list_manual_transactions(uow: UnitOfWorkProtocol) -> list[Transaction]:
+    """Every hand-entered row: the rows of the hand-entered accounts,
+    newest first. Rows of the same date order by id."""
+    accounts = await manual_accounts(uow, await uow.accounts.get_all())
+    rows = await fetch_account_rows(uow, [a.id for a in accounts])
+    return sorted(rows, key=lambda tx: (-tx.date.toordinal(), tx.id))
+
+
+async def delete_manual_transaction(
+    uow: UnitOfWorkProtocol, transaction_id: UUID
+) -> None:
+    """Delete a hand-entered row with its edits and settlement links.
+
+    Raise NotFoundError when the row does not exist, ValidationError
+    when an import brought it in (a re-import owns those), and
+    PeriodFinalizedError when its month is finalized.
+    """
+    tx = await require_by_id(uow.transactions.get_by_id, transaction_id, "Transaction")
+    upload = await uow.uploads.get_by_id(tx.upload_id)
+    if upload is None or not upload.is_manual:
+        raise ValidationError(
+            "Only a hand-entered row can be deleted here; "
+            "an imported row changes with its import"
+        )
+    await assert_months_open(uow, months_of([tx]))
+    await delete_transactions_with_links(uow, [tx])
+    await uow.commit()

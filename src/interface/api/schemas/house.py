@@ -14,10 +14,8 @@ from src.application.use_cases.loans import (
     LoanTerms,
     UpdateLoanStatementCommand,
 )
+from src.application.use_cases.manual_transactions import RecordManualTransactionCommand
 from src.application.use_cases.obligations import ObligationTerms
-from src.application.use_cases.record_manual_transaction import (
-    RecordManualTransactionCommand,
-)
 from src.application.use_cases.save_co_owned_asset import SaveCoOwnedAssetCommand
 from src.domain.capital import share_kind
 from src.domain.constants import DEFAULT_MANUAL_ACCOUNT, LOAN_TAG_PREFIX

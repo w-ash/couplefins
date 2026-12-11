@@ -5,10 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from src.application.use_cases.delete_manual_transaction import (
-    DeleteManualTransactionCommand,
-    DeleteManualTransactionUseCase,
-)
+from src.application.use_cases.manual_transactions import delete_manual_transaction
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.upload import MANUAL_IMPORTER
 from src.domain.exceptions import (
@@ -36,12 +33,6 @@ def _uow(tx: Transaction, importer: str = MANUAL_IMPORTER) -> AsyncMock:
     return uow
 
 
-async def _delete(uow: AsyncMock, tx: Transaction) -> bool:
-    command = DeleteManualTransactionCommand(transaction_id=tx.id)
-    result = await DeleteManualTransactionUseCase().execute(command, uow)
-    return result.deleted
-
-
 class TestDeleteManualTransaction:
     async def test_deletes_the_row_with_its_edits_and_links(self) -> None:
         tx = make_manual_transaction()
@@ -50,7 +41,8 @@ class TestDeleteManualTransaction:
             make_settlement_transaction_link(transaction_id=tx.id)
         ]
 
-        assert await _delete(uow, tx) is True
+        await delete_manual_transaction(uow, tx.id)
+
         uow.transaction_edits.delete_by_transaction_ids.assert_awaited_once_with([
             tx.id
         ])
@@ -65,7 +57,7 @@ class TestDeleteManualTransaction:
         uow = _uow(tx, importer="monarch_csv")
 
         with pytest.raises(ValidationError, match="hand-entered"):
-            await _delete(uow, tx)
+            await delete_manual_transaction(uow, tx.id)
         uow.transactions.delete_by_ids.assert_not_called()
 
     async def test_a_row_whose_upload_is_gone_is_refused(self) -> None:
@@ -74,7 +66,7 @@ class TestDeleteManualTransaction:
         uow.uploads.get_by_id.return_value = None
 
         with pytest.raises(ValidationError):
-            await _delete(uow, tx)
+            await delete_manual_transaction(uow, tx.id)
 
     async def test_a_finalized_month_is_refused(self) -> None:
         tx = make_manual_transaction()
@@ -86,7 +78,7 @@ class TestDeleteManualTransaction:
         ]
 
         with pytest.raises(PeriodFinalizedError):
-            await _delete(uow, tx)
+            await delete_manual_transaction(uow, tx.id)
         uow.transactions.delete_by_ids.assert_not_called()
 
     async def test_a_missing_row_is_not_found(self) -> None:
@@ -95,4 +87,4 @@ class TestDeleteManualTransaction:
         uow.transactions.get_by_id.return_value = None
 
         with pytest.raises(NotFoundError):
-            await _delete(uow, tx)
+            await delete_manual_transaction(uow, tx.id)

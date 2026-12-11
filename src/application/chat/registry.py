@@ -730,12 +730,12 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     # 2026-10-16: the home's share settings and hand-entered credits are
     # entered on the House page and in Settings; get_house_summary reads them.
     "SaveCoOwnedAssetUseCase",
-    "RecordManualTransactionUseCase",
-    "DeleteManualTransactionUseCase",
+    "record_manual_transaction",
+    "delete_manual_transaction",
     # 2026-10-17: the list behind the House page's delete buttons. Chat reads
     # the credits through get_house_summary's Put in totals, and finds a row
     # with search_transactions.
-    "ListManualTransactionsUseCase",
+    "list_manual_transactions",
     # 2026-10-17: the home's loans and obligations are entered and linked to
     # their payment rows on the House page; get_house_summary reads them.
     # Candidates feed the House page's "Mark paid" picker, which only a
