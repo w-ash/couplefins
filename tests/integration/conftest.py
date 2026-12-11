@@ -108,7 +108,7 @@ async def app_client(
 
     from src.application.runner import execute_use_case
     from src.application.use_cases.categories import seed_category_groups
-    from src.application.use_cases.seed_settlement_merchants import (
+    from src.application.use_cases.settlement_merchants import (
         seed_settlement_merchants,
     )
 

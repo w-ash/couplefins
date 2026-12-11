@@ -1107,16 +1107,11 @@ async def test_get_settlement_activity_with_outstanding_fetches_candidates() -> 
     from src.application.use_cases.find_settlement_candidates import (
         FindSettlementCandidatesResult,
     )
-    from src.application.use_cases.list_settlement_merchants import (
-        ListSettlementMerchantsResult,
-    )
     from src.domain.settlement_matching import SettlementCandidate
     from tests.fixtures.factories import make_settlement_merchant
 
     settle = evolve(_settle_result(), settlements=[_ledger_settlement_record()])
-    merchants = ListSettlementMerchantsResult(
-        merchants=[make_settlement_merchant(name="Venmo", merchant_pattern="venmo")]
-    )
+    merchants = [make_settlement_merchant(name="Venmo", merchant_pattern="venmo")]
     candidate_tx = make_transaction(merchant="Venmo Payment", amount=Decimal("147.50"))
     candidates = FindSettlementCandidatesResult(
         candidates=[
@@ -1156,15 +1151,11 @@ async def test_get_settlement_activity_with_outstanding_fetches_candidates() -> 
 async def test_get_settlement_activity_settled_skips_candidates() -> None:
     from attrs import evolve
 
-    from src.application.use_cases.list_settlement_merchants import (
-        ListSettlementMerchantsResult,
-    )
-
     settle = evolve(_settle_result(), years=[], months=[])
     with patch(
         "src.application.chat.tool_executor.execute_use_case",
         new_callable=AsyncMock,
-        side_effect=[settle, ListSettlementMerchantsResult(merchants=[])],
+        side_effect=[settle, []],
     ) as mock_execute:
         result = await execute_tool(
             "get_settlement_activity", {"year": 2026, "month": 3}, CTX

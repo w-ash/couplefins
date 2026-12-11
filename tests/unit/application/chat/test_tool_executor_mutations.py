@@ -665,14 +665,9 @@ async def test_waive_settlement_captures_direction() -> None:
 
 
 async def test_manage_settlement_merchant_remove_unknown_lists_configured() -> None:
-    from src.application.use_cases.list_settlement_merchants import (
-        ListSettlementMerchantsResult,
-    )
     from tests.fixtures.factories import make_settlement_merchant
 
-    merchants = ListSettlementMerchantsResult(
-        merchants=[make_settlement_merchant(name="Venmo")]
-    )
+    merchants = [make_settlement_merchant(name="Venmo")]
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",
@@ -692,14 +687,9 @@ async def test_manage_settlement_merchant_remove_unknown_lists_configured() -> N
 
 
 async def test_manage_settlement_merchant_add_duplicate_raises() -> None:
-    from src.application.use_cases.list_settlement_merchants import (
-        ListSettlementMerchantsResult,
-    )
     from tests.fixtures.factories import make_settlement_merchant
 
-    merchants = ListSettlementMerchantsResult(
-        merchants=[make_settlement_merchant(name="Venmo")]
-    )
+    merchants = [make_settlement_merchant(name="Venmo")]
     with (
         patch(
             "src.application.chat.tool_executor.execute_use_case",

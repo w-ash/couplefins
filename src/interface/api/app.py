@@ -12,9 +12,7 @@ from structlog.stdlib import get_logger
 
 from src.application.runner import execute_use_case
 from src.application.use_cases.categories import seed_category_groups
-from src.application.use_cases.seed_settlement_merchants import (
-    seed_settlement_merchants,
-)
+from src.application.use_cases.settlement_merchants import seed_settlement_merchants
 from src.application.use_cases.work.export import newest_change_id
 from src.config.constants import AppConfig
 from src.config.logging import setup_logging

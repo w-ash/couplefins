@@ -1,8 +1,8 @@
 import pytest
 
-from src.application.use_cases.create_settlement_merchant import (
+from src.application.use_cases.settlement_merchants import (
     CreateSettlementMerchantCommand,
-    CreateSettlementMerchantUseCase,
+    create_settlement_merchant,
 )
 from tests.fixtures.mocks import make_mock_uow
 
@@ -15,10 +15,10 @@ class TestCreateSettlementMerchant:
         command = CreateSettlementMerchantCommand(
             name="PayPal", merchant_pattern="paypal"
         )
-        result = await CreateSettlementMerchantUseCase().execute(command, uow)
+        result = await create_settlement_merchant(uow, command)
 
-        assert result.merchant.name == "PayPal"
-        assert result.merchant.merchant_pattern == "paypal"
+        assert result.name == "PayPal"
+        assert result.merchant_pattern == "paypal"
         uow.commit.assert_called_once()
 
     async def test_short_pattern_raises(self) -> None:
@@ -27,4 +27,4 @@ class TestCreateSettlementMerchant:
 
         command = CreateSettlementMerchantCommand(name="X", merchant_pattern="x")
         with pytest.raises(ValueError, match="at least 2"):
-            await CreateSettlementMerchantUseCase().execute(command, uow)
+            await create_settlement_merchant(uow, command)

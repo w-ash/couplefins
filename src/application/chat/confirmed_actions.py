@@ -11,8 +11,13 @@ from uuid import UUID
 
 from src.application.chat.pending_actions import PendingAction
 from src.application.runner import execute_use_case
-from src.application.use_cases import budgets, categories
-from src.application.use_cases.budgets import CopyBudgetsCommand, SaveBudgetCommand
+from src.application.use_cases.budgets import (
+    CopyBudgetsCommand,
+    SaveBudgetCommand,
+    copy_budgets,
+    delete_budget,
+    save_budget,
+)
 from src.application.use_cases.bulk_modify_tags import (
     BulkModifyTagsCommand,
     TagAction,
@@ -27,18 +32,16 @@ from src.application.use_cases.categories import (
     CreateCategoryGroupCommand,
     MappingEntry,
     UpdateCategoryGroupCommand,
-)
-from src.application.use_cases.create_settlement_merchant import (
-    CreateSettlementMerchantCommand,
-    CreateSettlementMerchantUseCase,
+    bulk_update_mappings,
+    create_category_group,
+    delete_category_group,
+    list_category_groups,
+    update_category,
+    update_category_group,
 )
 from src.application.use_cases.delete_settlement import (
     DeleteSettlementCommand,
     DeleteSettlementUseCase,
-)
-from src.application.use_cases.delete_settlement_merchant import (
-    DeleteSettlementMerchantCommand,
-    DeleteSettlementMerchantUseCase,
 )
 from src.application.use_cases.finalize_period import (
     FinalizePeriodCommand,
@@ -55,6 +58,11 @@ from src.application.use_cases.record_settlement import (
 from src.application.use_cases.record_waived_settlement import (
     RecordWaivedSettlementCommand,
     RecordWaivedSettlementUseCase,
+)
+from src.application.use_cases.settlement_merchants import (
+    CreateSettlementMerchantCommand,
+    create_settlement_merchant,
+    delete_settlement_merchant,
 )
 from src.application.use_cases.unfinalize_period import (
     UnfinalizePeriodCommand,
@@ -89,7 +97,7 @@ async def exec_budget(
         month=cast(int, details["month"]),
         person_id=person_id,
     )
-    budget = await execute_use_case(budgets.save_budget, command)
+    budget = await execute_use_case(save_budget, command)
     return {
         "status": "confirmed",
         "description": action.description,
@@ -219,7 +227,7 @@ async def exec_delete_budget(
     # The use case re-checks existence, ownership, and finalization —
     # the TOCTOU guard between propose and confirm.
     await execute_use_case(
-        budgets.delete_budget,
+        delete_budget,
         UUID(cast(str, action.details["budget_id"])),
         current_user.id,
     )
@@ -239,7 +247,7 @@ async def exec_copy_budgets(
     )
     # Recomputed at confirm time: budgets added since propose are skipped,
     # not overwritten, and the target-month lock is re-checked.
-    result = await execute_use_case(budgets.copy_budgets, command)
+    result = await execute_use_case(copy_budgets, command)
     return {
         "status": "confirmed",
         "description": action.description,
@@ -259,13 +267,13 @@ async def exec_category_group(
     }
     if action_kind == "create":
         create_command = CreateCategoryGroupCommand(name=cast(str, details["name"]))
-        group = await execute_use_case(categories.create_category_group, create_command)
+        group = await execute_use_case(create_category_group, create_command)
         summary["group_id"] = str(group.id)
     elif action_kind == "rename":
         group_id = UUID(cast(str, details["group_id"]))
         # The update evolves name AND icon together — preserve the icon by
         # reading the current group first (re-checks existence too).
-        groups = await execute_use_case(categories.list_category_groups)
+        groups = await execute_use_case(list_category_groups)
         existing = next(
             (item.group for item in groups if item.group.id == group_id), None
         )
@@ -277,11 +285,11 @@ async def exec_category_group(
             icon=existing.icon,
             kind=existing.kind,
         )
-        await execute_use_case(categories.update_category_group, update_command)
+        await execute_use_case(update_category_group, update_command)
     else:  # delete
         move_to = cast(str | None, details.get("move_to_group_id"))
         await execute_use_case(
-            categories.delete_category_group,
+            delete_category_group,
             UUID(cast(str, details["group_id"])),
             UUID(move_to) if move_to else None,
         )
@@ -301,7 +309,7 @@ async def exec_map_categories(
         for entry in mappings
     ]
     # The use case re-validates every group id at confirm time.
-    updated = await execute_use_case(categories.bulk_update_mappings, entries)
+    updated = await execute_use_case(bulk_update_mappings, entries)
     return {
         "status": "confirmed",
         "description": action.description,
@@ -315,7 +323,7 @@ async def exec_category_personal(
     details = action.details
     # NotFoundError from the use case is the TOCTOU guard.
     await execute_use_case(
-        categories.update_category,
+        update_category,
         cast(str, details["category"]),
         cast(bool, details["new"]),
     )
@@ -468,15 +476,11 @@ async def exec_settlement_merchant(
             name=cast(str, details["name"]),
             merchant_pattern=cast(str, details["pattern"]),
         )
-        create_result = await execute_use_case(
-            lambda uow: CreateSettlementMerchantUseCase().execute(create_command, uow)
-        )
-        summary["merchant_id"] = str(create_result.merchant.id)
+        merchant = await execute_use_case(create_settlement_merchant, create_command)
+        summary["merchant_id"] = str(merchant.id)
     else:  # remove
-        delete_command = DeleteSettlementMerchantCommand(
-            merchant_id=UUID(cast(str, details["merchant_id"]))
-        )
         await execute_use_case(
-            lambda uow: DeleteSettlementMerchantUseCase().execute(delete_command, uow)
+            delete_settlement_merchant,
+            UUID(cast(str, details["merchant_id"])),
         )
     return summary

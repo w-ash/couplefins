@@ -247,7 +247,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         handler=tool_executor.handle_get_settlement_activity,
         use_cases=(
             "FindSettlementCandidatesUseCase",
-            "ListSettlementMerchantsUseCase",
+            "list_settlement_merchants",
         ),
     ),
     ToolSpec(
@@ -409,8 +409,8 @@ REGISTRY: tuple[ToolSpec, ...] = (
         schema=tools.MANAGE_SETTLEMENT_MERCHANT_SCHEMA,
         handler=tool_executor.handle_manage_settlement_merchant,
         use_cases=(
-            "CreateSettlementMerchantUseCase",
-            "DeleteSettlementMerchantUseCase",
+            "create_settlement_merchant",
+            "delete_settlement_merchant",
         ),
         kind="write",
         executor=confirmed_actions.exec_settlement_merchant,
@@ -803,7 +803,7 @@ MECHANICALLY_EXCLUDED_USE_CASES: frozenset[str] = frozenset({
 # prompt context, category-group name resolution) or startup-only seeding.
 INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "seed_category_groups",
-    "SeedSettlementMerchantsUseCase",
+    "seed_settlement_merchants",
     "ListPersonsUseCase",
     "list_category_groups",
     # Resolves a bearer token on each /api/ext request; no person calls it.

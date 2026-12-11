@@ -112,16 +112,12 @@ from src.application.use_cases.list_accounts import (
     ListAccountsResult,
     ListAccountsUseCase,
 )
-from src.application.use_cases.list_settlement_merchants import (
-    ListSettlementMerchantsCommand,
-    ListSettlementMerchantsResult,
-    ListSettlementMerchantsUseCase,
-)
 from src.application.use_cases.search_transactions import (
     SearchTransactionsCommand,
     SearchTransactionsResult,
     SearchTransactionsUseCase,
 )
+from src.application.use_cases.settlement_merchants import list_settlement_merchants
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.co_owned_asset import CoOwnedAsset, ordered_kinds
 from src.domain.entities.person import Person
@@ -904,11 +900,7 @@ async def handle_get_settlement_activity(
     data: GetSettleUpDataResult = await execute_use_case(
         lambda uow: GetSettleUpDataUseCase().execute(settle_command, uow)
     )
-    merchants: ListSettlementMerchantsResult = await execute_use_case(
-        lambda uow: ListSettlementMerchantsUseCase().execute(
-            ListSettlementMerchantsCommand(), uow
-        )
-    )
+    merchants = await execute_use_case(list_settlement_merchants)
 
     # settlements is chronological ascending — newest first for chat.
     newest_first = list(reversed(data.settlements))
@@ -967,7 +959,7 @@ async def handle_get_settlement_activity(
         "candidate_transactions": candidates,
         "settlement_merchants": [
             {"name": UserData(m.name), "pattern": UserData(m.merchant_pattern)}
-            for m in merchants.merchants
+            for m in merchants
         ],
     }
 
@@ -2021,14 +2013,8 @@ async def handle_manage_settlement_merchant(
     if not name.strip():
         raise ToolExecutionError("Merchant name must not be empty")
 
-    merchants = await execute_use_case(
-        lambda uow: ListSettlementMerchantsUseCase().execute(
-            ListSettlementMerchantsCommand(), uow
-        )
-    )
-    existing = next(
-        (m for m in merchants.merchants if m.name.lower() == name.lower()), None
-    )
+    merchants = await execute_use_case(list_settlement_merchants)
+    existing = next((m for m in merchants if m.name.lower() == name.lower()), None)
 
     details: dict[str, object] = {"action": action, "name": UserData(name)}
     if action == "add":
@@ -2046,7 +2032,7 @@ async def handle_manage_settlement_merchant(
         details["pattern"] = UserData(pattern)
     elif action == "remove":
         if existing is None:
-            valid = ", ".join(wrap(m.name) for m in merchants.merchants) or "(none)"
+            valid = ", ".join(wrap(m.name) for m in merchants) or "(none)"
             raise ToolExecutionError(
                 f"Unknown settlement merchant: {name}. Configured: {valid}"
             )
