@@ -37,6 +37,7 @@ from src.application.use_cases.work.notices import (
     TickUseCase,
     compose_notices,
 )
+from src.domain.entities.work import OPEN_STATUSES
 from src.infrastructure.events.event_bus import event_bus
 from src.infrastructure.events.tracker_version import tracker_version
 from src.interface.api.dependencies import (
@@ -262,5 +263,5 @@ async def get_open_items(
     """Open items with what would show progress, for the morning check."""
     export = ExportResponse.build(await execute_use_case(export_tracker))
     return OpenItemsResponse(
-        items=[i for i in export.items if i.status in {"open", "on_hold", "decided"}]
+        items=[i for i in export.items if i.status in OPEN_STATUSES]
     )

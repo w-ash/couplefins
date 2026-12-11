@@ -20,6 +20,7 @@ from src.domain.entities.work import (
     TrackerChange,
     WorkItem,
     format_ref,
+    owner_of,
 )
 
 
@@ -216,16 +217,6 @@ class _Builder:
             return None
         return PartyRef(id=party.id, name=party.name, person_ids=self.person_ids(party))
 
-    def owner(self, item: WorkItem) -> PersonRef | None:
-        node: WorkItem | None = item
-        seen: set[UUID] = set()
-        while node is not None and node.id not in seen:
-            seen.add(node.id)
-            if node.owner_person_id is not None:
-                return self.person(node.owner_person_id)
-            node = self.read.items.get(node.parent_id) if node.parent_id else None
-        return None
-
     def date(self, item_id: UUID, kind: DateKind) -> ExportDate | None:
         found = next(
             (d for d in self.read.dates if d.item_id == item_id and d.kind == kind),
@@ -248,7 +239,7 @@ class _Builder:
             status=item.status,
             state=view.state,
             flags=list(view.flags),
-            owner=self.owner(item),
+            owner=self.person(owner_of(item, self.read.items)),
             parent=self.item_ref(item.parent_id),
             blocked_by=[
                 r

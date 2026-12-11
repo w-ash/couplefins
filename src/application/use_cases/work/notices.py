@@ -48,6 +48,7 @@ from src.domain.entities.work import (
     WorkCapture,
     WorkItem,
     format_ref,
+    owner_of,
     parse_ref,
 )
 from src.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
@@ -133,17 +134,6 @@ def compose_notice(
     return Notice(person_id, name, tuple(s for s in sections if s.lines))
 
 
-def _owner(item: WorkItem, items: dict[UUID, WorkItem]) -> UUID | None:
-    node: WorkItem | None = item
-    seen: set[UUID] = set()
-    while node is not None and node.id not in seen:
-        seen.add(node.id)
-        if node.owner_person_id is not None:
-            return node.owner_person_id
-        node = items.get(node.parent_id) if node.parent_id else None
-    return None
-
-
 async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
     """One notice per person, for ``day``."""
     async with uow:
@@ -163,7 +153,7 @@ async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
         proposed = [
             i
             for i in items.values()
-            if i.status == "proposed" and _owner(i, items) in {person.id, None}
+            if i.status == "proposed" and owner_of(i, items) in {person.id, None}
         ]
         mine = [c for c in captures if c.person_id == person.id and c.is_open]
         notices.append(
@@ -243,7 +233,7 @@ class TickUseCase:
             items = {i.id: i for i in await uow.work_items.list_all()}
             people = await _doer_people(uow, item.doer_party_id)
             if (
-                command.person_id != _owner(item, items)
+                command.person_id != owner_of(item, items)
                 and command.person_id not in people
             ):
                 raise ForbiddenError("Only the item's owner or doer ticks it")

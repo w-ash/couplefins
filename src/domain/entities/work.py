@@ -11,6 +11,7 @@ The tracker stores no money figures (rule 9). ``area_key`` names an area of the 
 plan model.
 """
 
+from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Final, Literal, get_args
 from uuid import UUID
@@ -30,6 +31,8 @@ _ItemStatusValues = Literal[
 type ItemStatus = _ItemStatusValues
 ITEM_STATUSES: tuple[ItemStatus, ...] = get_args(_ItemStatusValues)
 CLOSED_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"done", "dropped", "merged"})
+# Open work: not yet done, dropped, or merged, and past Proposed.
+OPEN_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"open", "on_hold", "decided"})
 # Open projects and decisions need an owner; these do not.
 OWNERLESS_STATUSES: Final[frozenset[ItemStatus]] = frozenset({
     "proposed",
@@ -164,6 +167,18 @@ class WorkItem:
     @property
     def is_closed(self) -> bool:
         return self.status in CLOSED_STATUSES
+
+
+def owner_of(item: WorkItem, items: Mapping[UUID, WorkItem]) -> UUID | None:
+    """The item's owner: its own, else the nearest owner up its parents."""
+    node: WorkItem | None = item
+    seen: set[UUID] = set()
+    while node is not None and node.id not in seen:
+        seen.add(node.id)
+        if node.owner_person_id is not None:
+            return node.owner_person_id
+        node = items.get(node.parent_id) if node.parent_id else None
+    return None
 
 
 @define(frozen=True, slots=True, kw_only=True)

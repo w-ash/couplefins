@@ -6,11 +6,9 @@ from uuid import UUID
 
 from attrs import define
 
-from src.domain.entities.work import WorkItem, format_ref
+from src.domain.entities.work import OPEN_STATUSES, WorkItem, format_ref
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.work_graph import GraphItem, GraphLink, find_loop
-
-_OPEN = frozenset({"open", "on_hold", "decided"})
 
 
 @define(frozen=True, slots=True)
@@ -51,7 +49,9 @@ async def run_checks(uow: UnitOfWorkProtocol) -> TrackerChecks:
         [GraphItem(i.id, i.parent_id) for i in items],
         [GraphLink(x.item_id, x.blocker_id) for x in links],
     )
-    live = [i for i in items if i.type in {"task", "decision"} and i.status in _OPEN]
+    live = [
+        i for i in items if i.type in {"task", "decision"} and i.status in OPEN_STATUSES
+    ]
     chains = {i.id: _chain(i, by_id) for i in live}
     return TrackerChecks(
         counts=counts,

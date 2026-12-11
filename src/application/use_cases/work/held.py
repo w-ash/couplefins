@@ -44,7 +44,7 @@ from src.domain.entities.work import (
     DateKind,
     ItemType,
     TrackerChange,
-    WorkItem,
+    owner_of,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -233,17 +233,6 @@ async def held_for(uow: UnitOfWorkProtocol, person_id: UUID) -> list[TrackerChan
         ]
 
 
-def _owner_of(item: WorkItem, by_id: dict[UUID, WorkItem]) -> UUID | None:
-    node: WorkItem | None = item
-    seen: set[UUID] = set()
-    while node is not None and node.id not in seen:
-        seen.add(node.id)
-        if node.owner_person_id is not None:
-            return node.owner_person_id
-        node = by_id.get(node.parent_id) if node.parent_id else None
-    return None
-
-
 async def agent_changes_for(
     uow: UnitOfWorkProtocol, person_id: UUID
 ) -> list[TrackerChange]:
@@ -257,7 +246,7 @@ async def agent_changes_for(
         if c.state == "applied"
         and c.record_table == ITEMS
         and c.record_id in items
-        and _owner_of(items[c.record_id], items) == person_id
+        and owner_of(items[c.record_id], items) == person_id
     ]
 
 

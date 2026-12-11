@@ -16,12 +16,18 @@ from attrs import define
 
 from src.application.use_cases.work.held import agent_changes_for, held_for
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
-from src.domain.entities.work import PriorityList, TrackerChange, WorkCapture, WorkItem
+from src.domain.entities.work import (
+    OPEN_STATUSES,
+    PriorityList,
+    TrackerChange,
+    WorkCapture,
+    WorkItem,
+    owner_of,
+)
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 SECTION_LIMIT: Final = 5
 _STALE_FLAGS: Final = frozenset({"no_news", "not_confirmed", "waiting_overdue"})
-_OPEN: Final = frozenset({"open", "on_hold", "decided"})
 
 
 @define(frozen=True, slots=True)
@@ -95,16 +101,6 @@ class _Lines:
             node = self.read.items.get(node.parent_id) if node.parent_id else None
         return node
 
-    def owner_of(self, item: WorkItem) -> UUID | None:
-        node: WorkItem | None = item
-        seen: set[UUID] = set()
-        while node is not None and node.id not in seen:
-            seen.add(node.id)
-            if node.owner_person_id is not None:
-                return node.owner_person_id
-            node = self.read.items.get(node.parent_id) if node.parent_id else None
-        return None
-
     def line(
         self, item: WorkItem, when: date | None = None, detail: str | None = None
     ) -> Line:
@@ -158,7 +154,7 @@ async def first_view(uow: UnitOfWorkProtocol, person_id: UUID) -> FirstView:
     held = await held_for(uow, person_id)
     agent = await agent_changes_for(uow, person_id)
     lines = _Lines(read, changes, names)
-    items = [i for i in read.items.values() if i.status in _OPEN]
+    items = [i for i in read.items.values() if i.status in OPEN_STATUSES]
     lists = sorted(read.priority_lists, key=lambda lst: lst.written_at, reverse=True)
     newest = next(
         (lst for lst in lists if lst.writer_person_id == person_id), None
@@ -190,7 +186,7 @@ async def first_view(uow: UnitOfWorkProtocol, person_id: UUID) -> FirstView:
             lines.line(i, when=i.firm_due or read.tracker.date_of(i.id, "finish"))
             for i in items
             if i.type == "task"
-            and lines.owner_of(i) == person_id
+            and owner_of(i, read.items) == person_id
             and read.views[i.id].state in {"ready", "late", "underway"}
         ),
         key=lambda ln: (

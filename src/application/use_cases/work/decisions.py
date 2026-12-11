@@ -18,7 +18,7 @@ from src.application.use_cases._shared.tracker_writes import (
     WriteContext,
     require_item,
 )
-from src.domain.entities.work import ItemStatus, WorkItem
+from src.domain.entities.work import OPEN_STATUSES, ItemStatus, WorkItem
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -82,7 +82,7 @@ class ChooseOptionsUseCase:
             decision = await require_item(uow, command.decision_id)
             if decision.type != "decision":
                 raise ValidationError("Only a decision has options to choose")
-            if decision.status not in {"open", "on_hold", "decided"}:
+            if decision.status not in OPEN_STATUSES:
                 raise ValidationError(
                     f"This decision is {decision.status}; reopen it first"
                 )
