@@ -6,27 +6,13 @@ import pytest
 from src.domain.entities.work import (
     PriorityList,
     TrackerChange,
-    WorkItem,
     WorkLink,
     format_ref,
     parse_ref,
 )
+from tests.fixtures.factories import make_work_item
 
 NOW = datetime(2026, 12, 10, tzinfo=UTC)
-
-
-def make(**kw: object) -> WorkItem:
-    fields: dict[str, object] = {
-        "id": uuid4(),
-        "ref": 7,
-        "type": "task",
-        "title": "Paint",
-        "parent_id": uuid4(),
-        "status": "open",
-        "created_at": NOW,
-    }
-    fields.update(kw)
-    return WorkItem(**fields)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -49,12 +35,12 @@ def make(**kw: object) -> WorkItem:
 )
 def test_rules_refuse_a_bad_item(changes: dict[str, object], message: str) -> None:
     with pytest.raises(ValueError, match=message):
-        make(**changes)
+        make_work_item(**changes)
 
 
 def test_decision_with_firm_due_needs_fallback() -> None:
     with pytest.raises(ValueError, match="fallback"):
-        make(
+        make_work_item(
             type="decision",
             pick="any",
             owner_person_id=uuid4(),
@@ -66,7 +52,10 @@ def test_decision_with_firm_due_needs_fallback() -> None:
 
 def test_proposed_project_needs_no_owner() -> None:
     assert (
-        make(type="project", parent_id=None, status="proposed").owner_person_id is None
+        make_work_item(
+            type="project", parent_id=None, status="proposed"
+        ).owner_person_id
+        is None
     )
 
 

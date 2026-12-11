@@ -6,7 +6,7 @@ import pytest
 
 from src.domain.entities.work import ItemDate, WorkItem, WorkLink
 from src.domain.work_status import build_tracker, decide_by, item_view
-from tests.fixtures.factories import ALICE
+from tests.fixtures.factories import ALICE, make_work_item
 
 NOW = datetime(2026, 12, 10, 9, tzinfo=UTC)
 TODAY = NOW.date()
@@ -14,20 +14,16 @@ TODAY = NOW.date()
 
 def item(type_: str = "task", parent: UUID | None = None, **kw: object) -> WorkItem:
     fields: dict[str, object] = {
-        "id": uuid4(),
-        "ref": 1,
         "type": type_,
         "title": f"A {type_}",
         "parent_id": parent,
-        "status": "open",
         "created_at": NOW - timedelta(days=30),
     }
     if type_ in {"project", "decision"}:
         fields["owner_person_id"] = ALICE.id
     if type_ == "decision":
         fields["pick"] = "one"
-    fields.update(kw)
-    return WorkItem(**fields)  # type: ignore[arg-type]
+    return make_work_item(**fields | kw)
 
 
 def dated(

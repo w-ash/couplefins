@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
 import uuid
 
 import attrs
@@ -31,6 +32,7 @@ from src.domain.entities.settlement_transaction_link import SettlementTransactio
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.transaction_edit import TransactionEdit
 from src.domain.entities.upload import Upload
+from src.domain.entities.work import WorkItem
 from src.domain.house import (
     ObligationFigures,
     OwnerAmount,
@@ -536,4 +538,20 @@ def make_obligation(
         loan_id=loan_id,
         paid_by_transaction_id=paid_by_transaction_id,
         notes=notes,
+    )
+
+
+def make_work_item(**changes: Any) -> WorkItem:
+    """An open task under a random parent; `changes` replace any field."""
+    return attrs.evolve(
+        WorkItem(
+            id=uuid.uuid4(),
+            ref=1,
+            type="task",
+            title="A task",
+            parent_id=uuid.uuid4(),
+            status="open",
+            created_at=datetime(2026, 12, 10, tzinfo=UTC),
+        ),
+        **changes,
     )

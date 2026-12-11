@@ -9,14 +9,12 @@ import pytest
 
 from src.application.use_cases.work.first_view import SECTION_LIMIT, first_view
 from src.domain.entities.work import ChangeState, TrackerChange, WorkItem
-from tests.fixtures.factories import ALICE
+from tests.fixtures.factories import ALICE, make_work_item
 from tests.fixtures.mocks import make_mock_uow
 
 MADE = datetime(2026, 12, 1, tzinfo=UTC)
 LATER = datetime(2026, 12, 9, tzinfo=UTC)
-PROJECT = WorkItem(
-    id=uuid4(),
-    ref=1,
+PROJECT = make_work_item(
     type="project",
     title="Kitchen",
     parent_id=None,
@@ -24,14 +22,8 @@ PROJECT = WorkItem(
     owner_person_id=ALICE.id,
     created_at=MADE,
 )
-TASK = WorkItem(
-    id=uuid4(),
-    ref=2,
-    type="task",
-    title="Tile the backsplash",
-    parent_id=PROJECT.id,
-    status="open",
-    created_at=MADE,
+TASK = make_work_item(
+    ref=2, title="Tile the backsplash", parent_id=PROJECT.id, created_at=MADE
 )
 
 
