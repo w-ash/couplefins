@@ -86,7 +86,7 @@ function SettlementRow({
       key="settlement"
       className="border-b border-border-muted transition-colors hover:bg-muted/50"
     >
-      <td className={cn(cellClass, "whitespace-nowrap")}>
+      <td className={cellClass}>
         {hasDetail ? (
           <button
             type="button"
