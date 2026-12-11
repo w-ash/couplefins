@@ -16,6 +16,10 @@ from src.application.use_cases._shared.transaction_reads import (
     fetch_year_spending_rows,
     resolve_period,
 )
+from src.application.use_cases._shared.upload_status import (
+    UploadStatus,
+    load_upload_statuses,
+)
 from src.domain.categories import build_category_lookup
 from src.domain.entities.person import Person
 from src.domain.insights import (
@@ -29,6 +33,7 @@ from src.domain.insights import (
     compute_spending_flow,
     compute_spending_trends,
 )
+from src.domain.months import month_bounds
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.validators import positive
 
@@ -56,6 +61,9 @@ class GetSpendingTrendsResult:
     month_flow: SpendingFlow
     ytd_flow: SpendingFlow
     persons: list[Person]
+    # Each partner's uploads with a row in the month: a month missing one is
+    # not complete, so its comparisons mislead.
+    upload_statuses: list[UploadStatus]
     comparison_monthly_group_spending: list[MonthlyGroupSpending] = field(factory=list)
 
 
@@ -152,5 +160,8 @@ async def get_spending_trends(
         month_flow=month_flow,
         ytd_flow=ytd_flow,
         persons=ctx.persons,
+        upload_statuses=await load_upload_statuses(
+            uow, ctx, month_bounds(year, target_month)
+        ),
         comparison_monthly_group_spending=comparison,
     )

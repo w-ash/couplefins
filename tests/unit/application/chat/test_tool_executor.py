@@ -1094,6 +1094,7 @@ async def test_spending_trends_scope_resolves_current_user(
             month_flow=SpendingFlow([], []),
             ytd_flow=SpendingFlow([], []),
             persons=PERSONS,
+            upload_statuses=[],
         ),
     )
     result = await execute_tool("get_spending_trends", tool_input, CTX)

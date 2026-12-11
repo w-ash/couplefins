@@ -368,3 +368,25 @@ async def test_paychecks_are_not_personal_spending(
     assert [c["category"] for c in data["month_flow"]["cells"]] == [
         "Restaurants & Bars"
     ]
+
+
+async def test_spending_trends_say_whose_upload_the_month_lacks(
+    client: AsyncClient, couple: Couple
+) -> None:
+    """A month only Alice uploaded says Bob has not uploaded it."""
+    await upload_csv(client, ALICE_CSV, couple.alice)
+
+    async def statuses(month: int) -> dict[str, bool]:
+        resp = await client.get(
+            "/api/v1/insights/spending-trends",
+            params={"year": 2026, "month": month},
+            auth=couple.alice,
+        )
+        return {
+            s["person_name"]: s["has_uploaded"] for s in resp.json()["upload_statuses"]
+        }
+
+    assert await statuses(1) == {"Alice": True, "Bob": False}
+    bob = await login_as_bob(client)
+    await upload_csv(client, BOB_CSV, bob)
+    assert await statuses(1) == {"Alice": True, "Bob": True}

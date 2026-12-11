@@ -201,6 +201,11 @@ export function makeSpendingTrends(
     month_flow: MONTH_FLOW,
     ytd_flow: YTD_FLOW,
     persons: PERSONS,
+    upload_statuses: PERSONS.map((p) => ({
+      person_id: p.id,
+      person_name: p.name,
+      has_uploaded: true,
+    })),
     comparison_monthly_group_spending: [
       {
         year: 2025,

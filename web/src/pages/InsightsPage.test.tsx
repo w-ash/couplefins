@@ -135,6 +135,34 @@ describe("InsightsPage", () => {
     );
   });
 
+  it("names a missing upload and holds the comparison back", async () => {
+    server.use(
+      http.get("/api/v1/insights/spending-trends", () =>
+        HttpResponse.json({
+          ...populatedResponse,
+          upload_statuses: populatedResponse.upload_statuses.map((s) => ({
+            ...s,
+            has_uploaded: s.person_name === "Alice",
+          })),
+        }),
+      ),
+    );
+    renderWithProviders(<InsightsPage />, {
+      routerProps: { initialEntries: ["/?year=2026&month=2"] },
+    });
+
+    expect(
+      await screen.findByText(
+        "Bob hasn't uploaded February yet, so comparisons wait.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Comparison waits for every upload"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/less than January/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Notable in/)).not.toBeInTheDocument();
+  });
+
   it("shows the period total with a comparison sentence", async () => {
     await renderPopulated();
     expect(screen.getByText("$650.00")).toBeInTheDocument();

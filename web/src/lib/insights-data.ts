@@ -14,6 +14,19 @@ import type { TransactionsLink } from "@/lib/transaction-links";
 
 // ─── Period helpers ───
 
+/**
+ * Who has not uploaded the viewed month, as a sentence, or null when every
+ * upload is in. A month missing an upload is incomplete, so its comparisons wait.
+ */
+export function missingUploadNote(data: SpendingTrendsResponse): string | null {
+  const names = data.upload_statuses
+    .filter((s) => !s.has_uploaded)
+    .map((s) => s.person_name);
+  if (names.length === 0) return null;
+  const verb = names.length === 1 ? "hasn't" : "haven't";
+  return `${names.join(" and ")} ${verb} uploaded ${MONTHS[data.month - 1]} yet, so comparisons wait.`;
+}
+
 function sumMonths(
   items: MonthlyGroupSpendingItem[],
   predicate: (month: number) => boolean,

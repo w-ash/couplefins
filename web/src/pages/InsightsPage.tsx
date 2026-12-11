@@ -1,4 +1,4 @@
-import { TrendingUp } from "lucide-react";
+import { Clock, TrendingUp } from "lucide-react";
 import { useMemo } from "react";
 import { useGetSpendingTrends } from "@/api/generated/insights/insights";
 import { Card } from "@/components/Card";
@@ -24,6 +24,7 @@ import {
   buildGroupRows,
   buildMonthlyStack,
   buildNotable,
+  missingUploadNote,
   periodLabel,
 } from "@/lib/insights-data";
 import {
@@ -83,6 +84,7 @@ export function InsightsPage() {
     () => (data ? buildGroupRows(data, period, ctx) : []),
     [data, period, ctx],
   );
+  const uploadNote = data ? missingUploadNote(data) : null;
   const notable = useMemo(
     () => (data && period === "month" ? buildNotable(data, ctx) : []),
     [data, period, ctx],
@@ -131,7 +133,20 @@ export function InsightsPage() {
             />
           ) : (
             <div className="space-y-8">
-              <InsightsHeadline data={data} period={period} />
+              {uploadNote && (
+                <p
+                  role="status"
+                  className="flex items-center gap-2 text-sm text-muted-foreground"
+                >
+                  <Clock className="size-4 shrink-0" aria-hidden />
+                  {uploadNote}
+                </p>
+              )}
+              <InsightsHeadline
+                data={data}
+                period={period}
+                complete={uploadNote === null}
+              />
 
               {/* A drill-down belongs to one view; a new view starts at every group. */}
               <WhereTheMoneyWent
@@ -166,7 +181,7 @@ export function InsightsPage() {
                 </Card>
               </section>
 
-              {notable.length > 0 && (
+              {notable.length > 0 && uploadNote === null && (
                 <section aria-labelledby="notable-heading">
                   <SectionHeader
                     id="notable-heading"

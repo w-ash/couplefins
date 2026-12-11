@@ -11,6 +11,7 @@ import type { MonthlyGroupSpendingItem } from './monthlyGroupSpendingItem.ts';
 import type { MonthlyTotalItem } from './monthlyTotalItem.ts';
 import type { PersonName } from './personName.ts';
 import type { SpendingFlowItem } from './spendingFlowItem.ts';
+import type { UploadStatusResponse } from './uploadStatusResponse.ts';
 
 export interface SpendingTrendsResponse {
   year: number;
@@ -23,5 +24,6 @@ export interface SpendingTrendsResponse {
   month_flow: SpendingFlowItem;
   ytd_flow: SpendingFlowItem;
   persons: PersonName[];
+  upload_statuses: UploadStatusResponse[];
   comparison_monthly_group_spending: MonthlyGroupSpendingItem[];
 }

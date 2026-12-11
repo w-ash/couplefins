@@ -10,9 +10,12 @@ import type { InsightsPeriod } from "@/lib/insights-filters";
 export function InsightsHeadline({
   data,
   period,
+  complete,
 }: {
   data: SpendingTrendsResponse;
   period: InsightsPeriod;
+  /** False while an upload is missing: the comparison waits. */
+  complete: boolean;
 }) {
   const { label, total, comparison } = buildHeadline(data, period);
   const months = [...data.monthly_totals].sort((a, b) => a.month - b.month);
@@ -24,7 +27,9 @@ export function InsightsHeadline({
           {formatCurrency(total)}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {comparison ? (
+          {!complete ? (
+            "Comparison waits for every upload"
+          ) : comparison ? (
             <span
               className={cn(
                 "font-medium",
