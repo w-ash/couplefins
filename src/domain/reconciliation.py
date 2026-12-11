@@ -19,6 +19,7 @@ from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError
 from src.domain.filters import is_split_relevant, payer_of
+from src.domain.money import ZERO
 from src.domain.months import month_bounds
 from src.domain.spending_lens import SplitLens, compute_breakdowns
 from src.domain.splits import compute_shares
@@ -105,8 +106,8 @@ def _compute_person_summaries(
     transactions: list[Transaction],
     person_ids: list[UUID],
 ) -> list[PersonSummary]:
-    paid: dict[UUID, Decimal] = dict.fromkeys(person_ids, Decimal(0))
-    share: dict[UUID, Decimal] = dict.fromkeys(person_ids, Decimal(0))
+    paid: dict[UUID, Decimal] = dict.fromkeys(person_ids, ZERO)
+    share: dict[UUID, Decimal] = dict.fromkeys(person_ids, ZERO)
     partner_of = {person_ids[i]: person_ids[1 - i] for i in range(len(person_ids))}
 
     for tx in transactions:
@@ -137,8 +138,8 @@ def compute_payer_split_summaries(
     person_ids: list[UUID],
 ) -> list[PayerSplitSummary]:
     """Per-payer aggregates over an already-filtered split list."""
-    paid: dict[UUID, Decimal] = dict.fromkeys(person_ids, Decimal(0))
-    share: dict[UUID, Decimal] = dict.fromkeys(person_ids, Decimal(0))
+    paid: dict[UUID, Decimal] = dict.fromkeys(person_ids, ZERO)
+    share: dict[UUID, Decimal] = dict.fromkeys(person_ids, ZERO)
     counts: dict[UUID, int] = dict.fromkeys(person_ids, 0)
 
     for tx in transactions:
@@ -190,17 +191,17 @@ def compute_payer_group_summaries(
         group_names[gid] = gname
         key: _PayerGroupKey = (payer_of(tx), gid)
         sign = Decimal(1) if tx.amount < 0 else Decimal(-1)
-        paid[key] = paid.get(key, Decimal(0)) + sign * abs(tx.amount)
-        share[key] = share.get(key, Decimal(0)) + sign * payer_share
+        paid[key] = paid.get(key, ZERO) + sign * abs(tx.amount)
+        share[key] = share.get(key, ZERO) + sign * payer_share
         counts[key] = counts.get(key, 0) + 1
         cats.setdefault(key, set()).add(tx.category)
 
     group_totals: dict[UUID | None, Decimal] = {}
     for (_pid, gid), amount in paid.items():
-        group_totals[gid] = group_totals.get(gid, Decimal(0)) + abs(amount)
+        group_totals[gid] = group_totals.get(gid, ZERO) + abs(amount)
 
     def _group_sort_key(gid: UUID | None) -> tuple[int, Decimal]:
-        return (1 if gid is None else 0, -group_totals.get(gid, Decimal(0)))
+        return (1 if gid is None else 0, -group_totals.get(gid, ZERO))
 
     rows: list[PayerGroupSummary] = []
     for gid in sorted(group_totals.keys(), key=_group_sort_key):
@@ -234,14 +235,14 @@ def _compute_settlement(
     net1 = p1.total_share - p1.total_paid
     net2 = p2.total_share - p2.total_paid
 
-    if net1 + net2 != Decimal(0):
+    if net1 + net2 != ZERO:
         raise InvariantViolationError(
             f"Zero-sum invariant violated: net1={net1}, net2={net2}, sum={net1 + net2}"
         )
 
     if net1 == 0 and net2 == 0:
         return SettlementResult(
-            amount=Decimal(0), from_person_id=p1.person_id, to_person_id=p2.person_id
+            amount=ZERO, from_person_id=p1.person_id, to_person_id=p2.person_id
         )
 
     if net1 > 0:
@@ -279,8 +280,8 @@ def reconcile(
     person_ids = [p.id for p in persons]
 
     household = filter_split_transactions(transactions)
-    total_spending = Decimal(0)
-    total_refunds = Decimal(0)
+    total_spending = ZERO
+    total_refunds = ZERO
     for tx in household:
         abs_amount = abs(tx.amount)
         if tx.amount < 0:

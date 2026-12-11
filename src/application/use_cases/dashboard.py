@@ -43,6 +43,7 @@ from src.domain.ledger import (
     sum_settlement_results,
     year_row,
 )
+from src.domain.money import ZERO
 from src.domain.months import by_month_number, month_bounds
 from src.domain.reconciliation import (
     ReconciliationSummary,
@@ -200,8 +201,8 @@ def _build_month_history(inputs: _MonthHistoryInputs) -> list[MonthHistoryEntry]
                 total_household_spending=total_spending(
                     HouseholdLens(), inputs.by_month_household.get(month, [])
                 ),
-                settlement_amount=gross.amount if gross else Decimal(0),
-                settlement_remaining=balance.amount if balance else Decimal(0),
+                settlement_amount=gross.amount if gross else ZERO,
+                settlement_remaining=balance.amount if balance else ZERO,
                 settlement_from_person_id=(
                     direction.from_person_id if direction else None
                 ),
@@ -330,11 +331,11 @@ def _compute_all_scope_data(
     }
     ytd_spending = sum(
         (v for m, v in spending_by_month.items() if m <= active_month),
-        Decimal(0),
+        ZERO,
     )
     return _AllScopeData(
         spending_by_month=spending_by_month,
-        month_spending=spending_by_month.get(active_month, Decimal(0)),
+        month_spending=spending_by_month.get(active_month, ZERO),
         ytd_spending=ytd_spending,
     )
 
@@ -354,11 +355,11 @@ def _compute_personal_scope_data(  # ruff: ignore[too-many-arguments, too-many-p
     month_results = {m: _compute_personal_spending(by_month[m], lens) for m in by_month}
 
     spending_month, household_share, personal_own = month_results.get(
-        active_month, (Decimal(0), Decimal(0), Decimal(0))
+        active_month, (ZERO, ZERO, ZERO)
     )
     spending_ytd = sum(
         (total for m, (total, _, _) in month_results.items() if m <= active_month),
-        Decimal(0),
+        ZERO,
     )
 
     history = [
@@ -532,7 +533,7 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
         # Annotation-independent: everything paid during this year.
         ytd_total_settled=sum(
             (s.amount for s in settlements if s.settled_at.year == command.year),
-            Decimal(0),
+            ZERO,
         ),
         settlement_year=year_row(ledger.years, command.year),
         # All-time figures — chat's dashboard summary reads these.

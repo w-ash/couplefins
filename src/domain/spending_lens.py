@@ -41,6 +41,7 @@ from src.domain.filters import (
     is_split_relevant,
     payer_of,
 )
+from src.domain.money import ZERO
 from src.domain.splits import person_share, signed_person_share
 
 # Where a row's money came from, as the spending-flow chart draws it. Full-
@@ -201,7 +202,7 @@ def select(lens: SpendingLens, txs: list[Transaction]) -> list[Transaction]:
 
 def total_spending(lens: SpendingLens, txs: list[Transaction]) -> Decimal:
     """Net spending under the lens."""
-    return sum((lens.contribution(tx) for tx in select(lens, txs)), Decimal(0))
+    return sum((lens.contribution(tx) for tx in select(lens, txs)), ZERO)
 
 
 def compute_breakdowns(
@@ -236,7 +237,7 @@ def compute_breakdowns(
             group_name=gname,
             total_amount=amount,
             transaction_count=cat_count[cat],
-            household_amount=cat_household.get(cat, Decimal(0)),
+            household_amount=cat_household.get(cat, ZERO),
             personal_amounts=dict(cat_personal.get(cat, {})),
         )
         for cat, amount in cat_total.items()
@@ -249,10 +250,10 @@ def source_split(
     breakdowns: Iterable[CategoryGroupBreakdown],
 ) -> tuple[Decimal, Decimal]:
     """(household, personal) spending across the given group breakdowns."""
-    household = Decimal(0)
-    personal = Decimal(0)
+    household = ZERO
+    personal = ZERO
     for gb in breakdowns:
         for cb in gb.categories:
             household += cb.household_amount
-            personal += sum(cb.personal_amounts.values(), Decimal(0))
+            personal += sum(cb.personal_amounts.values(), ZERO)
     return household, personal

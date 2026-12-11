@@ -32,6 +32,7 @@ from src.domain.entities.co_owned_asset import (
 )
 from src.domain.entities.transaction import Transaction
 from src.domain.house import OwnerAmount, ShareHistoryPoint, share_percentages
+from src.domain.money import ZERO
 from src.domain.months import MonthKey, month_of, months_through
 from src.domain.splits import spent_share_amounts
 from src.domain.tags import tag_value
@@ -98,7 +99,7 @@ def _history(
     """Each owner's capital and percent at the end of each month, from the
     first credited month (or `through`, when none is earlier) through
     `through`. The percents round as `share_percentages` does."""
-    running = dict.fromkeys(person_ids, Decimal(0))
+    running = dict.fromkeys(person_ids, ZERO)
     points: list[ShareHistoryPoint] = []
     for year, month in months_through(min([*by_month, through]), through):
         for person, credit in by_month.get((year, month), {}).items():
@@ -124,8 +125,8 @@ def capital_accounts(
         if month > through:
             continue
         for totals in (
-            by_kind.setdefault(kind, dict.fromkeys(person_ids, Decimal(0))),
-            by_month.setdefault(month, dict.fromkeys(person_ids, Decimal(0))),
+            by_kind.setdefault(kind, dict.fromkeys(person_ids, ZERO)),
+            by_month.setdefault(month, dict.fromkeys(person_ids, ZERO)),
         ):
             for person, credit in credits.items():
                 totals[person] += credit

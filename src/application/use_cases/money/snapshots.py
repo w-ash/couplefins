@@ -18,6 +18,7 @@ from src.domain.area_trends import Band, band
 from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
 from src.domain.entities.work import WorkItem, format_ref, parse_ref
 from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.money import ZERO
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -180,7 +181,7 @@ def _sums(
 
     def total(field: str) -> Decimal:
         values = [cast(Decimal | None, getattr(x, field)) for x in lines]
-        return sum((v for v in values if v is not None), Decimal(0))
+        return sum((v for v in values if v is not None), ZERO)
 
     return total("low"), total("high"), total("committed"), total("forecast")
 

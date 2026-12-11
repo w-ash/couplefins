@@ -34,7 +34,7 @@ from src.domain.entities.loan import Loan
 from src.domain.entities.obligation import Obligation
 from src.domain.entities.transaction import Transaction
 from src.domain.house import LoanFigures, OwnerAmount
-from src.domain.money import to_cents
+from src.domain.money import ZERO, to_cents
 from src.domain.months import add_months, month_of
 from src.domain.splits import compute_shares, owner_shares
 
@@ -85,12 +85,12 @@ def split_payment(loan: Loan, tx: Transaction, balance_before: Decimal) -> Payme
     if share_kind(tx) == "loan-principal":
         principal = amount
     elif loan.kind == "interest_only":
-        principal = Decimal(0)
+        principal = ZERO
     else:
         accrued = to_cents(
-            max(balance_before, Decimal(0)) * loan.annual_rate / _MONTHLY_RATE_DIVISOR
+            max(balance_before, ZERO) * loan.annual_rate / _MONTHLY_RATE_DIVISOR
         )
-        principal = max(amount - accrued, Decimal(0))
+        principal = max(amount - accrued, ZERO)
     return PaymentSplit(
         transaction_id=tx.id,
         date=tx.date,
