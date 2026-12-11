@@ -1,10 +1,10 @@
 """``/api/v1/work``: the Work pages, on a person's session."""
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Concatenate, cast
+from typing import Concatenate, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from src.application.runner import execute_use_case
@@ -32,7 +32,7 @@ from src.domain.entities.person import Person
 from src.domain.entities.work import DateKind
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.events.event_bus import event_bus
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser
 from src.interface.api.schemas.money import (
     AreaTrendResponse,
     AreaViewResponse,
@@ -66,7 +66,6 @@ from src.interface.api.schemas.work import (
 )
 
 router = APIRouter(tags=["work"])
-type CurrentUser = Annotated[Person, Depends(get_current_user)]
 
 
 @router.get("/work/priority-lists")

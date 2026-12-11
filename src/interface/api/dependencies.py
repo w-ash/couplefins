@@ -1,6 +1,7 @@
 from collections.abc import Awaitable, Callable
+from typing import Annotated
 
-from fastapi import Request, Response
+from fastapi import Depends, Request, Response
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from structlog.stdlib import get_logger
@@ -56,6 +57,9 @@ async def get_current_user(request: Request) -> Person:
         return person
 
     return await execute_use_case(_lookup)
+
+
+type CurrentUser = Annotated[Person, Depends(get_current_user)]
 
 
 def get_llm_client() -> LLMClientProtocol:

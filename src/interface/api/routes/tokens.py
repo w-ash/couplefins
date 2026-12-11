@@ -1,18 +1,16 @@
 """``/api/v1/tokens``: both owners see and manage every service token (session cookie)."""
 
 from datetime import UTC, datetime
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import service_tokens
-from src.domain.entities.person import Person
 from src.domain.service_tokens import ROLES
 from src.infrastructure.auth.service_token_secrets import new_service_token
 from src.infrastructure.events.event_bus import event_bus
-from src.interface.api.dependencies import get_current_user
+from src.interface.api.dependencies import CurrentUser
 from src.interface.api.schemas.tokens import (
     CreateTokenRequest,
     IssuedTokenResponse,
@@ -22,7 +20,6 @@ from src.interface.api.schemas.tokens import (
 )
 
 router = APIRouter(tags=["tokens"])
-type CurrentUser = Annotated[Person, Depends(get_current_user)]
 
 
 @router.get("/tokens")
