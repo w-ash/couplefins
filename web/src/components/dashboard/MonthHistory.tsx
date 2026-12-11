@@ -6,6 +6,7 @@ import type {
   PersonalMonthHistoryEntryResponse,
 } from "@/api/generated/model";
 import { Section } from "@/components/Section";
+import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { buildSettlementLabel, formatCurrency, MONTHS } from "@/lib/format";
 import {
@@ -79,19 +80,26 @@ function MonthHistory<T extends Entry>({
               key={`${entry.year}-${entry.month}`}
               className="border-b border-border-muted"
             >
-              <th scope="row" className={cn(cellClass, "text-left")}>
-                <Link
-                  to={buildTransactionsUrl({
-                    range: { year: entry.year, month: entry.month },
-                    scope,
-                  })}
-                  className="inline-flex items-center gap-1.5 font-medium text-foreground hover:text-primary hover:underline"
-                >
-                  {MONTHS[entry.month - 1]} {entry.year}
+              <th
+                scope="row"
+                className={cn(cellClass, "text-left font-normal")}
+              >
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Link
+                    to={buildTransactionsUrl({
+                      range: { year: entry.year, month: entry.month },
+                      scope,
+                    })}
+                    className="font-medium text-foreground hover:text-primary hover:underline"
+                  >
+                    {MONTHS[entry.month - 1]} {entry.year}
+                  </Link>
                   {entry.is_finalized && (
-                    <Lock className="size-3 text-primary-muted-foreground" />
+                    <ToneBadge tone="primary" icon={Lock}>
+                      Locked
+                    </ToneBadge>
                   )}
-                </Link>
+                </span>
               </th>
               {columns.map((column) => (
                 <td key={column.header} className={columnClass(column, false)}>
@@ -105,6 +113,8 @@ function MonthHistory<T extends Entry>({
     </Section>
   );
 }
+
+const iconClass = "mr-1.5 inline size-3 align-[-1px]";
 
 /** A month's settlement: settled, part paid, or still owed. */
 function SettlementCell({
@@ -132,20 +142,23 @@ function SettlementCell({
           { settledLabel: "All settled", includeToName: true },
         );
   return (
-    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+    // Inline, not flex, so the sentence wraps as text in a narrow column.
+    <span className="text-muted-foreground">
       {status === "settled" ? (
-        <CheckCircle2 className="size-3 text-positive" />
+        <CheckCircle2 className={cn(iconClass, "text-positive")} />
       ) : status === "partially_settled" ? (
-        <Clock className="size-3 text-warning-muted-foreground" />
+        <Clock className={cn(iconClass, "text-warning-muted-foreground")} />
       ) : (
-        <ArrowRight className="size-3 text-muted-foreground/70" />
+        <ArrowRight className={cn(iconClass, "text-muted-foreground/70")} />
       )}
       {label}
       {status === "partially_settled" && (
-        <span className="text-xs text-warning-muted-foreground">· partial</span>
+        <span className="ml-1 text-xs text-warning-muted-foreground">
+          · partial
+        </span>
       )}
       {status === "carried_forward" && (
-        <span className="text-xs text-muted-foreground/70">
+        <span className="ml-1 text-xs text-muted-foreground/70">
           · carried forward
         </span>
       )}
@@ -177,7 +190,6 @@ export function HouseholdMonthHistory({
         {
           header: all ? "Total Spending" : "Spending",
           amount: true,
-          wide: true,
           cell: (entry) =>
             formatCurrency(
               (all ? entry.total_all_spending : null) ??

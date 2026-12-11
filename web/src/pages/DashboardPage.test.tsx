@@ -427,6 +427,10 @@ describe("DashboardPage", () => {
       const table = screen.getByRole("region", { name: "Month History" });
       if (!table) throw new Error("Expected history container");
       expect(within(table).getByText("All settled")).toBeInTheDocument();
+      // January is locked: the lock reads as a word, not an icon alone.
+      expect(
+        within(table).getByRole("rowheader", { name: /January 2026/ }),
+      ).toHaveTextContent("Locked");
       expect(within(table).getByText("· partial")).toBeInTheDocument();
       // Remaining balance, not the $50 gross.
       expect(within(table).getByText(/\$10\.00/)).toBeInTheDocument();
