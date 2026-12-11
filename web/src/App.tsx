@@ -1,6 +1,7 @@
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { AuthShell } from "@/components/AuthShell";
 import { PageError, Spinner } from "@/components/PageStates";
 import { ApiError, setOnUnauthorized } from "./api/client";
 import { useGetMe, useListAuthPersons } from "./api/generated/auth/auth";
@@ -189,45 +190,38 @@ function UpgradeScreen({
   onRetry: () => void;
 }) {
   const codeBehind = schemaCurrent > schemaVersion;
-
   return (
-    <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-md px-6 py-24">
-        <div className="mb-8 text-center">
-          <div className="mb-4 inline-flex items-center justify-center rounded-full bg-warning-muted p-3">
-            <AlertTriangle className="size-6 text-warning" />
-          </div>
-          <h1 className="font-semibold text-2xl text-foreground">
-            Update Required
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {codeBehind
-              ? "Couplefins has been updated. Pull the latest code and restart your dev server."
-              : "The database needs migration. Restart your dev server to apply it."}
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-border bg-surface p-4">
-          <p className="mb-3 text-xs font-medium text-muted-foreground">
-            Run in your terminal:
-          </p>
-          <pre className="rounded-md bg-background p-3 font-mono text-sm text-foreground">
-            {codeBehind ? "git pull origin main && make dev" : "make dev"}
-          </pre>
-        </div>
-
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          Expected schema {schemaVersion}, database has {schemaCurrent}
+    <AuthShell
+      warning
+      title="Update Required"
+      subtitle={
+        codeBehind
+          ? "Couplefins has been updated. Pull the latest code and restart your dev server."
+          : "The database needs migration. Restart your dev server to apply it."
+      }
+    >
+      <div className="rounded-lg border border-border bg-surface p-4">
+        <p className="mb-3 text-xs font-medium text-muted-foreground">
+          Run in your terminal:
         </p>
-
-        <div className="mt-6 text-center">
-          <Button variant="secondary" size="sm" onClick={onRetry}>
-            <RefreshCw className="mr-1.5 size-3.5" />
-            Check Again
-          </Button>
-        </div>
+        <pre className="rounded-md bg-background p-3 font-mono text-sm text-foreground">
+          {codeBehind ? "git pull origin main && make dev" : "make dev"}
+        </pre>
       </div>
-    </div>
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        Expected schema {schemaVersion}, database has {schemaCurrent}
+      </p>
+      <div className="mt-6 text-center">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onRetry}
+          icon={<RefreshCw className="size-3.5" />}
+        >
+          Check Again
+        </Button>
+      </div>
+    </AuthShell>
   );
 }
 

@@ -1,4 +1,6 @@
+import { type ReactNode, useEffect, useRef } from "react";
 import type { AuthPersonResponse } from "@/api/generated/model";
+import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { PersonAvatar } from "@/components/PersonAvatar";
 
@@ -31,17 +33,46 @@ export function PersonPicker({
   );
 }
 
-export function SelectedPersonBadge({
+/**
+ * The chosen person's form: their badge, then the fields, focused on the first input.
+ * With `onBack`, a "Not X?" button goes back to the choice.
+ */
+export function PersonForm({
   name,
   index,
+  onSubmit,
+  onBack,
+  children,
 }: {
   name: string;
   index: number;
+  onSubmit: () => void;
+  onBack?: () => void;
+  children: ReactNode;
 }) {
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector("input")?.focus();
+  }, []);
   return (
-    <Card padding="compact" className="flex items-center gap-4">
-      <PersonAvatar name={name} index={index} size="md" />
-      <span className="font-medium text-foreground">{name}</span>
-    </Card>
+    <form
+      ref={ref}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+      className="step-enter space-y-5"
+    >
+      <Card padding="compact" className="flex items-center gap-4">
+        <PersonAvatar name={name} index={index} size="md" />
+        <span className="font-medium text-foreground">{name}</span>
+      </Card>
+      {children}
+      {onBack && (
+        <Button variant="quiet" onClick={onBack} fullWidth>
+          Not {name}?
+        </Button>
+      )}
+    </form>
   );
 }
