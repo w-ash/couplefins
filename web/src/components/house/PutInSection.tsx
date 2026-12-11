@@ -12,6 +12,9 @@ import {
   tableHeaderRowClass,
 } from "@/lib/layout";
 
+/** The Total column, which a phone leaves out: the Together figure above sums it. */
+const WIDE = "hidden sm:table-cell";
+
 export function PutInSection({
   putIn,
   owners,
@@ -49,7 +52,7 @@ export function PutInSection({
                   {o.name}
                 </th>
               ))}
-              <th scope="col" className={amountHeaderCellClass}>
+              <th scope="col" className={cn(amountHeaderCellClass, WIDE)}>
                 Total
               </th>
             </tr>
@@ -65,7 +68,7 @@ export function PutInSection({
                     {formatCurrency(ownerAmount(row.amounts, o.id))}
                   </td>
                 ))}
-                <td className={cn(amountCellClass, "font-medium")}>
+                <td className={cn(amountCellClass, "font-medium", WIDE)}>
                   {formatCurrency(row.total)}
                 </td>
               </tr>
@@ -77,7 +80,7 @@ export function PutInSection({
                   {formatCurrency(ownerAmount(putIn.unspent_deposits, o.id))}
                 </td>
               ))}
-              <td className={cellClass} />
+              <td className={cn(cellClass, WIDE)} />
             </tr>
           </tbody>
         </table>
