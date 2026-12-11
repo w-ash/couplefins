@@ -772,16 +772,20 @@ describe("SettleUpPage", () => {
     expect(screen.queryByText("Waive Balance")).not.toBeInTheDocument();
   });
 
-  it("renders each month's status chip", async () => {
+  it("renders each month's status in plain words", async () => {
     const mixed = {
       ...productionResponse,
       months: [
-        makeMonth({
-          month: 1,
-          balance: null,
-          status: "settled",
-        }),
+        makeMonth({ month: 1, balance: null, status: "settled" }),
+        // February's rent payment took it past zero.
         productionResponse.months[1],
+        makeMonth({
+          month: 4,
+          charged: aliceOwesBob(400.0),
+          paid: aliceOwesBob(100.0),
+          balance: aliceOwesBob(300.0),
+          status: "partially_settled",
+        }),
         makeMonth({
           month: 5,
           charged: aliceOwesBob(400.0),
@@ -794,11 +798,14 @@ describe("SettleUpPage", () => {
 
     renderWithProviders(<SettleUpPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText(/settled Apr 26/)).toBeInTheDocument();
-    });
-    expect(screen.getByText("partially settled")).toBeInTheDocument();
-    expect(screen.getByText("carried forward")).toBeInTheDocument();
+    const row = async (name: string) =>
+      (await screen.findByRole("button", { name: new RegExp(`${name} ${Y}`) }))
+        .textContent;
+    expect(await row("January")).toContain("settled Apr 26");
+    expect(await row("February")).toContain("paid Apr 26");
+    expect(await row("April")).toContain("partially settled");
+    expect(await row("May")).toContain("unpaid");
+    expect(screen.queryByText(/carried forward/)).not.toBeInTheDocument();
   });
 
   it("opens the month from the URL with its drill-down expanded", async () => {

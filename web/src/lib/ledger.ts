@@ -223,3 +223,19 @@ export function pairTransfers<T extends SelectedCandidate>(
     singles: singles.sort(largestFirst),
   };
 }
+
+/** How far a month's payments got: none, some, all of it, or past it. */
+export type MonthPaidState = "unpaid" | "partial" | "settled" | "paid";
+
+/**
+ * A month's state in the app's words. A month paid past zero shows its
+ * balance running back the other way, or holds no charge at all: it is
+ * "paid", not partly settled.
+ */
+export function monthPaidState(m: LedgerMonthResponse): MonthPaidState {
+  if (m.status === "settled") return "settled";
+  if (m.status === "carried_forward") return "unpaid";
+  const pastZero =
+    m.charged === null || m.balance?.from_person_id === m.charged.to_person_id;
+  return pastZero ? "paid" : "partial";
+}

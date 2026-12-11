@@ -1,9 +1,8 @@
-import { ArrowRight, CheckCircle2, Clock, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Circle, Clock, type LucideIcon } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import type {
   LedgerMonthResponse,
   LedgerSettlementResponse,
-  MonthSettlementStatus,
 } from "@/api/generated/model";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { Section } from "@/components/Section";
@@ -11,42 +10,45 @@ import { type People, Person } from "@/components/settle/people";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatMonthYear, formatShortDate } from "@/lib/format";
-import { ledgerMonthKey } from "@/lib/ledger";
+import {
+  ledgerMonthKey,
+  type MonthPaidState,
+  monthPaidState,
+} from "@/lib/ledger";
 import type { Tone } from "@/lib/tone";
 
 const STATUS_CHIP: Record<
-  MonthSettlementStatus,
-  { icon: LucideIcon; tone: Tone; label: string }
+  MonthPaidState,
+  { icon: LucideIcon; tone: Tone; label: string; dated: boolean }
 > = {
-  settled: { icon: CheckCircle2, tone: "primary", label: "settled" },
-  partially_settled: {
+  settled: {
+    icon: CheckCircle2,
+    tone: "primary",
+    label: "settled",
+    dated: true,
+  },
+  paid: { icon: CheckCircle2, tone: "muted", label: "paid", dated: true },
+  partial: {
     icon: Clock,
     tone: "warning",
     label: "partially settled",
+    dated: false,
   },
-  carried_forward: {
-    icon: ArrowRight,
-    tone: "muted",
-    label: "carried forward",
-  },
+  unpaid: { icon: Circle, tone: "muted", label: "unpaid", dated: false },
 };
 
 function StatusChip({
-  status,
-  settledDate,
+  month,
+  paidOn,
 }: {
-  status: MonthSettlementStatus;
-  // When the covering payments landed — suffixed onto a settled chip only.
-  settledDate: string | null;
+  month: LedgerMonthResponse;
+  // When the newest covering payment landed.
+  paidOn: string | null;
 }) {
-  const { icon, tone, label } = STATUS_CHIP[status];
-  const text =
-    status === "settled" && settledDate
-      ? `settled ${formatShortDate(settledDate)}`
-      : label;
+  const { icon, tone, label, dated } = STATUS_CHIP[monthPaidState(month)];
   return (
     <ToneBadge tone={tone} icon={icon}>
-      {text}
+      {dated && paidOn ? `${label} ${formatShortDate(paidOn)}` : label}
     </ToneBadge>
   );
 }
@@ -145,8 +147,8 @@ export function LedgerMonthList({
                 </span>
                 <span className="ml-auto">
                   <StatusChip
-                    status={m.status}
-                    settledDate={coveredDates.get(key) ?? null}
+                    month={m}
+                    paidOn={coveredDates.get(key) ?? null}
                   />
                 </span>
               </button>

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { LedgerYearResponse } from "@/api/generated/model";
+import type {
+  LedgerMonthResponse,
+  LedgerYearResponse,
+} from "@/api/generated/model";
+import { makeLedgerMonth } from "@/test/ledger-fixtures";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
 import {
   computeSettlementAmount,
@@ -7,6 +11,7 @@ import {
   deriveSettlementDirection,
   formatPortionPeriod,
   ledgerYears,
+  monthPaidState,
   pairTransfers,
   type SelectedCandidate,
 } from "./ledger";
@@ -246,5 +251,48 @@ describe("pairTransfers", () => {
     const c = leg("c", "2026-10-01", 50, ALICE_ID);
     expect(pairTransfers([a, b]).pairs).toEqual([]);
     expect(pairTransfers([a, c]).pairs).toEqual([]);
+  });
+});
+
+describe("monthPaidState", () => {
+  const month = (overrides: Partial<LedgerMonthResponse>) =>
+    makeLedgerMonth({ year: Y, month: 1, ...overrides });
+  const aliceOwes = (amount: number) => ({
+    amount,
+    from_person_id: ALICE_ID,
+    to_person_id: BOB_ID,
+  });
+
+  it("names a month with no payment unpaid, never carried forward", () => {
+    expect(
+      monthPaidState(
+        month({
+          charged: aliceOwes(80),
+          balance: aliceOwes(80),
+          status: "carried_forward",
+        }),
+      ),
+    ).toBe("unpaid");
+  });
+
+  it("tells a month paid short from one paid past zero", () => {
+    const partial = month({
+      charged: aliceOwes(400),
+      paid: aliceOwes(100),
+      balance: aliceOwes(300),
+      status: "partially_settled",
+    });
+    const overpaid = month({
+      charged: aliceOwes(300),
+      paid: aliceOwes(1500),
+      balance: owed(1200),
+      status: "partially_settled",
+    });
+    expect(monthPaidState(partial)).toBe("partial");
+    expect(monthPaidState(overpaid)).toBe("paid");
+  });
+
+  it("keeps settled", () => {
+    expect(monthPaidState(month({ status: "settled" }))).toBe("settled");
   });
 });
