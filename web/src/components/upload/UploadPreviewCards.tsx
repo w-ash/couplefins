@@ -30,7 +30,7 @@ import {
 const PREVIEW_LIMIT = 5;
 
 /** The partner a spotted row is paid back by, and the colour of their badge. */
-export interface Partner {
+interface Partner {
   name: string;
   accent: string;
 }
