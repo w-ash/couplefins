@@ -363,6 +363,73 @@ class TestChangeRecordsAndTiers:
             assert change["source"] == "photo from the site"
             assert change["value_read"] == "open"
 
+    async def test_agent_label_is_stored_shown_and_exported(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            _, task = await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            ref = await _ref(client, writer, "Level the base")
+            for status, label in (("on_hold", " morning-check "), ("open", None)):
+                out = await call(
+                    client,
+                    writer,
+                    "update_work_item",
+                    item=ref,
+                    changes={"status": status},
+                    why="w",
+                    source="s",
+                    dry_run=False,
+                    **({"agent_label": label} if label else {}),
+                )
+                assert out["fields"][0]["outcome"] == "applied", out
+            labels = [
+                (c["new_value"], c["agent_label"])
+                for c in await _history(client, auth, task)
+                if c["actor_kind"] == "agent"
+            ]
+            assert sorted(labels) == [("on_hold", "morning-check"), ("open", None)]
+            client.cookies.clear()
+            export = (
+                await client.get("/api/ext/v1/tracker/export", auth=writer)
+            ).json()
+            exported = {
+                c["new_value"]: (c["token_name"], c["role"], c["agent_label"])
+                for c in export["changes"]
+                if c["actor_kind"] == "agent"
+            }
+            assert exported == {
+                "on_hold": ("checker", "agent-write", "morning-check"),
+                "open": ("checker", "agent-write", None),
+            }
+            item = await call(client, writer, "get_work_item", item=ref)
+            assert "checker (self-declared: morning-check)" in {
+                h["by"] for h in item["history"]
+            }
+
+    @pytest.mark.parametrize("label", ["a" * 41, "who/what", 7])
+    async def test_bad_agent_label_is_refused_and_writes_nothing(
+        self, label: object
+    ) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            _, task = await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            ref = await _ref(client, writer, "Level the base")
+            out = await call(
+                client,
+                writer,
+                "update_work_item",
+                item=ref,
+                changes={"status": "done"},
+                why="w",
+                source="photo",
+                dry_run=False,
+                agent_label=label,
+            )
+            assert "agent_label" in out["error"]
+            history = await _history(client, auth, task)
+            assert [c for c in history if c["actor_kind"] == "agent"] == []
+
     async def test_write_without_source_is_refused(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)

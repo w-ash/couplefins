@@ -44,7 +44,11 @@ PRIORITY_LISTS: Final = "priority_lists"
 
 @define(frozen=True, slots=True)
 class Actor:
-    """Who writes: a person, an agent acting for a person, the import, or the system."""
+    """Who writes: a person, an agent acting for a person, the import, or the system.
+
+    ``agent_label`` is the label an agent sends with its write: self-declared, so it
+    tells apart agents that share a token but is not proof of who wrote.
+    """
 
     kind: ActorKind
     channel: Channel
@@ -52,6 +56,7 @@ class Actor:
     for_person_id: UUID | None = None
     token_name: str | None = None
     role: str | None = None
+    agent_label: str | None = None
 
     @classmethod
     def person(cls, person_id: UUID, channel: Channel = "web") -> Actor:
@@ -159,6 +164,7 @@ class ChangeRecorder:
             source=source if source is not None else self.ctx.source,
             state=state,
             reverses_change_id=reverses,
+            agent_label=actor.agent_label,
         )
         self.changes.append(change)
         return change

@@ -18,6 +18,7 @@ export interface ChangeResponse {
   person_id: string | null;
   for_person_id: string | null;
   token_name: string | null;
+  agent_label: string | null;
   channel: Channel;
   field: string;
   value_read: string | null;

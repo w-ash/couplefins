@@ -26,7 +26,7 @@ function entries(
   for (const c of changes) {
     const words = changeWords(c, names);
     if (!words) continue;
-    const key = `${c.at}|${c.person_id ?? c.token_name}|${c.why}|${c.state}`;
+    const key = `${c.at}|${changeAuthor(c, names)}|${c.why}|${c.state}`;
     const last = out.at(-1);
     if (last?.key === key) last.lines.push(words);
     else out.push({ key, first: c, lines: [words] });

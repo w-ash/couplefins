@@ -13,10 +13,13 @@ plan model.
 
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
+import re
 from typing import Final, Literal, get_args
 from uuid import UUID
 
 from attrs import define
+
+from src.domain.exceptions import ValidationError
 
 _ItemTypeValues = Literal["project", "task", "decision", "option"]
 type ItemType = _ItemTypeValues
@@ -302,12 +305,40 @@ class PriorityList:
             raise ValueError("A priority list needs at least one step")
 
 
+AGENT_LABEL_MAX: Final = 40
+_AGENT_LABEL: Final = re.compile(
+    rf"[A-Za-z0-9][A-Za-z0-9 ._-]{{0,{AGENT_LABEL_MAX - 1}}}"
+)
+
+
+def check_agent_label(raw: object) -> str | None:
+    """The label an agent sends with a write, trimmed; None when it sends none.
+
+    The label is self-declared: nothing checks it, so it tells apart agents that
+    share one token but proves nothing about who wrote. Raise ValidationError for a
+    label that is not text, longer than 40 characters, or has characters other than
+    letters, digits, spaces, dots, dashes, and underscores.
+    """
+    if raw is None:
+        return None
+    label = raw.strip() if isinstance(raw, str) else None
+    if label is not None and not label:
+        return None
+    if label is None or _AGENT_LABEL.fullmatch(label) is None:
+        raise ValidationError(
+            f"agent_label is 1-{AGENT_LABEL_MAX} letters, digits, spaces, dots, "
+            "dashes, or underscores, starting with a letter or digit"
+        )
+    return label
+
+
 @define(frozen=True, slots=True, kw_only=True)
 class TrackerChange:
     """One field changed on one record (rule 8).
 
     Values are text: dates ISO, ids as strings, None as null. ``value_read`` is the
-    value the writer saw before writing, when it said so.
+    value the writer saw before writing, when it said so. ``agent_label`` is the label
+    an agent declared for itself; it is not proof of who wrote.
     """
 
     id: UUID
@@ -332,6 +363,7 @@ class TrackerChange:
     settled_by_person_id: UUID | None = None
     settled_at: datetime | None = None
     settled_outcome: SettledOutcome | None = None
+    agent_label: str | None = None
 
     def __attrs_post_init__(self) -> None:
         if self.at.tzinfo is None:
@@ -340,6 +372,17 @@ class TrackerChange:
             raise ValueError("Every change says why")
         if self.actor_kind == "agent" and not (self.source or "").strip():
             raise ValueError("An agent's change names its source")
+        if self.agent_label is not None and self.actor_kind != "agent":
+            raise ValueError("Only an agent's change has an agent label")
+
+    def author(self, person_name: str | None) -> str:
+        """Who made the change, in words: the person's name, else the token's name
+        with the agent's self-declared label, else the actor kind."""
+        if person_name:
+            return person_name
+        if self.token_name and self.agent_label:
+            return f"{self.token_name} (self-declared: {self.agent_label})"
+        return self.token_name or self.actor_kind
 
 
 @define(frozen=True, slots=True, kw_only=True)

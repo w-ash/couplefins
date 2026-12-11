@@ -51,6 +51,7 @@ const paused = makeChange({
   new_value: "3",
   why: "Supplier lead time",
   source: "quote",
+  agent_label: "lead-times",
 });
 
 function card(name: string) {
@@ -130,7 +131,9 @@ describe("WorkReviewPage", () => {
       "li",
     ) as HTMLElement;
     expect(row).toHaveTextContent("Lead time (days): 3");
-    expect(row).toHaveTextContent("checker · quote");
+    expect(row).toHaveTextContent(
+      "checker (self-declared: lead-times) · quote",
+    );
     await user.click(within(row).getByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(row).toHaveTextContent("The agent set 3; it is now 9."),

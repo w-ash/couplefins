@@ -1,15 +1,18 @@
 from datetime import UTC, date, datetime
 from uuid import uuid4
 
+from attrs import evolve
 import pytest
 
 from src.domain.entities.work import (
     PriorityList,
     TrackerChange,
     WorkLink,
+    check_agent_label,
     format_ref,
     parse_ref,
 )
+from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import make_work_item
 
 NOW = datetime(2026, 12, 10, tzinfo=UTC)
@@ -109,6 +112,65 @@ def test_change_needs_why_and_agent_source(
             source=source,
             state="applied",
         )
+
+
+AGENT_CHANGE = TrackerChange(
+    id=uuid4(),
+    at=NOW,
+    actor_kind="agent",
+    person_id=None,
+    for_person_id=None,
+    token_name="agents",
+    role="agent-write",
+    channel="mcp",
+    record_table="work_items",
+    record_id=uuid4(),
+    field="status",
+    value_read=None,
+    old_value="open",
+    new_value="done",
+    why="x",
+    source="photo",
+    state="applied",
+)
+
+
+def change(**kw: object) -> TrackerChange:
+    return evolve(AGENT_CHANGE, **kw)
+
+
+class TestAgentLabel:
+    @pytest.mark.parametrize(
+        ("raw", "label"),
+        [
+            (None, None),
+            ("", None),
+            ("   ", None),
+            (" morning-check ", "morning-check"),
+            ("Writer 2.b_x", "Writer 2.b_x"),
+            ("a" * 40, "a" * 40),
+        ],
+    )
+    def test_accepted(self, raw: object, label: str | None) -> None:
+        assert check_agent_label(raw) == label
+
+    @pytest.mark.parametrize(
+        "raw", ["a" * 41, "-lead", "who/what", "tab\tlabel", "émile", 7, False, ["a"]]
+    )
+    def test_refused(self, raw: object) -> None:
+        with pytest.raises(ValidationError, match="agent_label"):
+            check_agent_label(raw)
+
+    def test_only_an_agents_change_has_one(self) -> None:
+        with pytest.raises(ValueError, match="agent label"):
+            change(actor_kind="person", source=None, agent_label="x")
+
+    def test_author_names_the_label_as_self_declared(self) -> None:
+        assert change().author(None) == "agents"
+        labelled = change(agent_label="morning-check")
+        assert labelled.author(None) == "agents (self-declared: morning-check)"
+        assert labelled.author("Alice") == "Alice"
+        assert change(token_name=None).author(None) == "agent"
 
 
 def test_tracker_tables_have_no_money_column() -> None:

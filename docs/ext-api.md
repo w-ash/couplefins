@@ -30,8 +30,9 @@ as they are then. The roles, by who holds the token:
 | `importer` | The private importer, short-lived, for rehearsals and the cutover | `import:write`, `tracker:read` |
 
 An `agent-read` or `agent-write` token acts for one person (`for_person_id`), who settles
-its held changes. Any other role name, `reader`, `money-push`, and `agent:<name>` among
-them, is refused when a token is made.
+its held changes. Agents that share one token tell their changes apart by a
+self-declared `agent_label` (The remote MCP endpoint, below). Any other role name,
+`reader`, `money-push`, and `agent:<name>` among them, is refused when a token is made.
 
 ## Any live token
 
@@ -137,15 +138,23 @@ error="invalid_token"`. The sync job does not use it.
 |---|---|---|
 | `search_work` | `tracker:read` | Items with their computed state; filter by text, type, state, open only |
 | `get_work_item` | `tracker:read` | One item in full, with dates, blockers, places, children, history |
-| `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, dry_run}`; each field applied, held, or refused by tier |
-| `add_work_item` | `tracker:write` | `{type, title, parent, fields, why, source, dry_run}`; a task applies, a project, decision, or option lands Proposed |
-| `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, dry_run}`; a stale date is held |
-| `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, dry_run}` |
+| `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, agent_label, dry_run}`; each field applied, held, or refused by tier |
+| `add_work_item` | `tracker:write` | `{type, title, parent, fields, why, source, agent_label, dry_run}`; a task applies, a project, decision, or option lands Proposed |
+| `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; a stale date is held |
+| `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, agent_label, dry_run}` |
 
 A token sees only the tools its scopes allow: `agent-read` the two read tools,
 `agent-write` all six. A write tool called with an `agent-read` token answers a scope
 error and writes nothing. `dry_run` defaults to true. Every write
-needs `why` and `source`; `item` is a ref (`W-12`) or a former ID. `update_work_item`
+needs `why` and `source`; `item` is a ref (`W-12`) or a former ID.
+
+`agent_label` is optional: a short name the agent gives itself, 1 to 40 letters, digits,
+spaces, dots, dashes, or underscores, starting with a letter or digit (trimmed; empty
+counts as none). Any other value refuses the call, which writes nothing. Each change the
+call records keeps it beside the token's name and role, and the history, the review of
+agent changes, and the export show it. It is self-declared: the app does not check it,
+so it tells apart agents that share one token and proves nothing about who wrote. The
+token's name is the only identity the app vouches for. `update_work_item`
 answers `{"ref", "dry_run", "fields": [{"field", "outcome", "old", "new", "reason"}]}`,
 where `outcome` is `applied`, `held`, `refused`, `would apply`, or `would hold`.
 
@@ -197,8 +206,10 @@ A party: `id`, `name`, `kind`, `other_names`, `member_of`, `reach_by`, `referred
 `other_names`, `part_of` (`{id, name}`), `area_key`. A priority list: `id`, `writer`
 (`{person_id, name}`), `written_at`, `steps` (`[{position, text, items: [{ref, name}]}]`).
 A change: `id`, `at`, `actor_kind`, `person_id`, `for_person_id`, `token_name`, `role`,
-`channel`, `record_table`, `record_id`, `ref` (when the record is an item), `field`,
-`value_read`, `old_value`, `new_value`, `why`, `source`, `state`, `reverses_change_id`.
+`agent_label` (the label an agent sent with the write, self-declared and not proof of
+who wrote; null otherwise), `channel`, `record_table`, `record_id`, `ref` (when the
+record is an item), `field`, `value_read`, `old_value`, `new_value`, `why`, `source`,
+`state`, `reverses_change_id`.
 
 Differences from the sync client's assumed shapes:
 

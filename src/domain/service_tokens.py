@@ -112,7 +112,8 @@ ROLES: dict[str, RoleSpec] = {
         name="agent-write",
         description=(
             "An agent that writes the tracker through the MCP endpoint, by tier, "
-            "acting for one person: its held changes go to that person."
+            "acting for one person: its held changes go to that person. Agents that "
+            "share one token tell their changes apart by a self-declared label."
         ),
         scopes=("tracker:read", "tracker:write"),
         for_person=True,

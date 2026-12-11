@@ -13,6 +13,7 @@ export interface ExportChange {
   for_person_id: string | null;
   token_name: string | null;
   role: string | null;
+  agent_label: string | null;
   channel: string;
   record_table: string;
   record_id: string;

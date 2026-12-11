@@ -402,6 +402,17 @@
             "title": "Actor Kind",
             "type": "string"
           },
+          "agent_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Label"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
@@ -559,6 +570,7 @@
           "for_person_id",
           "token_name",
           "role",
+          "agent_label",
           "channel",
           "record_table",
           "record_id",

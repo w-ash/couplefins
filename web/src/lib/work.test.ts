@@ -92,16 +92,40 @@ describe("changeAuthor", () => {
   it("is a person's name, else the agent's token name", () => {
     expect(
       changeAuthor(
-        { person_id: "p1", token_name: null, actor_kind: "person" },
+        {
+          person_id: "p1",
+          token_name: null,
+          agent_label: null,
+          actor_kind: "person",
+        },
         names,
       ),
     ).toBe("Alice");
     expect(
       changeAuthor(
-        { person_id: null, token_name: "checker", actor_kind: "agent" },
+        {
+          person_id: null,
+          token_name: "checker",
+          agent_label: null,
+          actor_kind: "agent",
+        },
         names,
       ),
     ).toBe("checker");
+  });
+
+  it("names an agent's label beside its token as self-declared", () => {
+    expect(
+      changeAuthor(
+        {
+          person_id: null,
+          token_name: "agents",
+          agent_label: "morning-check",
+          actor_kind: "agent",
+        },
+        names,
+      ),
+    ).toBe("agents (self-declared: morning-check)");
   });
 });
 

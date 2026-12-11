@@ -115,10 +115,8 @@ class _Lines:
             if change.actor_kind == "import":
                 by = "imported"
             else:
-                by = (
-                    (self.names.get(change.person_id) if change.person_id else None)
-                    or change.token_name
-                    or change.actor_kind
+                by = change.author(
+                    self.names.get(change.person_id) if change.person_id else None
                 )
         return Line(
             item=item,

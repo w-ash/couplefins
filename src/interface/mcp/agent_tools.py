@@ -1,9 +1,10 @@
 """The tracker tools agents call on the remote MCP endpoint.
 
 Reads reuse chat's tracker reads. Every write takes ``why``, ``source``, ``expect`` (the
-values the agent read), and ``dry_run`` (default true), and applies, holds, or refuses
-each change by tier (``src/application/use_cases/work/agent_writes.py``). A token sees
-only the tools its scopes allow.
+values the agent read), ``dry_run`` (default true), and an optional self-declared
+``agent_label``, and applies, holds, or refuses each change by tier
+(``src/application/use_cases/work/agent_writes.py``). A token sees only the tools its
+scopes allow.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
@@ -36,8 +37,10 @@ from src.application.use_cases.work.held import parse_field
 from src.application.use_cases.work.items import UPDATABLE
 from src.application.use_cases.work.links import AddLinkCommand, AddLinkUseCase
 from src.domain.entities.work import (
+    AGENT_LABEL_MAX,
     DATE_KINDS,
     ITEM_TYPES,
+    check_agent_label,
     format_ref,
 )
 from src.domain.exceptions import ToolExecutionError
@@ -62,6 +65,17 @@ _WRITE_PROPS: Final[dict[str, object]] = {
     "dry_run": {
         "type": "boolean",
         "description": "Default true: report what would apply, be held, or be refused.",
+    },
+    "agent_label": {
+        "type": "string",
+        "maxLength": AGENT_LABEL_MAX,
+        "description": (
+            "Optional: a short name for the agent making the change, kept on it and "
+            "shown beside the token's name, so agents that share a token are told "
+            "apart. Self-declared: it is not checked and proves nothing about who "
+            f"wrote. 1-{AGENT_LABEL_MAX} letters, digits, spaces, dots, dashes, or "
+            "underscores."
+        ),
     },
 }
 
@@ -176,6 +190,7 @@ def _ctx(args: Mapping[str, object], principal: ServicePrincipal) -> WriteContex
             for_person_id=principal.for_person_id,
             token_name=principal.name,
             role=principal.role,
+            agent_label=check_agent_label(args.get("agent_label")),
         ),
         why=str(args.get("why") or ""),
         source=str(args.get("source") or ""),

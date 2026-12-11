@@ -300,6 +300,7 @@ export function makeChange(
     person_id: ALICE_ID,
     for_person_id: null,
     token_name: null,
+    agent_label: null,
     channel: "web",
     field: "status",
     value_read: null,

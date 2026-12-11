@@ -468,6 +468,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
             settled_by_person_id=optional_uuid(model.settled_by_person_id),
             settled_at=optional_datetime(model.settled_at),
             settled_outcome=_maybe(model.settled_outcome, SETTLED_OUTCOMES, "outcome"),
+            agent_label=model.agent_label,
         )
 
     @staticmethod
@@ -494,6 +495,7 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
             settled_by_person_id=optional_str(entity.settled_by_person_id),
             settled_at=optional_iso(entity.settled_at),
             settled_outcome=entity.settled_outcome,
+            agent_label=entity.agent_label,
         )
 
     async def add_batch(self, changes: list[TrackerChange]) -> None:

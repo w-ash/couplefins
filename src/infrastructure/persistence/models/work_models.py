@@ -95,6 +95,8 @@ class TrackerChangeModel(Base):
     for_person_id: Mapped[str | None] = mapped_column(String, _fk("persons"))
     token_name: Mapped[str | None] = mapped_column(String)
     role: Mapped[str | None] = mapped_column(String)
+    # Self-declared by the agent: not proof of who wrote.
+    agent_label: Mapped[str | None] = mapped_column(String)
     channel: Mapped[str] = mapped_column(String, nullable=False)
     record_table: Mapped[str] = mapped_column(String, nullable=False)
     record_id: Mapped[str] = mapped_column(String, nullable=False)

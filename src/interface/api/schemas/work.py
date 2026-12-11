@@ -252,6 +252,8 @@ class ChangeResponse(BaseModel):
     person_id: UUID | None
     for_person_id: UUID | None
     token_name: str | None
+    # Sent by the agent with its write: self-declared, not proof of who wrote.
+    agent_label: str | None
     channel: Channel
     field: str
     value_read: str | None
@@ -276,6 +278,7 @@ class ChangeResponse(BaseModel):
             person_id=c.person_id,
             for_person_id=c.for_person_id,
             token_name=c.token_name,
+            agent_label=c.agent_label,
             channel=c.channel,
             field=c.field,
             value_read=c.value_read,

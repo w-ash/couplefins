@@ -154,6 +154,8 @@ class ExportChange(BaseModel):
     for_person_id: UUID | None
     token_name: str | None
     role: str | None
+    # Sent by the agent with its write: self-declared, not proof of who wrote.
+    agent_label: str | None
     channel: str
     record_table: str
     record_id: UUID
@@ -368,6 +370,7 @@ def _change(c: TrackerChange, ref: str | None) -> ExportChange:
         for_person_id=c.for_person_id,
         token_name=c.token_name,
         role=c.role,
+        agent_label=c.agent_label,
         channel=c.channel,
         record_table=c.record_table,
         record_id=c.record_id,

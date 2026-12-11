@@ -317,16 +317,23 @@ export function changeWords(
   return `${label}: ${from} → ${to}`;
 }
 
-/** Who made a change: a person's name, an agent's token name, or "import". */
+/**
+ * Who made a change: a person's name, else an agent's token name with the label the
+ * agent declared for itself (not proof of who wrote), else the actor kind.
+ */
 export function changeAuthor(
-  change: Pick<ChangeResponse, "person_id" | "token_name" | "actor_kind">,
+  change: Pick<
+    ChangeResponse,
+    "person_id" | "token_name" | "agent_label" | "actor_kind"
+  >,
   names: Map<string, string>,
 ): string {
-  return (
-    (change.person_id ? names.get(change.person_id) : undefined) ??
-    change.token_name ??
-    change.actor_kind
-  );
+  const person = change.person_id ? names.get(change.person_id) : undefined;
+  if (person) return person;
+  if (change.token_name && change.agent_label) {
+    return `${change.token_name} (self-declared: ${change.agent_label})`;
+  }
+  return change.token_name ?? change.actor_kind;
 }
 
 /** The id of an item's row on its project page, and the hash that opens the page there. */

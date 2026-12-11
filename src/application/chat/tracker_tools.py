@@ -239,9 +239,7 @@ async def handle_get_work_item(
                 "old": c.old_value,
                 "new": c.new_value,
                 "why": c.why,
-                "by": _person_name(ctx.persons, c.person_id)
-                or c.token_name
-                or c.actor_kind,
+                "by": c.author(_person_name(ctx.persons, c.person_id)),
             }
             for c in history[:20]
         ],
