@@ -16,7 +16,7 @@ from attrs import define
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.area_trends import Band, band
 from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
-from src.domain.entities.work import WorkItem, parse_ref
+from src.domain.entities.work import WorkItem, format_ref, parse_ref
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -58,7 +58,7 @@ class PushResult:
 async def _resolver(uow: UnitOfWorkProtocol) -> dict[str, UUID]:
     """Every ref (``W-n``) and former ID, to the item it names."""
     items = await uow.work_items.list_all()
-    found = {f"W-{i.ref}": i.id for i in items}
+    found = {format_ref(i.ref): i.id for i in items}
     for item_id, formers in (await uow.former_ids.list_all()).items():
         for f in formers:
             found[f] = item_id
@@ -69,7 +69,7 @@ def resolve(refs: dict[str, UUID], item_ref: str | None) -> UUID | None:
     if not item_ref:
         return None
     ref = parse_ref(item_ref)
-    return refs.get(f"W-{ref}") if ref is not None else refs.get(item_ref.strip())
+    return refs.get(format_ref(ref)) if ref is not None else refs.get(item_ref.strip())
 
 
 @define(frozen=True, slots=True)
@@ -179,14 +179,20 @@ class CostLinesView:
     forecast: Decimal
 
 
-def _total(lines: Sequence[CostLineSnapshot], field: str) -> Decimal:
-    values = [cast(Decimal | None, getattr(x, field)) for x in lines]
-    return sum((v for v in values if v is not None), Decimal(0))
+def _sums(
+    lines: Sequence[CostLineSnapshot],
+) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+    """The lines' low, high, committed, and forecast sums, a missing figure as zero."""
+
+    def total(field: str) -> Decimal:
+        values = [cast(Decimal | None, getattr(x, field)) for x in lines]
+        return sum((v for v in values if v is not None), Decimal(0))
+
+    return total("low"), total("high"), total("committed"), total("forecast")
 
 
 def _group(item: WorkItem, lines: Sequence[CostLineSnapshot]) -> LineGroup:
-    return LineGroup(item, tuple(lines), _total(lines, "low"), _total(lines, "high"),
-                     _total(lines, "committed"), _total(lines, "forecast"))  # fmt: skip
+    return LineGroup(item, tuple(lines), *_sums(lines))
 
 
 async def cost_lines_for(uow: UnitOfWorkProtocol, item_id: UUID) -> CostLinesView:
@@ -212,14 +218,7 @@ async def cost_lines_for(uow: UnitOfWorkProtocol, item_id: UUID) -> CostLinesVie
         members = [item]
     groups = tuple(_group(m, by_item[m.id]) for m in members if m.id in by_item)
     every = [x for g in groups for x in g.lines]
-    return CostLinesView(
-        as_of=lines[0].as_of if lines else None,
-        groups=groups,
-        low=_total(every, "low"),
-        high=_total(every, "high"),
-        committed=_total(every, "committed"),
-        forecast=_total(every, "forecast"),
-    )
+    return CostLinesView(lines[0].as_of if lines else None, groups, *_sums(every))
 
 
 @define(frozen=True, slots=True)
