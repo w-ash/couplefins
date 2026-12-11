@@ -796,6 +796,10 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     "DismissCaptureUseCase",
     # The Work page's first view; chat answers the same questions with search_work.
     "first_view",
+    # The Work pages' views of the plan model's pushed figures.
+    "area_view",
+    "area_trends",
+    "cost_lines_for",
 })
 
 # Excluded because chat has no file input/output channel, not by policy.
@@ -821,7 +825,7 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "export_tracker",
     "newest_change_id",
     # The outside plan model's push, on its money-push token only.
-    "PushSnapshotsUseCase",
+    "push_snapshots",
     # The daily notice and what the sync job sends back from it (notices scopes).
     "TickUseCase",
     "CaptureUseCase",
@@ -831,9 +835,9 @@ INTERNAL_USE_CASES: frozenset[str] = frozenset({
     "AgentSetDateUseCase",
     # 2026-12-10: the Read API's finance reads, on reader tokens only. Chat
     # reads the same figures through its own transaction and settlement tools.
-    "ReadMetaUseCase",
-    "ReadTransactionsUseCase",
-    "ReadLedgerYearUseCase",
+    "read_meta",
+    "read_transactions",
+    "read_ledger_year",
 })
 
 # Parity is complete as of v1.8.2 — there is no pending bucket. A new use

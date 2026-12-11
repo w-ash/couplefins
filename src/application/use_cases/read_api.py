@@ -52,14 +52,10 @@ class ReadMetaResult:
     accounts: list[Account]  # by name
 
 
-@define(slots=True)
-class ReadMetaUseCase:
-    async def execute(self, uow: UnitOfWorkProtocol) -> ReadMetaResult:
-        """The couple and every account, so a reader can name the ids it reads."""
-        persons = await ListPersonsUseCase().execute(ListPersonsCommand(), uow)
-        return ReadMetaResult(
-            persons=persons.persons, accounts=await list_accounts(uow)
-        )
+async def read_meta(uow: UnitOfWorkProtocol) -> ReadMetaResult:
+    """The couple and every account, so a reader can name the ids it reads."""
+    persons = await ListPersonsUseCase().execute(ListPersonsCommand(), uow)
+    return ReadMetaResult(persons=persons.persons, accounts=await list_accounts(uow))
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -103,45 +99,38 @@ class LedgerRow:
     month_finalized: bool
 
 
-@define(frozen=True, slots=True)
-class ReadTransactionsResult:
-    rows: list[LedgerRow]  # by date, then id
-
-
-@define(slots=True)
-class ReadTransactionsUseCase:
-    async def execute(
-        self, command: ReadTransactionsCommand, uow: UnitOfWorkProtocol
-    ) -> ReadTransactionsResult:
-        """Every row in the window, transfers and excluded rows included."""
-        async with uow:
-            ctx = await load_reconciliation_context(uow)
-            txs = await fetch_listed_rows(
-                uow,
-                (command.start, command.end),
-                tag_filter=command.tag_filter,
-                account_id=command.account_id,
+async def read_transactions(
+    uow: UnitOfWorkProtocol, command: ReadTransactionsCommand
+) -> list[LedgerRow]:
+    """Every row in the window, transfers and excluded rows included, by
+    date, then id."""
+    ctx = await load_reconciliation_context(uow)
+    txs = await fetch_listed_rows(
+        uow,
+        (command.start, command.end),
+        tag_filter=command.tag_filter,
+        account_id=command.account_id,
+    )
+    finalized = await finalized_months(uow, months_of(txs))
+    groups = build_category_lookup(ctx.categories, ctx.category_groups)
+    rows: list[LedgerRow] = []
+    for tx in sorted(txs, key=lambda t: (t.date, str(t.id))):
+        split = ledger_shares(tx, ctx)
+        group = groups.get(tx.category)
+        rows.append(
+            LedgerRow(
+                transaction=tx,
+                category_group=group[1] if group else None,
+                group_kind=ctx.category_kinds.get(tx.category),
+                shares=tuple(
+                    PersonShare(pid, split.percentages[pid], split.amounts[pid])
+                    for pid in ctx.person_ids
+                    if pid in split.percentages
+                ),
+                month_finalized=month_of(tx.date) in finalized,
             )
-            finalized = await finalized_months(uow, months_of(txs))
-            groups = build_category_lookup(ctx.categories, ctx.category_groups)
-            rows: list[LedgerRow] = []
-            for tx in sorted(txs, key=lambda t: (t.date, str(t.id))):
-                split = ledger_shares(tx, ctx)
-                group = groups.get(tx.category)
-                rows.append(
-                    LedgerRow(
-                        transaction=tx,
-                        category_group=group[1] if group else None,
-                        group_kind=ctx.category_kinds.get(tx.category),
-                        shares=tuple(
-                            PersonShare(pid, split.percentages[pid], split.amounts[pid])
-                            for pid in ctx.person_ids
-                            if pid in split.percentages
-                        ),
-                        month_finalized=month_of(tx.date) in finalized,
-                    )
-                )
-            return ReadTransactionsResult(rows=rows)
+        )
+    return rows
 
 
 @define(frozen=True, slots=True)
@@ -163,21 +152,19 @@ def _touches(entry: LedgerSettlementRecord, year: int) -> bool:
     return any(p.year == year for p in entry.application.portions)
 
 
-@define(slots=True)
-class ReadLedgerYearUseCase:
-    async def execute(
-        self, command: ReadLedgerYearCommand, uow: UnitOfWorkProtocol
-    ) -> ReadLedgerYearResult:
-        """Settle Up's figures for one year, scoped as the page scopes them.
+async def read_ledger_year(
+    uow: UnitOfWorkProtocol, command: ReadLedgerYearCommand
+) -> ReadLedgerYearResult:
+    """Settle Up's figures for one year, scoped as the page scopes them.
 
-        get_settle_up_data also reads one month's audit; the year's first month
-        is asked for and its audit is not used.
-        """
-        settle_up = await get_settle_up_data(
-            uow, GetSettleUpDataCommand(year=command.year, month=1)
-        )
-        return ReadLedgerYearResult(
-            year=year_row(settle_up.years, command.year),
-            months=[m for m in settle_up.months if m.year == command.year],
-            settlements=[s for s in settle_up.settlements if _touches(s, command.year)],
-        )
+    get_settle_up_data also reads one month's audit; the year's first month
+    is asked for and its audit is not used.
+    """
+    settle_up = await get_settle_up_data(
+        uow, GetSettleUpDataCommand(year=command.year, month=1)
+    )
+    return ReadLedgerYearResult(
+        year=year_row(settle_up.years, command.year),
+        months=[m for m in settle_up.months if m.year == command.year],
+        settlements=[s for s in settle_up.settlements if _touches(s, command.year)],
+    )

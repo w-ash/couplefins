@@ -17,7 +17,6 @@ from src.application.use_cases.read_api import (
     ReadLedgerYearResult,
     ReadMetaResult,
     ReadTransactionsCommand,
-    ReadTransactionsResult,
 )
 from src.config.constants import AppConfig
 from src.domain.entities.account import AccountKind
@@ -157,8 +156,8 @@ class ReadTransactionsResponse(BaseModel):
     transactions: list[ReadTransaction]
 
     @classmethod
-    def from_result(cls, result: ReadTransactionsResult) -> ReadTransactionsResponse:
-        return cls(transactions=[ReadTransaction.from_row(r) for r in result.rows])
+    def from_rows(cls, rows: list[LedgerRow]) -> ReadTransactionsResponse:
+        return cls(transactions=[ReadTransaction.from_row(r) for r in rows])
 
 
 class ReadPortion(BaseModel):

@@ -6,7 +6,7 @@ import pytest
 from src.application.use_cases.read_api import (
     PersonShare,
     ReadTransactionsCommand,
-    ReadTransactionsUseCase,
+    read_transactions,
 )
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import (
@@ -62,11 +62,11 @@ async def test_rows_name_their_group_month_status_and_shares_in_couple_order() -
         make_reconciliation_period(year=2026, month=1, is_finalized=True)
     ]
 
-    result = await ReadTransactionsUseCase().execute(
-        ReadTransactionsCommand(start=date(2026, 1, 1), end=date(2026, 2, 28)), uow
+    result = await read_transactions(
+        uow, ReadTransactionsCommand(start=date(2026, 1, 1), end=date(2026, 2, 28))
     )
 
-    first, second = result.rows
+    first, second = result
     assert first.transaction is early
     assert (first.category_group, first.group_kind, first.month_finalized) == (
         None,

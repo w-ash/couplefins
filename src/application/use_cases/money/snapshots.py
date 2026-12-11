@@ -79,54 +79,49 @@ class PushSnapshotsCommand:
     lines: Sequence[LineIn]
 
 
-@define(slots=True)
-class PushSnapshotsUseCase:
-    async def execute(
-        self, command: PushSnapshotsCommand, uow: UnitOfWorkProtocol
-    ) -> PushResult:
-        """Store one push whole. Raise ValidationError for a repeated key or a line whose
-        area is missing or not among the pushed areas."""
-        area_keys = [a.area_key for a in command.areas]
-        if len(set(area_keys)) != len(area_keys):
-            raise ValidationError("Two areas share a key")
-        line_keys = [x.line_key for x in command.lines]
-        if len(set(line_keys)) != len(line_keys):
-            raise ValidationError("Two cost lines share a key")
-        for line in command.lines:
-            if not line.area_key.strip():
-                raise ValidationError(f"Cost line {line.line_key} has no area")
-            if line.area_key not in area_keys:
-                raise ValidationError(
-                    f"Cost line {line.line_key} names area {line.area_key}, which this push lacks"
-                )
-        push, now = uuid4(), datetime.now(UTC)
-        try:
-            areas = tuple(
-                AreaSnapshot(id=uuid4(), push_id=push, as_of=command.as_of, received_at=now,
-                             area_key=a.area_key, name=a.name, budget=a.budget,
-                             committed=a.committed, forecast=a.forecast, spent=a.spent)
-                for a in command.areas
-            )  # fmt: skip
-            lines = tuple(
-                CostLineSnapshot(id=uuid4(), push_id=push, as_of=command.as_of, received_at=now,
-                                 line_key=x.line_key, area_key=x.area_key, item_ref=x.item_ref,
-                                 label=x.label, low=x.low, high=x.high, basis=x.basis,
-                                 committed=x.committed, paid=x.paid, forecast=x.forecast,
-                                 payee=x.payee)
-                for x in command.lines
-            )  # fmt: skip
-        except ValueError as e:
-            raise ValidationError(str(e)) from e
-        async with uow:
-            refs = await _resolver(uow)
-            await uow.money_snapshots.add(list(areas), list(lines))
-            await uow.commit()
-        unmatched = tuple(
-            x.line_key
-            for x in lines
-            if x.item_ref and resolve(refs, x.item_ref) is None
-        )
-        return PushResult(command.as_of, now, areas, lines, unmatched)
+async def push_snapshots(
+    uow: UnitOfWorkProtocol, command: PushSnapshotsCommand
+) -> PushResult:
+    """Store one push whole. Raise ValidationError for a repeated key or a line whose
+    area is missing or not among the pushed areas."""
+    area_keys = [a.area_key for a in command.areas]
+    if len(set(area_keys)) != len(area_keys):
+        raise ValidationError("Two areas share a key")
+    line_keys = [x.line_key for x in command.lines]
+    if len(set(line_keys)) != len(line_keys):
+        raise ValidationError("Two cost lines share a key")
+    for line in command.lines:
+        if not line.area_key.strip():
+            raise ValidationError(f"Cost line {line.line_key} has no area")
+        if line.area_key not in area_keys:
+            raise ValidationError(
+                f"Cost line {line.line_key} names area {line.area_key}, which this push lacks"
+            )
+    push, now = uuid4(), datetime.now(UTC)
+    try:
+        areas = tuple(
+            AreaSnapshot(id=uuid4(), push_id=push, as_of=command.as_of, received_at=now,
+                         area_key=a.area_key, name=a.name, budget=a.budget,
+                         committed=a.committed, forecast=a.forecast, spent=a.spent)
+            for a in command.areas
+        )  # fmt: skip
+        lines = tuple(
+            CostLineSnapshot(id=uuid4(), push_id=push, as_of=command.as_of, received_at=now,
+                             line_key=x.line_key, area_key=x.area_key, item_ref=x.item_ref,
+                             label=x.label, low=x.low, high=x.high, basis=x.basis,
+                             committed=x.committed, paid=x.paid, forecast=x.forecast,
+                             payee=x.payee)
+            for x in command.lines
+        )  # fmt: skip
+    except ValueError as e:
+        raise ValidationError(str(e)) from e
+    refs = await _resolver(uow)
+    await uow.money_snapshots.add(list(areas), list(lines))
+    await uow.commit()
+    unmatched = tuple(
+        x.line_key for x in lines if x.item_ref and resolve(refs, x.item_ref) is None
+    )
+    return PushResult(command.as_of, now, areas, lines, unmatched)
 
 
 @define(frozen=True, slots=True)
@@ -144,8 +139,7 @@ class AreaView:
 async def area_view(uow: UnitOfWorkProtocol) -> AreaView:
     """Each area's figures from the newest snapshot, with its open work counted."""
     read = await read_tracker(uow)
-    async with uow:
-        areas, _ = await uow.money_snapshots.newest()
+    areas, _ = await uow.money_snapshots.newest()
     open_by_area: dict[str, int] = {}
     for item in read.items.values():
         area = read.areas.get(item.id)
@@ -202,9 +196,8 @@ async def cost_lines_for(uow: UnitOfWorkProtocol, item_id: UUID) -> CostLinesVie
     item = read.items.get(item_id)
     if item is None:
         raise NotFoundError(f"Item {item_id} not found")
-    async with uow:
-        _, lines = await uow.money_snapshots.newest()
-        refs = await _resolver(uow)
+    _, lines = await uow.money_snapshots.newest()
+    refs = await _resolver(uow)
     by_item: dict[UUID, list[CostLineSnapshot]] = {}
     for line in lines:
         target = resolve(refs, line.item_ref)
@@ -239,8 +232,7 @@ class AreaTrend:
 
 async def area_trends(uow: UnitOfWorkProtocol) -> list[AreaTrend]:
     """Each area's figures at every snapshot date, oldest first, with its band."""
-    async with uow:
-        history = await uow.money_snapshots.area_history()
+    history = await uow.money_snapshots.area_history()
     by_area: dict[str, list[AreaSnapshot]] = {}
     for a in history:
         by_area.setdefault(a.area_key, []).append(a)

@@ -13,14 +13,14 @@ from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.money.snapshots import (
     PushSnapshotsCommand,
-    PushSnapshotsUseCase,
+    push_snapshots,
 )
 from src.application.use_cases.read_api import (
     ReadLedgerYearCommand,
     ReadLedgerYearResult,
-    ReadLedgerYearUseCase,
-    ReadMetaUseCase,
-    ReadTransactionsUseCase,
+    read_ledger_year,
+    read_meta,
+    read_transactions,
 )
 from src.application.use_cases.service_tokens.authenticate import ServicePrincipal
 from src.application.use_cases.work.checks import run_checks
@@ -134,7 +134,7 @@ async def get_tracker_export() -> ExportResponse:
 @router.get("/meta", dependencies=[Depends(FINANCE_READ)])
 async def get_meta() -> ReadMetaResponse:
     """The API and app versions, the couple, and every account."""
-    result = await execute_use_case(ReadMetaUseCase().execute)
+    result = await execute_use_case(read_meta)
     return ReadMetaResponse.from_result(result)
 
 
@@ -143,18 +143,12 @@ async def get_transactions(
     query: Annotated[ReadTransactionsQuery, Query()],
 ) -> ReadTransactionsResponse:
     """Every row from `from` to `to`, both included, at most 366 days."""
-    command = query.to_command()
-    result = await execute_use_case(
-        lambda uow: ReadTransactionsUseCase().execute(command, uow)
-    )
-    return ReadTransactionsResponse.from_result(result)
+    rows = await execute_use_case(read_transactions, query.to_command())
+    return ReadTransactionsResponse.from_rows(rows)
 
 
 async def _ledger_year(year: int) -> ReadLedgerYearResult:
-    command = ReadLedgerYearCommand(year=year)
-    return await execute_use_case(
-        lambda uow: ReadLedgerYearUseCase().execute(command, uow)
-    )
+    return await execute_use_case(read_ledger_year, ReadLedgerYearCommand(year=year))
 
 
 @router.get("/settlements", dependencies=[Depends(FINANCE_READ)])
@@ -178,9 +172,7 @@ async def put_money_snapshots(
     command = PushSnapshotsCommand(
         as_of=body.as_of, areas=body.area_inputs(), lines=body.line_inputs()
     )
-    result = await execute_use_case(
-        lambda uow: PushSnapshotsUseCase().execute(command, uow)
-    )
+    result = await execute_use_case(push_snapshots, command)
     event_bus.broadcast("work")
     return SnapshotPushResponse.from_domain(result)
 
