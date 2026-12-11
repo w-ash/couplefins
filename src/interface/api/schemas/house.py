@@ -8,26 +8,19 @@ from src.application.use_cases._shared.command_validators import (
     as_validation_error,
     build_validated,
 )
-from src.application.use_cases._shared.house_records import (
-    LoanTerms,
-    ObligationTerms,
-)
-from src.application.use_cases.add_loan_payment_obligations import (
-    AddLoanPaymentObligationsCommand,
-)
-from src.application.use_cases.close_loan import CloseLoanCommand
-from src.application.use_cases.create_loan import CreateLoanCommand
+from src.application.use_cases._shared.house_records import ObligationTerms
 from src.application.use_cases.create_obligation import CreateObligationCommand
 from src.application.use_cases.get_house import GetHouseResult
+from src.application.use_cases.loans import (
+    AddLoanPaymentObligationsCommand,
+    LoanTerms,
+    UpdateLoanStatementCommand,
+)
 from src.application.use_cases.mark_obligation_paid import MarkObligationPaidCommand
 from src.application.use_cases.record_manual_transaction import (
     RecordManualTransactionCommand,
 )
-from src.application.use_cases.replace_loan import ReplaceLoanCommand
 from src.application.use_cases.save_co_owned_asset import SaveCoOwnedAssetCommand
-from src.application.use_cases.update_loan_statement import (
-    UpdateLoanStatementCommand,
-)
 from src.application.use_cases.update_obligation import UpdateObligationCommand
 from src.domain.capital import share_kind
 from src.domain.constants import DEFAULT_MANUAL_ACCOUNT, LOAN_TAG_PREFIX
@@ -355,8 +348,7 @@ class LoanTermsRequest(BaseModel):
 
 
 class CreateLoanRequest(LoanTermsRequest):
-    def to_command(self) -> CreateLoanCommand:
-        return CreateLoanCommand(terms=self.to_terms())
+    pass
 
 
 class ReplaceLoanRequest(LoanTermsRequest):
@@ -364,17 +356,9 @@ class ReplaceLoanRequest(LoanTermsRequest):
 
     closed_on: datetime.date
 
-    def to_command(self, loan_id: UUID) -> ReplaceLoanCommand:
-        return ReplaceLoanCommand(
-            loan_id=loan_id, closed_on=self.closed_on, replacement=self.to_terms()
-        )
-
 
 class CloseLoanRequest(BaseModel):
     closed_on: datetime.date
-
-    def to_command(self, loan_id: UUID) -> CloseLoanCommand:
-        return CloseLoanCommand(loan_id=loan_id, closed_on=self.closed_on)
 
 
 class LoanStatementRequest(BaseModel):

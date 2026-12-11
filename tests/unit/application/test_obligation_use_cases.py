@@ -9,10 +9,6 @@ import attrs
 import pytest
 
 from src.application.use_cases._shared.house_records import ObligationTerms
-from src.application.use_cases.add_loan_payment_obligations import (
-    AddLoanPaymentObligationsCommand,
-    AddLoanPaymentObligationsUseCase,
-)
 from src.application.use_cases.create_obligation import (
     CreateObligationCommand,
     CreateObligationUseCase,
@@ -20,6 +16,10 @@ from src.application.use_cases.create_obligation import (
 from src.application.use_cases.find_obligation_payment_candidates import (
     FindObligationPaymentCandidatesCommand,
     FindObligationPaymentCandidatesUseCase,
+)
+from src.application.use_cases.loans import (
+    AddLoanPaymentObligationsCommand,
+    add_loan_payment_obligations,
 )
 from src.application.use_cases.mark_obligation_paid import (
     MarkObligationPaidCommand,
@@ -141,17 +141,16 @@ async def test_generated_payments_skip_months_that_have_one() -> None:
     )
     uow.obligations.get_by_loan_id.return_value = [january]
 
-    result = await AddLoanPaymentObligationsUseCase().execute(
-        AddLoanPaymentObligationsCommand(
-            loan_id=LOAN.id, months=3, today=date(2026, 1, 17)
-        ),
+    added = await add_loan_payment_obligations(
         uow,
+        AddLoanPaymentObligationsCommand(loan_id=LOAN.id, months=3),
+        today=date(2026, 1, 17),
     )
 
-    assert [o.due_on for o in result.obligations] == [
+    assert [o.due_on for o in added] == [
         date(2026, 2, 28),
         date(2026, 3, 31),
         date(2026, 4, 30),
     ]
-    uow.obligations.save_batch.assert_awaited_once_with(result.obligations)
+    uow.obligations.save_batch.assert_awaited_once_with(added)
     uow.commit.assert_awaited_once()

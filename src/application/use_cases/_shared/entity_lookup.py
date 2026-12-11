@@ -2,7 +2,9 @@ from collections.abc import Awaitable, Callable, Iterable
 from typing import Protocol
 from uuid import UUID
 
-from src.domain.exceptions import NotFoundError
+from src.domain.entities.co_owned_asset import CoOwnedAsset
+from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
 class HasId(Protocol):
@@ -35,3 +37,11 @@ async def require_all[T: HasId](
         if id not in found:
             raise NotFoundError(f"{label} {id} not found")
     return found
+
+
+async def require_asset(uow: UnitOfWorkProtocol) -> CoOwnedAsset:
+    """The couple's asset. Raise ValidationError before the home is set up."""
+    asset = await uow.co_owned_assets.get_current()
+    if asset is None:
+        raise ValidationError("Set up the home in Settings → House first")
+    return asset

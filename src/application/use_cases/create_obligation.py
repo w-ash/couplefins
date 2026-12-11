@@ -1,9 +1,9 @@
 from attrs import define
 
+from src.application.use_cases._shared.entity_lookup import require_asset
 from src.application.use_cases._shared.house_records import (
     ObligationTerms,
     build_obligation,
-    require_asset,
 )
 from src.domain.entities.obligation import Obligation
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol

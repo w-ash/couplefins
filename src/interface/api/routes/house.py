@@ -3,13 +3,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.application.runner import execute_use_case
-from src.application.use_cases.add_loan_payment_obligations import (
-    AddLoanPaymentObligationsUseCase,
-)
-from src.application.use_cases.close_loan import CloseLoanUseCase
-from src.application.use_cases.create_loan import CreateLoanUseCase
+from src.application.use_cases import loans
 from src.application.use_cases.create_obligation import CreateObligationUseCase
-from src.application.use_cases.delete_loan import DeleteLoanCommand, DeleteLoanUseCase
 from src.application.use_cases.delete_manual_transaction import (
     DeleteManualTransactionCommand,
     DeleteManualTransactionUseCase,
@@ -27,7 +22,6 @@ from src.application.use_cases.get_co_owned_asset import (
     GetCoOwnedAssetUseCase,
 )
 from src.application.use_cases.get_house import GetHouseCommand, GetHouseUseCase
-from src.application.use_cases.list_loans import ListLoansCommand, ListLoansUseCase
 from src.application.use_cases.list_manual_transactions import (
     ListManualTransactionsCommand,
     ListManualTransactionsUseCase,
@@ -40,9 +34,7 @@ from src.application.use_cases.mark_obligation_paid import MarkObligationPaidUse
 from src.application.use_cases.record_manual_transaction import (
     RecordManualTransactionUseCase,
 )
-from src.application.use_cases.replace_loan import ReplaceLoanUseCase
 from src.application.use_cases.save_co_owned_asset import SaveCoOwnedAssetUseCase
-from src.application.use_cases.update_loan_statement import UpdateLoanStatementUseCase
 from src.application.use_cases.update_obligation import UpdateObligationUseCase
 from src.domain.entities.person import Person
 from src.infrastructure.events.event_bus import event_bus
@@ -130,28 +122,21 @@ async def delete_manual_entry(transaction_id: UUID) -> dict[str, bool]:
 
 @router.get("/house/loans")
 async def list_loans() -> list[LoanRecordResponse]:
-    command = ListLoansCommand()
-    result = await execute_use_case(
-        lambda uow: ListLoansUseCase().execute(command, uow)
-    )
-    return [LoanRecordResponse.model_validate(loan) for loan in result.loans]
+    result = await execute_use_case(loans.list_loans)
+    return [LoanRecordResponse.model_validate(loan) for loan in result]
 
 
 @router.post("/house/loans", status_code=201)
 async def create_loan(body: CreateLoanRequest) -> LoanRecordResponse:
-    command = body.to_command()
-    result = await execute_use_case(
-        lambda uow: CreateLoanUseCase().execute(command, uow)
-    )
+    loan = await execute_use_case(loans.create_loan, body.to_terms())
     event_bus.broadcast("house")
-    return LoanRecordResponse.model_validate(result.loan)
+    return LoanRecordResponse.model_validate(loan)
 
 
 @router.post("/house/loans/{loan_id}/replace", status_code=201)
 async def replace_loan(loan_id: UUID, body: ReplaceLoanRequest) -> ReplaceLoanResponse:
-    command = body.to_command(loan_id)
     result = await execute_use_case(
-        lambda uow: ReplaceLoanUseCase().execute(command, uow)
+        loans.replace_loan, loan_id, body.closed_on, body.to_terms()
     )
     event_bus.broadcast("house")
     return ReplaceLoanResponse.model_validate(result)
@@ -159,46 +144,36 @@ async def replace_loan(loan_id: UUID, body: ReplaceLoanRequest) -> ReplaceLoanRe
 
 @router.post("/house/loans/{loan_id}/close")
 async def close_loan(loan_id: UUID, body: CloseLoanRequest) -> LoanRecordResponse:
-    command = body.to_command(loan_id)
-    result = await execute_use_case(
-        lambda uow: CloseLoanUseCase().execute(command, uow)
-    )
+    loan = await execute_use_case(loans.close_loan, loan_id, body.closed_on)
     event_bus.broadcast("house")
-    return LoanRecordResponse.model_validate(result.loan)
+    return LoanRecordResponse.model_validate(loan)
 
 
 @router.put("/house/loans/{loan_id}/statement")
 async def update_loan_statement(
     loan_id: UUID, body: LoanStatementRequest
 ) -> LoanRecordResponse:
-    command = body.to_command(loan_id)
-    result = await execute_use_case(
-        lambda uow: UpdateLoanStatementUseCase().execute(command, uow)
-    )
+    loan = await execute_use_case(loans.update_loan_statement, body.to_command(loan_id))
     event_bus.broadcast("house")
-    return LoanRecordResponse.model_validate(result.loan)
+    return LoanRecordResponse.model_validate(loan)
 
 
 @router.delete("/house/loans/{loan_id}")
 async def delete_loan(loan_id: UUID) -> dict[str, bool]:
-    command = DeleteLoanCommand(loan_id=loan_id)
-    result = await execute_use_case(
-        lambda uow: DeleteLoanUseCase().execute(command, uow)
-    )
+    await execute_use_case(loans.delete_loan, loan_id)
     event_bus.broadcast("house")
-    return {"deleted": result.deleted}
+    return {"deleted": True}
 
 
 @router.post("/house/loans/{loan_id}/payment-obligations", status_code=201)
 async def add_loan_payment_obligations(
     loan_id: UUID, body: LoanPaymentObligationsRequest
 ) -> list[ObligationRecordResponse]:
-    command = body.to_command(loan_id)
-    result = await execute_use_case(
-        lambda uow: AddLoanPaymentObligationsUseCase().execute(command, uow)
+    added = await execute_use_case(
+        loans.add_loan_payment_obligations, body.to_command(loan_id)
     )
     event_bus.broadcast("house")
-    return [ObligationRecordResponse.model_validate(o) for o in result.obligations]
+    return [ObligationRecordResponse.model_validate(o) for o in added]
 
 
 @router.get("/house/obligations")

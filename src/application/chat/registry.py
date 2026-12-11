@@ -201,7 +201,7 @@ REGISTRY: tuple[ToolSpec, ...] = (
         use_cases=(
             "GetHouseUseCase",
             "GetCoOwnedAssetUseCase",
-            "ListLoansUseCase",
+            "list_loans",
             "ListObligationsUseCase",
         ),
     ),
@@ -740,16 +740,16 @@ BLACKLISTED_USE_CASES: frozenset[str] = frozenset({
     # their payment rows on the House page; get_house_summary reads them.
     # Candidates feed the House page's "Mark paid" picker, which only a
     # person confirms.
-    "CreateLoanUseCase",
-    "ReplaceLoanUseCase",
-    "CloseLoanUseCase",
-    "UpdateLoanStatementUseCase",
-    "DeleteLoanUseCase",
+    "create_loan",
+    "replace_loan",
+    "close_loan",
+    "update_loan_statement",
+    "delete_loan",
     "CreateObligationUseCase",
     "UpdateObligationUseCase",
     "DeleteObligationUseCase",
     "MarkObligationPaidUseCase",
-    "AddLoanPaymentObligationsUseCase",
+    "add_loan_payment_obligations",
     "FindObligationPaymentCandidatesUseCase",
     # 2026-10-15: structural, like SetupCoupleUseCase — marking an account
     # joint re-keys both partners' imported rows, a Settings decision.
