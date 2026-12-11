@@ -7,6 +7,7 @@ import type {
 import { useGetPersons } from "@/api/generated/persons/persons";
 import { useGetTags } from "@/api/generated/transactions/transactions";
 import type { ComboboxOption } from "@/components/Combobox";
+import { categoryGroupNames, categoryOptions } from "@/lib/categories";
 import { usePersonMaps } from "@/lib/persons";
 
 const NO_PERSONS: PersonResponse[] = [];
@@ -26,19 +27,8 @@ export function useTransactionLookups() {
       personNames,
       getPersonColor,
       groups,
-      /** Category name to its group's name. */
-      groupOf: new Map(
-        groups.flatMap((g) => g.categories.map((c) => [c.name, g.name])),
-      ),
-      categoryOptions: groups.flatMap((g) =>
-        g.categories.map(
-          (c): ComboboxOption => ({
-            value: c.name,
-            label: c.name,
-            group: g.name,
-          }),
-        ),
-      ),
+      groupOf: categoryGroupNames(groups),
+      categoryOptions: categoryOptions(groups),
       tags,
       tagOptions: tags.map((t): ComboboxOption => ({ value: t, label: t })),
     }),

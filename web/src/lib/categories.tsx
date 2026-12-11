@@ -28,3 +28,21 @@ export function useGroupOptions(
     [groups],
   );
 }
+
+/** Every category as an option, under its group's name. */
+export function categoryOptions(
+  groups: CategoryGroupResponse[],
+): ComboboxOption[] {
+  return groups.flatMap((g) =>
+    g.categories.map((c) => ({ value: c.name, label: c.name, group: g.name })),
+  );
+}
+
+/** Category name to its group's name. */
+export function categoryGroupNames(
+  groups: CategoryGroupResponse[],
+): Map<string, string> {
+  return new Map(
+    groups.flatMap((g) => g.categories.map((c) => [c.name, g.name])),
+  );
+}
