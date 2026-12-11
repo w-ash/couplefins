@@ -11,6 +11,7 @@ import { Button } from "@/components/Button";
 import { FieldGroup, FormError, TextField } from "@/components/form";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { Loaded } from "@/components/Page";
+import { useTemporary } from "@/hooks/useTemporary";
 import { CONTRIBUTION_KIND_LABELS } from "@/lib/house";
 import { useInvalidate } from "@/lib/query-keys";
 
@@ -31,7 +32,7 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
   const [balanceDate, setBalanceDate] = useState(
     asset?.bank_balance_as_of ?? "",
   );
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useTemporary(false);
 
   const mutation = useSaveCoOwnedAsset({
     mutation: {
@@ -49,7 +50,6 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
   const canSave = name.trim() !== "" && thresholdValid && balanceValid;
 
   function toggleKind(kind: ContributionKind) {
-    setSaved(false);
     setKinds((prev) =>
       prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind],
     );
@@ -58,7 +58,6 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSave) return;
-    setSaved(false);
     const hasBalance = balance.trim() !== "";
     mutation.mutate({
       data: {
@@ -71,11 +70,6 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
     });
   }
 
-  const edit = (set: (v: string) => void) => (v: string) => {
-    setSaved(false);
-    set(v);
-  };
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {!asset && (
@@ -83,14 +77,14 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
           Set up the home once; both of you can edit it.
         </p>
       )}
-      <TextField label="Name" value={name} onChange={edit(setName)} />
+      <TextField label="Name" value={name} onChange={setName} />
       <TextField
         label="Repair threshold"
         type="number"
         min={0}
         step="any"
         value={threshold}
-        onChange={edit(setThreshold)}
+        onChange={setThreshold}
       />
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-foreground">
@@ -118,7 +112,7 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
           type="number"
           step="any"
           value={balance}
-          onChange={edit(setBalance)}
+          onChange={setBalance}
         />
         <TextField
           label="Bank balance date"
@@ -126,7 +120,7 @@ function AssetForm({ asset }: { asset: CoOwnedAssetResponse | null }) {
           type="date"
           disabled={balance.trim() === ""}
           value={balanceDate}
-          onChange={edit(setBalanceDate)}
+          onChange={setBalanceDate}
         />
       </FieldGroup>
       <div className="flex flex-wrap items-center gap-3">

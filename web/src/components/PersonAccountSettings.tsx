@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import type { PersonResponse } from "@/api/generated/model";
 import {
   getGetPersonsQueryKey,
@@ -13,38 +13,33 @@ import { Loaded } from "@/components/Page";
 import { useTemporary } from "@/hooks/useTemporary";
 
 function PersonAccountRow({ person }: { person: PersonResponse }) {
-  const [value, setValue] = useState(person.adjustment_account);
+  // The typed name, or null to show the saved one.
+  const [draft, setDraft] = useState<string | null>(null);
   const [saved, setSaved] = useTemporary(false);
   const queryClient = useQueryClient();
-
-  useEffect(() => {
-    setValue(person.adjustment_account);
-  }, [person.adjustment_account]);
 
   const mutation = useUpdatePerson({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetPersonsQueryKey() });
+        setDraft(null);
         setSaved(true);
       },
     },
   });
 
-  const handleSubmit = useCallback(
-    (e: FormEvent) => {
-      e.preventDefault();
-      const trimmed = value.trim();
-      if (!trimmed || trimmed === person.adjustment_account) return;
-      mutation.mutate({
-        personId: person.id,
-        data: { adjustment_account: trimmed },
-      });
-    },
-    [value, person.adjustment_account, person.id, mutation],
-  );
+  const value = draft ?? person.adjustment_account;
+  const trimmed = value.trim();
+  const isDirty = trimmed !== "" && trimmed !== person.adjustment_account;
 
-  const isDirty =
-    value.trim() !== "" && value.trim() !== person.adjustment_account;
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!isDirty) return;
+    mutation.mutate({
+      personId: person.id,
+      data: { adjustment_account: trimmed },
+    });
+  }
 
   return (
     <form
@@ -55,7 +50,7 @@ function PersonAccountRow({ person }: { person: PersonResponse }) {
         <TextField
           label={person.name}
           value={value}
-          onChange={setValue}
+          onChange={setDraft}
           placeholder="e.g. Shared Expense Adjustments"
         />
         <FormError error={mutation.error} fallback="Failed to save" />

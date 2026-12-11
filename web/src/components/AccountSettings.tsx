@@ -1,9 +1,10 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import {
   useChangePassword,
   useResetPartnerPassword,
 } from "@/api/generated/auth/auth";
 import { useGetPersons } from "@/api/generated/persons/persons";
+import { useTemporary } from "@/hooks/useTemporary";
 import { useIdentityStore } from "@/lib/identity";
 import { getPasswordErrors } from "@/lib/password";
 import { AppleIdSettings, useAppleEnabled } from "./AppleSignIn";
@@ -16,7 +17,7 @@ function ChangeMyPassword() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useTemporary(false);
 
   const mutation = useChangePassword({
     mutation: {
@@ -31,7 +32,6 @@ function ChangeMyPassword() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setSuccess(false);
     if (!canSubmit) return;
     mutation.mutate({
       data: { current_password: currentPassword, new_password: newPassword },
@@ -86,7 +86,7 @@ function ResetPartnerPassword() {
   const partner = persons?.find((p) => p.id !== currentPersonId);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useTemporary(false);
 
   const mutation = useResetPartnerPassword({
     mutation: {
@@ -100,7 +100,6 @@ function ResetPartnerPassword() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setSuccess(false);
     if (!canSubmit) return;
     mutation.mutate({ data: { new_password: newPassword } });
   }
@@ -143,41 +142,30 @@ function ResetPartnerPassword() {
   );
 }
 
-function AppleIdSection() {
-  if (!useAppleEnabled()) return null;
+function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <>
-      <hr className="border-border" />
-      <div>
-        <h3 className="mb-3 font-medium text-sm text-foreground">
-          Sign in with Apple
-        </h3>
-        <AppleIdSettings />
-      </div>
-    </>
+    <div>
+      <h3 className="mb-3 font-medium text-sm text-foreground">{title}</h3>
+      {children}
+    </div>
   );
 }
 
 export function AccountSettings() {
+  const appleEnabled = useAppleEnabled();
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="mb-3 font-medium text-sm text-foreground">
-          Change my password
-        </h3>
+    <div className="space-y-6 divide-y divide-border *:not-first:pt-6">
+      <Part title="Change my password">
         <ChangeMyPassword />
-      </div>
-
-      <hr className="border-border" />
-
-      <div>
-        <h3 className="mb-3 font-medium text-sm text-foreground">
-          Reset partner's password
-        </h3>
+      </Part>
+      <Part title="Reset partner's password">
         <ResetPartnerPassword />
-      </div>
-
-      <AppleIdSection />
+      </Part>
+      {appleEnabled && (
+        <Part title="Sign in with Apple">
+          <AppleIdSettings />
+        </Part>
+      )}
     </div>
   );
 }
