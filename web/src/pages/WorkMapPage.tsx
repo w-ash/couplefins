@@ -5,6 +5,7 @@ import { Card } from "@/components/Card";
 import { WorkGraph } from "@/components/work/WorkGraph";
 import { WorkViewShell } from "@/components/work/WorkViewShell";
 import { useWorkData } from "@/hooks/useWorkData";
+import { cn } from "@/lib/cn";
 import { selectInputClass } from "@/lib/input-styles";
 import { graphOf, mapItems } from "@/lib/work-visuals";
 
@@ -30,7 +31,7 @@ export function WorkMapPage() {
         <label className="block max-w-sm space-y-1 text-sm">
           <span className="text-muted-foreground">Show</span>
           <select
-            className={selectInputClass}
+            className={cn("w-full", selectInputClass)}
             value={projectId ?? ""}
             onChange={(e) =>
               setParams(e.target.value ? { project: e.target.value } : {})
