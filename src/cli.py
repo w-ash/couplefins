@@ -50,13 +50,17 @@ from src.infrastructure.auth.service_token_secrets import new_service_token
 from src.infrastructure.persistence.models.person_model import PersonModel
 
 
+def _person_named(session: Session, name: str) -> PersonModel | None:
+    stmt = select(PersonModel).where(func.lower(PersonModel.name) == name.lower())
+    return session.execute(stmt).scalars().first()
+
+
 def _reset_password(name: str) -> None:
     settings = get_settings()
     engine = create_engine(settings.database.sync_url)
 
     with Session(engine) as session:
-        stmt = select(PersonModel).where(func.lower(PersonModel.name) == name.lower())
-        person = session.execute(stmt).scalars().first()
+        person = _person_named(session, name)
         if person is None:
             print(f"No person found with name '{name}'")
             sys.exit(1)
@@ -78,8 +82,7 @@ def _person_id(name: str | None) -> str | None:
         return None
     engine = create_engine(get_settings().database.sync_url)
     with Session(engine) as session:
-        stmt = select(PersonModel).where(func.lower(PersonModel.name) == name.lower())
-        person = session.execute(stmt).scalars().first()
+        person = _person_named(session, name)
         if person is None:
             raise ValidationError(f"No person named {name}")
         return person.id
