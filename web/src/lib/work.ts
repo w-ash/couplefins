@@ -42,7 +42,7 @@ export function useWorkSaved(onDone: () => void) {
   };
 }
 
-export const STATE_LABELS: Record<string, string> = {
+const STATE_LABELS: Record<string, string> = {
   proposed: "Proposed",
   on_hold: "On hold",
   inactive: "Waits on a choice",
@@ -59,6 +59,11 @@ export const STATE_LABELS: Record<string, string> = {
   dropped: "Dropped",
   merged: "Merged",
 };
+
+/** An item's computed state in words; an unknown state as sent. */
+export function stateLabel(state: string): string {
+  return STATE_LABELS[state] ?? state;
+}
 
 export const STATUS_LABELS: Record<ItemStatus, string> = {
   proposed: "Proposed",

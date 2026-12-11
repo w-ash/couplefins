@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import { STATE_LABELS } from "@/lib/work";
+import { stateLabel } from "@/lib/work";
 
 export type StateTone = "destructive" | "warning" | "primary" | "muted";
 
@@ -34,7 +34,7 @@ export function StatePill({ state }: { state: string }) {
         TONE_CLASSES[stateTone(state)],
       )}
     >
-      {STATE_LABELS[state] ?? state}
+      {stateLabel(state)}
     </span>
   );
 }

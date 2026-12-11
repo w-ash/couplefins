@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/Button";
 import { DialogActions } from "@/components/ResponsiveDialog";
 import { useInvalidateWork } from "@/lib/work";
+import { isClosed } from "@/lib/work-visuals";
 import { RefusalError, Select } from "./fields";
 import { WhyField, whyOrDefault } from "./WhyField";
 
@@ -39,10 +40,7 @@ export function LinksForm({
 
   const links = tracker.links.filter((l) => l.item_id === item.id);
   const blockerChoices = tracker.items.filter(
-    (i) =>
-      i.id !== item.id &&
-      !["done", "dropped", "merged"].includes(i.status) &&
-      !item.blocker_ids.includes(i.id),
+    (i) => i.id !== item.id && !isClosed(i) && !item.blocker_ids.includes(i.id),
   );
   const placeChoices = tracker.places.filter(
     (p) => !item.place_ids.includes(p.id),

@@ -3,14 +3,14 @@ import { useNavigate } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
 import { cn } from "@/lib/cn";
 import {
-  STATE_LABELS,
   STATUS_LABELS,
+  stateLabel,
   type TrackerIndex,
   TYPE_LABELS,
 } from "@/lib/work";
 import {
   type EdgeKind,
-  type GraphLayout,
+  isClosed,
   layoutGraph,
   type MapEdge,
   type MapGraph,
@@ -132,8 +132,8 @@ function Node({
 }) {
   const { item, lines, width, height } = node;
   const tone = stateTone(item.state);
-  const ended = ["done", "dropped", "merged"].includes(item.status);
-  const state = STATE_LABELS[item.state] ?? item.state;
+  const ended = isClosed(item);
+  const state = stateLabel(item.state);
   const pillWidth = Math.min(width - 16, 14 + state.length * 6.2);
   const body = (
     <g transform={`translate(${node.x - width / 2},${node.y - height / 2})`}>
@@ -276,7 +276,7 @@ export function WorkGraph({
 }) {
   const navigate = useNavigate();
   const arrow = useId().replaceAll(":", "");
-  const layout: GraphLayout = useMemo(
+  const layout = useMemo(
     () => layoutGraph(graph, direction),
     [graph, direction],
   );

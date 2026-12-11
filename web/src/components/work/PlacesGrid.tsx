@@ -1,7 +1,7 @@
 import { CheckCircle2, MapPin } from "lucide-react";
 import { Link } from "react-router";
 import { Pill } from "@/components/Pill";
-import { STATE_LABELS, type TrackerIndex } from "@/lib/work";
+import { stateLabel, type TrackerIndex } from "@/lib/work";
 import { openPath, type PlaceCard } from "@/lib/work-visuals";
 import { StatePill } from "./StatePill";
 
@@ -59,7 +59,7 @@ export function PlacesGrid({
                   {groups.map((group) => (
                     <li
                       key={group.state}
-                      aria-label={`${STATE_LABELS[group.state] ?? group.state}: ${group.items.length}`}
+                      aria-label={`${stateLabel(group.state)}: ${group.items.length}`}
                     >
                       <div className="flex items-center gap-2">
                         <StatePill state={group.state} />

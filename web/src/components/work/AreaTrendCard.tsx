@@ -23,7 +23,12 @@ import {
   ChartTooltipShell,
 } from "@/components/insights/chart-tooltip";
 import { cn } from "@/lib/cn";
-import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatMoney,
+  formatPercent,
+} from "@/lib/format";
 import { amountCellClass, cellClass, tableHeaderRowClass } from "@/lib/layout";
 import {
   BAND_LABELS,
@@ -184,7 +189,7 @@ export function AreaTrendCard({ trend }: { trend: AreaTrendResponse }) {
             <div key={label}>
               <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="font-medium tabular-nums text-foreground">
-                {value === null ? "—" : formatCurrency(Number(value))}
+                {formatMoney(value)}
               </dd>
             </div>
           ))}
@@ -293,7 +298,7 @@ export function AreaTrendCard({ trend }: { trend: AreaTrendResponse }) {
                       key={i}
                       className={amountCellClass}
                     >
-                      {v === null ? "—" : formatCurrency(Number(v))}
+                      {formatMoney(v)}
                     </td>
                   ))}
                   <td className={cellClass}>{BAND_LABELS[p.band]}</td>
