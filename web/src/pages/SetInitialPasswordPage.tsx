@@ -152,13 +152,9 @@ export function SetInitialPasswordPage({
             </Button>
 
             {needsPassword.length > 1 && (
-              <button
-                type="button"
-                onClick={handleBack}
-                className="w-full text-center text-sm text-muted-foreground transition-colors hover:text-foreground"
-              >
+              <Button variant="quiet" onClick={handleBack} fullWidth>
                 Not {selectedName}?
-              </button>
+              </Button>
             )}
           </form>
         )}

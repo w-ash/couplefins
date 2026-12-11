@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "@/api/client";
 import type { SettlementMerchantResponse } from "@/api/generated/model";
@@ -10,6 +10,7 @@ import {
   usePostSettlementMerchant,
 } from "@/api/generated/settings/settings";
 import { Button } from "@/components/Button";
+import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { baseInputClass } from "@/lib/input-styles";
@@ -33,19 +34,13 @@ function MerchantRow({
           {merchant.merchant_pattern}
         </p>
       </div>
-      <button
-        type="button"
+      <IconButton
+        label={`Remove ${merchant.name}`}
+        icon={Trash2}
+        tone="destructive"
+        pending={isDeleting}
         onClick={onDelete}
-        disabled={isDeleting}
-        className="shrink-0 rounded-md p-2.5 sm:p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`Remove ${merchant.name}`}
-      >
-        {isDeleting ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Trash2 className="size-4" />
-        )}
-      </button>
+      />
     </div>
   );
 }

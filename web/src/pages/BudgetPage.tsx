@@ -46,7 +46,7 @@ import {
   useResolvedPeriod,
 } from "@/lib/format";
 import { getHealthStyle } from "@/lib/health-styles";
-import { baseInputClass } from "@/lib/input-styles";
+import { baseInputClass, textLinkClass } from "@/lib/input-styles";
 import { PAGE_PADDING } from "@/lib/layout";
 import { getPersonBarColor, usePersonMaps } from "@/lib/persons";
 import { useSaved } from "@/lib/query-keys";
@@ -436,13 +436,9 @@ function BudgetGroupRow({
                       <Button type="submit" size="sm">
                         Save Budget
                       </Button>
-                      <button
-                        type="button"
-                        onClick={() => setEditing(false)}
-                        className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                      >
+                      <Button variant="quiet" onClick={() => setEditing(false)}>
                         Cancel
-                      </button>
+                      </Button>
                       {sourceBudgetAmount != null && (
                         <span className="text-xs text-muted-foreground">
                           Last: {formatCurrency(sourceBudgetAmount)}
@@ -463,13 +459,14 @@ function BudgetGroupRow({
                     </Button>
                   )}
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="quiet"
+                    tone="destructive"
                     onClick={() => setConfirmDelete(true)}
-                    className="ml-auto text-sm text-muted-foreground transition-colors hover:text-destructive-muted-foreground"
+                    className="ml-auto"
                   >
                     Remove budget
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -634,13 +631,9 @@ function AddBudgetForm({
           <Button type="submit" size="sm">
             Save Budget
           </Button>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
+          <Button variant="quiet" onClick={() => setOpen(false)}>
             Cancel
-          </button>
+          </Button>
         </div>
         {selectedGroup && selectedGroup.average_monthly_spending > 0 && (
           <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -815,7 +808,7 @@ export function BudgetPage() {
               return (
                 <Link
                   to={`/budget?year=${ny}&month=${nm}`}
-                  className="text-sm text-primary hover:underline"
+                  className={cn(textLinkClass, "text-sm")}
                 >
                   Set up {MONTHS[nm - 1]}
                 </Link>

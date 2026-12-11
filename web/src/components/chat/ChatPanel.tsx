@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import type { ChatSSECallbacks, ConfirmationPayload } from "@/api/chat-sse";
 import { sendChatMessage } from "@/api/chat-sse";
 import { Button } from "@/components/Button";
+import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
@@ -207,14 +208,7 @@ export function ChatPanel({ fullScreen = false }: { fullScreen?: boolean }) {
       {!fullScreen && (
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-medium text-foreground">Ask</h2>
-          <button
-            type="button"
-            onClick={closePanel}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
-            aria-label="Close chat"
-          >
-            <X className="size-4" />
-          </button>
+          <IconButton label="Close chat" icon={X} onClick={closePanel} />
         </div>
       )}
 

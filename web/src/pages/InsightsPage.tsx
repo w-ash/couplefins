@@ -25,6 +25,7 @@ import {
   useSetMonthParams,
 } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
+import { textLinkClass } from "@/lib/input-styles";
 import {
   buildGroupRows,
   buildHeadline,
@@ -338,7 +339,7 @@ export function InsightsPage() {
                     <button
                       type="button"
                       onClick={() => setDrill(null)}
-                      className="text-primary hover:underline"
+                      className={textLinkClass}
                     >
                       All groups
                     </button>

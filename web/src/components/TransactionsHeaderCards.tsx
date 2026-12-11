@@ -25,6 +25,7 @@ import {
   isZeroCurrency,
   plural,
 } from "@/lib/format";
+import { textLinkClass } from "@/lib/input-styles";
 import { findMonth, settlementsTouching } from "@/lib/ledger";
 import {
   bucketTransactions,
@@ -134,7 +135,10 @@ function SettlementCard({
             year: String(singleMonth.year),
             month: String(singleMonth.month),
           })}`}
-          className="mt-1 inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:underline"
+          className={cn(
+            textLinkClass,
+            "mt-1 inline-flex items-center gap-0.5 text-[11px]",
+          )}
         >
           View on Settle Up
           <ArrowRight className="size-3" />

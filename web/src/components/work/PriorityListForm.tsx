@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { FirstViewStep, WorkItemResponse } from "@/api/generated/model";
 import { useCreatePriorityList } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
+import { IconButton } from "@/components/IconButton";
 import { cn } from "@/lib/cn";
 import { baseInputClass, selectInputClass } from "@/lib/input-styles";
 import { useSaved } from "@/lib/query-keys";
@@ -79,16 +80,13 @@ export function PriorityListForm({
                 className={cn("w-full", baseInputClass)}
               />
               {steps.length > 1 && (
-                <button
-                  type="button"
+                <IconButton
+                  label={`Remove step ${index + 1}`}
+                  icon={X}
                   onClick={() =>
                     setSteps((all) => all.filter((s) => s.key !== step.key))
                   }
-                  aria-label={`Remove step ${index + 1}`}
-                  className="rounded-md p-2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="size-4" />
-                </button>
+                />
               )}
             </div>
             <StepProjects

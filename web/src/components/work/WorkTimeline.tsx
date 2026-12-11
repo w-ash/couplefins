@@ -1,5 +1,6 @@
 import { History } from "lucide-react";
 import type { CSSProperties } from "react";
+import { ChartLegend } from "@/components/charts";
 import { cn } from "@/lib/cn";
 import { dotted, formatDate, plural } from "@/lib/format";
 import { stateTone, type Tone } from "@/lib/tone";
@@ -160,6 +161,24 @@ function WeekHeader({ timeline }: { timeline: Timeline }) {
   );
 }
 
+const LEGEND = [
+  {
+    label: "Start to finish",
+    swatch: <span className="h-2 w-4 rounded-full bg-primary" />,
+  },
+  {
+    label: "Milestone",
+    swatch: <span className="size-2 rotate-45 rounded-[2px] bg-primary" />,
+  },
+  {
+    label: "Baseline: the first dates recorded",
+    swatch: (
+      <span className="h-1.5 w-4 rounded-full border border-dashed border-muted-foreground" />
+    ),
+  },
+  { label: "Today", swatch: <span className="h-3 w-0.5 bg-primary" /> },
+];
+
 /**
  * Six weeks of dated work, one row an item: a bar from start to finish, a diamond for a
  * milestone, and a dashed mark under it where a date moved from its baseline.
@@ -173,30 +192,7 @@ export function WorkTimeline({
 }) {
   return (
     <div className="space-y-3">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden className="h-2 w-4 rounded-full bg-primary" />
-          Start to finish
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className="size-2 rotate-45 rounded-[2px] bg-primary"
-          />
-          Milestone
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className="h-1.5 w-4 rounded-full border border-dashed border-muted-foreground"
-          />
-          Baseline: the first dates recorded
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden className="h-3 w-0.5 bg-primary" />
-          Today
-        </li>
-      </ul>
+      <ChartLegend items={LEGEND} />
 
       <div className="sm:grid sm:grid-cols-[14rem_1fr] lg:grid-cols-[19rem_1fr] sm:gap-x-4">
         <div className="hidden sm:block" />

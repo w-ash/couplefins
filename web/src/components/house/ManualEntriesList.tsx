@@ -8,6 +8,7 @@ import {
 import type { ManualEntryResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { Pill } from "@/components/Pill";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -107,14 +108,12 @@ export function ManualEntriesList({ owners }: { owners: Owner[] }) {
                 <span className="text-sm font-medium tabular-nums">
                   {formatCurrency(entry.amount)}
                 </span>
-                <button
-                  type="button"
+                <IconButton
+                  label={`Delete ${entry.description}`}
+                  icon={Trash2}
+                  tone="destructive"
                   onClick={() => setPending(entry)}
-                  aria-label={`Delete ${entry.description}`}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Trash2 className="size-4" />
-                </button>
+                />
               </div>
             </li>
           ))}

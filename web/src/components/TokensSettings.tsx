@@ -1,9 +1,7 @@
 import {
   Ban,
-  Check,
   CircleCheck,
   Clock,
-  Copy,
   KeyRound,
   type LucideIcon,
   Plus,
@@ -28,14 +26,15 @@ import {
   useRevokeToken,
   useRotateToken,
 } from "@/api/generated/tokens/tokens";
+import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
+import { CopyButton } from "@/components/CopyButton";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { InlineError } from "@/components/InlineError";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { Pill } from "@/components/Pill";
+import { type RadioCardOption, RadioCards } from "@/components/RadioCards";
 import { DialogActions, ResponsiveDialog } from "@/components/ResponsiveDialog";
-import { WarningBanner } from "@/components/WarningBanner";
-import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { cn } from "@/lib/cn";
 import {
   formatDateTime,
@@ -136,16 +135,10 @@ function ExpiryPicker({
   onDateChange: (date: string) => void;
   allowSame: boolean;
 }) {
-  const name = useId();
   const today = new Date();
   const min = localISODate(new Date(today.getTime() + DAY_MS));
   const max = localISODate(new Date(today.getTime() + 365 * DAY_MS));
-  const options: Array<{
-    value: ExpiryValue;
-    label: string;
-    detail?: string;
-    hint?: string;
-  }> = [
+  const options: RadioCardOption<ExpiryValue>[] = [
     ...(allowSame
       ? [{ value: "same" as const, label: "Same length as before" }]
       : []),
@@ -153,50 +146,18 @@ function ExpiryPicker({
       value: o.value,
       label: o.label,
       detail: formatFullDate(daysFromNow(o.days)),
-      hint: o.hint,
+      description: o.hint,
     })),
     { value: "date", label: "On a date" },
   ];
   return (
-    <fieldset className="space-y-1.5">
-      <legend className="mb-1.5 text-sm font-medium text-foreground">
-        Expires
-      </legend>
-      {options.map((o) => (
-        <label
-          key={o.value}
-          className={cn(
-            "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-            value === o.value
-              ? "border-primary bg-primary-muted/40"
-              : "border-border-muted hover:bg-muted/50",
-          )}
-        >
-          <input
-            type="radio"
-            name={name}
-            value={o.value}
-            checked={value === o.value}
-            onChange={() => onChange(o.value)}
-            className="mt-0.5 accent-primary"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <span className="font-medium text-foreground">{o.label}</span>
-              {o.detail && (
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {o.detail}
-                </span>
-              )}
-            </span>
-            {o.hint && (
-              <span className="block text-xs text-muted-foreground">
-                {o.hint}
-              </span>
-            )}
-          </span>
-        </label>
-      ))}
+    <div className="space-y-2">
+      <RadioCards
+        legend="Expires"
+        options={options}
+        value={value}
+        onChange={onChange}
+      />
       {value === "date" && (
         <input
           type="date"
@@ -208,7 +169,7 @@ function ExpiryPicker({
           className={cn("w-full", baseInputClass)}
         />
       )}
-    </fieldset>
+    </div>
   );
 }
 
@@ -267,11 +228,6 @@ function SecretView({
   issued: IssuedTokenResponse;
   onDone: () => void;
 }) {
-  const { copied, markCopied } = useCopyFeedback();
-  async function copy() {
-    await navigator.clipboard.writeText(issued.secret);
-    markCopied();
-  }
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
@@ -296,21 +252,17 @@ function SecretView({
           {issued.secret}
         </code>
       </div>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={copy}
-        icon={
-          copied ? <Check className="size-4" /> : <Copy className="size-4" />
-        }
+      <CopyButton
+        label="Copy Token"
+        onCopy={() => navigator.clipboard.writeText(issued.secret)}
+      />
+      <Banner
+        tone="warning"
+        role="status"
+        title="This token cannot be shown again"
       >
-        {copied ? "Copied" : "Copy Token"}
-      </Button>
-      <WarningBanner role="status" title="This token cannot be shown again">
-        <p className="text-xs text-warning-muted-foreground">
-          If it is lost, rotate it to get a new one.
-        </p>
-      </WarningBanner>
+        <p>If it is lost, rotate it to get a new one.</p>
+      </Banner>
       <DialogActions>
         <Button onClick={onDone}>Done</Button>
       </DialogActions>

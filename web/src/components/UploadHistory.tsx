@@ -1,8 +1,9 @@
-import { ChevronDown, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import { useState } from "react";
 import type { UploadHistoryEntryResponse } from "@/api/generated/model";
 import { useUploadHistory } from "@/api/generated/uploads/uploads";
 import { Card } from "@/components/Card";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { PageError, PageLoading } from "@/components/PageStates";
 import { PersonBadge } from "@/components/PersonBadge";
 import { formatDateRange, formatRelativeTime, plural } from "@/lib/format";
@@ -116,15 +117,14 @@ export function UploadHistory() {
         ))}
       </div>
 
-      {remaining > 0 && !expanded && (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg py-2 text-sm text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+      {remaining > 0 && (
+        <DisclosureButton
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+          className="mt-2"
         >
-          <ChevronDown className="size-4" />
-          Show older uploads ({remaining} more)
-        </button>
+          {expanded ? "Show fewer" : `Show older uploads (${remaining} more)`}
+        </DisclosureButton>
       )}
     </Card>
   );

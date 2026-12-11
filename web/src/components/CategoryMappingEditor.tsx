@@ -28,7 +28,8 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
 import { useGroupOptions } from "@/lib/categories";
 import { getCategoryGroupIcon, ICON_OPTIONS } from "@/lib/category-icons";
-import { baseInputClass } from "@/lib/input-styles";
+import { cn } from "@/lib/cn";
+import { baseInputClass, inputSurfaceClass } from "@/lib/input-styles";
 import { useSaved } from "@/lib/query-keys";
 
 const KIND_OPTIONS: Array<{ value: CategoryGroupResponseKind; label: string }> =
@@ -195,7 +196,10 @@ function GroupCard({
                 onKeyDown={handleRenameKeyDown}
                 onClick={(e) => e.stopPropagation()}
                 aria-label="Group name"
-                className="min-w-0 flex-1 rounded-lg border border-input bg-card px-2.5 py-1 text-sm font-medium text-foreground shadow-sm focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+                className={cn(
+                  inputSurfaceClass,
+                  "min-w-0 flex-1 px-2.5 py-1 font-medium",
+                )}
               />
               <span className="text-xs text-muted-foreground tabular-nums">
                 {group.categories.length}
@@ -204,6 +208,7 @@ function GroupCard({
           ) : (
             <button
               type="button"
+              aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
               className="flex min-w-0 flex-1 items-center gap-2 text-left"
             >
@@ -277,44 +282,35 @@ function GroupCard({
             <div className="flex items-center gap-4 border-t border-border-muted px-4 py-3">
               {editing ? (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="quiet"
+                    tone="primary"
                     onClick={handleSaveRename}
-                    className="text-sm font-medium text-primary transition-colors hover:text-primary/80"
                   >
                     Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={cancelEditing}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                  >
+                  </Button>
+                  <Button variant="quiet" onClick={cancelEditing}>
                     Cancel
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="quiet"
                     onClick={() => setIconPickerOpen(true)}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                   >
                     Change Icon
-                  </button>
-                  <button
-                    type="button"
-                    onClick={startEditing}
-                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                  >
+                  </Button>
+                  <Button variant="quiet" onClick={startEditing}>
                     Rename
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    tone="destructive"
                     onClick={() => setConfirmDelete(true)}
-                    className="text-sm text-destructive transition-colors hover:text-destructive/80"
                   >
                     Delete Group
-                  </button>
+                  </Button>
                 </>
               )}
             </div>

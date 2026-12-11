@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { IconButton } from "@/components/IconButton";
 import { useDialogSync } from "@/hooks/useDialogSync";
 import { cn } from "@/lib/cn";
 
@@ -63,16 +64,7 @@ export function DialogHeader({
             <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>
           ))}
       </div>
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="rounded-md p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-4" />
-        </button>
-      )}
+      {onClose && <IconButton label="Close" icon={X} onClick={onClose} />}
     </div>
   );
 }

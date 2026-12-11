@@ -1,6 +1,7 @@
 import { useId, useMemo } from "react";
 import { useNavigate } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
+import { ChartLegend } from "@/components/charts";
 import { cn } from "@/lib/cn";
 import { stateTone, type Tone } from "@/lib/tone";
 import {
@@ -232,9 +233,10 @@ function Legend({ kinds, broken }: { kinds: Set<EdgeKind>; broken: boolean }) {
   }
   if (entries.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {entries.map((e) => (
-        <li key={e.key} className="flex items-center gap-1.5">
+    <ChartLegend
+      items={entries.map((e) => ({
+        label: e.label,
+        swatch: (
           <svg width={22} height={10} aria-hidden>
             <path
               d="M1,5 L21,5"
@@ -251,10 +253,9 @@ function Legend({ kinds, broken }: { kinds: Set<EdgeKind>; broken: boolean }) {
               />
             )}
           </svg>
-          {e.label}
-        </li>
-      ))}
-    </ul>
+        ),
+      }))}
+    />
   );
 }
 

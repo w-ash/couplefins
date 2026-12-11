@@ -40,6 +40,7 @@ import { Card } from "@/components/Card";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { FinalizationBanner } from "@/components/FinalizationBanner";
+import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { InlineSuccess } from "@/components/InlineSuccess";
 import { LedgerMonthList, ledgerMonthKey } from "@/components/LedgerMonthList";
@@ -504,7 +505,7 @@ function SettlementHistoryRow({
             aria-expanded={isExpanded}
             className="flex min-h-11 items-center gap-1.5 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
           >
-            <ExpandChevron expanded={isExpanded} className="size-3.5" />
+            <ExpandChevron expanded={isExpanded} />
             {period}
           </button>
         ) : (
@@ -548,23 +549,17 @@ function SettlementHistoryRow({
               {linkCount > 0 ? linkCount : "Link"}
             </button>
           )}
-          <button
-            type="button"
-            onClick={onDelete}
-            disabled={isDeleting}
-            className="rounded-md p-2.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-1.5"
-            aria-label={
+          <IconButton
+            label={
               s.is_waived
                 ? "Delete waiver"
                 : `Delete ${fromName} payment of ${formatCurrency(s.amount)}`
             }
-          >
-            {isDeleting ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Trash2 className="size-4" />
-            )}
-          </button>
+            icon={Trash2}
+            tone="destructive"
+            pending={isDeleting}
+            onClick={onDelete}
+          />
         </div>
       </td>
     </tr>,

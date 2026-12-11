@@ -1,7 +1,7 @@
 import { KeyRound } from "lucide-react";
 import { Link } from "react-router";
 import { useGetTokenWarnings } from "@/api/generated/tokens/tokens";
-import { WarningBanner } from "@/components/WarningBanner";
+import { Banner } from "@/components/Banner";
 import { cn } from "@/lib/cn";
 import { formatFullDate } from "@/lib/format";
 import { actionLinkClass } from "@/lib/input-styles";
@@ -13,7 +13,8 @@ export function TokenExpiryBanner() {
   if (tokens.length === 0) return null;
   return (
     <div className="mx-auto max-w-4xl px-4 pt-4 md:px-6">
-      <WarningBanner
+      <Banner
+        tone="warning"
         role="status"
         icon={KeyRound}
         title={
@@ -23,7 +24,7 @@ export function TokenExpiryBanner() {
         }
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <ul className="space-y-0.5 text-sm text-warning-muted-foreground">
+          <ul className="space-y-0.5">
             {tokens.map((t) => (
               <li key={t.id}>
                 <span className="font-mono">{t.name}</span> expires{" "}
@@ -43,7 +44,7 @@ export function TokenExpiryBanner() {
             Rotate
           </Link>
         </div>
-      </WarningBanner>
+      </Banner>
     </div>
   );
 }

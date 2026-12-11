@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { formatCurrency, formatPercent } from "@/lib/format";
+import { textLinkClass } from "@/lib/input-styles";
 import { tableHeaderRowClass } from "@/lib/layout";
 import type { SliceDatum } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
@@ -39,7 +40,7 @@ export function SpendingLegendTable({
           <button
             type="button"
             onClick={breadcrumb.onBack}
-            className="text-primary hover:underline"
+            className={textLinkClass}
           >
             All groups
           </button>
@@ -106,7 +107,7 @@ export function SpendingLegendTable({
                           {slice.members?.join(", ")} ·{" "}
                           <Link
                             to={buildTransactionsUrl(slice.link)}
-                            className="text-primary hover:underline"
+                            className={textLinkClass}
                           >
                             View transactions
                           </Link>

@@ -1,11 +1,11 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   MonthReference,
   SettlementCandidateResponse,
 } from "@/api/generated/model";
 import { useGetSettlementCandidates } from "@/api/generated/settlements/settlements";
-import { ExpandChevron } from "@/components/ExpandChevron";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { InlineError } from "@/components/InlineError";
 import { monthAtOrAfter, stepMonth } from "@/lib/date-range";
 import {
@@ -234,16 +234,13 @@ export function CandidateChecklist({
         transaction. Link it here so it's counted as a settlement, not spending.
       </p>
 
-      <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        aria-expanded={expanded}
-        className="flex items-center gap-1.5 rounded text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <DisclosureButton
+        expanded={expanded}
+        onToggle={() => setExpanded(!expanded)}
       >
-        <ExpandChevron expanded={expanded} className="size-3.5" />
         {isLoading && <Loader2 className="size-3.5 animate-spin" />}
         {summary}
-      </button>
+      </DisclosureButton>
 
       {isError && (
         <InlineError>Failed to load candidate transactions</InlineError>
@@ -350,16 +347,14 @@ export function CandidateChecklist({
           )}
 
           {!showAll && unpaired.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowAll(true)}
-              className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            <DisclosureButton
+              expanded={false}
+              onToggle={() => setShowAll(true)}
             >
-              <ChevronDown className="size-3.5" />
               {paired.length > 0
                 ? `Show ${plural("more transaction", unpaired.length)}`
                 : `Show ${plural("unmatched transaction", unpaired.length)}`}
-            </button>
+            </DisclosureButton>
           )}
         </div>
       )}

@@ -1,10 +1,8 @@
 import { Calendar } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { BottomSheet } from "@/components/BottomSheet";
+import { useMemo } from "react";
 import { MonthGrid } from "@/components/MonthGrid";
-import { useIsMobile } from "@/hooks/useIsMobile";
+import { ResponsivePopover } from "@/components/ResponsivePopover";
 import { cn } from "@/lib/cn";
-import type { DateRange } from "@/lib/date-range";
 import { isSingleMonth, monthStartEnd } from "@/lib/date-range";
 import {
   currentMonth,
@@ -13,7 +11,6 @@ import {
   useSetMonthParams,
 } from "@/lib/format";
 import { triggerButtonClass } from "@/lib/input-styles";
-import { useClickOutside } from "@/lib/use-click-outside";
 
 /**
  * The month is always the caller's to supply — the page that owns the period
@@ -25,12 +22,6 @@ export function MonthPicker({
 }: {
   value: { year: number; month: number } | null;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  const isMobile = useIsMobile();
-  useClickOutside(ref, open && !isMobile, close);
-
   const setMonth = useSetMonthParams();
 
   const pending = value === null;
@@ -49,60 +40,36 @@ export function MonthPicker({
     [year, month],
   );
 
-  const handleSelect = useCallback(
-    (range: DateRange) => {
-      const selected = isSingleMonth(range.startDate, range.endDate);
-      if (selected) {
-        setMonth(selected);
-      }
-      setOpen(false);
-    },
-    [setMonth],
-  );
-
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        disabled={pending}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-label="Select month"
-        className={cn(
-          triggerButtonClass,
-          "disabled:cursor-default disabled:text-muted-foreground",
-        )}
-      >
-        <Calendar className="size-4 text-muted-foreground" />
-        {label}
-      </button>
-
-      {open && isMobile && (
-        <BottomSheet open onClose={close}>
-          <MonthGrid
-            startDate={startDate}
-            endDate={endDate}
-            onSelect={handleSelect}
-            initialYear={year}
-          />
-        </BottomSheet>
+    <ResponsivePopover
+      trigger={
+        <>
+          <Calendar className="size-4 text-muted-foreground" />
+          {label}
+        </>
+      }
+      triggerLabel="Select month"
+      triggerClassName={cn(
+        triggerButtonClass,
+        "disabled:cursor-default disabled:text-muted-foreground",
       )}
-
-      {open && !isMobile && (
-        <div
-          role="dialog"
-          aria-label="Choose month"
-          className="absolute right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-popover p-4 shadow-lg"
-        >
-          <MonthGrid
-            startDate={startDate}
-            endDate={endDate}
-            onSelect={handleSelect}
-            initialYear={year}
-          />
-        </div>
+      disabled={pending}
+      align="end"
+      popoverClassName="p-4"
+      title="Choose month"
+    >
+      {(close) => (
+        <MonthGrid
+          startDate={startDate}
+          endDate={endDate}
+          onSelect={(range) => {
+            const selected = isSingleMonth(range.startDate, range.endDate);
+            if (selected) setMonth(selected);
+            close();
+          }}
+          initialYear={year}
+        />
       )}
-    </div>
+    </ResponsivePopover>
   );
 }

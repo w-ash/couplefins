@@ -2,13 +2,14 @@ import { Loader2 } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "secondary" | "destructive";
+type Variant = "primary" | "secondary" | "destructive" | "quiet";
 type Size = "default" | "sm" | "icon";
+type QuietTone = "muted" | "primary" | "destructive";
 
 const base =
-  "inline-flex items-center justify-center gap-2 font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
-const variants: Record<Variant, string> = {
+const variants: Record<Exclude<Variant, "quiet">, string> = {
   primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
   secondary:
     "border border-input bg-card text-secondary-foreground hover:bg-muted",
@@ -17,14 +18,23 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  default: "min-h-11 rounded-lg px-4 py-2.5",
-  sm: "rounded-lg px-3 py-2 text-sm",
-  icon: "size-9 rounded-full shadow-none",
+  default: "min-h-11 rounded-lg px-4 py-2.5 shadow-sm",
+  sm: "min-h-11 rounded-lg px-3 py-2 text-sm shadow-sm",
+  icon: "size-9 rounded-full",
+};
+
+/** A quiet button is text only: it takes no size, and its tone sets the text color. */
+const quietTones: Record<QuietTone, string> = {
+  muted: "text-muted-foreground hover:text-foreground",
+  primary: "text-primary hover:text-primary-hover",
+  destructive: "text-destructive hover:text-destructive-hover",
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
+  /** The text color of a quiet button. */
+  tone?: QuietTone;
   loading?: boolean;
   loadingText?: string;
   icon?: ReactNode;
@@ -34,6 +44,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({
   variant = "primary",
   size = "default",
+  tone = "muted",
   loading = false,
   loadingText,
   icon,
@@ -50,8 +61,9 @@ export function Button({
       disabled={disabled || loading}
       className={cn(
         base,
-        variants[variant],
-        sizes[size],
+        variant === "quiet"
+          ? cn("rounded-md py-1 text-sm", quietTones[tone])
+          : cn(variants[variant], sizes[size]),
         fullWidth && "w-full",
         className,
       )}

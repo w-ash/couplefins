@@ -1,4 +1,3 @@
-import { Check, Copy } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import type {
@@ -8,11 +7,10 @@ import type {
   SettleUpDataResponse,
 } from "@/api/generated/model";
 import { Card } from "@/components/Card";
-import { ExpandChevron } from "@/components/ExpandChevron";
+import { CopyButton } from "@/components/CopyButton";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SegmentedControl } from "@/components/SegmentedControl";
-import { useCopyFeedback } from "@/hooks/useCopyFeedback";
-import { cn } from "@/lib/cn";
 import {
   buildSettlementLabel,
   formatCurrency,
@@ -61,7 +59,6 @@ const DASH = <span className="text-muted-foreground/40">—</span>;
 export function SettleUpAuditTable({ data, personNames }: Props) {
   const [view, setView] = useState<ViewMode>("by-payer");
   const [showLedger, setShowLedger] = useState(false);
-  const { copied, markCopied } = useCopyFeedback();
 
   // The viewed month's precomputed ledger entry — the single source for this
   // month's balance, so the Summary can never disagree with the month row.
@@ -129,8 +126,7 @@ export function SettleUpAuditTable({ data, personNames }: Props) {
     } catch {
       await navigator.clipboard.writeText(tsv);
     }
-    markCopied();
-  }, [rows, totals, p0Name, p1Name, markCopied]);
+  }, [rows, totals, p0Name, p1Name]);
 
   if (!p0 || !p1 || (!hasSplits && !hasSettlements)) return null;
 
@@ -155,45 +151,17 @@ export function SettleUpAuditTable({ data, personNames }: Props) {
       <p className="mb-4 text-sm leading-relaxed text-foreground">
         {narrative}
       </p>
-      <button
-        type="button"
-        onClick={() => setShowLedger((v) => !v)}
-        aria-expanded={showLedger}
-        className="inline-flex items-center gap-1.5 rounded text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:underline"
+      <DisclosureButton
+        expanded={showLedger}
+        onToggle={() => setShowLedger((v) => !v)}
       >
-        <ExpandChevron expanded={showLedger} />
         {showLedger ? "Hide ledger" : "Show ledger"}
-      </button>
+      </DisclosureButton>
 
       {showLedger && (
         <>
           <div className="mt-4 mb-3 flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={handleCopy}
-              title={copied ? "Copied" : "Copy table for spreadsheet"}
-              aria-label={
-                copied
-                  ? "Table copied"
-                  : "Copy table for paste into a spreadsheet"
-              }
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-muted-foreground transition-colors",
-                "hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              )}
-            >
-              {copied ? (
-                <>
-                  <Check className="size-3.5" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="size-3.5" />
-                  Copy
-                </>
-              )}
-            </button>
+            <CopyButton onCopy={handleCopy} label="Copy table" />
             <SegmentedControl<ViewMode>
               options={VIEW_OPTIONS}
               value={view}

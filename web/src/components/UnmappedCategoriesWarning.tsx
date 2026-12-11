@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useGetCategoryGroups } from "@/api/generated/category-groups/category-groups";
+import { Banner } from "@/components/Banner";
 import { UnmappedCategoryRow } from "@/components/UnmappedCategoryRow";
-import { WarningBanner } from "@/components/WarningBanner";
 import { useGroupOptions } from "@/lib/categories";
 
 export function UnmappedCategoriesWarning({
@@ -29,12 +29,13 @@ export function UnmappedCategoriesWarning({
   if (visible.length === 0) return null;
 
   return (
-    <WarningBanner
+    <Banner
+      tone="warning"
       className={className}
       title={`${visible.length} unmapped ${visible.length === 1 ? "category" : "categories"}`}
     >
       {compact || groups.length === 0 ? (
-        <ul className="list-disc pl-4 text-sm text-warning-muted-foreground">
+        <ul className="list-disc pl-4">
           {visible.map((cat) => (
             <li key={cat}>{cat}</li>
           ))}
@@ -60,6 +61,6 @@ export function UnmappedCategoriesWarning({
           Fix in Settings
         </Link>
       )}
-    </WarningBanner>
+    </Banner>
   );
 }

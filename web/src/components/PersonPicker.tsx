@@ -1,5 +1,5 @@
 import type { AuthPersonResponse } from "@/api/generated/model";
-import { PERSON_ACCENT_COLORS } from "@/lib/persons";
+import { PersonAvatar } from "@/components/PersonAvatar";
 
 export function PersonPicker({
   persons,
@@ -20,11 +20,7 @@ export function PersonPicker({
           onClick={() => onSelect(person.name)}
           className="group flex items-center gap-4 rounded-xl border border-border bg-card p-6 shadow-sm transition-all duration-150 hover:border-primary hover:shadow-md"
         >
-          <div
-            className={`flex size-12 shrink-0 items-center justify-center rounded-full font-semibold text-lg ${PERSON_ACCENT_COLORS[index % PERSON_ACCENT_COLORS.length]}`}
-          >
-            {person.name.charAt(0).toUpperCase()}
-          </div>
+          <PersonAvatar name={person.name} index={index} size="lg" />
           <span className="font-semibold text-lg text-foreground">
             {person.name}
           </span>
@@ -43,11 +39,7 @@ export function SelectedPersonBadge({
 }) {
   return (
     <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
-      <div
-        className={`flex size-10 shrink-0 items-center justify-center rounded-full font-semibold ${PERSON_ACCENT_COLORS[index % PERSON_ACCENT_COLORS.length]}`}
-      >
-        {name.charAt(0).toUpperCase()}
-      </div>
+      <PersonAvatar name={name} index={index} size="md" />
       <span className="font-medium text-foreground">{name}</span>
     </div>
   );

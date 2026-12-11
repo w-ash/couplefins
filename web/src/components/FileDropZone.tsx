@@ -1,4 +1,4 @@
-import { AlertTriangle, FileText, UploadCloud } from "lucide-react";
+import { FileText, UploadCloud } from "lucide-react";
 import {
   type ChangeEvent,
   type DragEvent,
@@ -8,8 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { Banner } from "@/components/Banner";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/format";
+import { textLinkClass } from "@/lib/input-styles";
 
 interface FileDropZoneProps {
   accept: string;
@@ -158,9 +160,7 @@ export function FileDropZone({
                 {formatFileSize(currentFile.size)}
               </span>
             </div>
-            <span className="text-xs text-primary hover:underline">
-              Change file
-            </span>
+            <span className={cn(textLinkClass, "text-xs")}>Change file</span>
           </>
         ) : (
           <>
@@ -181,13 +181,12 @@ export function FileDropZone({
       </label>
 
       {error && (
-        <div
+        <Banner
+          tone="destructive"
           role="alert"
-          className="mt-2 flex items-center gap-1.5 rounded-lg border border-destructive-border bg-destructive-muted px-3 py-2 text-sm text-destructive-muted-foreground"
-        >
-          <AlertTriangle className="size-4 shrink-0" />
-          {error}
-        </div>
+          title={error}
+          className="mt-2"
+        />
       )}
     </div>
   );

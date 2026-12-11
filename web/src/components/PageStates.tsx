@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { MonthReference } from "@/api/generated/model";
 import { Button } from "@/components/Button";
+import { cn } from "@/lib/cn";
 import { formatMonthYear } from "@/lib/format";
+import { textLinkClass } from "@/lib/input-styles";
 
 export function PageLoading({ label }: { label: string }) {
   return (
@@ -79,10 +81,7 @@ export function EmptyStateActions({
 
   return (
     <div className="flex items-center gap-3">
-      <Link
-        to="/upload"
-        className="text-sm font-medium text-primary hover:underline"
-      >
+      <Link to="/upload" className={cn(textLinkClass, "text-sm")}>
         Upload CSV
       </Link>
       {hasOtherMonth && (
@@ -90,7 +89,7 @@ export function EmptyStateActions({
           <span className="text-sm text-muted-foreground">or</span>
           <Link
             to={`/${viewPath}?year=${latestMonth.year}&month=${latestMonth.month}`}
-            className="text-sm font-medium text-primary hover:underline"
+            className={cn(textLinkClass, "text-sm")}
           >
             View {formatMonthYear(latestMonth.year, latestMonth.month, "long")}
           </Link>

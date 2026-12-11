@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CategoryGroupResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { ResponsivePopover } from "@/components/ResponsivePopover";
+import { cn } from "@/lib/cn";
+import { inputSurfaceClass } from "@/lib/input-styles";
 import {
   payerFilterEntries,
   payerFilterLabel,
@@ -137,7 +139,7 @@ export function CategoryFilter({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter categories..."
-                className="w-full rounded-md border border-input bg-card py-1 pl-7 pr-2 text-sm text-foreground placeholder:text-placeholder focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+                className={cn(inputSurfaceClass, "w-full py-1 pl-7 pr-2")}
               />
             </div>
           </div>
@@ -295,7 +297,7 @@ export function AmountRangeFilter({
               value={localMin}
               onChange={(e) => setLocalMin(e.target.value)}
               placeholder="Min"
-              className="w-full rounded-md border border-input bg-card px-2 py-1 text-sm text-foreground placeholder:text-placeholder focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+              className={cn(inputSurfaceClass, "w-full px-2 py-1")}
             />
             <span className="text-xs text-muted-foreground">to</span>
             <input
@@ -304,7 +306,7 @@ export function AmountRangeFilter({
               value={localMax}
               onChange={(e) => setLocalMax(e.target.value)}
               placeholder="Max"
-              className="w-full rounded-md border border-input bg-card px-2 py-1 text-sm text-foreground placeholder:text-placeholder focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+              className={cn(inputSurfaceClass, "w-full px-2 py-1")}
             />
           </div>
           <div className="mt-2 flex justify-end gap-2">

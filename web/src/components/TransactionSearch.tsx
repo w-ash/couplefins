@@ -1,5 +1,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/cn";
+import { inputSurfaceClass } from "@/lib/input-styles";
 
 interface TransactionSearchProps {
   value: string;
@@ -39,7 +41,7 @@ export function TransactionSearch({
           value={local}
           onChange={(e) => setLocal(e.target.value)}
           placeholder="Search transactions..."
-          className="w-full rounded-lg border border-input bg-card py-2 pl-9 pr-9 text-sm text-foreground shadow-sm placeholder:text-placeholder focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+          className={cn(inputSurfaceClass, "w-full py-2 pl-9 pr-9")}
         />
         {local && (
           <button

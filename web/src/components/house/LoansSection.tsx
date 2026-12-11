@@ -68,7 +68,6 @@ function AddPaymentsControl({ loan }: { loan: LoanResponse }) {
       <Button
         variant="secondary"
         size="sm"
-        className="min-h-11"
         loading={mutation.isPending}
         aria-label={`Add next ${months} payments for ${loan.name}`}
         onClick={() => {
@@ -234,7 +233,6 @@ export function LoansSection({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="min-h-11"
                         aria-label={`Update statement for ${loan.name}`}
                         onClick={() => setAction({ kind: "statement", loan })}
                       >
@@ -243,7 +241,6 @@ export function LoansSection({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="min-h-11"
                         aria-label={`Replace ${loan.name} at refinance`}
                         onClick={() => setReplacing(loan)}
                       >
@@ -252,7 +249,6 @@ export function LoansSection({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="min-h-11"
                         aria-label={`Close ${loan.name}`}
                         onClick={() => setAction({ kind: "close", loan })}
                       >
@@ -261,7 +257,6 @@ export function LoansSection({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="min-h-11"
                         aria-label={`Delete ${loan.name}`}
                         onClick={() => setAction({ kind: "delete", loan })}
                       >

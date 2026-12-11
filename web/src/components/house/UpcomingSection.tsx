@@ -161,7 +161,6 @@ function RecentlyPaid({
                     <Button
                       variant="secondary"
                       size="sm"
-                      className="min-h-11"
                       disabled={unmarking}
                       aria-label={`Unmark ${o.name}`}
                       onClick={() => onUnmark(o)}
@@ -283,7 +282,6 @@ export function UpcomingSection({
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="min-h-11"
                           aria-label={`Mark ${o.name} paid`}
                           onClick={() => setMarking(o)}
                         >
@@ -292,7 +290,6 @@ export function UpcomingSection({
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="min-h-11"
                           aria-label={`Edit ${o.name}`}
                           onClick={() =>
                             setEditing({
@@ -306,7 +303,6 @@ export function UpcomingSection({
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="min-h-11"
                           aria-label={`Delete ${o.name}`}
                           onClick={() => setDeleting(o)}
                         >

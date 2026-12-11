@@ -1,6 +1,7 @@
 import { Home, House } from "lucide-react";
 import { Link } from "react-router";
 import { useGetHouse } from "@/api/generated/house/house";
+import { Banner } from "@/components/Banner";
 import { ExampleDataNotice } from "@/components/house/ExampleDataNotice";
 import { LoansSection } from "@/components/house/LoansSection";
 import { ManualCreditsSection } from "@/components/house/ManualCreditsSection";
@@ -11,7 +12,6 @@ import { SharesSection } from "@/components/house/SharesSection";
 import { UpcomingSection } from "@/components/house/UpcomingSection";
 import { PageHeader } from "@/components/PageHeader";
 import { PageError, PageLoading } from "@/components/PageStates";
-import { WarningBanner } from "@/components/WarningBanner";
 import { cn } from "@/lib/cn";
 import { PAGE_PADDING } from "@/lib/layout";
 import { usePersonMaps } from "@/lib/persons";
@@ -38,18 +38,19 @@ export function HousePage() {
             <p className="text-sm text-muted-foreground">{data.asset.name}</p>
           )}
           {data.asset === null && (
-            <WarningBanner
+            <Banner
+              tone="warning"
               role="status"
               icon={Home}
               title="No house set up yet"
             >
-              <p className="text-sm text-warning-muted-foreground">
+              <p>
                 The figures below are examples until the home is set up.{" "}
                 <Link to="/settings#settings-house" className="underline">
                   Set up the home in Settings
                 </Link>
               </p>
-            </WarningBanner>
+            </Banner>
           )}
           {data.example_sections.length > 0 && <ExampleDataNotice />}
           <PutInSection

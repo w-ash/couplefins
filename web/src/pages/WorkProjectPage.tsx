@@ -24,6 +24,7 @@ import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
 import { dotted, formatDate, plural } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
+import { textLinkClass } from "@/lib/input-styles";
 import { PAGE_PADDING } from "@/lib/layout";
 import { useSaved } from "@/lib/query-keys";
 import {
@@ -341,7 +342,6 @@ function DoneButton({ item }: { item: WorkItemResponse }) {
       <Button
         size="sm"
         variant="secondary"
-        className="min-h-11"
         icon={<Check className="size-4" />}
         loading={update.isPending}
         aria-label={`Done: ${item.title}`}
@@ -377,7 +377,7 @@ function RowAction({
       type="button"
       onClick={onClick}
       aria-label={`${label}: ${item}`}
-      className="min-h-11 min-w-11 rounded-md px-2 text-sm font-medium text-primary hover:underline"
+      className={cn(textLinkClass, "min-h-11 min-w-11 rounded-md px-2 text-sm")}
     >
       {label}
     </button>

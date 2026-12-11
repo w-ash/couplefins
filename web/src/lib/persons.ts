@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-export const PERSON_ACCENT_COLORS = [
+const PERSON_ACCENT_COLORS = [
   "bg-person-0-muted text-person-0-muted-foreground",
   "bg-person-1-muted text-person-1-muted-foreground",
 ] as const;

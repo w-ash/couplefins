@@ -1,31 +1,32 @@
-import { CircleAlert } from "lucide-react";
+import { Banner } from "@/components/Banner";
 
-interface UploadErrorProps {
-  error: Error | unknown;
-}
-
-export function UploadError({ error }: UploadErrorProps) {
+/** The server's reason an upload failed; a reason of several lines becomes a list. */
+export function UploadError({ error }: { error: unknown }) {
   const message = error instanceof Error ? error.message : "An error occurred";
   const lines = message.split("\n");
-
+  if (lines.length === 1) {
+    return (
+      <Banner
+        tone="destructive"
+        role="alert"
+        title={message}
+        className="mt-4"
+      />
+    );
+  }
   return (
-    <div
+    <Banner
+      tone="destructive"
       role="alert"
-      className="mt-4 flex items-start gap-2.5 rounded-lg border border-destructive-border bg-destructive-muted p-4 text-sm text-destructive-muted-foreground"
+      title="Some rows could not be read"
+      className="mt-4"
     >
-      <CircleAlert className="mt-0.5 size-4 shrink-0" />
-      <div>
-        {lines.length === 1 ? (
-          message
-        ) : (
-          <ul className="list-inside list-disc space-y-1">
-            {lines.map((line, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static error lines
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+      <ul className="list-disc space-y-1 pl-4">
+        {lines.map((line, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static error lines
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+    </Banner>
   );
 }

@@ -23,9 +23,13 @@ import type {
 } from "@/api/generated/model";
 import { Card } from "@/components/Card";
 import {
+  AXIS_PROPS,
+  ChartLegend,
   ChartTooltipRow,
   ChartTooltipShell,
-} from "@/components/insights/chart-tooltip";
+  chartTooltip,
+  LineSwatch,
+} from "@/components/charts";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
@@ -66,71 +70,44 @@ function BandBadge({ band }: { band: Band }) {
   );
 }
 
-function TrendTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: Array<{ payload?: unknown }>;
-}) {
-  const row = payload?.[0]?.payload as TrendRow | undefined;
-  if (!active || !row) return null;
-  return (
-    <ChartTooltipShell title={formatDate(row.asOf)}>
-      <ChartTooltipRow
-        label="Forecast"
-        value={formatMoney(row.forecast)}
-        swatch={FORECAST}
-      />
-      <ChartTooltipRow
-        label="Committed"
-        value={formatMoney(row.committed)}
-        swatch={COMMITTED}
-      />
-      <ChartTooltipRow
-        label="Budget"
-        value={formatMoney(row.budget)}
-        swatch="var(--color-muted-foreground)"
-      />
-    </ChartTooltipShell>
-  );
-}
+const LEGEND = [
+  { label: "Forecast", swatch: <LineSwatch color={FORECAST} /> },
+  { label: "Committed", swatch: <LineSwatch color={COMMITTED} /> },
+  {
+    label: "Budget",
+    swatch: (
+      <span className="w-3 border-t-2 border-dashed border-muted-foreground" />
+    ),
+  },
+  {
+    label: "5–10% over",
+    swatch: <span className="size-2.5 rounded-sm bg-warning/20" />,
+  },
+  {
+    label: "Over 10%",
+    swatch: <span className="size-2.5 rounded-sm bg-destructive/35" />,
+  },
+];
 
-function Legend() {
-  const lines = [
-    { label: "Forecast", style: { backgroundColor: FORECAST } },
-    { label: "Committed", style: { backgroundColor: COMMITTED } },
-  ];
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {lines.map((l) => (
-        <li key={l.label} className="flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className="h-0.5 w-3 rounded-full"
-            style={l.style}
-          />
-          {l.label}
-        </li>
-      ))}
-      <li className="flex items-center gap-1.5">
-        <span
-          aria-hidden
-          className="w-3 border-t-2 border-dashed border-muted-foreground"
-        />
-        Budget
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden className="size-2.5 rounded-sm bg-warning/20" />
-        5–10% over
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden className="size-2.5 rounded-sm bg-destructive/35" />
-        Over 10%
-      </li>
-    </ul>
-  );
-}
+const trendTooltip = chartTooltip<TrendRow>((row) => (
+  <ChartTooltipShell title={formatDate(row.asOf)}>
+    <ChartTooltipRow
+      label="Forecast"
+      value={formatMoney(row.forecast)}
+      swatch={FORECAST}
+    />
+    <ChartTooltipRow
+      label="Committed"
+      value={formatMoney(row.committed)}
+      swatch={COMMITTED}
+    />
+    <ChartTooltipRow
+      label="Budget"
+      value={formatMoney(row.budget)}
+      swatch="var(--color-muted-foreground)"
+    />
+  </ChartTooltipShell>
+));
 
 /**
  * One area's budget, committed, and forecast at each snapshot date, with bands at 5% and
@@ -203,9 +180,7 @@ export function AreaTrendCard({
             <XAxis
               dataKey="asOf"
               tickFormatter={formatDate}
-              tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
-              tickLine={false}
-              axisLine={false}
+              {...AXIS_PROPS}
               minTickGap={24}
             />
             <YAxis
@@ -213,11 +188,9 @@ export function AreaTrendCard({
               ticks={chart.ticks}
               width={48}
               tickFormatter={formatCompactCurrency}
-              tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
-              tickLine={false}
-              axisLine={false}
+              {...AXIS_PROPS}
             />
-            <Tooltip content={<TrendTooltip />} />
+            <Tooltip content={trendTooltip} />
             <Area
               dataKey="over"
               stroke="none"
@@ -260,7 +233,7 @@ export function AreaTrendCard({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <Legend />
+      <ChartLegend items={LEGEND} />
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground">
           Figures by date

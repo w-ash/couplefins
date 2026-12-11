@@ -6,10 +6,10 @@ import {
   useSettleChange,
   useUndoChange,
 } from "@/api/generated/work/work";
+import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { SectionHeader } from "@/components/SectionHeader";
-import { WarningBanner } from "@/components/WarningBanner";
 import { dotted, formatShortDate } from "@/lib/format";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
 import { changeAuthor, changeWords, valueText } from "@/lib/work";
@@ -90,11 +90,12 @@ export function HeldChanges({ names }: { names: Map<string, string> }) {
           <li key={change.id} className="space-y-2 py-3">
             <ChangeSummary change={change} names={names} />
             {stale && (
-              <WarningBanner
+              <Banner
+                tone="warning"
                 role="status"
                 title="Changed since the agent read it"
               >
-                <p className="text-sm text-warning-muted-foreground">
+                <p>
                   The agent read{" "}
                   <strong>
                     {valueText(change.field, change.value_read, names)}
@@ -105,7 +106,7 @@ export function HeldChanges({ names }: { names: Map<string, string> }) {
                   </strong>
                   .
                 </p>
-              </WarningBanner>
+              </Banner>
             )}
             <div className="flex gap-2">
               <Button
@@ -171,8 +172,12 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
           <li key={change.id} className="space-y-2 py-3">
             <ChangeSummary change={change} names={names} />
             {result ? (
-              <WarningBanner role="status" title="Not undone: changed since">
-                <p className="text-sm text-warning-muted-foreground">
+              <Banner
+                tone="warning"
+                role="status"
+                title="Not undone: changed since"
+              >
+                <p>
                   The agent set{" "}
                   <strong>
                     {valueText(change.field, result.agent_value, names)}
@@ -183,7 +188,7 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
                   </strong>
                   .
                 </p>
-              </WarningBanner>
+              </Banner>
             ) : (
               <Button
                 size="sm"

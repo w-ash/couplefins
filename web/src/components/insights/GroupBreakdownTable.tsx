@@ -3,11 +3,13 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { getCategoryGroupIcon } from "@/lib/category-icons";
+import { cn } from "@/lib/cn";
 import {
   formatCurrency,
   formatPercent,
   getDeltaColorClass,
 } from "@/lib/format";
+import { textLinkClass } from "@/lib/input-styles";
 import type { GroupRow } from "@/lib/insights-data";
 import { tableHeaderRowClass } from "@/lib/layout";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
@@ -129,7 +131,10 @@ export function GroupBreakdownTable({
                 <td className="py-2 text-right">
                   <Link
                     to={buildTransactionsUrl(row.link)}
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                    className={cn(
+                      textLinkClass,
+                      "inline-flex items-center gap-1 text-xs",
+                    )}
                     aria-label={`View ${row.name} transactions`}
                   >
                     View <ArrowRight className="size-3" aria-hidden />

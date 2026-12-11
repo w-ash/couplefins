@@ -1,5 +1,8 @@
-const inputCoreClass =
-  "rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-sm placeholder:text-placeholder disabled:cursor-not-allowed disabled:opacity-50 focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none";
+/** An input's border, surface, text, and focus ring; the caller sets its padding. */
+export const inputSurfaceClass =
+  "rounded-lg border border-input bg-card text-sm text-foreground shadow-sm placeholder:text-placeholder disabled:cursor-not-allowed disabled:opacity-50 focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none";
+
+const inputCoreClass = `${inputSurfaceClass} px-3`;
 
 export const baseInputClass = `${inputCoreClass} min-h-11 py-2`;
 
@@ -15,6 +18,8 @@ export const actionLinkClass =
 
 export const inputErrorClass =
   "border-negative focus:border-negative focus:ring-negative";
+
+export const textLinkClass = "font-medium text-primary hover:underline";
 
 export const fieldLabelClass =
   "block space-y-1 text-sm font-medium text-foreground";

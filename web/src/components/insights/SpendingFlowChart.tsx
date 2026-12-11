@@ -10,10 +10,10 @@ import {
   Tooltip,
   useChartWidth,
 } from "recharts";
+import { ChartTooltipRow, ChartTooltipShell } from "@/components/charts";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import type { FlowNodeDatum, SankeyDataset } from "@/lib/spending-flow";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
-import { ChartTooltipRow, ChartTooltipShell } from "./chart-tooltip";
 
 type FlowNode = SankeyNode & FlowNodeDatum;
 

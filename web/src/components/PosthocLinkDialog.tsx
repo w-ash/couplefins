@@ -1,4 +1,4 @@
-import { Link2, Loader2, X } from "lucide-react";
+import { Link2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import type {
   LedgerSettlementResponse,
@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/Button";
 import { CandidateChecklist } from "@/components/CandidateChecklist";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
+import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { PersonBadge } from "@/components/PersonBadge";
 import { formatCurrency, plural } from "@/lib/format";
@@ -45,24 +46,18 @@ function LinkedRow({
       <span className="ml-auto shrink-0 tabular-nums text-foreground">
         {formatCurrency(tx.amount)}
       </span>
-      <button
-        type="button"
+      <IconButton
+        label={`Unlink ${tx.merchant}`}
+        icon={X}
+        tone="destructive"
+        pending={unlinkMutation.isPending}
         onClick={() =>
           unlinkMutation.mutate({
             settlementId,
             transactionId: tx.id,
           })
         }
-        disabled={unlinkMutation.isPending}
-        className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`Unlink ${tx.merchant}`}
-      >
-        {unlinkMutation.isPending ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          <X className="size-3.5" />
-        )}
-      </button>
+      />
     </div>
   );
 }

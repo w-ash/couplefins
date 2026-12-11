@@ -1,6 +1,6 @@
 import { Check, Loader2, SquareTerminal } from "lucide-react";
 import { useState } from "react";
-import { ExpandChevron } from "@/components/ExpandChevron";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import type { CodeExecution } from "@/lib/chat";
 import { cn } from "@/lib/cn";
 
@@ -37,14 +37,14 @@ export function CodeExecutionCard({ execution }: { execution: CodeExecution }) {
         {execution.command}
       </pre>
       {hasOutput && (
-        <button
-          type="button"
-          onClick={() => setExpanded((e) => !e)}
-          className="mt-2 flex items-center gap-1 rounded-md text-xs text-muted-foreground transition-colors hover:text-foreground"
+        <DisclosureButton
+          expanded={expanded}
+          onToggle={() => setExpanded((e) => !e)}
+          size="xs"
+          className="mt-2"
         >
-          <ExpandChevron expanded={expanded} />
           {expanded ? "Hide output" : "Show output"}
-        </button>
+        </DisclosureButton>
       )}
       {expanded && hasOutput && (
         <div className="mt-2 flex flex-col gap-2">

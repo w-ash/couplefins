@@ -8,6 +8,7 @@ import {
   useEndLink,
 } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
+import { IconButton } from "@/components/IconButton";
 import { DialogActions } from "@/components/ResponsiveDialog";
 import { useSaved } from "@/lib/query-keys";
 import { isClosed } from "@/lib/work-visuals";
@@ -160,14 +161,7 @@ function Row({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <li className="flex items-center justify-between gap-2 rounded-lg border border-border-muted px-3 py-1.5 text-sm">
       <span>{label}</span>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Remove ${label}`}
-        className="rounded-md p-1 text-muted-foreground hover:text-foreground"
-      >
-        <X className="size-4" />
-      </button>
+      <IconButton label={`Remove ${label}`} icon={X} onClick={onRemove} />
     </li>
   );
 }

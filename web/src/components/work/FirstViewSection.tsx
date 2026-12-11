@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { FirstViewSection as Section } from "@/api/generated/model";
 import { Card } from "@/components/Card";
-import { ExpandChevron } from "@/components/ExpandChevron";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { SectionHeader } from "@/components/SectionHeader";
 import { WorkLine } from "./WorkLine";
 
@@ -45,16 +45,14 @@ export function FirstViewSection({
         </ul>
       )}
       {hidden > 0 && (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen(!open)}
-          className="mt-2 flex items-center gap-1.5 rounded-md py-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <DisclosureButton
+          expanded={open}
+          onToggle={() => setOpen(!open)}
+          controls={listId}
+          className="mt-2"
         >
-          <ExpandChevron expanded={open} />
           {open ? "Show fewer" : `Show ${hidden} more`}
-        </button>
+        </DisclosureButton>
       )}
     </Card>
   );

@@ -13,6 +13,7 @@ import { PartyForm, PlaceForm } from "@/components/work/RecordForms";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
 import { dotted } from "@/lib/format";
+import { textLinkClass } from "@/lib/input-styles";
 import { PAGE_PADDING } from "@/lib/layout";
 import { PARTY_KIND_LABELS } from "@/lib/work";
 
@@ -182,7 +183,7 @@ function RecordRow({
         type="button"
         onClick={onEdit}
         aria-label={`Change: ${name}`}
-        className="min-h-8 text-xs font-medium text-primary hover:underline"
+        className={cn(textLinkClass, "min-h-8 text-xs")}
       >
         Change
       </button>

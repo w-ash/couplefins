@@ -42,7 +42,7 @@ import {
   SHORT_MONTHS,
 } from "@/lib/format";
 import { getHealthStyle } from "@/lib/health-styles";
-import { actionLinkClass } from "@/lib/input-styles";
+import { actionLinkClass, textLinkClass } from "@/lib/input-styles";
 import { heroCardClass, PAGE_PADDING, tableHeaderRowClass } from "@/lib/layout";
 import { PERSON_SCOPE_OPTIONS } from "@/lib/person-scope";
 import { usePersonMaps } from "@/lib/persons";
@@ -202,7 +202,7 @@ function BudgetAlerts({ alerts }: { alerts: BudgetAlertResponse[] }) {
         <h2 className="font-medium text-foreground">Budget alerts</h2>
         <Link
           to="/budget?scope=personal"
-          className="text-xs font-medium text-primary hover:underline"
+          className={cn(textLinkClass, "text-xs")}
         >
           View Budget
         </Link>
@@ -603,10 +603,7 @@ export function DashboardPage() {
           heading={`No data for ${monthLabel}`}
           description={emptyMessage}
           action={
-            <Link
-              to="/upload"
-              className="text-sm font-medium text-primary hover:underline"
-            >
+            <Link to="/upload" className={cn(textLinkClass, "text-sm")}>
               Upload CSV
             </Link>
           }

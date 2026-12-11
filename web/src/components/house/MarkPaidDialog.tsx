@@ -8,6 +8,7 @@ import type { ObligationResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/Dialog";
 import { InlineError } from "@/components/InlineError";
+import { RadioCards } from "@/components/RadioCards";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
 
@@ -56,35 +57,18 @@ function MarkPaidForm({
             No matching rows found. Check that the payment was uploaded.
           </p>
         ) : (
-          <fieldset className="space-y-2">
-            <legend className="sr-only">Matching rows</legend>
-            {candidates.map((c) => (
-              <label
-                key={c.id}
-                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm has-[:checked]:border-ring has-[:checked]:bg-muted"
-              >
-                <input
-                  type="radio"
-                  name="candidate"
-                  value={c.id}
-                  checked={picked === c.id}
-                  onChange={() => setPicked(c.id)}
-                  className="mt-1 size-4"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap justify-between gap-x-3">
-                    <span className="font-medium">{c.merchant}</span>
-                    <span className="tabular-nums">
-                      {formatCurrency(Math.abs(c.amount))}
-                    </span>
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {formatDate(c.date)} · {c.account_name}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+          <RadioCards
+            legend="Matching rows"
+            hideLegend
+            options={candidates.map((c) => ({
+              value: c.id,
+              label: c.merchant,
+              detail: formatCurrency(Math.abs(c.amount)),
+              description: `${formatDate(c.date)} · ${c.account_name}`,
+            }))}
+            value={picked}
+            onChange={setPicked}
+          />
         )}
       </div>
       {mutation.isError && (

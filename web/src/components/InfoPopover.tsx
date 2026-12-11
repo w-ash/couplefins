@@ -19,7 +19,8 @@ export function InfoPopover({
           className="size-3.5 text-muted-foreground hover:text-foreground"
         />
       }
-      popoverClassName="absolute right-0 top-full z-50 mt-1.5 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-3 text-xs leading-relaxed text-popover-foreground shadow-lg"
+      align="end"
+      popoverClassName="w-72 max-w-[calc(100vw-2rem)] p-3 text-xs leading-relaxed text-popover-foreground"
     >
       {() => <div className="space-y-1.5">{children}</div>}
     </ResponsivePopover>

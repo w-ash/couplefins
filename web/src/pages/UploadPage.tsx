@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CircleAlert,
   Eye,
   ListChecks,
   Minus,
@@ -26,6 +25,7 @@ import {
   useUploadHistory,
 } from "@/api/generated/uploads/uploads";
 import { AnimatedCheck } from "@/components/AnimatedCheck";
+import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { FileDropZone } from "@/components/FileDropZone";
@@ -36,7 +36,6 @@ import { TagReferenceGuide } from "@/components/TagReferenceGuide";
 import { UnmappedCategoriesWarning } from "@/components/UnmappedCategoriesWarning";
 import { UploadError } from "@/components/UploadError";
 import { UploadHistory } from "@/components/UploadHistory";
-import { WarningBanner } from "@/components/WarningBanner";
 import { useSetToggle } from "@/hooks/useSetToggle";
 import { useUploadProgress } from "@/hooks/useUploadProgress";
 import { cn } from "@/lib/cn";
@@ -544,18 +543,19 @@ function ConfirmedCard({
       </dl>
 
       {summary.warnings.length > 0 && (
-        <WarningBanner
+        <Banner
+          tone="warning"
           role="alert"
           className="mt-4"
           title={plural("warning", summary.warnings.length)}
         >
-          <ul className="list-disc pl-4 text-sm text-warning-muted-foreground">
+          <ul className="list-disc pl-4">
             {summary.warnings.map((warning, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static result rows, never reordered; warnings can repeat verbatim
               <li key={i}>{warning}</li>
             ))}
           </ul>
-        </WarningBanner>
+        </Banner>
       )}
 
       <UnmappedCategoriesWarning
@@ -750,13 +750,12 @@ export function UploadPage() {
             maxSizeBytes={MAX_CSV_SIZE}
           />
           {headerError && (
-            <div
+            <Banner
+              tone="destructive"
               role="alert"
-              className="mt-2 flex items-start gap-2 rounded-lg border border-destructive-border bg-destructive-muted p-3 text-sm text-destructive-muted-foreground"
-            >
-              <CircleAlert className="mt-0.5 size-4 shrink-0" />
-              {headerError}
-            </div>
+              title={headerError}
+              className="mt-2"
+            />
           )}
         </div>
 
