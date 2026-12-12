@@ -3,22 +3,37 @@
 Routes under `/api/ext/v1` take a service token only (`Authorization: Bearer cfns_...`);
 a session cookie never authenticates here, and a token never authenticates `/api/v1`.
 Each route declares the scope it needs; a route that declares none refuses every token.
-Within v1 changes are additive. Money is a decimal string. Dates are `YYYY-MM-DD`, times
-ISO 8601 with an offset. Errors are `{"error": {"code", "message"}}`: 401 for a missing,
-unknown, expired, revoked, or rotated-away token; 403 for a token without the route's
-scope; 409 `TRACKER_CLOSED` for a tracker write before the cutover, and
-`TRACKER_OPEN` for an import after it; 422 for a refused
-request or row, with `code` `VALIDATION_ERROR`, `LOOP`, or `CONSTRAINT` and a plain
-message. A body or parameter that fails its schema is `VALIDATION_ERROR` too, and its
-message names each failing field by path (`items.0.title: Field required`). The
-browser API answers a failed schema the same way.
+This release changes the contract before its first release; from the first release on, a
+change within v1 is additive. Money is a decimal string. Dates are `YYYY-MM-DD`; a time is
+ISO 8601, and a client sends one with an offset (a capture's time sent without one is
+accepted and read back without one).
+
+Errors are `{"error": {"code", "message"}}`:
+
+| Status | `code` | When |
+|---|---|---|
+| 401 | `AUTHENTICATION_ERROR` | A missing, unknown, expired, revoked, or rotated-away token (a rotated token works for its overlap, below) |
+| 403 | `FORBIDDEN` | A token without the route's scope; a tick by a person who neither owns nor does the item |
+| 404 | `NOT_FOUND` | A ref that names no item |
+| 409 | `TRACKER_CLOSED` | A tracker write before the cutover |
+| 409 | `TRACKER_OPEN` | An import once the tracker is open |
+| 409 | `CONFLICT` | A write that breaks a stored record, such as a capture for a `person_id` that is no person |
+| 422 | `VALIDATION_ERROR` | A refused request or row, or a body or parameter that fails its schema; the message names each failing field by path (`items.0.title: Field required`) |
+| 422 | `LOOP`, `CONSTRAINT` | A link that would close a loop; a record that breaks a stored rule |
+| 500 | `INTERNAL_ERROR` | A fault in the app |
+
+The browser API answers a failed schema the same way. The OpenAPI document
+(`/api/openapi.json`) declares only the 200 and 422 responses of each route, and its
+`info.version` is not the app's version (`/meta` gives that); the other statuses are
+listed here. It is the final word on each field's name, type, and requiredness.
 
 Clients call the canonical host, `https://couplefins.com`; any other host answers 308,
 and a client may drop the header when it follows a redirect to another host.
 
-A token within 14 days of expiry gets `Couplefins-Token-Expires: YYYY-MM-DD` on each
-response; the header is absent otherwise. The OpenAPI document (`/api/openapi.json`) is
-the final word on each shape.
+A token near expiry gets `Couplefins-Token-Expires: YYYY-MM-DD` on each response: within
+14 days of expiry, or in the last half of its life when that is shorter (a 7-day importer
+token gets it from day 4). The header is absent otherwise. A token made without an expiry
+lives 90 days; the longest is a year.
 
 ## Roles and scopes
 
@@ -39,6 +54,15 @@ its held changes. Agents that share one token tell their changes apart by a
 self-declared `agent_label` (The remote MCP endpoint, below). Any other role name,
 `reader`, `money-push`, and `agent:<name>` among them, is refused when a token is made.
 
+A rotated token keeps working for a 7-day overlap, or until its overlap is ended on the
+Settings page, or until its own expiry if that comes first; then it answers 401.
+
+When this ships: scopes follow the role, so a `sync` token made earlier holds the six
+scopes above as soon as the app runs. A migration revokes every token of a removed role
+(`reader`, `money-push`, `agent:<name>`); they answer 401 and cannot be rotated. Make a
+new `agent-read` or `agent-write` token for each agent, and move the sync job's reader
+and money-push calls to its one `sync` token.
+
 ## Any live token
 
 ### `GET /api/ext/v1/token` (scope: any live token)
@@ -54,10 +78,11 @@ self-declared `agent_label` (The remote MCP endpoint, below). Any other role nam
 
 ### `POST /api/ext/v1/tracker/import` (scope `import:write`)
 
-One batch, applied whole or not at all. Every record carries a `key` the importer keeps
-stable (an old row ID). Records name each other by key, never by app id, and a key from
-an earlier batch resolves. A record whose key the app already holds counts as unchanged
-and adds nothing, so a batch sent twice adds nothing the second time.
+One batch, applied whole or not at all, and only while the tracker is closed: once it is
+open the import answers 409 `TRACKER_OPEN`. Every record carries a `key` the importer
+keeps stable (an old row ID). Records name each other by key, never by app id or ref, and
+a key from an earlier batch resolves. A record whose key the app already holds counts as
+unchanged and adds nothing, so a batch sent twice adds nothing the second time.
 
 ```json
 {
@@ -66,56 +91,66 @@ and adds nothing, so a batch sent twice adds nothing the second time.
                "trade": null, "license": null, "person_id": null}],
   "places":  [{"key": "room:kitchen", "name": "Kitchen", "other_names": [],
                "part_of": null, "area_key": null}],
-  "items": [{"key": "DC-12", "type": "decision", "title": "...", "status": "On hold",
-             "parent": "job:roof", "former_ids": ["DC-12", "DC-15"],
+  "items": [{"key": "job:roof", "type": "project", "title": "Replace the roof",
+             "status": "open", "owner_person_id": "<uuid>"},
+            {"key": "DC-12", "type": "decision", "title": "Pick a shingle",
+             "status": "On hold", "parent": "job:roof", "former_ids": ["DC-12", "DC-15"],
              "owner_person_id": "<uuid>", "doer": "CT-1", "waiting_on": null,
              "asked_on": null, "expect_by": null, "target": null, "firm_due": null,
              "firm_due_set_by": null, "miss_cost": null, "lead_time_days": null,
              "area_key": null, "shared_with": null, "notes": "", "pick": "one",
              "decided_by": null, "outcome": null, "fallback": null, "replaces": null,
              "merged_into": null, "places": ["room:kitchen"],
-             "dates": [{"kind": "start", "value": "2027-01-05", "source": "...",
-                        "confirmed_on": null}]}],
+             "dates": [{"kind": "start", "value": "2027-01-05", "source": "quote of Nov 3",
+                        "confirmed_on": null}]},
+            {"key": "AC-104", "type": "task", "title": "Order the underlayment",
+             "status": "open", "parent": "job:roof", "former_ids": ["AC-104"]}],
   "links":   [{"item": "AC-104", "blocker": "DC-12", "key": null}],
   "changes": [{"item": "DC-12", "at": "2026-11-01", "field": "outcome",
-               "old_value": null, "new_value": "...", "why": "...", "source": "...",
-               "key": null}]
+               "old_value": null, "new_value": "Charcoal", "why": "Recorded in the old tracker",
+               "source": "old tracker row DC-12", "key": null}]
 }
 ```
 
-- Every list is optional. Only `key`, and for items `type`, `title`, `status`, are
-  required; other fields default as shown.
+- Every list is optional, and a key the request does not name is ignored (a misspelled
+  list imports nothing and answers 200). Required fields: a party `key`, `name`, `kind`;
+  a place `key`, `name`; an item `key`, `type`, `title`, `status`; a link `item`,
+  `blocker`; a change `item`, `at`, `field`, `why`; a date `kind`, `value` (null
+  allowed). Other fields default as shown.
 - `type`: `project`, `task`, `decision`, `option`. `status`: `proposed`, `open`,
   `on_hold`, `done`, `dropped`, `decided`, `final`, `merged`, written either way ("On
-  hold" or `on_hold`). Party `kind`: `person`, `firm`, `agency`, `group`, `agent`,
-  `other`. Date `kind`: `start`, `finish`, `booked`, `started`.
-- A decision's `pick` defaults to `one`. Owners go on projects and decisions only.
+  hold" or `on_hold`): the OpenAPI document lists the stored forms only. Party `kind`:
+  `person`, `firm`, `agency`, `group`, `agent`, `other`. Date `kind`: `start`, `finish`,
+  `booked`, `started`. `shared_with`: `owners` or `viewers`. `pick`: `one` or `any`.
+- A decision's `pick` defaults to `one`. Owners go on projects and decisions only, and an
+  open project or decision needs its own owner (`Item DC-12: An open decision needs an
+  owner`, even under an owned project).
 - `decided_by` is who may settle a decision: null (either person alone), `both`, or a
   person's id; anything else, or a decider on anything but a decision, is refused, here
-  and on every other write. `not_recorded` marks a decided or final decision whose decider the old
-  record does not name; only the import sets it, and the app treats the decision as
-  settled. The Work pages and the agent tools refuse it.
+  and on every other write. `not_recorded` marks a decided or final decision whose decider
+  the old record does not name; only the import sets it, and the app treats the decision
+  as settled. The Work pages and the agent tools refuse it.
 - A link's key defaults to `<item>><blocker>`; a change's to a digest of its content.
   A change's `at` is a date (midnight UTC) or a time (no offset is UTC); it is kept in
-  the log in UTC.
-  Every imported change is recorded as the import's.
-- Refused, as a single write refuses them: a new item's former ID already in use or one
-  that reads as a ref (`W-1`, `12`), two records with one key, a key that names nothing,
-  an option not under a decision, open work under a merged item, an item merged into
-  itself, a party or place inside itself, two dates of one kind on an item, a change
-  whose `why` is blank, a decided decision with no chosen option or outcome,
-  `decided_by` `not_recorded` on anything but a decided or final decision, and a batch
-  that would close a loop.
+  the log in UTC. Every imported change is recorded as the import's.
+- Refused with 422, as a single write refuses them: a new item's former ID already in use
+  or one that reads as a ref (`W-1`, `12`), two records with one key, a key that names
+  nothing, an option not under a decision, open work under a merged item, an item merged
+  into itself, a party or place inside itself, two dates of one kind on an item, a change
+  whose `why` is blank, a decided decision with no chosen option or outcome, `decided_by`
+  `not_recorded` on anything but a decided or final decision, and a batch that would
+  close a loop. A refused batch adds nothing.
 
 Reply:
 
 ```json
-{"added":     {"items": 4, "links": 1, "parties": 1, "places": 1, "changes": 1},
+{"added":     {"items": 3, "links": 1, "parties": 1, "places": 1, "changes": 1},
  "unchanged": {"items": 0, "links": 0, "parties": 0, "places": 0, "changes": 0},
- "refs": {"DC-12": "W-3", "AC-104": "W-2"}}
+ "refs": {"job:roof": "W-1", "DC-12": "W-2", "AC-104": "W-3"}}
 ```
 
-`refs` names every item in the batch, new or not.
+`refs` names every item in the batch, new or not. Refs are unique, not consecutive: a
+refused batch, or a dry run, that drew refs leaves a gap.
 
 The import sends a fixed number of statements, about 22, whatever the batch size: one
 read per kind of lookup, one for all the new refs, and one insert per table. A batch of
@@ -131,12 +166,12 @@ client sets its timeout well above that time, and before any retry reads
 
 ```json
 {"passed": true,
- "counts": {"task": {"open": 61, "on_hold": 3}, "decision": {"open": 17}},
- "links": [{"item": "W-2", "blocker": "W-3"}],
+ "counts": {"project": {"open": 1}, "decision": {"on_hold": 1}, "task": {"open": 1}},
+ "links": [{"item": "W-3", "blocker": "W-2"}],
  "loops": [],
  "unplaced": [],
  "unowned": [],
- "former_ids": {"AC-104": "W-2", "DC-12": "W-3", "DC-15": "W-3"}}
+ "former_ids": {"AC-104": "W-3", "DC-12": "W-2", "DC-15": "W-2"}}
 ```
 
 `unplaced`: open tasks and decisions not under a project. `unowned`: those with no owner
@@ -161,9 +196,9 @@ error="invalid_token"`. The sync job does not use it.
 
 | Tool | Scope | Does |
 |---|---|---|
-| `search_work` | `tracker:read` | Items with their computed state; filter by text, type, state, open only |
-| `get_work_item` | `tracker:read` | One item in full, with dates, blockers, places, children, history |
-| `list_captures` | `tracker:read` | The open captures of the person the token acts for: `{captures: [{id, text, captured_at}]}` |
+| `search_work` | `tracker:read` | `{query, type, state, open_only}`, all optional (`open_only` defaults true): items with their computed state, filtered by text in the title or notes, type, state |
+| `get_work_item` | `tracker:read` | `{item}`: one item in full, with dates, blockers, places, children, history |
+| `list_captures` | `tracker:read` | No input: the open captures of the person the token acts for: `{captures: [{id, text, captured_at}]}` |
 | `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, agent_label, dry_run}`; each field applied, held, or refused by tier |
 | `add_work_item` | `tracker:write` | `{type, title, parent, fields, proposed, why, source, agent_label, dry_run}`; a task applies, or lands Proposed with `proposed` or a held field in `fields`; a project, decision, or option lands Proposed |
 | `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; a stale date is held |
@@ -171,25 +206,35 @@ error="invalid_token"`. The sync job does not use it.
 | `file_capture` | `tracker:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands Proposed |
 
 A token sees only the tools its scopes allow: `agent-read` the three read tools,
-`agent-write` all eight. A write tool called with an `agent-read` token answers a scope
-error and writes nothing. Each tool's listed input schema is the one its arguments are
-checked against before anything runs: a missing, unknown, or mistyped argument (a field
-of `changes` or `fields` included) is refused. A refusal is a result with `isError:
-true` and the ext routes' error body, `{"error": {"code", "message"}}`: the codes and
-the per-field message (`changes.lead_time_days: Input should be a valid integer`) are
-the ext routes' (`VALIDATION_ERROR`, `LOOP`, `NOT_FOUND`, `FORBIDDEN`, ...). `dry_run` defaults to true: a dry run is the call itself,
-rolled back, so it runs every check the call runs (a field given twice, a missing
-parent, a loop, a bad label) and keeps nothing; a ref it draws for a new item stays
-used. Every write
-needs `why` and `source`; `item` is a ref (`W-12`) or a former ID. `add_work_item`
-refuses a field given both beside `fields` and in it (`title` beside `fields.title`).
+`agent-write` all eight. A write tool called with an `agent-read` token answers
+`FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`.
+
+Each tool's listed `inputSchema` is the one its arguments are checked against before
+anything runs: a missing, unknown, or mistyped argument (a field of `changes` or
+`fields` included) is refused. A refusal is a result with `isError: true` and the ext
+routes' error body, `{"error": {"code", "message"}}`, with the ext routes' codes
+(`VALIDATION_ERROR`, `LOOP`, `NOT_FOUND`, `FORBIDDEN`, `INTERNAL_ERROR`) and, for a
+field, its path: `changes.lead_time_days: Input should be a valid integer, unable to
+parse string as an integer`.
+
+`dry_run` defaults to true: a dry run is the call itself, rolled back, so it runs every
+check the call runs (a field given twice, a missing parent, a loop, a bad label) and
+keeps nothing; a ref it draws for a new item stays used. Every write needs `why`;
+every write but `file_capture` needs `source`; `item` is a ref (`W-12`) or a former ID.
+`add_work_item` refuses a field given both beside `fields` and in it (`title` beside
+`fields.title`; `fields.status` too).
 `proposed` (default false) is for a task whose source does not state it plainly: the
 task lands Proposed, out of open counts and the first view until an owner sets it open,
 like an agent's project, decision, or option. A task a source states plainly leaves it
 out and applies at once. A field has one tier whichever tool sets it: a field in
 `fields` that `update_work_item` would hold (an owner, title, target, area, sharing, or
 a decision's settings) lands the whole new item Proposed, so it waits for its owner's
-yes with everything the agent gave it; `notes` refuses the call.
+yes with everything the agent gave it; `notes` refuses the call. `fields` and `changes`
+take these fields: `title`, `status`, `owner_person_id`, `doer_party_id`,
+`waiting_on_party_id`, `asked_on`, `expect_by`, `target`, `firm_due`,
+`firm_due_set_by_party_id`, `miss_cost`, `lead_time_days`, `area_key`, `shared_with`,
+`notes`, `pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`. A type, a
+parent, or a merge is not a field here, and any other name is refused as unknown.
 
 `agent_label` is optional: a short name the agent gives itself, 1 to 40 letters, digits,
 spaces, dots, dashes, or underscores, starting with a letter or digit (trimmed; empty
@@ -197,9 +242,28 @@ counts as none). Any other value refuses the call, which writes nothing. Each ch
 call records keeps it beside the token's name and role, and the history, the review of
 agent changes, and the export show it. It is self-declared: the app does not check it,
 so it tells apart agents that share one token and proves nothing about who wrote. The
-token's name is the only identity the app vouches for. `update_work_item`
-answers `{"ref", "dry_run", "fields": [{"field", "outcome", "old", "new", "reason"}]}`,
-where `outcome` is `applied`, `held`, `refused`, `would apply`, or `would hold`.
+token's name is the only identity the app vouches for.
+
+Replies are one JSON object in the result's text:
+
+- `search_work`: `{"count", "items": [{"ref", "type", "title", "status", "state",
+  "flags", "parent", "owner", "target", "firm_due", "former_ids"}], "truncated"}`; at
+  most 60 items, `truncated` true when there are more.
+- `get_work_item`: the search item's keys, with `notes`, `health`, `decide_by`, `dates`
+  (`{kind: {value, source}}`), `blocked_by`, `under`, `places`, and `history` (the 20
+  newest changes, each `{at, field, old, new, why, by}`).
+- `update_work_item`: `{"ref", "dry_run", "fields": [{"field", "outcome", "old", "new",
+  "reason"}]}`, where `outcome` is `applied`, `held`, `refused`, `would apply`, or
+  `would hold` (`refused` stays `refused` on a dry run).
+- `add_work_item`: `{"dry_run": false, "ref", "status"}`; on a dry run
+  `{"dry_run": true, "would_create", "status"}` with the type and the status it would
+  land at.
+- `set_work_date`: `{"dry_run", "kind", "outcome", "old", "new"}`, `outcome` `applied` or
+  `held` (`would apply`, `would hold` on a dry run). A date moves at once unless `expect`
+  names a date other than the one now stored: then it is held.
+- `add_work_blocker`: `{"dry_run": false, "linked": true}`, or `{"dry_run": true,
+  "would_link": true}`; a link that exists answers `linked` and adds nothing.
+- `file_capture`: below.
 
 `file_capture` files one open capture of the person the token acts for, in one write:
 onto an existing item (`item`, a ref or former ID), or as a new item (`type`, `title`,
@@ -207,35 +271,46 @@ and `parent` but for a project); give one or the other. A new item lands Propose
 takes no `source`: the capture is the source of every change it records, as "Captured
 on the daily notice, YYYY-MM-DD". It records the capture's words on the item (field
 `capture`, with the capture's id as `value_read`) and the item on the capture (field
-`filed_as`), and the capture leaves
-`list_captures` and the person's first view. It answers `{"dry_run", "capture", "ref",
-"new", "status"}`; on a dry run for a new item `ref` is null and `status` is the one it
-would land at. Filing onto an item changes none of its fields, so it applies at once;
-nothing is held. A capture already filed or dismissed, or another person's, is
-refused. Only a person dismisses a capture, on the Work page.
+`filed_as`), and the capture leaves `list_captures` and the person's first view. It
+answers `{"dry_run", "capture", "ref", "new", "status"}`; on a dry run for a new item
+`ref` is null and `status` is the one it would land at. Filing onto an item changes none
+of its fields, so it applies at once; nothing is held. A capture already filed or
+dismissed, or another person's, is refused. Only a person dismisses a capture, on the
+Work page.
 
-Tiers: at once, a `status` move on open work (`open` and `on_hold` to each other, and
-either to `done`, but a decision or option is never done), `doer_party_id`,
-`waiting_on_party_id`, `asked_on`, `expect_by`, `firm_due` with its setter and
-`miss_cost`, `lead_time_days`, dates, blockers. Held for the person the token acts for:
-`owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `status` `dropped` from
-open or on hold, `pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`,
-and any field whose `expect` no longer matches. Refused: `notes`; any other `status`
-move: a yes or no to a Proposed item (its owner's answer), reopening done or dropped
-work, a move to or from `decided`, `final`, or `merged` (an agent never chooses; a
-person reopens a decision with Reopen), and `done` on a decision or option; and
-`decided_by` `not_recorded` (only the import sets it; the whole call is refused and
-writes nothing). The moves are one table for people and agents
-(`src/domain/work_tiers.py`): a person moves among Proposed, open, on hold, done, and
-dropped, and a new item starts Proposed, open, or on hold.
+Tiers. A change applies at once, is held for the person the token acts for, or is
+refused; a call of `update_work_item` answers each field's outcome.
+
+- At once: `doer_party_id`, `waiting_on_party_id`, `asked_on`, `expect_by`, `firm_due`
+  with its setter and `miss_cost`, `lead_time_days`, dates, blockers, and the status
+  moves below.
+- Held: `owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `pick`,
+  `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, any field whose `expect`
+  no longer matches, and `status` `dropped` from open or on hold.
+- Refused: `notes`, and any status move not listed below. A refused field in a call
+  with other fields answers `refused` for it; a call whose every field is refused is an
+  error naming why. A change no one could settle, held parts included, refuses the whole
+  call, and so does `decided_by` `not_recorded` (only the import sets it).
+
+Status moves are one table for people and agents (`STATUS_MOVES` in
+`src/domain/work_tiers.py`). An agent's moves: `open` and `on_hold` to each other, and
+either to `done` (never a decision or option), apply; either to `dropped` is held. A
+new task lands open (or Proposed, as above); a new project, decision, or option lands
+Proposed. Every other move is refused: to `proposed`, out of `proposed` (the owner's
+yes or no), out of `done`, `dropped`, or `merged`, to or from `decided` or `final` (an
+agent never chooses; a person reopens a decision with Reopen), to `merged`, and `done`
+on a decision or option. A person moves among `proposed`, `open`, `on_hold`, `done`, and
+`dropped`, and a new item starts `proposed`, `open`, or `on_hold`; a person's move out of
+`decided` or `final` answers 422 "Reopen the decision to change its status".
 
 ## The read-only copy (v1.17.4)
 
 ### `GET /api/ext/v1/tracker/version` (scope `tracker:read`)
 
 `{"version": "<id of the newest change>"}`, or `null` before the first change. Answered
-from the app's memory: no database query once loaded at boot. Compare as text; fetch the
-export only when it differs.
+from the app's memory: no database query once loaded at boot; it is read from the change
+log after each write, so it always names the export's `version`. Compare as text; fetch
+the export only when it differs.
 
 ### `GET /api/ext/v1/tracker/export` (scope `tracker:export`)
 
@@ -246,23 +321,36 @@ through the MCP tools and `open-items`.
 ```json
 {"version": "...", "exported_at": "...",
  "items": [...], "parties": [...], "places": [...], "priority_lists": [...],
- "captures": [], "changes": [...]}
+ "captures": [...], "changes": [...]}
 ```
 
 Items are sorted by ref, the rest by id. Every key is always present, `null` when unset.
 An item record, in this key order:
 
 `ref` (`W-n`), `former_ids`, `title`, `type`, `status` (stored form: `on_hold`, not "On
-hold"), `state` (computed: `inactive`, `blocked`, `waiting`, `ready`, `underway`, `late`,
-or for projects `not_started`, `underway`, and for any item its status when that decides),
-`flags`, `owner` (`{person_id, name}`, inherited from the item's project or decision),
-`parent` (`{ref, name}`), `blocked_by` (`[{ref, name}]`), `places` (`[{id, name}]`),
-`doer` and `waiting_on` (`{id, name, person_ids}`), `asked_on`, `expect_by`, `target`,
-`firm_due`, `firm_due_set_by` (`{id, name, person_ids}`), `miss_cost`, `lead_time_days`,
-`start`, `finish`, `booked`, `started` (each `{value, source, confirmed_on}`),
-`starts_after`, `forecast`, `health`, `undated`, `decide_by`, `area` (inherited),
-`area_key` (its own), `shared_with`, `pick`, `decided_by`, `outcome`, `merged_into`
-(`{ref, name}`), `notes`, `created_at`.
+hold"), `state`, `flags`, `owner` (`{person_id, name}`, inherited from the item's project
+or decision), `parent` (`{ref, name}`), `blocked_by` (`[{ref, name}]`), `places`
+(`[{id, name}]`), `doer` and `waiting_on` (`{id, name, person_ids}`), `asked_on`,
+`expect_by`, `target`, `firm_due`, `firm_due_set_by` (`{id, name, person_ids}`),
+`miss_cost`, `lead_time_days`, `start`, `finish`, `booked`, `started` (each `{value,
+source, confirmed_on}`), `starts_after`, `forecast`, `health`, `undated`, `decide_by`,
+`area` (inherited), `area_key` (its own), `shared_with`, `pick`, `decided_by`, `outcome`,
+`merged_into` (`{ref, name}`), `notes`, `created_at`.
+
+The OpenAPI document types these as plain strings; the values are:
+
+- `type`: `project`, `task`, `decision`, `option`. `status`: `proposed`, `open`,
+  `on_hold`, `done`, `dropped`, `decided`, `final`, `merged`.
+- `state` (computed): `proposed`, `on_hold`, `inactive`, `blocked`, `waiting`, `ready`,
+  `underway`, `late`, `open`, `decided`, `final`, `not_started`, `done`, `dropped`,
+  `merged`. A task is `ready`, `blocked`, `waiting`, `underway`, `late`, or `inactive`
+  while it is open; a project is `not_started` or `underway`; an open decision or option is `open`; any
+  other item shows its status.
+- `flags`, each self-clearing: `no_news`, `not_confirmed`, `waiting_overdue`,
+  `started_unchosen`. `health` (projects): `on_track`, `at_risk`, `late`, `not_known`,
+  else null.
+- `shared_with`: `owners` or `viewers`; `pick`: `one` or `any`; a party's `kind`:
+  `person`, `firm`, `agency`, `group`, `agent`, `other`.
 
 `person_ids` names the household people a party stands for: a party with a `person_id`
 names that person; a group names its members that are people (Alice and Bob for a group
@@ -272,6 +360,8 @@ A party: `id`, `name`, `kind`, `other_names`, `member_of`, `reach_by`, `referred
 (each `{id, name}`), `trade`, `license`, `person_ids`. A place: `id`, `name`,
 `other_names`, `part_of` (`{id, name}`), `area_key`. A priority list: `id`, `writer`
 (`{person_id, name}`), `written_at`, `steps` (`[{position, text, items: [{ref, name}]}]`).
+A capture: `id`, `person_id`, `text`, `captured_at`, `filed_as` (the item's ref once
+filed), `dismissed_reason`.
 A change: `id`, `at`, `actor_kind`, `person_id`, `for_person_id`, `token_name`, `role`,
 `agent_label` (the label an agent sent with the write, self-declared and not proof of
 who wrote; null otherwise), `channel`, `record_table`, `record_id`, `field`,
@@ -344,7 +434,7 @@ id.
 - `payer_person_id` is null on a joint account's row. `depositor_person_id` is set only
   on a joint row (whose deposit it is).
 - `shares` is the row's split on every row, whatever its group kind, one entry per
-  person in `meta`'s order: a personal row splits between its payer
+  person, in no fixed order (match on `person_id`): a personal row splits between its payer
   (`payer_percentage`) and the partner; a joint deposit with a depositor is the
   depositor's alone; any other joint row splits by its owner shares, 50/50 by default.
   Percentages sum to 100. Each amount has the row's sign and the amounts sum to
@@ -417,7 +507,8 @@ positive amount, or null for zero.
 document. `tests/contract/test_ext_v1_contract.py` fails when the app removes a path,
 method, parameter, response, or field from it, makes a field optional, changes a type
 (nullability included), or adds a required parameter; added paths, fields, and optional
-parameters pass. After an additive change, refresh the snapshot with
+parameters pass. It does not compare enum values: removing or renaming a value passes, so
+check each by hand. After an additive change, refresh the snapshot with
 `uv run python -m tests.contract.ext_contract`.
 
 ## The plan model's push (v1.17.7)
@@ -429,24 +520,36 @@ parameters pass. After an additive change, refresh the snapshot with
  "areas": [{"area_key": "yard", "name": "Yard", "budget": "10000.00", "committed": "2500.50",
             "forecast": "10700.00", "spent": null}],
  "lines": [{"line_key": "L1", "area_key": "yard", "label": "Gravel base",
-            "item_ref": "W-12", "low": "500", "high": "1000", "basis": "quote",
-            "committed": null, "paid": null, "forecast": "800", "payee": null}]}
+            "item_ref": "W-14", "low": "500", "high": "1000", "basis": "quote",
+            "committed": null, "paid": null, "forecast": "800", "payee": null},
+           {"line_key": "L3", "area_key": "yard", "label": "Edging", "item_ref": "W-99"}]}
 ```
 
 One push is one `as_of` for both kinds, stored whole in one transaction; every push is
 kept, and a later push for the same date wins on read. Money is a decimal string or
-null: finite, under a trillion either way (at most 12 whole digits), with at most two
-decimal places, as `-?\d{1,12}(\.\d{1,2})?`. Any other figure (`NaN`, `Infinity`,
-`1E+1000000`, `12.345`) refuses the push with 422 `VALIDATION_ERROR`. A line names exactly one area, which must be one of the push's areas (a missing,
-empty, list-valued, or unknown `area_key` gets 422). `item_ref` is a ref (`W-12`), a
-former ID, or null; one that names no item is kept and listed in `unmatched`. The push
-is outside the "tracker closed" switch.
+null, finite, under a trillion either way (at most 12 whole digits), with at most two
+decimal places: the OpenAPI pattern is `-?\d{1,12}(\.\d{1,2})?`. The app also reads a
+JSON number (`100`), an exponent form (`"1E+3"`), and surrounding spaces as the figure
+they mean; a client sends the string form. Any figure out of bounds (`NaN`, `Infinity`,
+`1E+1000000`, `12.345`) refuses the push with 422 `VALIDATION_ERROR`. A line names
+exactly one area, which must be one of the push's areas (a missing, empty, list-valued,
+or unknown `area_key` gets 422). `item_ref` is a ref (`W-12`), a former ID, or null; one
+that names no item is kept and listed in `unmatched`. The push is outside the "tracker
+closed" switch.
 
 Reply: the stored push, each figure a decimal string with two places (`"500"` comes
 back as `"500.00"`).
 
 ```json
-{"as_of": "2026-12-01", "received_at": "...", "areas": [...], "lines": [...],
+{"as_of": "2026-12-01", "received_at": "2026-12-12T03:25:55.609155Z",
+ "areas": [{"area_key": "yard", "name": "Yard", "budget": "10000.00",
+            "committed": "2500.50", "forecast": "10700.00", "spent": null}],
+ "lines": [{"line_key": "L1", "area_key": "yard", "item_ref": "W-14",
+            "label": "Gravel base", "low": "500.00", "high": "1000.00", "basis": "quote",
+            "committed": null, "paid": null, "forecast": "800.00", "payee": null},
+           {"line_key": "L3", "area_key": "yard", "item_ref": "W-99", "label": "Edging",
+            "low": null, "high": null, "basis": null, "committed": null, "paid": null,
+            "forecast": null, "payee": null}],
  "unmatched": ["L3"]}
 ```
 
@@ -454,46 +557,47 @@ back as `"500.00"`).
 
 Both scopes are the `sync` role's.
 
-### `GET /api/ext/v1/tracker/notices?date=YYYY-MM-DD` (scope `notices:read`)
+### `GET /api/ext/v1/tracker/notices[?date=YYYY-MM-DD]` (scope `notices:read`)
 
 ```json
-{"date": "2026-12-10",
+{"date": "2026-12-13",
  "notices": [
    {"person_id": "<alice>", "name": "Alice",
     "sections": [
-      {"heading": "New since Dec 9",
-       "lines": ["Clear the brush · Marked done by Bob",
-                 "Add a gate spring · Proposed by checker"]},
+      {"heading": "New since Dec 12",
+       "lines": ["Paint the gate · Added by writer-t (self-declared: checker)",
+                 "Naive thing · Proposed by writer-t (self-declared: checker)",
+                 "Buy flashing · Put on hold by writer-t (self-declared: checker)",
+                 "and 3 more"]},
       {"heading": "Needs you",
-       "lines": ["Buy posts · Fence · Due Dec 1 · Late",
-                 "Fence quote · Fence · Waits on: Oak Fence Co, asked Nov 2 · Asked Nov 2, no answer in two weeks. Ask again?",
-                 "Paint the gate · Fence · Due Dec 15",
-                 "and 1 more"]},
+       "lines": ["Buy nails · Replace the roof · Say yes or no",
+                 "Buy tar · Replace the roof · Say yes or no",
+                 "Fence · Say yes or no",
+                 "and 2 more"]},
       {"heading": "On the Work page",
-       "lines": ["1 to decide", "1 capture to file"]}],
-    "reminders": [{"ref": "W-2", "text": "Buy posts"},
-                  {"ref": "W-3", "text": "Fence quote"},
-                  {"ref": "W-7", "text": "Paint the gate"},
-                  {"ref": null, "text": "1 to decide"}]},
+       "lines": ["4 changes held for you", "8 agent changes on your items"]}],
+    "reminders": [{"ref": "W-14", "text": "Paint the gate"}]},
    {"person_id": "<bob>", "name": "Bob",
     "sections": [
-      {"heading": "New since Dec 9", "lines": ["Paint the gate · Added by Alice"]},
-      {"heading": "Needs you", "lines": ["Paint the gate · Fence · Due Dec 15"]},
-      {"heading": "On the Work page", "lines": ["1 to decide"]}],
-    "reminders": [{"ref": "W-7", "text": "Paint the gate"},
-                  {"ref": null, "text": "1 to decide"}]}]}
+      {"heading": "New since Dec 12",
+       "lines": ["Fence · Proposed by writer-t (self-declared: checker)"]},
+      {"heading": "Needs you", "lines": ["Fence · Say yes or no"]},
+      {"heading": "On the Work page", "lines": ["1 agent change on your items"]}],
+    "reminders": []}]}
 ```
 
 One notice per person, as of the start of `date` in the household's time zone
-(`HOUSEHOLD__TIME_ZONE`; default today there). It is the
-person's first view, shorter: the same rule picks what needs them, in the same words.
+(`HOUSEHOLD__TIME_ZONE`, an IANA name, default `UTC`); `date` defaults to today there. It
+is the person's first view, shorter: the same rule picks what needs them, in the same
+words.
 
 `sections`, in this order, empty ones left out:
 
 - `New since <day>`: the person's items that the other person or an agent changed on
   the day before `date`, newest first, each as "<title> · <what> by <who>" (Added,
   Proposed, Marked done, Dropped, Put on hold, Set open, Decided, Confirmed, Merged, or
-  Changed). A quiet day has no such section.
+  Changed). <who> is a person's name, or an agent's token name, followed by "(self-declared:
+  <label>)" when the agent sent an `agent_label`. A quiet day has no such section.
 - `Needs you`: the first view's Needs you (the person's late, flagged, and due-soon
   tasks, then Proposed items, then their other ready tasks), each as title, project
   and date, what it waits on, and its flag, else "Late".
@@ -523,23 +627,31 @@ What the sync job changes:
 
 ### `POST /api/ext/v1/tracker/items/{ref}/done` and `/undone` (scope `notices:reply`)
 
-Body `{"person_id", "event_id", "at"}`. Reply `{"ref", "status", "state"}` with `state`
-`applied` or `held`. Idempotent on `event_id`: a retried send gets the same reply and
-lands once; an `event_id` already used by another kind of event (a capture, a tick, an
-untick) is refused with 422. A tick marks a task or project done, never a decision
-(422): a decision settles on the Work page. A tick marks the item done as that person with channel `notice`; an untick
-reverses that person's own tick when nothing changed the item since, else it is held
-for that person with both values. A person who neither owns nor does the item gets 403;
-an unknown ref 404; a rule refusal (open work under it) 422. Changes are stamped when
-they land; `at` (the phone's time) is kept with the event.
+Body `{"person_id", "event_id", "at"}`, all required. Reply `{"ref", "status", "state"}`
+with `status` the item's status after the call and `state` `applied` or `held`:
+
+```json
+{"ref": "W-3", "status": "done", "state": "applied"}
+```
+
+Idempotent on `event_id`: a retried send gets the same reply and lands once; an
+`event_id` already used by another kind of event (a capture, a tick, an untick) is
+refused with 422. A tick marks a task or project done, never a decision (422): a decision
+settles on the Work page. A tick marks the item done as that person with channel
+`notice`; an untick reverses that person's own tick when nothing changed the item since,
+else it is held for that person with both values (so an untick of an item that person
+never ticked answers `held`, with the status unchanged). A person who neither owns nor
+does the item gets 403; an unknown ref 404; a rule refusal (open work under it) 422.
+Changes are stamped when they land; `at` (the phone's time) is kept with the event.
 
 ### `POST /api/ext/v1/tracker/captures` (scope `notices:reply`)
 
-Body `{"person_id", "event_id", "text", "at"}`. Reply `{"id"}`. Idempotent on
-`event_id`. The capture waits on that person's first view until it is filed (onto an
-item or as a new one, by that person or by an agent through `file_capture`) or
-dismissed with a reason; it is in the export's `captures`, with `filed_as` (a ref) once
-filed. There is no ext route to file one: the sync job only sends captures.
+Body `{"person_id", "event_id", "text", "at"}`, all required. Reply `{"id"}`.
+Idempotent on `event_id`. A `person_id` that is no household person answers 409
+`CONFLICT`. The capture waits on that person's first view until it is filed (onto an
+item or as a new one, by that person or by an agent through `file_capture`) or dismissed
+with a reason; it is in the export's `captures`, with `filed_as` (a ref) once filed.
+There is no ext route to file one: the sync job only sends captures.
 
 ### `GET /api/ext/v1/tracker/open-items` (scope `tracker:read`)
 
