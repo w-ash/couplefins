@@ -45,6 +45,7 @@ from src.domain.exceptions import (
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.work_graph import find_loop
+from src.domain.work_tiers import status_refusal, status_tier
 
 ITEMS: Final = "work_items"
 LINKS: Final = "work_links"
@@ -318,6 +319,7 @@ async def insert_item(
     """Save a new item with a new ref, under every rule, and record a change per field
     set. The caller saves the changes and commits."""
     check_updatable(command.fields)
+    check_status_move(command.ctx.actor, command.type, None, command.status)
     await check_item_parent(uow, command.type, command.parent_id)
     pick: Pick | None = "one" if command.type == "decision" else None
     named = {
@@ -422,6 +424,16 @@ async def require_fallback(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
         as_validation_error(check_fallback, item, option)
 
 
+def check_status_move(
+    actor: Actor, item_type: ItemType, old: ItemStatus | None, new: object
+) -> None:
+    """Raise ValidationError unless the writer may make this status move at once
+    (``STATUS_MOVES``): an agent by an agent's tier, anyone else by a person's."""
+    writer = "agent" if actor.kind == "agent" else "person"
+    if status_tier(writer, item_type, old, new) != "apply":
+        raise ValidationError(status_refusal(item_type, old, new))
+
+
 def check_updatable(fields: Mapping[str, object]) -> None:
     """Raise ValidationError for a field a plain write may not set, and for a decider
     set to not recorded, which only the import sets."""
@@ -447,11 +459,8 @@ async def apply_item_changes(
     ``reverses`` names the change these undo.
     """
     check_updatable(changes)
-    new_status = changes.get("status")
-    if new_status in {"decided", "final"}:
-        raise ValidationError("Record a decision's choice with Choose")
-    if new_status == "merged":
-        raise ValidationError("Merge an item with Merge")
+    if "status" in changes:
+        check_status_move(recorder.ctx.actor, item.type, item.status, changes["status"])
     updated = patched(item, changes)
     if updated.status == "done" and item.status != "done":
         await _check_done(uow, updated)

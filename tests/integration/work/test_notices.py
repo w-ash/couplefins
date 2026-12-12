@@ -375,7 +375,12 @@ async def test_capture_shows_on_first_view_then_files_into_an_item(
 async def test_open_items_for_the_checker(work: WorkApi) -> None:
     project = await work.create("project", "Fence")
     open_task = await work.create("task", "Buy posts", project)
-    await work.create("task", "Old job", project, status="done")
+    old_job = await work.create("task", "Old job", project)
+    await work.client.patch(
+        f"/api/v1/work/items/{old_job}",
+        json={"changes": {"status": "done"}, "why": "Finished"},
+        auth=work.auth,
+    )
     await work.set_date(
         open_task,
         "started",

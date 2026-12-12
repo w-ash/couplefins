@@ -196,14 +196,20 @@ would land at. Filing onto an item changes none of its fields, so it applies at 
 nothing is held. A capture already filed or dismissed, or another person's, is
 refused. Only a person dismisses a capture, on the Work page.
 
-Tiers: at once, `status` (`open`, `on_hold`, `done`), `doer_party_id`,
+Tiers: at once, a `status` move on open work (`open` and `on_hold` to each other, and
+either to `done`, but a decision or option is never done), `doer_party_id`,
 `waiting_on_party_id`, `asked_on`, `expect_by`, `firm_due` with its setter and
 `miss_cost`, `lead_time_days`, dates, blockers. Held for the person the token acts for:
-`owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `status` `dropped`,
-`pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, and any field
-whose `expect` no longer matches. Refused: `notes`, `status` `decided`, `final`, or
-`merged` (an agent never chooses), and `decided_by` `not_recorded` (only the import sets
-it; the whole call is refused and writes nothing).
+`owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `status` `dropped` from
+open or on hold, `pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`,
+and any field whose `expect` no longer matches. Refused: `notes`; any other `status`
+move: a yes or no to a Proposed item (its owner's answer), reopening done or dropped
+work, a move to or from `decided`, `final`, or `merged` (an agent never chooses; a
+person reopens a decision with Reopen), and `done` on a decision or option; and
+`decided_by` `not_recorded` (only the import sets it; the whole call is refused and
+writes nothing). The moves are one table for people and agents
+(`src/domain/work_tiers.py`): a person moves among Proposed, open, on hold, done, and
+dropped, and a new item starts Proposed, open, or on hold.
 
 ## The read-only copy (v1.17.4)
 

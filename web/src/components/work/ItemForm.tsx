@@ -25,6 +25,7 @@ import {
   PICK_LABELS,
   SETTABLE_STATUSES,
   STATUS_LABELS,
+  settableStatuses,
   TYPE_LABELS,
 } from "@/lib/work";
 import { WhyField, whyOrDefault } from "./WhyField";
@@ -148,11 +149,10 @@ export function ItemForm({
   const set = (field: FormField) => (value: string) =>
     setDraft((d) => ({ ...d, [field]: value }));
   const owns = type === "project" || type === "decision";
-  const settable: ItemStatus[] = SETTABLE_STATUSES.includes(
-    original.status as ItemStatus,
-  )
-    ? SETTABLE_STATUSES
-    : [original.status as ItemStatus, ...SETTABLE_STATUSES];
+  const allowed = settableStatuses(type, item === null);
+  const settable: ItemStatus[] = allowed.includes(original.status as ItemStatus)
+    ? allowed
+    : [original.status as ItemStatus, ...allowed];
 
   function save() {
     if (item) {

@@ -57,6 +57,18 @@ export const SETTABLE_STATUSES: ItemStatus[] = [
   "dropped",
 ];
 
+/**
+ * The statuses a person may give an item of this type in the form, as the server's
+ * status moves allow: a new item starts Proposed, open, or on hold, and a decision or
+ * option is never done (it settles with Choose, or is dropped).
+ */
+export function settableStatuses(type: ItemType, isNew: boolean): ItemStatus[] {
+  const statuses = isNew ? SETTABLE_STATUSES.slice(0, 3) : SETTABLE_STATUSES;
+  return type === "decision" || type === "option"
+    ? statuses.filter((s) => s !== "done")
+    : statuses;
+}
+
 export const TYPE_LABELS: Record<ItemType, string> = {
   project: "Project",
   task: "Task",

@@ -1,24 +1,18 @@
-"""Agent writes, by tier: each change applies at once, is held for the person the token
-acts for, or is refused (the "who may change what" table in docs/backlog/v1.17.x.md).
+"""Agent writes, by tier (``src/domain/work_tiers.py``): each change applies at once, is
+held for the person the token acts for, or is refused.
 
-- At once: what a source states plainly: status (done needs a source showing the work
-  done, rule 12), dates with a why, waits, the doer, blockers, places, parties, a firm due
-  from the party that set it, lead time, and new tasks.
-- Held: owner; type and parent; merge; drop; a decision's outcome and settings; area;
-  title, target, and sharing; and any stale write (the agent read a value that has since
-  changed). New projects, decisions, and options, and a new task whose source is
-  unclear, land Proposed, outside counts until an owner says yes.
-- Never: choosing an option, a person's notes, and deletes.
+Type, parent, and merge are not plain fields and are refused here. A field whose value
+changed since the agent read it (``expect``) is held. A new project, decision, or
+option, and a new task whose source is unclear, land Proposed until an owner says yes.
 
-Every agent write carries why, source, and the values the agent read (``expect``), and
-``dry_run`` (default true) reports what would apply, be held, or be refused without
-writing anything.
+Every agent write carries why and source, and ``dry_run`` (default true) reports what
+would apply, be held, or be refused without writing anything.
 """
 
 from collections.abc import Mapping
 from datetime import date
 from types import MappingProxyType
-from typing import Final, Literal
+from typing import Literal
 from uuid import UUID
 
 from attrs import define
@@ -40,36 +34,7 @@ from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import DateKind, ItemStatus, ItemType, WorkItem
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-
-type Tier = Literal["apply", "hold", "refuse"]
-
-AT_ONCE: Final = frozenset({
-    "status",
-    "doer_party_id",
-    "waiting_on_party_id",
-    "asked_on",
-    "expect_by",
-    "firm_due",
-    "firm_due_set_by_party_id",
-    "miss_cost",
-    "lead_time_days",
-})
-NEVER: Final = frozenset({"notes"})
-# Statuses an agent sets at once; dropping is held, and a decision's choice is never
-# an agent's to make.
-_AGENT_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"open", "on_hold", "done"})
-
-
-def tier_of(field: str, value: object) -> Tier:
-    if field in NEVER:
-        return "refuse"
-    if field == "status":
-        if value in {"decided", "final", "merged"}:
-            return "refuse"
-        return "apply" if value in _AGENT_STATUSES else "hold"
-    if field in AT_ONCE:
-        return "apply"
-    return "hold"
+from src.domain.work_tiers import NEVER, status_refusal, status_tier, tier_of
 
 
 @define(frozen=True, slots=True)
@@ -115,10 +80,14 @@ async def agent_update_item(
     for name, value in changes.items():
         current = as_text(field_value(item, name))
         new = as_text(value)
-        tier = tier_of(name, value)
+        tier = tier_of(item.type, item.status, name, value)
         read = expect.get(name, current)
         if tier == "refuse":
-            reason = "a person's notes" if name in NEVER else "not an agent's to set"
+            reason = (
+                "a person's notes"
+                if name in NEVER
+                else status_refusal(item.type, item.status, value)
+            )
             outcomes.append(FieldOutcome(name, "refused", current, new, reason))
             continue
         if read != current:
@@ -180,9 +149,11 @@ class AgentCreateResult:
 
 
 def agent_create_status(item_type: ItemType, proposed: bool = False) -> ItemStatus:
-    """A new task lands open unless ``proposed``; a new project, decision, or option
-    lands Proposed."""
-    return "open" if item_type == "task" and not proposed else "proposed"
+    """The status an agent's new item lands at: open, unless ``proposed`` or the move
+    to open is held for its type (``TYPE_MOVES``), when it lands Proposed."""
+    if proposed or status_tier("agent", item_type, None, "open") != "apply":
+        return "proposed"
+    return "open"
 
 
 async def agent_create_item(

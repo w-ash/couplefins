@@ -721,6 +721,156 @@ class TestChangeRecordsAndTiers:
             await restarted.aclose()
 
 
+async def _web_item(
+    client: AsyncClient, auth: CookieAuth, type_: str, title: str, parent: str, **body
+) -> str:
+    response = await client.post(
+        "/api/v1/work/items",
+        json={"type": type_, "title": title, "parent_id": parent, "why": "w", **body},
+        auth=auth,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+class TestStatusMoves:
+    """An agent does what a doer does to open work; the rest is a person's, or Choose's."""
+
+    async def test_an_agent_moves_only_open_work(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice = persons[0]["id"]
+            project, _ = await _project_with_task(client, auth, alice)
+            decision = await _web_item(
+                client, auth, "decision", "Pick roof", project,
+                fields={"owner_person_id": alice},
+            )  # fmt: skip
+            metal = await _web_item(client, auth, "option", "Metal", decision)
+            await _web_item(client, auth, "option", "Shingle", decision)
+            chose = await client.post(
+                f"/api/v1/work/decisions/{decision}/choose",
+                json={"option_ids": [metal], "why": "w"},
+                auth=auth,
+            )
+            assert chose.status_code == 200, chose.text
+            await client.post(
+                f"/api/v1/work/decisions/{decision}/confirm", json={"why": "w"},
+                auth=await login_as_bob(client),
+            )  # fmt: skip
+            await _web_item(
+                client, auth, "decision", "Pick paint", project,
+                fields={"owner_person_id": alice},
+            )  # fmt: skip
+            await _web_item(
+                client, auth, "task", "Maybe paint", project, status="proposed"
+            )
+            dropped = await _web_item(client, auth, "task", "Old idea", project)
+            await client.patch(
+                f"/api/v1/work/items/{dropped}",
+                json={"changes": {"status": "dropped"}, "why": "no"},
+                auth=auth,
+            )
+            writer = await agent_token(client, auth, alice, write=True)
+            client.cookies.clear()
+            found = await call(client, writer, "search_work", open_only=False)
+            refs = {i["title"]: i["ref"] for i in found["items"]}
+
+            async def move(title: str, status: str) -> dict:
+                return await call(
+                    client, writer, "update_work_item", item=refs[title],
+                    changes={"status": status}, why="mail says so", source="mail 1",
+                    dry_run=False,
+                )  # fmt: skip
+
+            for title, status in (
+                ("Pick roof", "open"),
+                ("Old idea", "open"),
+                ("Maybe paint", "open"),
+                ("Pick paint", "done"),
+            ):
+                refused = await move(title, status)
+                assert "error" in refused, (title, refused)
+            assert (await move("Level the base", "on_hold"))["fields"][0][
+                "outcome"
+            ] == "applied"
+            assert (await move("Level the base", "dropped"))["fields"][0][
+                "outcome"
+            ] == "held"
+            tracker = (await client.get("/api/v1/work/tracker", auth=auth)).json()
+            assert {i["title"]: i["status"] for i in tracker["items"]} == {
+                "Shed": "open",
+                "Level the base": "on_hold",
+                "Pick roof": "final",
+                "Metal": "decided",
+                "Shingle": "dropped",
+                "Pick paint": "open",
+                "Maybe paint": "proposed",
+                "Old idea": "dropped",
+            }
+
+    async def test_a_person_reopens_a_decision_only_with_reopen(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            project, _ = await _project_with_task(client, auth, persons[0]["id"])
+            decision = await _web_item(
+                client, auth, "decision", "Pick roof", project,
+                fields={"owner_person_id": persons[0]["id"]},
+            )  # fmt: skip
+            metal = await _web_item(client, auth, "option", "Metal", decision)
+            await client.post(
+                f"/api/v1/work/decisions/{decision}/choose",
+                json={"option_ids": [metal], "why": "w"},
+                auth=auth,
+            )
+            patched = await client.patch(
+                f"/api/v1/work/items/{decision}",
+                json={"changes": {"status": "open"}, "why": "rethink"},
+                auth=auth,
+            )
+            assert patched.status_code == 422
+            assert "Reopen" in patched.text
+
+    @pytest.mark.parametrize("status", ["decided", "final", "done", "dropped"])
+    async def test_a_new_decision_starts_undecided(self, status: str) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            project, _ = await _project_with_task(client, auth, persons[0]["id"])
+            response = await client.post(
+                "/api/v1/work/items",
+                json={
+                    "type": "decision",
+                    "title": "Final at birth",
+                    "parent_id": project,
+                    "status": status,
+                    "why": "w",
+                    "fields": {"owner_person_id": persons[0]["id"]},
+                },
+                auth=auth,
+            )
+            assert response.status_code == 422, response.text
+
+    async def test_a_tick_does_not_close_a_decision(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice = persons[0]["id"]
+            project, _ = await _project_with_task(client, auth, alice)
+            decision = await _web_item(
+                client, auth, "decision", "Pick", project,
+                fields={"owner_person_id": alice},
+            )  # fmt: skip
+            _, sync = await create_token(client, auth, name="sync", role="sync")
+            writer = await agent_token(client, auth, alice, write=True)
+            client.cookies.clear()
+            ref = await _ref(client, writer, "Pick")
+            ticked = await client.post(
+                f"/api/ext/v1/tracker/items/{ref}/done",
+                json={"person_id": alice, "event_id": "d1", "at": NOW},
+                auth=sync,
+            )
+            assert ticked.status_code == 422, ticked.text
+            assert (await _item(client, auth, decision))["status"] == "open"
+
+
 class TestStaleWrites:
     async def test_agent_stale_write_is_held_while_a_persons_applies(self) -> None:
         async with mcp_app() as client:
