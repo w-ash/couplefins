@@ -7,7 +7,7 @@
 
 export type GetSettlementCandidatesParams = {
   /**
-   * @exclusiveMinimum -1000000000000
+   * @exclusiveMinimum 0
    * @exclusiveMaximum 1000000000000
    */
   amount: number;

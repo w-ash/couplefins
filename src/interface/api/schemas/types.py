@@ -54,6 +54,25 @@ MoneyInput = Annotated[
 ]
 
 
+def _check_positive(value: Decimal) -> Decimal:
+    if value <= 0:
+        raise ValueError("an amount is more than zero")
+    return value
+
+
+# A money amount of at least one cent. The check runs on the rounded value, the
+# one that is stored.
+PositiveMoneyInput = Annotated[
+    MoneyInput,
+    AfterValidator(_check_positive),
+    WithJsonSchema({
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "exclusiveMaximum": _LIMIT,
+    }),
+]
+
+
 def _check_percent(value: Decimal) -> Decimal:
     if not value.is_finite() or not 0 <= value <= _FULL:
         raise ValueError(f"a percent is from 0 to {_FULL}")

@@ -369,3 +369,21 @@ async def test_mark_transaction_link_hygiene(
     again = await client.delete(unlink_path, auth=couple.alice)
     assert again.status_code == 404
     assert "not linked" in again.json()["error"]["message"]
+
+
+@pytest.mark.parametrize("amount", [0, -5, 0.004])
+async def test_a_settlement_amount_that_is_not_positive_once_rounded_is_refused(
+    client: AsyncClient, couple: Couple, amount: float
+) -> None:
+    body = {
+        "amount": amount,
+        "from_person_id": couple.bob_id,
+        "to_person_id": couple.alice_id,
+        "method": "Venmo",
+        "covered_months": [{"year": 2026, "month": 1}],
+    }
+    record = await client.post("/api/v1/settlements", json=body, auth=couple.bob)
+    candidates = await client.get(
+        "/api/v1/settlements/candidates", params={"amount": amount}, auth=couple.alice
+    )
+    assert (record.status_code, candidates.status_code) == (422, 422)

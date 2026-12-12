@@ -370,4 +370,4 @@ async def test_a_bulk_edit_needs_rows_and_tags(
         method, f"/api/v1/transactions{path}", json=body, auth=couple.alice
     )
     assert response.status_code == 422
-    assert "at least 1 item" in str(response.json()["detail"])
+    assert "at least 1 item" in response.json()["error"]["message"]

@@ -10,7 +10,8 @@ scope; 409 `TRACKER_CLOSED` for a tracker write before the cutover, and
 `TRACKER_OPEN` for an import after it; 422 for a refused
 request or row, with `code` `VALIDATION_ERROR`, `LOOP`, or `CONSTRAINT` and a plain
 message. A body or parameter that fails its schema is `VALIDATION_ERROR` too, and its
-message names each failing field by path (`items.0.title: Field required`).
+message names each failing field by path (`items.0.title: Field required`). The
+browser API answers a failed schema the same way.
 
 Clients call the canonical host, `https://couplefins.com`; any other host answers 308,
 and a client may drop the header when it follows a redirect to another host.

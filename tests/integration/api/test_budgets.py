@@ -451,7 +451,7 @@ async def test_save_budget_refuses_bounds(
         auth=couple.alice,
     )
     assert response.status_code == 422
-    assert "detail" in response.json()
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 @pytest.mark.parametrize("amount", ["1E+1000000", "Infinity", "NaN", "1000000000000"])
@@ -465,7 +465,7 @@ async def test_save_budget_refuses_an_amount_that_is_not_money(
         auth=couple.alice,
     )
     assert response.status_code == 422, response.text
-    assert response.json()["detail"][0]["loc"] == ["body", "monthly_amount"]
+    assert response.json()["error"]["message"].startswith("monthly_amount")
 
 
 async def test_save_budget_keeps_a_normal_amount(
@@ -492,3 +492,26 @@ async def test_save_budget_rounds_an_amount_to_the_cent(
     )
     assert response.status_code == 201, response.text
     assert response.json()["monthly_amount"] == pytest.approx(12.35)
+
+
+@pytest.mark.parametrize("amount", [0, -5, 0.004])
+async def test_a_budget_amount_that_is_not_positive_once_rounded_is_refused(
+    client: AsyncClient, couple: Couple, amount: float
+) -> None:
+    group_id = await _get_group_id(client, "Food & Dining", couple.alice)
+    saved = await client.post(
+        "/api/v1/budgets",
+        json={"group_id": group_id, "monthly_amount": 10, "year": 2026, "month": 1},
+        auth=couple.alice,
+    )
+    save = await client.post(
+        "/api/v1/budgets",
+        json={"group_id": group_id, "monthly_amount": amount, "year": 2026, "month": 2},
+        auth=couple.alice,
+    )
+    update = await client.put(
+        f"/api/v1/budgets/{saved.json()['id']}",
+        json={"monthly_amount": amount},
+        auth=couple.alice,
+    )
+    assert (save.status_code, update.status_code) == (422, 422)
