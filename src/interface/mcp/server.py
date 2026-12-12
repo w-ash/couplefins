@@ -56,7 +56,7 @@ from src.interface.mcp.confirmation import (
     handle_write_call,
 )
 from src.interface.mcp.install import ENV_PERSON
-from src.interface.mcp.wire import call, result, to_tool
+from src.interface.mcp.wire import call, refused, to_tool
 
 logger = get_logger()
 
@@ -190,7 +190,7 @@ def _build_call_handler(person_name: str):
         arguments: dict[str, object] = dict(params.arguments or {})
         spec = EXPOSED.get(params.name)
         if spec is None:
-            return result({"error": f"Unknown tool: {params.name}"}, is_error=True)
+            return refused("NOT_FOUND", f"Unknown tool: {params.name}")
 
         async def run() -> dict[str, object]:
             ctx = await _resolve_context(person_name)

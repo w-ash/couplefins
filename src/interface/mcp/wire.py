@@ -5,10 +5,12 @@ import json
 from typing import cast
 
 from mcp_types import CallToolResult, TextContent, Tool, ToolAnnotations
+from pydantic import ValidationError as ArgumentsError
 from structlog.stdlib import get_logger
 
 from src.application.chat.user_data import strip_user_data
 from src.domain.exceptions import DomainError
+from src.interface.api.error_handling import DOMAIN_ERROR_CODES
 
 logger = get_logger()
 
@@ -39,20 +41,35 @@ def result(payload: object, *, is_error: bool = False) -> CallToolResult:
     )
 
 
+def refused(code: str, message: str) -> CallToolResult:
+    """A refusal in the ext API's error shape: ``{"error": {"code", "message"}}``."""
+    return result(
+        strip_user_data({"error": {"code": code, "message": message}}), is_error=True
+    )
+
+
 async def call(
     name: str, run: Callable[[], Awaitable[object]], **log: object
 ) -> CallToolResult:
     """Run one tool call and answer in band.
 
-    A domain error comes back as an error result the client's model can act
-    on. Any other error is logged and answered in band too, so a bug never
-    ends a long-lived session. The ``<user_data>`` tags are the chat model's
-    injection guard: an MCP client is not taught them, so they are stripped.
+    A domain error, or arguments that fail the tool's schema (each failing field named
+    by its path), comes back as an error result the client's model can act on, with
+    the code the ext API gives. Any other error is logged and answered in band too, so
+    a bug never ends a long-lived session. The ``<user_data>`` tags are the chat
+    model's injection guard: an MCP client is not taught them, so they are stripped.
     """
     try:
         return result(strip_user_data(await run()))
     except DomainError as e:
-        return result(strip_user_data({"error": str(e)}), is_error=True)
+        return refused(DOMAIN_ERROR_CODES.get(type(e), "INTERNAL_ERROR"), str(e))
+    except ArgumentsError as e:
+        problems = (
+            f"{'.'.join(str(part) for part in error['loc']) or 'arguments'}: "
+            f"{error['msg']}"
+            for error in e.errors()
+        )
+        return refused("VALIDATION_ERROR", "; ".join(problems))
     except Exception:
         logger.exception("mcp_tool_call_failed", tool=name, **log)
-        return result({"error": f"Internal error in {name}"}, is_error=True)
+        return refused("INTERNAL_ERROR", f"Internal error in {name}")

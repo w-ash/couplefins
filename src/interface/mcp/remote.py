@@ -43,7 +43,7 @@ from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import authenticate_bearer
 from src.interface.api.request_logging import PRINCIPAL_STATE_KEY
 from src.interface.mcp.agent_tools import AGENT_TOOLS, AgentTool, tools_for
-from src.interface.mcp.wire import call, result, to_tool
+from src.interface.mcp.wire import call, refused, to_tool
 
 MCP_PATH: Final = "/mcp"
 SERVER_NAME: Final = "couplefins-tracker"
@@ -88,18 +88,17 @@ async def _call_tool(
     principal = _current()
     tool = _TOOLS.get(params.name)
     if tool is None:
-        return result({"error": f"Unknown tool: {params.name}"}, is_error=True)
+        return refused("NOT_FOUND", f"Unknown tool: {params.name}")
     if tool.scope not in principal.scopes:
-        return result(
-            {"error": f"This token lacks the {tool.scope} scope for {tool.name}"},
-            is_error=True,
+        return refused(
+            "FORBIDDEN", f"This token lacks the {tool.scope} scope for {tool.name}"
         )
     arguments: Mapping[str, object] = dict(params.arguments or {})
 
     async def run() -> dict[str, object]:
         persons = await execute_use_case(list_persons)
         ctx = ToolContext(current_user=_acting(persons, principal), persons=persons)
-        payload = await tool.handler(arguments, principal, ctx)
+        payload = await tool.run(arguments, principal, ctx)
         if tool.writes and not payload["dry_run"]:
             event_bus.broadcast("work")
         return payload

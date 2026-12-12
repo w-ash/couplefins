@@ -166,7 +166,12 @@ error="invalid_token"`. The sync job does not use it.
 
 A token sees only the tools its scopes allow: `agent-read` the three read tools,
 `agent-write` all eight. A write tool called with an `agent-read` token answers a scope
-error and writes nothing. `dry_run` defaults to true: a dry run is the call itself,
+error and writes nothing. Each tool's listed input schema is the one its arguments are
+checked against before anything runs: a missing, unknown, or mistyped argument (a field
+of `changes` or `fields` included) is refused. A refusal is a result with `isError:
+true` and the ext routes' error body, `{"error": {"code", "message"}}`: the codes and
+the per-field message (`changes.lead_time_days: Input should be a valid integer`) are
+the ext routes' (`VALIDATION_ERROR`, `LOOP`, `NOT_FOUND`, `FORBIDDEN`, ...). `dry_run` defaults to true: a dry run is the call itself,
 rolled back, so it runs every check the call runs (a field given twice, a missing
 parent, a loop, a bad label) and keeps nothing; a ref it draws for a new item stays
 used. Every write

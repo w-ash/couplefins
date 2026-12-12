@@ -85,7 +85,9 @@ async def call(
     body = await rpc(client, auth, "tools/call", {"name": tool, "arguments": arguments})
     result = body["result"]
     payload = json.loads(result["content"][0]["text"])
-    return {"error": payload["error"]} if result.get("isError") else payload
+    if result.get("isError"):
+        return {"error": payload["error"]["message"], "code": payload["error"]["code"]}
+    return payload
 
 
 async def agent_token(
@@ -288,7 +290,8 @@ class TestAgentRoles:
                 dry_run=False,
             )
             assert result == {
-                "error": f"This token lacks the tracker:write scope for {tool}"
+                "error": f"This token lacks the tracker:write scope for {tool}",
+                "code": "FORBIDDEN",
             }
             history = await _history(client, auth, task)
             assert [c for c in history if c["actor_kind"] == "agent"] == []
@@ -922,16 +925,72 @@ class TestStatusMoves:
             assert (await _item(client, auth, decision))["status"] == "open"
 
 
+class TestArguments:
+    """Every call is checked against its tool's schema before anything runs, and
+    refused as the ext routes refuse a body: VALIDATION_ERROR, each field by path."""
+
+    @pytest.mark.parametrize(
+        ("tool", "arguments", "path"),
+        [
+            ("update_work_item", {"changes": {"asked_on": 5}}, "changes.asked_on"),
+            (
+                "update_work_item",
+                {"changes": {"lead_time_days": "three"}},
+                "changes.lead_time_days",
+            ),
+            ("update_work_item", {"changes": {"status": 7}}, "changes.status"),
+            (
+                "update_work_item",
+                {"changes": {"shared_with": "everyone"}},
+                "changes.shared_with",
+            ),
+            (
+                "update_work_item",
+                {"changes": {"miss_cost": ["a"]}},
+                "changes.miss_cost",
+            ),
+            (
+                "update_work_item",
+                {"changes": {"parent_id": "W-1"}},
+                "changes.parent_id",
+            ),
+            ("update_work_item", {"changes": {}}, "changes names at least one field"),
+            ("update_work_item", {"changes": {"title": "x"}, "foo": 1}, "foo"),
+            ("add_work_item", {"type": "task"}, "title"),
+            ("set_work_date", {"kind": "start", "value": "next week"}, "value"),
+            ("add_work_blocker", {"blocker": "W-1"}, "item"),
+            ("file_capture", {"capture": "not an id"}, "capture"),
+        ],
+    )
+    async def test_a_bad_argument_is_refused_by_its_path(
+        self, tool: str, arguments: dict, path: str
+    ) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            item = (
+                {}
+                if "blocker" in arguments or tool == "file_capture"
+                else {"item": await _ref(client, writer, "Level the base")}
+            )
+            out = await call(
+                client, writer, tool, why="w", source="s", dry_run=False,
+                **({} if tool == "add_work_item" else item), **arguments,
+            )  # fmt: skip
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert path in out["error"]
+
+
 class TestDryRuns:
     """A dry run is the write rolled back: it refuses what the write refuses."""
 
     async def _same_refusal(
         self, client: AsyncClient, writer: Bearer, tool: str, **arguments: object
     ) -> str:
-        dry = await call(client, writer, tool, why="w", source="s", **arguments)
-        real = await call(
-            client, writer, tool, why="w", source="s", dry_run=False, **arguments
-        )
+        said = {"why": "w", **({} if tool == "file_capture" else {"source": "s"})}
+        dry = await call(client, writer, tool, **said, **arguments)
+        real = await call(client, writer, tool, **said, dry_run=False, **arguments)
         assert "error" in dry, dry
         assert dry == real
         return dry["error"]
@@ -1302,7 +1361,8 @@ class TestCaptures:
                 client, reader, "file_capture", capture=own, item="W-1", why="w"
             )
             assert refused == {
-                "error": "This token lacks the tracker:write scope for file_capture"
+                "error": "This token lacks the tracker:write scope for file_capture",
+                "code": "FORBIDDEN",
             }
 
     async def test_files_into_a_new_item_proposed_out_of_counts(self) -> None:
@@ -1388,7 +1448,10 @@ class TestCaptures:
                 why="again",
                 dry_run=False,
             )
-            assert again == {"error": "This capture was already filed or dismissed"}
+            assert again == {
+                "error": "This capture was already filed or dismissed",
+                "code": "VALIDATION_ERROR",
+            }
             listed = (await client.get("/api/v1/work/agent-changes", auth=auth)).json()
             filing = next(c for c in listed if c["field"] == "capture")
             undone = await client.post(
