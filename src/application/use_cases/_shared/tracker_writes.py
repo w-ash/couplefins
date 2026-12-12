@@ -45,7 +45,7 @@ from src.domain.exceptions import (
     ValidationError,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_graph import find_loop
+from src.domain.work_graph import loop_in
 from src.domain.work_tiers import status_refusal, status_tier
 
 ITEMS: Final = "work_items"
@@ -350,7 +350,8 @@ async def check_no_loop(
 ) -> tuple[list[WorkItem], list[WorkLink]]:
     """Under the graph lock, refuse a write that would close a loop (rule 1).
 
-    ``changed`` holds items not yet saved: new ones, or ones with a new parent.
+    ``changed`` holds items not yet saved: new ones, ones with a new parent, or one
+    just merged.
     ``added`` holds new (item, blocker) pairs. Return every item (``changed`` as
     given) and every active link, as read under the lock.
     """
@@ -358,10 +359,7 @@ async def check_no_loop(
     stored = await uow.work_items.list_all()
     links = await uow.work_links.list_active()
     by_id = {i.id: i for i in [*stored, *changed]}
-    loop = find_loop(
-        {i: x.parent_id for i, x in by_id.items()},
-        [*((x.item_id, x.blocker_id) for x in links), *added],
-    )
+    loop = loop_in(by_id, [*((x.item_id, x.blocker_id) for x in links), *added])
     if loop:
         names = [format_ref(by_id[i].ref) if i in by_id else str(i) for i in loop]
         raise LoopError(f"That would make a loop: {' -> '.join(names)}")

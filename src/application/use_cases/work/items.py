@@ -143,6 +143,7 @@ async def merge_items(
         await uow.former_ids.move(former, survivor.id)
     moved_ids = [ref, *formers]
     merged = evolve(absorbed, status="merged", merged_into_id=survivor.id)
+    await check_no_loop(uow, changed=[merged])
     await uow.work_items.save(merged)
     recorder.record(ITEMS, absorbed.id, "status", absorbed.status, "merged")
     recorder.record(ITEMS, absorbed.id, "merged_into_id", None, survivor.id)

@@ -5,12 +5,16 @@ import asyncio
 import os
 from uuid import UUID
 
+from attrs import evolve
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from src.application.runner import execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases.work.checks import run_checks
 from src.application.use_cases.work.links import add_link
 from src.domain.entities.work import WorkLink
 from src.domain.exceptions import LoopError
+from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.persistence.repositories.unit_of_work import UnitOfWork
 from tests.integration.work._work import WorkApi, error_code
 
@@ -79,6 +83,50 @@ async def test_blocker_on_own_parent_is_refused(work: WorkApi) -> None:
 
     assert response.status_code == 422, response.text
     assert error_code(response) == "LOOP"
+
+
+async def test_loop_through_a_merged_blocker_is_refused(work: WorkApi) -> None:
+    """A blocker that was merged blocks through the item it was merged into."""
+    fence = await work.create("project", "Fence")
+    posts = await work.create("task", "Set posts", fence)
+    survivor = await work.create("task", "Buy rails", fence)
+    duplicate = await work.create("task", "Order rails", fence)
+    assert (await work.link(posts, duplicate)).status_code == 201
+    merged = await work.post(f"/items/{duplicate}/merge", {"into_id": survivor})
+    assert merged.status_code == 200, merged.text
+
+    response = await work.link(survivor, posts)
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "LOOP"
+
+
+async def test_merging_into_a_loop_is_refused_and_checks_find_one(
+    work: WorkApi,
+) -> None:
+    fence = await work.create("project", "Fence")
+    posts = await work.create("task", "Set posts", fence)
+    survivor = await work.create("task", "Buy rails", fence)
+    duplicate = await work.create("task", "Order rails", fence)
+    assert (await work.link(survivor, posts)).status_code == 201
+    assert (await work.link(posts, duplicate)).status_code == 201
+    refused = await work.post(f"/items/{duplicate}/merge", {"into_id": survivor})
+    assert refused.status_code == 422, refused.text
+    assert error_code(refused) == "LOOP"
+
+    async def merge_past_the_rules(uow: UnitOfWorkProtocol) -> None:
+        """Merge as a record from before the rule would hold it."""
+        item = await uow.work_items.get_by_id(UUID(duplicate))
+        assert item is not None
+        await uow.work_items.save(
+            evolve(item, status="merged", merged_into_id=UUID(survivor))
+        )
+        await uow.commit()
+
+    await execute_use_case(merge_past_the_rules)
+    checks = await execute_use_case(run_checks)
+    assert checks.loops
+    assert not checks.passed
 
 
 async def test_two_concurrent_writes_closing_a_loop_one_is_refused(

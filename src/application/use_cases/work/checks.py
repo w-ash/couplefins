@@ -7,7 +7,7 @@ from attrs import define
 
 from src.domain.entities.work import OPEN_STATUSES, ancestors, format_ref
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_graph import find_loop
+from src.domain.work_graph import loop_in
 
 
 @define(frozen=True, slots=True)
@@ -34,9 +34,7 @@ async def run_checks(uow: UnitOfWorkProtocol) -> TrackerChecks:
     for i in items:
         by_status = counts.setdefault(i.type, {})
         by_status[i.status] = by_status.get(i.status, 0) + 1
-    loop = find_loop(
-        {i.id: i.parent_id for i in items}, [(x.item_id, x.blocker_id) for x in links]
-    )
+    loop = loop_in(by_id, [(x.item_id, x.blocker_id) for x in links])
     live = [
         i for i in items if i.type in {"task", "decision"} and i.status in OPEN_STATUSES
     ]

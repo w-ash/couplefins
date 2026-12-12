@@ -6,12 +6,15 @@ start, and its children finish before it finishes. An option is the parent of it
 and a decision the parent of its options, so option links are parent links. A blocker on
 a parent reaches everything under it through the parent's start.
 
-A write is refused when the graph it would make has a cycle.
+A merged item blocks through the item it was merged into, so a link to it counts as a
+link to its survivor. A write is refused when the graph it would make has a cycle.
 """
 
 from collections.abc import Iterable, Mapping
 from typing import Literal
 from uuid import UUID
+
+from src.domain.entities.work import WorkItem, survivor
 
 type Node = tuple[UUID, Literal["start", "finish"]]
 
@@ -69,6 +72,17 @@ def find_loop(
                 stack.pop()
                 path.pop()
     return None
+
+
+def loop_in(
+    items: Mapping[UUID, WorkItem], blocks: Iterable[tuple[UUID, UUID]]
+) -> list[UUID] | None:
+    """A loop through the items' parents and the (item, blocker) pairs, each blocker
+    read as its survivor, or None."""
+    return find_loop(
+        {i: x.parent_id for i, x in items.items()},
+        [(i, survivor(b, items)) for i, b in blocks],
+    )
 
 
 def _dedupe(ids: list[UUID]) -> list[UUID]:

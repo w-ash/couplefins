@@ -200,6 +200,18 @@ class WorkItem:
         return self.status in CLOSED_STATUSES
 
 
+def survivor(item_id: UUID, items: Mapping[UUID, WorkItem]) -> UUID:
+    """The item ``item_id`` was merged into, through every merge; itself when it was not
+    merged."""
+    seen: set[UUID] = set()
+    item = items.get(item_id)
+    while item is not None and item.merged_into_id is not None and item.id not in seen:
+        seen.add(item.id)
+        item_id = item.merged_into_id
+        item = items.get(item_id)
+    return item_id
+
+
 def check_parent(item_type: ItemType, parent: WorkItem | None) -> None:
     """Raise ValueError unless a project has no parent, any other item has one, and an
     option sits under a decision."""

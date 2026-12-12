@@ -41,6 +41,7 @@ from src.domain.entities.work import (
     ancestors,
     children,
     descendants,
+    survivor,
 )
 
 type ItemState = Literal[
@@ -116,15 +117,7 @@ class ItemStatusView:
 
 
 def _resolved(tracker: Tracker, blocker_id: UUID) -> bool:
-    blocker = tracker.items.get(blocker_id)
-    seen: set[UUID] = set()
-    while blocker is not None and blocker.status == "merged" and blocker.id not in seen:
-        seen.add(blocker.id)
-        blocker = (
-            tracker.items.get(blocker.merged_into_id)
-            if blocker.merged_into_id
-            else None
-        )
+    blocker = tracker.items.get(survivor(blocker_id, tracker.items))
     return blocker is None or blocker.status in _RESOLVED
 
 
