@@ -309,6 +309,7 @@ describe("WorkPage", () => {
         parent_id: null,
         status: "done",
         state: "done",
+        resolved: true,
       }),
     );
     serveWork({ tracker });

@@ -11,7 +11,7 @@ import type {
   WorkItemResponse,
 } from "@/api/generated/model";
 import { localISODate } from "@/lib/format";
-import { isClosed, itemPath, type TrackerIndex } from "@/lib/work";
+import { itemPath, type TrackerIndex } from "@/lib/work";
 
 /** Statuses that make a link to the item a broken link. */
 const GONE = new Set(["dropped", "merged"]);
@@ -74,8 +74,8 @@ export function graphOf(
         from: parent.id,
         to: item.id,
         kind: item.type === "option" ? "option" : "parent",
-        // Closed work under a dropped option is expected; open work under it is stranded.
-        broken: GONE.has(parent.status) && !isClosed(item),
+        // Resolved work under a dropped option is expected; open work under it is stranded.
+        broken: GONE.has(parent.status) && !item.resolved,
       });
     }
     for (const id of item.blocker_ids) {
@@ -93,9 +93,9 @@ export function graphOf(
 }
 
 /**
- * The items the map shows. With no project: all open work. With a project: the project
- * and its open work. Each adds the items it waits on and the items above every one, and a
- * project adds the open items its work holds up.
+ * The items the map shows. With no project: all open work (items not resolved). With a
+ * project: the project and its open work. Each adds the items it waits on and the items
+ * above every one, and a project adds the open items its work holds up.
  */
 export function mapItems(
   index: TrackerIndex,
@@ -109,9 +109,9 @@ export function mapItems(
         ...index
           .descendants(project.id)
           .map((d) => d.item)
-          .filter((i) => !isClosed(i)),
+          .filter((i) => !i.resolved),
       ]
-    : all.filter((i) => !isClosed(i));
+    : all.filter((i) => !i.resolved);
   const shown = new Map(seeds.map((i) => [i.id, i]));
   const add = (id: string | null) => {
     const item = id ? index.items.get(id) : undefined;
@@ -121,7 +121,7 @@ export function mapItems(
   if (project) {
     const ids = new Set(seeds.map((i) => i.id));
     for (const item of all) {
-      if (!isClosed(item) && item.blocker_ids.some((b) => ids.has(b))) {
+      if (!item.resolved && item.blocker_ids.some((b) => ids.has(b))) {
         add(item.id);
       }
     }
@@ -168,7 +168,7 @@ export function linksInWords(
       projectId &&
       item.id !== projectId &&
       projectIdOf(index, item) !== projectId;
-    if (isClosed(item) || outside) continue;
+    if (item.resolved || outside) continue;
     rows.set(item.id, { item, after: [], holdsUp: [] });
   }
   for (const edge of graph.edges) {
@@ -392,7 +392,7 @@ export function timelineOf(items: WorkItemResponse[], today: string): Timeline {
     const booked = dateOf(item, "booked");
     const span = [begun, finish, booked].filter((d): d is string => !!d);
     if (span.length === 0) {
-      if (item.type === "task" && !isClosed(item) && item.state !== "inactive")
+      if (item.type === "task" && !item.resolved && item.state !== "inactive")
         undated += 1;
       continue;
     }
@@ -425,7 +425,7 @@ export function timelineOf(items: WorkItemResponse[], today: string): Timeline {
       !inWindow(from, to) &&
       !(baseline && inWindow(baseline.from, baseline.to))
     ) {
-      if (!isClosed(item)) outside += 1;
+      if (!item.resolved) outside += 1;
       continue;
     }
     rows.push({
@@ -465,7 +465,6 @@ const STATE_ORDER = [
   "underway",
   "ready",
   "open",
-  "decided",
   "not_started",
   "on_hold",
   "inactive",
@@ -492,7 +491,7 @@ export function placesOf(
     if (seen.has(place.id)) return;
     seen.add(place.id);
     const open = items.filter(
-      (i) => !isClosed(i) && i.place_ids.includes(place.id),
+      (i) => !i.resolved && i.place_ids.includes(place.id),
     );
     const states = [...new Set(open.map((i) => i.state))].sort(
       (a, b) => rank(a) - rank(b),

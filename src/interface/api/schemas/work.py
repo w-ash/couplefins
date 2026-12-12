@@ -71,6 +71,8 @@ class WorkItemResponse(BaseModel):
     parent_id: UUID | None
     status: ItemStatus
     state: str
+    # Nothing is left to do or decide on it; an item not resolved is open.
+    resolved: bool
     # The flags in words: the date that passed and the next step.
     flag: str | None
     health: str | None
@@ -120,6 +122,7 @@ class WorkItemResponse(BaseModel):
             parent_id=item.parent_id,
             status=item.status,
             state=view.state,
+            resolved=item.is_resolved,
             flag=view.note,
             health=view.health,
             forecast=view.forecast,

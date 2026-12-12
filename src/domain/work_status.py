@@ -66,7 +66,6 @@ type Flag = Literal["no_news", "not_confirmed", "waiting_overdue", "started_unch
 
 NO_NEWS_AFTER: Final = timedelta(days=14)
 WAITING_RESURFACES_AFTER: Final = timedelta(days=14)
-_RESOLVED: Final = frozenset({"done", "dropped", "decided", "final"})
 # Planned dates, in the order a passed one is named.
 _PLANNED: Final[Mapping[DateKind, str]] = {
     "finish": "Finish",
@@ -118,7 +117,7 @@ class ItemStatusView:
 
 def _resolved(tracker: Tracker, blocker_id: UUID) -> bool:
     blocker = tracker.items.get(survivor(blocker_id, tracker.items))
-    return blocker is None or blocker.status in _RESOLVED
+    return blocker is None or blocker.is_resolved
 
 
 def unresolved_blockers(tracker: Tracker, item: WorkItem) -> list[UUID]:

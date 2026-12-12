@@ -1,5 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import type { WorkItemResponse } from "@/api/generated/model";
 import { useTrackerIndex } from "@/lib/work";
 import {
   decisionItems,
@@ -13,6 +14,7 @@ import {
   trendChart,
   wrapTitle,
 } from "@/lib/work-visuals";
+import { makeItem } from "@/test/work-fixtures";
 import {
   makeAreaTrends,
   makeVisualTracker,
@@ -99,6 +101,96 @@ describe("the dependency map", () => {
     );
     expect(lines).toHaveLength(3);
     expect(lines[2].endsWith("…")).toBe(true);
+  });
+});
+
+/**
+ * Settled history as the import leaves it: two open projects with open tasks, and a
+ * done project holding 21 decided decisions, each with a chosen and a dropped option.
+ */
+function settledHistory() {
+  const items: WorkItemResponse[] = [];
+  for (const name of ["fence", "shed"]) {
+    items.push(
+      makeItem({ id: name, type: "project", title: name, parent_id: null }),
+      makeItem({
+        id: `${name}-task`,
+        title: `Work on the ${name}`,
+        parent_id: name,
+      }),
+    );
+  }
+  items.push(
+    makeItem({
+      id: "old",
+      type: "project",
+      title: "Old kitchen",
+      parent_id: null,
+      status: "done",
+      state: "done",
+      resolved: true,
+    }),
+  );
+  for (let n = 0; n < 21; n += 1) {
+    items.push(
+      makeItem({
+        id: `choice-${n}`,
+        type: "decision",
+        title: `Choice ${n}`,
+        parent_id: "old",
+        status: "decided",
+        state: "decided",
+        resolved: true,
+      }),
+      makeItem({
+        id: `oak-${n}`,
+        type: "option",
+        title: "Oak",
+        parent_id: `choice-${n}`,
+        status: "decided",
+        state: "decided",
+        resolved: true,
+      }),
+      makeItem({
+        id: `pine-${n}`,
+        type: "option",
+        title: "Pine",
+        parent_id: `choice-${n}`,
+        status: "dropped",
+        state: "dropped",
+        resolved: true,
+      }),
+    );
+  }
+  const { result } = renderHook(() =>
+    useTrackerIndex({
+      as_of: TODAY,
+      items,
+      links: [],
+      parties: [],
+      places: [],
+    }),
+  );
+  return result.current;
+}
+
+describe("the map of settled history", () => {
+  it("holds only the open work, with no decided decision or chosen option", () => {
+    const index = settledHistory();
+    expect(mapItems(index).map((i) => i.id)).toEqual([
+      "fence",
+      "fence-task",
+      "shed",
+      "shed-task",
+    ]);
+  });
+
+  it("for the done project, holds the project alone", () => {
+    const index = settledHistory();
+    expect(mapItems(index, "old").map((i) => i.id)).toEqual(["old"]);
+    expect(
+      linksInWords(graphOf(mapItems(index, "old"), index), index, "old"),
+    ).toEqual([]);
   });
 });
 

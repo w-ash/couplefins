@@ -39,7 +39,6 @@ from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.entities.work import (
     BOTH,
     NOT_RECORDED,
-    OPEN_STATUSES,
     UNFINISHED_STATUSES,
     PriorityList,
     TrackerChange,
@@ -173,7 +172,11 @@ def proposals_for(read: TrackerRead, person_id: UUID) -> list[WorkItem]:
 def firm_dues(read: TrackerRead) -> list[WorkItem]:
     """Open items with a firm due, soonest first."""
     return sorted(
-        (i for i in read.items.values() if i.status in OPEN_STATUSES and i.firm_due),
+        (
+            i
+            for i in read.items.values()
+            if i.status in UNFINISHED_STATUSES and i.firm_due
+        ),
         key=lambda i: (i.firm_due or date.max, i.title),
     )
 
@@ -184,7 +187,7 @@ def waiting_on_others(read: TrackerRead) -> list[WorkItem]:
         (
             i
             for i in read.items.values()
-            if i.status in OPEN_STATUSES and i.waiting_on_party_id is not None
+            if i.status in UNFINISHED_STATUSES and i.waiting_on_party_id is not None
         ),
         key=lambda i: (not read.views[i.id].flags, i.asked_on or date.max, i.title),
     )
@@ -496,7 +499,7 @@ def _projects(words: Words, newest: PriorityList | None) -> tuple[ProjectGroup, 
     open_projects = {
         i.id: i
         for i in read.items.values()
-        if i.type == "project" and i.status in OPEN_STATUSES
+        if i.type == "project" and i.status in UNFINISHED_STATUSES
     }
     groups: list[ProjectGroup] = []
     listed: set[UUID] = set()
@@ -530,7 +533,7 @@ def _imported(words: Words) -> str | None:
         for item_id, c in words.last_status.items()
         if c.actor_kind == "import"
         and (item := words.read.items.get(item_id)) is not None
-        and item.status in OPEN_STATUSES
+        and item.status in UNFINISHED_STATUSES
     ]
     if not stamps:
         return None

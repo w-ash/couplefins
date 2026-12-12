@@ -63,6 +63,46 @@ def test_decision_with_firm_due_needs_fallback() -> None:
         )
 
 
+_DECISION = {"type": "decision", "pick": "one", "owner_person_id": uuid4()}
+
+
+@pytest.mark.parametrize(
+    ("changes", "resolved"),
+    [
+        ({"status": "open"}, False),
+        ({"status": "on_hold"}, False),
+        ({"status": "proposed"}, False),
+        ({"status": "done"}, True),
+        ({"status": "dropped"}, True),
+        ({"status": "merged", "merged_into_id": uuid4()}, True),
+        (_DECISION, False),
+        (_DECISION | {"status": "decided"}, True),
+        (_DECISION | {"status": "final"}, True),
+        ({"type": "option"}, False),
+        ({"type": "option", "status": "decided"}, True),
+        ({"type": "option", "status": "dropped"}, True),
+    ],
+    ids=[
+        "open",
+        "on hold",
+        "proposed",
+        "done",
+        "dropped",
+        "merged",
+        "open decision",
+        "decided decision",
+        "final decision",
+        "pending option",
+        "chosen option",
+        "option not chosen",
+    ],
+)
+def test_an_item_is_resolved_once_nothing_is_left_to_do_or_decide(
+    changes: dict[str, object], resolved: bool
+) -> None:
+    assert make_work_item(**changes).is_resolved is resolved
+
+
 def test_proposed_project_needs_no_owner() -> None:
     assert (
         make_work_item(

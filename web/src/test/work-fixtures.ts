@@ -170,6 +170,7 @@ export function makeItem(
     parent_id: IDS.shed,
     status: "open",
     state: "ready",
+    resolved: false,
     flag: null,
     health: null,
     forecast: null,

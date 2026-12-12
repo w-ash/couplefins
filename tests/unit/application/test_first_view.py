@@ -86,15 +86,15 @@ def _task(title: str, **kw: object) -> WorkItem:
 
 
 def _decision(title: str, **kw: object) -> WorkItem:
+    fields = {"parent_id": PROJECT.id} | kw
     return make_work_item(
         id=uuid4(),
         type="decision",
         title=title,
-        parent_id=PROJECT.id,
         pick="one",
         owner_person_id=ALICE.id,
         created_at=MADE,
-        **kw,
+        **fields,
     )
 
 
@@ -174,6 +174,60 @@ async def test_a_status_from_the_import_is_one_page_line() -> None:
     view = await _view(_uow([PROJECT, TASK], [imported]))
     assert view.needs_you[0].status_note is None
     assert view.imported == "1 status comes from the import of Dec 1, not yet checked."
+
+
+def _settled_history() -> tuple[list[WorkItem], WorkItem]:
+    """Two open projects with open tasks, and a done project holding 21 decided
+    decisions, each with a chosen option and a dropped one."""
+    items: list[WorkItem] = []
+    for title in ("Fence", "Shed"):
+        project = evolve(PROJECT, id=uuid4(), title=title)
+        items += [project, _task("Buy posts", parent_id=project.id)]
+        items.append(_task("Set the posts", parent_id=project.id, status="on_hold"))
+    done = evolve(PROJECT, id=uuid4(), title="Old kitchen", status="done")
+    items.append(done)
+    for n in range(21):
+        decision = _decision(
+            f"Choice {n}",
+            parent_id=done.id,
+            status="decided",
+            decided_by="not_recorded",
+        )
+        items.append(decision)
+        for title, status in (("Oak", "decided"), ("Pine", "dropped")):
+            items.append(
+                make_work_item(
+                    id=uuid4(), type="option", title=title, parent_id=decision.id,
+                    status=status, created_at=MADE,
+                )
+            )  # fmt: skip
+    return items, done
+
+
+def _imported_all(items: Sequence[WorkItem]) -> list[TrackerChange]:
+    return [
+        evolve(
+            BASE, id=uuid4(), record_id=i.id, field="status", new_value=i.status,
+            actor_kind="import", person_id=None, channel="import",
+        )
+        for i in items
+    ]  # fmt: skip
+
+
+async def test_the_import_line_counts_open_items_only() -> None:
+    items, _ = _settled_history()
+    view = await _view(_uow(items, _imported_all(items)))
+    assert view.imported == "6 statuses come from the import of Dec 1, not yet checked."
+
+
+async def test_a_decided_decision_is_listed_on_its_projects_page() -> None:
+    items, done = _settled_history()
+    read = await read_tracker(_uow(items, _imported_all(items)), NOW)
+    page = project_page(read, ALICE.id, done.id)
+    assert [(x.item.title, x.badge, x.meta) for x in page.settled] == [
+        (f"Choice {n}", "Decided", "Oak") for n in range(21)
+    ]
+    assert (page.next, page.waiting) == ((), ())
 
 
 async def test_the_other_persons_creation_is_no_status_note() -> None:

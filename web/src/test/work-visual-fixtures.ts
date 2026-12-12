@@ -104,6 +104,7 @@ export function makeVisualTracker(): TrackerResponse {
       parent_id: V.shed,
       status: "dropped",
       state: "dropped",
+      resolved: true,
       created_at: at(),
     }),
     makeItem({
@@ -121,6 +122,7 @@ export function makeVisualTracker(): TrackerResponse {
       parent_id: V.shed,
       status: "merged",
       state: "merged",
+      resolved: true,
       merged_into_id: V.paint,
       created_at: at(),
     }),
@@ -186,6 +188,10 @@ export function makeVisualTracker(): TrackerResponse {
       parent_id: V.beds,
       status: "decided",
       state: "decided",
+      resolved: true,
+      // Settled: at no place's open work, and no open item outside the six weeks.
+      place_ids: [V.garage],
+      dates: dates({ finish: "2027-03-01" }),
       created_at: at(),
     }),
     makeItem({
@@ -203,6 +209,7 @@ export function makeVisualTracker(): TrackerResponse {
       parent_id: V.beds,
       status: "dropped",
       state: "dropped",
+      resolved: true,
       created_at: at(),
     }),
     makeItem({
@@ -225,6 +232,7 @@ export function makeVisualTracker(): TrackerResponse {
       parent_id: V.pond,
       status: "dropped",
       state: "dropped",
+      resolved: true,
       created_at: at(),
     }),
   ];

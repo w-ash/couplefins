@@ -34,10 +34,18 @@ _ItemStatusValues = Literal[
 type ItemStatus = _ItemStatusValues
 ITEM_STATUSES: tuple[ItemStatus, ...] = get_args(_ItemStatusValues)
 CLOSED_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"done", "dropped", "merged"})
-# Open work: not yet done, dropped, or merged, and past Proposed.
-OPEN_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"open", "on_hold", "decided"})
-# Work still to do: an item with any of these under it is not done.
-UNFINISHED_STATUSES: Final[frozenset[ItemStatus]] = frozenset({"open", "on_hold"})
+# Nothing is left to do or decide: the item is closed, or it is a decision Decided or
+# Final, or the option chosen under one (only Choose makes an option Decided, and
+# Reopen returns it to open). Every other item is open, Proposed included.
+RESOLVED_STATUSES: Final = CLOSED_STATUSES | frozenset[ItemStatus]({"decided", "final"})
+# Open and past Proposed: work still to do or decide. An item with any of these under
+# it is not done.
+UNFINISHED_STATUSES: Final[frozenset[ItemStatus]] = (
+    frozenset(ITEM_STATUSES) - RESOLVED_STATUSES - {"proposed"}
+)
+# What the export, the cutover checks, and Choose take as open: past Proposed and not
+# closed, with a decision Decided but not yet Final.
+OPEN_STATUSES: Final = UNFINISHED_STATUSES | frozenset[ItemStatus]({"decided"})
 # Open projects and decisions need an owner; these do not.
 OWNERLESS_STATUSES: Final[frozenset[ItemStatus]] = frozenset({
     "proposed",
@@ -197,6 +205,12 @@ class WorkItem:
     @property
     def is_closed(self) -> bool:
         return self.status in CLOSED_STATUSES
+
+    @property
+    def is_resolved(self) -> bool:
+        """Whether nothing is left to do or decide on the item (``RESOLVED_STATUSES``).
+        An item not resolved is open."""
+        return self.status in RESOLVED_STATUSES
 
 
 def survivor(item_id: UUID, items: Mapping[UUID, WorkItem]) -> UUID:

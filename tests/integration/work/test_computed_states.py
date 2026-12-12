@@ -51,3 +51,28 @@ async def test_project_with_every_open_task_dated_is_on_track(work: WorkApi) -> 
     view = (await work.items())[project]
 
     assert (view["health"], view["undated"]) == ("on_track", 0)
+
+
+async def test_the_read_serves_whether_each_item_is_resolved(work: WorkApi) -> None:
+    project = await work.create("project", "Path")
+    task = await work.create("task", "Edge the path", project)
+    idea = await work.create("task", "Light the path", project, status="proposed")
+    decision = await work.create("decision", "Which surface", project)
+    gravel = await work.create("option", "Gravel", decision)
+    slabs = await work.create("option", "Slabs", decision)
+    open_choice = await work.create("decision", "Which edging", project)
+    pending = await work.create("option", "Brick", open_choice)
+    assert (await work.choose(decision, gravel)).status_code == 200
+
+    items = await work.items()
+
+    assert {i: items[i]["resolved"] for i in items} == {
+        project: False,
+        task: False,
+        idea: False,
+        decision: True,
+        gravel: True,
+        slabs: True,
+        open_choice: False,
+        pending: False,
+    }
