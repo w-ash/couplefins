@@ -828,6 +828,15 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given a phone, then the map opens in words: each open item of the project with what it is after and what waits on it, each linked, a closed one named with its status and a broken link said in words; given a wider screen, then it opens as the drawing; either can switch with "In words" and "Drawing"
 - Given I open `/work/timeline`, then the counts of open work not drawn come first, then dated projects, then the other dated work by date; a bar that runs past an edge of the six weeks ends in a point at that edge
 
+**US-WORK-10** (v1.18.0): As a partner, I want my agent to record the parties and places its sources name, and put work at its places, so that I don't type in a new contractor or where each job happens.
+
+- Given an agent acting for me reads a message that names a new contractor, when it adds the party with the message as its source, then the party is on `/work/records` at once and its change record names the agent, its label, the source, and the why
+- Given a party or place exists, when the agent adds another, or renames another, with its name or one of its other names, then it is refused with the existing record's id, and nothing changes
+- Given the agent names a party or place by name, then it reaches the one record with that name or other name; given two share it, then it is refused and asked for the id
+- Given the agent changes a party's or place's name, other names, kind, or what it is part of, then only those fields change, at once; a place or group inside itself is refused
+- Given the agent puts an item at a place, or ends it there, then the item's places show it at once and its history records the change
+- Given an `agent-read` token, or the tracker closed, then each of these is refused and nothing changes
+
 ### Asking Questions (v1.5.x)
 
 A natural language assistant for quick answers without page-hopping. Optional — the app works identically without it.

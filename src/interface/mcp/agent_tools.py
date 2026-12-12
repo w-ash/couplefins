@@ -17,7 +17,7 @@ from typing import Annotated, Final, Self
 from uuid import UUID
 
 from attrs import define
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from src.application.chat.protocols import ToolContext
 from src.application.chat.tracker_tools import (
@@ -32,8 +32,13 @@ from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work.agent_writes import (
     AgentCreateCommand,
     AgentDateCommand,
+    AgentRecordCommand,
+    AgentRecordResult,
     agent_create_item,
+    agent_place_item,
     agent_set_date,
+    agent_set_party,
+    agent_set_place,
     agent_update_item,
 )
 from src.application.use_cases.work.first_view import open_captures
@@ -43,6 +48,9 @@ from src.domain.entities.work import (
     AGENT_LABEL_MAX,
     DateKind,
     ItemType,
+    Party,
+    PartyKind,
+    Place,
     check_agent_label,
     format_ref,
 )
@@ -51,6 +59,18 @@ from src.interface.api.schemas.work import ItemFields
 
 READ: Final = "tracker:read"
 WRITE: Final = "tracker:write"
+
+# A party's or place's name: one line, trimmed, not blank. Other names are stored one
+# per line, so a line break would split one name into two.
+type Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    Field(pattern=r"^[^\r\n]*$"),
+]
+
+type RecordKey = Annotated[
+    Name, Field(description="Its id, its name, or one of its other names.")
+]
 
 type Ref = Annotated[
     str,
@@ -161,6 +181,83 @@ class BlockerArgs(_Write):
     blocker: Ref = Field(description="The item that blocks it.")
 
 
+class _RecordArgs(_Write):
+    name: Name | None = None
+    other_names: list[Name] | None = Field(
+        default=None, description="Its other names, all of them: the list is replaced."
+    )
+
+    def changes(self, parent: str) -> dict[str, object]:
+        """The fields the call names, ``parent`` as ``part_of``."""
+        sent = self.model_dump(
+            include={"name", "other_names", "kind", parent}, exclude_unset=True
+        )
+        if "other_names" in sent:
+            sent["other_names"] = tuple(sent["other_names"] or ())
+        if parent in sent:
+            sent["part_of"] = sent.pop(parent)
+        return sent
+
+
+class PartyArgs(_RecordArgs):
+    party: RecordKey | None = Field(
+        default=None,
+        description="The party to change; leave it out to add one (name and kind).",
+    )
+    kind: PartyKind | None = None
+    member_of: RecordKey | None = Field(
+        default=None, description="The group it is a member of; null for none."
+    )
+
+    @model_validator(mode="after")
+    def _adds_or_changes(self) -> Self:
+        _check_record_args(self, self.party, ("name", "kind"))
+        return self
+
+
+class PlaceArgs(_RecordArgs):
+    place: RecordKey | None = Field(
+        default=None, description="The place to change; leave it out to add one (name)."
+    )
+    part_of: RecordKey | None = Field(
+        default=None, description="The place it is part of; null for none."
+    )
+
+    @model_validator(mode="after")
+    def _adds_or_changes(self) -> Self:
+        _check_record_args(self, self.place, ("name",))
+        return self
+
+
+_RECORD_FIELDS: Final = frozenset({
+    "name",
+    "other_names",
+    "kind",
+    "member_of",
+    "part_of",
+})
+
+
+def _check_record_args(
+    args: _RecordArgs, record: str | None, needed: tuple[str, ...]
+) -> None:
+    sent = args.model_fields_set & _RECORD_FIELDS
+    if record is None:
+        missing = [f for f in needed if getattr(args, f) is None]
+        if missing:
+            raise ValueError(f"A new record needs {' and '.join(missing)}")
+    elif not sent:
+        raise ValueError("Name at least one field to change")
+    for f in ("name", "kind", "other_names"):
+        if f in sent and getattr(args, f, ...) is None:
+            raise ValueError(f"{f} cannot be null")
+
+
+class ItemPlaceArgs(_Write):
+    item: Ref
+    place: RecordKey
+
+
 class FileCaptureArgs(_Said):
     capture: UUID = Field(description="The capture's id.")
     item: Ref | None = Field(
@@ -179,6 +276,30 @@ class FileCaptureArgs(_Said):
                 "Give item to file onto, or type and title for a new item, not both"
             )
         return self
+
+
+# Conventions for an agent with no other rules, each in the descriptions it applies to.
+_TITLES: Final = "To a person, name an item by its title; a ref is for tool calls only."
+_SAY_FIRST: Final = (
+    "Before a call with dry_run false, say in plain words what will change. "
+    "Leave agent_label empty unless your own rules give you one."
+)
+_SOURCE: Final = (
+    'source says who said it, where, and when ("Alice, in chat, 12 December 2026"), '
+    "or names the message, booking, invoice, or ledger row."
+)
+_REFUSED: Final = (
+    "A refusal is final: tell the person its reason, and do not try another way."
+)
+_WRITE: Final = f"{_SAY_FIRST} {_SOURCE} {_REFUSED}"
+_NO_FIGURES: Final = "Put no amount in a title or field: the tracker keeps no figures."
+_DUE_AND_TARGET: Final = (
+    "A firm due is a date an outside party set, with who set it and what a miss "
+    "costs; a target is the owners' own date, and a missed target is never late."
+)
+_HELD: Final = (
+    "held, which waits for the person this token acts for to settle it on the Work page"
+)
 
 
 type Run = Callable[
@@ -342,6 +463,77 @@ async def _blocker(
     return {"dry_run": False, "linked": True}
 
 
+def _record(
+    result: AgentRecordResult[Party] | AgentRecordResult[Place],
+    parent: str,
+    dry_run: bool,
+) -> dict[str, object]:
+    record = result.record
+    up = result.part_of
+    return {
+        "id": None if dry_run and result.added else str(record.id),
+        "name": record.name,
+        **({"kind": record.kind} if isinstance(record, Party) else {}),
+        "other_names": list(record.other_names),
+        parent: {"id": str(up.id), "name": up.name} if up else None,
+    }
+
+
+async def _set_party(
+    args: PartyArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    command = AgentRecordCommand(
+        _ctx(args, principal), args.party, args.changes("member_of")
+    )
+    result = await _run(args, agent_set_party, command)
+    return {
+        "dry_run": args.dry_run,
+        "added": result.added,
+        "party": _record(result, "member_of", args.dry_run),
+    }
+
+
+async def _set_place(
+    args: PlaceArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    command = AgentRecordCommand(
+        _ctx(args, principal), args.place, args.changes("part_of")
+    )
+    result = await _run(args, agent_set_place, command)
+    return {
+        "dry_run": args.dry_run,
+        "added": result.added,
+        "place": _record(result, "part_of", args.dry_run),
+    }
+
+
+def _item_place(
+    *, end: bool
+) -> Callable[
+    [ItemPlaceArgs, ServicePrincipal, ToolContext], Awaitable[dict[str, object]]
+]:
+    async def handle(
+        args: ItemPlaceArgs, principal: ServicePrincipal, _c: ToolContext
+    ) -> dict[str, object]:
+        item = await find_work_item(args.item)
+        place = await _run(
+            args, agent_place_item, _ctx(args, principal), item.id, args.place, end=end
+        )
+        said = (
+            ("would_end" if args.dry_run else "ended")
+            if end
+            else ("would_place" if args.dry_run else "placed")
+        )
+        return {
+            "dry_run": args.dry_run,
+            "ref": format_ref(item.ref),
+            "place": {"id": str(place.id), "name": place.name},
+            said: True,
+        }
+
+    return handle
+
+
 async def _list_captures(
     _args: NoArgs, principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
@@ -386,7 +578,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "search_work",
         "List work tracker items (projects, tasks, decisions, options) with their "
         "computed state. Filter by text, type, state, or open only. Each item names "
-        "its ref (W-12), which other work tools take.",
+        f"its ref (W-12), which other work tools take. {_TITLES}",
         READ,
         SearchArgs,
         _read_search,
@@ -394,7 +586,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "get_work_item",
         "One work item in full: fields, computed state and flags, dates with their "
-        "sources, blockers, places, items under it, and its change history.",
+        f"sources, blockers, places, items under it, and its change history. {_TITLES}",
         READ,
         ItemArgs,
         _read_item,
@@ -413,7 +605,9 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "waits, a firm due, and lead time apply at once; owner, title, target, area, "
         "sharing, drop, and decision settings are held for the person this token acts "
         "for; notes are never changed by an agent. Pass expect with the values you "
-        "read: a stale field is held. Dates use set_work_date.",
+        "read: a stale field is held. Dates use set_work_date. Report each field's "
+        f"outcome to the person: applied; {_HELD}; or refused, with its reason. "
+        f"{_DUE_AND_TARGET} {_NO_FIGURES} {_SAY_FIRST} {_SOURCE} {_REFUSED}",
         WRITE,
         UpdateArgs,
         _update,
@@ -424,7 +618,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Add an item. A task applies at once under its parent; a project, decision, or "
         "option lands Proposed until an owner says yes. Set proposed for a task the "
         "source does not state plainly: it lands Proposed too, as does any item with a "
-        "field in fields that update_work_item holds.",
+        "field in fields that update_work_item holds. Tell the person the status it "
+        f"lands at. {_DUE_AND_TARGET} {_NO_FIGURES} {_WRITE}",
         WRITE,
         CreateArgs,
         _create,
@@ -433,7 +628,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "set_work_date",
         "Set, move, or clear one of an item's dates (start, finish, booked, started), "
-        "with the source that states it. A move needs a why.",
+        "with the source that states it. A move needs a why. Report the outcome to the "
+        f"person: applied, or {_HELD}. {_WRITE}",
         WRITE,
         DateArgs,
         _date,
@@ -441,7 +637,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     ),
     _tool(
         "add_work_blocker",
-        "Record that one item blocks another, as a source states.",
+        f"Record that one item blocks another, as a source states. {_WRITE}",
         WRITE,
         BlockerArgs,
         _blocker,
@@ -453,10 +649,54 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "an existing item (item), or as a new item (type, title, and parent but for a "
         "project), which lands Proposed until an owner says yes. The capture is the "
         "source: its words go on the item's history and it is marked filed with the "
-        "item. A capture already filed or dismissed, or another person's, is refused.",
+        "item. A capture already filed or dismissed, or another person's, is refused. "
+        f"{_NO_FIGURES} {_SAY_FIRST} {_REFUSED}",
         WRITE,
         FileCaptureArgs,
         _file_capture,
+        writes=True,
+    ),
+    _tool(
+        "set_work_party",
+        "Add a party (a person, firm, agency, group, or agent) a source names, or change "
+        "one: its name, other names, kind, or the group it is a member of. Leave out "
+        "party to add one with a name and kind; give party (its id, name, or other "
+        "name) to change the fields you name. Applies at once. A name another party "
+        "already holds is refused with that party's id: change that one instead. The "
+        "reply gives the party's id, which doer_party_id and waiting_on_party_id take. "
+        f"{_WRITE}",
+        WRITE,
+        PartyArgs,
+        _set_party,
+        writes=True,
+    ),
+    _tool(
+        "set_work_place",
+        "Add a place a source names, or change one: its name, other names, or the "
+        "place it is part of. Leave out place to add one with a name; give place (its "
+        "id, name, or other name) to change the fields you name. Applies at once. A "
+        f"name another place already holds is refused with that place's id. {_WRITE}",
+        WRITE,
+        PlaceArgs,
+        _set_place,
+        writes=True,
+    ),
+    _tool(
+        "add_work_place",
+        "Put an item at a place (its id, name, or other name), as a source states. "
+        f"Applies at once; an item already there adds nothing. {_WRITE}",
+        WRITE,
+        ItemPlaceArgs,
+        _item_place(end=False),
+        writes=True,
+    ),
+    _tool(
+        "end_work_place",
+        "End an item at a place (its id, name, or other name), as a source states. "
+        f"Applies at once; an item not there changes nothing. {_WRITE}",
+        WRITE,
+        ItemPlaceArgs,
+        _item_place(end=True),
         writes=True,
     ),
 )

@@ -19,7 +19,7 @@ from uuid import UUID
 
 from attrs import define
 
-from src.domain.exceptions import ValidationError
+from src.domain.exceptions import NotFoundError, ValidationError
 
 _ItemTypeValues = Literal["project", "task", "decision", "option"]
 type ItemType = _ItemTypeValues
@@ -402,6 +402,33 @@ class Place:
             raise ValueError("A place needs a name")
         if self.part_of_id == self.id:
             raise ValueError("A place cannot be part of itself")
+
+
+def fold_name(name: str) -> str:
+    """A name as names are matched: case and outer spaces ignored."""
+    return name.strip().casefold()
+
+
+def names_of(record: Party | Place) -> set[str]:
+    """A party's or place's name and other names, folded."""
+    return {fold_name(n) for n in (record.name, *record.other_names)}
+
+
+def named_record[R: (Party, Place)](records: Iterable[R], key: str, what: str) -> R:
+    """The record whose id, name, or one of whose other names is ``key``.
+
+    Raise NotFoundError when none fits, and ValidationError when several fit.
+    """
+    folded = fold_name(key)
+    fits = [r for r in records if str(r.id) == folded or folded in names_of(r)]
+    if not fits:
+        raise NotFoundError(f"No {what} {key}")
+    if len(fits) > 1:
+        raise ValidationError(
+            f"{len(fits)} records are named {key}: give the {what}'s id "
+            f"({', '.join(sorted(str(r.id) for r in fits))})"
+        )
+    return fits[0]
 
 
 @define(frozen=True, slots=True, kw_only=True)

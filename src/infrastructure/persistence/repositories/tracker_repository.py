@@ -62,8 +62,11 @@ from src.infrastructure.persistence.repositories.base import (
     optional_uuid,
 )
 
-# The one advisory lock key for tracker graph writes ("cfwg" in ASCII).
+# Advisory lock keys, in ASCII: tracker graph writes ("cfwg"), and an agent's party
+# ("cfnp") and place ("cfnl") writes, which check a name is free before saving it.
 GRAPH_LOCK_KEY = 0x63667767
+PARTY_NAMES_LOCK_KEY = 0x63666E70
+PLACE_NAMES_LOCK_KEY = 0x63666E6C
 
 
 def _maybe[S: str](raw: str | None, allowed: tuple[S, ...], what: str) -> S | None:
@@ -116,6 +119,12 @@ class _TrackerRepository[TEntity, TModel: Base](NoDeleteRepository[TEntity, TMod
         """Insert new records in one statement."""
         await _insert_all(
             self._session, self._model_class, [self._to_model(e) for e in entities]
+        )
+
+    async def _lock(self, key: int) -> None:
+        """Take an advisory lock until the transaction ends."""
+        await self._session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"), {"key": key}
         )
 
 
@@ -210,9 +219,7 @@ class WorkItemRepository(_TrackerRepository[WorkItem, WorkItemModel]):
         return await self._one(stmt)
 
     async def lock_graph(self) -> None:
-        await self._session.execute(
-            text("SELECT pg_advisory_xact_lock(:key)"), {"key": GRAPH_LOCK_KEY}
-        )
+        await self._lock(GRAPH_LOCK_KEY)
 
 
 class ItemDateRepository(_TrackerRepository[ItemDate, WorkItemDateModel]):
@@ -350,6 +357,9 @@ class FormerIdRepository:
 class PartyRepository(_TrackerRepository[Party, PartyModel]):
     _model_class = PartyModel
 
+    async def lock_names(self) -> None:
+        await self._lock(PARTY_NAMES_LOCK_KEY)
+
     @staticmethod
     def _to_domain(model: PartyModel) -> Party:
         return Party(
@@ -387,6 +397,9 @@ class PartyRepository(_TrackerRepository[Party, PartyModel]):
 
 class PlaceRepository(_TrackerRepository[Place, PlaceModel]):
     _model_class = PlaceModel
+
+    async def lock_names(self) -> None:
+        await self._lock(PLACE_NAMES_LOCK_KEY)
 
     @staticmethod
     def _to_domain(model: PlaceModel) -> Place:
