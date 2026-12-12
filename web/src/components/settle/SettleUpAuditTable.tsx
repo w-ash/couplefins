@@ -60,7 +60,7 @@ interface LedgerRows {
 
 const EMPTY_ROWS: LedgerRows = { splits: [], settlements: [] };
 
-const DASH = <span className="text-muted-foreground/40">—</span>;
+const DASH = <span className="text-muted-foreground">—</span>;
 
 export function SettleUpAuditTable({ data, personNames }: Props) {
   const [view, setView] = useState<ViewMode>("by-payer");

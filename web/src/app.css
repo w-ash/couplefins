@@ -11,7 +11,7 @@
   --card: oklch(0.995 0.001 90);
   --card-foreground: oklch(0.268 0.006 58);
   --muted: oklch(0.955 0.004 85);
-  --muted-foreground: oklch(0.553 0.013 58);
+  --muted-foreground: oklch(0.53 0.013 58);
   --popover: oklch(0.995 0.001 90);
   --popover-foreground: oklch(0.268 0.006 58);
 
@@ -93,7 +93,7 @@
   --popover: oklch(0.215 0.007 58);
   --popover-foreground: oklch(0.93 0.004 85);
 
-  --primary: oklch(0.575 0.1 175);
+  --primary: oklch(0.61 0.1 175);
   --primary-foreground: oklch(0.175 0.006 58);
   --primary-hover: oklch(0.65 0.1 175); /* brighter for dark-mode hover */
   --primary-muted: oklch(0.25 0.04 175);
@@ -123,7 +123,7 @@
   --person-1: oklch(0.64 0.08 290); /* violet */
   --person-1-muted: oklch(0.25 0.04 290);
   --person-1-muted-foreground: oklch(0.8 0.06 290);
-  --household: oklch(0.575 0.1 175); /* teal — same as primary */
+  --household: oklch(0.61 0.1 175); /* teal — same as primary */
   --household-muted: oklch(0.25 0.04 175);
   --household-muted-foreground: oklch(0.8 0.06 175);
 
@@ -133,7 +133,7 @@
   --border: oklch(0.3 0.006 58);
   --border-muted: oklch(0.25 0.005 58);
   --input: oklch(0.35 0.007 58);
-  --ring: oklch(0.575 0.1 175);
+  --ring: oklch(0.61 0.1 175);
   --placeholder: oklch(0.5 0.007 58);
   --icon-muted: oklch(0.4 0.006 58);
 

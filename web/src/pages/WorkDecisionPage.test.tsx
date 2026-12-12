@@ -402,7 +402,7 @@ describe("WorkDecisionPage", () => {
   it("draws a pick-any decision as a tree: each option with its work and state", async () => {
     serveWork({ tracker: makeVisualTracker() });
     renderDecision(V.beds);
-    const tree = await screen.findByRole("img", {
+    const tree = await screen.findByRole("figure", {
       name: "Tree of Garden beds",
     });
     for (const [title, type, state] of [
@@ -415,7 +415,7 @@ describe("WorkDecisionPage", () => {
       ["Dig the pond", "Task", "Dropped"],
     ]) {
       expect(
-        within(tree).getByRole("link", { name: `${title}, ${type}, ${state}` }),
+        within(tree).getByRole("link", { name: `${type}: ${title}, ${state}` }),
       ).toBeInTheDocument();
     }
     const edge = (from: string, to: string) =>

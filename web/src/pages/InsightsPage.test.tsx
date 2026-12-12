@@ -15,6 +15,8 @@ import {
 import { InsightsPage } from "./InsightsPage";
 
 const emptyResponse = makeEmptySpendingTrends();
+/** The month picker, named by the month it shows, or by the wait for one. */
+const MONTH_LABEL = /^(Loading month|\w+ \d{4})$/;
 const populatedResponse = makeSpendingTrends();
 
 function servePopulated() {
@@ -50,7 +52,9 @@ describe("InsightsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Insights" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Select month")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: MONTH_LABEL }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Household" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Month" })).toBeChecked();
   });
@@ -68,8 +72,8 @@ describe("InsightsPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "Select month" }),
-      ).toHaveTextContent("February 2026");
+        screen.getByRole("button", { name: "February 2026" }),
+      ).toBeInTheDocument();
     });
     // The period must be omitted, never sent as "null".
     expect(requested?.has("year")).toBe(false);
@@ -102,12 +106,12 @@ describe("InsightsPage", () => {
   it("leaves the month picker inert until the month is known", async () => {
     renderWithProviders(<InsightsPage />);
 
-    expect(screen.getByRole("button", { name: "Select month" })).toBeDisabled();
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: "Select month" }),
-      ).toBeEnabled();
-    });
+    expect(
+      screen.getByRole("button", { name: "Loading month" }),
+    ).toBeDisabled();
+    expect(
+      await screen.findByRole("button", { name: /^\w+ \d{4}$/ }),
+    ).toBeEnabled();
   });
 
   it("shows a month named by the URL alone straight away", async () => {
@@ -117,9 +121,8 @@ describe("InsightsPage", () => {
       routerProps: { initialEntries: ["/?month=5"] },
     });
 
-    const trigger = screen.getByRole("button", { name: "Select month" });
+    const trigger = screen.getByRole("button", { name: /^May \d{4}$/ });
     expect(trigger).toBeEnabled();
-    expect(trigger).toHaveTextContent("May");
   });
 
   it("shows the empty state when the year has no data", async () => {

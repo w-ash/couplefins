@@ -50,7 +50,7 @@ function Presets({
       )}
     >
       {!chips && (
-        <p className="mb-1.5 px-2.5 text-xs font-medium tracking-wider text-muted-foreground/70 uppercase">
+        <p className="mb-1.5 px-2.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
           Quick select
         </p>
       )}
@@ -136,7 +136,7 @@ function CalendarRange({
         button_next:
           "size-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted transition-colors",
         weekdays: "flex",
-        weekday: "w-9 text-center text-xs font-medium text-muted-foreground/70",
+        weekday: "w-9 text-center text-xs font-medium text-muted-foreground",
         week: "flex",
         day: "relative size-9 text-center text-sm",
         day_button:
@@ -232,7 +232,7 @@ function DateInputFields({
         placeholder="YYYY-MM-DD"
         className={dateInputClass}
       />
-      <span className="text-xs text-muted-foreground/50">to</span>
+      <span className="text-xs text-muted-foreground">to</span>
       <input
         type="text"
         value={end}

@@ -48,7 +48,6 @@ export function MonthPicker({
           {label}
         </>
       }
-      triggerLabel="Select month"
       triggerClassName={cn(
         triggerButtonClass,
         "disabled:cursor-default disabled:text-muted-foreground",

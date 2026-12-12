@@ -86,7 +86,7 @@ export function UnmappedCategoriesWarning({
       {compact && (
         <Link
           to="/settings"
-          className="mt-2 inline-block text-xs font-medium text-warning underline underline-offset-2"
+          className="mt-2 inline-block text-xs font-medium text-warning-muted-foreground underline underline-offset-2"
         >
           Fix in Settings
         </Link>

@@ -19,10 +19,10 @@ export function AuthShell({
 }) {
   return (
     <div className="min-h-screen bg-background">
-      <div className="flex justify-end px-6 pt-4">
+      <header className="flex justify-end px-6 pt-4">
         <ThemeToggle />
-      </div>
-      <div className="mx-auto max-w-md px-6 py-12">
+      </header>
+      <main className="mx-auto max-w-md px-6 py-12">
         <div className="mb-8 text-center">
           <div
             className={cn(
@@ -40,7 +40,7 @@ export function AuthShell({
           <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
         </div>
         {children}
-      </div>
+      </main>
     </div>
   );
 }

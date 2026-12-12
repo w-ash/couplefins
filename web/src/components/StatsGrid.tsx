@@ -41,7 +41,7 @@ export function StatsGrid({ stats }: { stats: Stat[] }) {
             {stat.value}
           </p>
           {stat.description && (
-            <p className="mt-1 text-[11px] leading-tight text-muted-foreground/70">
+            <p className="mt-1 text-[11px] leading-tight text-muted-foreground">
               {stat.description}
             </p>
           )}

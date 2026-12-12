@@ -44,7 +44,7 @@ export function WaiveAction({
         <p className="text-sm text-muted-foreground">
           Waive {fromName}'s {year} balance
         </p>
-        <p className="text-xs text-muted-foreground/70">
+        <p className="text-xs text-muted-foreground">
           Clears {amount} from {year} only. Undo by deleting the waiver.
         </p>
       </div>

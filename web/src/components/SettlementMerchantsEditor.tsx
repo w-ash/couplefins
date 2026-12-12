@@ -89,7 +89,7 @@ function AddMerchantForm({ onSuccess }: { onSuccess: () => void }) {
           className={cn("min-w-0 font-mono", baseInputClass)}
         />
       </div>
-      <p className="text-xs text-muted-foreground/70">
+      <p className="text-xs text-muted-foreground">
         The pattern matches against merchant names in your bank export.
         Case-insensitive.
       </p>

@@ -91,7 +91,7 @@ export function SetupPage() {
         />
 
         {namesMatch && (
-          <p role="alert" className="text-sm text-warning">
+          <p role="alert" className="text-sm text-warning-muted-foreground">
             Both names are the same — are you sure?
           </p>
         )}
