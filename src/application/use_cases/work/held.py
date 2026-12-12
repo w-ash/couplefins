@@ -10,7 +10,8 @@ write did to one item is one change, to review and to undo. A write that made it
 as Proposed reaches the person as a proposal instead (``proposes``). The item's owner
 (either person when no one owns it) undoes a write in one step: an item the agent made drops, as
 an owner's No drops a Proposed one; any other write gets back the values it replaced;
-a capture it filed goes back to its person's Captured list. When anything the write set
+a capture it filed goes back to its person's Captured list, as it does on that
+person's No to a Proposed item (``reopen_capture``). When anything the write set
 changed since, Undo writes nothing, and the review shows both values instead of Undo.
 Each undo is a change of its own that names the one it reverses; the write's changes
 move to ``undone``, and undone writes are counted per token.
@@ -27,7 +28,6 @@ from attrs import define, evolve, fields_dict
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     CAPTURE_NOT_YOURS,
-    CAPTURES,
     DATES,
     ITEMS,
     ChangeRecorder,
@@ -38,7 +38,12 @@ from src.application.use_cases._shared.tracker_writes import (
     require_item_for_update,
     require_open,
 )
-from src.application.use_cases.work.items import merge_items, move_item
+from src.application.use_cases.work.items import (
+    merge_items,
+    move_item,
+    reopen_capture,
+    reviews,
+)
 from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import (
     DATE_KINDS,
@@ -47,9 +52,7 @@ from src.domain.entities.work import (
     WorkCapture,
     WorkItem,
     by_write,
-    format_ref,
     makes_record,
-    owner_of,
     proposes,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
@@ -150,14 +153,6 @@ async def settle_change(
     await uow.tracker_changes.save(settled)
     await uow.commit()
     return settled
-
-
-def _reviews(
-    person_id: UUID | None, item: WorkItem, items: Mapping[UUID, WorkItem]
-) -> bool:
-    """Whether the person reviews agent changes on the item: its owner does, and either
-    person does on an item no one owns."""
-    return owner_of(item, items) in {person_id, None}
 
 
 @define(frozen=True, slots=True)
@@ -263,7 +258,7 @@ async def undo_change(
     undo = await _undo_of(uow, write, item)
     person = ctx.actor.person_id
     only_filed = undo.filed[1] if undo.filed and not undo.restore else None
-    if not _reviews(person, item, items) and (
+    if not reviews(person, item, items) and (
         only_filed is None or only_filed.person_id != person
     ):
         raise ForbiddenError(
@@ -284,18 +279,7 @@ async def undo_change(
         )
     if undo.filed is not None:
         filing, capture = undo.filed
-        await uow.captures.save(evolve(capture, filed_item_id=None))
-        recorder.record(
-            ITEMS, item.id, "capture", capture.text, None, reverses=filing.id
-        )
-        recorder.record(
-            CAPTURES,
-            capture.id,
-            "filed_as",
-            format_ref(item.ref),
-            None,
-            reverses=filing.id,
-        )
+        await uow.captures.save(reopen_capture(recorder, item, filing, capture))
     await recorder.save(uow)
     for c in write:
         await uow.tracker_changes.save(evolve(c, state="undone"))
@@ -322,7 +306,7 @@ async def agent_changes_for(
     changes = [
         c
         for c in _applied_on_items(await uow.tracker_changes.list_by_actor("agent"))
-        if c.record_id in items and _reviews(person_id, items[c.record_id], items)
+        if c.record_id in items and reviews(person_id, items[c.record_id], items)
     ]
     return [
         AgentWrite(

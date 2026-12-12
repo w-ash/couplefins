@@ -4,7 +4,12 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from uuid import UUID
 
+from attrs import evolve
+
+from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
+    CAPTURE_NOT_YOURS,
+    CAPTURES,
     ITEMS,
     ChangeRecorder,
     CreateItemCommand,
@@ -22,11 +27,14 @@ from src.domain.entities.work import (
     OPEN_STATUSES,
     ItemType,
     Pick,
+    TrackerChange,
+    WorkCapture,
     WorkItem,
     children,
     format_ref,
+    owner_of,
 )
-from src.domain.exceptions import ValidationError
+from src.domain.exceptions import ForbiddenError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -51,16 +59,81 @@ async def update_item(
     The item's row is locked for the write. A person's write applies even when the
     value they read has since changed; the change keeps the value it replaced and the
     value they read (``expect``). A person who says yes to a Proposed project or
-    decision with no owner owns it.
+    decision with no owner owns it. A person's No to a Proposed item an agent filed
+    from a capture puts the capture back on its person's Captured list.
     """
     recorder = ChangeRecorder.start(ctx)
     item = await require_item_for_update(uow, item_id)
     saved = await apply_item_changes(
         uow, recorder, item, _owned_on_yes(ctx, item, changes), expect
     )
+    if ctx.actor.kind == "person" and _is_no(item, changes):
+        await _no_reopens_capture(uow, recorder, item)
     await recorder.save(uow)
     await uow.commit()
     return saved
+
+
+def reviews(
+    person_id: UUID | None, item: WorkItem, items: Mapping[UUID, WorkItem]
+) -> bool:
+    """Whether the person reviews agent changes on the item: its owner does, and either
+    person does on an item no one owns."""
+    return owner_of(item, items) in {person_id, None}
+
+
+def reopen_capture(
+    recorder: ChangeRecorder,
+    item: WorkItem,
+    filing: TrackerChange,
+    capture: WorkCapture,
+) -> WorkCapture:
+    """The capture an agent filed onto the item, open again and no longer filed, with
+    both changes recorded as the reversal of the filing. The caller saves it."""
+    recorder.record(ITEMS, item.id, "capture", capture.text, None, reverses=filing.id)
+    recorder.record(
+        CAPTURES,
+        capture.id,
+        "filed_as",
+        format_ref(item.ref),
+        None,
+        reverses=filing.id,
+    )
+    return evolve(capture, filed_item_id=None)
+
+
+def _is_no(item: WorkItem, changes: Mapping[str, object]) -> bool:
+    return item.status == "proposed" and changes.get("status") == "dropped"
+
+
+async def _no_reopens_capture(
+    uow: UnitOfWorkProtocol, recorder: ChangeRecorder, item: WorkItem
+) -> None:
+    """On a No, reopen the capture an agent filed this item from, if it is still filed
+    here. Raise ForbiddenError unless the person owns the capture or reviews the item."""
+    filing = next(
+        (
+            c
+            for c in await uow.tracker_changes.list_for_records([item.id])
+            if c.field == "capture"
+            and c.record_table == ITEMS
+            and c.actor_kind == "agent"
+            and c.state == "applied"
+        ),
+        None,
+    )
+    if filing is None or filing.value_read is None:
+        return
+    capture = await require_by_id(
+        uow.captures.get_by_id, UUID(filing.value_read), "Capture"
+    )
+    if capture.filed_item_id != item.id:
+        return
+    person = recorder.ctx.actor.person_id
+    items = {i.id: i for i in await uow.work_items.list_all()}
+    if capture.person_id != person and not reviews(person, item, items):
+        raise ForbiddenError(f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own")
+    await uow.captures.save(reopen_capture(recorder, item, filing, capture))
 
 
 def _owned_on_yes(

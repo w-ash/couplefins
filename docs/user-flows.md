@@ -752,7 +752,9 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
 - Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved; an item it added as Proposed is a proposal, not an agent change: it shows once, under Proposed for you, and no count takes it as an agent change
 - Given an agent change on my items, when I undo it and the agent's values are still there, then the values it replaced come back
-- Given an item an agent added, open or Proposed, when I undo it, then it is dropped as a No drops it, with the change recorded, and a capture it was filed from goes back to my Captured list
+- Given an open item an agent added, when I undo it under Agent changes, then it is dropped as a No drops it, with the change recorded
+- Given a Proposed item an agent added from one of my captures, when I answer No under Proposed for you, then it is dropped and the capture goes back to my Captured list in the same write, with both recorded; when I answer Yes, then the capture stays filed
+- Given an agent filed one of my captures onto an existing item, when I undo that filing, then the capture goes back to my Captured list
 - Given someone changed a field the agent set since (a Yes or No on an item it added among them), then the page shows both values, the agent's and the current one, and no Undo; an undo sent anyway writes nothing
 - Given an agent change on an item Bob owns, when I try to undo it, then it is refused: the item's owner undoes it (either of us, when no one owns the item)
 - Given an agent set fields that go together in one write (a wait and the date asked; a firm due, who set it, and what a miss costs), when I undo it, then all of them come back as one change
