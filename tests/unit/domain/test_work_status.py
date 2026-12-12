@@ -148,6 +148,25 @@ class TestFlags:
         confirmed = dated(t, "booked", TODAY - timedelta(days=1), confirmed=TODAY)
         assert "not_confirmed" not in views([p, t], dates=[confirmed])(t).flags
 
+    def test_a_started_date_is_a_fact_and_never_flags(self) -> None:
+        # Underway with its finish ahead: the only passed date is when it started.
+        p = item("project")
+        t = item(parent=p.id)
+        dates = [
+            dated(t, "started", TODAY - timedelta(days=5)),
+            dated(t, "finish", TODAY + timedelta(days=30)),
+        ]
+        view = views([p, t], dates=dates)(t)
+        assert (view.state, view.flags) == ("underway", ())
+
+    def test_a_passed_start_flags_until_the_work_starts(self) -> None:
+        p = item("project")
+        t = item(parent=p.id)
+        start = dated(t, "start", date(2026, 12, 1))
+        assert views([p, t], dates=[start])(t).flags == ("not_confirmed",)
+        begun = views([p, t], dates=[start, dated(t, "started", date(2026, 12, 2))])
+        assert begun(t).flags == ()
+
     def test_waiting_resurfaces_after_14_days(self) -> None:
         p = item("project")
         t = item(

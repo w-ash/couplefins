@@ -17,7 +17,9 @@ today's date, so it stays true with no one keeping it.
   due, or the start (or firm due) of what it blocks or turns on, less that work's lead
   time.
 - Flags clear themselves: ``no_news`` (underway, no change for 14 days), ``not_confirmed``
-  (a date passed and not confirmed since), ``waiting_overdue`` (past expect-by, or 14 days
+  (a planned date passed and was not confirmed since: a finish or booked date, or a start
+  date while the work has not started; a started date is a fact and never flags),
+  ``waiting_overdue`` (past expect-by, or 14 days
   since asked with no expect-by), ``started_unchosen`` (work already started or done
   under an option that is pending or not chosen, as after a decision is reopened).
 """
@@ -63,6 +65,8 @@ type Flag = Literal["no_news", "not_confirmed", "waiting_overdue", "started_unch
 NO_NEWS_AFTER: Final = timedelta(days=14)
 WAITING_RESURFACES_AFTER: Final = timedelta(days=14)
 _RESOLVED: Final = frozenset({"done", "dropped", "decided", "final"})
+# Planned dates, in the order a passed one is named.
+_PLANNED: Final[tuple[DateKind, ...]] = ("finish", "booked", "start")
 
 
 @define(frozen=True, slots=True)
@@ -158,6 +162,22 @@ def task_state(  # ruff: ignore[too-many-return-statements] (one per state)
     return "ready"
 
 
+def _passed(
+    tracker: Tracker, item: WorkItem, state: ItemState, today: date
+) -> ItemDate | None:
+    """The first planned date that passed and was not confirmed since. A start date
+    stops counting once the work started."""
+    started = state == "underway" or tracker.date_of(item.id, "started") is not None
+    for kind in _PLANNED:
+        found = tracker.dates.get(item.id, {}).get(kind)
+        if found is None or found.value is None or (kind == "start" and started):
+            continue
+        confirmed = found.confirmed_on is not None and found.confirmed_on >= found.value
+        if found.value < today and not confirmed:
+            return found
+    return None
+
+
 def _flags(
     tracker: Tracker, item: WorkItem, state: ItemState, now: datetime
 ) -> tuple[Flag, ...]:
@@ -172,14 +192,8 @@ def _flags(
     last = tracker.last_changed.get(item.id)
     if state == "underway" and (last is None or now - last >= NO_NEWS_AFTER):
         flags.append("no_news")
-    for found in tracker.dates.get(item.id, {}).values():
-        if (
-            found.value is not None
-            and found.value < today
-            and (found.confirmed_on is None or found.confirmed_on < found.value)
-        ):
-            flags.append("not_confirmed")
-            break
+    if _passed(tracker, item, state, today) is not None:
+        flags.append("not_confirmed")
     if item.waiting_on_party_id is not None and item.asked_on is not None:
         overdue = (
             item.expect_by < today
