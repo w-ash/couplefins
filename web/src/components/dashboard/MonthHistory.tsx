@@ -1,14 +1,22 @@
-import { ArrowRight, CheckCircle2, Clock, Lock } from "lucide-react";
-import type { ReactNode } from "react";
+import { Lock } from "lucide-react";
+import { type ReactNode, useMemo } from "react";
 import { Link } from "react-router";
 import type {
   MonthHistoryEntryResponse,
   PersonalMonthHistoryEntryResponse,
 } from "@/api/generated/model";
+import { useGetSettleUpData } from "@/api/generated/settlements/settlements";
 import { Section } from "@/components/Section";
+import { MonthBalance, MonthStatus } from "@/components/settle/MonthState";
+import type { People } from "@/components/settle/people";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
-import { buildSettlementLabel, formatCurrency, MONTHS } from "@/lib/format";
+import {
+  currentMonth,
+  currentYear,
+  formatCurrency,
+  MONTHS,
+} from "@/lib/format";
 import {
   amountCellClass,
   amountHeaderCellClass,
@@ -17,6 +25,7 @@ import {
   tableHeaderRowClass,
   wideOnlyClass,
 } from "@/lib/layout";
+import { findMonth, ledgerMonthKey, newestPaymentByMonth } from "@/lib/ledger";
 import { buildTransactionsUrl } from "@/lib/transaction-links";
 
 interface Column<T> {
@@ -115,68 +124,28 @@ function MonthHistory<T extends Entry>({
   );
 }
 
-const iconClass = "mr-1.5 inline size-3 align-[-1px]";
-
-/** A month's settlement: settled, part paid, or still owed. */
-function SettlementCell({
-  entry,
-  personNames,
-}: {
-  entry: MonthHistoryEntryResponse;
-  personNames: Map<string, string>;
-}) {
-  const status = entry.settlement_status;
-  // settlement_amount is the month's gross before payments; the row shows
-  // what is still unpaid, so a part-paid month does not overstate it.
-  const label =
-    status === "settled"
-      ? "All settled"
-      : buildSettlementLabel(
-          entry.settlement_from_person_id
-            ? {
-                amount: entry.settlement_remaining,
-                from_person_id: entry.settlement_from_person_id,
-                to_person_id: entry.settlement_to_person_id ?? undefined,
-              }
-            : null,
-          personNames,
-          { settledLabel: "All settled", includeToName: true },
-        );
-  return (
-    // Inline, not flex, so the sentence wraps as text in a narrow column.
-    <span className="text-muted-foreground">
-      {status === "settled" ? (
-        <CheckCircle2 className={cn(iconClass, "text-positive")} />
-      ) : status === "partially_settled" ? (
-        <Clock className={cn(iconClass, "text-warning-muted-foreground")} />
-      ) : (
-        <ArrowRight className={cn(iconClass, "text-muted-foreground/70")} />
-      )}
-      {label}
-      {status === "partially_settled" && (
-        <span className="ml-1 text-xs text-warning-muted-foreground">
-          · partial
-        </span>
-      )}
-      {status === "unpaid" && (
-        <span className="ml-1 text-xs text-muted-foreground/70">
-          · carried forward
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** The household months: settlement, then spending (both people's when `all`). */
+/**
+ * The household months: each month's balance and state as Settle Up words them, then
+ * spending (both people's when `all`).
+ */
 export function HouseholdMonthHistory({
   entries,
-  personNames,
+  people,
   all,
 }: {
   entries: MonthHistoryEntryResponse[];
-  personNames: Map<string, string>;
+  people: People;
   all: boolean;
 }) {
+  // Settle Up's own query, so a month reads the same on both pages.
+  const ledger = useGetSettleUpData(
+    { year: currentYear(), month: currentMonth() },
+    { query: { refetchInterval: 5_000 } },
+  ).data;
+  const paidOn = useMemo(
+    () => newestPaymentByMonth(ledger?.settlements ?? []),
+    [ledger],
+  );
   return (
     <MonthHistory
       description="Track spending and settlement status across months"
@@ -184,9 +153,27 @@ export function HouseholdMonthHistory({
       columns={[
         {
           header: "Settlement",
-          cell: (entry) => (
-            <SettlementCell entry={entry} personNames={personNames} />
-          ),
+          cell: (entry) => {
+            if (!ledger) return null;
+            const month = findMonth(ledger.months, entry.year, entry.month);
+            return (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                {month ? (
+                  <>
+                    <span>
+                      <MonthBalance month={month} people={people} />
+                    </span>
+                    <MonthStatus
+                      month={month}
+                      paidOn={paidOn.get(ledgerMonthKey(month)) ?? null}
+                    />
+                  </>
+                ) : (
+                  "No balance"
+                )}
+              </span>
+            );
+          },
         },
         {
           header: all ? "Total Spending" : "Spending",

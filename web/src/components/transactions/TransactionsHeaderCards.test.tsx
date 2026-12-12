@@ -62,7 +62,7 @@ describe("settlementDescription", () => {
     ).toBe("$50.00 charged · $20.00 paid (1 settlement)");
   });
 
-  it("marks an untouched month as carried forward", () => {
+  it("says an untouched month has no payments", () => {
     expect(
       settlementDescription({
         status: "unpaid",

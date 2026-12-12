@@ -140,6 +140,23 @@ export function ledgerMonthKey(m: MonthReference): string {
   return `${m.year}-${m.month}`;
 }
 
+/** When the newest payment covering each month landed, by `ledgerMonthKey`. */
+export function newestPaymentByMonth(
+  settlements: LedgerSettlementResponse[],
+): Map<string, string> {
+  const newest = new Map<string, string>();
+  for (const s of settlements) {
+    for (const p of s.portions ?? []) {
+      const key = ledgerMonthKey(p);
+      const prev = newest.get(key);
+      if (prev === undefined || s.settled_at > prev) {
+        newest.set(key, s.settled_at);
+      }
+    }
+  }
+  return newest;
+}
+
 /** A bank transfer leg picked to record a settlement. */
 export type SelectedCandidate = Pick<
   SettlementCandidateResponse,

@@ -168,9 +168,17 @@ test("the monthly ritual, from upload to a locked month", async ({
         name: "October 2026 No balance settled Oct 25",
       }),
     ).toBeVisible();
+
+    await alice.goto("/");
+    await expect(
+      alice
+        .getByRole("region", { name: "Month History" })
+        .getByRole("row", { name: /October 2026/ }),
+    ).toContainText("No balancesettled Oct 25");
   });
 
   await test.step("Alice locks October; an upload into it is refused", async () => {
+    await alice.goto("/settle?year=2026&month=10");
     await alice.getByRole("button", { name: "Lock Month" }).click();
     await expect(
       alice.getByRole("button", { name: "Unlock Month" }),
