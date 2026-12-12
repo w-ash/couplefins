@@ -204,17 +204,17 @@ pnpm --prefix web check && pnpm --prefix web test
 | v1.16.0 | Slim month-status endpoint — Transactions header card stops polling the full settle-up payload ([spec](v1.16.x.md)) | Planned | S |
 | v1.16.1 | Structured warnings — use cases return codes + params, frontend owns the copy ([spec](v1.16.x.md)) | Planned | M |
 | v1.16.2 | Rewrite public history to the neutral examples — older commits match the current examples, then force-push ([spec](v1.16.x.md)) | Planned | S |
-| v1.17.0 | Working backups — a dump that fails loudly, nightly, copied off the machine, with a test restore ([spec](v1.17.x.md)) | Ready for release | S |
-| v1.17.1 | Service tokens — word-list commit check first; scoped, expiring, revocable tokens with a scannable format, managed by both owners on the Settings page ([spec](v1.17.x.md)) | Ready for release | L |
-| v1.17.2 | Work tracker core — items, dates, former IDs, links, priority lists, parties, places, change log, rules, loop check, computed states, the closed switch, import route and checks ([spec](v1.17.x.md)) | Ready for release | L |
-| v1.17.3 | Agent face — agent roles with a read-only option, remote MCP endpoint on static bearer tokens, tiers and the held list, stale writes, undo ([spec](v1.17.x.md)) | Ready for release | L |
-| v1.17.4 | Tracker export — sync job role, version and export routes for a read-only local copy, each item with its dates ([spec](v1.17.x.md)) | Ready for release | S |
-| v1.17.5 | Work pages — Work page, first view, project and decision pages, forms, held changes, live refresh, checked on a rehearsal import into a scratch branch ([spec](v1.17.x.md)) | Ready for release | L |
-| v1.17.6 | Read API v1 — accounts, transactions, settlements, and balances under `/api/ext/v1`, read with `finance:read` ([spec](v1.17.x.md)) | Ready for release | M |
-| v1.17.7 | Money from snapshots — area sums and cost lines from the plan model, "as of" labels, area tags on payments ([spec](v1.17.x.md)) | Ready for release | M |
-| v1.17.8 | Notices and checks, app side — daily notice per owner; ticks, unticks, and captures; endpoints for the outside checker ([spec](v1.17.x.md)) | Ready for release | M |
-| v1.17.9 | Work visuals — dependency map, timeline, area trends, decision tree, places grid ([spec](v1.17.x.md)) | Ready for release | L |
-| v1.17.10 | Cutover support — back up, freeze, import, check, and open the tracker on production ([spec](v1.17.x.md)) | Ready to run (the run is the maintainer\'s) | S |
+| v1.17.0 | Working backups — a dump that fails loudly, nightly, copied off the machine, with a test restore ([spec](v1.17.x.md)) | Completed (2026-12-12) | S |
+| v1.17.1 | Service tokens — word-list commit check first; scoped, expiring, revocable tokens with a scannable format, managed by both owners on the Settings page ([spec](v1.17.x.md)) | Completed (2026-12-12) | L |
+| v1.17.2 | Work tracker core — items, dates, former IDs, links, priority lists, parties, places, change log, rules, loop check, computed states, the closed switch, import route and checks ([spec](v1.17.x.md)) | Completed (2026-12-12) | L |
+| v1.17.3 | Agent face — agent roles with a read-only option, remote MCP endpoint on static bearer tokens, tiers and the held list, stale writes, undo ([spec](v1.17.x.md)) | Completed (2026-12-12) | L |
+| v1.17.4 | Tracker export — sync job role, version and export routes for a read-only local copy, each item with its dates ([spec](v1.17.x.md)) | Completed (2026-12-12) | S |
+| v1.17.5 | Work pages — Work page, first view, project and decision pages, forms, held changes, live refresh, checked on a rehearsal import into a scratch branch ([spec](v1.17.x.md)) | Completed (2026-12-12) | L |
+| v1.17.6 | Read API v1 — accounts, transactions, settlements, and balances under `/api/ext/v1`, read with `finance:read` ([spec](v1.17.x.md)) | Completed (2026-12-12) | M |
+| v1.17.7 | Money from snapshots — area sums and cost lines from the plan model, "as of" labels, area tags on payments ([spec](v1.17.x.md)) | Completed (2026-12-12) | M |
+| v1.17.8 | Notices and checks, app side — daily notice per owner; ticks, unticks, and captures; endpoints for the outside checker ([spec](v1.17.x.md)) | Completed (2026-12-12) | M |
+| v1.17.9 | Work visuals — dependency map, timeline, area trends, decision tree, places grid ([spec](v1.17.x.md)) | Completed (2026-12-12) | L |
+| v1.17.10 | Cutover support — back up, freeze, import, check, and open the tracker on production ([spec](v1.17.x.md)) | Partial (the cutover run is open) | S |
 
 ## Infrastructure Readiness
 

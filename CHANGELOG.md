@@ -10,6 +10,63 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.17.10] - 2026-12-12
+
+### Added
+
+- Work tracker. A Work page holds the household's projects, tasks, decisions with options, who owns and does each, what blocks what, and where it happens; either partner changes it and the change is final at once. Work stays out of the navigation until `TRACKER__OPEN=true`, which the cutover sets, and until then only the one-time import can write.
+- The Work first view. "Needs you" lists the tasks that need you now: one you own or do whose date passed, or whose start, finish, or firm due is within 14 days (or its firm due within its lead time), and a wait you asked for that is due to be chased (past its expect-by, or 14 days after the ask); then proposals for you to answer. Home's Work count, the daily notice, and its phone list follow the same rule.
+- The rest of the first view: "To decide" lists the decisions you can make now, each open project shows its status, its forecast, and a bar of tasks done once one is, and "Finished and agreed" opens the Done projects with when each was closed. Each item shows in one section only.
+- A task whose firm due passed reads Late ("Firm due Dec 3 passed. Done, or what now?") even when it is on hold, blocked, or waiting. A wait reads "Waits on <party>, asked <date>" on every page and in the notice, and a decision says who decides it or who decided it ("Decided by Alice · Dec 9").
+- Project and decision pages, and forms for items, parties, places, and priority lists. Recording a choice turns on that option's work and drops the other options' open work in one write. Mark a task done in one tap, with Undo. Work pages refresh when anyone changes the tracker.
+- Phone captures. A thought captured from the daily notice waits in Work's Captured section to be filed onto an item or as a new one, or dismissed with a reason. Either of you files or dismisses either's captures; the other's sit behind one line ("2 of Bob's to file"), and a filing or dismissal for the other shows on both pages for 7 days with Undo for either of you. An agent files only the captures of the person it acts for, and its new item lands Proposed.
+- Changes held for you. An agent's change to an owner, title, target, area, sharing, or a decision's settings, a drop, or a write on a value that moved since the agent read it waits on Work → Review for the person the agent acts for to apply or refuse. Agent writes on items you own are listed there with Undo, which reverses the whole write unless a value changed since.
+- Work views: a dependency map (in words on a phone), a six-week timeline, a decision tree under each decision's options, and a places grid. A broken link is named in words as well as shown in red.
+- Money from the plan model. The plan model pushes each area's budget, committed, forecast, and spent; the Areas view shows them with an "as of" date and a trend, and cost lines show on each option and item. A transaction carries at most one `area:<key>` tag.
+- Daily notice. Each person gets one short notice a day: what the other person or an agent changed on their work, what needs them, counts of what waits on Work with the first three decisions named, and tokens near expiry, with a phone list of the tasks to tick. Ticks, unticks, and captures come back through the API.
+- Service tokens. In Settings, either owner creates, rotates, and revokes tokens with one of four roles, `sync`, `agent-read`, `agent-write`, or `importer`. A token expires (90 days unless chosen, a year at most), warns 14 days before, and never works on `/api/v1`.
+- Agent endpoint. `POST /mcp` serves eight tools: the three read tools to `agent-read` tokens and all eight to `agent-write`. A field an agent changes applies at once, is held for its person, or is refused; a call is a dry run unless it says otherwise, and each write records why, its source, and an optional self-declared label.
+- Ext API under `/api/ext/v1`, in `docs/ext-api.md`: the tracker's version, export, open items, and checks; a read-only ledger (meta, transactions, settlements, balances) with each row's shares; the plan model's money push; and the one-time import. Money is a decimal string and errors are `{"error": {...}}`.
+- `uv run python -m src.cli tracker checks --expect manifest.json` compares the import with the importer's manifest and exits non-zero on any difference, loop, or open work with no project or owner. The runbook is in `docs/deployment.md`.
+- Ask chat reads the tracker, and changes an item's title, status, notes, target, or owner, or adds an item, after its confirmation card.
+- Backups that fail loudly. A nightly job writes a custom-format dump, refuses one that is too small, from a pooled host, or from a database with no migrations, copies it off the machine, and prunes old dumps. `scripts/restore-test.sh` restores the newest dump into a scratch database, compares row counts, and boots the app against it.
+- Insights names whose upload is missing for the month and holds the comparisons back until it arrives.
+
+### Changed
+
+- **Breaking:** Logout, change-password, reset-partner-password, unmarking a joint account, and deleting a settlement, a settlement link, a settlement merchant, or a House manual entry, loan, or obligation answer 204 with no body. Unlinking a row that is not linked answers 404, and acting on another person's profile or settlement answers 403, not 422.
+- **Breaking:** A request that fails validation answers 422 with `{"error": {"code", "message"}}` on every route, not FastAPI's `{"detail": [...]}`.
+- **Breaking:** A month with no payment has status `unpaid`, not `carried_forward`, in the dashboard, Settle Up, and chat.
+- **Breaking:** Resetting your partner's password asks for your own password (`current_password`).
+- **Breaking:** Responses drop fields nothing read, among them the dashboard's current-month and year-to-date summaries, the reconciliation's person summaries, category breakdowns, refund and net totals, and upload count, `account_id` on transactions, `copied_count` on a budget copy, and `score` on obligation candidates. Marking an account joint answers the account.
+- Read today and day boundaries in the household's time zone, set with `HOUSEHOLD__TIME_ZONE` (default `UTC`), on the finance pages and the tracker alike.
+- Round money the browser sends to the cent. The transaction editor holds Save until an amount has at most two decimals, and a settlement or budget under one cent is refused.
+- A settlement linked to a transfer covers the month you drilled into and takes the transfer's date. The link card sits under the hero with its matches open, and a transfer's sent and received legs are one row.
+- Dashboard and Settle Up word a month's state once: a month with no payment reads "unpaid", and one paid past zero reads "paid" with its date. The Dashboard drops tiles that repeated the hero's balance.
+- The upload preview shows every new row behind "Show N more", lists every row the import would delete, and the result uses the preview's wording.
+- Phone layouts for Transactions, House, Insights, Budget, Settle Up, and Month History keep the figures people came for instead of hiding or scrolling them. A group over budget shows its real percent.
+- Dialogs open as bottom sheets on phones.
+- Every page passes axe's serious and critical checks, contrast included; controls on Transactions, Budget's category groups, and Settle Up are 44px touch targets on phones, and a transaction row opens from the keyboard.
+
+### Removed
+
+- **Breaking:** `POST /api/v1/auth/set-initial-password`, its page, and `has_password` on the login people list. The couple's setup sets both passwords, and a lost one is reset by your partner or with `uv run python -m src.cli reset-password <name>`.
+- **Breaking:** `GET /api/v1/reconciliation/period-status` and `PATCH /api/v1/transactions/splits`, which nothing called.
+
+### Fixed
+
+- Refresh pages when the other person changes data: every live update had reached the browser as a quoted string.
+- Answer a settlement of zero or less with 422 instead of a server error.
+- Keep the login form and its error after a wrong password, instead of returning to the name picker.
+- Enter in a tag field adds the typed tag instead of submitting the form.
+- Show a "Hand-entered" pill instead of an Unmark button that always failed on a hand-entered joint account, and send `/ask` home when chat is off.
+
+### Security
+
+- A password change ends every other session of that person, and the device that made it stays signed in; a partner's reset, `reset-password`, or "Log out everywhere" in Account ends all of them.
+- Password checks are limited to 10 per name from one address and 30 per address in each 15 minutes, answered 429 past that. Set the limit with `AUTH__LOGIN_ATTEMPTS_PER_NAME`, `AUTH__LOGIN_ATTEMPTS_PER_ADDRESS`, and `AUTH__LOGIN_WINDOW_SECONDS`.
+- Every response carries a Content-Security-Policy, `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Policy` (and HSTS over HTTPS). Sign-in and setup requests over 16 KiB answer 413, and names over 50 characters or passwords over 1,024 answer 422.
+
 ## [1.15.6] - 2026-12-09
 
 ### Added
