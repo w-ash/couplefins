@@ -1,5 +1,5 @@
 import { Signpost } from "lucide-react";
-import { useId, useState } from "react";
+import { type Ref, useEffect, useId, useRef, useState } from "react";
 import { useParams } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
 import { useGetHistory } from "@/api/generated/work/work";
@@ -61,6 +61,15 @@ export function WorkDecisionPage() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [answered, setAnswered] = useState<Answered | null>(null);
   const close = () => setEditing(null);
+  const outcome = useRef<HTMLDivElement>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  // Confirm takes its own button away, so once its dialog closes, focus moves to the
+  // outcome it settled.
+  useEffect(() => {
+    if (!confirmed || editing !== null) return;
+    outcome.current?.focus();
+    setConfirmed(false);
+  }, [confirmed, editing]);
   const item = index.items.get(id);
   const decision = item?.type === "decision" ? item : undefined;
   const options = decision
@@ -132,6 +141,7 @@ export function WorkDecisionPage() {
                 </div>
                 {settled && (
                   <Outcome
+                    ref={outcome}
                     decision={decision}
                     options={options}
                     decider={deciderText(decision, history.data, index.names)}
@@ -295,7 +305,12 @@ export function WorkDecisionPage() {
           />
         )}
         {decision && (editing === "confirm" || editing === "reopen") && (
-          <SettleForm decision={decision} action={editing} onDone={close} />
+          <SettleForm
+            decision={decision}
+            action={editing}
+            onSaved={() => setConfirmed(editing === "confirm")}
+            onDone={close}
+          />
         )}
       </Dialog>
     </Page>
@@ -307,12 +322,14 @@ export function WorkDecisionPage() {
  * says who chose and whose confirmation it waits on.
  */
 function Outcome({
+  ref,
   decision,
   options,
   decider,
   at,
   waiting,
 }: {
+  ref: Ref<HTMLDivElement>;
   decision: WorkItemResponse;
   options: WorkItemResponse[];
   decider: string | null;
@@ -325,7 +342,11 @@ function Outcome({
     .join(", ");
   const chooser = waiting?.chooser;
   return (
-    <div className="space-y-1">
+    <div
+      ref={ref}
+      tabIndex={-1}
+      className="space-y-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
       {chose && (
         <p className="text-base font-medium text-foreground">
           {chooser ? `${chooser} chose` : "Chose"} {chose}

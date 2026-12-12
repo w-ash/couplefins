@@ -255,6 +255,11 @@ describe("WorkDecisionPage", () => {
     await user.type(within(dialog).getByLabelText(/^Why/), "Agreed at dinner");
     await user.click(confirm);
     await waitFor(() => expect(calls).toEqual(["confirm"]));
+    // Confirm settles the decision and goes, so focus moves to the outcome.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(screen.getByText(/^Bob chose/).parentElement).toHaveFocus(),
+    );
 
     await user.click(
       screen.getByRole("button", { name: "More for Shed roof" }),
