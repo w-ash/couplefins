@@ -115,8 +115,8 @@ async def get_tracker_version() -> VersionResponse:
 
 @router.get("/tracker/export", dependencies=[Depends(require_scope("tracker:export"))])
 async def get_tracker_export() -> ExportResponse:
-    """Every current record, each item with its dates, and the changes apart: both
-    people's captures and every held change, so only the sync job reads it."""
+    """Every current record, each item with its dates, and the changes apart. It holds
+    both people's captures and every held change: an agent cannot read it."""
     return ExportResponse.build(await execute_use_case(export_tracker))
 
 

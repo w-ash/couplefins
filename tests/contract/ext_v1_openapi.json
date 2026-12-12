@@ -3357,7 +3357,7 @@
     },
     "/api/ext/v1/tracker/export": {
       "get": {
-        "description": "Every current record, each item with its dates, and the changes apart.",
+        "description": "Every current record, each item with its dates, and the changes apart. It holds\nboth people's captures and every held change: an agent cannot read it.",
         "operationId": "get_tracker_export",
         "responses": {
           "200": {

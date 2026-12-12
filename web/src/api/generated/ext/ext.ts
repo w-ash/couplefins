@@ -514,7 +514,8 @@ export const getGetTrackerExportUrl = () => {
 }
 
 /**
- * Every current record, each item with its dates, and the changes apart.
+ * Every current record, each item with its dates, and the changes apart. It holds
+ * both people's captures and every held change: an agent cannot read it.
  * @summary Get Tracker Export
  */
 export const getTrackerExport = async ( options?: Parameters<typeof customFetch>[1]): Promise<ExportResponse> => {
@@ -562,7 +563,8 @@ export type GetTrackerExportQueryError = ErrorResponse
 
 
 /**
- * Every current record, each item with its dates, and the changes apart.
+ * Every current record, each item with its dates, and the changes apart. It holds
+ * both people's captures and every held change: an agent cannot read it.
  * @summary Get Tracker Export
  */
 export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>(
@@ -576,7 +578,8 @@ export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTracker
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Every current record, each item with its dates, and the changes apart.
+ * Every current record, each item with its dates, and the changes apart. It holds
+ * both people's captures and every held change: an agent cannot read it.
  * @summary Get Tracker Export
  */
 export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>(
@@ -590,7 +593,8 @@ export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTracker
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Every current record, each item with its dates, and the changes apart.
+ * Every current record, each item with its dates, and the changes apart. It holds
+ * both people's captures and every held change: an agent cannot read it.
  * @summary Get Tracker Export
  */
 export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>(
@@ -598,7 +602,8 @@ export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTracker
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Every current record, each item with its dates, and the changes apart.
+ * Every current record, each item with its dates, and the changes apart. It holds
+ * both people's captures and every held change: an agent cannot read it.
  * @summary Get Tracker Export
  */
 export function useGetTrackerExport<TData = Awaited<ReturnType<typeof getTrackerExport>>, TError = ErrorResponse>(
