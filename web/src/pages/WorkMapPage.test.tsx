@@ -1,21 +1,66 @@
 import { describe, expect, it } from "vitest";
 import { renderRoute, screen, userEvent, within } from "@/test/test-utils";
 import { serveWork } from "@/test/work-fixtures";
-import { makeVisualTracker, V } from "@/test/work-visual-fixtures";
+import {
+  makeVisualFirstView,
+  makeVisualTracker,
+  V,
+} from "@/test/work-visual-fixtures";
 import { WorkMapPage } from "./WorkMapPage";
 
-function renderMap() {
-  serveWork({ tracker: makeVisualTracker() });
-  return renderRoute(<WorkMapPage />, { path: "/work/map" });
+function renderMap(url = "/work/map") {
+  serveWork({
+    tracker: makeVisualTracker(),
+    firstView: makeVisualFirstView(),
+  });
+  return renderRoute(<WorkMapPage />, { path: "/work/map", url });
 }
 
 function drawnEdge(map: Element, from: string, to: string) {
   return map.querySelector(`[data-edge][data-from="${from}"][data-to="${to}"]`);
 }
 
+function wordsRow(title: string) {
+  return within(screen.getByRole("list", { name: "Links in words" }))
+    .getAllByRole("listitem")
+    .find((li) =>
+      li.querySelector("a")?.textContent?.startsWith(title),
+    ) as HTMLElement;
+}
+
 describe("WorkMapPage", () => {
+  it("opens on the first project in the first view's order", async () => {
+    renderMap("/work/map?as=words");
+    await screen.findByRole("list", { name: "Links in words" });
+    expect(screen.getByLabelText("Show")).toHaveValue(V.fence);
+    expect(wordsRow("Fix the fence")).toHaveTextContent(
+      "Holds up: Pour the pad (Build the shed)",
+    );
+    expect(wordsRow("Fence quote")).toBeDefined();
+    expect(screen.queryByText("Paint the shed")).toBeNull();
+  });
+
+  it("words each open item's waits, and names a broken link", async () => {
+    renderMap(`/work/map?as=words&project=${V.shed}`);
+    await screen.findByRole("list", { name: "Links in words" });
+    expect(wordsRow("Pour the pad")).toHaveTextContent(
+      "After: Fix the fence (Project)",
+    );
+    expect(wordsRow("Paint the shed")).toHaveTextContent(
+      "After: Order the old paint (Dropped · broken link)",
+    );
+    expect(wordsRow("Hang the door")).toHaveTextContent(
+      "After: Pick a door (Merged · broken link)",
+    );
+    expect(wordsRow("Build the beds")).toHaveTextContent(
+      "Task · Part of Raised beds",
+    );
+    // Closed items are named in the links, never rows of their own.
+    expect(wordsRow("Order the old paint")).toBeUndefined();
+  });
+
   it("draws a task waiting on another project's finish, with each link", async () => {
-    renderMap();
+    renderMap(`/work/map?project=all`);
     const map = await screen.findByRole("img", { name: "Dependency map" });
     const wait = drawnEdge(map, V.fence, V.pad);
     expect(wait).toHaveAttribute("data-kind", "blocker");
@@ -33,15 +78,10 @@ describe("WorkMapPage", () => {
         within(map).getByRole("link", { name: new RegExp(`^${title},`) }),
       ).toBeInTheDocument();
     }
-    await userEvent.click(
-      screen.getByRole("button", { name: /Links in words/ }),
-    );
-    const links = screen.getByRole("list", { name: "Links" });
-    expect(links).toHaveTextContent("Pour the pad waits on Fix the fence");
   });
 
   it("draws a link to a Dropped or Merged item in red", async () => {
-    renderMap();
+    renderMap(`/work/map?project=all`);
     const map = await screen.findByRole("img", { name: "Dependency map" });
     for (const [from, to] of [
       [V.oldPaint, V.paint],
@@ -54,20 +94,10 @@ describe("WorkMapPage", () => {
     expect(
       drawnEdge(map, V.fence, V.pad)?.querySelector("path"),
     ).not.toHaveClass("stroke-destructive");
-    await userEvent.click(
-      screen.getByRole("button", { name: /Links in words/ }),
-    );
-    const links = screen.getByRole("list", { name: "Links" });
-    expect(links).toHaveTextContent(
-      "Paint the shed waits on Order the old paint. Broken: Order the old paint is Dropped",
-    );
-    expect(links).toHaveTextContent(
-      "Hang the door waits on Pick a door. Broken: Pick a door is Merged",
-    );
   });
 
-  it("narrows to one project and what its work holds up", async () => {
-    renderMap();
+  it("switches between words and the drawing, and narrows to one project", async () => {
+    renderMap(`/work/map?project=all`);
     await screen.findByRole("img", { name: "Dependency map" });
     await userEvent.selectOptions(
       screen.getByLabelText("Show"),
@@ -76,5 +106,8 @@ describe("WorkMapPage", () => {
     const map = screen.getByRole("img", { name: "Dependency map" });
     expect(drawnEdge(map, V.fence, V.pad)).not.toBeNull();
     expect(drawnEdge(map, V.oldPaint, V.paint)).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "In words" }));
+    expect(screen.queryByRole("img", { name: "Dependency map" })).toBeNull();
+    expect(wordsRow("Fence quote")).toBeDefined();
   });
 });

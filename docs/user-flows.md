@@ -750,6 +750,11 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given Alice has the Work page open, when Bob changes an item on his own page, then Alice's page shows the change without a reload
 - Given Alice has the Work page open, when an agent changes an item, then Alice's page shows the change, with the agent and its source, without a reload
 
+**US-WORK-9** (v1.17.9, proposed): As a partner on a phone, I want the map and the timeline to read at phone width, so that I can see what waits on what and what is coming without a laptop. Checked by `web/e2e/work-visuals.spec.ts`.
+
+- Given I open `/work/map`, then it shows the first project in the first view's order; "Show" picks another project or all open work
+- Given a phone, then the map opens in words: each open item of the project with what it is after and what waits on it, each linked, a closed one named with its status and a broken link said in words; given a wider screen, then it opens as the drawing; either can switch with "In words" and "Drawing"
+
 ### Asking Questions (v1.5.x)
 
 A natural language assistant for quick answers without page-hopping. Optional — the app works identically without it.

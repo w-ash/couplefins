@@ -138,6 +138,67 @@ export function mapItems(
   );
 }
 
+export interface WordsLink {
+  item: WorkItemResponse;
+  broken: boolean;
+}
+
+export interface WordsRow {
+  item: WorkItemResponse;
+  /** What the item waits on. */
+  after: WordsLink[];
+  /** What waits on the item. */
+  holdsUp: WordsLink[];
+}
+
+/**
+ * The map in words: each open item in scope (one project's work, or all open work) with
+ * what it waits on and what waits on it. An item comes after the items it waits on, so
+ * a chain reads down the list; otherwise the map's order holds.
+ */
+export function linksInWords(
+  graph: MapGraph,
+  index: TrackerIndex,
+  projectId: string | null,
+): WordsRow[] {
+  const items = new Map(graph.items.map((i) => [i.id, i]));
+  const rows = new Map<string, WordsRow>();
+  for (const item of graph.items) {
+    const outside =
+      projectId &&
+      item.id !== projectId &&
+      projectIdOf(index, item) !== projectId;
+    if (isClosed(item) || outside) continue;
+    rows.set(item.id, { item, after: [], holdsUp: [] });
+  }
+  for (const edge of graph.edges) {
+    if (edge.kind !== "blocker") continue;
+    const from = items.get(edge.from);
+    const to = items.get(edge.to);
+    if (!from || !to) continue;
+    rows.get(to.id)?.after.push({ item: from, broken: edge.broken });
+    rows.get(from.id)?.holdsUp.push({ item: to, broken: edge.broken });
+  }
+  // The project itself is a row only for the links it has of its own.
+  const project = projectId ? rows.get(projectId) : undefined;
+  if (project && !project.after.length && !project.holdsUp.length) {
+    rows.delete(project.item.id);
+  }
+  const ordered: WordsRow[] = [];
+  const placed = new Set<string>();
+  const place = (row: WordsRow) => {
+    if (placed.has(row.item.id)) return;
+    placed.add(row.item.id);
+    for (const link of row.after) {
+      const before = rows.get(link.item.id);
+      if (before) place(before);
+    }
+    ordered.push(row);
+  };
+  rows.forEach(place);
+  return ordered;
+}
+
 /** One decision, its options, and each option's work, whatever their status. */
 export function decisionItems(
   index: TrackerIndex,
