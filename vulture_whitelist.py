@@ -136,7 +136,6 @@ if TYPE_CHECKING:
     )
     from src.application.use_cases.work.held import UndoResult
     from src.application.use_cases.work.import_batch import ImportResult
-    from src.application.use_cases.work.notices import NoticeSection
     from src.domain.insights import GroupComparison, SpendingFlowCell
     from src.domain.ledger import LedgerMonth
 
@@ -155,7 +154,6 @@ if TYPE_CHECKING:
     UndoResult.current_value
     UndoResult.restored_value
     ImportResult.unchanged
-    NoticeSection.heading
     GroupComparison.current_month_amount
     GroupComparison.trailing_average
     SpendingFlowCell.source_kind

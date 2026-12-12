@@ -166,7 +166,8 @@ async def put_money_snapshots(body: SnapshotPushRequest) -> SnapshotPushResponse
 async def get_tracker_notices(
     day: Annotated[date | None, Query(alias="date")] = None,
 ) -> NoticesResponse:
-    """One notice per person for the day: firm dues first, then what only they can do."""
+    """One notice per person for the day: what changed and what needs them, and their
+    phone list."""
     when = day or datetime.now(UTC).date()
     composed = await execute_use_case(notices.compose_notices, when)
     return NoticesResponse.model_validate({"date": when, "notices": composed})

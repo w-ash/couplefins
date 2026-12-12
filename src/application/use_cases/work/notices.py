@@ -1,10 +1,13 @@
 """The daily notice per owner, and what a person sends back from it.
 
-The app composes one notice per person a day: firm dues first, then what only a person
-can do (decisions to make, work to mark done, Proposed items to say yes or no to,
-captures to file, held changes to settle), then what waits on others, and any service
-token near its expiry. Each line gives the item's title, date, detail, and its flags in
-the words the pages use. An outside sender delivers it.
+The app composes one notice per person a day, as of the start of that day (UTC), from
+the person's first view: what others changed on their work the day before, then what
+needs them (the first view's Needs you), then counts of what waits on the Work page
+(decisions to make now, captures to file, changes to review), and any service token near
+its expiry. A section shows three lines and counts the rest. Lines use the first view's
+words: month names, what an item waits on, and its flags. Each notice also gives the
+person's phone list: the tasks on Needs you they can mark done, by ref, and one line for
+the decisions to make. An outside sender delivers both.
 
 What comes back, each recorded as that person with channel ``notice`` and kept by its
 event id so a retried send lands once with the same reply:
@@ -20,9 +23,10 @@ event id so a retried send lands once with the same reply:
 A tick or untick on an item the person neither owns nor does is refused.
 """
 
-from collections.abc import Sequence
-from datetime import date, datetime
+from collections.abc import Mapping, Sequence
+from datetime import date, datetime, timedelta
 import json
+from operator import itemgetter
 from typing import Final, Literal, cast
 from uuid import UUID, uuid4
 
@@ -46,19 +50,18 @@ from src.application.use_cases._shared.tracker_writes import (
 )
 from src.application.use_cases.service_tokens import list_tokens
 from src.application.use_cases.work.first_view import (
+    FirstView,
+    Line,
+    count_of,
     dotted,
-    firm_dues,
-    open_captures,
-    party_name,
-    proposals_for,
-    waiting_on_others,
+    first_view,
+    needed_by,
 )
-from src.application.use_cases.work.held import held_for
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.entities.work import (
-    OPEN_STATUSES,
     ItemStatus,
     ItemType,
+    TrackerChange,
     WorkCapture,
     WorkItem,
     at_start_of,
@@ -69,6 +72,7 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.work_status import day_text
 
 TICKED: Final = "Ticked on the daily notice"
 UNTICKED: Final = "Unticked on the daily notice"
@@ -76,7 +80,21 @@ UNTICKED: Final = "Unticked on the daily notice"
 
 # --- The notice -----------------------------------------------------------
 
-NOTICE_LIMIT: Final = 5
+# Lines a section shows before it counts the rest.
+NOTICE_LINES: Final = 3
+# The longest title a line shows whole; a longer one is cut at a word.
+ONE_LINE: Final = 60
+# A status change by someone else, in words.
+_STATUS_WORDS: Final[Mapping[str, str]] = {
+    "open": "Set open",
+    "on_hold": "Put on hold",
+    "done": "Marked done",
+    "dropped": "Dropped",
+    "decided": "Decided",
+    "final": "Confirmed",
+    "merged": "Merged",
+    "proposed": "Proposed",
+}
 
 
 @define(frozen=True, slots=True)
@@ -86,137 +104,156 @@ class NoticeSection:
 
 
 @define(frozen=True, slots=True)
+class Reminder:
+    """One line of a person's phone list: a task they can tick, by its ref, or the
+    decisions they can make, as a count with no ref."""
+
+    ref: str | None
+    text: str
+
+
+@define(frozen=True, slots=True)
 class Notice:
     person_id: UUID
     name: str
     sections: tuple[NoticeSection, ...]
+    reminders: tuple[Reminder, ...]
 
 
-def _lines(
-    read: TrackerRead, found: Sequence[tuple[WorkItem, date | None, str | None]]
-) -> tuple[str, ...]:
-    """Each item's title, date, detail, and flags in words, up to the limit, then how
-    many more there are."""
-    texts = [
-        dotted(
-            item.title,
-            when.isoformat() if when else None,
-            detail,
-            read.views[item.id].note,
-        )
-        for item, when, detail in found
-    ]
-    more = len(texts) - NOTICE_LIMIT
-    return (*texts[:NOTICE_LIMIT], *((f"and {more} more",) if more > 0 else ()))
+def one_line(title: str) -> str:
+    """The title, cut at a word to fit one line on a phone."""
+    if len(title) <= ONE_LINE:
+        return title
+    return title[:ONE_LINE].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
 
 
-def _to_decide(read: TrackerRead) -> list[tuple[WorkItem, date | None, str | None]]:
-    """Open decisions, the soonest decide-by first, with what follows from each."""
-    found = [
-        (d, read.views[d.id].decide_by, _follows(len(read.tracker.descendants(d.id))))
-        for d in read.items.values()
-        if d.type == "decision" and d.status in OPEN_STATUSES - {"decided"}
-    ]
-    return sorted(found, key=lambda f: (f[1] is None, f[1] or date.max, f[0].title))
+def _shortened(lines: Sequence[str]) -> tuple[str, ...]:
+    """The first lines, then how many more there are."""
+    more = len(lines) - NOTICE_LINES
+    return (*lines[:NOTICE_LINES], *((f"and {more} more",) if more > 0 else ()))
 
 
-def _follows(count: int) -> str | None:
-    if count == 0:
-        return None
-    return "1 item follows from it" if count == 1 else f"{count} items follow from it"
-
-
-def _yours(
-    read: TrackerRead, person_id: UUID
-) -> list[tuple[WorkItem, date | None, str | None]]:
-    """The person's own tasks that are ready, underway, or late, late first, then by
-    due or finish date."""
-    found = [
-        (t, t.firm_due or read.tracker.date_of(t.id, "finish"), None)
-        for t in read.items.values()
-        if t.type == "task"
-        and t.status in OPEN_STATUSES
-        and owner_of(t, read.items) == person_id
-        and read.views[t.id].state in {"ready", "late", "underway"}
-    ]
-    return sorted(
-        found,
-        key=lambda f: (
-            read.views[f[0].id].state != "late",
-            f[1] is None,
-            f[1] or date.max,
-            f[0].title,
-        ),
+def _needs_you(line: Line) -> str:
+    """A first-view line, shorter: its title on one line, project and date, what it
+    waits on, and its flag (else "Late")."""
+    return dotted(
+        one_line(line.item.title),
+        line.meta,
+        line.waits,
+        line.flag or ("Late" if line.late else None),
     )
+
+
+def _news(
+    read: TrackerRead, view: FirstView, names: Mapping[UUID, str], reader: UUID
+) -> list[str]:
+    """The reader's items that the other person or an agent changed in the day before
+    the read, the newest first, each with what changed and who changed it."""
+    since = read.now - timedelta(days=1)
+    on_view = {
+        line.item.id
+        for line in (*view.needs_you, *view.to_decide, *view.ours_to_decide)
+    }
+    found: dict[UUID, list[TrackerChange]] = {}
+    for c in read.changes:
+        if since <= c.at < read.now and _by_another(c, reader):
+            found.setdefault(c.record_id, []).append(c)
+    said = [
+        _what_changed(item, changes, names)
+        for item_id, changes in found.items()
+        if (item := read.items.get(item_id)) is not None
+        and (item_id in on_view or reader in needed_by(read, item))
+    ]
+    return [text for _, text in sorted(said, key=itemgetter(0), reverse=True)]
+
+
+def _by_another(change: TrackerChange, reader: UUID) -> bool:
+    """Whether the other person or an agent made the change, and it applied."""
+    return (
+        change.state == "applied"
+        and change.actor_kind in {"person", "agent"}
+        and change.person_id != reader
+    )
+
+
+def _what_changed(
+    item: WorkItem, changes: Sequence[TrackerChange], names: Mapping[UUID, str]
+) -> tuple[datetime, str]:
+    """When and what changed on one item, by its newest status change, else its newest
+    change. A status set from nothing is the item's creation."""
+    status = [c for c in changes if c.field == "status"]
+    change = status[-1] if status else changes[-1]
+    if not status:
+        words = "Changed"
+    elif change.old_value is None:
+        words = "Proposed" if change.new_value == "proposed" else "Added"
+    else:
+        words = _STATUS_WORDS.get(change.new_value or "", "Changed")
+    who = change.author(names.get(change.person_id) if change.person_id else None)
+    return change.at, dotted(one_line(item.title), f"{words} by {who}")
 
 
 async def _notice(
     uow: UnitOfWorkProtocol,
     read: TrackerRead,
+    names: Mapping[UUID, str],
     person_id: UUID,
-    name: str,
     tokens: Sequence[str],
 ) -> Notice:
-    """One person's notice. Empty sections are left out."""
-    held = len(await held_for(uow, person_id))
-    captures = await open_captures(uow, person_id)
-    sections = [
-        NoticeSection(
-            "Firm dues",
-            _lines(
-                read,
-                [
-                    (
-                        i,
-                        i.firm_due,
-                        dotted(
-                            party_name(read, i.firm_due_set_by_party_id), i.miss_cost
-                        ),
-                    )
-                    for i in firm_dues(read)
-                ],
-            ),
+    """One person's notice from their first view. Empty sections are left out."""
+    view = await first_view(uow, person_id, read)
+    to_decide = len(view.to_decide) + len(view.ours_to_decide)
+    decide = f"{to_decide} to decide"
+    on_page = (
+        (to_decide, decide),
+        (
+            len(view.captures),
+            count_of(len(view.captures), "capture", "captures") + " to file",
         ),
-        NoticeSection("To decide", _lines(read, _to_decide(read))),
-        NoticeSection(
-            "Yours to do or mark done", _lines(read, _yours(read, person_id))
+        (view.held, count_of(view.held, "change", "changes") + " held for you"),
+        (
+            view.agent_changes,
+            count_of(view.agent_changes, "agent change", "agent changes")
+            + " on your items",
         ),
+    )
+    today = read.now.date()
+    sections = (
         NoticeSection(
-            "Proposed: yes or no",
-            tuple(p.title for p in proposals_for(read, person_id)),
-        ),
-        NoticeSection("Captured, to file", tuple(c.text for c in captures)),
-        NoticeSection(
-            "Held for you",
-            (f"{held} agent change(s) to apply or refuse",) if held else (),
+            f"New since {day_text(today - timedelta(days=1), today)}",
+            _shortened(_news(read, view, names, person_id)),
         ),
         NoticeSection(
-            "Waiting on others",
-            _lines(
-                read,
-                [
-                    (i, i.expect_by, party_name(read, i.waiting_on_party_id))
-                    for i in waiting_on_others(read)
-                ],
-            ),
+            "Needs you", _shortened([_needs_you(line) for line in view.needs_you])
         ),
+        NoticeSection("On the Work page", tuple(text for n, text in on_page if n)),
         NoticeSection(
             "Tokens expiring",
             tuple(f"{t}: rotate it on the Settings page" for t in tokens),
         ),
-    ]
-    return Notice(person_id, name, tuple(s for s in sections if s.lines))
+    )
+    reminders = (
+        *(
+            Reminder(format_ref(line.item.ref), one_line(line.item.title))
+            for line in view.needs_you
+            if line.can_mark_done
+        ),
+        *((Reminder(None, decide),) if to_decide else ()),
+    )
+    return Notice(
+        person_id, names[person_id], tuple(s for s in sections if s.lines), reminders
+    )
 
 
 async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
-    """One notice per person, for ``day``."""
-    persons = await uow.persons.get_all()
-    read = await read_tracker(uow)
+    """One notice per person, as of the start of ``day``."""
     now = at_start_of(day)
+    read = await read_tracker(uow, now)
+    names = {p.id: p.name for p in await uow.persons.get_all()}
     warnings = [t.name for t in await list_tokens(uow) if t.expiring_soon(now)]
     return [
-        await _notice(uow, read, person.id, person.name, warnings)
-        for person in sorted(persons, key=lambda p: p.name)
+        await _notice(uow, read, names, person_id, warnings)
+        for person_id in sorted(names, key=lambda p: names[p])
     ]
 
 

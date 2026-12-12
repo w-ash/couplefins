@@ -394,10 +394,16 @@ class NoticeSectionOut(Response):
     lines: list[str]
 
 
+class ReminderOut(Response):
+    ref: str | None
+    text: str
+
+
 class NoticeOut(Response):
     person_id: UUID
     name: str
     sections: list[NoticeSectionOut]
+    reminders: list[ReminderOut]
 
 
 class NoticesResponse(Response):

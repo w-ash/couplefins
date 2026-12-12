@@ -2194,6 +2194,13 @@
             "title": "Person Id",
             "type": "string"
           },
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/ReminderOut"
+            },
+            "title": "Reminders",
+            "type": "array"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/NoticeSectionOut"
@@ -2205,7 +2212,8 @@
         "required": [
           "person_id",
           "name",
-          "sections"
+          "sections",
+          "reminders"
         ],
         "title": "NoticeOut",
         "type": "object"
@@ -2862,6 +2870,31 @@
         "title": "ReadTransactionsResponse",
         "type": "object"
       },
+      "ReminderOut": {
+        "properties": {
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "text"
+        ],
+        "title": "ReminderOut",
+        "type": "object"
+      },
       "SharedWith": {
         "enum": [
           "owners",
@@ -3504,7 +3537,7 @@
     },
     "/api/ext/v1/tracker/notices": {
       "get": {
-        "description": "One notice per person for the day: firm dues first, then what only they can do.",
+        "description": "One notice per person for the day: what changed and what needs them, and their\nphone list.",
         "operationId": "get_tracker_notices",
         "parameters": [
           {
