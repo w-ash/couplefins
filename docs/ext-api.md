@@ -108,6 +108,16 @@ Reply:
 
 `refs` names every item in the batch, new or not.
 
+The import sends a fixed number of statements, about 22, whatever the batch size: one
+read per kind of lookup, one for all the new refs, and one insert per table. A batch of
+300 items, 94 parties, 20 places, and 228 links took 0.2 s against a local database
+(`tests/integration/work/test_import_size.py`). Before this, a batch the rehearsal's size
+(293 items) sent 3,543 statements and took 73.9 s against a remote database, about 21 ms
+a statement. At that round trip the import is estimated at under 1 s (22 statements,
+about 0.5 s, plus the local work). The cutover rehearsal measures the real time. A
+client sets its timeout well above that time, and before any retry reads
+`GET /api/ext/v1/tracker/checks` to see whether the batch landed.
+
 ### `GET /api/ext/v1/tracker/checks` (scope `tracker:read`)
 
 ```json
