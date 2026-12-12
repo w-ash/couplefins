@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from httpx import AsyncClient
 import pytest
@@ -380,7 +380,6 @@ async def test_adds_at_the_same_time_make_one_record(use_case: Any) -> None:
     async with mcp_app() as client:
         persons, _ = await setup_and_login(client)
         principal = ServicePrincipal(
-            token_id=uuid4(),
             name="checker",
             role="agent-write",
             for_person_id=UUID(persons[0]["id"]),
