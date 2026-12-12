@@ -2,7 +2,6 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, UploadFile
-from pydantic import Json
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import uploads
@@ -42,9 +41,7 @@ async def post_upload_preview(
 async def post_upload(
     file: UploadFile,
     current_user: CurrentUser,
-    accepted_change_ids: Annotated[
-        Json[frozenset[UUID]], Form(default_factory=frozenset)
-    ],
+    accepted_change_ids: Annotated[frozenset[UUID], Form(default_factory=frozenset)],
 ) -> UploadSummaryResponse:
     command = UploadCsvCommand(
         data=await file.read(),

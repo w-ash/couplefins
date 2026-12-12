@@ -1,5 +1,4 @@
 import io
-import json
 
 from httpx import AsyncClient
 import pytest
@@ -86,7 +85,7 @@ async def test_upload_csv_with_accepted_changes(
 
     # Upload accepting the change
     response = await post_upload(
-        client, changed_csv, couple.alice, accepted_change_ids=json.dumps([change_id])
+        client, changed_csv, couple.alice, accepted_change_ids=[change_id]
     )
     assert response.status_code == 201
     data = response.json()
@@ -94,11 +93,13 @@ async def test_upload_csv_with_accepted_changes(
     assert data["skipped_count"] == 1  # Gas Station unchanged
 
 
-@pytest.mark.parametrize("ids", ["5", "nope", '["not-a-uuid"]'])
+@pytest.mark.parametrize(
+    "ids", [["nope"], ["5"], ["00000000-0000-0000-0000-000000000001", "not-a-uuid"]]
+)
 async def test_upload_csv_bad_accepted_change_ids_returns_422(
-    client: AsyncClient, couple: Couple, ids: str
+    client: AsyncClient, couple: Couple, ids: list[str]
 ) -> None:
-    """A field that is not a JSON list of ids is refused with 422."""
+    """An accepted change id that is not a UUID is refused with 422."""
     response = await post_upload(
         client, VALID_CSV, couple.alice, accepted_change_ids=ids
     )

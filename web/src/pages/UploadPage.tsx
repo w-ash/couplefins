@@ -91,7 +91,7 @@ export function UploadPage() {
     uploadMutation.mutate({
       data: {
         file,
-        accepted_change_ids: JSON.stringify([...accepted.selected]),
+        accepted_change_ids: [...accepted.selected],
       },
     });
   }
