@@ -1,9 +1,10 @@
 /**
  * Shared setup for the e2e specs: the API as Alice and Bob, signed-in browsers, and shots.
  *
- * Every spec logs Alice in, and the API allows 10 logins per name from one address in
- * 15 minutes, counted in memory. Start the API with AUTH__LOGIN_ATTEMPTS_PER_NAME=1000,
- * or restart it, before running the specs again within 15 minutes.
+ * Every spec logs Alice in, and the API allows 10 logins per name from one address and
+ * 30 per address in 15 minutes, counted in memory. Start the API with
+ * AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 and AUTH__LOGIN_ATTEMPTS_PER_ADDRESS=1000, or
+ * restart it, before running the specs again within 15 minutes.
  */
 
 import { join } from "node:path";

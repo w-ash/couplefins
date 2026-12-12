@@ -5,7 +5,7 @@
  * locked month is then refused with its reason.
  *
  * Needs, on a fresh database:
- *   1. The API:  TRACKER__OPEN=true AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 uv run uvicorn src.interface.api.app:app --port 8021
+ *   1. The API:  TRACKER__OPEN=true AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 AUTH__LOGIN_ATTEMPTS_PER_ADDRESS=1000 uv run uvicorn src.interface.api.app:app --port 8021
  *   2. Vite:     BROWSER=none VITE_API_TARGET=http://localhost:8021 pnpm --prefix web exec vite --port 5194
  *   3. Run:      E2E_BASE_URL=http://localhost:5194 E2E_API_URL=http://localhost:8021 \
  *                  pnpm --prefix web exec playwright test e2e/ritual.spec.ts
