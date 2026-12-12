@@ -27,10 +27,10 @@ no rotation. The roles, by who holds the token:
 
 | Role | Held by | Scopes |
 |---|---|---|
-| `sync` | The sync job on the Mac: one token for all its calls | `tracker:read`, `notices:read`, `notices:reply`, `finance:read`, `snapshots:write` |
+| `sync` | The sync job on the Mac: one token for all its calls | `tracker:read`, `tracker:export`, `notices:read`, `notices:reply`, `finance:read`, `snapshots:write` |
 | `agent-read` | An agent that only reads, through the MCP endpoint | `tracker:read` |
 | `agent-write` | An agent that writes, through the MCP endpoint, by tier | `tracker:read`, `tracker:write` |
-| `importer` | The private importer, short-lived, for rehearsals and the cutover | `import:write`, `tracker:read` |
+| `importer` | The private importer, short-lived, for rehearsals and the cutover | `import:write`, `tracker:read`, `tracker:export` |
 
 An `agent-read` or `agent-write` token acts for one person (`for_person_id`), who settles
 its held changes. Agents that share one token tell their changes apart by a
@@ -43,7 +43,8 @@ self-declared `agent_label` (The remote MCP endpoint, below). Any other role nam
 
 ```json
 {"name": "frigg-sync", "role": "sync",
- "scopes": ["tracker:read", "notices:read", "notices:reply", "finance:read", "snapshots:write"],
+ "scopes": ["tracker:read", "tracker:export", "notices:read", "notices:reply",
+            "finance:read", "snapshots:write"],
  "expires_at": "2027-03-10T07:42:34Z"}
 ```
 
@@ -212,7 +213,11 @@ it; the whole call is refused and writes nothing).
 from the app's memory: no database query once loaded at boot. Compare as text; fetch the
 export only when it differs.
 
-### `GET /api/ext/v1/tracker/export` (scope `tracker:read`)
+### `GET /api/ext/v1/tracker/export` (scope `tracker:export`)
+
+The export holds both people's captures and every held change, so only the `sync` and
+`importer` roles, which act for no one person, hold its scope. An agent reads items
+through the MCP tools and `open-items`.
 
 ```json
 {"version": "...", "exported_at": "...",

@@ -22,10 +22,11 @@ depends_on: str | Sequence[str] | None = None
 _CHECK = "ck_service_tokens_scopes"
 # The role scope sets as of this revision, to fill the column again on a downgrade.
 _SCOPES = {
-    "sync": "tracker:read notices:read notices:reply finance:read snapshots:write",
+    "sync": "tracker:read tracker:export notices:read notices:reply finance:read "
+    "snapshots:write",
     "agent-read": "tracker:read",
     "agent-write": "tracker:read tracker:write",
-    "importer": "import:write tracker:read",
+    "importer": "import:write tracker:read tracker:export",
 }
 
 

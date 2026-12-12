@@ -416,7 +416,8 @@ def test_ext_routes_are_the_token_import_and_checks() -> None:
         ("/api/ext/v1/token", "GET"),
         (IMPORT, "POST"),
         (CHECKS, "GET"),
-        # tracker:read, which the importer holds, also reaches the copy's routes.
+        # tracker:read and tracker:export, which the importer holds, reach the copy's
+        # routes, so a rehearsal can pull a copy.
         ("/api/ext/v1/tracker/version", "GET"),
         ("/api/ext/v1/tracker/export", "GET"),
         # finance:read only; the importer's 403 is tested in test_read_api.py.

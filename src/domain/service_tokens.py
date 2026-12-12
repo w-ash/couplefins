@@ -92,6 +92,7 @@ ROLES: dict[str, RoleSpec] = {
         ),
         scopes=(
             "tracker:read",
+            "tracker:export",
             "notices:read",
             "notices:reply",
             "finance:read",
@@ -123,7 +124,7 @@ ROLES: dict[str, RoleSpec] = {
             "The private importer: rehearsals on scratch databases, then the cutover. "
             "Make it with a 7-day expiry and revoke it after the checks pass."
         ),
-        scopes=("import:write", "tracker:read"),
+        scopes=("import:write", "tracker:read", "tracker:export"),
     ),
 }
 

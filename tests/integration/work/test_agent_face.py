@@ -431,10 +431,9 @@ class TestChangeRecordsAndTiers:
                 if c["actor_kind"] == "agent"
             ]
             assert sorted(labels) == [("on_hold", "morning-check"), ("open", None)]
+            _, sync = await create_token(client, auth, name="sync", role="sync")
             client.cookies.clear()
-            export = (
-                await client.get("/api/ext/v1/tracker/export", auth=writer)
-            ).json()
+            export = (await client.get("/api/ext/v1/tracker/export", auth=sync)).json()
             exported = {
                 c["new_value"]: (c["token_name"], c["role"], c["agent_label"])
                 for c in export["changes"]

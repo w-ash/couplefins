@@ -319,6 +319,7 @@ class TestManagement:
             "sync": (
                 [
                     "tracker:read",
+                    "tracker:export",
                     "notices:read",
                     "notices:reply",
                     "finance:read",
@@ -328,7 +329,7 @@ class TestManagement:
             ),
             "agent-read": (["tracker:read"], True),
             "agent-write": (["tracker:read", "tracker:write"], True),
-            "importer": (["import:write", "tracker:read"], False),
+            "importer": (["import:write", "tracker:read", "tracker:export"], False),
         }
 
     @pytest.mark.parametrize("role", ["reader", "money-push", "agent", "agent:checker"])

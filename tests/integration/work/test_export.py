@@ -8,7 +8,7 @@ from sqlalchemy import event
 
 from src.infrastructure.events.tracker_version import tracker_version
 from src.infrastructure.persistence.database.db_connection import _get_engine
-from tests.integration.api._tokens import Bearer, effective_routes
+from tests.integration.api._tokens import Bearer, create_token, effective_routes
 from tests.integration.work._work import WorkApi, sync_token
 
 ITEM_KEYS = [
@@ -76,6 +76,37 @@ async def test_sync_token_reads_version_and_export_and_nothing_else(
                 path.replace("{", "x").replace("}", ""), json={}, auth=bearer
             )
             assert response.status_code in {401, 404, 405, 422}, path
+
+
+@pytest.mark.parametrize("role", ["agent-read", "agent-write"])
+async def test_an_agent_cannot_read_the_export(work: WorkApi, role: str) -> None:
+    """The export holds both people's captures and every held change: an agent, which
+    acts for one person, gets 403; open items stay its to read."""
+    sync = await sync_token(work)
+    _, bearer = await create_token(
+        work.client, work.auth, name="agent", role=role, for_person_id=work.alice_id
+    )
+    captured = await work.client.post(
+        "/api/ext/v1/tracker/captures",
+        json={
+            "person_id": work.bob_id,
+            "event_id": "e1",
+            "text": "Bob's own thought",
+            "at": "2026-12-01T08:00:00Z",
+        },
+        auth=sync,
+    )
+    assert captured.status_code == 200, captured.text
+    work.client.cookies.clear()
+    refused = await work.client.get("/api/ext/v1/tracker/export", auth=bearer)
+    assert refused.status_code == 403
+    assert "Bob's own thought" not in refused.text
+    assert (
+        await work.client.get("/api/ext/v1/tracker/open-items", auth=bearer)
+    ).status_code == 200
+    assert [c["text"] for c in (await _export(work.client, sync))["captures"]] == [
+        "Bob's own thought"
+    ]
 
 
 async def test_version_moves_on_edit_and_check_runs_no_query(

@@ -51,6 +51,7 @@ class TestRoles:
         assert {name: spec.scopes for name, spec in ROLES.items()} == {
             "sync": (
                 "tracker:read",
+                "tracker:export",
                 "notices:read",
                 "notices:reply",
                 "finance:read",
@@ -58,7 +59,7 @@ class TestRoles:
             ),
             "agent-read": ("tracker:read",),
             "agent-write": ("tracker:read", "tracker:write"),
-            "importer": ("import:write", "tracker:read"),
+            "importer": ("import:write", "tracker:read", "tracker:export"),
         }
 
     def test_only_agent_roles_act_for_a_person(self) -> None:
