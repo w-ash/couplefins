@@ -534,6 +534,14 @@ def makes_record(write: Iterable[TrackerChange]) -> bool:
     return any(c.field == "ref" and c.old_value is None for c in write)
 
 
+def proposes(write: tuple[TrackerChange, ...]) -> bool:
+    """Whether the write made its item as Proposed. A person answers that write as a
+    proposal, with Yes or No, so it is not an agent change to review or undo."""
+    return makes_record(write) and any(
+        c.field == "status" and c.new_value == "proposed" for c in write
+    )
+
+
 @define(frozen=True, slots=True, kw_only=True)
 class WorkCapture:
     """A thought a person captured on their phone, waiting to be filed as an item or

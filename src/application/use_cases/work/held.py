@@ -6,8 +6,9 @@ changes. Either way it moves to ``settled``, with who settled it, when, and how.
 deploy or restart loses nothing, since the change log is the store.
 
 An agent's applied changes reach a person as writes (``by_write``): what one agent
-write did to one item is one change, to review and to undo. The item's owner (either
-person when no one owns it) undoes a write in one step: an item the agent made drops, as
+write did to one item is one change, to review and to undo. A write that made its item
+as Proposed reaches the person as a proposal instead (``proposes``). The item's owner
+(either person when no one owns it) undoes a write in one step: an item the agent made drops, as
 an owner's No drops a Proposed one; any other write gets back the values it replaced;
 a capture it filed goes back to its person's Captured list. When anything the write set
 changed since, Undo writes nothing, and the review shows both values instead of Undo.
@@ -49,6 +50,7 @@ from src.domain.entities.work import (
     format_ref,
     makes_record,
     owner_of,
+    proposes,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
 from src.domain.literals import parse_literal
@@ -314,7 +316,8 @@ async def agent_changes_for(
     uow: UnitOfWorkProtocol, person_id: UUID
 ) -> list[AgentWrite]:
     """Agent writes applied to items this person reviews, newest first, each one
-    change (``by_write``) with its fields in the item's order."""
+    change (``by_write``) with its fields in the item's order. A write that made its
+    item as Proposed is a proposal, not an agent change (``proposes``)."""
     items = {i.id: i for i in await uow.work_items.list_all()}
     changes = [
         c
@@ -328,6 +331,7 @@ async def agent_changes_for(
             (await _undo_of(uow, write, items[write[0].record_id])).moved,
         )
         for write in by_write(changes)
+        if not proposes(write)
     ]
 
 

@@ -20,6 +20,7 @@ from src.domain.entities.work import (
     owner_of,
     parse_ref,
     people_of,
+    proposes,
 )
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import make_work_item
@@ -290,3 +291,22 @@ def test_changes_group_by_write_and_a_write_that_sets_the_ref_makes_its_record()
     writes = by_write([*made, *later, *other_token])
     assert writes == [tuple(made), tuple(later), tuple(other_token)]
     assert [makes_record(w) for w in writes] == [True, False, False]
+
+
+@pytest.mark.parametrize(
+    ("made", "status", "expected"),
+    [(True, "proposed", True), (True, "open", False), (False, "proposed", False)],
+)
+def test_only_a_write_that_makes_its_item_proposed_proposes(
+    made: bool, status: str, expected: bool
+) -> None:
+    """A write that made its item as Proposed is a proposal; a made open item and a
+    later move to Proposed are agent changes."""
+    item = uuid4()
+    write = (
+        change(
+            id=uuid4(), record_id=item, field="ref", old_value=None if made else "W-1"
+        ),
+        change(id=uuid4(), record_id=item, field="status", new_value=status),
+    )
+    assert proposes(write) is expected

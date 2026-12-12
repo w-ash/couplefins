@@ -748,7 +748,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given `/work/review`, then Held for you lists each change an agent asked for, with the record, the change, the agent, its source, the date, and its why
 - Given a held change that was stale when the agent wrote it, then it shows both values: what the agent read and what the field holds now
 - Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
-- Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved
+- Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved; an item it added as Proposed is a proposal, not an agent change: it shows once, under Proposed for you, and no count takes it as an agent change
 - Given an agent change on my items, when I undo it and the agent's values are still there, then the values it replaced come back
 - Given an item an agent added, open or Proposed, when I undo it, then it is dropped as a No drops it, with the change recorded, and a capture it was filed from goes back to my Captured list
 - Given someone changed a field the agent set since (a Yes or No on an item it added among them), then the page shows both values, the agent's and the current one, and no Undo; an undo sent anyway writes nothing

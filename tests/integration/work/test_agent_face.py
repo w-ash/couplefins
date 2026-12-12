@@ -1302,12 +1302,7 @@ class TestUndo:
             )
             assert refused.status_code == 403
 
-    @pytest.mark.parametrize(
-        ("proposed", "landed"), [(False, "open"), (True, "proposed")]
-    )
-    async def test_a_made_item_is_one_change_and_undo_drops_it(
-        self, proposed: bool, landed: str
-    ) -> None:
+    async def test_a_made_item_is_one_change_and_undo_drops_it(self) -> None:
         """An item an agent made is one change on the review page and in the first
         view's count, with the fields it was made with; Undo drops it, as No does,
         and its history keeps every field's change."""
@@ -1317,10 +1312,10 @@ class TestUndo:
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             out = await call(
                 client, writer, "add_work_item", type="task", title="Haul debris",
-                parent=await _ref(client, writer, "Shed"), proposed=proposed,
+                parent=await _ref(client, writer, "Shed"),
                 fields={"lead_time_days": 3}, why="list", source="mail", dry_run=False,
             )  # fmt: skip
-            assert out["status"] == landed
+            assert out["status"] == "open"
             [made] = (await client.get("/api/v1/work/agent-changes", auth=auth)).json()
             assert (made["made"], made["moved"]) == (True, [])
             assert {
@@ -1355,41 +1350,78 @@ class TestUndo:
 
             assert await execute_use_case(undo_counts) == {"checker": 1}
 
-    async def test_a_made_item_answered_since_is_not_undone(self) -> None:
-        """After its owner says yes, an agent's proposal shows what moved, with no
-        Undo, and an undo writes nothing."""
+    async def test_a_made_item_changed_since_is_not_undone(self) -> None:
+        """After its owner moves an item an agent made, the write shows what moved,
+        with no Undo, and an undo writes nothing."""
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             await call(
                 client, writer, "add_work_item", type="task", title="Haul debris",
-                parent=await _ref(client, writer, "Shed"), proposed=True,
+                parent=await _ref(client, writer, "Shed"),
                 why="list", source="mail", dry_run=False,
             )  # fmt: skip
             [made] = (await client.get("/api/v1/work/agent-changes", auth=auth)).json()
             item = made["changes"][0]["record_id"]
-            yes = await client.patch(
+            done = await client.patch(
                 f"/api/v1/work/items/{item}",
-                json={"changes": {"status": "open"}, "why": "Yes"},
+                json={"changes": {"status": "done"}, "why": "Hauled"},
                 auth=auth,
             )
-            assert yes.status_code == 200, yes.text
-            [answered] = (
-                await client.get("/api/v1/work/agent-changes", auth=auth)
-            ).json()
-            assert answered["moved"] == [
-                {"field": "status", "agent_value": "proposed", "current_value": "open"}
+            assert done.status_code == 200, done.text
+            [moved] = (await client.get("/api/v1/work/agent-changes", auth=auth)).json()
+            assert moved["moved"] == [
+                {"field": "status", "agent_value": "open", "current_value": "done"}
             ]
             kept = await client.post(
                 f"/api/v1/work/changes/{made['id']}/undo", auth=auth
             )
             assert kept.json() == {"undone": False}
-            assert (await _item(client, auth, item))["status"] == "open"
+            assert (await _item(client, auth, item))["status"] == "done"
+
+    async def test_an_agents_proposal_is_a_proposal_not_an_agent_change(
+        self,
+    ) -> None:
+        """An item an agent made as Proposed waits under the reader's proposals only:
+        the review list and the first view's count leave it out, before and after
+        its owner says yes."""
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            out = await call(
+                client, writer, "add_work_item", type="task", title="Haul debris",
+                parent=await _ref(client, writer, "Shed"), proposed=True,
+                why="list", source="mail", dry_run=False,
+            )  # fmt: skip
+            assert out["status"] == "proposed"
+            view = (await client.get("/api/v1/work", auth=auth)).json()
+            [line] = [
+                line for line in view["needs_you"] if line["title"] == "Haul debris"
+            ]
+            assert line["can_answer"] is True
+            assert view["agent_changes"] == 0
+            assert (
+                await client.get("/api/v1/work/agent-changes", auth=auth)
+            ).json() == []
+            yes = await client.patch(
+                f"/api/v1/work/items/{line['id']}",
+                json={"changes": {"status": "open"}, "why": "Yes"},
+                auth=auth,
+            )
+            assert yes.status_code == 200, yes.text
+            assert (
+                await client.get("/api/v1/work/agent-changes", auth=auth)
+            ).json() == []
+            assert (await client.get("/api/v1/work", auth=auth)).json()[
+                "agent_changes"
+            ] == 0
 
     async def test_an_agents_new_item_from_a_capture_undoes_as_one(self) -> None:
-        """Undoing an item an agent filed from a capture drops the item and puts the
-        capture back on its person's Captured list."""
+        """An item an agent filed from a capture is a proposal, not an agent change;
+        undoing its write drops the item and puts the capture back on its person's
+        Captured list."""
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             alice = persons[0]["id"]
@@ -1401,16 +1433,23 @@ class TestUndo:
                 title="Paint the shed", parent=await _ref(client, writer, "Shed"),
                 why="From the notice", dry_run=False,
             )  # fmt: skip
-            [made] = (await client.get("/api/v1/work/agent-changes", auth=auth)).json()
-            assert made["made"] is True
-            assert "capture" in {c["field"] for c in made["changes"]}
+            assert (
+                await client.get("/api/v1/work/agent-changes", auth=auth)
+            ).json() == []
+            tracker = (await client.get("/api/v1/work/tracker", auth=auth)).json()
+            item = next(i for i in tracker["items"] if i["title"] == "Paint the shed")
+            assert item["status"] == "proposed"
+            filing = next(
+                c
+                for c in await _history(client, auth, item["id"])
+                if c["field"] == "capture"
+            )
             undone = await client.post(
-                f"/api/v1/work/changes/{made['id']}/undo", auth=auth
+                f"/api/v1/work/changes/{filing['id']}/undo", auth=auth
             )
             assert undone.json() == {"undone": True}
             assert await _filed_as(client, auth, capture) is None
-            item = made["changes"][0]["record_id"]
-            assert (await _item(client, auth, item))["status"] == "dropped"
+            assert (await _item(client, auth, item["id"]))["status"] == "dropped"
 
     async def test_one_write_to_two_fields_is_one_change(self) -> None:
         async with mcp_app() as client:
