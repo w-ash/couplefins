@@ -158,7 +158,7 @@ error="invalid_token"`. The sync job does not use it.
 | `get_work_item` | `tracker:read` | One item in full, with dates, blockers, places, children, history |
 | `list_captures` | `tracker:read` | The open captures of the person the token acts for: `{captures: [{id, text, captured_at}]}` |
 | `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, agent_label, dry_run}`; each field applied, held, or refused by tier |
-| `add_work_item` | `tracker:write` | `{type, title, parent, fields, proposed, why, source, agent_label, dry_run}`; a task applies, or lands Proposed with `proposed`; a project, decision, or option lands Proposed |
+| `add_work_item` | `tracker:write` | `{type, title, parent, fields, proposed, why, source, agent_label, dry_run}`; a task applies, or lands Proposed with `proposed` or a held field in `fields`; a project, decision, or option lands Proposed |
 | `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; a stale date is held |
 | `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, agent_label, dry_run}` |
 | `file_capture` | `tracker:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands Proposed |
@@ -171,7 +171,10 @@ refuses a field given both beside `fields` and in it (`title` beside `fields.tit
 `proposed` (default false) is for a task whose source does not state it plainly: the
 task lands Proposed, out of open counts and the first view until an owner sets it open,
 like an agent's project, decision, or option. A task a source states plainly leaves it
-out and applies at once.
+out and applies at once. A field has one tier whichever tool sets it: a field in
+`fields` that `update_work_item` would hold (an owner, title, target, area, sharing, or
+a decision's settings) lands the whole new item Proposed, so it waits for its owner's
+yes with everything the agent gave it; `notes` refuses the call.
 
 `agent_label` is optional: a short name the agent gives itself, 1 to 40 letters, digits,
 spaces, dots, dashes, or underscores, starting with a letter or digit (trimmed; empty

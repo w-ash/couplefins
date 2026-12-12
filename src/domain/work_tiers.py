@@ -10,9 +10,12 @@ refused. A person's change applies or is refused; only an agent's is held.
   for a new item) to another, with its tier for a person and for an agent. A move not
   named is refused for both: a decision's choice moves with Choose and Reopen, a merge
   with Merge. ``TYPE_MOVES`` names the moves whose tier depends on the item's type.
+- A new item: its move to open and each field set on it are tiered as one write. When
+  any part is held, the whole item lands Proposed, so it waits for its owner's yes with
+  everything the agent gave it.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Final, Literal
 
 from src.domain.entities.work import ITEM_STATUSES, ItemStatus, ItemType
@@ -132,3 +135,13 @@ def tier_of(
     if field == "status":
         return status_tier("agent", item_type, old, value)
     return field_tier(field)
+
+
+def agent_new_status(
+    item_type: ItemType, fields: Iterable[str], proposed: bool = False
+) -> ItemStatus:
+    """The status an agent's new item lands at: open when its move to open and every
+    field it sets apply at once, else Proposed. ``proposed`` says the source does not
+    state the work plainly."""
+    tiers = [status_tier("agent", item_type, None, "open"), *map(field_tier, fields)]
+    return "open" if not proposed and set(tiers) == {"apply"} else "proposed"

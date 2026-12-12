@@ -3,7 +3,13 @@
 import pytest
 
 from src.domain.entities.work import ItemStatus, ItemType
-from src.domain.work_tiers import Tier, Writer, status_refusal, status_tier
+from src.domain.work_tiers import (
+    Tier,
+    Writer,
+    agent_new_status,
+    status_refusal,
+    status_tier,
+)
 
 
 @pytest.mark.parametrize(
@@ -42,3 +48,20 @@ def test_a_refusal_names_the_way_to_do_it() -> None:
     assert "Reopen" in status_refusal("decision", "final", "open")
     assert "Choose" in status_refusal("decision", "open", "decided")
     assert "owner's yes or no" in status_refusal("task", "proposed", "open")
+
+
+@pytest.mark.parametrize(
+    ("item_type", "fields", "proposed", "status"),
+    [
+        ("task", (), False, "open"),
+        ("task", ("lead_time_days", "doer_party_id"), False, "open"),
+        ("task", ("target",), False, "proposed"),
+        ("task", ("owner_person_id",), False, "proposed"),
+        ("task", (), True, "proposed"),
+        ("project", (), False, "proposed"),
+    ],
+)
+def test_an_agents_new_item_lands_proposed_when_any_part_is_held(
+    item_type: ItemType, fields: tuple[str, ...], proposed: bool, status: str
+) -> None:
+    assert agent_new_status(item_type, fields, proposed) == status

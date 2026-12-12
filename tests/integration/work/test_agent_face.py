@@ -635,6 +635,57 @@ class TestChangeRecordsAndTiers:
             )
             assert task["status"] == "open"
 
+    @pytest.mark.parametrize(
+        ("fields", "status"),
+        [
+            ({"lead_time_days": 3}, "open"),
+            ({"target": "2027-01-01"}, "proposed"),
+            ({"area_key": "yard", "shared_with": "viewers"}, "proposed"),
+            ({"lead_time_days": 3, "target": "2027-01-01"}, "proposed"),
+        ],
+    )
+    async def test_a_held_field_lands_the_new_item_proposed(
+        self, fields: dict, status: str
+    ) -> None:
+        """One rule for a field, whichever tool sets it: what update_work_item holds,
+        add_work_item lands Proposed with the item, for its owner's yes."""
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            task = await call(
+                client,
+                writer,
+                "add_work_item",
+                type="task",
+                title="Buy gravel",
+                parent=await _ref(client, writer, "Shed"),
+                fields=fields,
+                why="list",
+                source="order 5",
+                dry_run=False,
+            )
+            assert task["status"] == status, task
+            stored = await call(client, writer, "get_work_item", item=task["ref"])
+            assert stored["status"] == status
+
+    async def test_an_owner_on_a_new_project_lands_it_proposed(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            out = await call(
+                client,
+                writer,
+                "add_work_item",
+                type="project",
+                title="Gutters",
+                fields={"owner_person_id": persons[1]["id"]},
+                why="seen in mail",
+                source="mail 3",
+                dry_run=False,
+            )
+            assert out["status"] == "proposed", out
+
     async def test_proposed_task_stays_out_of_open_counts(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)

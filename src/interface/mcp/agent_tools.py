@@ -112,7 +112,8 @@ CREATE_SCHEMA = tool_schema(
     (
         "Add an item. A task applies at once under its parent; a project, decision, or "
         "option lands Proposed until an owner says yes. Set proposed for a task the "
-        "source does not state plainly: it lands Proposed too."
+        "source does not state plainly: it lands Proposed too, as does any item with a "
+        "field in fields that update_work_item holds."
     ),
     {
         "type": {"type": "string", "enum": list(ITEM_TYPES)},

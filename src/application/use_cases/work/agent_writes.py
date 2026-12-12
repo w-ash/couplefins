@@ -34,7 +34,7 @@ from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import DateKind, ItemStatus, ItemType, WorkItem
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_tiers import NEVER, status_refusal, status_tier, tier_of
+from src.domain.work_tiers import NEVER, agent_new_status, status_refusal, tier_of
 
 
 @define(frozen=True, slots=True)
@@ -148,26 +148,19 @@ class AgentCreateResult:
     status: ItemStatus
 
 
-def agent_create_status(item_type: ItemType, proposed: bool = False) -> ItemStatus:
-    """The status an agent's new item lands at: open, unless ``proposed`` or the move
-    to open is held for its type (``TYPE_MOVES``), when it lands Proposed."""
-    if proposed or status_tier("agent", item_type, None, "open") != "apply":
-        return "proposed"
-    return "open"
-
-
 async def agent_create_item(
     uow: UnitOfWorkProtocol, command: AgentCreateCommand
 ) -> AgentCreateResult:
-    """Create an item at the status its type lands at; owner and notes are refused."""
+    """Create an item open, or Proposed when any part of it is held; a field an agent
+    never sets refuses the whole create."""
     _require_agent(command.ctx)
-    refused = set(command.fields) & ({"owner_person_id"} | NEVER)
+    refused = set(command.fields) & NEVER
     if refused:
         raise ValidationError(
             f"An agent does not set {', '.join(sorted(refused))} on a new item"
         )
     check_updatable(command.fields)
-    status = agent_create_status(command.type, command.proposed)
+    status = agent_new_status(command.type, command.fields, command.proposed)
     if command.dry_run:
         return AgentCreateResult(item=None, status=status)
     item = await create_item(
