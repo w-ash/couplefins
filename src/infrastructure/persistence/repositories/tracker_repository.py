@@ -503,8 +503,8 @@ class TrackerChangeRepository(_TrackerRepository[TrackerChange, TrackerChangeMod
 
     def __init__(self, session: AsyncSession) -> None:
         super().__init__(session)
-        # The newest change this unit of work wrote, so its commit can move the version.
-        self.last_written: str | None = None
+        # Whether this unit of work wrote a change, so its commit moves the version.
+        self.wrote = False
 
     @staticmethod
     def _to_domain(model: TrackerChangeModel) -> TrackerChange:
@@ -562,12 +562,11 @@ class TrackerChangeRepository(_TrackerRepository[TrackerChange, TrackerChangeMod
 
     async def add_batch(self, entities: Sequence[TrackerChange]) -> None:
         await super().add_batch(entities)
-        if entities:
-            self.last_written = str(entities[-1].id)
+        self.wrote = self.wrote or bool(entities)
 
     async def save(self, entity: TrackerChange) -> TrackerChange:
         saved = await super().save(entity)
-        self.last_written = str(entity.id)
+        self.wrote = True
         return saved
 
     async def newest_id(self) -> str | None:

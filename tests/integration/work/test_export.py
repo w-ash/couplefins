@@ -1,13 +1,17 @@
 """v1.17.4: the sync role, and the version and export routes for the read-only copy."""
 
 from typing import Any
+from uuid import UUID
 
 from httpx import AsyncClient
 import pytest
 from sqlalchemy import event
 
+from src.application.runner import execute_use_case
+from src.application.use_cases.work.agent_writes import agent_update_item
 from src.infrastructure.events.tracker_version import tracker_version
 from src.infrastructure.persistence.database.db_connection import _get_engine
+from tests.fixtures.factories import make_agent_context, make_person
 from tests.integration.api._tokens import Bearer, create_token, effective_routes
 from tests.integration.work._work import WorkApi, sync_token
 
@@ -136,6 +140,37 @@ async def test_version_moves_on_edit_and_check_runs_no_query(
     export = await _export(work.client, bearer)
     assert export["version"] == moved
     assert [i["title"] for i in export["items"]] == ["Front porch"]
+
+
+async def test_version_names_the_exports_newest_change_after_settle_and_undo(
+    work: WorkApi,
+) -> None:
+    """Settling or undoing saves an old change again; the version still names the
+    newest change, as the export does."""
+    project = await work.create("project", "Porch")
+    task = await work.create("task", "Sand the deck", project)
+    bearer = await sync_token(work)
+    ctx = make_agent_context(make_person(name="Alice", id=UUID(work.alice_id)))
+
+    async def same() -> None:
+        version = await work.client.get("/api/ext/v1/tracker/version", auth=bearer)
+        export = await _export(work.client, bearer)
+        assert version.json()["version"] == export["version"]
+
+    await execute_use_case(
+        agent_update_item, ctx, UUID(task), {"title": "Sand it"}, dry_run=False
+    )
+    [held] = await work.get("/held")
+    settled = await work.post(f"/changes/{held['id']}/settle", {"apply": True})
+    assert settled.status_code == 200, settled.text
+    await same()
+    await execute_use_case(
+        agent_update_item, ctx, UUID(task), {"lead_time_days": 2}, dry_run=False
+    )
+    [applied] = await work.get("/agent-changes")
+    undone = await work.post(f"/changes/{applied['id']}/undo", {})
+    assert undone.status_code == 200, undone.text
+    await same()
 
 
 async def test_item_record_names_ref_former_ids_and_links_on_one_line(

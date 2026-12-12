@@ -121,11 +121,10 @@ class UnitOfWork:
 
     async def commit(self) -> None:
         await self._session.commit()
-        written = self.tracker_changes.last_written
-        if written is not None:
+        if self.tracker_changes.wrote:
             # After the commit, so a version never names a change an export cannot see.
-            tracker_version.set(written)
-            self.tracker_changes.last_written = None
+            self.tracker_changes.wrote = False
+            tracker_version.set(await self.tracker_changes.newest_id())
 
     async def rollback(self) -> None:
         await self._session.rollback()

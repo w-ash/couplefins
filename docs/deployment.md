@@ -283,6 +283,10 @@ ALTER SEQUENCE work_item_ref_seq RESTART WITH 1;
 COMMIT;
 ```
 
+Then restart the app (`fly apps restart`): it holds the tracker's version in memory, and
+until the next write that version still names a change the back-out removed, while the
+export answers `null`.
+
 Keep step 2's sync job paused until the back-out is done and the import has run again:
 its money push (`PUT /api/ext/v1/money/snapshots`) works while the tracker is closed, and
 a push in between could leave `cost_line_snapshots.item_ref` naming refs that the second
