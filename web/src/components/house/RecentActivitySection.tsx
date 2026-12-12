@@ -5,6 +5,7 @@ import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
   amountColorClass,
+  dotted,
   formatCurrency,
   formatDate,
   formatSignedCurrency,
@@ -15,6 +16,7 @@ import {
   amountHeaderCellClass,
   cellClass,
   headerCellClass,
+  phoneNoteClass,
   tableHeaderRowClass,
   wideOnlyClass,
 } from "@/lib/layout";
@@ -88,6 +90,9 @@ export function RecentActivitySection({
                     ) : (
                       "—"
                     )}
+                    <p className={phoneNoteClass}>
+                      {dotted(ACTIVITY_KIND_LABELS[row.kind], row.budget_line)}
+                    </p>
                   </td>
                   <td className={cn(cellClass, wideOnlyClass)}>
                     <Pill>{ACTIVITY_KIND_LABELS[row.kind]}</Pill>

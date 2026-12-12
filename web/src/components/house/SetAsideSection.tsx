@@ -7,6 +7,7 @@ import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
   amountColorClass,
+  dotted,
   formatCurrency,
   formatDate,
   formatSignedCurrency,
@@ -17,6 +18,7 @@ import {
   amountHeaderCellClass,
   cellClass,
   headerCellClass,
+  phoneNoteClass,
   tableHeaderRowClass,
   wideOnlyClass,
 } from "@/lib/layout";
@@ -26,7 +28,7 @@ const NO_BANK_BALANCE = (
   <span title="Enter the bank balance in House settings">—</span>
 );
 
-/** The deposit columns; a phone leaves out the own and gift parts that Unspent nets. */
+/** The deposit columns; a phone shows the own and gift parts under the owner instead. */
 const DEPOSIT_COLUMNS: {
   label: string;
   value: (d: OwnerDepositsResponse) => number;
@@ -37,6 +39,9 @@ const DEPOSIT_COLUMNS: {
   { label: "Share of payments", value: (d) => d.share_of_payments },
   { label: "Unspent", value: (d) => d.unspent, className: "font-medium" },
 ];
+const PHONE_COLUMNS = DEPOSIT_COLUMNS.filter(
+  (c) => c.className === wideOnlyClass,
+);
 
 function FooterRow({
   label,
@@ -175,7 +180,17 @@ export function SetAsideSection({
                   return (
                     d && (
                       <tr key={o.id} className="border-b border-border-muted">
-                        <td className={cellClass}>{o.name}</td>
+                        <td className={cellClass}>
+                          {o.name}
+                          <p className={phoneNoteClass}>
+                            {dotted(
+                              ...PHONE_COLUMNS.map(
+                                (c) =>
+                                  `${c.label} ${formatCurrency(c.value(d))}`,
+                              ),
+                            )}
+                          </p>
+                        </td>
                         {DEPOSIT_COLUMNS.map((c) => (
                           <td
                             key={c.label}
