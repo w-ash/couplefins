@@ -1,7 +1,7 @@
 """Schemas for ``/api/v1/work``: the Work pages. No ref appears in a response."""
 
 from datetime import date, datetime
-from typing import Self
+from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -453,3 +453,10 @@ class FirstViewResponse(BaseModel):
             agent_changes=view.agent_changes,
             captures=[CaptureOut.model_validate(c) for c in view.captures],
         )
+
+
+class UndoDoneResponse(BaseModel):
+    """``applied``: the status came back. ``held``: the item changed since, so the undo
+    waits for you on the review page with both values."""
+
+    state: Literal["applied", "held"]

@@ -745,4 +745,6 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
         "Agents' tiered writes, on the remote MCP endpoint only.",
     ),
     "undo_counts": "The CLI's count of undone agent changes per token.",
+    "undo_done": "The Undo beside a Done just marked on the Work page; chat changes"
+    " a status with update_item.",
 })

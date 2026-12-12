@@ -68,6 +68,10 @@ WRITES: dict[
         f"/items/{r['task']}",
         {"changes": {"title": "Set the posts"}},
     ),
+    ("POST", "/work/items/{item_id}/undo-done"): lambda r: (
+        f"/items/{r['task']}/undo-done",
+        {},
+    ),
     ("POST", "/work/items/{item_id}/move"): lambda r: (
         f"/items/{r['task']}/move",
         {"type": "task", "parent_id": r["shed"]},

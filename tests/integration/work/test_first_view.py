@@ -80,3 +80,44 @@ async def test_the_page_gets_every_line_of_a_long_section(work: WorkApi) -> None
     view = await work.get("")
     assert len(view["mine"]["lines"]) == 7
     assert view["mine"]["more"] == 0
+
+
+async def test_done_from_the_work_page_and_undo(work: WorkApi) -> None:
+    roof = await work.create("project", "Roof")
+    task = await work.create("task", "Clear the gutters", roof)
+    await work.client.patch(
+        f"/api/v1/work/items/{task}",
+        json={
+            "changes": {"status": "done"},
+            "expect": {"status": "open"},
+            "why": "Done",
+        },
+        auth=work.auth,
+    )
+    undone = await work.post(f"/items/{task}/undo-done", {})
+    assert undone.json() == {"state": "applied"}
+    assert (await work.items())[task]["status"] == "open"
+    status = [c for c in await work.history(task) if c["field"] == "status"]
+    done = next(c for c in status if c["new_value"] == "done")
+    undo = next(c for c in status if c["reverses_change_id"] == done["id"])
+    assert (done["state"], undo["new_value"]) == ("undone", "open")
+
+
+async def test_undo_after_a_change_since_is_held(work: WorkApi) -> None:
+    roof = await work.create("project", "Roof")
+    task = await work.create("task", "Clear the gutters", roof)
+    await work.client.patch(
+        f"/api/v1/work/items/{task}",
+        json={"changes": {"status": "done"}, "why": "Done"},
+        auth=work.auth,
+    )
+    await work.client.patch(
+        f"/api/v1/work/items/{task}",
+        json={"changes": {"notes": "Both sides"}, "why": "Noted"},
+        auth=work.auth,
+    )
+    assert (await work.post(f"/items/{task}/undo-done", {})).json() == {"state": "held"}
+    held = await work.get("/held")
+    assert [(h["field"], h["old_value"], h["new_value"]) for h in held] == [
+        ("status", "done", "open")
+    ]

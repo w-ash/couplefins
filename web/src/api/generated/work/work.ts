@@ -48,6 +48,7 @@ import type {
   SetDateRequest,
   SettleRequest,
   TrackerResponse,
+  UndoDoneResponse,
   UndoResponse,
   UpdateItemRequest,
   UpdatePartyRequest,
@@ -748,6 +749,83 @@ export const useUpdateItem = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getUpdateItemMutationOptions(options), queryClient);
+    }
+    export const getUndoDoneUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/v1/work/items/${itemId}/undo-done`
+}
+
+/**
+ * Undo your own Done from this page. The status comes back unless the item
+ * changed since; then the undo is held for you with both values.
+ * @summary Undo Done
+ */
+export const undoDone = async (itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<UndoDoneResponse> => {
+
+  return customFetch<UndoDoneResponse>(getUndoDoneUrl(itemId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoDoneMutationKey = () => ['undoDone'] as const;
+
+export const getUndoDoneMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoDone>>, TError,UndoDoneMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoDone>>, TError,UndoDoneMutationVariables, TContext> => {
+
+const mutationKey = getUndoDoneMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoDone>>, UndoDoneMutationVariables> = (props) => {
+          const {itemId} = props ?? {};
+
+          return  undoDone(itemId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoDoneMutationResult = NonNullable<Awaited<ReturnType<typeof undoDone>>>
+
+    export type UndoDoneMutationError = HTTPValidationError
+    export type UndoDoneMutationVariables = {itemId: string}
+
+    /**
+ * Undo your own Done from this page. The status comes back unless the item
+ * changed since; then the undo is held for you with both values.
+ * @summary Undo Done
+ */
+export const useUndoDone = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoDone>>, TError,UndoDoneMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoDone>>,
+        TError,
+        UndoDoneMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoDoneMutationOptions(options), queryClient);
     }
     export const getMoveItemUrl = (itemId: string,) => {
 

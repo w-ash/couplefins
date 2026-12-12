@@ -1,16 +1,15 @@
-import { Check, FolderKanban, Plus } from "lucide-react";
+import { FolderKanban, Plus } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router";
 import type { ItemType, WorkItemResponse } from "@/api/generated/model";
-import { useUpdateItem } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
-import { FormError } from "@/components/form";
 import { Loaded, Page } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { DateForm } from "@/components/work/DateForm";
+import { DoneButton } from "@/components/work/DoneButton";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { ItemTitle } from "@/components/work/ItemTitle";
@@ -23,7 +22,6 @@ import { useRowFromHash } from "@/hooks/useRowFromHash";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
 import { dotted, plural } from "@/lib/format";
-import { useSaved } from "@/lib/query-keys";
 import {
   dated,
   itemFacts,
@@ -260,41 +258,14 @@ function ItemRows({
                 onClick={() => onEdit({ kind: "links", item })}
               />
               {item.type === "task" && item.status === "open" && (
-                <DoneButton item={item} />
+                <span className="ml-auto">
+                  <DoneButton item={item} />
+                </span>
               )}
             </div>
           </li>
         );
       })}
     </SectionList>
-  );
-}
-
-/** Marks an open task done in one tap, with the default why. */
-function DoneButton({ item }: { item: WorkItemResponse }) {
-  const update = useUpdateItem(useSaved("work"));
-  return (
-    <span className="ml-auto flex flex-col items-end gap-1">
-      <Button
-        size="sm"
-        variant="secondary"
-        icon={<Check className="size-4" />}
-        loading={update.isPending}
-        aria-label={`Done: ${item.title}`}
-        onClick={() =>
-          update.mutate({
-            itemId: item.id,
-            data: {
-              changes: { status: "done" },
-              expect: { status: item.status },
-              why: "Marked done on the Work page",
-            },
-          })
-        }
-      >
-        Done
-      </Button>
-      <FormError error={update.error} fallback="Could not mark it done" />
-    </span>
   );
 }

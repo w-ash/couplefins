@@ -11,7 +11,8 @@ event id so a retried send lands once with the same reply:
 
 - a tick marks an item done;
 - an untick reverses that person's own tick when nothing changed the item since, and
-  otherwise is held for that person with both values shown;
+  otherwise is held for that person with both values shown (an Undo after Done on the
+  Work page runs the same rule);
 - a capture records a thought in plain words, which waits on that person's first view
   until it is filed (onto an item, or as a new one) or dismissed with a reason. The
   person, or an agent acting for them, files it; only the person dismisses it.
@@ -220,46 +221,66 @@ async def _tick(uow: UnitOfWorkProtocol, person_id: UUID, item: WorkItem) -> Tic
 async def _untick(
     uow: UnitOfWorkProtocol, person_id: UUID, item: WorkItem
 ) -> TickReply:
+    saved, state = await _undo_own_done(uow, _ctx(person_id, UNTICKED), item)
+    return TickReply(format_ref(saved.ref), saved.status, state)
+
+
+async def _undo_own_done(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, item: WorkItem
+) -> tuple[WorkItem, Literal["applied", "held"]]:
+    """Reverse the writer's own Done, made on the same channel, when nothing changed
+    the item since; otherwise hold the reversal for them with both values."""
+    person_id = ctx.actor.person_id
     history = await uow.tracker_changes.list_for_records([item.id])
     last = history[0] if history else None
-    own_tick = next(
+    own_done = next(
         (
             c
             for c in history
             if c.field == "status"
             and c.new_value == "done"
-            and c.channel == "notice"
+            and c.channel == ctx.actor.channel
             and c.person_id == person_id
             and c.state == "applied"
         ),
         None,
     )
-    recorder = ChangeRecorder.start(_ctx(person_id, UNTICKED))
+    recorder = ChangeRecorder.start(ctx)
     if (
-        own_tick is not None
+        own_done is not None
         and last is not None
-        and last.id == own_tick.id
+        and last.id == own_done.id
         and item.status == "done"
     ):
-        restore = own_tick.old_value or "open"
+        restore = own_done.old_value or "open"
         saved = await apply_item_changes(
-            uow, recorder, item, {"status": restore}, {}, reverses=own_tick.id
+            uow, recorder, item, {"status": restore}, {}, reverses=own_done.id
         )
         await recorder.save(uow)
-        await uow.tracker_changes.save(evolve(own_tick, state="undone"))
-        return TickReply(format_ref(saved.ref), saved.status, "applied")
+        await uow.tracker_changes.save(evolve(own_done, state="undone"))
+        return saved, "applied"
     recorder.record(
         ITEMS,
         item.id,
         "status",
         item.status,
-        own_tick.old_value if own_tick else "open",
+        own_done.old_value if own_done else "open",
         value_read="done",
         state="held",
         for_person=person_id,
     )
     await recorder.save(uow)
-    return TickReply(format_ref(item.ref), item.status, "held")
+    return item, "held"
+
+
+async def undo_done(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, item_id: UUID
+) -> Literal["applied", "held"]:
+    """Undo a person's own Done from the Work page, as an untick undoes a tick."""
+    item = await require_item_for_update(uow, item_id)
+    _, state = await _undo_own_done(uow, ctx, item)
+    await uow.commit()
+    return state
 
 
 async def capture(

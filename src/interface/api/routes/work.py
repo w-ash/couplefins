@@ -62,6 +62,7 @@ from src.interface.api.schemas.work import (
     SetDateRequest,
     SettleRequest,
     TrackerResponse,
+    UndoDoneResponse,
     UndoResponse,
     UpdateItemRequest,
     UpdatePartyRequest,
@@ -157,6 +158,16 @@ async def update_item(
     return (
         await run_and_broadcast(items.update_item, ctx, item_id, changes, body.expect)
     ).id
+
+
+@router.post("/work/items/{item_id}/undo-done")
+async def undo_done(item_id: UUID, user: CurrentUser) -> UndoDoneResponse:
+    """Undo your own Done from this page. The status comes back unless the item
+    changed since; then the undo is held for you with both values."""
+    ctx = _ctx(user, "Undid a Done on the Work page")
+    return UndoDoneResponse(
+        state=await run_and_broadcast(notices.undo_done, ctx, item_id)
+    )
 
 
 @router.post("/work/items/{item_id}/move")

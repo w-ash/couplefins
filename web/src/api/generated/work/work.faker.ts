@@ -32,6 +32,7 @@ import type {
   PlaceResponse,
   PriorityListResponse,
   TrackerResponse,
+  UndoDoneResponse,
   UndoResponse
 } from '../model';
 
@@ -49,6 +50,8 @@ export const getGetHistoryResponseMock = (overrideResponse?: ChangeResponse[]): 
 export const getCreateItemResponseMock = (): string => (faker.word.sample())
 
 export const getUpdateItemResponseMock = (): string => (faker.word.sample())
+
+export const getUndoDoneResponseMock = (overrideResponse: Partial<Extract<UndoDoneResponse, object>> = {}): UndoDoneResponse => ({state: faker.helpers.arrayElement(['applied','held'] as const), ...overrideResponse})
 
 export const getMoveItemResponseMock = (): string => (faker.word.sample())
 

@@ -267,6 +267,8 @@ export * from './transactionResponseOwnerShares.ts';
 export * from './transactionResponseShareAmounts.ts';
 export * from './transactionResponseShares.ts';
 export * from './trendPointResponse.ts';
+export * from './undoDoneResponse.ts';
+export * from './undoDoneResponseState.ts';
 export * from './undoResponse.ts';
 export * from './unfinalizePeriodRequest.ts';
 export * from './updateBudgetRequest.ts';
