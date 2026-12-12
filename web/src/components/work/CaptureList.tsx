@@ -1,11 +1,22 @@
-import { useState } from "react";
-import type { CaptureOut, WorkItemResponse } from "@/api/generated/model";
-import { useDismissCapture, useFileCapture } from "@/api/generated/work/work";
+import { useId, useState } from "react";
+import type {
+  CaptureOut,
+  FirstViewResponse,
+  HandledCaptureOut,
+  WorkItemResponse,
+} from "@/api/generated/model";
+import {
+  useDismissCapture,
+  useFileCapture,
+  useUndoChange,
+} from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Dialog, DialogForm } from "@/components/Dialog";
-import { NamedOptions, Select, TextField } from "@/components/form";
+import { DisclosureButton } from "@/components/ExpandChevron";
+import { FormError, NamedOptions, Select, TextField } from "@/components/form";
+import { InlineError } from "@/components/InlineError";
 import { Section, SectionList } from "@/components/Section";
-import { formatShortDate } from "@/lib/format";
+import { dotted, formatShortDate } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
 import { isClosed, type TrackerIndex } from "@/lib/work";
 
@@ -14,54 +25,62 @@ const TITLE_MAX = 300;
 
 type Acting = { kind: "file" | "dismiss"; capture: CaptureOut } | null;
 
-/** The reader's captures from the daily notice, each to file or dismiss. */
+/**
+ * Captures from the daily notice, each to file or dismiss: the reader's own, then the
+ * other person's behind one line, then those one of them filed or dismissed for the
+ * other, each with Undo. The server words the line and each note.
+ */
 export function CaptureList({
-  captures,
+  view,
   index,
 }: {
-  captures: CaptureOut[];
+  view: Pick<
+    FirstViewResponse,
+    "captures" | "others_captures" | "handled_captures"
+  >;
   index: TrackerIndex;
 }) {
   const [acting, setActing] = useState<Acting>(null);
+  const [othersOpen, setOthersOpen] = useState(false);
+  const othersId = useId();
   const close = () => setActing(null);
-  if (captures.length === 0) return null;
+  const { captures, others_captures: others, handled_captures: handled } = view;
+  if (captures.length === 0 && !others && handled.length === 0) return null;
+  const row = (capture: CaptureOut, whose?: string) => (
+    <CaptureRow
+      key={capture.id}
+      capture={capture}
+      whose={whose}
+      onAct={(kind) => setActing({ kind, capture })}
+    />
+  );
 
   return (
     <Section
       id="work-captured"
       title="Captured"
-      description="From your daily notice. File each as a task or onto an item, or dismiss it."
+      description="From the daily notice. File each as a task or onto an item, or dismiss it."
     >
-      <SectionList>
-        {captures.map((capture) => (
-          <li key={capture.id} className="space-y-2 py-2.5">
-            <div>
-              <p className="whitespace-pre-line text-sm text-foreground">
-                {capture.text}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Captured {formatShortDate(capture.captured_at)}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => setActing({ kind: "file", capture })}
-              >
-                File it
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => setActing({ kind: "dismiss", capture })}
-              >
-                Dismiss
-              </Button>
-            </div>
-          </li>
-        ))}
-      </SectionList>
+      {captures.length > 0 && (
+        <SectionList>{captures.map((c) => row(c))}</SectionList>
+      )}
+      {others && (
+        <div className="mt-2">
+          <DisclosureButton
+            expanded={othersOpen}
+            onToggle={() => setOthersOpen(!othersOpen)}
+            controls={othersId}
+          >
+            {others.line}
+          </DisclosureButton>
+          {othersOpen && (
+            <SectionList id={othersId}>
+              {others.captures.map((c) => row(c, others.whose))}
+            </SectionList>
+          )}
+        </div>
+      )}
+      {handled.length > 0 && <HandledList handled={handled} />}
 
       <Dialog
         open={acting !== null}
@@ -80,6 +99,80 @@ export function CaptureList({
         )}
       </Dialog>
     </Section>
+  );
+}
+
+/** One open capture with its actions; `whose` marks the other person's. */
+function CaptureRow({
+  capture,
+  whose,
+  onAct,
+}: {
+  capture: CaptureOut;
+  whose?: string;
+  onAct: (kind: "file" | "dismiss") => void;
+}) {
+  return (
+    <li className="space-y-2 py-2.5">
+      <div>
+        <p className="whitespace-pre-line text-sm text-foreground">
+          {capture.text}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {dotted(whose, `Captured ${formatShortDate(capture.captured_at)}`)}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => onAct("file")}>
+          File it
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => onAct("dismiss")}>
+          Dismiss
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+/** Captures one person filed or dismissed for the other; Undo opens one again. */
+function HandledList({ handled }: { handled: HandledCaptureOut[] }) {
+  const undo = useUndoChange(useSaved("work"));
+  return (
+    <SectionList className="mt-2 border-t border-border-muted">
+      {handled.map((h) => (
+        <li
+          key={h.change_id}
+          className="flex items-start justify-between gap-3 py-2.5"
+        >
+          <div className="min-w-0">
+            <p className="whitespace-pre-line text-sm text-foreground">
+              {h.text}
+            </p>
+            <p className="text-xs text-muted-foreground">{h.words}</p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={undo.isPending}
+            onClick={() => undo.mutate({ changeId: h.change_id })}
+          >
+            Undo
+          </Button>
+        </li>
+      ))}
+      {undo.isError && (
+        <li className="py-2">
+          <FormError error={undo.error} fallback="Could not undo it" />
+        </li>
+      )}
+      {undo.data?.undone === false && (
+        <li className="py-2">
+          <InlineError>
+            The item filed from it changed since, so nothing was undone.
+          </InlineError>
+        </li>
+      )}
+    </SectionList>
   );
 }
 

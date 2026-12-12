@@ -156,6 +156,8 @@ export function makeFirstView(
     held: 1,
     agent_changes: 2,
     captures: [],
+    others_captures: null,
+    handled_captures: [],
     ...overrides,
   };
 }

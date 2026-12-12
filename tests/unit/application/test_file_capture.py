@@ -1,16 +1,18 @@
-"""Filing a capture: onto an item or as a new one, in one write, by its person or an
-agent acting for them."""
+"""Filing a capture: onto an item or as a new one, in one write, by either person or
+an agent acting for the capture's person."""
 
 from unittest.mock import AsyncMock
 
 import pytest
 
-from src.application.use_cases._shared.tracker_writes import WriteContext
+from src.application.use_cases._shared.tracker_writes import Actor
+from src.application.use_cases.work.items import check_capture_actor
 from src.application.use_cases.work.notices import (
     NewItem,
     dismiss_capture,
     file_capture,
 )
+from src.domain.entities.person import Person
 from src.domain.entities.work import TrackerChange, WorkCapture
 from src.domain.exceptions import ForbiddenError, ValidationError
 from tests.fixtures.factories import (
@@ -109,19 +111,44 @@ async def test_an_agent_files_onto_an_item_and_changes_no_field() -> None:
     }
 
 
+@pytest.mark.parametrize("dismiss", [False, True], ids=["file", "dismiss"])
 @pytest.mark.parametrize(
-    "ctx",
-    [make_person_context(BOB), make_agent_context(for_person=BOB)],
-    ids=["person", "agent"],
+    ("capturer", "writer"), [(ALICE, BOB), (BOB, ALICE)], ids=["bob", "alice"]
 )
-async def test_another_persons_capture_is_refused(ctx: WriteContext) -> None:
-    capture = make_capture()
+async def test_the_other_person_acts_on_it_named_as_the_writer(
+    dismiss: bool, capturer: Person, writer: Person
+) -> None:
+    capture = make_capture(person_id=capturer.id)
     uow = _uow(capture)
-    with pytest.raises(ForbiddenError, match="another person's"):
+    uow.persons.get_by_id.return_value = capturer
+    ctx = make_person_context(writer)
+    if dismiss:
+        await dismiss_capture(uow, ctx, capture.id, "Done already")
+    else:
         await file_capture(uow, ctx, capture.id, TASK.id)
-    with pytest.raises(ForbiddenError):
-        await dismiss_capture(uow, ctx, capture.id, "done")
-    uow.commit.assert_not_awaited()
+    assert not uow.captures.save.call_args.args[0].is_open
+    assert {(c.person_id, c.source) for c in _changes(uow)} == {
+        (writer.id, f"Captured by {capturer.name} on the daily notice, 2026-12-09")
+    }
+
+
+@pytest.mark.parametrize(
+    ("actor", "allowed"),
+    [
+        (Actor.person(ALICE.id), True),
+        (Actor.person(BOB.id), True),
+        (make_agent_context().actor, True),
+        (make_agent_context(for_person=BOB).actor, False),
+        (Actor.importer("import", "importer"), False),
+    ],
+    ids=["capturer", "other-person", "agent-for-capturer", "agent-for-other", "import"],
+)
+def test_who_may_act_on_a_capture(actor: Actor, allowed: bool) -> None:
+    if allowed:
+        check_capture_actor(actor, make_capture())
+    else:
+        with pytest.raises(ForbiddenError):
+            check_capture_actor(actor, make_capture())
 
 
 @pytest.mark.parametrize(

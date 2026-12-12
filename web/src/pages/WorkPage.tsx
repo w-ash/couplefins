@@ -78,7 +78,7 @@ export function WorkPage() {
               )}
             </FirstViewSection>
             <PriorityLink view={view} onWrite={() => setForm("list")} />
-            <CaptureList captures={view.captures} index={index} />
+            <CaptureList view={view} index={index} />
             <ToDecide view={view} />
             <Projects view={view} onAdd={() => setForm("project")} />
             <FirstViewSection

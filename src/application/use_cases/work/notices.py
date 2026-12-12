@@ -17,8 +17,9 @@ event id so a retried send lands once with the same reply:
   otherwise is held for that person with both values shown (an Undo after Done on the
   Work page runs the same rule);
 - a capture records a thought in plain words, which waits on that person's first view
-  until it is filed (onto an item, or as a new one) or dismissed with a reason. The
-  person, or an agent acting for them, files it; only the person dismisses it.
+  until it is filed (onto an item, or as a new one) or dismissed with a reason. Either
+  person files or dismisses it; an agent files only the captures of the person it acts
+  for (``check_capture_actor``).
 
 A tick or untick on an item the person neither owns nor does is refused.
 """
@@ -33,9 +34,8 @@ from uuid import UUID, uuid4
 from attrs import define, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
-from src.application.use_cases._shared.household_clock import day_start, household_date
+from src.application.use_cases._shared.household_clock import day_start
 from src.application.use_cases._shared.tracker_writes import (
-    CAPTURE_NOT_YOURS,
     CAPTURES,
     ITEMS,
     Actor,
@@ -58,6 +58,7 @@ from src.application.use_cases.work.first_view import (
     first_view,
     needed_by,
 )
+from src.application.use_cases.work.items import capture_context
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.entities.work import (
     ItemStatus,
@@ -445,11 +446,12 @@ class NewItem:
 @define(frozen=True, slots=True)
 class Filing:
     """Where a capture goes: an existing item, or a new item, and the status it has
-    or lands at."""
+    or lands at; ``ctx`` is the context of the write that files it."""
 
     capture: WorkCapture
     target: WorkItem | NewItem
     status: ItemStatus
+    ctx: WriteContext
 
 
 def filed_status(ctx: WriteContext) -> ItemStatus:
@@ -458,20 +460,17 @@ def filed_status(ctx: WriteContext) -> ItemStatus:
     return "open" if ctx.actor.kind == "person" else "proposed"
 
 
-async def _own_open_capture(
+async def _open_capture(
     uow: UnitOfWorkProtocol, ctx: WriteContext, capture_id: UUID
-) -> WorkCapture:
-    """The capture, when it is still open and the writer's own (a person's, or that of
-    the person an agent acts for)."""
+) -> tuple[WorkCapture, WriteContext]:
+    """The capture, when it is still open and the writer may act on it, with the
+    context of the write on it (``capture_context``)."""
+    require_open(ctx)
     found = await require_by_id(uow.captures.get_by_id, capture_id, "Capture")
-    if found.person_id not in {ctx.actor.person_id, ctx.actor.for_person_id}:
-        raise ForbiddenError(
-            f"{CAPTURE_NOT_YOURS}: only they, or an agent acting for them, file or "
-            "dismiss it"
-        )
+    ctx = capture_context(ctx, found, await uow.persons.get_by_id(found.person_id))
     if not found.is_open:
         raise ValidationError("This capture was already filed or dismissed")
-    return found
+    return found, ctx
 
 
 async def _check_filing(
@@ -482,17 +481,16 @@ async def _check_filing(
 ) -> Filing:
     """Check that a capture can be filed onto an existing item (``onto`` its id) or as
     a new item, and write nothing. A merged item takes no capture."""
-    require_open(ctx)
-    found = await _own_open_capture(uow, ctx, capture_id)
+    found, ctx = await _open_capture(uow, ctx, capture_id)
     if isinstance(onto, NewItem):
         await check_item_parent(uow, onto.type, onto.parent_id)
-        return Filing(found, onto, filed_status(ctx))
+        return Filing(found, onto, filed_status(ctx), ctx)
     item = await require_item_for_update(uow, onto)
     if item.status == "merged":
         raise ValidationError(
             "That item was merged into another; file the capture onto that one"
         )
-    return Filing(found, item, item.status)
+    return Filing(found, item, item.status, ctx)
 
 
 async def file_capture(
@@ -504,15 +502,11 @@ async def file_capture(
     """File a capture in one write, onto an existing item or as a new one.
 
     The capture is the source of every change the filing records: its words on the
-    item (with its id as the value read), and the item on the capture. A new project or decision a person files is
-    theirs.
+    item (with its id as the value read), and the item on the capture. A new project or
+    decision a person files belongs to the capture's person.
     """
     filing = await _check_filing(uow, ctx, capture_id, onto)
-    found = filing.capture
-    ctx = evolve(
-        ctx,
-        source=f"Captured on the daily notice, {household_date(found.captured_at).isoformat()}",
-    )
+    found, ctx = filing.capture, filing.ctx
     recorder = ChangeRecorder.start(ctx)
     match filing.target:
         case NewItem() as new:
@@ -548,8 +542,8 @@ async def dismiss_capture(
     """Dismiss a capture with a reason."""
     if not reason.strip():
         raise ValidationError("Say why it is dismissed")
+    found, ctx = await _open_capture(uow, ctx, capture_id)
     recorder = ChangeRecorder.start(ctx)
-    found = await _own_open_capture(uow, ctx, capture_id)
     saved = await uow.captures.save(evolve(found, dismissed_reason=reason.strip()))
     recorder.record(CAPTURES, found.id, "dismissed", None, reason.strip())
     await recorder.save(uow)

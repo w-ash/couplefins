@@ -5,11 +5,8 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
-import pytest
-
 from src.application.use_cases.work.items import update_item
 from src.domain.entities.work import TrackerChange
-from src.domain.exceptions import ForbiddenError
 from tests.fixtures.factories import (
     ALICE,
     BOB,
@@ -94,9 +91,10 @@ async def test_no_to_an_item_not_filed_from_a_capture_changes_nothing_else() -> 
     assert [c.field for c in _recorded(uow)] == ["status"]
 
 
-async def test_someone_who_neither_owns_the_capture_nor_the_item_is_refused() -> None:
+async def test_the_other_persons_no_reopens_the_capture_too() -> None:
     uow = _uow(_filing())
-    with pytest.raises(ForbiddenError, match="another person's"):
-        await update_item(uow, make_person_context(BOB), TASK.id, NO)
-    uow.captures.save.assert_not_awaited()
-    uow.commit.assert_not_awaited()
+    await update_item(uow, make_person_context(BOB), TASK.id, NO)
+    [reopened] = [c.args[0] for c in uow.captures.save.await_args_list]
+    assert (reopened.id, reopened.filed_item_id) == (CAPTURE.id, None)
+    assert {c.person_id for c in _recorded(uow)} == {BOB.id}
+    uow.commit.assert_awaited_once()

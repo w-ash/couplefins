@@ -706,6 +706,9 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given any Work page, then no item ref appears on it
 - Given changes held for me or agent changes on my items, then the page counts them and links to the review page
 - Given a capture from my daily notice (v1.17.8), when I file it as a new task under a project or onto an existing item, then it leaves Captured and the item's history shows its words; an agent acting for me may file it too, and its new item lands Proposed
+- Given Bob has open captures (v1.17.8), then my Captured section folds them behind one line ("2 of Bob's to file") that opens to the list, each marked "Bob's"; when I file or dismiss one as I do my own, then the record names me as the writer and "Captured by Bob on the daily notice" with its date as the source
+- Given I filed or dismissed one of Bob's captures in the last 7 days (v1.17.8), then both our Captured sections show it with what was done ("Alice filed it onto Buy posts") and Undo; when either of us taps Undo, then the capture goes back to Bob's Captured list in one write, and a task the filing made is dropped
+- Given an agent acting for me (v1.17.8), then it reads and files only my captures; Bob's are refused to it
 
 **US-WORK-2** (v1.17.5, proposed): As a partner, I want to write a priority list in my own words, so that the first view follows what matters to me now.
 
@@ -753,7 +756,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved; an item it added as Proposed is a proposal, not an agent change: it shows once, under Proposed for you, and no count takes it as an agent change
 - Given an agent change on my items, when I undo it and the agent's values are still there, then the values it replaced come back
 - Given an open item an agent added, when I undo it under Agent changes, then it is dropped as a No drops it, with the change recorded
-- Given a Proposed item an agent added from one of my captures, when I answer No under Proposed for you, then it is dropped and the capture goes back to my Captured list in the same write, with both recorded; when I answer Yes, then the capture stays filed
+- Given a Proposed item an agent added from one of my captures, when I (or Bob) answer No under Proposed for you, then it is dropped and the capture goes back to my Captured list in the same write, with both recorded; when I answer Yes, then the capture stays filed
 - Given an agent filed one of my captures onto an existing item, when I undo that filing, then the capture goes back to my Captured list
 - Given someone changed a field the agent set since (a Yes or No on an item it added among them), then the page shows both values, the agent's and the current one, and no Undo; an undo sent anyway writes nothing
 - Given an agent change on an item Bob owns, when I try to undo it, then it is refused: the item's owner undoes it (either of us, when no one owns the item)

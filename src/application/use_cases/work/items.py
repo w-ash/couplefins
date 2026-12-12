@@ -7,10 +7,12 @@ from uuid import UUID
 from attrs import evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.tracker_writes import (
     CAPTURE_NOT_YOURS,
     CAPTURES,
     ITEMS,
+    Actor,
     ChangeRecorder,
     CreateItemCommand,
     WriteContext,
@@ -23,6 +25,7 @@ from src.application.use_cases._shared.tracker_writes import (
     require_item,
     require_item_for_update,
 )
+from src.domain.entities.person import Person
 from src.domain.entities.work import (
     OPEN_STATUSES,
     ItemType,
@@ -82,14 +85,42 @@ def reviews(
     return owner_of(item, items) in {person_id, None}
 
 
+def check_capture_actor(actor: Actor, capture: WorkCapture) -> None:
+    """Refuse a writer who may not act on the capture. Either person files, dismisses,
+    reopens, or undoes any capture; an agent acts only on the captures of the person it
+    acts for."""
+    if actor.kind == "person" or (
+        actor.kind == "agent" and actor.for_person_id == capture.person_id
+    ):
+        return
+    raise ForbiddenError(
+        f"{CAPTURE_NOT_YOURS}: an agent acts only on the captures of the person it "
+        "acts for"
+    )
+
+
+def capture_context(
+    ctx: WriteContext, capture: WorkCapture, capturer: Person | None
+) -> WriteContext:
+    """The context of a write on the capture, once ``check_capture_actor`` allows it.
+    The capture is the source; the source names ``capturer``, the capture's person,
+    when the writer neither is nor acts for them."""
+    check_capture_actor(ctx.actor, capture)
+    own = capture.person_id in {ctx.actor.person_id, ctx.actor.for_person_id}
+    by = f" by {capturer.name}" if capturer and not own else ""
+    day = household_date(capture.captured_at).isoformat()
+    return evolve(ctx, source=f"Captured{by} on the daily notice, {day}")
+
+
 def reopen_capture(
     recorder: ChangeRecorder,
     item: WorkItem,
     filing: TrackerChange,
     capture: WorkCapture,
 ) -> WorkCapture:
-    """The capture an agent filed onto the item, open again and no longer filed, with
-    both changes recorded as the reversal of the filing. The caller saves it."""
+    """The capture filed onto the item, open again and no longer filed, with both
+    changes recorded as the reversal of the filing. The caller saves it."""
+    check_capture_actor(recorder.ctx.actor, capture)
     recorder.record(ITEMS, item.id, "capture", capture.text, None, reverses=filing.id)
     recorder.record(
         CAPTURES,
@@ -110,7 +141,7 @@ async def _no_reopens_capture(
     uow: UnitOfWorkProtocol, recorder: ChangeRecorder, item: WorkItem
 ) -> None:
     """On a No, reopen the capture an agent filed this item from, if it is still filed
-    here. Raise ForbiddenError unless the person owns the capture or reviews the item."""
+    here."""
     filing = next(
         (
             c
@@ -129,10 +160,6 @@ async def _no_reopens_capture(
     )
     if capture.filed_item_id != item.id:
         return
-    person = recorder.ctx.actor.person_id
-    items = {i.id: i for i in await uow.work_items.list_all()}
-    if capture.person_id != person and not reviews(person, item, items):
-        raise ForbiddenError(f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own")
     await uow.captures.save(reopen_capture(recorder, item, filing, capture))
 
 

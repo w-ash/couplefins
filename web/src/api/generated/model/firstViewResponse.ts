@@ -7,6 +7,8 @@
 import type { CaptureOut } from './captureOut.ts';
 import type { FirstViewLine } from './firstViewLine.ts';
 import type { FirstViewProjectGroup } from './firstViewProjectGroup.ts';
+import type { HandledCaptureOut } from './handledCaptureOut.ts';
+import type { OthersCapturesOut } from './othersCapturesOut.ts';
 import type { PriorityListResponse } from './priorityListResponse.ts';
 
 /**
@@ -28,4 +30,6 @@ export interface FirstViewResponse {
   held: number;
   agent_changes: number;
   captures: CaptureOut[];
+  others_captures: OthersCapturesOut | null;
+  handled_captures: HandledCaptureOut[];
 }

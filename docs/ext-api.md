@@ -276,7 +276,8 @@ answers `{"dry_run", "capture", "ref", "new", "status"}`; on a dry run for a new
 `ref` is null and `status` is the one it would land at. Filing onto an item changes none
 of its fields, so it applies at once; nothing is held. A capture already filed or
 dismissed, or another person's, is refused. Only a person dismisses a capture, on the
-Work page.
+Work page, where either person files or dismisses either person's captures; the agent
+tools are unchanged by that.
 
 Tiers. A change applies at once, is held for the person the token acts for, or is
 refused; a call of `update_work_item` answers each field's outcome.
@@ -649,9 +650,10 @@ Changes are stamped when they land; `at` (the phone's time) is kept with the eve
 Body `{"person_id", "event_id", "text", "at"}`, all required. Reply `{"id"}`.
 Idempotent on `event_id`. A `person_id` that is no household person answers 409
 `CONFLICT`. The capture waits on that person's first view until it is filed (onto an
-item or as a new one, by that person or by an agent through `file_capture`) or dismissed
-with a reason; it is in the export's `captures`, with `filed_as` (a ref) once filed.
-There is no ext route to file one: the sync job only sends captures.
+item or as a new one, by either person on the Work page or by an agent acting for that
+person through `file_capture`) or dismissed with a reason; it is in the export's
+`captures`, with `filed_as` (a ref) once filed. There is no ext route to file one: the
+sync job only sends captures.
 
 ### `GET /api/ext/v1/tracker/open-items` (scope `tracker:read`)
 
