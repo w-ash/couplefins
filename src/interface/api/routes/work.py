@@ -43,6 +43,7 @@ from src.interface.api.schemas.money import (
 )
 from src.interface.api.schemas.work import (
     AddLinkRequest,
+    AgentChangeResponse,
     ChangeResponse,
     ChooseRequest,
     CreateItemRequest,
@@ -344,17 +345,19 @@ async def settle_change(
 
 
 @router.get("/work/agent-changes")
-async def get_agent_changes(user: CurrentUser) -> list[ChangeResponse]:
-    """Agent changes applied to items this person owns, newest first; each can be undone."""
-    changes = await execute_use_case(held.agent_changes_for, user.id)
-    return [ChangeResponse.model_validate(c) for c in changes]
+async def get_agent_changes(user: CurrentUser) -> list[AgentChangeResponse]:
+    """Agent writes applied to items this person owns, newest first, each one change."""
+    writes = await execute_use_case(held.agent_changes_for, user.id)
+    return [AgentChangeResponse.of(w) for w in writes]
 
 
 @router.post("/work/changes/{change_id}/undo")
 async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
+    """Undo the agent write that made the change, unless anything it set moved since."""
     ctx = _ctx(user, "Undid an agent's change")
-    result = await run_and_broadcast(held.undo_change, ctx, change_id)
-    return UndoResponse.model_validate(result)
+    return UndoResponse(
+        undone=await run_and_broadcast(held.undo_change, ctx, change_id)
+    )
 
 
 @router.get("/work/areas")

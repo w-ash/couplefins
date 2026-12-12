@@ -183,7 +183,7 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                         "lines": [
                             "1 to decide",
                             "1 capture to file",
-                            "6 agent changes on your items",
+                            "1 agent change on your items",
                         ],
                     },
                 ],

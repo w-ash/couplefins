@@ -6,11 +6,8 @@
  */
 
 /**
- * ``undone`` False: someone changed the field since, so both values are shown.
+ * ``undone`` False: something the agent set changed since, so nothing was written.
  */
 export interface UndoResponse {
   undone: boolean;
-  agent_value: string | null;
-  current_value: string | null;
-  restored_value: string | null;
 }

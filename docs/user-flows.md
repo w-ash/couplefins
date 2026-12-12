@@ -748,10 +748,12 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given `/work/review`, then Held for you lists each change an agent asked for, with the record, the change, the agent, its source, the date, and its why
 - Given a held change that was stale when the agent wrote it, then it shows both values: what the agent read and what the field holds now
 - Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
-- Given an agent change on my items, when I undo it and the agent's value is still there, then the value it replaced comes back
-- Given someone changed the field since, when I undo, then nothing is written and the page shows both values: the agent's and the current one
+- Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved
+- Given an agent change on my items, when I undo it and the agent's values are still there, then the values it replaced come back
+- Given an item an agent added, open or Proposed, when I undo it, then it is dropped as a No drops it, with the change recorded, and a capture it was filed from goes back to my Captured list
+- Given someone changed a field the agent set since (a Yes or No on an item it added among them), then the page shows both values, the agent's and the current one, and no Undo; an undo sent anyway writes nothing
 - Given an agent change on an item Bob owns, when I try to undo it, then it is refused: the item's owner undoes it (either of us, when no one owns the item)
-- Given an agent set fields that go together (a wait and the date asked; a firm due, who set it, and what a miss costs), when I undo one, then all of them come back as one change
+- Given an agent set fields that go together in one write (a wait and the date asked; a firm due, who set it, and what a miss costs), when I undo it, then all of them come back as one change
 - Given a Proposed item for me (an agent's new project, decision, option, or proposed task, or a filed capture), then Yes and No show where it does: Needs you, its project page, its decision page, and Proposed for you on `/work/review`; one tap opens it (an unowned project or decision becomes mine) or drops it, and the page offers Undo, which makes it Proposed again
 - Given my agent's change held on an item Bob owns, then that item's page shows it to Bob: what it asks against the value now, what the agent read when that differs, and that it is held for Alice; Alice applies or refuses it there or on `/work/review`, and Bob cannot
 - Given a held change was settled, then the item's history shows it applied or refused, by whom

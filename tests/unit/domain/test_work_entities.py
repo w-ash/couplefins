@@ -10,11 +10,13 @@ from src.domain.entities.work import (
     TrackerChange,
     WorkLink,
     ancestors,
+    by_write,
     check_agent_label,
     check_fallback,
     check_parent,
     descendants,
     format_ref,
+    makes_record,
     owner_of,
     parse_ref,
     people_of,
@@ -271,3 +273,20 @@ def test_tracker_tables_have_no_money_column() -> None:
             assert not any(w in column.name for w in money_words), (
                 f"{table.name}.{column.name}"
             )
+
+
+def test_changes_group_by_write_and_a_write_that_sets_the_ref_makes_its_record() -> (
+    None
+):
+    """One write records its changes at one time, by one actor, on one record."""
+    item = uuid4()
+
+    def on_item(field: str, **more: object) -> TrackerChange:
+        return change(id=uuid4(), record_id=item, field=field, **more)
+
+    made = [on_item("ref", old_value=None), on_item("title", old_value=None)]
+    later = [on_item("status", at=NOW.replace(hour=1))]
+    other_token = [on_item("lead_time_days", token_name="sorter")]
+    writes = by_write([*made, *later, *other_token])
+    assert writes == [tuple(made), tuple(later), tuple(other_token)]
+    assert [makes_record(w) for w in writes] == [True, False, False]

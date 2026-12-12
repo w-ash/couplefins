@@ -25,6 +25,7 @@ import type {
 
 import type {
   AddLinkRequest,
+  AgentChangeResponse,
   AreaTrendResponse,
   AreaViewResponse,
   ChangeResponse,
@@ -2262,12 +2263,12 @@ export const useSettleChange = <TError = HTTPValidationError,
 }
 
 /**
- * Agent changes applied to items this person owns, newest first; each can be undone.
+ * Agent writes applied to items this person owns, newest first, each one change.
  * @summary Get Agent Changes
  */
-export const getAgentChanges = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChangeResponse[]> => {
+export const getAgentChanges = async ( options?: Parameters<typeof customFetch>[1]): Promise<AgentChangeResponse[]> => {
 
-  return customFetch<ChangeResponse[]>(getGetAgentChangesUrl(),
+  return customFetch<AgentChangeResponse[]>(getGetAgentChangesUrl(),
   {
     ...options,
     method: 'GET'
@@ -2310,7 +2311,7 @@ export type GetAgentChangesQueryError = unknown
 
 
 /**
- * Agent changes applied to items this person owns, newest first; each can be undone.
+ * Agent writes applied to items this person owns, newest first, each one change.
  * @summary Get Agent Changes
  */
 export function useGetAgentChanges<TData = Awaited<ReturnType<typeof getAgentChanges>>, TError = unknown>(
@@ -2324,7 +2325,7 @@ export function useGetAgentChanges<TData = Awaited<ReturnType<typeof getAgentCha
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Agent changes applied to items this person owns, newest first; each can be undone.
+ * Agent writes applied to items this person owns, newest first, each one change.
  * @summary Get Agent Changes
  */
 export function useGetAgentChanges<TData = Awaited<ReturnType<typeof getAgentChanges>>, TError = unknown>(
@@ -2338,7 +2339,7 @@ export function useGetAgentChanges<TData = Awaited<ReturnType<typeof getAgentCha
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Agent changes applied to items this person owns, newest first; each can be undone.
+ * Agent writes applied to items this person owns, newest first, each one change.
  * @summary Get Agent Changes
  */
 export function useGetAgentChanges<TData = Awaited<ReturnType<typeof getAgentChanges>>, TError = unknown>(
@@ -2346,7 +2347,7 @@ export function useGetAgentChanges<TData = Awaited<ReturnType<typeof getAgentCha
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Agent changes applied to items this person owns, newest first; each can be undone.
+ * Agent writes applied to items this person owns, newest first, each one change.
  * @summary Get Agent Changes
  */
 export function useGetAgentChanges<TData = Awaited<ReturnType<typeof getAgentChanges>>, TError = unknown>(
@@ -2375,6 +2376,7 @@ export const getUndoChangeUrl = (changeId: string,) => {
 }
 
 /**
+ * Undo the agent write that made the change, unless anything it set moved since.
  * @summary Undo Change
  */
 export const undoChange = async (changeId: string, options?: Parameters<typeof customFetch>[1]): Promise<UndoResponse> => {
@@ -2426,7 +2428,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UndoChangeMutationError = HTTPValidationError
     export type UndoChangeMutationVariables = {changeId: string}
 
-    /** @summary Undo Change */
+    /**
+ * Undo the agent write that made the change, unless anything it set moved since.
+ * @summary Undo Change
+ */
 export const useUndoChange = <TError = HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoChange>>, TError,UndoChangeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
