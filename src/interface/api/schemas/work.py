@@ -7,11 +7,15 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from src.application.use_cases.work.first_view import (
+    FinishedLine,
     FirstView,
     Line,
     ProjectGroup,
     ProjectLine,
     ProjectPage,
+    Settlement,
+    decider,
+    settlements,
 )
 from src.application.use_cases.work.held import AgentWrite
 from src.application.use_cases.work.notices import NewItem
@@ -75,6 +79,12 @@ class WorkItemResponse(BaseModel):
     resolved: bool
     # The flags in words: the date that passed and the next step.
     flag: str | None
+    # Its ask in words, "Waits on <party>, asked <date>".
+    ask: str | None
+    # A decision's decider in words: who decides it, or who decided it.
+    decider: str | None
+    # The people who settled a decided or final decision since it was last open.
+    settled_by: list[UUID]
     health: str | None
     forecast: date | None
     undated: int
@@ -112,7 +122,11 @@ class WorkItemResponse(BaseModel):
 
     @classmethod
     def build(
-        cls, read: TrackerRead, item: WorkItem, held: list[HeldChange]
+        cls,
+        read: TrackerRead,
+        item: WorkItem,
+        held: list[HeldChange],
+        settled: Settlement | None,
     ) -> WorkItemResponse:
         view = read.views[item.id]
         return cls(
@@ -124,6 +138,9 @@ class WorkItemResponse(BaseModel):
             state=view.state,
             resolved=item.is_resolved,
             flag=view.note,
+            ask=read.tracker.ask(item, read.now.date()),
+            decider=decider(read, item, settled) if item.type == "decision" else None,
+            settled_by=list(settled.settled_by) if settled else [],
             health=view.health,
             forecast=view.forecast,
             undated=view.undated,
@@ -200,10 +217,11 @@ class TrackerResponse(BaseModel):
     @classmethod
     def from_read(cls, read: TrackerRead) -> TrackerResponse:
         held = held_by_item(read)
+        settled = settlements(read.changes)
         return cls(
             as_of=read.now,
             items=[
-                WorkItemResponse.build(read, i, held.get(i.id, []))
+                WorkItemResponse.build(read, i, held.get(i.id, []), settled.get(i.id))
                 for i in read.items.values()
             ],
             links=[WorkLinkResponse.model_validate(x) for x in read.links],
@@ -412,6 +430,7 @@ class FirstViewLine(LineItem):
     badge: str | None
     waits: str | None
     after: LineItem | None
+    asked: str | None
     flag: str | None
     status_note: str | None
     can_mark_done: bool
@@ -430,6 +449,7 @@ class FirstViewLine(LineItem):
             badge=line.badge,
             waits=line.waits,
             after=LineItem.of(line.after, line.after_project) if line.after else None,
+            asked=line.asked,
             flag=line.flag,
             status_note=line.status_note,
             can_mark_done=line.can_mark_done,
@@ -438,7 +458,8 @@ class FirstViewLine(LineItem):
 
 
 class FirstViewProject(BaseModel):
-    """An open project: status and forecast in words, and its tasks done of all."""
+    """An open project: status and forecast in words, and its tasks done of all.
+    ``progress`` is null, and the page shows no bar, until a task is done."""
 
     id: UUID
     title: str
@@ -446,7 +467,7 @@ class FirstViewProject(BaseModel):
     late: bool
     done: int
     total: int
-    progress: str
+    progress: str | None
     flag: str | None
 
     @classmethod
@@ -461,6 +482,18 @@ class FirstViewProject(BaseModel):
             progress=line.progress,
             flag=line.flag,
         )
+
+
+class FinishedProject(BaseModel):
+    """A Done project: when it was closed, if known, and what it holds, in words."""
+
+    id: UUID
+    title: str
+    meta: str
+
+    @classmethod
+    def from_domain(cls, line: FinishedLine) -> FinishedProject:
+        return cls(id=line.project.id, title=line.project.title, meta=line.meta)
 
 
 class FirstViewProjectGroup(BaseModel):
@@ -524,6 +557,8 @@ class FirstViewResponse(BaseModel):
     projects: list[FirstViewProjectGroup]
     waiting: list[FirstViewLine]
     firm_dues: list[FirstViewLine]
+    # Done projects, newest closed first.
+    finished: list[FinishedProject]
     none_recorded: str | None
     imported: str | None
     held: int
@@ -550,6 +585,7 @@ class FirstViewResponse(BaseModel):
             projects=[FirstViewProjectGroup.from_domain(g) for g in view.projects],
             waiting=lines(view.waiting),
             firm_dues=lines(view.firm_dues),
+            finished=[FinishedProject.from_domain(f) for f in view.finished],
             none_recorded=view.none_recorded,
             imported=view.imported,
             held=view.held,

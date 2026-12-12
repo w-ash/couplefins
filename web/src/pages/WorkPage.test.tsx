@@ -98,12 +98,48 @@ describe("WorkPage", () => {
       screen.getByText("Projects follow Alice's priority list of Dec 9."),
     ).toBeInTheDocument();
     expect(region("Waiting on others")).toHaveTextContent(
-      "Waits on: Oak Fence Co, asked Nov 2",
+      "Waits on Oak Fence Co, asked Dec 1",
     );
     expect(screen.getByRole("link", { name: "Views" })).toHaveAttribute(
       "href",
       "/work/map",
     );
+  });
+
+  it("shows a bar only once a project has a done task", async () => {
+    serveWork();
+    renderWithProviders(<WorkPage />);
+    const projects = await screen.findByRole("region", { name: "Projects" });
+    const fence = within(projects)
+      .getByRole("link", { name: "Fix the fence" })
+      .closest("li") as HTMLElement;
+    expect(fence).toHaveTextContent(
+      "Not started · Not known: 1 task has no date",
+    );
+    expect(fence).not.toHaveTextContent("done");
+    const shed = within(projects)
+      .getByRole("link", { name: "Build the shed" })
+      .closest("li") as HTMLElement;
+    expect(shed).toHaveTextContent("1 of 4 tasks done");
+  });
+
+  it("opens the Done projects from one line under Projects", async () => {
+    serveWork();
+    renderWithProviders(<WorkPage />);
+    const projects = await screen.findByRole("region", { name: "Projects" });
+    expect(
+      within(projects).queryByRole("link", { name: "Agree the house rules" }),
+    ).toBeNull();
+    await userEvent.click(
+      within(projects).getByRole("button", { name: "Finished and agreed (1)" }),
+    );
+    expect(
+      within(projects).getByRole("link", { name: "Agree the house rules" }),
+    ).toHaveAttribute(
+      "href",
+      "/work/projects/10000000-0000-0000-0000-00000000000a",
+    );
+    expect(projects).toHaveTextContent("3 decisions · 1 task");
   });
 
   it("opens and closes a section's hidden lines in place", async () => {

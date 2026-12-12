@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 from attrs import evolve
 import pytest
 
-from src.domain.entities.work import ItemDate, WorkItem, WorkLink
+from src.domain.entities.work import ItemDate, Party, WorkItem, WorkLink
 from src.domain.work_status import build_tracker, decide_by, item_view
 from tests.fixtures.factories import ALICE, make_work_item
 
@@ -49,8 +49,13 @@ def link(i: WorkItem, blocker: WorkItem) -> WorkLink:
     )
 
 
+OAK = Party(id=uuid4(), name="Oak Fence Co", kind="firm")
+
+
 def views(items: list[WorkItem], links=(), dates=(), changed=None):
-    tracker = build_tracker(items, links, dates, changed or {i.id: NOW for i in items})
+    tracker = build_tracker(
+        items, links, dates, changed or {i.id: NOW for i in items}, [OAK]
+    )
     return lambda i: item_view(tracker, i, NOW)
 
 
@@ -127,6 +132,39 @@ class TestTaskState:
         )
         assert views([p, t])(t).state == "late"
 
+    def test_a_passed_firm_due_is_late_whatever_else_is_true(self) -> None:
+        p = item("project")
+        blocker = item(parent=p.id)
+        due = TODAY - timedelta(days=7)
+        t = item(
+            parent=p.id,
+            waiting_on_party_id=OAK.id,
+            asked_on=TODAY - timedelta(days=3),
+            firm_due=due,
+            firm_due_set_by_party_id=OAK.id,
+            miss_cost="a fee",
+        )
+        for found in (t, evolve(t, status="on_hold")):
+            view = views([p, blocker, found], [link(found, blocker)])(found)
+            assert (view.state, view.flags) == ("late", ("firm_due_passed",))
+            assert view.note == "Firm due Dec 3 passed. Done, or what now?"
+
+    def test_an_open_decision_past_its_firm_due_is_late(self) -> None:
+        p = item("project")
+        blocker = item(parent=p.id)
+        d = item(
+            "decision",
+            parent=p.id,
+            firm_due=TODAY - timedelta(days=1),
+            firm_due_set_by_party_id=OAK.id,
+            miss_cost="a fee",
+            fallback_option_id=uuid4(),
+        )
+        assert views([p, blocker, d], [link(d, blocker)])(d).state == "late"
+        settled = evolve(d, status="final")
+        view = views([p, settled])(settled)
+        assert (view.state, view.flags) == ("final", ())
+
 
 class TestFlags:
     def test_no_news_after_14_days_underway(self) -> None:
@@ -173,18 +211,19 @@ class TestFlags:
         p = item("project")
         t = item(
             parent=p.id,
-            waiting_on_party_id=uuid4(),
+            waiting_on_party_id=OAK.id,
             asked_on=date(2026, 11, 2),
             expect_by=date(2026, 12, 1),
         )
         finish = dated(t, "finish", date(2025, 11, 27))
         assert views([p, t], dates=[finish])(t).note == (
             "Finish date Nov 27, 2025 passed. Still on? New date? "
-            "Expected by Dec 1, not in yet. Ask again?"
+            "Waits on Oak Fence Co, asked Nov 2. Expected by Dec 1, not in yet: "
+            "ask again?"
         )
         asked = evolve(t, expect_by=None)
         assert views([p, asked])(asked).note == (
-            "Asked Nov 2, no answer in two weeks. Ask again?"
+            "Waits on Oak Fence Co, asked Nov 2. No answer yet: ask again?"
         )
         u = item(parent=p.id)
         started = [dated(u, "started", TODAY - timedelta(days=20))]

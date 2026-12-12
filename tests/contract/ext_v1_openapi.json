@@ -2873,15 +2873,8 @@
       "ReminderOut": {
         "properties": {
           "ref": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ref"
+            "title": "Ref",
+            "type": "string"
           },
           "text": {
             "title": "Text",

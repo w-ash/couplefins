@@ -52,6 +52,26 @@ function chosenTracker() {
       ? { ...i, status: states[i.id][0], state: states[i.id][1] }
       : i,
   );
+  return settledBy(tracker, ALICE_ID, "Decided by Alice · Dec 9");
+}
+
+/** The tracker with the roof decision settled by `person`, in the server's words. */
+function settledBy(
+  tracker: ReturnType<typeof makeTracker>,
+  person: string | null,
+  decider: string,
+  status?: ItemStatus,
+) {
+  tracker.items = tracker.items.map((i) =>
+    i.id === IDS.roof
+      ? {
+          ...i,
+          ...(status && { status, state: status }),
+          settled_by: person ? [person] : [],
+          decider,
+        }
+      : i,
+  );
   return tracker;
 }
 
@@ -140,11 +160,8 @@ describe("WorkDecisionPage", () => {
     ).toBeNull();
   });
 
-  it("says an imported decision's decider was not recorded", async () => {
-    const tracker = chosenTracker();
-    tracker.items = tracker.items.map((i) =>
-      i.id === IDS.roof ? { ...i, decided_by: "not_recorded" } : i,
-    );
+  it("says an imported decision's decider was not recorded, and nothing else", async () => {
+    const tracker = settledBy(chosenTracker(), null, "Decider not recorded");
     serveWork({
       tracker,
       history: [
@@ -159,8 +176,12 @@ describe("WorkDecisionPage", () => {
       ],
     });
     renderDecision();
-    expect(await screen.findByText(/Decider not recorded/)).toBeInTheDocument();
-    expect(screen.queryByText(/Either of us/)).toBeNull();
+    // One wording, with no import date beside it, and no rule in the header.
+    expect(
+      await screen.findByText("Decider not recorded", { exact: true }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/decides/)).toBeNull();
+    expect(screen.queryByText(/Decided by/)).toBeNull();
   });
 
   it("records a choice with a why; the chosen work turns on and the rest drops", async () => {
@@ -220,9 +241,11 @@ describe("WorkDecisionPage", () => {
   });
 
   it("confirms the other's choice as the one action, and keeps Reopen in More", async () => {
-    const tracker = makeTracker();
-    tracker.items = tracker.items.map((i) =>
-      i.id === IDS.roof ? { ...i, status: "decided", state: "decided" } : i,
+    const tracker = settledBy(
+      makeTracker(),
+      BOB_ID,
+      "Decided by Bob · Dec 9",
+      "decided",
     );
     const bobChose = makeChange({
       record_id: IDS.roof,
@@ -241,13 +264,14 @@ describe("WorkDecisionPage", () => {
     const user = userEvent.setup();
     renderDecision();
 
-    // Waiting on Alice, it still reads as open: its decide-by, its rule, and who chose.
-    expect(await screen.findByText(/^Bob chose/)).toBeInTheDocument();
-    expect(screen.getByText(/Decide by Dec 15/)).toHaveTextContent(
-      "Either of us decides",
+    // Waiting on Alice: its decide-by, who chose, and no rule beside it.
+    expect(
+      await screen.findByText("Decided by Bob · Dec 9"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Decide by Dec 15/)).not.toHaveTextContent(
+      "decides",
     );
     expect(screen.getByText("Waits on you to confirm.")).toBeInTheDocument();
-    expect(screen.queryByText(/Decided by/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     let dialog = screen.getByRole("dialog");
     const confirm = within(dialog).getByRole("button", { name: "Confirm" });
@@ -258,7 +282,9 @@ describe("WorkDecisionPage", () => {
     // Confirm settles the decision and goes, so focus moves to the outcome.
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() =>
-      expect(screen.getByText(/^Bob chose/).parentElement).toHaveFocus(),
+      expect(
+        screen.getByText("Decided by Bob · Dec 9").parentElement,
+      ).toHaveFocus(),
     );
 
     await user.click(
@@ -272,9 +298,11 @@ describe("WorkDecisionPage", () => {
   });
 
   it("says the chooser waits on the other to confirm", async () => {
-    const tracker = makeTracker();
-    tracker.items = tracker.items.map((i) =>
-      i.id === IDS.roof ? { ...i, status: "decided", state: "decided" } : i,
+    const tracker = settledBy(
+      makeTracker(),
+      ALICE_ID,
+      "Decided by Alice · Dec 9",
+      "decided",
     );
     serveWork({
       tracker,

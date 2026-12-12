@@ -16,7 +16,12 @@ from src.application.use_cases._shared.command_validators import build_validated
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.area_trends import Band, band
 from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
-from src.domain.entities.work import WorkItem, format_ref, parse_ref
+from src.domain.entities.work import (
+    UNFINISHED_STATUSES,
+    WorkItem,
+    format_ref,
+    parse_ref,
+)
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.money import ZERO
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -133,7 +138,7 @@ async def area_view(uow: UnitOfWorkProtocol) -> AreaView:
     open_by_area: dict[str, int] = {}
     for item in read.items.values():
         area = read.areas.get(item.id)
-        if area and not item.is_closed and item.status != "proposed":
+        if area and item.status in UNFINISHED_STATUSES:
             open_by_area[area] = open_by_area.get(area, 0) + 1
     return AreaView(
         as_of=areas[0].as_of if areas else None,

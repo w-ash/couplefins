@@ -94,6 +94,7 @@ export * from './exportStep.ts';
 export * from './fieldDiffResponse.ts';
 export * from './fileCaptureRequest.ts';
 export * from './finalizePeriodRequest.ts';
+export * from './finishedProject.ts';
 export * from './firstViewLine.ts';
 export * from './firstViewProject.ts';
 export * from './firstViewProjectGroup.ts';

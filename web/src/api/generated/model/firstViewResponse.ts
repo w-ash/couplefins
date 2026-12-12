@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CaptureOut } from './captureOut.ts';
+import type { FinishedProject } from './finishedProject.ts';
 import type { FirstViewLine } from './firstViewLine.ts';
 import type { FirstViewProjectGroup } from './firstViewProjectGroup.ts';
 import type { PriorityListResponse } from './priorityListResponse.ts';
@@ -23,6 +24,7 @@ export interface FirstViewResponse {
   projects: FirstViewProjectGroup[];
   waiting: FirstViewLine[];
   firm_dues: FirstViewLine[];
+  finished: FinishedProject[];
   none_recorded: string | null;
   imported: string | null;
   held: number;

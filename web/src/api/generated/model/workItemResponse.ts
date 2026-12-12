@@ -23,6 +23,9 @@ export interface WorkItemResponse {
   state: string;
   resolved: boolean;
   flag: string | null;
+  ask: string | null;
+  decider: string | null;
+  settled_by: string[];
   health: string | null;
   forecast: string | null;
   undated: number;

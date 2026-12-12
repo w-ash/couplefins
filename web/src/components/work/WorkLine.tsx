@@ -12,7 +12,7 @@ import { StaleNote } from "./StaleNote";
 
 /**
  * One line as the server words it: the item, a state its section does not say (coral
- * only for Late), what it waits on, its flags, who set its status, Done when the
+ * only for Late), what it comes after, its ask, its flags, who set its status, Done when the
  * reader may mark it done, and Yes and No on a proposal. `title` replaces the linked
  * title; `children` follow the line.
  */
@@ -68,6 +68,9 @@ export function WorkLine({
                 line.waits
               )}
             </p>
+          )}
+          {line.asked && (
+            <p className="text-sm text-muted-foreground">{line.asked}</p>
           )}
           <StaleNote text={line.flag} />
           {line.status_note && (

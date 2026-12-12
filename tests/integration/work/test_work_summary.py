@@ -11,9 +11,11 @@ async def test_summary_counts_needs_you_and_leads_with_its_first_line(
     await work.create("task", "Clear the gutters", roof)
     late = await work.create("task", "Book the roofer", roof)
     await work.set_date(late, "finish", "2026-01-05")
+    await work.create("task", "Paint the trim", roof, status="proposed")
 
     view = await work.get("")
     summary = await work.get("/summary")
+    # A ready task with no date needs no one.
     assert summary["needs_you"] == len(view["needs_you"]) == 2
     assert summary["lead"] == view["needs_you"][0]
     assert summary["lead"]["title"] == "Book the roofer"

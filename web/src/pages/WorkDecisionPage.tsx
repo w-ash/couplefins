@@ -2,7 +2,6 @@ import { Signpost } from "lucide-react";
 import { type Ref, useEffect, useId, useRef, useState } from "react";
 import { useParams } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
-import { useGetHistory } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
@@ -25,16 +24,9 @@ import { StaleNote } from "@/components/work/StaleNote";
 import { StatePill } from "@/components/work/StatePill";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
-import { dotted, formatDate, formatShortDate } from "@/lib/format";
+import { dotted, formatDate } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
-import {
-  deciderRule,
-  deciderText,
-  itemPath,
-  settlement,
-  type TrackerIndex,
-  WORK_BACK,
-} from "@/lib/work";
+import { itemPath, type TrackerIndex, WORK_BACK } from "@/lib/work";
 
 type Editing = "change" | "option" | "choose" | "confirm" | "reopen" | null;
 
@@ -49,13 +41,12 @@ const TITLES: Record<Exclude<Editing, null>, string> = {
 /**
  * A decision: the question and what is known first, then its options as cards to
  * choose from, and one action at a time: say yes or no to a proposal, record a choice,
- * or confirm the other's. A settled decision shows its outcome, who, and when; Reopen
- * and the edits wait in More.
+ * or confirm the other's. A settled decision shows its outcome and the server's words for
+ * who decided it; Reopen and the edits wait in More.
  */
 export function WorkDecisionPage() {
   const { id = "" } = useParams();
   const { index, persons, isLoading, error, refetch } = useWorkData();
-  const history = useGetHistory(id);
   const me = useIdentityStore((s) => s.currentPersonId);
   const [editing, setEditing] = useState<Editing>(null);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -107,7 +98,7 @@ export function WorkDecisionPage() {
           // past its decide-by and rule.
           const final = decision.status === "final";
           const settled = final || decision.status === "decided";
-          const done = settlement(history.data, me);
+          const byMe = me !== null && decision.settled_by.includes(me);
           const one = decision.pick !== "any";
           const toggle = (optionId: string) =>
             setChosen((c) =>
@@ -133,7 +124,7 @@ export function WorkDecisionPage() {
                       !final &&
                         decision.decide_by &&
                         `Decide by ${formatDate(decision.decide_by)}`,
-                      !final && deciderRule(decision, index.names),
+                      !settled && decision.decider,
                       decision.owner_person_id &&
                         `Owner ${index.names.get(decision.owner_person_id)}`,
                     )}
@@ -144,21 +135,13 @@ export function WorkDecisionPage() {
                     ref={outcome}
                     decision={decision}
                     options={options}
-                    decider={deciderText(decision, history.data, index.names)}
-                    at={done.at}
-                    waiting={
+                    waitsOn={
                       final
                         ? null
-                        : {
-                            chooser: done.byMe
-                              ? "You"
-                              : done.chooser &&
-                                (index.names.get(done.chooser) ?? null),
-                            on: done.byMe
-                              ? (persons.find((p) => p.id !== me)?.name ??
-                                "the other")
-                              : "you",
-                          }
+                        : byMe
+                          ? (persons.find((p) => p.id !== me)?.name ??
+                            "the other")
+                          : "you"
                     }
                   />
                 )}
@@ -184,9 +167,7 @@ export function WorkDecisionPage() {
                     >
                       Record a choice
                     </Button>
-                  ) : decision.status === "decided" &&
-                    history.data &&
-                    !done.byMe ? (
+                  ) : decision.status === "decided" && !byMe ? (
                     <Button onClick={() => setEditing("confirm")}>
                       Confirm
                     </Button>
@@ -318,29 +299,24 @@ export function WorkDecisionPage() {
 }
 
 /**
- * A settled decision's outcome: what was chosen, who decided, and when. A decided one
- * says who chose and whose confirmation it waits on.
+ * A settled decision's outcome: what was chosen, and who decided in the server's words.
+ * A decided one says whose confirmation it waits on.
  */
 function Outcome({
   ref,
   decision,
   options,
-  decider,
-  at,
-  waiting,
+  waitsOn,
 }: {
   ref: Ref<HTMLDivElement>;
   decision: WorkItemResponse;
   options: WorkItemResponse[];
-  decider: string | null;
-  at: string | null;
-  waiting: { chooser: string | null; on: string } | null;
+  waitsOn: string | null;
 }) {
   const chose = options
     .filter((o) => o.status === "decided")
     .map((o) => o.title)
     .join(", ");
-  const chooser = waiting?.chooser;
   return (
     <div
       ref={ref}
@@ -348,22 +324,15 @@ function Outcome({
       className="space-y-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {chose && (
-        <p className="text-base font-medium text-foreground">
-          {chooser ? `${chooser} chose` : "Chose"} {chose}
-        </p>
+        <p className="text-base font-medium text-foreground">Chose {chose}</p>
       )}
       {decision.outcome && (
         <p className="text-sm text-foreground">{decision.outcome}</p>
       )}
-      <p className="text-sm text-muted-foreground">
-        {dotted(
-          chooser ? !chose && `${chooser} chose` : decider,
-          at && formatShortDate(at),
-        )}
-      </p>
-      {waiting && (
+      <p className="text-sm text-muted-foreground">{decision.decider}</p>
+      {waitsOn && (
         <p className="text-sm text-muted-foreground">
-          Waits on {waiting.on} to confirm.
+          Waits on {waitsOn} to confirm.
         </p>
       )}
     </div>

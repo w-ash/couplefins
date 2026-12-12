@@ -2,12 +2,12 @@
 
 The rule, in order; the page shows it as served:
 
-1. Needs you. The reader's tasks (a task needs the people its doer stands for, else its
-   owner) that are late, flagged, or dated within 14 days, those first in that order and
-   then by date; then Proposed items for the reader to say yes or no to (theirs, or with
-   no owner); then the reader's other ready or underway tasks, those that most tasks wait
-   on first. The page shows five lines and a count of the rest. The reader marks their
-   own open task done from its line.
+1. Needs you. The tasks that need the reader now (``needs``: a date of theirs passed
+   or is near, or an ask is due to be chased), late first, then flagged, then by date;
+   then Proposed items for the reader to say yes or no to (theirs, or with no owner).
+   Other ready or underway work needs no one and shows under its project. The page
+   shows five lines and a count of the rest. The reader marks their open task done from
+   its line. The Home count and the daily notice read this section.
 2. To decide. Open decisions the reader can make now, those that most tasks wait on
    first: the ones the reader decides alone, and decided ones that wait on the reader's
    confirmation ("Your move"). Shared open decisions (either or both decide) are one
@@ -15,18 +15,22 @@ The rule, in order; the page shows it as served:
 3. Projects. Every open project with its status, its forecast, and a bar of its tasks
    done. The reader's newest priority list (else the newest by anyone) orders them, step
    by step; the rest follow, underway first, then by forecast.
+   A project with no done task shows no bar: closed work may not have been imported.
 4. Waiting on others, and firm dues, for both people.
+5. Finished and agreed: the Done projects, each with when it was closed (when a person
+   or an agent closed it) and what it holds.
 
-A section with nothing in it is named in one closing line, "None recorded". A line says
-what it waits on ("After: <item>", "Waits on: <party>, asked <date>"), a flag names the
-date that passed and the next step, and statuses from the import are one page line, not
-a stamp on every line.
+An item shows in one section only, the first of these that takes it. A section with
+nothing recorded is named in one closing line, "None recorded". A line says what it
+waits on ("After: <item>", "Waits on <party>, asked <date>"), a flag names the date that
+passed and the next step, and statuses from the import are one page line, not a stamp on
+every line.
 
 A project page (``project_page``) uses the same lines: the project's own line and its
 work as Next, Waiting, and settled.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime, timedelta
 from operator import itemgetter
 from typing import Final
@@ -56,8 +60,9 @@ from src.domain.work_status import (
     unresolved_blockers,
 )
 
-# How far ahead a dated task of the reader's needs them now.
+# How far ahead a task's date needs its people now.
 NEEDS_YOU_WITHIN: Final = timedelta(days=14)
+_SETTLED: Final = frozenset({"decided", "final"})
 _BADGES: Final = {
     "late": "Late",
     "underway": "Underway",
@@ -78,11 +83,12 @@ class Line:
     """One item on the first view, in words.
 
     ``meta`` is its project and dates; ``badge`` a state its section does not already
-    say; ``waits`` what it waits on, with ``after`` the item (and ``after_project`` its
-    project) when that is another item;
-    ``flag`` its flags in words; ``status_note`` who set its status, when that was not
-    the reader or the import; ``can_mark_done`` whether the reader marks it done here;
-    ``can_answer`` whether it is a proposal to say yes or no to.
+    say; ``waits`` the item it comes after, ``after`` (and ``after_project`` its
+    project), or whose confirmation it waits on; ``asked`` its ask ("Waits on <party>,
+    asked <date>") unless its flag says it; ``flag`` its flags in words;
+    ``status_note`` who set its status, when that was not the reader or the import;
+    ``can_mark_done`` whether the reader marks it done here; ``can_answer`` whether it
+    is a proposal to say yes or no to.
     """
 
     item: WorkItem
@@ -93,6 +99,7 @@ class Line:
     waits: str | None = None
     after: WorkItem | None = None
     after_project: WorkItem | None = None
+    asked: str | None = None
     flag: str | None = None
     status_note: str | None = None
     can_mark_done: bool = False
@@ -101,15 +108,24 @@ class Line:
 
 @define(frozen=True, slots=True)
 class ProjectLine:
-    """An open project: its status and forecast in words, and its tasks done of all."""
+    """An open project: its status and forecast in words, and its tasks done of all.
+    ``progress`` words the tasks done, and is None until a task is done."""
 
     project: WorkItem
     meta: str
     late: bool
     done: int
     total: int
-    progress: str
+    progress: str | None
     flag: str | None
+
+
+@define(frozen=True, slots=True)
+class FinishedLine:
+    """A Done project: when it was closed, if known, and what it holds, in words."""
+
+    project: WorkItem
+    meta: str
 
 
 @define(frozen=True, slots=True)
@@ -135,6 +151,7 @@ class FirstView:
     projects: tuple[ProjectGroup, ...]
     waiting: tuple[Line, ...]
     firm_dues: tuple[Line, ...]
+    finished: tuple[FinishedLine, ...]
     none_recorded: str | None
     imported: str | None
     held: int
@@ -153,11 +170,76 @@ def count_of(n: int, one: str, many: str) -> str:
 
 
 def needed_by(read: TrackerRead, item: WorkItem) -> list[UUID]:
-    """The people a task needs: those its doer stands for, else its owner."""
-    doer = read.parties.get(item.doer_party_id) if item.doer_party_id else None
-    people = people_of(doer, read.parties.values()) if doer else []
+    """The people an item needs when it needs anyone: its owner (its own, else the
+    nearest up its parents), who answers for it, and the people its doer stands for.
+    Each of them marks it done."""
     owner = owner_of(item, read.items)
-    return people or ([owner] if owner else [])
+    doer = read.parties.get(item.doer_party_id) if item.doer_party_id else None
+    doers = people_of(doer, read.parties.values()) if doer else []
+    return [*([owner] if owner else []), *(p for p in doers if p != owner)]
+
+
+def asker(read: TrackerRead, item: WorkItem) -> UUID | None:
+    """The person who asked for what the item waits on, when the record says: the
+    author of the newest applied change to its ask, or the person an agent asked for."""
+    found = [
+        c
+        for c in read.changes
+        if c.record_id == item.id
+        and c.field in {"waiting_on_party_id", "asked_on"}
+        and c.state == "applied"
+    ]
+    if not found:
+        return None
+    last = found[-1]
+    return last.person_id if last.actor_kind == "person" else last.for_person_id
+
+
+def _date_needs(read: TrackerRead, item: WorkItem) -> bool:
+    """Whether a date of the task needs its people: one passed (it is late, or a
+    planned date passed unconfirmed), its start (until started) or finish is within 14
+    days, or its firm due is within 14 days or its lead time."""
+    view = read.views[item.id]
+    if view.state == "late" or "not_confirmed" in view.flags:
+        return True
+    tracker, today = read.tracker, read.now.date()
+    start = (
+        None
+        if tracker.date_of(item.id, "started")
+        else tracker.date_of(item.id, "start")
+    )
+    if any(
+        d is not None and d <= today + NEEDS_YOU_WITHIN
+        for d in (start, tracker.date_of(item.id, "finish"))
+    ):
+        return True
+    lead = max(NEEDS_YOU_WITHIN, timedelta(days=item.lead_time_days or 0))
+    return item.firm_due is not None and item.firm_due <= today + lead
+
+
+def needs(read: TrackerRead, item: WorkItem) -> frozenset[UUID]:
+    """The people a task needs now: the one rule for Needs you, the Home count, the
+    daily notice, and its phone list.
+
+    A live task (open or on hold, not behind a pending choice) needs the people it
+    needs (``needed_by``) when a date of it needs them (``_date_needs``), and needs whoever
+    asked (else its owner) when its ask is due to be chased: past its expect-by, or two
+    weeks after it was asked with no expect-by. Other work needs no one.
+    """
+    view = read.views[item.id]
+    if (
+        item.type != "task"
+        or item.status not in UNFINISHED_STATUSES
+        or view.state == "inactive"
+    ):
+        return frozenset()
+    people: set[UUID] = set()
+    if _date_needs(read, item):
+        people.update(needed_by(read, item))
+    if "waiting_overdue" in view.flags:
+        chaser = asker(read, item) or owner_of(item, read.items)
+        people.update({chaser} if chaser else set())
+    return frozenset(people)
 
 
 def proposals_for(read: TrackerRead, person_id: UUID) -> list[WorkItem]:
@@ -198,6 +280,65 @@ def party_name(read: TrackerRead, party_id: UUID | None) -> str | None:
     return party.name if party else None
 
 
+@define(frozen=True, slots=True)
+class Settlement:
+    """Who settled a decided or final decision since it was last open, and when the
+    newest of them did. No one when no person's change settled it, as on import."""
+
+    settled_by: tuple[UUID, ...]
+    at: datetime | None
+
+
+def settlements(changes: Sequence[TrackerChange]) -> dict[UUID, Settlement]:
+    """Each record's settlement, from the change log (oldest first): the people whose
+    applied status changes to Decided or Final are its newest status changes."""
+    people: dict[UUID, list[UUID]] = {}
+    at: dict[UUID, datetime] = {}
+    ended: set[UUID] = set()
+    for c in reversed(changes):
+        if c.field != "status" or c.state != "applied" or c.record_id in ended:
+            continue
+        if c.new_value not in _SETTLED:
+            ended.add(c.record_id)
+            continue
+        found = people.setdefault(c.record_id, [])
+        if c.actor_kind == "person" and c.person_id is not None:
+            at.setdefault(c.record_id, c.at)
+            found.extend([] if c.person_id in found else [c.person_id])
+    return {r: Settlement(tuple(p), at.get(r)) for r, p in people.items()}
+
+
+def decider(read: TrackerRead, decision: WorkItem, settled: Settlement | None) -> str:
+    """Who decides a decision not yet settled, by its rule ("Either of us decides",
+    "Bob decides", "Both of us decide"). Who decided a settled one: the people who
+    settled it, else its recorded decider ("Decided by Alice · Dec 3", "Decided by both
+    of us"); "Decider not recorded" when neither names anyone. The date is the newest
+    settling by a person, never the import's."""
+    names, rule = read.names, decision.decided_by
+    if decision.status not in _SETTLED:
+        if rule == BOTH:
+            return "Both of us decide"
+        if rule is None or rule == NOT_RECORDED:
+            return "Either of us decides"
+        return f"{names.get(UUID(rule), 'One of us')} decides"
+    people = settled.settled_by if settled else ()
+    if len(people) > 1 or (not people and rule == BOTH):
+        who = "both of us"
+    elif people:
+        who = names.get(people[0], "one of us")
+    elif rule is not None and rule != NOT_RECORDED:
+        who = names.get(UUID(rule), "one of us")
+    else:
+        return "Decider not recorded"
+    when = settled.at if settled else None
+    return dotted(
+        f"Decided by {who}",
+        day_text(when.astimezone(read.now.tzinfo).date(), read.now.date())
+        if when
+        else None,
+    )
+
+
 async def open_captures(uow: UnitOfWorkProtocol, person_id: UUID) -> list[WorkCapture]:
     """One person's captures from the daily notice that wait to be filed or dismissed."""
     return [
@@ -219,6 +360,7 @@ class Words:
         self.reader = reader
         self.within = within
         self.today = read.now.date()
+        self.settled = settlements(read.changes)
         self.last_status: dict[UUID, TrackerChange] = {}
         # Only an applied change sets the current value. A held change waits; a settled
         # one applied, if at all, as the settler's own change; an undone one has a
@@ -253,19 +395,22 @@ class Words:
         name = self.names.get(change.person_id) if change.person_id else None
         return dotted(change.author(name), change.source, self.day(change.at))
 
-    def waits(self, item: WorkItem) -> tuple[str | None, WorkItem | None]:
-        """What the item waits on in words, and the item when that is another item."""
-        blockers = [
-            self.read.items[b]
-            for b in unresolved_blockers(self.read.tracker, item)
-            if b in self.read.items
-        ]
-        if blockers:
-            return f"After: {blockers[0].title}", blockers[0]
-        party = party_name(self.read, item.waiting_on_party_id)
-        if party and item.asked_on:
-            return f"Waits on: {party}, asked {self.day(item.asked_on)}", None
-        return None, None
+    def after(self, item: WorkItem) -> WorkItem | None:
+        """The first unresolved item the item comes after."""
+        return next(
+            (
+                self.read.items[b]
+                for b in unresolved_blockers(self.read.tracker, item)
+                if b in self.read.items
+            ),
+            None,
+        )
+
+    def asked(self, item: WorkItem) -> str | None:
+        """The item's ask in words, unless its flag already says it."""
+        if "waiting_overdue" in self.read.views[item.id].flags:
+            return None
+        return self.read.tracker.ask(item, self.today)
 
     def can_mark_done(self, item: WorkItem) -> bool:
         return (
@@ -279,7 +424,7 @@ class Words:
     ) -> Line:
         view = self.read.views[item.id]
         project = self.project_of(item)
-        waits, after = self.waits(item)
+        after = self.after(item)
         return Line(
             item=item,
             project=project,
@@ -291,9 +436,10 @@ class Words:
             ),
             late=view.state == "late",
             badge=badge or _BADGES.get(view.state),
-            waits=waits,
+            waits=f"After: {after.title}" if after else None,
             after=after,
             after_project=self.project_of(after) if after else None,
+            asked=self.asked(item),
             flag=view.note,
             status_note=self.status_note(item),
             can_mark_done=self.can_mark_done(item),
@@ -331,9 +477,9 @@ type _Key = tuple[int, int, date, datetime, str]
 _LATE, _FLAGGED, _SOON, _PROPOSED, _OTHER = range(5)
 
 
-def _task_key(words: Words, item: WorkItem) -> _Key | None:
+def _task_key(words: Words, item: WorkItem) -> _Key:
     """Where a live task sits among the next things to do: late, flagged, dated soon,
-    then ready or underway (those that most tasks wait on first); None when it waits."""
+    then the rest (those that most tasks wait on first)."""
     view = words.read.views[item.id]
     found = words.next_date(item)
     when = found[1] if found else None
@@ -343,10 +489,8 @@ def _task_key(words: Words, item: WorkItem) -> _Key | None:
         rank = _FLAGGED
     elif when is not None and when <= words.today + NEEDS_YOU_WITHIN:
         rank = _SOON
-    elif view.state in {"ready", "underway"}:
-        rank = _OTHER
     else:
-        return None
+        rank = _OTHER
     waiting = tasks_waiting_on(words.read.tracker, item.id) if rank == _OTHER else 0
     return (rank, -waiting, when or date.max, item.created_at, item.title)
 
@@ -358,33 +502,19 @@ def _proposal(words: Words, item: WorkItem) -> tuple[_Key, Line]:
 
 def _needs_you(words: Words) -> list[Line]:
     read = words.read
-    ranked: list[tuple[_Key, Line]] = []
-    for item in read.items.values():
-        if (
-            item.type != "task"
-            or item.status not in UNFINISHED_STATUSES
-            or read.views[item.id].state == "inactive"
-            or words.reader not in needed_by(read, item)
-        ):
-            continue
-        key = _task_key(words, item)
-        if key is not None:
-            ranked.append((key, words.line(item, words.dated(item))))
+    ranked = [
+        (_task_key(words, item), words.line(item, words.dated(item)))
+        for item in read.items.values()
+        if words.reader in needs(read, item)
+    ]
     ranked.extend(_proposal(words, i) for i in proposals_for(read, words.reader))
     return [line for _, line in sorted(ranked, key=itemgetter(0))]
 
 
 def _chooser(words: Words, decision: WorkItem) -> UUID | None:
-    """The person whose choice made the decision Decided."""
-    found = [
-        c
-        for c in words.read.changes
-        if c.record_id == decision.id
-        and c.field == "status"
-        and c.new_value == "decided"
-        and c.state == "applied"
-    ]
-    return found[-1].person_id if found else None
+    """The one person who settled the decision, when one did."""
+    found = words.settled.get(decision.id)
+    return found.settled_by[0] if found and len(found.settled_by) == 1 else None
 
 
 def _chose(words: Words, decision: WorkItem) -> str | None:
@@ -485,9 +615,7 @@ def _project_line(words: Words, project: WorkItem) -> ProjectLine:
         done=done,
         total=len(tasks),
         progress=(
-            f"{done} of {count_of(len(tasks), 'task', 'tasks')} done"
-            if tasks
-            else "No tasks yet"
+            f"{done} of {count_of(len(tasks), 'task', 'tasks')} done" if done else None
         ),
         flag=view.note,
     )
@@ -544,6 +672,40 @@ def _imported(words: Words) -> str | None:
     )
 
 
+def _finished(words: Words) -> tuple[FinishedLine, ...]:
+    """The Done projects, newest closed first: when a person or an agent closed each,
+    and how many decisions and tasks it holds."""
+    read = words.read
+    lines: list[tuple[tuple[bool, float, str], FinishedLine]] = []
+    for project in read.items.values():
+        if project.type != "project" or project.status != "done":
+            continue
+        change = words.last_status.get(project.id)
+        closed = (
+            change.at
+            if change is not None
+            and change.field == "status"
+            and change.new_value == "done"
+            and change.actor_kind != "import"
+            else None
+        )
+        held = [
+            i
+            for i in read.tracker.descendants(project.id)
+            if i.status not in {"dropped", "merged"}
+        ]
+        decisions = sum(1 for i in held if i.type == "decision")
+        tasks = sum(1 for i in held if i.type == "task")
+        meta = dotted(
+            f"Closed {words.day(closed)}" if closed else None,
+            count_of(decisions, "decision", "decisions") if decisions else None,
+            count_of(tasks, "task", "tasks") if tasks else None,
+        )
+        key = (closed is None, -closed.timestamp() if closed else 0, project.title)
+        lines.append((key, FinishedLine(project, meta)))
+    return tuple(line for _, line in sorted(lines, key=itemgetter(0)))
+
+
 def _none_recorded(empty: Iterable[tuple[bool, str]]) -> str | None:
     named = [what for is_empty, what in empty if is_empty]
     return f"None recorded: {', '.join(named)}." if named else None
@@ -586,14 +748,18 @@ async def first_view(
     ) or (lists[0] if lists else None)
     needs_you = _needs_you(words)
     mine, ours, blocked = _decisions(words)
+    shown = {line.item.id for line in (*needs_you, *mine, *ours)}
+    waits = waiting_on_others(read)
     waiting = _lines(
         words,
-        waiting_on_others(read),
+        [i for i in waits if i.id not in shown],
         lambda i: f"Expected {words.day(i.expect_by)}" if i.expect_by else None,
     )
+    shown |= {line.item.id for line in waiting}
+    due = firm_dues(read)
     dues = _lines(
         words,
-        firm_dues(read),
+        [i for i in due if i.id not in shown],
         lambda i: (
             f"Due {words.day(i.firm_due)}, set by "
             f"{party_name(read, i.firm_due_set_by_party_id)}; a miss costs {i.miss_cost}"
@@ -621,12 +787,13 @@ async def first_view(
         projects=_projects(words, newest),
         waiting=waiting,
         firm_dues=dues,
+        finished=_finished(words),
         none_recorded=_none_recorded(
             (
                 (not needs_you, _next_for(words)),
                 (not (mine or ours or blocked), "decisions for you"),
-                (not waiting, "waits on others"),
-                (not dues, "firm dues"),
+                (not waits, "waits on others"),
+                (not due, "firm dues"),
             ),
         ),
         imported=_imported(words),
@@ -687,7 +854,7 @@ def _open_decision(words: Words, item: WorkItem) -> _Place:
     if item.status == "decided" and _chooser(words, item) == words.reader:
         other = next((n for p, n in words.names.items() if p != words.reader), "")
         line = words.line(item, _chose(words, item), *details)
-        return False, key, evolve(line, waits=f"Waits on: {other} to confirm")
+        return False, key, evolve(line, waits=f"Waits on {other} to confirm")
     if item.status == "decided":
         move = _your_move(words, item) or words.line(
             item, _chose(words, item), *details, badge="Your move"
@@ -702,10 +869,8 @@ def _open_task(words: Words, item: WorkItem) -> _Place:
     line = evolve(
         words.line(item, words.dated(item)), can_mark_done=item.status == "open"
     )
-    waits = view.state in {"blocked", "waiting", "on_hold"} and not view.flags
-    key = None if waits else _task_key(words, item)
-    if key is not None:
-        return True, key, line
+    if view.state not in {"blocked", "waiting", "on_hold"} or view.flags:
+        return True, _task_key(words, item), line
     when = (words.next_date(item) or ("", date.max))[1]
     return False, (_OTHER, 0, when, item.created_at, item.title), line
 
