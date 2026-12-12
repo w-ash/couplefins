@@ -8,7 +8,7 @@ import type { MonthReference } from './monthReference.ts';
 
 export interface RecordSettlementRequest {
   /**
-     * @exclusiveMinimum -1000000000000
+     * @exclusiveMinimum 0
      * @exclusiveMaximum 1000000000000
      */
   amount: number;
