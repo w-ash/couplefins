@@ -141,11 +141,12 @@ def dotted(*parts: str | None) -> str:
     return " · ".join(p for p in parts if p)
 
 
-def _count(n: int, one: str, many: str) -> str:
+def count_of(n: int, one: str, many: str) -> str:
+    """The count with its words, "1 task" or "2 tasks"."""
     return f"{n} {one if n == 1 else many}"
 
 
-def _needed_by(read: TrackerRead, item: WorkItem) -> list[UUID]:
+def needed_by(read: TrackerRead, item: WorkItem) -> list[UUID]:
     """The people a task needs: those its doer stands for, else its owner."""
     doer = read.parties.get(item.doer_party_id) if item.doer_party_id else None
     people = people_of(doer, read.parties.values()) if doer else []
@@ -251,7 +252,7 @@ class _Words:
         return (
             item.type == "task"
             and item.status == "open"
-            and self.reader in _needed_by(self.read, item)
+            and self.reader in needed_by(self.read, item)
         )
 
     def line(
@@ -317,7 +318,7 @@ def _needs_you(words: _Words) -> list[Line]:
             item.type != "task"
             or item.status not in UNFINISHED_STATUSES
             or view.state == "inactive"
-            or words.reader not in _needed_by(read, item)
+            or words.reader not in needed_by(read, item)
         ):
             continue
         found = words.next_date(item)
@@ -368,7 +369,7 @@ def _decisions(words: _Words) -> tuple[list[Line], list[Line], int]:
         waiting = tasks_waiting_on(read.tracker, d.id)
         details = (
             f"Decide by {words.day(view.decide_by)}" if view.decide_by else None,
-            _count(waiting, "task waits on it", "tasks wait on it")
+            count_of(waiting, "task waits on it", "tasks wait on it")
             if waiting
             else None,
         )
@@ -420,7 +421,7 @@ def _project_line(words: _Words, project: WorkItem) -> ProjectLine:
     done = sum(1 for t in tasks if t.status == "done")
     if view.health == "not_known":
         health = "Not known: " + (
-            _count(view.undated, "task has no date", "tasks have no date")
+            count_of(view.undated, "task has no date", "tasks have no date")
             if view.undated
             else "no finish dates yet"
         )
@@ -439,7 +440,7 @@ def _project_line(words: _Words, project: WorkItem) -> ProjectLine:
         done=done,
         total=len(tasks),
         progress=(
-            f"{done} of {_count(len(tasks), 'task', 'tasks')} done"
+            f"{done} of {count_of(len(tasks), 'task', 'tasks')} done"
             if tasks
             else "No tasks yet"
         ),
@@ -493,7 +494,7 @@ def _imported(words: _Words) -> str | None:
         return None
     on = words.day(max(c.at for c in stamps).date())
     return (
-        f"{_count(len(stamps), 'status comes', 'statuses come')} from the import "
+        f"{count_of(len(stamps), 'status comes', 'statuses come')} from the import "
         f"of {on}, not yet checked."
     )
 
@@ -510,7 +511,7 @@ def _next_for(words: _Words) -> str:
         for item in words.read.items.values()
         if item.type == "task"
         and item.status in UNFINISHED_STATUSES
-        and words.reader in _needed_by(words.read, item)
+        and words.reader in needed_by(words.read, item)
         and (found := words.next_date(item)) is not None
         and found[1] >= words.today
     ]
@@ -561,7 +562,7 @@ async def first_view(
         to_decide=tuple(mine),
         ours_to_decide=tuple(ours),
         blocked_decisions=(
-            _count(blocked, "more waits on other items", "more wait on other items")
+            count_of(blocked, "more waits on other items", "more wait on other items")
             if blocked
             else None
         ),

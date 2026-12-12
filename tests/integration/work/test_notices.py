@@ -2,11 +2,17 @@
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
 from src.application.runner import execute_use_case
+from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases.service_tokens import ServicePrincipal
+from src.application.use_cases.work.agent_writes import (
+    AgentCreateCommand,
+    agent_create_item,
+)
 from tests.integration.api._tokens import (
     Bearer,
     create_token,
@@ -18,6 +24,100 @@ from tests.integration.work._work import WorkApi, sync_token
 
 EXT = "/api/ext/v1/tracker"
 NOW = datetime.now(UTC).isoformat()
+OLD = datetime(2026, 11, 1, 12, tzinfo=UTC)
+NEWS_DAY = datetime(2026, 12, 9, 12, tzinfo=UTC)
+
+
+async def _restamp(at: datetime) -> None:
+    """Move every change that landed after Dec 1 to ``at``."""
+
+    async def run(uow: Any) -> None:
+        async with uow:
+            await uow._session.execute(
+                text("UPDATE tracker_changes SET at = :at WHERE at > :after"),
+                {"at": at.isoformat(), "after": "2026-12-01"},
+            )
+            await uow.commit()
+
+    await execute_use_case(run)
+
+
+async def _party(work: WorkApi, name: str, kind: str, **fields: str) -> str:
+    response = await work.post(
+        "/parties", {"name": name, "kind": kind, "fields": fields}
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+async def _seed(work: WorkApi) -> tuple[dict[str, str], Bearer]:
+    """A fence project for Alice: a late task, a wait past its ask, a shared task, two
+    decisions (one blocked), and a capture, all from Nov 1. On Dec 9 Alice adds a
+    shared task, Bob marks the other shared task done, and an agent proposes a task.
+    Return some items' ids by title, and the sync job's token."""
+    both = await _party(work, "Alice and Bob", "group")
+    await _party(work, "Alice", "person", person_id=work.alice_id, member_of_id=both)
+    await _party(work, "Bob", "person", person_id=work.bob_id, member_of_id=both)
+    oak = await _party(work, "Oak Fence Co", "firm")
+    fence = await work.create("project", "Fence")
+    buy = await work.create("task", "Buy posts", fence)
+    await work.set_date(buy, "finish", "2026-12-01")
+    quote = await work.create(
+        "task", "Fence quote", fence, waiting_on_party_id=oak, asked_on="2026-11-02"
+    )
+    brush = await work.create("task", "Clear the brush", fence, doer_party_id=both)
+    await work.create("decision", "Choose the gate latch", fence)
+    stain = await work.create("decision", "Pick the stain", fence)
+    assert (await work.link(stain, buy)).status_code == 201
+    bearer = await sync_token(work)
+    capture = await work.client.post(
+        f"{EXT}/captures",
+        json={
+            "person_id": work.alice_id,
+            "event_id": "seed-capture",
+            "text": "Ask about gates",
+            "at": OLD.isoformat(),
+        },
+        auth=bearer,
+    )
+    assert capture.status_code == 200, capture.text
+    await _restamp(OLD)
+
+    gate = await work.create("task", "Paint the gate", fence, doer_party_id=both)
+    await work.set_date(gate, "finish", "2026-12-15")
+    bob = await login_as_bob(work.client)
+    done = await work.client.patch(
+        f"/api/v1/work/items/{brush}",
+        json={"changes": {"status": "done"}, "why": "Cleared it"},
+        auth=bob,
+    )
+    assert done.status_code == 200, done.text
+    checker = ServicePrincipal(
+        token_id=UUID(int=1),
+        name="checker",
+        role="agent-write",
+        scopes=("tracker:read", "tracker:write"),
+        for_person_id=UUID(work.alice_id),
+        expires_at=NEWS_DAY,
+        expiring_soon=False,
+    )
+    await execute_use_case(
+        agent_create_item,
+        AgentCreateCommand(
+            type="task",
+            title="Add a gate spring",
+            parent_id=UUID(fence),
+            ctx=WriteContext(
+                actor=Actor.agent(checker, None),
+                why="The latch quote names a spring",
+                source="email from Oak Fence Co",
+            ),
+            dry_run=False,
+            proposed=True,
+        ),
+    )
+    await _restamp(NEWS_DAY)
+    return {"Buy posts": buy, "Fence quote": quote, "Paint the gate": gate}, bearer
 
 
 async def _tick(
@@ -35,70 +135,119 @@ async def _tick(
     )
 
 
-async def _notice(work: WorkApi, bearer: Bearer, person: str) -> dict[str, Any]:
+async def _notice(
+    work: WorkApi, bearer: Bearer, person: str, day: str = "2026-12-10"
+) -> dict[str, Any]:
     body = (
-        await work.client.get(
-            f"{EXT}/notices", params={"date": "2026-12-10"}, auth=bearer
-        )
+        await work.client.get(f"{EXT}/notices", params={"date": day}, auth=bearer)
     ).json()
     return next(n for n in body["notices"] if n["person_id"] == person)
 
 
-async def test_one_notice_per_person_with_firm_dues_first(work: WorkApi) -> None:
-    project = await work.create("project", "Fence")
-    firm = (
-        await work.post("/parties", {"name": "A city office", "kind": "agency"})
-    ).json()["id"]
-    await work.create(
-        "task", "File the permit", project,
-        firm_due="2027-01-15", firm_due_set_by_party_id=firm, miss_cost="a fine",
-    )  # fmt: skip
-    await work.create("task", "Buy posts", project)
-    bearer = await sync_token(work)
+async def test_the_notice_says_what_changed_and_what_needs_each_person(
+    work: WorkApi,
+) -> None:
+    ids, bearer = await _seed(work)
+    refs = {title: await work.ref(i) for title, i in ids.items()}
     body = (
         await work.client.get(
             f"{EXT}/notices", params={"date": "2026-12-10"}, auth=bearer
         )
     ).json()
-    assert body["date"] == "2026-12-10"
-    assert sorted(n["name"] for n in body["notices"]) == ["Alice", "Bob"]
-    alice = await _notice(work, bearer, work.alice_id)
-    assert alice["sections"][0]["heading"] == "Firm dues"
-    assert alice["sections"][0]["lines"] == [
-        "File the permit · 2027-01-15 · A city office · a fine"
+    assert body == {
+        "date": "2026-12-10",
+        "notices": [
+            {
+                "person_id": work.alice_id,
+                "name": "Alice",
+                "sections": [
+                    {
+                        "heading": "New since Dec 9",
+                        "lines": [
+                            "Clear the brush · Marked done by Bob",
+                            "Add a gate spring · Proposed by checker",
+                        ],
+                    },
+                    {
+                        "heading": "Needs you",
+                        "lines": [
+                            "Buy posts · Fence · Due Dec 1 · Late",
+                            "Fence quote · Fence · Waits on: Oak Fence Co, asked Nov 2"
+                            " · Asked Nov 2, no answer in two weeks. Ask again?",
+                            "Paint the gate · Fence · Due Dec 15",
+                            "and 1 more",
+                        ],
+                    },
+                    {
+                        "heading": "On the Work page",
+                        "lines": [
+                            "1 to decide",
+                            "1 capture to file",
+                            "6 agent changes on your items",
+                        ],
+                    },
+                ],
+                "reminders": [
+                    {"ref": refs["Buy posts"], "text": "Buy posts"},
+                    {"ref": refs["Fence quote"], "text": "Fence quote"},
+                    {"ref": refs["Paint the gate"], "text": "Paint the gate"},
+                    {"ref": None, "text": "1 to decide"},
+                ],
+            },
+            {
+                "person_id": work.bob_id,
+                "name": "Bob",
+                "sections": [
+                    {
+                        "heading": "New since Dec 9",
+                        "lines": ["Paint the gate · Added by Alice"],
+                    },
+                    {
+                        "heading": "Needs you",
+                        "lines": ["Paint the gate · Fence · Due Dec 15"],
+                    },
+                    {"heading": "On the Work page", "lines": ["1 to decide"]},
+                ],
+                "reminders": [
+                    {"ref": refs["Paint the gate"], "text": "Paint the gate"},
+                    {"ref": None, "text": "1 to decide"},
+                ],
+            },
+        ],
+    }
+    page = await work.get("")
+    assert [line["title"] for line in page["needs_you"]] == [
+        "Buy posts",
+        "Fence quote",
+        "Paint the gate",
+        "Add a gate spring",
     ]
-    first_view = await work.get("")
-    assert [line["title"] for line in first_view["firm_dues"]] == ["File the permit"]
 
 
-async def test_notice_keeps_five_lines_and_counts_the_rest(work: WorkApi) -> None:
-    project = await work.create("project", "Fence")
-    for n in range(7):
-        await work.create("task", f"Job {n}", project)
-    bearer = await sync_token(work)
-    alice = await _notice(work, bearer, work.alice_id)
-    mine = next(s for s in alice["sections"] if s["heading"].startswith("Yours"))
-    assert len(mine["lines"]) == 6
-    assert mine["lines"][-1] == "and 2 more"
-    assert len((await work.get(""))["needs_you"]) == 7
+async def test_a_quiet_day_says_nothing_new(work: WorkApi) -> None:
+    _, bearer = await _seed(work)
+    alice = await _notice(work, bearer, work.alice_id, "2026-12-11")
+    assert [s["heading"] for s in alice["sections"]] == [
+        "Needs you",
+        "On the Work page",
+    ]
 
 
-async def test_notice_and_page_word_a_flag_alike(work: WorkApi) -> None:
-    project = await work.create("project", "Fence")
-    firm = (
-        await work.post("/parties", {"name": "Oak Fence Co", "kind": "firm"})
-    ).json()["id"]
-    await work.create(
-        "task", "Fence quote", project, waiting_on_party_id=firm, asked_on="2026-11-02"
-    )
-    bearer = await sync_token(work)
-    alice = await _notice(work, bearer, work.alice_id)
-    [waiting] = next(
-        s["lines"] for s in alice["sections"] if s["heading"] == "Waiting on others"
-    )
-    [line] = (await work.get(""))["waiting"]
-    assert waiting == f"Fence quote · Oak Fence Co · {line['flag']}"
-    assert line["flag"].startswith("Asked Nov 2, no answer in two weeks.")
+async def test_a_shared_task_ticked_from_one_phone_list_leaves_both(
+    work: WorkApi,
+) -> None:
+    ids, bearer = await _seed(work)
+    gate = await work.ref(ids["Paint the gate"])
+    work.client.cookies.clear()
+    tick = await _tick(work, bearer, gate, work.bob_id)
+    assert tick.json() == {"ref": gate, "status": "done", "state": "applied"}
+    for person in (work.alice_id, work.bob_id):
+        notice = await _notice(work, bearer, person, "2026-12-10")
+        assert gate not in [r["ref"] for r in notice["reminders"]]
+    untick = await _tick(work, bearer, gate, work.bob_id, "undone")
+    assert untick.json() == {"ref": gate, "status": "open", "state": "applied"}
+    bob = await _notice(work, bearer, work.bob_id, "2026-12-10")
+    assert gate in [r["ref"] for r in bob["reminders"]]
 
 
 async def test_notice_names_a_token_near_expiry(work: WorkApi) -> None:

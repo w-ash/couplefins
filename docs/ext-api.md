@@ -428,14 +428,67 @@ Both scopes are the `sync` role's.
 
 ```json
 {"date": "2026-12-10",
- "notices": [{"person_id": "<uuid>", "name": "Alice",
-              "sections": [{"heading": "Firm dues", "lines": ["File the permit · 2027-01-15 · A city office · a fine"]}]}]}
+ "notices": [
+   {"person_id": "<alice>", "name": "Alice",
+    "sections": [
+      {"heading": "New since Dec 9",
+       "lines": ["Clear the brush · Marked done by Bob",
+                 "Add a gate spring · Proposed by checker"]},
+      {"heading": "Needs you",
+       "lines": ["Buy posts · Fence · Due Dec 1 · Late",
+                 "Fence quote · Fence · Waits on: Oak Fence Co, asked Nov 2 · Asked Nov 2, no answer in two weeks. Ask again?",
+                 "Paint the gate · Fence · Due Dec 15",
+                 "and 1 more"]},
+      {"heading": "On the Work page",
+       "lines": ["1 to decide", "1 capture to file"]}],
+    "reminders": [{"ref": "W-2", "text": "Buy posts"},
+                  {"ref": "W-3", "text": "Fence quote"},
+                  {"ref": "W-7", "text": "Paint the gate"},
+                  {"ref": null, "text": "1 to decide"}]},
+   {"person_id": "<bob>", "name": "Bob",
+    "sections": [
+      {"heading": "New since Dec 9", "lines": ["Paint the gate · Added by Alice"]},
+      {"heading": "Needs you", "lines": ["Paint the gate · Fence · Due Dec 15"]},
+      {"heading": "On the Work page", "lines": ["1 to decide"]}],
+    "reminders": [{"ref": "W-7", "text": "Paint the gate"},
+                  {"ref": null, "text": "1 to decide"}]}]}
 ```
 
-One notice per person, sections in this order, empty ones left out: Firm dues, To
-decide, Yours to do or mark done, Proposed: yes or no, Captured, to file, Held for you,
-Waiting on others, Tokens expiring. Lines are plain words with no ref; each lists the
-same items as that person's first view. `date` defaults to today (UTC).
+One notice per person, as of the start of `date` (UTC; default today). It is the
+person's first view, shorter: the same rule picks what needs them, in the same words.
+
+`sections`, in this order, empty ones left out:
+
+- `New since <day>`: the person's items that the other person or an agent changed on
+  the day before `date`, newest first, each as "<title> · <what> by <who>" (Added,
+  Proposed, Marked done, Dropped, Put on hold, Set open, Decided, Confirmed, Merged, or
+  Changed). A quiet day has no such section.
+- `Needs you`: the first view's Needs you (the person's late, flagged, and due-soon
+  tasks, then Proposed items, then their other ready tasks), each as title, project
+  and date, what it waits on, and its flag, else "Late".
+- `On the Work page`: counts, each left out at zero: decisions they can make now ("2 to
+  decide"), captures to file, changes held for them, agent changes on their items.
+- `Tokens expiring`: "<name>: rotate it on the Settings page".
+
+A section shows three lines, then "and n more". A title longer than one line on a phone
+is cut at a word with "…". Dates are month names ("Dec 15"; the year only when it is not
+the notice's year). Lines carry no ref. A notice with no sections has nothing to send.
+
+`reminders` is the person's phone list: each task on their Needs you that they can mark
+done (open, and theirs: its doer stands for them, else they own it), in Needs you's
+order, with its `ref`; then one line with `ref` null for the decisions they can make
+now, when there are any. A task whose doer is both people is on both lists. Tick or
+untick a reminder by its ref (below); the decisions line has no tick, and opens the Work
+page. An item that leaves the list no longer needs that person.
+
+What the sync job changes:
+
+- Send `sections` as they come; drop any handling of the old headings (Firm dues, To
+  decide, Yours to do or mark done, Proposed: yes or no, Captured, to file, Held for
+  you, Waiting on others).
+- Build each person's phone list from their `reminders`, keyed by `ref` (null for the
+  decisions line), instead of its own rule (a doer who is a person, decisions left out);
+  take due date, notes, and link from the export by ref as before.
 
 ### `POST /api/ext/v1/tracker/items/{ref}/done` and `/undone` (scope `notices:reply`)
 
