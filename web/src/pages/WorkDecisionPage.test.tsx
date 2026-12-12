@@ -130,6 +130,16 @@ describe("WorkDecisionPage", () => {
     expect(screen.queryByText(/decides/)).toBeNull();
   });
 
+  it("finds no decision at an item of another type", async () => {
+    serveWork();
+    renderDecision(IDS.pad);
+
+    expect(await screen.findByText("No such decision")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Record a choice" }),
+    ).toBeNull();
+  });
+
   it("says an imported decision's decider was not recorded", async () => {
     const tracker = chosenTracker();
     tracker.items = tracker.items.map((i) =>

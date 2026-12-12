@@ -61,7 +61,8 @@ export function WorkDecisionPage() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [answered, setAnswered] = useState<Answered | null>(null);
   const close = () => setEditing(null);
-  const decision = index.items.get(id);
+  const item = index.items.get(id);
+  const decision = item?.type === "decision" ? item : undefined;
   const options = decision
     ? index.children(decision.id).filter((i) => i.type === "option")
     : [];
