@@ -26,4 +26,5 @@ export interface FirstViewLine {
   flag: string | null;
   status_note: string | null;
   can_mark_done: boolean;
+  can_answer: boolean;
 }

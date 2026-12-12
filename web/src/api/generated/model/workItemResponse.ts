@@ -4,6 +4,7 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { HeldChangeResponse } from './heldChangeResponse.ts';
 import type { ItemDateResponse } from './itemDateResponse.ts';
 import type { ItemStatus } from './itemStatus.ts';
 import type { ItemType } from './itemType.ts';
@@ -50,5 +51,6 @@ export interface WorkItemResponse {
   dates: ItemDateResponse[];
   blocker_ids: string[];
   place_ids: string[];
+  held: HeldChangeResponse[];
   created_at: string;
 }

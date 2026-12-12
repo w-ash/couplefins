@@ -21,6 +21,7 @@ from src.application.use_cases._shared.tracker_writes import (
     require_item_for_update,
 )
 from src.domain.entities.work import (
+    OPEN_STATUSES,
     ItemType,
     Pick,
     WorkItem,
@@ -51,14 +52,33 @@ async def update_item(
 
     The item's row is locked for the write. A person's write applies even when the
     value they read has since changed; the change keeps the value it replaced and the
-    value they read (``expect``).
+    value they read (``expect``). A person who says yes to a Proposed project or
+    decision with no owner owns it.
     """
     recorder = ChangeRecorder.start(ctx)
     item = await require_item_for_update(uow, item_id)
-    saved = await apply_item_changes(uow, recorder, item, changes, expect)
+    saved = await apply_item_changes(
+        uow, recorder, item, _owned_on_yes(ctx, item, changes), expect
+    )
     await recorder.save(uow)
     await uow.commit()
     return saved
+
+
+def _owned_on_yes(
+    ctx: WriteContext, item: WorkItem, changes: Mapping[str, object]
+) -> Mapping[str, object]:
+    """The changes, with the person as owner when they open an unowned Proposed project
+    or decision."""
+    opens = item.status == "proposed" and changes.get("status") in OPEN_STATUSES
+    if (
+        opens
+        and ctx.actor.person_id is not None
+        and item.type in {"project", "decision"}
+        and changes.get("owner_person_id", item.owner_person_id) is None
+    ):
+        return {**changes, "owner_person_id": ctx.actor.person_id}
+    return changes
 
 
 async def move_item(

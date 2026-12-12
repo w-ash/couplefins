@@ -5,87 +5,55 @@ import {
   useConfirmDecision,
   useReopenDecision,
 } from "@/api/generated/work/work";
-import { Button } from "@/components/Button";
-import { FormError, TextField } from "@/components/form";
-import { useInvalidate, useSaved } from "@/lib/query-keys";
+import { DialogForm } from "@/components/Dialog";
+import { TextField } from "@/components/form";
+import { useSaved } from "@/lib/query-keys";
 import { WhyField } from "./WhyField";
 
-/** Record a choice: pick one or pick any, with a why. The other options drop. */
+/**
+ * Record a choice: the options picked on the page, an outcome in words, and a why.
+ * The chosen options' work turns on and the rest drop.
+ */
 export function ChooseForm({
   decision,
   options,
-  onRecorded,
+  chosen,
+  onDone,
 }: {
   decision: WorkItemResponse;
   options: WorkItemResponse[];
-  onRecorded: (summary: string) => void;
+  chosen: string[];
+  onDone: () => void;
 }) {
-  const invalidate = useInvalidate("work");
-  const [chosen, setChosen] = useState<string[]>([]);
   const [outcome, setOutcome] = useState("");
   const [why, setWhy] = useState("");
-  const choose = useChooseOptions({
-    mutation: {
-      onSuccess: (_, { data }) => {
-        invalidate();
-        setChosen([]);
-        setWhy("");
-        onRecorded(
-          options
-            .filter((o) => data.option_ids?.includes(o.id))
-            .map((o) => o.title)
-            .join(", ") ||
-            data.outcome ||
-            "",
-        );
-      },
-    },
-  });
-  const one = decision.pick !== "any";
+  const choose = useChooseOptions(useSaved("work", onDone));
+  const picked = options.filter((o) => chosen.includes(o.id));
   const canSave =
     why.trim() !== "" &&
-    (options.length ? chosen.length > 0 : outcome.trim() !== "");
-  const toggle = (id: string) =>
-    setChosen((c) =>
-      one ? [id] : c.includes(id) ? c.filter((x) => x !== id) : [...c, id],
-    );
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSave || choose.isPending) return;
-    choose.mutate({
-      decisionId: decision.id,
-      data: {
-        option_ids: chosen,
-        outcome: outcome.trim() || null,
-        why: why.trim(),
-      },
-    });
-  }
-
+    (options.length ? picked.length > 0 : outcome.trim() !== "");
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      {options.length > 0 && (
-        <fieldset className="space-y-1.5">
-          <legend className="mb-1 text-sm font-medium text-foreground">
-            {one ? "Pick one" : "Pick any"}
-          </legend>
-          {options.map((o) => (
-            <label
-              key={o.id}
-              className="flex min-h-11 items-center gap-2.5 rounded-lg border border-border-muted px-3 text-sm"
-            >
-              <input
-                type={one ? "radio" : "checkbox"}
-                name={`choose-${decision.id}`}
-                checked={chosen.includes(o.id)}
-                onChange={() => toggle(o.id)}
-                className="size-4"
-              />
-              {o.title}
-            </label>
-          ))}
-        </fieldset>
+    <DialogForm
+      onSubmit={() =>
+        choose.mutate({
+          decisionId: decision.id,
+          data: {
+            option_ids: picked.map((o) => o.id),
+            outcome: outcome.trim() || null,
+            why: why.trim(),
+          },
+        })
+      }
+      canSave={canSave}
+      mutation={choose}
+      errorFallback="Could not record the choice"
+      submitLabel="Record the choice"
+      onCancel={onDone}
+    >
+      {picked.length > 0 && (
+        <p className="text-sm text-foreground">
+          Your choice: {picked.map((o) => o.title).join(", ")}
+        </p>
       )}
       <TextField
         label={
@@ -95,47 +63,46 @@ export function ChooseForm({
         onChange={setOutcome}
       />
       <WhyField value={why} onChange={setWhy} needed />
-      <FormError error={choose.error} fallback="Could not record the choice" />
-      <div className="flex justify-end">
-        <Button type="submit" disabled={!canSave} loading={choose.isPending}>
-          Record the choice
-        </Button>
-      </div>
-    </form>
+    </DialogForm>
   );
 }
 
-/** Confirm a decided decision (the other person agrees), or reopen it. */
-export function DecisionActions({ decision }: { decision: WorkItemResponse }) {
+/** Confirm a decided decision (the other person agrees), or reopen a settled one. */
+export function SettleForm({
+  decision,
+  action,
+  onDone,
+}: {
+  decision: WorkItemResponse;
+  action: "confirm" | "reopen";
+  onDone: () => void;
+}) {
   const [why, setWhy] = useState("");
-  const done = useSaved("work", () => setWhy(""));
-  const confirm = useConfirmDecision(done);
-  const reopen = useReopenDecision(done);
-  const failed = [confirm, reopen].find((m) => m.isError);
-  const data = { option_ids: [], why: why.trim() };
+  const saved = useSaved("work", onDone);
+  const confirm = useConfirmDecision(saved);
+  const reopen = useReopenDecision(saved);
+  const mutation = action === "confirm" ? confirm : reopen;
   return (
-    <div className="space-y-3">
+    <DialogForm
+      onSubmit={() =>
+        mutation.mutate({
+          decisionId: decision.id,
+          data: { option_ids: [], why: why.trim() },
+        })
+      }
+      canSave={why.trim() !== ""}
+      mutation={mutation}
+      errorFallback="Could not save the change"
+      submitLabel={action === "confirm" ? "Confirm" : "Reopen"}
+      onCancel={onDone}
+    >
+      {action === "reopen" && (
+        <p className="text-sm text-muted-foreground">
+          The options go back to open; work not started waits on the choice
+          again.
+        </p>
+      )}
       <WhyField value={why} onChange={setWhy} needed />
-      <FormError error={failed?.error} fallback="Could not save the change" />
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button
-          variant="secondary"
-          disabled={!why.trim()}
-          loading={reopen.isPending}
-          onClick={() => reopen.mutate({ decisionId: decision.id, data })}
-        >
-          Reopen
-        </Button>
-        {decision.status === "decided" && (
-          <Button
-            disabled={!why.trim()}
-            loading={confirm.isPending}
-            onClick={() => confirm.mutate({ decisionId: decision.id, data })}
-          >
-            Confirm
-          </Button>
-        )}
-      </div>
-    </div>
+    </DialogForm>
   );
 }

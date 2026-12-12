@@ -1,31 +1,40 @@
 import { FolderKanban, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useParams } from "react-router";
-import type { ItemType, WorkItemResponse } from "@/api/generated/model";
+import type {
+  FirstViewLine,
+  ItemType,
+  WorkItemResponse,
+} from "@/api/generated/model";
+import { useGetProjectPage } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
+import { DisclosureButton, ExpandChevron } from "@/components/ExpandChevron";
 import { Loaded, Page } from "@/components/Page";
-import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
+import { ToneBadge } from "@/components/ToneBadge";
+import {
+  AnswerButtons,
+  type Answered,
+  AnsweredNotice,
+} from "@/components/work/Answer";
 import { DateForm } from "@/components/work/DateForm";
-import { DoneButton } from "@/components/work/DoneButton";
+import type { Doable } from "@/components/work/DoneButton";
+import { FirstViewSection } from "@/components/work/FirstViewSection";
+import { HeldNotes } from "@/components/work/HeldNotes";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
-import { ItemTitle } from "@/components/work/ItemTitle";
 import { LinksForm } from "@/components/work/LinksForm";
 import { CostLines } from "@/components/work/PlanFigures";
+import { ProjectProgress } from "@/components/work/ProjectProgress";
 import { RowAction } from "@/components/work/RowAction";
-import { StaleNote } from "@/components/work/StaleNote";
-import { HealthPill, StatePill } from "@/components/work/StatePill";
+import { UndoDone } from "@/components/work/UndoNotice";
+import { WorkLine } from "@/components/work/WorkLine";
 import { useRowFromHash } from "@/hooks/useRowFromHash";
 import { useWorkData } from "@/hooks/useWorkData";
-import { cn } from "@/lib/cn";
-import { dotted, plural } from "@/lib/format";
 import {
-  dated,
   itemFacts,
-  itemPath,
   itemRowId,
   type TrackerIndex,
   TYPE_LABELS,
@@ -54,13 +63,48 @@ function editTitle(editing: Editing): string {
   }
 }
 
+/** What a row needs from the page: the tracker, the open row, and the page's actions. */
+interface RowContext {
+  index: TrackerIndex;
+  open: string | null;
+  lit: string | null;
+  onToggle: (rowId: string) => void;
+  onEdit: (editing: Editing) => void;
+  onDone: (item: Doable) => void;
+  onAnswered: (answered: Answered) => void;
+}
+
+/**
+ * A project: its line as the first view shows it (status, forecast with its reason,
+ * and a bar), its owner and target, then its work as the server groups it: Next,
+ * Waiting, and what is settled, folded. A task opens in place to its facts, its row
+ * actions, and its history; a decision opens on its own page.
+ */
 export function WorkProjectPage() {
   const { id = "" } = useParams();
   const { tracker, index, isLoading, error, refetch } = useWorkData();
-  const [editing, setEditing] = useState<Editing>(null);
-  const close = () => setEditing(null);
   const project = index.items.get(id);
-  const lit = useRowFromHash(Boolean(tracker && project));
+  const view = useGetProjectPage(id, {
+    query: { enabled: project?.type === "project" },
+  });
+  const [editing, setEditing] = useState<Editing>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [done, setDone] = useState<Doable | null>(null);
+  const [answered, setAnswered] = useState<Answered | null>(null);
+  const close = () => setEditing(null);
+  const lit = useRowFromHash(Boolean(view.data));
+  useEffect(() => {
+    if (lit) setOpen(lit);
+  }, [lit]);
+  const rows: RowContext = {
+    index,
+    open,
+    lit,
+    onToggle: (rowId) => setOpen(open === rowId ? null : rowId),
+    onEdit: setEditing,
+    onDone: setDone,
+    onAnswered: setAnswered,
+  };
 
   return (
     <Page
@@ -70,7 +114,15 @@ export function WorkProjectPage() {
       back={WORK_BACK}
     >
       <Loaded
-        query={{ data: project, isLoading, error, refetch }}
+        query={{
+          data: project && view.data ? { project, page: view.data } : undefined,
+          isLoading: isLoading || view.isLoading,
+          error: error ?? view.error,
+          refetch: () => {
+            void refetch();
+            void view.refetch();
+          },
+        }}
         label="Loading the project..."
         notFound={{
           icon: <FolderKanban />,
@@ -79,39 +131,35 @@ export function WorkProjectPage() {
             "It may have been merged into another. Go back to Work to find it.",
         }}
       >
-        {(project) => (
+        {({ project, page }) => (
           <div className="space-y-4 sm:space-y-6">
+            {done && <UndoDone item={done} onClose={() => setDone(null)} />}
+            {answered && (
+              <AnsweredNotice
+                answered={answered}
+                onClose={() => setAnswered(null)}
+              />
+            )}
             <Card className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatePill state={project.state} />
-                {project.health && <HealthPill health={project.health} />}
-                {project.health === "not_known" && project.undated > 0 && (
-                  <span className="text-sm text-muted-foreground">
-                    {plural("task", project.undated)} with no date
-                  </span>
+              <div className="space-y-1">
+                {page.project.late && (
+                  <ToneBadge tone="destructive">Late</ToneBadge>
                 )}
+                <ProjectProgress project={page.project} />
               </div>
-              <p className="text-sm text-muted-foreground">
-                {dotted(
-                  project.owner_person_id &&
-                    `Owner ${index.names.get(project.owner_person_id)}`,
-                  dated("Target", project.target),
-                  dated("Forecast", project.forecast),
-                )}
-              </p>
+              {page.facts && (
+                <p className="text-sm text-muted-foreground">{page.facts}</p>
+              )}
               {project.notes && (
                 <p className="whitespace-pre-line text-sm text-foreground">
                   {project.notes}
                 </p>
               )}
+              <HeldNotes held={project.held} names={index.names} />
+              {project.status === "proposed" && (
+                <AnswerButtons item={project} onAnswered={setAnswered} />
+              )}
               <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setEditing({ kind: "change", item: project })}
-                >
-                  Change the project
-                </Button>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -140,17 +188,39 @@ export function WorkProjectPage() {
                 >
                   Add a decision
                 </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setEditing({ kind: "change", item: project })}
+                >
+                  Change the project
+                </Button>
               </div>
             </Card>
 
-            <Section id="work-items" title="Items">
-              <ItemRows
-                index={index}
-                parentId={project.id}
-                lit={lit}
-                onEdit={setEditing}
-              />
-            </Section>
+            {page.next.length + page.waiting.length + page.settled.length ===
+              0 && (
+              <Card>
+                <SectionEmpty>
+                  Nothing under it yet. Add a task or a decision.
+                </SectionEmpty>
+              </Card>
+            )}
+            <FirstViewSection id="work-next" title="Next" items={page.next}>
+              {(line) => <Row key={line.id} line={line} rows={rows} />}
+            </FirstViewSection>
+            <FirstViewSection
+              id="work-waiting"
+              title="Waiting"
+              items={page.waiting}
+            >
+              {(line) => <Row key={line.id} line={line} rows={rows} />}
+            </FirstViewSection>
+            <Settled
+              heading={page.settled_heading}
+              lines={page.settled}
+              rows={rows}
+            />
 
             <CostLines
               itemId={project.id}
@@ -191,81 +261,121 @@ export function WorkProjectPage() {
   );
 }
 
-function ItemRows({
-  index,
-  parentId,
-  lit,
-  onEdit,
+/** Settled work, folded behind one line with its count. */
+function Settled({
+  heading,
+  lines,
+  rows,
 }: {
-  index: TrackerIndex;
-  parentId: string;
-  lit: string | null;
-  onEdit: (editing: Editing) => void;
+  heading: string;
+  lines: FirstViewLine[];
+  rows: RowContext;
 }) {
-  const rows = index
-    .descendants(parentId)
-    .filter(({ item }) => item.status !== "merged");
-  if (rows.length === 0) {
-    return (
-      <SectionEmpty>
-        Nothing under it yet. Add a task or a decision.
-      </SectionEmpty>
-    );
-  }
+  const [shown, setShown] = useState(false);
+  const listId = useId();
+  if (lines.length === 0) return null;
   return (
-    <SectionList>
-      {rows.map(({ item, depth }) => {
-        const known = itemFacts(item, index);
-        return (
-          <li
-            key={item.id}
-            id={itemRowId(item.id)}
-            className={cn(
-              "space-y-1 py-2.5 transition-colors duration-300",
-              lit === itemRowId(item.id) &&
-                "rounded-sm bg-primary-muted ring-8 ring-primary-muted",
-            )}
-            style={{ paddingLeft: `${Math.min(depth, 3) * 1}rem` }}
+    <Section id="work-settled" title={heading}>
+      <DisclosureButton
+        expanded={shown}
+        onToggle={() => setShown(!shown)}
+        controls={listId}
+      >
+        {shown ? "Hide them" : `Show ${lines.length}`}
+      </DisclosureButton>
+      {shown && (
+        <SectionList id={listId}>
+          {lines.map((line) => (
+            <Row key={line.id} line={line} rows={rows} />
+          ))}
+        </SectionList>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * One item of the project: its line, the changes held on it, and for a task a title
+ * that opens its facts, its row actions, and its history in place.
+ */
+function Row({ line, rows }: { line: FirstViewLine; rows: RowContext }) {
+  const item = rows.index.items.get(line.id);
+  const rowId = itemRowId(line.id);
+  const isOpen = rows.open === rowId;
+  const task = line.type === "task";
+  const detailsId = useId();
+  return (
+    <WorkLine
+      line={line}
+      id={rowId}
+      lit={rows.lit === rowId}
+      onDone={rows.onDone}
+      onAnswered={rows.onAnswered}
+      title={
+        task ? (
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls={detailsId}
+            onClick={() => rows.onToggle(rowId)}
+            className="flex min-h-6 items-start gap-1 rounded-sm text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="flex items-start justify-between gap-3">
-              <span className="flex min-w-0 items-baseline gap-1.5">
-                {item.type !== "task" && <Pill>{TYPE_LABELS[item.type]}</Pill>}
-                <ItemTitle
-                  path={item.type === "decision" ? itemPath(item) : null}
-                  className="font-medium"
-                >
-                  {item.title}
-                </ItemTitle>
-              </span>
-              <StatePill state={item.state} />
-            </div>
-            {known && <p className="text-sm text-muted-foreground">{known}</p>}
-            <StaleNote text={item.flag} />
-            <div className="flex flex-wrap items-center gap-1">
-              <RowAction
-                label="Change"
-                item={item.title}
-                onClick={() => onEdit({ kind: "change", item })}
-              />
-              <RowAction
-                label="Dates"
-                item={item.title}
-                onClick={() => onEdit({ kind: "dates", item })}
-              />
-              <RowAction
-                label="Links"
-                item={item.title}
-                onClick={() => onEdit({ kind: "links", item })}
-              />
-              {item.type === "task" && item.status === "open" && (
-                <span className="ml-auto">
-                  <DoneButton item={item} />
-                </span>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </SectionList>
+            {line.title}
+            <span className="mt-1">
+              <ExpandChevron expanded={isOpen} />
+            </span>
+          </button>
+        ) : undefined
+      }
+    >
+      {item && <HeldNotes held={item.held} names={rows.index.names} />}
+      {task && isOpen && item && (
+        <div
+          id={detailsId}
+          className="space-y-3 border-l-2 border-border-muted pl-3"
+        >
+          <TaskDetails item={item} rows={rows} />
+        </div>
+      )}
+    </WorkLine>
+  );
+}
+
+/** A task's facts with their sources, its row actions, and its history. */
+function TaskDetails({
+  item,
+  rows,
+}: {
+  item: WorkItemResponse;
+  rows: RowContext;
+}) {
+  const facts = itemFacts(item, rows.index);
+  return (
+    <>
+      {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
+      {item.notes && (
+        <p className="whitespace-pre-line text-sm text-foreground">
+          {item.notes}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-1">
+        <RowAction
+          label="Change"
+          item={item.title}
+          onClick={() => rows.onEdit({ kind: "change", item })}
+        />
+        <RowAction
+          label="Dates"
+          item={item.title}
+          onClick={() => rows.onEdit({ kind: "dates", item })}
+        />
+        <RowAction
+          label="Blockers and places"
+          item={item.title}
+          onClick={() => rows.onEdit({ kind: "links", item })}
+        />
+      </div>
+      <HistoryList recordId={item.id} names={rows.index.names} bare />
+    </>
   );
 }

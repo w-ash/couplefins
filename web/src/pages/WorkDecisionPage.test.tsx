@@ -2,7 +2,7 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ChooseRequest, ItemStatus } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
-import { ALICE_ID } from "@/test/persons";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderRoute,
@@ -14,6 +14,7 @@ import {
 import {
   IDS,
   makeChange,
+  makeHeld,
   makeRoofCosts,
   makeTracker,
   serveWork,
@@ -59,36 +60,53 @@ describe("WorkDecisionPage", () => {
     useIdentityStore.setState({ currentPersonId: ALICE_ID });
   });
 
-  it("puts Choose right after Options, before the costs and tree", async () => {
-    serveWork();
-    renderDecision();
-
-    const options = await screen.findByRole("region", { name: "Options" });
-    const choose = screen.getByRole("region", { name: "Choose" });
-    const costs = await screen.findByRole("region", { name: "Costs" });
-    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(options.compareDocumentPosition(choose) & follows).toBeTruthy();
-    expect(choose.compareDocumentPosition(costs) & follows).toBeTruthy();
-  });
-
-  it("shows the options, each option's work, decide-by, and the fallback", async () => {
-    serveWork();
+  it("leads with the question and what is known, then the options as cards to choose one", async () => {
+    const tracker = makeTracker();
+    tracker.items = tracker.items.map((i) =>
+      i.id === IDS.roof ? { ...i, notes: "The shed sits under the oak." } : i,
+    );
+    serveWork({ tracker });
     renderDecision();
 
     expect(
-      await screen.findByRole("heading", { name: "Shed roof" }),
+      await screen.findByRole("heading", { level: 1, name: "Shed roof" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Decide by Dec 15/)).toHaveTextContent(
-      "Fallback Shingle roof",
+    const known = screen.getByRole("heading", { name: "What we know" });
+    const options = screen.getByRole("region", { name: "Choose one" });
+    const costs = await screen.findByRole("region", { name: "Costs" });
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(known.compareDocumentPosition(options) & follows).toBeTruthy();
+    expect(options.compareDocumentPosition(costs) & follows).toBeTruthy();
+    expect(
+      screen.getByText("The shed sits under the oak."),
+    ).toBeInTheDocument();
+    // One action, and it waits for a pick; the edits wait in More.
+    expect(
+      screen.getByRole("button", { name: "Record a choice" }),
+    ).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Change the decision" }),
+    ).toBeNull();
+  });
+
+  it("shows the options, each option's work, the one decide-by, and the fallback", async () => {
+    serveWork();
+    renderDecision();
+
+    expect(await screen.findByText(/Decide by Dec 15/)).toHaveTextContent(
+      "Owner Alice",
     );
-    const options = screen.getByRole("region", { name: "Options" });
-    expect(options).toHaveTextContent("Metal roof");
+    expect(screen.queryByText(/Target/)).toBeNull();
+    const options = screen.getByRole("region", { name: "Choose one" });
+    expect(
+      within(options).getByRole("radio", { name: "Metal roof" }),
+    ).toBeInTheDocument();
     expect(within(options).getByText("Fallback")).toBeInTheDocument();
     expect(
       screen.getByRole("list", { name: "Work for Metal roof" }),
     ).toHaveTextContent("Order metal sheets");
   });
-
   it("says who decides an open decision, and who decided a settled one", async () => {
     serveWork();
     const { unmount } = renderDecision();
@@ -159,9 +177,14 @@ describe("WorkDecisionPage", () => {
     renderDecision();
 
     await user.click(await screen.findByRole("radio", { name: "Metal roof" }));
-    const record = screen.getByRole("button", { name: "Record the choice" });
+    await user.click(screen.getByRole("button", { name: "Record a choice" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Your choice: Metal roof");
+    const record = within(dialog).getByRole("button", {
+      name: "Record the choice",
+    });
     expect(record).toBeDisabled();
-    await user.type(screen.getByLabelText(/^Why/), "Lasts longer");
+    await user.type(within(dialog).getByLabelText(/^Why/), "Lasts longer");
     await user.click(record);
 
     await waitFor(() =>
@@ -171,7 +194,8 @@ describe("WorkDecisionPage", () => {
         why: "Lasts longer",
       }),
     );
-    expect(await screen.findByText("Recorded: Metal roof")).toBeInTheDocument();
+    expect(await screen.findByText("Chose Metal roof")).toBeInTheDocument();
+    expect(await screen.findByText(/Decided by Alice · Dec 9/)).toBeVisible();
     await waitFor(() =>
       expect(
         screen.getByRole("list", { name: "Work for Metal roof" }),
@@ -181,40 +205,121 @@ describe("WorkDecisionPage", () => {
       screen.getByRole("list", { name: "Work for Shingle roof" }),
     ).toHaveTextContent("Dropped");
     const history = screen.getByRole("region", { name: "History" });
-    expect(history).toHaveTextContent("Alice");
     expect(history).toHaveTextContent("Lasts longer");
     expect(history).toHaveTextContent("Status: Open → Final");
   });
 
-  it("confirms a decided decision or reopens it, each with a why", async () => {
+  it("confirms the other's choice as the one action, and keeps Reopen in More", async () => {
     const tracker = makeTracker();
     tracker.items = tracker.items.map((i) =>
       i.id === IDS.roof ? { ...i, status: "decided", state: "decided" } : i,
     );
-    serveWork({ tracker });
-    let confirmed = false;
+    const bobChose = makeChange({
+      record_id: IDS.roof,
+      person_id: BOB_ID,
+      old_value: "open",
+      new_value: "decided",
+    });
+    serveWork({ tracker, history: [bobChose] });
+    const calls: string[] = [];
     server.use(
-      http.post("/api/v1/work/decisions/:id/confirm", () => {
-        confirmed = true;
+      http.post("/api/v1/work/decisions/:id/:action", ({ params }) => {
+        calls.push(String(params.action));
         return HttpResponse.json(IDS.roof);
       }),
     );
     const user = userEvent.setup();
     renderDecision();
 
-    const settle = await screen.findByRole("region", {
-      name: "Confirm or reopen",
-    });
-    const confirm = within(settle).getByRole("button", { name: "Confirm" });
+    expect(await screen.findByText(/Decided by Bob/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    let dialog = screen.getByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Confirm" });
     expect(confirm).toBeDisabled();
-    expect(
-      within(settle).getByRole("button", { name: "Reopen" }),
-    ).toBeDisabled();
-    await user.type(within(settle).getByLabelText(/^Why/), "Agreed at dinner");
+    await user.type(within(dialog).getByLabelText(/^Why/), "Agreed at dinner");
     await user.click(confirm);
-    await waitFor(() => expect(confirmed).toBe(true));
+    await waitFor(() => expect(calls).toEqual(["confirm"]));
+
+    await user.click(
+      screen.getByRole("button", { name: "More for Shed roof" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
+    dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/^Why/), "The quote moved");
+    await user.click(within(dialog).getByRole("button", { name: "Reopen" }));
+    await waitFor(() => expect(calls).toEqual(["confirm", "reopen"]));
   });
 
+  it("says the chooser waits on the other to confirm", async () => {
+    const tracker = makeTracker();
+    tracker.items = tracker.items.map((i) =>
+      i.id === IDS.roof ? { ...i, status: "decided", state: "decided" } : i,
+    );
+    serveWork({
+      tracker,
+      history: [
+        makeChange({
+          record_id: IDS.roof,
+          old_value: "open",
+          new_value: "decided",
+        }),
+      ],
+    });
+    renderDecision();
+
+    expect(
+      await screen.findByText("Waits on Bob to confirm."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+  });
+
+  it("says yes or no to a proposed decision, and shows a held change with who settles it", async () => {
+    const tracker = makeTracker();
+    tracker.items = tracker.items.map((i) =>
+      i.id === IDS.roof
+        ? {
+            ...i,
+            status: "proposed",
+            state: "proposed",
+            held: [
+              makeHeld({
+                record_id: IDS.roof,
+                old_value: "Shed roof",
+                value_read: "Shed roof",
+                current_value: "Shed roof",
+                new_value: "Roof for the shed",
+              }),
+            ],
+          }
+        : i,
+    );
+    serveWork({ tracker });
+    useIdentityStore.setState({ currentPersonId: BOB_ID });
+    let sent: unknown;
+    server.use(
+      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(IDS.roof);
+      }),
+    );
+    const user = userEvent.setup();
+    renderDecision();
+
+    expect(
+      await screen.findByRole("list", { name: "Held changes" }),
+    ).toHaveTextContent("Held for Alice to settle.");
+    await user.click(screen.getByRole("button", { name: "No: Shed roof" }));
+    await waitFor(() =>
+      expect(sent).toEqual({
+        changes: { status: "dropped" },
+        expect: { status: "proposed" },
+        why: "Said no on the Work page",
+      }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Said no to Shed roof.",
+    );
+  });
   it("shows each option's cost lines and their sum, labeled with the snapshot's date", async () => {
     serveWork({ costs: makeRoofCosts() });
     renderDecision();

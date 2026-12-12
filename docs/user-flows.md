@@ -712,17 +712,22 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-3** (v1.17.5, proposed): As a partner, I want a page for each project, so that I can follow it without asking the other what it stands at.
 
-- Given `/work/projects/:id`, then it shows the project's state, health, owner, target, and forecast, and lists every item under it with its state, blockers, places, and dates with their sources
+- Given `/work/projects/:id`, then it leads with the project's line as the first view words it (status, forecast or "Not known" with its reason, and a bar of tasks done), then its owner and target
+- Given the work under it, then it shows in groups: Next (proposals, open decisions, and tasks to move now, in the first view's order), Waiting (blocked, waiting on a party, on hold, or waiting on the other's confirmation), and what is settled, folded behind one line with its count; options and work behind a pending choice show on their decision's page
+- Given a row, then it keeps the line's words, its title, and Done on an open task; a task's title opens it in place to its blockers, places, and dates with their sources, its actions (Change, Dates, Blockers and places), and its history
 - Given a decision in the list, then it links to its decision page
 - Given the page, then it shows the project's history from the change log, newest first, with who made each change and why
 
 **US-WORK-4** (v1.17.5, proposed): As a partner, I want a page for each decision, so that I can see the options and record a choice.
 
-- Given `/work/decisions/:id`, then it shows each option with its state and the work it turns on, the decide-by date, who decides (an open decision) or who decided (a decided or final one, "Decider not recorded" for one imported without a decider), and the fallback
-- Given I pick an option (one, or any for a pick-any decision) and write a why, when I record the choice, then the chosen option's work turns on and the other options and their work drop, in one write
+- Given `/work/decisions/:id`, then it leads with the question, its decide-by, who decides, and what we know, then its options as cards headed "Choose one" or "Choose any", each with the work it turns on and the fallback marked
+- Given a decision, then it shows one date, its decide-by, and the same date on every page: the earliest of its own date, its firm due, and what the work after it needs (component test)
+- Given a decision, then it offers one action at a time: Yes and No while it is Proposed, "Record a choice" while it is open, "Confirm" when the other chose; changing it, adding an option, and reopening it wait in More
+- Given I pick an option card (one, or any for a pick-any decision), choose "Record a choice", and write a why, when I record the choice, then the chosen option's work turns on and the other options and their work drop, in one write
 - Given a choice is recorded, then the decision's history shows the chooser and the why
 - Given the choice cannot be recorded without a why, then "Record the choice" stays disabled until one is written
-- Given a decided decision, then the other partner can confirm it, and either can reopen it, each with a why (component test)
+- Given a decided or final decision, then it shows what was chosen, who decided ("Decided by Alice", "Decided by both of us", or "Decider not recorded" for one imported without a decider), and when; the chooser of a decision both decide sees "Waits on Bob to confirm"
+- Given a decided decision, then the other partner can confirm it, and either can reopen it from More, each with a why (component test)
 
 **US-WORK-5** (v1.17.5, proposed): As a partner, I want forms to add and change items, so that a change lands on the page, final at once.
 
@@ -744,6 +749,10 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
 - Given an agent change on my items, when I undo it and the agent's value is still there, then the value it replaced comes back
 - Given someone changed the field since, when I undo, then nothing is written and the page shows both values: the agent's and the current one
+- Given a Proposed item for me (an agent's new project, decision, option, or proposed task, or a filed capture), then Yes and No show where it does: Needs you, its project page, its decision page, and Proposed for you on `/work/review`; one tap opens it (an unowned project or decision becomes mine) or drops it, and the page offers Undo, which makes it Proposed again
+- Given my agent's change held on an item Bob owns, then that item's page shows it to Bob: what it asks against the value now, what the agent read when that differs, and that it is held for Alice; Alice applies or refuses it there or on `/work/review`, and Bob cannot
+- Given a held change was settled, then the item's history shows it applied or refused, by whom
+- Given my agent's change applied to an item Bob owns, then it is on Bob's review page, and his one-step undo restores the value it replaced
 
 **US-WORK-8** (v1.17.5, proposed): As a partner, I want the Work pages to refresh when anyone changes the tracker, so that we never work from a stale page.
 

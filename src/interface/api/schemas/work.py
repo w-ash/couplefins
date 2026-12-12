@@ -10,9 +10,11 @@ from src.application.use_cases.work.first_view import (
     FirstView,
     Line,
     ProjectGroup,
+    ProjectLine,
+    ProjectPage,
 )
 from src.application.use_cases.work.notices import NewItem
-from src.application.use_cases.work.reads import TrackerRead
+from src.application.use_cases.work.reads import HeldChange, TrackerRead, held_by_item
 from src.domain.entities.work import (
     DateKind,
     ItemStatus,
@@ -101,10 +103,14 @@ class WorkItemResponse(BaseModel):
     dates: list[ItemDateResponse]
     blocker_ids: list[UUID]
     place_ids: list[UUID]
+    # Changes held on it, newest first, each with its field's value now.
+    held: list[HeldChangeResponse]
     created_at: datetime
 
     @classmethod
-    def build(cls, read: TrackerRead, item: WorkItem) -> WorkItemResponse:
+    def build(
+        cls, read: TrackerRead, item: WorkItem, held: list[HeldChange]
+    ) -> WorkItemResponse:
         view = read.views[item.id]
         return cls(
             id=item.id,
@@ -146,6 +152,7 @@ class WorkItemResponse(BaseModel):
             ],
             blocker_ids=[x.blocker_id for x in read.links if x.item_id == item.id],
             place_ids=[p.place_id for p in read.item_places if p.item_id == item.id],
+            held=[HeldChangeResponse.of(h) for h in held],
             created_at=item.created_at,
         )
 
@@ -188,9 +195,13 @@ class TrackerResponse(BaseModel):
 
     @classmethod
     def from_read(cls, read: TrackerRead) -> TrackerResponse:
+        held = held_by_item(read)
         return cls(
             as_of=read.now,
-            items=[WorkItemResponse.build(read, i) for i in read.items.values()],
+            items=[
+                WorkItemResponse.build(read, i, held.get(i.id, []))
+                for i in read.items.values()
+            ],
             links=[WorkLinkResponse.model_validate(x) for x in read.links],
             parties=[PartyResponse.model_validate(p) for p in read.parties.values()],
             places=[PlaceResponse.model_validate(p) for p in read.places.values()],
@@ -201,6 +212,19 @@ class ChangeResponse(ChangeFields):
     settled_by_person_id: UUID | None
     settled_at: datetime | None
     settled_outcome: SettledOutcome | None
+
+
+class HeldChangeResponse(ChangeResponse):
+    """A held change with the value its field holds now: ``old_value`` is the value
+    when the agent wrote, ``value_read`` the one it read, ``for_person_id`` who
+    settles it."""
+
+    current_value: str | None
+
+    @classmethod
+    def of(cls, held: HeldChange) -> HeldChangeResponse:
+        change = ChangeResponse.model_validate(held.change).model_dump()
+        return cls.model_validate({**change, "current_value": held.current})
 
 
 # --- Writes: every one says why ------------------------------------------
@@ -362,6 +386,7 @@ class FirstViewLine(LineItem):
     flag: str | None
     status_note: str | None
     can_mark_done: bool
+    can_answer: bool
 
     @classmethod
     def from_domain(cls, line: Line) -> FirstViewLine:
@@ -379,6 +404,7 @@ class FirstViewLine(LineItem):
             flag=line.flag,
             status_note=line.status_note,
             can_mark_done=line.can_mark_done,
+            can_answer=line.can_answer,
         )
 
 
@@ -394,6 +420,19 @@ class FirstViewProject(BaseModel):
     progress: str
     flag: str | None
 
+    @classmethod
+    def from_domain(cls, line: ProjectLine) -> FirstViewProject:
+        return cls(
+            id=line.project.id,
+            title=line.project.title,
+            meta=line.meta,
+            late=line.late,
+            done=line.done,
+            total=line.total,
+            progress=line.progress,
+            flag=line.flag,
+        )
+
 
 class FirstViewProjectGroup(BaseModel):
     """One step of the priority list with its projects, then "Other projects"; no
@@ -406,19 +445,7 @@ class FirstViewProjectGroup(BaseModel):
     def from_domain(cls, group: ProjectGroup) -> FirstViewProjectGroup:
         return cls(
             heading=group.heading,
-            projects=[
-                FirstViewProject(
-                    id=p.project.id,
-                    title=p.project.title,
-                    meta=p.meta,
-                    late=p.late,
-                    done=p.done,
-                    total=p.total,
-                    progress=p.progress,
-                    flag=p.flag,
-                )
-                for p in group.projects
-            ],
+            projects=[FirstViewProject.from_domain(p) for p in group.projects],
         )
 
 
@@ -507,3 +534,26 @@ class UndoDoneResponse(BaseModel):
     waits for you on the review page with both values."""
 
     state: Literal["applied", "held"]
+
+
+class ProjectPageResponse(BaseModel):
+    """A project for its reader (``first_view.project_page``'s rule): its line, its
+    owner and target, and its work as Next, Waiting, and settled."""
+
+    project: FirstViewProject
+    facts: str
+    next: list[FirstViewLine]
+    waiting: list[FirstViewLine]
+    settled: list[FirstViewLine]
+    settled_heading: str
+
+    @classmethod
+    def from_domain(cls, page: ProjectPage) -> ProjectPageResponse:
+        return cls(
+            project=FirstViewProject.from_domain(page.project),
+            facts=page.facts,
+            next=[FirstViewLine.from_domain(x) for x in page.next],
+            waiting=[FirstViewLine.from_domain(x) for x in page.waiting],
+            settled=[FirstViewLine.from_domain(x) for x in page.settled],
+            settled_heading=page.settled_heading,
+        )

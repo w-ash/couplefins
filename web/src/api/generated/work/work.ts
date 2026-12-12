@@ -45,6 +45,7 @@ import type {
   PartyResponse,
   PlaceResponse,
   PriorityListResponse,
+  ProjectPageResponse,
   SetDateRequest,
   SettleRequest,
   TrackerResponse,
@@ -383,6 +384,124 @@ export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetFirstViewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetProjectPageUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/v1/work/projects/${projectId}`
+}
+
+/**
+ * One project for the person reading it: its line, then its work as Next,
+ * Waiting, and settled.
+ * @summary Get Project Page
+ */
+export const getProjectPage = async (projectId: string, options?: Parameters<typeof customFetch>[1]): Promise<ProjectPageResponse> => {
+
+  return customFetch<ProjectPageResponse>(getGetProjectPageUrl(projectId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProjectPageQueryKey = (projectId: string,) => {
+    return [
+    `/api/v1/work/projects/${projectId}`
+    ] as const;
+    }
+
+
+export const getGetProjectPageQueryOptions = <TData = Awaited<ReturnType<typeof getProjectPage>>, TError = HTTPValidationError>(projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProjectPageQueryKey(projectId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectPage>>> = ({ signal }) => getProjectPage(projectId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProjectPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProjectPageQueryResult = NonNullable<Awaited<ReturnType<typeof getProjectPage>>>
+export type GetProjectPageQueryError = HTTPValidationError
+
+
+/**
+ * One project for the person reading it: its line, then its work as Next,
+ * Waiting, and settled.
+ * @summary Get Project Page
+ */
+export function useGetProjectPage<TData = Awaited<ReturnType<typeof getProjectPage>>, TError = HTTPValidationError>(
+ projectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProjectPage>>,
+          TError,
+          Awaited<ReturnType<typeof getProjectPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One project for the person reading it: its line, then its work as Next,
+ * Waiting, and settled.
+ * @summary Get Project Page
+ */
+export function useGetProjectPage<TData = Awaited<ReturnType<typeof getProjectPage>>, TError = HTTPValidationError>(
+ projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProjectPage>>,
+          TError,
+          Awaited<ReturnType<typeof getProjectPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One project for the person reading it: its line, then its work as Next,
+ * Waiting, and settled.
+ * @summary Get Project Page
+ */
+export function useGetProjectPage<TData = Awaited<ReturnType<typeof getProjectPage>>, TError = HTTPValidationError>(
+ projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One project for the person reading it: its line, then its work as Next,
+ * Waiting, and settled.
+ * @summary Get Project Page
+ */
+export function useGetProjectPage<TData = Awaited<ReturnType<typeof getProjectPage>>, TError = HTTPValidationError>(
+ projectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProjectPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProjectPageQueryOptions(projectId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

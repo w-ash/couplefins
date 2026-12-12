@@ -20,6 +20,7 @@ import {
   IDS,
   makeFirstView,
   makeItem,
+  makeLine,
   makeTracker,
   serveWork,
 } from "@/test/work-fixtures";
@@ -162,6 +163,34 @@ describe("WorkPage", () => {
     expect(
       within(region("To decide")).queryByRole("button", { name: /^Done/ }),
     ).toBeNull();
+  });
+
+  it("offers Yes and No on a proposal in Needs you", async () => {
+    serveWork({
+      firstView: makeFirstView({
+        needs_you: [
+          makeLine({
+            title: "Clean the gutters",
+            status: "proposed",
+            meta: "Say yes or no",
+            badge: "Proposed",
+            can_mark_done: false,
+            can_answer: true,
+          }),
+        ],
+      }),
+    });
+    renderWithProviders(<WorkPage />);
+
+    const needs = await screen.findByRole("region", { name: "Needs you" });
+    for (const answer of ["Yes", "No"]) {
+      expect(
+        within(needs).getByRole("button", {
+          name: `${answer}: Clean the gutters`,
+        }),
+      ).toBeInTheDocument();
+    }
+    expect(within(needs).queryByRole("button", { name: /^Done/ })).toBeNull();
   });
 
   it("shows no ref", async () => {

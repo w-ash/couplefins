@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import type { ChangeResponse, UndoResponse } from "@/api/generated/model";
 import {
   useGetAgentChanges,
+  useGetFirstView,
   useGetHeld,
   useSettleChange,
   useUndoChange,
@@ -14,6 +15,8 @@ import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { dotted, formatDateTime } from "@/lib/format";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
 import { changeAuthor, changeWords, valueText } from "@/lib/work";
+import { type Answered, AnsweredNotice } from "./Answer";
+import { WorkLine } from "./WorkLine";
 
 /** One agent change: the record, the change in words, its source, when, and why. */
 function ChangeSummary({
@@ -230,5 +233,47 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
         </>
       )}
     </ReviewCard>
+  );
+}
+
+/** Proposed items for the reader, each answered Yes or No in one tap with an Undo. */
+export function Proposals() {
+  const query = useGetFirstView();
+  const [answered, setAnswered] = useState<Answered | null>(null);
+  return (
+    <Section
+      id="work-proposals"
+      title="Proposed for you"
+      description="New work an agent or a capture proposed. Yes opens it; No drops it."
+    >
+      <Loaded query={query} label="Loading proposals..." inline>
+        {(view) => {
+          const lines = view.needs_you.filter((line) => line.can_answer);
+          return (
+            <div className="space-y-3">
+              {answered && (
+                <AnsweredNotice
+                  answered={answered}
+                  onClose={() => setAnswered(null)}
+                />
+              )}
+              {lines.length === 0 ? (
+                <SectionEmpty>Nothing is proposed for you.</SectionEmpty>
+              ) : (
+                <SectionList>
+                  {lines.map((line) => (
+                    <WorkLine
+                      key={line.id}
+                      line={line}
+                      onAnswered={setAnswered}
+                    />
+                  ))}
+                </SectionList>
+              )}
+            </div>
+          );
+        }}
+      </Loaded>
+    </Section>
   );
 }
