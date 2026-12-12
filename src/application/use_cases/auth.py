@@ -106,6 +106,20 @@ def _with_new_password(person: Person, password_hash: str) -> Person:
     )
 
 
+def _reset(person: Person, password_hash: str) -> Person:
+    """A password set by someone else: also unlink the Apple ID, since a reset
+    usually follows lost access, and whoever had it may have linked their own."""
+    return evolve(_with_new_password(person, password_hash), apple_sub=None)
+
+
+async def confirm_password(
+    uow: UnitOfWorkProtocol, person_id: UUID, password: str, *, passwords: Passwords
+) -> None:
+    """Check a signed-in person's own password before a change to how they sign in."""
+    person = await require_by_id(uow.persons.get_by_id, person_id, "Person")
+    await _require_own_password(person, password, passwords)
+
+
 async def change_password(
     uow: UnitOfWorkProtocol,
     person_id: UUID,
@@ -134,8 +148,8 @@ async def reset_partner_password(
     *,
     passwords: Passwords,
 ) -> None:
-    """Set the partner's password after a check of the requester's own, and end
-    every session the partner has."""
+    """Set the partner's password after a check of the requester's own, end
+    every session the partner has, and unlink their Apple ID."""
     people = await uow.persons.get_all()
     requester = next((p for p in people if p.id == requester_person_id), None)
     partner_id = next((p.id for p in people if p.id != requester_person_id), None)
@@ -144,9 +158,7 @@ async def reset_partner_password(
         raise NotFoundError("Partner not found")
     await _require_own_password(requester, requester_password, passwords)
     validate_password_strength(new_password)
-    await uow.persons.save(
-        _with_new_password(partner, await passwords.hash(new_password))
-    )
+    await uow.persons.save(_reset(partner, await passwords.hash(new_password)))
     await uow.commit()
 
 
@@ -177,13 +189,13 @@ async def set_password(
     uow: UnitOfWorkProtocol, name: str, new_password: str, *, passwords: Passwords
 ) -> Person:
     """Set a person's password with no check of the old one, for an operator at
-    the command line, and end every session the person has."""
+    the command line, end every session the person has, and unlink their Apple ID."""
     found = await uow.persons.get_by_name(name)
     person = await uow.persons.lock(found.id) if found else None
     if person is None:
         raise NotFoundError(f"No person named {name}")
     validate_password_strength(new_password)
-    updated = _with_new_password(person, await passwords.hash(new_password))
+    updated = _reset(person, await passwords.hash(new_password))
     await uow.persons.save(updated)
     await uow.commit()
     return updated

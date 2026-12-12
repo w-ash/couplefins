@@ -1,16 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   getGetMeQueryKey,
-  getStartAppleLinkUrl,
   useGetMe,
   useListAuthProviders,
+  useStartAppleLink,
   useUnlinkAppleId,
 } from "@/api/generated/auth/auth";
 import { Button } from "./Button";
-import { FormError } from "./form";
+import { Field, FormError } from "./form";
 import { InlineError } from "./InlineError";
 import { InlineSuccess } from "./InlineSuccess";
+import { PasswordInput } from "./PasswordInput";
 
 const OUTCOMES = [
   "linked",
@@ -122,10 +123,48 @@ export function AppleIdSettings() {
           Unlink Apple ID
         </Button>
       ) : (
-        <div className="max-w-xs">
-          <AppleButton href={getStartAppleLinkUrl()}>Link Apple ID</AppleButton>
-        </div>
+        <LinkAppleId />
       )}
     </div>
+  );
+}
+
+/**
+ * Linking adds a way to sign in, so it asks for the password first. The server
+ * answers Apple's URL, and the window then goes there.
+ */
+function LinkAppleId() {
+  const [password, setPassword] = useState("");
+  const start = useStartAppleLink({
+    mutation: { onSuccess: ({ url }) => window.location.assign(url) },
+  });
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (password) start.mutate({ data: { current_password: password } });
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="max-w-xs space-y-3">
+      <Field label="Your password">
+        <PasswordInput
+          autoComplete="current-password"
+          value={password}
+          onChange={setPassword}
+          disabled={start.isPending || start.isSuccess}
+        />
+      </Field>
+      <FormError error={start.error} fallback="Could not start linking" />
+      <Button
+        type="submit"
+        variant="secondary"
+        fullWidth
+        disabled={!password}
+        loading={start.isPending || start.isSuccess}
+        loadingText="Opening Apple..."
+      >
+        Link Apple ID
+      </Button>
+    </form>
   );
 }

@@ -15,9 +15,11 @@ import type {
 } from 'msw';
 
 import type {
+  AppleLinkStart,
   AuthPersonResponse,
   AuthProvidersResponse,
   ChangePasswordRequest,
+  ConfirmPasswordRequest,
   LoginRequest,
   PersonResponse,
   ResetPartnerPasswordRequest
@@ -28,10 +30,11 @@ import {
   getListAuthPersonsResponseMock,
   getListAuthProvidersResponseMock,
   getLoginResponseMock,
+  getStartAppleLinkResponseMock,
   getUnlinkAppleIdResponseMock
 } from './auth.faker.ts';
 
-export { getListAuthPersonsResponseMock, getListAuthProvidersResponseMock, getLoginResponseMock, getGetMeResponseMock, getUnlinkAppleIdResponseMock } from './auth.faker.ts';
+export { getListAuthPersonsResponseMock, getListAuthProvidersResponseMock, getLoginResponseMock, getGetMeResponseMock, getStartAppleLinkResponseMock, getUnlinkAppleIdResponseMock } from './auth.faker.ts';
 
 
 export const getListAuthPersonsMockHandler = (overrideResponse?: AuthPersonResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuthPersonResponse[]> | AuthPersonResponse[]), options?: RequestHandlerOptions) => {
@@ -132,11 +135,13 @@ export const getStartAppleLoginMockHandler = (overrideResponse?: unknown | ((inf
   }, options)
 }
 
-export const getStartAppleLinkMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/auth/apple/link', async (info: Parameters<HttpResponseResolver>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+export const getStartAppleLinkMockHandler = (overrideResponse?: AppleLinkStart | ((info: Parameters<HttpResponseResolver<PathParams, ConfirmPasswordRequest>>[0]) => Promise<AppleLinkStart> | AppleLinkStart), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ConfirmPasswordRequest>('*/api/v1/auth/apple/link', async (info: Parameters<HttpResponseResolver<PathParams, ConfirmPasswordRequest>>[0]) => {
 
-    return new HttpResponse(null,
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getStartAppleLinkResponseMock(),
       { status: 200
       })
   }, options)

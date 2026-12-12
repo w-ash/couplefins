@@ -1,10 +1,10 @@
 from functools import cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, PositiveInt, field_validator, model_validator
+from pydantic import BaseModel, Field, PositiveInt, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -83,7 +83,7 @@ class AuthConfig(BaseModel):
     login_attempts_per_known_device: PositiveInt = 20
     login_window_seconds: PositiveInt = 15 * 60
     # How long a device stays known after its last login.
-    known_device_days: PositiveInt = 90
+    known_device_days: Annotated[int, Field(gt=0, le=3650)] = 90
     known_device_cookie_name: str = "couplefins_device"
 
     @field_validator("jwt_secret")
@@ -99,11 +99,13 @@ class AuthConfig(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def _no_dev_secret_over_https(self) -> AuthConfig:
+    def _check_secret_and_cookies(self) -> AuthConfig:
         # A secure cookie means a real deployment, where the public development
         # secret would let anyone sign a session.
         if self.cookie_secure and self.jwt_secret == _DEV_JWT_SECRET:
             raise ValueError("Set AUTH__JWT_SECRET: the development secret is public")
+        if self.known_device_cookie_name == self.cookie_name:
+            raise ValueError("The known-device and session cookies need two names")
         return self
 
 

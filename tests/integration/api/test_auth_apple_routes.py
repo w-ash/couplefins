@@ -44,11 +44,22 @@ async def _login(client: AsyncClient, name: str, password: str) -> None:
     assert resp.status_code == 200
 
 
-async def _round_trip(client: AsyncClient, start: str, code: str | None) -> str:
-    """Start an Apple flow, come back with `code`, and return the redirect target."""
-    started = await client.get(f"/api/v1/auth/apple/{start}")
-    assert started.status_code == 303
-    state = parse_qs(urlparse(started.headers["location"]).query)["state"][0]
+async def _round_trip(
+    client: AsyncClient, start: str, code: str | None, password: str = ALICE_PASSWORD
+) -> str:
+    """Start an Apple flow (a link takes the password), come back with `code`, and
+    return the redirect target."""
+    if start == "link":
+        started = await client.post(
+            "/api/v1/auth/apple/link", json={"current_password": password}
+        )
+        assert started.status_code == 200, started.text
+        url = started.json()["url"]
+    else:
+        started = await client.get(f"/api/v1/auth/apple/{start}")
+        assert started.status_code == 303
+        url = started.headers["location"]
+    state = parse_qs(urlparse(url).query)["state"][0]
     params = {"state": state} | ({"code": code} if code else {})
     back = await client.get("/api/v1/auth/apple/callback", params=params)
     assert back.status_code == 303
@@ -85,8 +96,22 @@ async def test_start_redirects_to_apple(
 
 
 async def test_link_needs_a_session(apple: dict[str, str], client: AsyncClient) -> None:
-    resp = await client.get("/api/v1/auth/apple/link")
+    resp = await client.post(
+        "/api/v1/auth/apple/link", json={"current_password": ALICE_PASSWORD}
+    )
     assert resp.status_code == 401
+
+
+async def test_link_needs_the_password_not_only_a_session(
+    apple: dict[str, str], client: AsyncClient
+) -> None:
+    await setup_couple(client)
+    await _login(client, "Alice", ALICE_PASSWORD)
+    resp = await client.post(
+        "/api/v1/auth/apple/link", json={"current_password": "notalices1"}
+    )
+    assert resp.status_code == 403
+    assert "couplefins_apple_flow" not in resp.cookies
 
 
 async def test_link_then_log_in_with_apple(
@@ -120,7 +145,10 @@ async def test_partner_cannot_link_the_same_apple_id(
 
     client.cookies.clear()
     await _login(client, "Bob", BOB_PASSWORD)
-    assert await _round_trip(client, "link", "alice-code") == "/account?apple=taken"
+    assert (
+        await _round_trip(client, "link", "alice-code", BOB_PASSWORD)
+        == "/account?apple=taken"
+    )
     me = await client.get("/api/v1/auth/me")
     assert me.json()["apple_linked"] is False
 

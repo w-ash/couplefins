@@ -172,13 +172,18 @@ would restart the machine into a startup path that needs that same database.
   name (at most 50 characters), the address, whether the device was known, and
   the reason.
 - **The known-device cookie** (`couplefins_device`, `Path=/api/v1/auth`,
-  HttpOnly, Secure over HTTPS, SameSite=Lax) is set at each successful login and
-  lasts `AUTH__KNOWN_DEVICE_DAYS` (90). It is signed with a key derived from
-  `AUTH__JWT_SECRET`, so rotating the secret forgets every device, and it names
-  the person and their session number, so it counts only for that person until
-  their sessions next end. The device that changes the password gets a new one,
-  and so does an already-known device that chooses "Log out everywhere"; a
-  session alone never makes a device known.
+  HttpOnly, Secure over HTTPS, SameSite=Lax) is set at each login and password
+  change, and lasts `AUTH__KNOWN_DEVICE_DAYS` (90, at most 3,650) from the last
+  one. It is signed with a key derived from `AUTH__JWT_SECRET`, so rotating the
+  secret forgets every device, and it names the person and their session number,
+  so it counts only for that person until their sessions next end. An
+  already-known device that chooses "Log out everywhere" is renewed. Nothing but
+  a password or Apple at that moment makes a device known; linking an Apple ID
+  takes the password.
+- **A person locked out on every device** (the 50-per-name budget spent, and
+  no known device, as after a partner or operator reset) gets back in with
+  Sign in with Apple, or when the stranger stops. To clear every count at once,
+  restart the app: `fly apps restart couplefins`.
 - **The address is `Fly-Client-IP`.** Fly documents it as added by Fly Proxy, as
   "the IP address of the client from the perspective of Fly Proxy"
   ([request headers](https://fly.io/docs/networking/request-headers/)). The
@@ -352,9 +357,11 @@ origin, so CORS never comes into play — and an empty list also stops the
 development default (`http://localhost:5174`) from being a credentialed origin
 against production.
 
-`AUTH__LOGIN_ATTEMPTS_PER_NAME`, `AUTH__LOGIN_ATTEMPTS_PER_ADDRESS`, and
-`AUTH__LOGIN_WINDOW_SECONDS` size the login limit; the defaults suit production,
-and the test suite raises them.
+`AUTH__LOGIN_ATTEMPTS_PER_NAME`, `AUTH__LOGIN_ATTEMPTS_PER_ADDRESS`,
+`AUTH__LOGIN_ATTEMPTS_PER_NAME_EVERYWHERE`, `AUTH__LOGIN_ATTEMPTS_PER_KNOWN_DEVICE`,
+and `AUTH__LOGIN_WINDOW_SECONDS` size the password limit, and
+`AUTH__KNOWN_DEVICE_DAYS` the known-device cookie's life; the defaults suit
+production, and the test suite raises the limits.
 
 Every response carries a Content-Security-Policy, `X-Content-Type-Options`,
 `X-Frame-Options`, and `Referrer-Policy`, and over HTTPS (`AUTH__COOKIE_SECURE`)

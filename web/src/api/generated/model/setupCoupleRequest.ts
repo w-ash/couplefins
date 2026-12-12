@@ -10,6 +10,8 @@ export interface SetupCoupleRequest {
   name1: string;
   /** @maxLength 50 */
   name2: string;
+  /** @maxLength 1024 */
   password1: string;
+  /** @maxLength 1024 */
   password2: string;
 }

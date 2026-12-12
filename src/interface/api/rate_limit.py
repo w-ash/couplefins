@@ -109,7 +109,9 @@ class LoginLimiter:
             config.login_attempts_per_name_everywhere, window, everywhere
         )
         self._by_device = InMemoryRateLimiter[str](
-            config.login_attempts_per_known_device, window, network
+            config.login_attempts_per_known_device,
+            window,
+            f"Too many attempts on this device. Try again in {minutes} minutes.",
         )
 
     def check(self, name: str, address: str, device_id: str | None = None) -> None:

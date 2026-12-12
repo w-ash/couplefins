@@ -13,6 +13,14 @@ class ChangePasswordRequest(BaseModel):
     new_password: PasswordField
 
 
+class ConfirmPasswordRequest(BaseModel):
+    current_password: PasswordField
+
+
+class AppleLinkStart(BaseModel):
+    url: str
+
+
 class ResetPartnerPasswordRequest(BaseModel):
     # The requester's own password, not the partner's.
     current_password: PasswordField
