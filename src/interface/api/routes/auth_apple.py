@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 
-from src.application.runner import PASSWORDS, execute_use_case
-from src.application.use_cases.auth import apple_login, confirm_password, link_apple_id
+from src.application.runner import execute_use_case
+from src.application.use_cases.auth import apple_login, link_apple_id
 from src.config.settings import get_settings
 from src.domain.exceptions import AuthenticationError, DuplicateError
 from src.infrastructure.auth.apple import (
@@ -17,8 +17,8 @@ from src.interface.api.dependencies import (
     get_current_user,
 )
 from src.interface.api.known_device import device_of
-from src.interface.api.rate_limit import client_address
-from src.interface.api.routes.auth import Limiter, logged_in, make_token_factory
+from src.interface.api.own_password import confirm_own_password
+from src.interface.api.routes.auth import logged_in, make_token_factory
 from src.interface.api.schemas.auth import AppleLinkStart, ConfirmPasswordRequest
 from src.interface.api.schemas.persons import PersonResponse
 
@@ -99,17 +99,11 @@ async def start_apple_link(
     current_user: CurrentUser,
     request: Request,
     response: Response,
-    limiter: Limiter,
     apple: AppleSignIn = Depends(get_apple_sign_in),
 ) -> AppleLinkStart:
     """Start linking an Apple ID: a new way to sign in, so it takes the person's
     password, not only their session. Answer the Apple URL to open."""
-    limiter.check(
-        current_user.name, client_address(request), device_of(request, current_user)
-    )
-    await execute_use_case(
-        confirm_password, current_user.id, body.current_password, passwords=PASSWORDS
-    )
+    await confirm_own_password(request, current_user, body.current_password)
     flow = AppleFlow.start(link_person_id=current_user.id)
     _hold_flow(response, flow)
     return AppleLinkStart(url=apple.authorize_url(flow))

@@ -97,19 +97,11 @@ async def _require_own_password(
         raise IncorrectPasswordError("Your current password is incorrect")
 
 
-def _with_new_password(person: Person, password_hash: str) -> Person:
-    """The person with a new password, and every earlier session ended."""
-    return evolve(
-        person,
-        password_hash=password_hash,
-        session_version=person.session_version + 1,
-    )
-
-
-def _reset(person: Person, password_hash: str) -> Person:
-    """A password set by someone else: also unlink the Apple ID, since a reset
-    usually follows lost access, and whoever had it may have linked their own."""
-    return evolve(_with_new_password(person, password_hash), apple_sub=None)
+def _end_access(person: Person) -> Person:
+    """The person with every session ended, every known device forgotten, and
+    their Apple ID unlinked: whoever else had access loses all of it. The person
+    links Apple again, with their password."""
+    return evolve(person, session_version=person.session_version + 1, apple_sub=None)
 
 
 async def confirm_password(
@@ -130,11 +122,14 @@ async def change_password(
     create_token: CreateToken,
 ) -> LoginResult:
     """Change a person's password after a check of the current one. End their
-    other sessions, and return the person with a new token for this one."""
+    other sessions and unlink their Apple ID, and return the person with a new
+    token for this one."""
     person = await require_by_id(uow.persons.lock, person_id, "Person")
     await _require_own_password(person, current_password, passwords)
     validate_password_strength(new_password)
-    updated = _with_new_password(person, await passwords.hash(new_password))
+    updated = _end_access(
+        evolve(person, password_hash=await passwords.hash(new_password))
+    )
     await uow.persons.save(updated)
     await uow.commit()
     return LoginResult(person=updated, token=create_token(updated))
@@ -158,7 +153,9 @@ async def reset_partner_password(
         raise NotFoundError("Partner not found")
     await _require_own_password(requester, requester_password, passwords)
     validate_password_strength(new_password)
-    await uow.persons.save(_reset(partner, await passwords.hash(new_password)))
+    await uow.persons.save(
+        _end_access(evolve(partner, password_hash=await passwords.hash(new_password)))
+    )
     await uow.commit()
 
 
@@ -176,10 +173,10 @@ async def holds_session_number(
 
 
 async def end_sessions(uow: UnitOfWorkProtocol, person_id: UUID) -> Person:
-    """End every session a person has, and forget every device as known. Return
-    the person at their new session number."""
+    """End every session a person has, forget every known device, and unlink
+    their Apple ID. Return the person at their new session number."""
     person = await require_by_id(uow.persons.lock, person_id, "Person")
-    updated = evolve(person, session_version=person.session_version + 1)
+    updated = _end_access(person)
     await uow.persons.save(updated)
     await uow.commit()
     return updated
@@ -195,7 +192,9 @@ async def set_password(
     if person is None:
         raise NotFoundError(f"No person named {name}")
     validate_password_strength(new_password)
-    updated = _reset(person, await passwords.hash(new_password))
+    updated = _end_access(
+        evolve(person, password_hash=await passwords.hash(new_password))
+    )
     await uow.persons.save(updated)
     await uow.commit()
     return updated

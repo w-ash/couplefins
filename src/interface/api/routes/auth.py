@@ -17,6 +17,7 @@ from src.interface.api.known_device import (
     device_of,
     remember_device,
 )
+from src.interface.api.own_password import count_password_check
 from src.interface.api.rate_limit import (
     LoginLimiter,
     client_address,
@@ -35,8 +36,7 @@ logger = get_logger()
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# One limiter for every check of a person's password: logins, and a signed-in
-# person's own password.
+# The one limiter for every check of a person's password (see own_password.py).
 type Limiter = Annotated[LoginLimiter, Depends(get_login_limiter)]
 
 
@@ -152,10 +152,9 @@ async def change_password(
     current_user: CurrentUser,
     request: Request,
     response: Response,
-    limiter: Limiter,
 ) -> None:
+    count_password_check(request, current_user)
     device_id = device_of(request, current_user)
-    limiter.check(current_user.name, client_address(request), device_id)
     config = get_settings().auth
     result = await execute_use_case(
         auth.change_password,
@@ -173,11 +172,8 @@ async def reset_partner_password(
     body: ResetPartnerPasswordRequest,
     current_user: CurrentUser,
     request: Request,
-    limiter: Limiter,
 ) -> None:
-    limiter.check(
-        current_user.name, client_address(request), device_of(request, current_user)
-    )
+    count_password_check(request, current_user)
     await execute_use_case(
         auth.reset_partner_password,
         current_user.id,

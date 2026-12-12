@@ -32,7 +32,11 @@ async def _change(
 
 def _alice(uow: AsyncMock, *, password_hash: str = _HASHED) -> None:
     uow.persons.lock.return_value = make_person(
-        id=_PERSON_ID, name="Alice", password_hash=password_hash, session_version=2
+        id=_PERSON_ID,
+        name="Alice",
+        password_hash=password_hash,
+        session_version=2,
+        apple_sub="alices-apple",
     )
 
 
@@ -45,6 +49,7 @@ async def test_change_password_ends_other_sessions_and_signs_this_one() -> None:
     saved = uow.persons.save.call_args[0][0]
     assert saved.password_hash == "hashed:newpass123"
     assert saved.session_version == 3
+    assert saved.apple_sub is None
     assert result.token == "token:3"
     assert result.person == saved
     uow.commit.assert_called_once()

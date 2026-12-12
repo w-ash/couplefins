@@ -125,6 +125,7 @@ Each person has their own login. Criteria marked *(login hardening)* ship in the
 - Given my current password and a new one of at least 8 characters, confirmed, then my password changes
 - Given a wrong current password, then the change is refused and I stay logged in *(login hardening)*
 - Given the change succeeds, then every other device I'm logged in on is logged out, and this device stays logged in *(login hardening)*
+- Given the change succeeds, then my Apple ID is unlinked, and I can link it again with my password *(known device, next release)*
 
 **US-AUTH-4** (v0.11.0): As a partner, I want to reset my partner's password, so that a forgotten password doesn't lock them out.
 
@@ -136,6 +137,7 @@ Each person has their own login. Criteria marked *(login hardening)* ship in the
 **US-AUTH-5** *(login hardening)*: As a partner, I want to log out everywhere, so that a lost device or a session I don't recognize stops working.
 
 - Given I choose "Log Out Everywhere" under Account → Security, then every device I'm logged in on is logged out, this one included, and I see the login screen
+- Given I log out everywhere, then my Apple ID is unlinked, and this device stays known for my next login *(known device, next release)*
 - Given my partner's sessions, then they are unaffected
 
 ---

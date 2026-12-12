@@ -181,9 +181,9 @@ would restart the machine into a startup path that needs that same database.
   a password or Apple at that moment makes a device known; linking an Apple ID
   takes the password.
 - **A person locked out on every device** (the 50-per-name budget spent, and
-  no known device, as after a partner or operator reset) gets back in with
-  Sign in with Apple, or when the stranger stops. To clear every count at once,
-  restart the app: `fly apps restart couplefins`.
+  no known device, as after a partner or operator reset, which also unlinks
+  their Apple ID) gets back in when the stranger stops. To clear every count at
+  once, restart the app: `fly apps restart couplefins`.
 - **The address is `Fly-Client-IP`.** Fly documents it as added by Fly Proxy, as
   "the IP address of the client from the perspective of Fly Proxy"
   ([request headers](https://fly.io/docs/networking/request-headers/)). The

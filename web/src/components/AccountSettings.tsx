@@ -1,5 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import {
+  getGetMeQueryKey,
   useChangePassword,
   useLogoutEverywhere,
   useResetPartnerPassword,
@@ -20,10 +22,13 @@ function ChangeMyPassword() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [success, setSuccess] = useTemporary(false);
+  const queryClient = useQueryClient();
 
   const mutation = useChangePassword({
     mutation: {
       onSuccess: () => {
+        // The change unlinks the Apple ID; show it.
+        queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
