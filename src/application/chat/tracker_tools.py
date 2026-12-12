@@ -58,7 +58,13 @@ SEARCH_WORK_SCHEMA = tool_schema(
         "query": {"type": "string", "description": "Words in the title or notes."},
         "type": {"type": "string", "enum": list(ITEM_TYPES)},
         "state": {"type": "string", "description": "A computed state, e.g. late."},
-        "open_only": {"type": "boolean", "description": "Default true."},
+        "open_only": {
+            "type": "boolean",
+            "description": (
+                "Only open items: not done, dropped, merged, or a decision "
+                "settled. Default true."
+            ),
+        },
     },
 )
 
@@ -162,7 +168,7 @@ async def handle_search_work(
     rows = [
         item_summary(read, i, ctx.persons)
         for i in read.items.values()
-        if (not open_only or not i.is_closed)
+        if (not open_only or not i.is_resolved)
         and (wanted_type is None or i.type == wanted_type)
         and (wanted_state is None or read.views[i.id].state == wanted_state)
         and (not query or query in i.title.lower() or query in i.notes.lower())

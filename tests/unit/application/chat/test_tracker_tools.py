@@ -157,3 +157,25 @@ async def test_get_work_item_names_every_marked_field(tracker_uow: AsyncMock) ->
         f"OLD-7 {_PAYLOAD}",
     ]
     assert all(isinstance(v, UserData) for v in marked)
+
+
+async def test_search_open_only_leaves_out_settled_decisions(uow: AsyncMock) -> None:
+    project = make_work_item(
+        type="project", parent_id=None, owner_person_id=ALICE.id, title="Fence"
+    )
+    task = make_work_item(parent_id=project.id, title="Dig")
+    settled = make_work_item(
+        type="decision", parent_id=project.id, title="Wood", pick="one",
+        owner_person_id=ALICE.id, status="final",
+    )  # fmt: skip
+    uow.work_items.list_all.return_value = [project, task, settled]
+    for repo in (uow.work_links, uow.work_item_places):
+        repo.list_active.return_value = []
+    for repo in (uow.work_dates, uow.places, uow.parties, uow.priority_lists):
+        repo.list_all.return_value = []
+    uow.former_ids.list_all.return_value = {}
+    uow.tracker_changes.list_all.return_value = []
+    uow.tracker_changes.last_change_times.return_value = {}
+    ctx = make_tool_context(ALICE, [ALICE, BOB])
+    found = await tracker_tools.handle_search_work({}, ctx)
+    assert found["count"] == 2

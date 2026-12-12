@@ -253,3 +253,26 @@ async def test_the_largest_figure_round_trips(work: WorkApi) -> None:
     assert reply.status_code == 200, reply.text
     yard = reply.json()["areas"][0]
     assert (yard["budget"], yard["committed"]) == ("999999999999.99", "500.00")
+
+
+async def test_an_areas_open_work_leaves_out_settled_decisions(work: WorkApi) -> None:
+    bearer = await _pusher(work)
+    await work.client.put(PUSH, json=_push(), auth=bearer)
+    yard = await work.create("project", "Yard", area_key="yard")
+    await work.create("task", "Rake the leaves", yard)
+    mow = await work.create("task", "Mow", yard)
+    done = await work.client.patch(
+        f"/api/v1/work/items/{mow}",
+        json={"changes": {"status": "done"}, "why": "Mowed"},
+        auth=work.auth,
+    )
+    assert done.status_code == 200, done.text
+    await work.create("task", "Maybe a pond", yard, status="proposed")
+    gate = await work.create("decision", "Gate wood", yard, pick="one")
+    oak = await work.create("option", "Oak", gate)
+    await work.create("option", "Pine", gate)
+    assert (await work.choose(gate, oak)).status_code == 200
+    view = await work.get("/areas")
+    counts = {a["area_key"]: a["open_items"] for a in view["areas"]}
+    # The project and its open task; the settled decision and its options are not open.
+    assert counts == {"yard": 2, "kitchen": 0}
