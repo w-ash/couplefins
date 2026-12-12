@@ -743,7 +743,14 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
         "Reached by service tokens on /api/ext only.",
     ),
     **dict.fromkeys(
-        ("agent_update_item", "agent_create_item", "agent_set_date"),
+        (
+            "agent_update_item",
+            "agent_create_item",
+            "agent_set_date",
+            "agent_set_party",
+            "agent_set_place",
+            "agent_place_item",
+        ),
         "Agents' tiered writes, on the remote MCP endpoint only.",
     ),
     "undo_counts": "The CLI's count of undone agent changes per token.",
