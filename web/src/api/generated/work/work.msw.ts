@@ -16,6 +16,7 @@ import type {
 
 import type {
   AddLinkRequest,
+  AgentChangeResponse,
   AreaTrendResponse,
   AreaViewResponse,
   ChangeResponse,
@@ -395,7 +396,7 @@ export const getSettleChangeMockHandler = (overrideResponse?: ChangeResponse | (
   }, options)
 }
 
-export const getGetAgentChangesMockHandler = (overrideResponse?: ChangeResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ChangeResponse[]> | ChangeResponse[]), options?: RequestHandlerOptions) => {
+export const getGetAgentChangesMockHandler = (overrideResponse?: AgentChangeResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AgentChangeResponse[]> | AgentChangeResponse[]), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/work/agent-changes', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 

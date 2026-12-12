@@ -454,7 +454,7 @@ for (const vp of VIEWPORTS) {
       await paused.getByRole("button", { name: "Undo" }).click();
       await expect(agent).not.toContainText(data.t("Rain all week"));
 
-      // Someone changed the field since: Undo writes nothing and shows both values.
+      // Someone changed the field since: no Undo, and the page shows both values.
       await tool("update_work_item", {
         item: ref,
         changes: { lead_time_days: 3 },
@@ -468,8 +468,8 @@ for (const vp of VIEWPORTS) {
       const lead = agent
         .getByRole("listitem")
         .filter({ hasText: data.t("Supplier lead time") });
-      await lead.getByRole("button", { name: "Undo" }).click();
       await expect(lead).toContainText("The agent set 3; it is now 9.");
+      await expect(lead.getByRole("button", { name: "Undo" })).toHaveCount(0);
 
       // The settled change is in the item's history with the settler.
       await page.goto(`/work/projects/${data.shed}`);

@@ -13,6 +13,7 @@ from src.application.use_cases.work.first_view import (
     ProjectLine,
     ProjectPage,
 )
+from src.application.use_cases.work.held import AgentWrite
 from src.application.use_cases.work.notices import NewItem
 from src.application.use_cases.work.reads import HeldChange, TrackerRead, held_by_item
 from src.domain.entities.work import (
@@ -343,13 +344,38 @@ class SettleRequest(BaseModel):
     apply: bool
 
 
-class UndoResponse(Response):
-    """``undone`` False: someone changed the field since, so both values are shown."""
+class MovedResponse(Response):
+    """A field an agent set that holds another value now."""
 
-    undone: bool
+    field: str
     agent_value: str | None
     current_value: str | None
-    restored_value: str | None
+
+
+class AgentChangeResponse(BaseModel):
+    """One agent write to an item, which its reviewer sees as one change: ``changes``
+    are its field changes (undo names the first), ``made`` says it made the item, and
+    ``moved`` names what changed since. Undo is offered only when nothing moved."""
+
+    id: UUID
+    made: bool
+    changes: list[ChangeResponse]
+    moved: list[MovedResponse]
+
+    @classmethod
+    def of(cls, write: AgentWrite) -> AgentChangeResponse:
+        return cls(
+            id=write.changes[0].id,
+            made=write.made,
+            changes=[ChangeResponse.model_validate(c) for c in write.changes],
+            moved=[MovedResponse.model_validate(m) for m in write.moved],
+        )
+
+
+class UndoResponse(BaseModel):
+    """``undone`` False: something the agent set changed since, so nothing was written."""
+
+    undone: bool
 
 
 # --- The first view ------------------------------------------------------

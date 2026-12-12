@@ -116,19 +116,69 @@ describe("WorkReviewPage", () => {
     );
   });
 
-  it("undoes an agent change, and shows both values when it was changed since", async () => {
-    serveWork({ agent: [paused] });
+  it("shows an item an agent added as one change, and undoes it in one step", async () => {
+    const made = (field: string, new_value: string, id: number) =>
+      makeChange({
+        ...agentChange,
+        id: `70000000-0000-0000-0000-00000000001${id}`,
+        field,
+        old_value: null,
+        new_value,
+        why: "From the builder's list",
+        source: "builder's mail",
+      });
+    serveWork({
+      agent: [
+        {
+          id: "70000000-0000-0000-0000-000000000010",
+          made: true,
+          changes: [
+            made("ref", "W-9", 0),
+            made("title", "Pour the pad", 1),
+            made("type", "task", 2),
+            made("status", "proposed", 3),
+            made("notes", "", 4),
+            made("lead_time_days", "3", 5),
+          ],
+          moved: [],
+        },
+      ],
+    });
+    const undone: string[] = [];
     server.use(
-      http.post("/api/v1/work/changes/:id/undo", () =>
-        HttpResponse.json({
-          undone: false,
-          agent_value: "3",
-          current_value: "9",
-          restored_value: null,
-        }),
-      ),
+      http.post("/api/v1/work/changes/:id/undo", ({ params }) => {
+        undone.push(params.id as string);
+        return HttpResponse.json({ undone: true });
+      }),
     );
     const user = userEvent.setup();
+    renderWithProviders(<WorkReviewPage />);
+
+    const agent = await card("Agent changes on your items");
+    const rows = await within(agent).findAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(
+      "Added with Type: Task · Status: Proposed · Lead time (days): 3",
+    );
+    await user.click(within(rows[0]).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(undone).toEqual(["70000000-0000-0000-0000-000000000010"]),
+    );
+  });
+
+  it("shows both values, and no Undo, for a change made since", async () => {
+    serveWork({
+      agent: [
+        {
+          id: paused.id,
+          made: false,
+          changes: [paused],
+          moved: [
+            { field: "lead_time_days", agent_value: "3", current_value: "9" },
+          ],
+        },
+      ],
+    });
     renderWithProviders(<WorkReviewPage />);
 
     const agent = await card("Agent changes on your items");
@@ -139,10 +189,8 @@ describe("WorkReviewPage", () => {
     expect(row).toHaveTextContent(
       "checker (self-declared: lead-times) · quote",
     );
-    await user.click(within(row).getByRole("button", { name: "Undo" }));
-    await waitFor(() =>
-      expect(row).toHaveTextContent("The agent set 3; it is now 9."),
-    );
+    expect(row).toHaveTextContent("Changed since");
+    expect(row).toHaveTextContent("The agent set 3; it is now 9.");
     expect(within(row).queryByRole("button", { name: "Undo" })).toBeNull();
   });
 

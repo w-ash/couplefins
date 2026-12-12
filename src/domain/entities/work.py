@@ -118,11 +118,6 @@ TIED_FIELDS: Final[tuple[tuple[tuple[str, ...], str], ...]] = (
 )
 
 
-def tied_with(field: str) -> tuple[str, ...]:
-    """The fields set and cleared with ``field``, itself among them."""
-    return next((names for names, _ in TIED_FIELDS if field in names), (field,))
-
-
 @define(frozen=True, slots=True, kw_only=True)
 class WorkItem:
     """One item. ``ref`` is permanent and never reused.
@@ -511,6 +506,32 @@ class TrackerChange:
         if self.token_name and self.agent_label:
             return f"{self.token_name} (self-declared: {self.agent_label})"
         return self.token_name or self.actor_kind
+
+
+def by_write(changes: Iterable[TrackerChange]) -> list[tuple[TrackerChange, ...]]:
+    """The changes grouped by the write that made them, in the order of each write's
+    first change. A person reads one write to one record as one change: a new record
+    with the fields it was made with, or the fields one write moved together.
+
+    One write records all its changes at one time, by one actor (``ChangeRecorder``).
+    """
+    found: dict[tuple[object, ...], list[TrackerChange]] = {}
+    for c in changes:
+        key = (
+            c.record_table,
+            c.record_id,
+            c.at,
+            c.actor_kind,
+            c.token_name,
+            c.person_id,
+        )
+        found.setdefault(key, []).append(c)
+    return [tuple(write) for write in found.values()]
+
+
+def makes_record(write: Iterable[TrackerChange]) -> bool:
+    """Whether the write made its record: it gave the record its ref."""
+    return any(c.field == "ref" and c.old_value is None for c in write)
 
 
 @define(frozen=True, slots=True, kw_only=True)

@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 import type {
+  AgentChangeResponse,
   AreaViewResponse,
   ChangeResponse,
   CostLineOut,
@@ -508,7 +509,7 @@ export function serveWork({
   tracker = makeTracker(),
   history = [] as ChangeResponse[],
   held = [] as ChangeResponse[],
-  agent = [] as ChangeResponse[],
+  agent = [] as AgentChangeResponse[],
   areas = NO_AREAS,
   costs = NO_COSTS,
   projectPage = makeProjectPage(),

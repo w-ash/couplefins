@@ -5,14 +5,14 @@ for settles it: applied, it takes effect as that person's change; refused, nothi
 changes. Either way it moves to ``settled``, with who settled it, when, and how. A
 deploy or restart loses nothing, since the change log is the store.
 
-An agent's change to an item can be undone in one step by the item's owner (by either
-person when no one owns it): when the agent's value is still there, the value it
-replaced comes back; when someone changed the field since, undo writes nothing and shows
-both. Fields set and cleared together (a wait and the date asked; a firm due, its setter,
-and its miss cost) undo together, as one change. An item an agent made undoes to Dropped, and
-a capture an agent filed goes back to its person's Captured list.
-The undo is a change of its own that names the one it reverses, which moves to
-``undone``; undos are counted per token.
+An agent's applied changes reach a person as writes (``by_write``): what one agent
+write did to one item is one change, to review and to undo. The item's owner (either
+person when no one owns it) undoes a write in one step: an item the agent made drops, as
+an owner's No drops a Proposed one; any other write gets back the values it replaced;
+a capture it filed goes back to its person's Captured list. When anything the write set
+changed since, Undo writes nothing, and the review shows both values instead of Undo.
+Each undo is a change of its own that names the one it reverses; the write's changes
+move to ``undone``, and undone writes are counted per token.
 """
 
 from collections import Counter
@@ -21,7 +21,7 @@ from datetime import date
 from typing import Final, cast
 from uuid import UUID
 
-from attrs import define, evolve
+from attrs import define, evolve, fields_dict
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
@@ -43,10 +43,12 @@ from src.domain.entities.work import (
     DATE_KINDS,
     ITEM_TYPES,
     TrackerChange,
+    WorkCapture,
     WorkItem,
+    by_write,
     format_ref,
+    makes_record,
     owner_of,
-    tied_with,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
 from src.domain.literals import parse_literal
@@ -54,6 +56,8 @@ from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 _DATE_FIELDS: Final = frozenset({"asked_on", "expect_by", "target", "firm_due"})
 _INT_FIELDS: Final = frozenset({"lead_time_days"})
+# An item's fields in the order the item declares them, then its capture.
+_FIELD_ORDER: Final = (*fields_dict(WorkItem), "capture")
 
 
 def parse_field(field: str, text: str | None) -> object:
@@ -146,16 +150,6 @@ async def settle_change(
     return settled
 
 
-@define(frozen=True, slots=True)
-class UndoResult:
-    """``undone`` False means someone changed the field since: both values are shown."""
-
-    undone: bool
-    agent_value: str | None
-    current_value: str | None
-    restored_value: str | None
-
-
 def _reviews(
     person_id: UUID | None, item: WorkItem, items: Mapping[UUID, WorkItem]
 ) -> bool:
@@ -164,28 +158,89 @@ def _reviews(
     return owner_of(item, items) in {person_id, None}
 
 
-async def _set_together(
-    uow: UnitOfWorkProtocol, change: TrackerChange
-) -> list[TrackerChange]:
-    """The change, and the agent's applied changes its write made to the fields set
-    and cleared with it (``tied_with``): one change to undo."""
-    tied = tied_with(change.field)
-    return [
-        c
-        for c in await uow.tracker_changes.list_for_records([change.record_id])
-        if c.field in tied
-        and c.at == change.at
-        and c.token_name == change.token_name
-        and c.actor_kind == "agent"
-        and c.state == "applied"
+@define(frozen=True, slots=True)
+class Moved:
+    """A field an agent's write set that holds another value now."""
+
+    field: str
+    agent_value: str | None
+    current_value: str | None
+
+
+@define(frozen=True, slots=True)
+class AgentWrite:
+    """One agent write to an item, which its reviewer sees as one change.
+
+    ``changes`` are the write's applied changes to the item; ``made`` says the write
+    made the item. ``moved`` names what changed since: Undo is offered only when
+    nothing did.
+    """
+
+    changes: tuple[TrackerChange, ...]
+    made: bool
+    moved: tuple[Moved, ...]
+
+
+@define(frozen=True, slots=True)
+class _Undo:
+    """What undoing a write writes: each field's change with the value that comes
+    back, and the capture the write filed. Nothing is written when ``moved`` is set."""
+
+    restore: Mapping[str, tuple[TrackerChange, object]]
+    filed: tuple[TrackerChange, WorkCapture] | None
+    moved: tuple[Moved, ...]
+
+
+def _restore(
+    write: tuple[TrackerChange, ...],
+) -> dict[str, tuple[TrackerChange, object]]:
+    """Each field undo writes, with its change and the value that comes back."""
+    if makes_record(write):
+        made = next(c for c in write if c.field == "status")
+        return {"status": (made, "dropped")}
+    return {
+        c.field: (c, parse_field(c.field, c.old_value))
+        for c in write
+        if c.field != "capture"
+    }
+
+
+async def _undo_of(
+    uow: UnitOfWorkProtocol, write: tuple[TrackerChange, ...], item: WorkItem
+) -> _Undo:
+    """Plan the undo of a write to the item. A made item drops, as an owner's No
+    drops a Proposed one; any other write gets back the values it replaced. A capture
+    the write filed goes back to its person's Captured list."""
+    restore = _restore(write)
+    moved = [
+        Moved(f, c.new_value, now)
+        for f, (c, _) in restore.items()
+        if (now := as_text(field_value(item, f))) != c.new_value
     ]
+    filing = next((c for c in write if c.field == "capture"), None)
+    filed = None
+    if filing is not None:
+        if filing.value_read is None:
+            raise ValidationError("This filing names no capture")
+        capture = await require_by_id(
+            uow.captures.get_by_id, UUID(filing.value_read), "Capture"
+        )
+        filed = (filing, capture)
+        if capture.filed_item_id != item.id:
+            moved.append(Moved("capture", filing.new_value, None))
+    return _Undo(restore, filed, tuple(moved))
+
+
+def _applied_on_items(changes: list[TrackerChange]) -> list[TrackerChange]:
+    return [c for c in changes if c.state == "applied" and c.record_table == ITEMS]
 
 
 async def undo_change(
     uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID
-) -> UndoResult:
-    """Undo an agent's applied change to an item's field, with the fields its write set
-    with it, unless any of them changed since. Only the item's owner undoes."""
+) -> bool:
+    """Undo the agent write that made the change, as one change: False, and nothing
+    written, when anything it set changed since. Only the item's owner undoes; the
+    capture's person may also undo a write that only filed her capture."""
     recorder = ChangeRecorder.start(ctx)
     if ctx.actor.kind != "person":
         raise ForbiddenError("A person undoes an agent's change")
@@ -196,69 +251,54 @@ async def undo_change(
         raise ValidationError("Only a change to an item's field can be undone here")
     item = await require_item_for_update(uow, change.record_id)
     items = {i.id: i for i in await uow.work_items.list_all()}
-    if change.field == "capture":
-        return await _unfile(uow, recorder, item, change, items)
-    if not _reviews(ctx.actor.person_id, item, items):
-        raise ForbiddenError("The item's owner undoes an agent's change on it")
-    made_by_agent = change.field == "ref" and change.old_value is None
-    undo: dict[str, tuple[TrackerChange, object]] = (
-        {"status": (change, "dropped")}
-        if made_by_agent
-        else {
-            c.field: (c, parse_field(c.field, c.old_value))
-            for c in await _set_together(uow, change)
-        }
+    write = next(
+        w
+        for w in by_write(
+            _applied_on_items(await uow.tracker_changes.list_for_records([item.id]))
+        )
+        if change in w
     )
-    field = "status" if made_by_agent else change.field
-    current = as_text(field_value(item, field))
-    if not made_by_agent and any(
-        as_text(field_value(item, f)) != c.new_value for f, (c, _) in undo.items()
+    undo = await _undo_of(uow, write, item)
+    person = ctx.actor.person_id
+    only_filed = undo.filed[1] if undo.filed and not undo.restore else None
+    if not _reviews(person, item, items) and (
+        only_filed is None or only_filed.person_id != person
     ):
-        return UndoResult(False, change.new_value, current, None)
-    await apply_item_changes(
-        uow,
-        recorder,
-        item,
-        {f: value for f, (_, value) in undo.items()},
-        {},
-        {f: c.id for f, (c, _) in undo.items()},
-    )
+        raise ForbiddenError(
+            "The item's owner undoes an agent's change on it"
+            if only_filed is None
+            else f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own"
+        )
+    if undo.moved:
+        return False
+    if undo.restore:
+        await apply_item_changes(
+            uow,
+            recorder,
+            item,
+            {f: value for f, (_, value) in undo.restore.items()},
+            {},
+            {f: c.id for f, (c, _) in undo.restore.items()},
+        )
+    if undo.filed is not None:
+        filing, capture = undo.filed
+        await uow.captures.save(evolve(capture, filed_item_id=None))
+        recorder.record(
+            ITEMS, item.id, "capture", capture.text, None, reverses=filing.id
+        )
+        recorder.record(
+            CAPTURES,
+            capture.id,
+            "filed_as",
+            format_ref(item.ref),
+            None,
+            reverses=filing.id,
+        )
     await recorder.save(uow)
-    for c, _ in undo.values():
+    for c in write:
         await uow.tracker_changes.save(evolve(c, state="undone"))
     await uow.commit()
-    return UndoResult(True, change.new_value, current, as_text(undo[field][1]))
-
-
-async def _unfile(
-    uow: UnitOfWorkProtocol,
-    recorder: ChangeRecorder,
-    item: WorkItem,
-    change: TrackerChange,
-    items: Mapping[UUID, WorkItem],
-) -> UndoResult:
-    """Open again the capture the change filed onto the item (its ``value_read`` names
-    it), when the undoing person is the capture's or reviews the item; nothing when it
-    was filed elsewhere since."""
-    if change.value_read is None:
-        raise ValidationError("This filing names no capture")
-    filed = await require_by_id(
-        uow.captures.get_by_id, UUID(change.value_read), "Capture"
-    )
-    person = recorder.ctx.actor.person_id
-    if person != filed.person_id and not _reviews(person, item, items):
-        raise ForbiddenError(f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own")
-    if filed.filed_item_id != item.id:
-        return UndoResult(False, change.new_value, None, None)
-    await uow.captures.save(evolve(filed, filed_item_id=None))
-    recorder.record(ITEMS, item.id, "capture", filed.text, None, reverses=change.id)
-    recorder.record(
-        CAPTURES, filed.id, "filed_as", format_ref(item.ref), None, reverses=change.id
-    )
-    await recorder.save(uow)
-    await uow.tracker_changes.save(evolve(change, state="undone"))
-    await uow.commit()
-    return UndoResult(True, change.new_value, change.new_value, None)
+    return True
 
 
 async def held_for(uow: UnitOfWorkProtocol, person_id: UUID) -> list[TrackerChange]:
@@ -272,21 +312,26 @@ async def held_for(uow: UnitOfWorkProtocol, person_id: UUID) -> list[TrackerChan
 
 async def agent_changes_for(
     uow: UnitOfWorkProtocol, person_id: UUID
-) -> list[TrackerChange]:
-    """Agent changes applied to items this person reviews, newest first, with an Undo."""
+) -> list[AgentWrite]:
+    """Agent writes applied to items this person reviews, newest first, each one
+    change (``by_write``) with its fields in the item's order."""
     items = {i.id: i for i in await uow.work_items.list_all()}
-    changes = await uow.tracker_changes.list_by_actor("agent")
-    return [
+    changes = [
         c
-        for c in changes
-        if c.state == "applied"
-        and c.record_table == ITEMS
-        and c.record_id in items
-        and _reviews(person_id, items[c.record_id], items)
+        for c in _applied_on_items(await uow.tracker_changes.list_by_actor("agent"))
+        if c.record_id in items and _reviews(person_id, items[c.record_id], items)
+    ]
+    return [
+        AgentWrite(
+            tuple(sorted(write, key=lambda c: _FIELD_ORDER.index(c.field))),
+            makes_record(write),
+            (await _undo_of(uow, write, items[write[0].record_id])).moved,
+        )
+        for write in by_write(changes)
     ]
 
 
 async def undo_counts(uow: UnitOfWorkProtocol) -> dict[str, int]:
-    """Undone agent changes per token name."""
-    changes = await uow.tracker_changes.list_by_state("undone")
-    return dict(Counter(c.token_name or "?" for c in changes))
+    """Undone agent writes per token name."""
+    writes = by_write(await uow.tracker_changes.list_by_state("undone"))
+    return dict(Counter(w[0].token_name or "?" for w in writes))

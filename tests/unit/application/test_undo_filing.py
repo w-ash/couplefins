@@ -58,6 +58,7 @@ def _uow(change: TrackerChange) -> AsyncMock:
     uow.captures.get_by_id.side_effect = captures.get
     uow.captures.list_all.return_value = list(captures.values())
     uow.tracker_changes.get_by_id.return_value = change
+    uow.tracker_changes.list_for_records.return_value = [change]
     uow.work_items.get_for_update.return_value = TASK
     uow.work_items.list_all.return_value = [PROJECT, TASK]
     return uow
@@ -66,8 +67,7 @@ def _uow(change: TrackerChange) -> AsyncMock:
 async def test_reopens_only_the_capture_the_change_filed() -> None:
     change = _filing(SECOND)
     uow = _uow(change)
-    result = await undo_change(uow, make_person_context(), change.id)
-    assert result.undone is True
+    assert await undo_change(uow, make_person_context(), change.id) is True
     [reopened] = [c.args[0] for c in uow.captures.save.await_args_list]
     assert (reopened.id, reopened.filed_item_id) == (SECOND.id, None)
 
