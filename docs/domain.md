@@ -31,7 +31,7 @@ The couple uses Monarch tags to classify transactions:
 - **Namespaced labels** (v1.15.3): a tag of the form `<namespace>:<value>` (regex `[a-z][a-z0-9-]*:[a-z0-9][a-z0-9 ._-]*`, e.g. `line:mortgage`, `pot:bills`, `source:gift`, `line:home loan`) is a label for consumers. The namespace holds lowercase letters, digits, and `-`; the value starts with a letter or digit and may hold letters, digits, spaces, `.`, `_`, and `-` (tags are stored lowercased). A label is never a split, reserved, or person-name tag, so `line:mortgage` beside `s50` leaves the split at 50. An import never removes a label, whether it came from Monarch or the app: a re-import whose source lacks a stored label keeps it. To remove or rename a label, edit the row's tags in the app's tag editor. `GET /reconciliation` and the chat `search_transactions` tool take `tag_prefix` (a namespace such as `line:`) to return only rows carrying a tag in that namespace, and so does the Read API's `GET /api/ext/v1/transactions` (v1.17.6). `share:<kind>` is live (v1.15.4; see "Co-owned home"); `loan:<slug>` is live (v1.15.5; see "Loans").
 - Tags are dynamic — any integer 0-100 is valid for `sXX` (e.g., `s0`, `s30`, `s100`)
 
-**Input vs. internal representation**: Tags are the *input mechanism*. Internally, each transaction stores two fields: `payer_person_id` (who paid), `payer_percentage` (their share, 0-100, always set), and `household` (budget-relevant to the couple, bool).
+**Input vs. internal representation**: Tags are the *input mechanism*. Internally, each transaction stores three fields: `payer_person_id` (who paid), `payer_percentage` (their share, 0-100, always set), and `household` (budget-relevant to the couple, bool).
 
 | Tags | `household` | `payer_percentage` | Type |
 |---|---|---|---|
@@ -163,7 +163,7 @@ Settlement and budget are separate concerns:
 
 ## User Identity
 
-Two named profiles (no authentication). Each person selects their identity once at first launch via a profile picker; the choice persists in localStorage across sessions. Each person uses their own laptop — identity switching is rare.
+Two named people. Each signs in on their own laptop with a password, or with a linked Apple ID; the session is a 7-day cookie, and the identity is held in memory only.
 
 ## Category Groups
 
