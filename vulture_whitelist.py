@@ -17,11 +17,7 @@ if TYPE_CHECKING:
 
     DashboardResponse.current_month_year  # response fields — serialized, never accessed as attributes
     DashboardResponse.current_month_month
-    DashboardResponse.current_month_total_household_spending
-    DashboardResponse.current_month_net_household_spending
     DashboardResponse.current_month_transaction_count
-    DashboardResponse.current_month_person_summaries
-    DashboardResponse.current_month_settlement
 
     # --- HTMLParser callbacks: called by HTMLParser.feed ---
 
@@ -113,13 +109,6 @@ if TYPE_CHECKING:
     ExportCapture.filed_as
     ExportResponse.exported_at
 
-    from src.interface.api.schemas.work import FirstViewLine, FirstViewResponse
-
-    FirstViewLine.project_id
-    FirstViewLine.project_title
-    FirstViewResponse.priority_list_writer_id
-    FirstViewResponse.priority_list_written_at
-
     # --- Read API fields: serialized by FastAPI for outside readers ---
 
     from src.interface.api.schemas.read_api import ReadMetaResponse, ReadTransaction
@@ -154,7 +143,6 @@ if TYPE_CHECKING:
     UndoResult.undone
     UndoResult.agent_value
     UndoResult.current_value
-    UndoResult.restored_value
     ImportResult.unchanged
     GroupComparison.current_month_amount
     GroupComparison.trailing_average

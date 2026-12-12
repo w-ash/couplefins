@@ -45,7 +45,6 @@ class IssuedToken:
 class ServicePrincipal:
     """Who a request with a service token acts as."""
 
-    token_id: UUID
     name: str
     role: str
     for_person_id: UUID | None
@@ -246,7 +245,6 @@ async def authenticate_token(
     await uow.service_tokens.save(token.used(now, route))
     await uow.commit()
     return ServicePrincipal(
-        token_id=token.id,
         name=token.name,
         role=token.role,
         for_person_id=token.for_person_id,

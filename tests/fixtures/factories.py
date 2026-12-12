@@ -579,7 +579,6 @@ def make_agent_context(
 ) -> WriteContext:
     """A write by the agent-write token "checker", acting for ``for_person``."""
     principal = ServicePrincipal(
-        token_id=uuid.uuid4(),
         name="checker",
         role="agent-write",
         for_person_id=for_person.id,
