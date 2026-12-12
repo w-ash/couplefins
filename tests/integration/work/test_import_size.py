@@ -21,7 +21,8 @@ from tests.integration.work._big_import import (
 from tests.integration.work._work import WorkApi, importer_token, send_import
 
 # The request's statements: the token check (3), the key, former ID, held place and
-# item, and link reads, the refs, the graph lock, and one insert per table.
+# item, and link reads, the persons (for deciders), the refs, the graph lock, and one
+# insert per table.
 MOST_STATEMENTS = 25
 
 

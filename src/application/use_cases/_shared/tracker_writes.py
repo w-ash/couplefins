@@ -34,6 +34,7 @@ from src.domain.entities.work import (
     TrackerChange,
     WorkItem,
     WorkLink,
+    check_decider,
     check_fallback,
     check_parent,
     descendants,
@@ -336,7 +337,7 @@ async def insert_item(
         WorkItem,
         **with_fields(named, {"pick": pick, **command.fields}),  # pyright: ignore[reportArgumentType]
     )
-    await require_fallback(uow, item)
+    await require_references(uow, item)
     saved = await uow.work_items.save(item)
     recorder.record_entity(ITEMS, None, saved, saved.id)
     return saved
@@ -416,11 +417,15 @@ async def _check_done(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
         )
 
 
-async def require_fallback(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
-    """Raise ValidationError unless the item's fallback is one of its own options."""
+async def require_references(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
+    """Raise ValidationError unless the item's fallback is one of its own options and
+    its decider is a person of the household (``check_decider``)."""
     if item.fallback_option_id is not None:
         option = await uow.work_items.get_by_id(item.fallback_option_id)
         as_validation_error(check_fallback, item, option)
+    if item.decided_by is not None:
+        persons = await uow.persons.get_all()
+        as_validation_error(check_decider, item, [p.id for p in persons])
 
 
 def check_status_move(
@@ -463,7 +468,7 @@ async def apply_item_changes(
     updated = patched(item, changes)
     if updated.status == "done" and item.status != "done":
         await _check_done(uow, updated)
-    await require_fallback(uow, updated)
+    await require_references(uow, updated)
     saved = await uow.work_items.save(updated)
     for name in changes:
         recorder.record(

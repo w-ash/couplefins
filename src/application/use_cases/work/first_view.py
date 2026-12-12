@@ -37,6 +37,7 @@ from attrs import define, evolve
 from src.application.use_cases.work.held import agent_changes_for, held_for
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.entities.work import (
+    BOTH,
     NOT_RECORDED,
     OPEN_STATUSES,
     UNFINISHED_STATUSES,
@@ -434,7 +435,7 @@ def _decisions(words: Words) -> tuple[list[Line], list[Line], int]:
             if (move := _your_move(words, d)) is not None:
                 mine.append((key, move))
             continue
-        shared = d.decided_by in {None, NOT_RECORDED, "both"}
+        shared = d.decided_by in {None, NOT_RECORDED, BOTH}
         if d.status != "open" or not (shared or d.decided_by == str(reader)):
             continue
         if view.state == "blocked":

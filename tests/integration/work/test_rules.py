@@ -3,6 +3,7 @@ and what a choice or a blocking project means for the work that follows."""
 
 from tests.integration.conftest import login_as_bob
 from tests.integration.work._work import (
+    WHY,
     WorkApi,
     error_code,
     importer_token,
@@ -290,3 +291,51 @@ async def test_task_blocked_by_a_project_starts_after_its_forecast_finish(
     assert items[plumbing]["forecast"] == "2099-03-01"
     assert items[tiles]["state"] == "blocked"
     assert items[tiles]["starts_after"] == "2099-03-01"
+
+
+async def test_a_decider_is_a_person_both_or_none(work: WorkApi) -> None:
+    """A decider by name, or on a task, is refused on every path; an open decision
+    with an unknown decider would show on neither person's first view."""
+    project = await work.create("project", "Fence")
+    for type_, decider in (("decision", "Alice"), ("task", work.alice_id)):
+        response = await work.post(
+            "/items",
+            {
+                "type": type_,
+                "title": "Which wood",
+                "parent_id": project,
+                "fields": {
+                    "decided_by": decider,
+                    **(
+                        {"owner_person_id": work.alice_id}
+                        if type_ == "decision"
+                        else {}
+                    ),
+                },
+            },
+        )
+        assert response.status_code == 422, (type_, response.text)
+    decision = await work.create("decision", "Which latch", project)
+    for decider in ("nobody", work.bob_id, "both"):
+        response = await work.client.patch(
+            f"/api/v1/work/items/{decision}",
+            json={"changes": {"decided_by": decider}, "why": WHY},
+            auth=work.auth,
+        )
+        assert response.status_code == (422 if decider == "nobody" else 200), decider
+    bearer = await importer_token(work)
+    imported = await send_import(
+        work.client,
+        bearer,
+        {
+            "items": [
+                {"key": "J1", "type": "project", "title": "Deck", "status": "open",
+                 "owner_person_id": work.alice_id},
+                {"key": "D1", "type": "decision", "title": "Boards", "status": "decided",
+                 "parent": "J1", "owner_person_id": work.alice_id, "outcome": "cedar",
+                 "decided_by": "Alice"},
+            ]
+        },
+    )  # fmt: skip
+    assert imported.status_code == 422, imported.text
+    assert "decider" in imported.json()["error"]["message"]

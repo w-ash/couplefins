@@ -89,7 +89,8 @@ and adds nothing, so a batch sent twice adds nothing the second time.
   `other`. Date `kind`: `start`, `finish`, `booked`, `started`.
 - A decision's `pick` defaults to `one`. Owners go on projects and decisions only.
 - `decided_by` is who may settle a decision: null (either person alone), `both`, or a
-  person's id. `not_recorded` marks a decided or final decision whose decider the old
+  person's id; anything else, or a decider on anything but a decision, is refused, here
+  and on every other write. `not_recorded` marks a decided or final decision whose decider the old
   record does not name; only the import sets it, and the app treats the decision as
   settled. The Work pages and the agent tools refuse it.
 - A link's key defaults to `<item>><blocker>`; a change's to a digest of its content.

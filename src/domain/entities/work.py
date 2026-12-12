@@ -85,6 +85,8 @@ REF_PREFIX: Final = "W-"
 # ``decided_by`` of a decided or final decision whose decider the old record does not
 # name. Only the import sets it; the rules read it as no rule (either person decides).
 NOT_RECORDED: Final = "not_recorded"
+# ``decided_by`` of a decision both people settle together.
+BOTH: Final = "both"
 
 
 def format_ref(ref: int) -> str:
@@ -210,6 +212,20 @@ def survivor(item_id: UUID, items: Mapping[UUID, WorkItem]) -> UUID:
         item_id = item.merged_into_id
         item = items.get(item_id)
     return item_id
+
+
+def check_decider(item: WorkItem, person_ids: Iterable[UUID]) -> None:
+    """Raise ValueError unless the item's decider is none (either person), both, not
+    recorded, or one of ``person_ids``, and only a decision has one."""
+    if item.decided_by is None:
+        return
+    if item.type != "decision":
+        raise ValueError("Only a decision has a decider")
+    if item.decided_by not in {BOTH, NOT_RECORDED, *map(str, person_ids)}:
+        raise ValueError(
+            f"A decider is either person (none), {BOTH}, or one person's id; "
+            f"not {item.decided_by!r}"
+        )
 
 
 def check_parent(item_type: ItemType, parent: WorkItem | None) -> None:

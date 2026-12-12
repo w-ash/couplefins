@@ -22,6 +22,7 @@ from src.application.use_cases._shared.tracker_writes import (
     require_item,
 )
 from src.domain.entities.work import (
+    BOTH,
     NOT_RECORDED,
     OPEN_STATUSES,
     ItemStatus,
@@ -30,8 +31,6 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-
-BOTH = "both"
 
 
 def landing_status(decision: WorkItem, chooser: UUID) -> ItemStatus:

@@ -149,7 +149,7 @@ def big_batch(  # ruff: ignore[too-many-locals] (one record kind per block)
             "status": "decided" if decided else ("open", "On hold")[d % 2],
             "parent": f"{prefix}J{d % projects}",
             "owner_person_id": owners[d % 2],
-            **({"decided_by": "Alice" if d % 2 else NOT_RECORDED} if decided else {}),
+            **({"decided_by": owners[0] if d % 2 else NOT_RECORDED} if decided else {}),
             **(
                 {
                     "firm_due": _day(d + 60),

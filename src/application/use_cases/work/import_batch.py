@@ -48,6 +48,7 @@ from src.domain.entities.work import (
     Place,
     SharedWith,
     WorkItem,
+    check_decider,
     check_fallback,
     check_parent,
     children,
@@ -331,16 +332,22 @@ def _build_item(
     )
 
 
-def _check_item(key: str, item: WorkItem, every: Mapping[UUID, WorkItem]) -> None:
+def _check_item(
+    key: str,
+    item: WorkItem,
+    every: Mapping[UUID, WorkItem],
+    person_ids: Sequence[UUID],
+) -> None:
     """The rules a constraint cannot state: the parent suits the type, a decided
-    decision names its choice, a decider not recorded is a decided or final
-    decision's, and a fallback is one of its own options."""
+    decision names its choice, a decider is a person or not recorded only on a
+    decided or final decision, and a fallback is one of its own options."""
 
     def get(item_id: UUID | None) -> WorkItem | None:
         return every.get(item_id) if item_id else None
 
     _built(f"Item {key}", check_parent, item.type, get(item.parent_id))
     _built(f"Item {key}", check_fallback, item, get(item.fallback_option_id))
+    _built(f"Item {key}", check_decider, item, person_ids)
     if item.type == "decision" and item.status in {"decided", "final"}:
         chosen = [
             o
@@ -405,8 +412,9 @@ async def import_batch(  # ruff: ignore[too-many-locals, too-many-statements]
     }
     held = await uow.work_items.get_by_ids(list(item_ids.held.values()))
     every = {i.id: i for i in [*held, *built.values()]}
+    person_ids = [p.id for p in await uow.persons.get_all()]
     for key, item in built.items():
-        _check_item(key, item, every)
+        _check_item(key, item, every, person_ids)
         rec.record_entity(ITEMS, None, item, item.id)
         if new_items[key].former_ids:
             rec.record(ITEMS, item.id, "former_ids", None, new_items[key].former_ids)
