@@ -733,7 +733,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-6** (v1.17.5, proposed): As a partner, I want to add and change parties and places, so that work names who does it and where.
 
-- Given `/work/records`, then it lists the parties with their kind and the places with what they are part of
+- Given `/work/records`, then it lists the parties grouped by kind (people, firms, agencies, groups, agents, other) and the places with what they are part of
+- Given about a hundred parties, when I type part of a name, another name, or a trade into "Find a party", then only the parties that match show, still grouped; given none match, then the page says so
 - Given I add a place, then it appears in the list, and an item can be put at it
 - Given I change a party or a place, then only the fields I changed are saved (component test)
 
