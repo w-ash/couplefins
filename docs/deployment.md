@@ -68,9 +68,8 @@ works only on the deployed app.
 
 Two details in that database URL matter:
 
-- **`+asyncpg`** — the app derives its migration URL by swapping this for
-  `+psycopg`. A bare `postgresql://` makes SQLAlchemy reach for psycopg2, which
-  is not installed.
+- **`+asyncpg`** — the app's connect arguments for the pooler are asyncpg's, and
+  it derives its migration URL by swapping this for `+psycopg`.
 - **the `-pooler` endpoint** — the app keys off that literal substring to switch
   to `NullPool` with the statement cache disabled, which PgBouncer's transaction
   pooling requires.
@@ -92,7 +91,7 @@ extracts that version's section from `CHANGELOG.md` (failing if there isn't
 one), publishes a GitHub Release, then runs `flyctl deploy --remote-only`.
 
 ```bash
-git tag v1.14.1 && git push origin main --tags
+git tag vX.Y.Z && git push origin main --tags
 ```
 
 Manual escape hatch: `fly deploy --ha=false`.
@@ -120,7 +119,7 @@ A failed migration fails startup, the health check never passes, and Fly aborts
 the release with the previous machine still serving — the same protection as a
 release command, without a second migration path to keep in step.
 
-Migrations 0020 to 0026 are new in this version, and production has never run them.
+Migrations 0020 to 0027 are new in this version, and production has never run them.
 One of them was edited in place while it was unreleased, so a development or scratch
 database that reached 0021 or later before the cutover is rebuilt from a fresh dump
 (`scripts/restore-test.sh --keep`), not upgraded.
@@ -227,15 +226,18 @@ The pages are checked against data shaped like the household's, on a throwaway c
 the maintainer uses; production keeps one record throughout. Each rehearsal starts fresh:
 
 1. `scripts/restore-test.sh --keep` restores the newest dump into a scratch database (or
-   `--target neon` into a scratch branch) and prints its name.
-2. Run the app against it with the tracker open:
-   `DATABASE__URL=<scratch URL with +asyncpg> TRACKER__OPEN=true pnpm dev`.
+   `--target neon` into a scratch branch) and prints its name as `host/database`, without
+   credentials.
+2. Compose the scratch URL with `+asyncpg` (`postgresql+asyncpg://USER:PASS@host/database`)
+   and run the app against it with the tracker closed (the import is refused once it is
+   open): `DATABASE__URL=<the step 2 URL> pnpm dev`.
 3. Make the importer's token on the scratch database:
-   `DATABASE__URL=<scratch URL> uv run python -m src.cli tokens create importer --role importer --expires 7d`.
+   `DATABASE__URL=<the step 2 URL> uv run python -m src.cli tokens create importer --role importer --expires 7d`.
 4. Run the private importer against `http://localhost:8001` with that token, then read
    `GET /api/ext/v1/tracker/checks` with it: `passed` must be true and the counts must
    match the importer's manifest.
-5. Check each Work page at phone and laptop width.
+5. Restart the app with `TRACKER__OPEN=true` and check each Work page at phone and laptop
+   width.
 6. Drop the scratch database (`dropdb`, or `neonctl branches delete`) when done, after a
    pass and after a failure.
 
@@ -266,7 +268,7 @@ Every step changes production, so the maintainer runs it. In order:
    The sync job needs a `sync` token and each writing agent an `agent-write` token; if
    one is missing, make it on the Settings page or with
    `uv run python -m src.cli tokens create <name> --role sync --expires 365d` (an agent:
-   `--role agent-write --for <person>`).
+   `--role agent-write --for <their name as shown in the app>`).
 7. **Revoke the importer:** `uv run python -m src.cli tokens revoke importer`. From
    step 6 on, the app refuses an import (409 `TRACKER_OPEN`) whatever the token.
 8. **Set the old tracker read-only** (outside this repo; nothing is deleted).
@@ -324,8 +326,9 @@ in production with `fly secrets set HOUSEHOLD__TIME_ZONE=<IANA name>`; it is kep
 of `fly.toml` because it says where the household lives. Stored times stay UTC. A name
 the zone database does not hold stops the app at boot.
 
-Secrets live in `fly secrets` and are never committed. See `.env.example` for
-the full variable surface.
+Secrets live in `fly secrets` and are never committed. `.env.example` lists the
+local settings, not `TRACKER__OPEN`, `CANONICAL_HOST`, `CORS_ORIGINS`, or
+`HOUSEHOLD__TIME_ZONE`.
 
 ## CI
 

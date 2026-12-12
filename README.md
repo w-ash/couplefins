@@ -1,6 +1,6 @@
 # Couplefins
 
-Shared finance reconciliation tool for couples. Each person uses their own Monarch Money account, tags shared expenses, and exports monthly CSVs. Couplefins replaces the spreadsheet for reconciling who owes whom and tracking shared budgets by category.
+Shared finance reconciliation tool for couples. Each person uses their own Monarch Money account, tags shared expenses, and exports monthly CSVs. Couplefins replaces the spreadsheet for reconciling who owes whom and tracking shared budgets by category. It also holds the household's shared work (projects, tasks, decisions) on its Work pages, which stay closed until the tracker is switched on.
 
 ## The Problem
 
@@ -14,7 +14,7 @@ Each person exports their Monarch CSV, uploads it, and reviews their shared tran
 
 - Python 3.14+
 - [uv](https://docs.astral.sh/uv/) for dependency management
-- Node.js 22+ and [pnpm](https://pnpm.io/) for the web UI
+- Node.js 24 and [pnpm](https://pnpm.io/) for the web UI
 - PostgreSQL 18 — either a [Neon](https://neon.tech) account (recommended) or a local install
 
 ## Database Setup
@@ -103,11 +103,11 @@ uv run basedpyright src/                # Type check
 # Frontend
 pnpm --prefix web dev                   # Vite dev server (port 5174)
 pnpm --prefix web test                  # Vitest
-pnpm --prefix web check                 # Biome lint + tsc
+pnpm --prefix web check                 # Biome lint + tsc (app and e2e) + vite build
 pnpm --prefix web generate             # Orval codegen from OpenAPI spec
 
 # Quality gate (run before committing)
-uv run ruff check . --fix && uv run ruff format . && uv run basedpyright src/ && uv run pytest
+uv run ruff check . --fix && uv run ruff format . && uv run basedpyright src/ && uv run vulture && uv run pytest
 pnpm --prefix web check && pnpm --prefix web test
 ```
 
@@ -116,19 +116,23 @@ pnpm --prefix web check && pnpm --prefix web test
 ```
 src/
 ├── domain/          # Pure business logic, entities, repository protocols
-├── application/     # Use case orchestration (Command/Result/UseCase pattern)
+├── application/     # Use cases (async functions run by execute_use_case), chat assistant
 ├── infrastructure/  # SQLAlchemy repos (PostgreSQL/asyncpg), CSV parsing
-├── interface/       # FastAPI route handlers
-└── config/          # Settings, constants, logging
+├── interface/       # FastAPI route handlers (api/), MCP endpoint for agents (mcp/)
+├── ops/             # Backups and the test restore
+├── config/          # Settings, constants, logging
+└── cli.py           # Token, password, and cutover-check commands
 
 web/src/
 ├── api/             # Fetch client, query client, generated hooks
 ├── components/      # Shared UI components
 ├── layouts/         # App shell, sidebar
-├── lib/             # Utilities, formatting, constants
+├── hooks/           # Shared hooks
+├── lib/             # Utilities, formatting, constants, identity and theme stores
 ├── pages/           # Route-level page components
-├── stores/          # Zustand stores (identity, theme)
 └── test/            # Test setup, utilities, providers
+
+web/e2e/             # Playwright specs
 
 tests/
 ├── unit/            # Domain + use case tests (mocked)
@@ -140,4 +144,6 @@ tests/
 
 - [Domain concepts](docs/domain.md) — Monarch Money conventions, reconciliation math, accounting model
 - [User flows](docs/user-flows.md) — Personas, monthly workflow, user stories with acceptance criteria
+- [The ext API](docs/ext-api.md) — The contract for the sync job and agents: routes, scopes, MCP tools
+- [Deployment](docs/deployment.md) — Fly.io, backups, the work tracker's cutover
 - [Project roadmap](docs/backlog/README.md) — Version matrix, infrastructure readiness, technical decisions
