@@ -17,9 +17,23 @@ class InMemoryRateLimiter[K: Hashable]:
         self._max = max_requests
         self._window = window_seconds
         self._counters: dict[K, tuple[float, int]] = {}
+        self._last_sweep = time.monotonic()
+
+    def _sweep(self, now: float) -> None:
+        """Drop counters whose window has ended, once per window, so keys a caller
+        makes up (names, addresses) cannot grow memory without bound."""
+        if now - self._last_sweep < self._window:
+            return
+        self._last_sweep = now
+        self._counters = {
+            key: entry
+            for key, entry in self._counters.items()
+            if now - entry[0] < self._window
+        }
 
     def check(self, key: K) -> None:
         now = time.monotonic()
+        self._sweep(now)
         entry = self._counters.get(key)
         if entry is None or now - entry[0] >= self._window:
             self._counters[key] = (now, 1)
@@ -30,6 +44,10 @@ class InMemoryRateLimiter[K: Hashable]:
                 f"Rate limit exceeded — max {self._max} requests per {self._window}s"
             )
         self._counters[key] = (window_start, count + 1)
+
+    def __len__(self) -> int:
+        """The number of keys with a live counter."""
+        return len(self._counters)
 
     def reset(self) -> None:
         self._counters.clear()
@@ -45,22 +63,26 @@ def client_address(request: Request) -> str:
 
 
 class LoginLimiter:
-    """Limit login attempts per name and per client address.
+    """Limit login attempts per name from one address, and per address.
 
     Every attempt counts, so a guesser cannot learn a password by spacing
-    failures between successes.
+    failures between successes. No limit covers a name across addresses: the
+    login page lists the names, so such a limit would let a stranger keep a
+    person from logging in with their correct password.
     """
 
     def __init__(self, config: AuthConfig) -> None:
         window = config.login_window_seconds
-        self._by_name = InMemoryRateLimiter[str](config.login_attempts_per_name, window)
+        self._by_name = InMemoryRateLimiter[tuple[str, str]](
+            config.login_attempts_per_name, window
+        )
         self._by_address = InMemoryRateLimiter[str](
             config.login_attempts_per_address, window
         )
 
     def check(self, name: str, address: str) -> None:
         self._by_address.check(address)
-        self._by_name.check(name.strip().casefold())
+        self._by_name.check((name.strip().casefold(), address))
 
 
 @cache

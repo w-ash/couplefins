@@ -157,9 +157,10 @@ would restart the machine into a startup path that needs that same database.
   and a session token carrying an older number is refused.
 - **The app refuses to start with `AUTH__COOKIE_SECURE=true` and no
   `AUTH__JWT_SECRET`**, because the development secret is public.
-- **Logins are rate-limited in memory**: 10 attempts per name and 30 per client
-  address (`Fly-Client-IP`) in each 15-minute window, right or wrong, answered
-  429 past that. A restart resets the counts. Each refused login logs
+- **Logins are rate-limited in memory**: 10 attempts per name from one client
+  address (`Fly-Client-IP`) and 30 per address in each 15-minute window, right or
+  wrong, answered 429 past that. No limit spans addresses, so a stranger's
+  guesses never lock a person out. A restart resets the counts. Each refused login logs
   `login_refused` with the name, address, and reason.
 - **Logs are stdout only** (`fly logs`). `LOGGING__FILE_PATH` is unset in
   production on purpose — a rotating file on an ephemeral disk is write-only.

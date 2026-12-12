@@ -74,8 +74,8 @@ class AuthConfig(BaseModel):
     cookie_name: str = "couplefins_session"
     cookie_secure: bool = False  # True in prod (HTTPS)
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
-    # Login attempts allowed in each window, per name and per client address.
-    # Tests and e2e runs, which log in many times, raise them.
+    # Login attempts allowed in each window, per name from one client address
+    # and per client address. The test suite raises them.
     login_attempts_per_name: int = 10
     login_attempts_per_address: int = 30
     login_window_seconds: int = 15 * 60

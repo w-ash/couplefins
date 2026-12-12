@@ -248,7 +248,9 @@ async def test_setup_couple_rejects_weak_password(client: AsyncClient) -> None:
     assert resp.status_code == 422
 
 
-async def test_login_is_limited_per_name(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_login_is_limited_per_name_and_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("AUTH__LOGIN_ATTEMPTS_PER_NAME", "2")
     async with app_client() as client:
         await setup_couple(client)
@@ -267,3 +269,11 @@ async def test_login_is_limited_per_name(monkeypatch: pytest.MonkeyPatch) -> Non
         assert refused.status_code == 429
         assert refused.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
         await _login(client, "Bob", _PW_BOB)
+
+        # Alice, from her own address, still logs in.
+        own = await client.post(
+            "/api/v1/auth/login",
+            json={"name": "Alice", "password": _PW_ALICE},
+            headers={"Fly-Client-IP": "198.51.100.7"},
+        )
+        assert own.status_code == 200

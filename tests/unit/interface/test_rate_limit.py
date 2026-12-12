@@ -4,7 +4,12 @@ import pytest
 
 from src.config.settings import AuthConfig
 from src.domain.exceptions import RateLimitExceededError
-from src.interface.api.rate_limit import LoginLimiter, client_address
+from src.interface.api import rate_limit
+from src.interface.api.rate_limit import (
+    InMemoryRateLimiter,
+    LoginLimiter,
+    client_address,
+)
 
 
 def _limiter(per_name: int = 2, per_address: int = 3) -> LoginLimiter:
@@ -19,9 +24,19 @@ def _limiter(per_name: int = 2, per_address: int = 3) -> LoginLimiter:
 def test_refuses_a_name_past_its_limit_in_any_case_or_spacing() -> None:
     limiter = _limiter()
     limiter.check("Alice", "1.1.1.1")
-    limiter.check(" alice ", "2.2.2.2")
+    limiter.check(" alice ", "1.1.1.1")
     with pytest.raises(RateLimitExceededError):
-        limiter.check("ALICE", "3.3.3.3")
+        limiter.check("ALICE", "1.1.1.1")
+
+
+def test_a_strangers_attempts_never_block_the_name_elsewhere() -> None:
+    limiter = _limiter(per_name=2, per_address=100)
+    for address in ("6.6.6.1", "6.6.6.2", "6.6.6.3"):
+        limiter.check("Alice", address)
+        limiter.check("Alice", address)
+        with pytest.raises(RateLimitExceededError):
+            limiter.check("Alice", address)
+    limiter.check("Alice", "1.1.1.1")
 
 
 def test_refuses_an_address_past_its_limit_across_names() -> None:
@@ -54,3 +69,18 @@ def test_client_address_prefers_fly_client_ip() -> None:
 def test_client_address_falls_back_to_the_socket_peer() -> None:
     assert client_address(_request({}, "10.0.0.1")) == "10.0.0.1"
     assert client_address(_request({}, None)) == "unknown"
+
+
+def test_counters_from_ended_windows_are_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: clock[0])
+    limiter = InMemoryRateLimiter[str](max_requests=1, window_seconds=60)
+    for name in ("a", "b", "c"):
+        limiter.check(name)
+
+    clock[0] += 61
+    limiter.check("d")
+
+    assert len(limiter) == 1
