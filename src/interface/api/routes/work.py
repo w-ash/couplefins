@@ -67,6 +67,7 @@ from src.interface.api.schemas.work import (
     UpdateItemRequest,
     UpdatePartyRequest,
     UpdatePlaceRequest,
+    WorkSummaryResponse,
 )
 
 router = APIRouter(tags=["work"])
@@ -122,6 +123,13 @@ async def get_first_view(user: CurrentUser) -> FirstViewResponse:
     """The first view for the person reading it, with every line of each section."""
     view = await execute_use_case(first_view, user.id)
     return FirstViewResponse.from_domain(view)
+
+
+@router.get("/work/summary")
+async def get_work_summary(user: CurrentUser) -> WorkSummaryResponse:
+    """The first view's Needs you, for the Home page: its count and its first line."""
+    view = await execute_use_case(first_view, user.id)
+    return WorkSummaryResponse.from_domain(view)
 
 
 @router.get("/work/tracker")

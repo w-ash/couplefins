@@ -52,7 +52,8 @@ import type {
   UndoResponse,
   UpdateItemRequest,
   UpdatePartyRequest,
-  UpdatePlaceRequest
+  UpdatePlaceRequest,
+  WorkSummaryResponse
 } from '../model';
 
 import { customFetch } from '../../client.ts';
@@ -383,6 +384,119 @@ export function useGetFirstView<TData = Awaited<ReturnType<typeof getFirstView>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetFirstViewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetWorkSummaryUrl = () => {
+
+
+
+
+  return `/api/v1/work/summary`
+}
+
+/**
+ * The first view's Needs you, for the Home page: its count and its first line.
+ * @summary Get Work Summary
+ */
+export const getWorkSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<WorkSummaryResponse> => {
+
+  return customFetch<WorkSummaryResponse>(getGetWorkSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkSummaryQueryKey = () => {
+    return [
+    `/api/v1/work/summary`
+    ] as const;
+    }
+
+
+export const getGetWorkSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getWorkSummary>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkSummary>>> = ({ signal }) => getWorkSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWorkSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkSummary>>>
+export type GetWorkSummaryQueryError = unknown
+
+
+/**
+ * The first view's Needs you, for the Home page: its count and its first line.
+ * @summary Get Work Summary
+ */
+export function useGetWorkSummary<TData = Awaited<ReturnType<typeof getWorkSummary>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The first view's Needs you, for the Home page: its count and its first line.
+ * @summary Get Work Summary
+ */
+export function useGetWorkSummary<TData = Awaited<ReturnType<typeof getWorkSummary>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The first view's Needs you, for the Home page: its count and its first line.
+ * @summary Get Work Summary
+ */
+export function useGetWorkSummary<TData = Awaited<ReturnType<typeof getWorkSummary>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The first view's Needs you, for the Home page: its count and its first line.
+ * @summary Get Work Summary
+ */
+export function useGetWorkSummary<TData = Awaited<ReturnType<typeof getWorkSummary>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWorkSummaryQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

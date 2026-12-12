@@ -502,6 +502,22 @@ class FirstViewResponse(BaseModel):
         )
 
 
+class WorkSummaryResponse(BaseModel):
+    """What needs the reader on the Work page: how many lines its Needs you section
+    holds, and the one that leads it."""
+
+    needs_you: int
+    lead: FirstViewLine | None
+
+    @classmethod
+    def from_domain(cls, view: FirstView) -> WorkSummaryResponse:
+        lines = view.needs_you
+        return cls(
+            needs_you=len(lines),
+            lead=FirstViewLine.from_domain(lines[0]) if lines else None,
+        )
+
+
 class UndoDoneResponse(BaseModel):
     """``applied``: the status came back. ``held``: the item changed since, so the undo
     waits for you on the review page with both values."""

@@ -293,3 +293,4 @@ export * from './validationErrorCtx.ts';
 export * from './versionResponse.ts';
 export * from './workItemResponse.ts';
 export * from './workLinkResponse.ts';
+export * from './workSummaryResponse.ts';

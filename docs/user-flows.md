@@ -691,7 +691,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-1** (v1.17.5, proposed): As a partner, I want a Work page with the first view, so that I see on one screen what needs me, what to decide, and where each project stands, and finish small things there.
 
-- Given the tracker is open, then Work appears in the sidebar and in the phone's More sheet; given it is closed, then Work is absent from both (closed: component test)
+- Given the tracker is open, then Work appears in the sidebar and in the phone's More sheet, and Home leads with a Work entry, linked to `/work`, that counts what needs me and shows the line that leads Needs you ("Nothing needs you" when none does); given it is closed, then Work is absent from all three (closed: component test)
 - Given I open `/work`, then it leads with Needs you: my tasks that are late, flagged, or dated within 14 days, then Proposed items for me to say yes or no to, then my other ready or underway tasks (those that most tasks wait on first); five lines show, and "Show N more" opens the rest
 - Given Needs you, then To decide follows: open decisions I can make now, ordered by how many tasks wait on each; one I decide alone shows as a line, a shared one where Bob has chosen shows "Your move", other shared ones sit behind one "Ours to decide (n)" line, and ones that wait on other items are a count
 - Given To decide, then Projects follows: every open project with its status, its forecast (or "Not known" with its reason), and a bar of its tasks done; the newest priority list orders them step by step and the rest follow, underway first; with no list, a new project still shows, and "Add a project" sits in this section

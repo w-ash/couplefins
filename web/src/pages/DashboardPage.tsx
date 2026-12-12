@@ -16,6 +16,7 @@ import {
   PersonalMonthHistory,
 } from "@/components/dashboard/MonthHistory";
 import { SettlementHero } from "@/components/dashboard/SettlementHero";
+import { WorkSummary } from "@/components/dashboard/WorkSummary";
 import { Loaded, Page } from "@/components/Page";
 import { EmptyStateActions, PageEmpty } from "@/components/PageStates";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -184,7 +185,8 @@ export function DashboardPage() {
         )
       }
     >
-      <div className="mb-6">
+      <div className="mb-6 space-y-4">
+        <WorkSummary />
         <SegmentedControl<DashboardScope>
           options={DASHBOARD_SCOPE_OPTIONS}
           value={scope}

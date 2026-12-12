@@ -42,7 +42,8 @@ import type {
   UndoResponse,
   UpdateItemRequest,
   UpdatePartyRequest,
-  UpdatePlaceRequest
+  UpdatePlaceRequest,
+  WorkSummaryResponse
 } from '../model';
 
 import {
@@ -66,6 +67,7 @@ import {
   getGetHistoryResponseMock,
   getGetPriorityListsResponseMock,
   getGetTrackerResponseMock,
+  getGetWorkSummaryResponseMock,
   getMergeItemResponseMock,
   getMoveItemResponseMock,
   getReopenDecisionResponseMock,
@@ -78,7 +80,7 @@ import {
   getUpdatePlaceResponseMock
 } from './work.faker.ts';
 
-export { getGetPriorityListsResponseMock, getCreatePriorityListResponseMock, getGetFirstViewResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getUndoDoneResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetHeldResponseMock, getSettleChangeResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getGetAreasResponseMock, getGetCostLinesResponseMock, getFileCaptureResponseMock, getDismissCaptureResponseMock, getGetAreaTrendsResponseMock } from './work.faker.ts';
+export { getGetPriorityListsResponseMock, getCreatePriorityListResponseMock, getGetFirstViewResponseMock, getGetWorkSummaryResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getUndoDoneResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetHeldResponseMock, getSettleChangeResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getGetAreasResponseMock, getGetCostLinesResponseMock, getFileCaptureResponseMock, getDismissCaptureResponseMock, getGetAreaTrendsResponseMock } from './work.faker.ts';
 
 
 export const getGetPriorityListsMockHandler = (overrideResponse?: PriorityListResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PriorityListResponse[]> | PriorityListResponse[]), options?: RequestHandlerOptions) => {
@@ -112,6 +114,18 @@ export const getGetFirstViewMockHandler = (overrideResponse?: FirstViewResponse 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetFirstViewResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetWorkSummaryMockHandler = (overrideResponse?: WorkSummaryResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<WorkSummaryResponse> | WorkSummaryResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/work/summary', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetWorkSummaryResponseMock(),
       { status: 200
       })
   }, options)
@@ -454,6 +468,7 @@ export const getWorkMock = () => [
   getGetPriorityListsMockHandler(),
   getCreatePriorityListMockHandler(),
   getGetFirstViewMockHandler(),
+  getGetWorkSummaryMockHandler(),
   getGetTrackerMockHandler(),
   getGetHistoryMockHandler(),
   getCreateItemMockHandler(),
