@@ -36,7 +36,7 @@ def _uow(capture: WorkCapture) -> AsyncMock:
     uow.captures.get_by_id.return_value = capture
     uow.work_items.get_by_id.return_value = PROJECT
     uow.work_items.get_for_update.return_value = TASK
-    uow.work_items.next_ref.return_value = 9
+    uow.work_items.next_refs.return_value = [9]
     uow.work_items.save.side_effect = lambda item: item
     return uow
 

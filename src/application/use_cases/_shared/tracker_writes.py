@@ -322,7 +322,7 @@ async def insert_item(
     pick: Pick | None = "one" if command.type == "decision" else None
     named = {
         "id": uuid4(),
-        "ref": await uow.work_items.next_ref(),
+        "ref": (await uow.work_items.next_refs(1))[0],
         "type": command.type,
         "title": command.title.strip(),
         "parent_id": command.parent_id,
@@ -342,22 +342,27 @@ async def insert_item(
 async def check_no_loop(
     uow: UnitOfWorkProtocol,
     *,
-    moved: Sequence[WorkItem] = (),
+    changed: Sequence[WorkItem] = (),
     added: Sequence[tuple[UUID, UUID]] = (),
-) -> list[WorkItem]:
+) -> tuple[list[WorkItem], list[WorkLink]]:
     """Under the graph lock, refuse a write that would close a loop (rule 1).
 
-    ``added`` holds new (item, blocker) pairs. Return every item, as stored.
+    ``changed`` holds items not yet saved: new ones, or ones with a new parent.
+    ``added`` holds new (item, blocker) pairs. Return every item (``changed`` as
+    given) and every active link, as read under the lock.
     """
     await uow.work_items.lock_graph()
-    items = await uow.work_items.list_all()
-    links = [(x.item_id, x.blocker_id) for x in await uow.work_links.list_active()]
-    loop = find_loop({i.id: i.parent_id for i in [*items, *moved]}, [*links, *added])
+    stored = await uow.work_items.list_all()
+    links = await uow.work_links.list_active()
+    by_id = {i.id: i for i in [*stored, *changed]}
+    loop = find_loop(
+        {i: x.parent_id for i, x in by_id.items()},
+        [*((x.item_id, x.blocker_id) for x in links), *added],
+    )
     if loop:
-        by_id = {i.id: i for i in items}
         names = [format_ref(by_id[i].ref) if i in by_id else str(i) for i in loop]
         raise LoopError(f"That would make a loop: {' -> '.join(names)}")
-    return items
+    return list(by_id.values()), links
 
 
 def new_date(
@@ -377,34 +382,25 @@ def new_date(
     )
 
 
-async def save_link(
-    uow: UnitOfWorkProtocol, recorder: ChangeRecorder, item_id: UUID, blocker: WorkItem
-) -> WorkLink:
-    """Make ``blocker`` block the item, and record it. The change is saved first: the
-    link names it."""
+def new_link(recorder: ChangeRecorder, item_id: UUID, blocker: WorkItem) -> WorkLink:
+    """A new link by which ``blocker`` blocks the item, its change recorded. Save the
+    change before the link: the link names it."""
     change = recorder.record(
         LINKS, item_id, "blocked_by", None, format_ref(blocker.ref)
     )
-    await recorder.save(uow)
-    return await uow.work_links.save(
-        WorkLink(
-            id=uuid4(),
-            item_id=item_id,
-            blocker_id=blocker.id,
-            added_change_id=change.id if change else None,
-            ended_change_id=None,
-        )
+    return WorkLink(
+        id=uuid4(),
+        item_id=item_id,
+        blocker_id=blocker.id,
+        added_change_id=change.id if change else None,
+        ended_change_id=None,
     )
 
 
-async def put_item_at(
-    uow: UnitOfWorkProtocol, recorder: ChangeRecorder, item_id: UUID, place: Place
-) -> ItemPlace:
-    """Put an item at a place, and record it."""
+def new_item_place(recorder: ChangeRecorder, item_id: UUID, place: Place) -> ItemPlace:
+    """A new record of an item at a place, its change recorded."""
     recorder.record(ITEM_PLACES, item_id, "place", None, place.name)
-    return await uow.work_item_places.save(
-        ItemPlace(id=uuid4(), item_id=item_id, place_id=place.id)
-    )
+    return ItemPlace(id=uuid4(), item_id=item_id, place_id=place.id)
 
 
 async def _check_done(uow: UnitOfWorkProtocol, item: WorkItem) -> None:

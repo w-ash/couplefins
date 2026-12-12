@@ -21,7 +21,7 @@ PROJECT = make_work_item(
 def _uow() -> AsyncMock:
     uow = make_mock_uow()
     uow.work_items.get_by_id.return_value = PROJECT
-    uow.work_items.next_ref.return_value = 7
+    uow.work_items.next_refs.return_value = [7]
     uow.work_items.save.side_effect = lambda item: item
     return uow
 

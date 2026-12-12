@@ -9,6 +9,10 @@ time. A new item's former ID already in use is refused, and so is a batch that w
 close a loop. Each change records actor kind and channel ``import``; a dated change from
 the old tracker keeps its own date. The import is the one tracker write allowed while the
 tracker is closed.
+
+The whole batch is checked in memory first, its changes recorded in the order the
+records are checked. Then it is written with a fixed number of statements, whatever its
+size: one read per kind of lookup, one for all the new refs, and one insert per table.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -28,12 +32,14 @@ from src.application.use_cases._shared.tracker_writes import (
     WriteContext,
     check_no_loop,
     new_date,
-    put_item_at,
-    save_link,
+    new_item_place,
+    new_link,
 )
 from src.domain.entities.work import (
     NOT_RECORDED,
     DateKind,
+    ItemDate,
+    ItemPlace,
     ItemStatus,
     ItemType,
     Party,
@@ -243,13 +249,10 @@ def _item_refs(batch: ImportBatch) -> set[str]:
     return {k for k in named if k}
 
 
-async def _add_parties(
-    uow: UnitOfWorkProtocol,
-    rec: ChangeRecorder,
-    parties: Mapping[str, ImportParty],
-    ids: _Ids,
-    now: datetime,
-) -> int:
+def _new_parties(
+    rec: ChangeRecorder, parties: Mapping[str, ImportParty], ids: _Ids
+) -> list[Party]:
+    added: list[Party] = []
     for key, p in parties.items():
         if key not in ids.new:
             continue
@@ -267,19 +270,15 @@ async def _add_parties(
             license=p.license,
             person_id=p.person_id,
         )
-        await uow.parties.save(party)
-        await uow.tracker_imports.add("parties", key, party.id, now)
         rec.record_entity(PARTIES, None, party, party.id)
-    return len(ids.new)
+        added.append(party)
+    return added
 
 
-async def _add_places(
-    uow: UnitOfWorkProtocol,
-    rec: ChangeRecorder,
-    places: Mapping[str, ImportPlace],
-    ids: _Ids,
-    now: datetime,
-) -> int:
+def _new_places(
+    rec: ChangeRecorder, places: Mapping[str, ImportPlace], ids: _Ids
+) -> list[Place]:
+    added: list[Place] = []
     for key, pl in places.items():
         if key not in ids.new:
             continue
@@ -292,10 +291,9 @@ async def _add_places(
             part_of_id=ids.get(pl.part_of),
             area_key=pl.area_key,
         )
-        await uow.places.save(place)
-        await uow.tracker_imports.add("places", key, place.id, now)
         rec.record_entity(PLACES, None, place, place.id)
-    return len(ids.new)
+        added.append(place)
+    return added
 
 
 def _build_item(
@@ -357,7 +355,7 @@ def _check_item(key: str, item: WorkItem, every: Mapping[UUID, WorkItem]) -> Non
         )
 
 
-async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-many-statements]
+async def import_batch(  # ruff: ignore[too-many-locals, too-many-statements]
     uow: UnitOfWorkProtocol, ctx: WriteContext, batch: ImportBatch
 ) -> ImportResult:
     """Apply one batch whole or not at all; a key already held adds nothing."""
@@ -369,7 +367,6 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
     items = _unique(batch.items, lambda r: r.key, "items")
     links = _unique(batch.links, lambda r: r.stable_key, "links")
     changes = _unique(batch.changes, lambda r: r.stable_key, "changes")
-    added: dict[str, int] = dict.fromkeys(KINDS, 0)
     now = ctx.at
     imports = uow.tracker_imports
     # Keys this batch sends or names; a key from an earlier batch resolves too.
@@ -385,70 +382,64 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
         await imports.find("places", sorted(place_keys)), list(places), "place"
     )
     item_ids = _Ids(await imports.find("items", sorted(item_keys)), list(items), "item")
+    held_links = await imports.find("links", list(links))
+    held_changes = await imports.find("changes", list(changes))
     new_items = {k: v for k, v in items.items() if k in item_ids.new}
     formers = [f for i in new_items.values() for f in i.former_ids]
     if len(formers) != len(set(formers)):
         raise ValidationError("A former ID appears twice in the batch")
+    in_use = await uow.former_ids.items_for(formers)
     for former in formers:
-        if await uow.former_ids.item_for(former) is not None:
+        if former in in_use:
             raise ValidationError(f"Former ID {former} is already in use")
 
-    added["parties"] = await _add_parties(uow, rec, parties, party_ids, now)
-    added["places"] = await _add_places(uow, rec, places, place_ids, now)
-    every_place = {p.id: p for p in await uow.places.list_all()}
+    new_parties = _new_parties(rec, parties, party_ids)
+    new_places = _new_places(rec, places, place_ids)
+    held_places = await uow.places.get_by_ids(list(place_ids.held.values()))
+    every_place = {p.id: p for p in [*held_places, *new_places]}
 
+    refs = await uow.work_items.next_refs(len(new_items))
     built = {
-        key: _build_item(
-            it,
-            item_ids.new[key],
-            await uow.work_items.next_ref(),
-            item_ids,
-            party_ids,
-            now,
-        )
-        for key, it in new_items.items()
+        key: _build_item(it, item_ids.new[key], ref, item_ids, party_ids, now)
+        for (key, it), ref in zip(new_items.items(), refs, strict=True)
     }
     held = await uow.work_items.get_by_ids(list(item_ids.held.values()))
     every = {i.id: i for i in [*held, *built.values()]}
     for key, item in built.items():
         _check_item(key, item, every)
-        await uow.work_items.save(item)
-        await imports.add("items", key, item.id, now)
         rec.record_entity(ITEMS, None, item, item.id)
-        for former in new_items[key].former_ids:
-            await uow.former_ids.add(former, item.id)
         if new_items[key].former_ids:
             rec.record(ITEMS, item.id, "former_ids", None, new_items[key].former_ids)
-    added["items"] = len(built)
 
-    held_links = await imports.find("links", list(links))
     plan = [
         (key, item_ids.must(link.item), item_ids.must(link.blocker))
         for key, link in links.items()
         if key not in held_links
     ]
-    by_id = {
-        i.id: i for i in await check_no_loop(uow, added=[(i, b) for _, i, b in plan])
-    }
-    active = {(x.item_id, x.blocker_id) for x in await uow.work_links.list_active()}
-    for key, item_id, blocker_id in plan:
-        if (item_id, blocker_id) not in active:
-            link = await save_link(uow, rec, item_id, by_id[blocker_id])
-            await imports.add("links", key, link.id, now)
-            added["links"] += 1
+    all_items, active = await check_no_loop(
+        uow, changed=list(built.values()), added=[(i, b) for _, i, b in plan]
+    )
+    by_id = {i.id: i for i in all_items}
+    active_pairs = {(x.item_id, x.blocker_id) for x in active}
+    new_links = [
+        (key, new_link(rec, item_id, by_id[blocker_id]))
+        for key, item_id, blocker_id in plan
+        if (item_id, blocker_id) not in active_pairs
+    ]
 
+    dates: list[ItemDate] = []
+    at_places: list[ItemPlace] = []
     for key, it in new_items.items():
         item_id = item_ids.new[key]
         for d in it.dates:
-            await uow.work_dates.save(
-                new_date(item_id, d.kind, d.value, d.source, d.confirmed_on)
-            )
+            dates.append(new_date(item_id, d.kind, d.value, d.source, d.confirmed_on))
             rec.record(DATES, item_id, d.kind, None, d.value)
-        for place_key in it.places:
-            place = every_place[place_ids.must(place_key)]
-            await put_item_at(uow, rec, item_id, place)
+        at_places.extend(
+            new_item_place(rec, item_id, every_place[place_ids.must(k)])
+            for k in it.places
+        )
 
-    held_changes = await imports.find("changes", list(changes))
+    new_changes: list[tuple[str, UUID]] = []
     for key, c in changes.items():
         if key in held_changes:
             continue
@@ -464,10 +455,32 @@ async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-
             force=True,
         )
         if change is not None:
-            await imports.add("changes", key, change.id, now)
-            added["changes"] += 1
+            new_changes.append((key, change.id))
+
+    # Each table after the tables its rows name.
+    await uow.parties.add_batch(new_parties)
+    await uow.places.add_batch(new_places)
+    await uow.work_items.add_batch(list(built.values()))
+    await uow.former_ids.add_batch([
+        (f, item_ids.new[key]) for key, it in new_items.items() for f in it.former_ids
+    ])
     await rec.save(uow)
+    await uow.work_links.add_batch([link for _, link in new_links])
+    await uow.work_dates.add_batch(dates)
+    await uow.work_item_places.add_batch(at_places)
+    # The record each new key names, by kind.
+    keyed = {
+        "parties": list(party_ids.new.items()),
+        "places": list(place_ids.new.items()),
+        "items": list(item_ids.new.items()),
+        "links": [(key, link.id) for key, link in new_links],
+        "changes": new_changes,
+    }
+    await imports.add_batch(
+        [(kind, key, i) for kind, rows in keyed.items() for key, i in rows], now
+    )
     await uow.commit()
+    added = {k: len(keyed[k]) for k in KINDS}
     totals = {
         "items": len(items),
         "links": len(links),

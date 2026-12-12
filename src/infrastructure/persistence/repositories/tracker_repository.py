@@ -1,9 +1,12 @@
 """SQLAlchemy repositories of the work tracker. None has a delete (rule 7)."""
 
+from collections.abc import Sequence
 from datetime import datetime
+from typing import cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, select, text
+from sqlalchemy import ColumnElement, bindparam, func, insert, inspect, select, text
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.work import (
@@ -31,6 +34,7 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import NotFoundError
 from src.domain.literals import parse_literal
+from src.infrastructure.persistence.models.base import Base
 from src.infrastructure.persistence.models.work_models import (
     WORK_ITEM_REF_SEQ,
     NoticeEventModel,
@@ -70,7 +74,52 @@ def _names(value: str) -> tuple[str, ...]:
     return tuple(n for n in value.split("\n") if n)
 
 
-class WorkItemRepository(NoDeleteRepository[WorkItem, WorkItemModel]):
+async def _insert_all(
+    session: AsyncSession, model_class: type[Base], models: Sequence[Base]
+) -> None:
+    """Insert new rows of one table in one statement, whatever their number.
+
+    Each column goes as one array, and ``unnest ... WITH ORDINALITY`` turns the arrays
+    back into rows in the list's order, so an identity column numbers them in that
+    order. A column the database fills (an identity) is left out. Pending ORM rows are
+    flushed first, so rows this insert names exist.
+    """
+    if not models:
+        return
+    await session.flush()
+    columns = [c for c in inspect(model_class).columns if c.identity is None]
+    names = [c.name for c in columns]
+    arrays = [
+        bindparam(
+            f"col_{i}",
+            [cast(object, getattr(m, c.key)) for m in models],
+            type_=ARRAY(c.type),
+        )
+        for i, c in enumerate(columns)
+    ]
+    rows = (
+        func
+        .unnest(*arrays)
+        .table_valued(*names, with_ordinality="row_order")
+        .render_derived(name="new_rows")
+    )
+    picked: list[ColumnElement[object]] = [rows.c[n] for n in names]
+    await session.execute(
+        insert(model_class).from_select(
+            names, select(*picked).order_by(rows.c["row_order"])
+        )
+    )
+
+
+class _TrackerRepository[TEntity, TModel: Base](NoDeleteRepository[TEntity, TModel]):
+    async def add_batch(self, entities: Sequence[TEntity]) -> None:
+        """Insert new records in one statement."""
+        await _insert_all(
+            self._session, self._model_class, [self._to_model(e) for e in entities]
+        )
+
+
+class WorkItemRepository(_TrackerRepository[WorkItem, WorkItemModel]):
     _model_class = WorkItemModel
 
     @staticmethod
@@ -143,12 +192,13 @@ class WorkItemRepository(NoDeleteRepository[WorkItem, WorkItemModel]):
         stmt = select(WorkItemModel).order_by(WorkItemModel.ref)
         return await self._many(stmt)
 
-    async def next_ref(self) -> int:
-        return int(
-            (
-                await self._session.execute(select(WORK_ITEM_REF_SEQ.next_value()))
-            ).scalar_one()
+    async def next_refs(self, count: int) -> list[int]:
+        if not count:
+            return []
+        stmt = select(WORK_ITEM_REF_SEQ.next_value()).select_from(
+            func.generate_series(1, count)
         )
+        return sorted(int(r) for r in (await self._session.execute(stmt)).scalars())
 
     async def get_for_update(self, id: UUID) -> WorkItem | None:
         stmt = (
@@ -165,7 +215,7 @@ class WorkItemRepository(NoDeleteRepository[WorkItem, WorkItemModel]):
         )
 
 
-class ItemDateRepository(NoDeleteRepository[ItemDate, WorkItemDateModel]):
+class ItemDateRepository(_TrackerRepository[ItemDate, WorkItemDateModel]):
     _model_class = WorkItemDateModel
 
     @staticmethod
@@ -200,7 +250,7 @@ class ItemDateRepository(NoDeleteRepository[ItemDate, WorkItemDateModel]):
         return await self._one(stmt)
 
 
-class WorkLinkRepository(NoDeleteRepository[WorkLink, WorkLinkModel]):
+class WorkLinkRepository(_TrackerRepository[WorkLink, WorkLinkModel]):
     _model_class = WorkLinkModel
 
     @staticmethod
@@ -228,7 +278,7 @@ class WorkLinkRepository(NoDeleteRepository[WorkLink, WorkLinkModel]):
         return await self._many(stmt)
 
 
-class ItemPlaceRepository(NoDeleteRepository[ItemPlace, WorkItemPlaceModel]):
+class ItemPlaceRepository(_TrackerRepository[ItemPlace, WorkItemPlaceModel]):
     _model_class = WorkItemPlaceModel
 
     @staticmethod
@@ -271,11 +321,23 @@ class FormerIdRepository:
         model = await self._session.get(WorkItemFormerIdModel, former_id)
         return UUID(model.item_id) if model else None
 
-    async def add(self, former_id: str, item_id: UUID) -> None:
-        self._session.add(
-            WorkItemFormerIdModel(former_id=former_id, item_id=str(item_id))
+    async def items_for(self, former_ids: Sequence[str]) -> dict[str, UUID]:
+        if not former_ids:
+            return {}
+        stmt = select(WorkItemFormerIdModel).where(
+            WorkItemFormerIdModel.former_id.in_(former_ids)
         )
-        await self._session.flush()
+        return {
+            m.former_id: UUID(m.item_id)
+            for m in (await self._session.execute(stmt)).scalars()
+        }
+
+    async def add_batch(self, pairs: Sequence[tuple[str, UUID]]) -> None:
+        await _insert_all(
+            self._session,
+            WorkItemFormerIdModel,
+            [WorkItemFormerIdModel(former_id=f, item_id=str(i)) for f, i in pairs],
+        )
 
     async def move(self, former_id: str, item_id: UUID) -> None:
         model = await self._session.get(WorkItemFormerIdModel, former_id)
@@ -285,7 +347,7 @@ class FormerIdRepository:
         await self._session.flush()
 
 
-class PartyRepository(NoDeleteRepository[Party, PartyModel]):
+class PartyRepository(_TrackerRepository[Party, PartyModel]):
     _model_class = PartyModel
 
     @staticmethod
@@ -323,7 +385,7 @@ class PartyRepository(NoDeleteRepository[Party, PartyModel]):
         return await self._many(stmt)
 
 
-class PlaceRepository(NoDeleteRepository[Place, PlaceModel]):
+class PlaceRepository(_TrackerRepository[Place, PlaceModel]):
     _model_class = PlaceModel
 
     @staticmethod
@@ -436,7 +498,7 @@ class PriorityListRepository:
         return entity
 
 
-class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeModel]):
+class TrackerChangeRepository(_TrackerRepository[TrackerChange, TrackerChangeModel]):
     _model_class = TrackerChangeModel
 
     def __init__(self, session: AsyncSession) -> None:
@@ -498,11 +560,10 @@ class TrackerChangeRepository(NoDeleteRepository[TrackerChange, TrackerChangeMod
             agent_label=entity.agent_label,
         )
 
-    async def add_batch(self, changes: list[TrackerChange]) -> None:
-        self._session.add_all([self._to_model(c) for c in changes])
-        await self._session.flush()
-        if changes:
-            self.last_written = str(changes[-1].id)
+    async def add_batch(self, entities: Sequence[TrackerChange]) -> None:
+        await super().add_batch(entities)
+        if entities:
+            self.last_written = str(entities[-1].id)
 
     async def save(self, entity: TrackerChange) -> TrackerChange:
         saved = await super().save(entity)
@@ -568,13 +629,22 @@ class TrackerImportRepository:
             for m in (await self._session.execute(stmt)).scalars()
         }
 
-    async def add(self, kind: str, key: str, record_id: UUID, at: datetime) -> None:
-        self._session.add(
-            TrackerImportKeyModel(
-                kind=kind, key=key, record_id=str(record_id), imported_at=at.isoformat()
-            )
+    async def add_batch(
+        self, rows: Sequence[tuple[str, str, UUID]], at: datetime
+    ) -> None:
+        await _insert_all(
+            self._session,
+            TrackerImportKeyModel,
+            [
+                TrackerImportKeyModel(
+                    kind=kind,
+                    key=key,
+                    record_id=str(record_id),
+                    imported_at=at.isoformat(),
+                )
+                for kind, key, record_id in rows
+            ],
         )
-        await self._session.flush()
 
 
 class CaptureRepository(NoDeleteRepository[WorkCapture, WorkCaptureModel]):

@@ -87,7 +87,7 @@ async def move_item(
     if item_type not in {"project", "decision"}:
         changes["owner_person_id"] = None
     moved = patched(item, changes)
-    await check_no_loop(uow, moved=[moved])
+    await check_no_loop(uow, changed=[moved])
     saved = await uow.work_items.save(moved)
     for name in ("type", "parent_id", "pick", "owner_person_id"):
         recorder.record(
@@ -118,7 +118,7 @@ async def merge_items(
     formers = (await uow.former_ids.list_all()).get(absorbed.id, [])
     ref = format_ref(absorbed.ref)
     if await uow.former_ids.item_for(ref) is None:
-        await uow.former_ids.add(ref, survivor.id)
+        await uow.former_ids.add_batch([(ref, survivor.id)])
     for former in formers:
         await uow.former_ids.move(former, survivor.id)
     moved_ids = [ref, *formers]

@@ -15,9 +15,9 @@ from src.application.use_cases._shared.tracker_writes import (
     WriteContext,
     check_no_loop,
     new_date,
-    put_item_at,
+    new_item_place,
+    new_link,
     require_item,
-    save_link,
 )
 from src.domain.entities.work import DateKind, ItemDate, ItemPlace, WorkLink, format_ref
 from src.domain.exceptions import ValidationError
@@ -34,18 +34,16 @@ async def add_link(
     item = await require_item(uow, item_id)
     blocker = await require_item(uow, blocker_id)
     # The loop check takes the graph lock, so a link a parallel write added is seen.
-    await check_no_loop(uow, added=[(item.id, blocker.id)])
+    _, active = await check_no_loop(uow, added=[(item.id, blocker.id)])
     existing = next(
-        (
-            x
-            for x in await uow.work_links.list_active()
-            if x.item_id == item.id and x.blocker_id == blocker.id
-        ),
+        (x for x in active if x.item_id == item.id and x.blocker_id == blocker.id),
         None,
     )
     if existing is not None:
         return existing
-    saved = await save_link(uow, recorder, item.id, blocker)
+    link = new_link(recorder, item.id, blocker)
+    await recorder.save(uow)
+    saved = await uow.work_links.save(link)
     await uow.commit()
     return saved
 
@@ -141,7 +139,7 @@ async def add_item_place(
     existing = await _active_place(uow, item_id, place_id)
     if existing is not None:
         return existing
-    saved = await put_item_at(uow, recorder, item_id, place)
+    saved = await uow.work_item_places.save(new_item_place(recorder, item_id, place))
     await recorder.save(uow)
     await uow.commit()
     return saved
