@@ -96,10 +96,13 @@ and adds nothing, so a batch sent twice adds nothing the second time.
 - A link's key defaults to `<item>><blocker>`; a change's to a digest of its content.
   A change's `at` is a date (midnight UTC) or a time; it keeps that date in the log.
   Every imported change is recorded as the import's.
-- Refused: a new item's former ID already in use, two records with one key, a key that
-  names nothing, an option not under a decision, a decided decision with no chosen
-  option or outcome, `decided_by` `not_recorded` on anything but a decided or final
-  decision, and a batch that would close a loop.
+- Refused, as a single write refuses them: a new item's former ID already in use or one
+  that reads as a ref (`W-1`, `12`), two records with one key, a key that names nothing,
+  an option not under a decision, open work under a merged item, an item merged into
+  itself, a party or place inside itself, two dates of one kind on an item, a change
+  whose `why` is blank, a decided decision with no chosen option or outcome,
+  `decided_by` `not_recorded` on anything but a decided or final decision, and a batch
+  that would close a loop.
 
 Reply:
 

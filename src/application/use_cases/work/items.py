@@ -4,8 +4,6 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from uuid import UUID
 
-from attrs import evolve
-
 from src.application.use_cases._shared.tracker_writes import (
     ITEMS,
     ChangeRecorder,
@@ -92,7 +90,7 @@ async def move_item(
     """Promote, demote, or re-parent: a new type and parent. The ref never changes."""
     recorder = ChangeRecorder.start(ctx)
     item = await require_item(uow, item_id)
-    await check_item_parent(uow, item_type, parent_id)
+    await check_item_parent(uow, item_type, parent_id, item.status)
     kids = children(item.id, await uow.work_items.list_all())
     if item_type != "decision" and any(k.type == "option" for k in kids):
         raise ValidationError("Only a decision holds options")
@@ -126,15 +124,15 @@ async def merge_items(
     Raise ValidationError while anything under the absorbed item is still open.
     """
     recorder = ChangeRecorder.start(ctx)
-    if absorbed_id == survivor_id:
-        raise ValidationError("An item cannot be merged into itself")
     absorbed = await require_item(uow, absorbed_id)
     survivor = await require_item(uow, survivor_id)
+    merged = patched(absorbed, {"status": "merged", "merged_into_id": survivor.id})
     if survivor.is_closed:
         raise ValidationError("Merge into an item that is still open")
     kids = children(absorbed.id, await uow.work_items.list_all())
     if any(not k.is_closed for k in kids):
         raise ValidationError("Move or close the items under it before merging")
+    await check_no_loop(uow, changed=[merged])
     formers = (await uow.former_ids.list_all()).get(absorbed.id, [])
     ref = format_ref(absorbed.ref)
     if await uow.former_ids.item_for(ref) is None:
@@ -142,8 +140,6 @@ async def merge_items(
     for former in formers:
         await uow.former_ids.move(former, survivor.id)
     moved_ids = [ref, *formers]
-    merged = evolve(absorbed, status="merged", merged_into_id=survivor.id)
-    await check_no_loop(uow, changed=[merged])
     await uow.work_items.save(merged)
     recorder.record(ITEMS, absorbed.id, "status", absorbed.status, "merged")
     recorder.record(ITEMS, absorbed.id, "merged_into_id", None, survivor.id)

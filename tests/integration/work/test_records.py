@@ -3,6 +3,7 @@
 import pytest
 
 from tests.integration.work._work import (
+    WHY,
     WorkApi,
     error_code,
     importer_token,
@@ -215,3 +216,24 @@ async def test_a_field_sent_twice_gets_422(
     assert error_code(response) == "VALIDATION_ERROR"
     assert f"Give {twice} once" in response.json()["error"]["message"]
     assert await work.items() == {}
+
+
+async def test_a_party_cannot_be_a_member_of_itself(work: WorkApi) -> None:
+    groups = []
+    for name in ("Crew", "Team"):
+        response = await work.post("/parties", {"name": name, "kind": "group"})
+        assert response.status_code == 201, response.text
+        groups.append(response.json()["id"])
+    crew, team = groups
+    joined = await work.client.patch(
+        f"/api/v1/work/parties/{crew}",
+        json={"changes": {"member_of_id": team}, "why": WHY},
+        auth=work.auth,
+    )
+    assert joined.status_code == 200, joined.text
+    loop = await work.client.patch(
+        f"/api/v1/work/parties/{team}",
+        json={"changes": {"member_of_id": crew}, "why": WHY},
+        auth=work.auth,
+    )
+    assert loop.status_code == 422, loop.text

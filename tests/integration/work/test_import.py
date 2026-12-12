@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from src.domain.service_tokens import RoleSpec
 from src.interface.api.app import create_app
 from tests.integration.api._tokens import (
@@ -524,3 +526,56 @@ async def test_only_the_import_records_a_decider_as_not_recorded(
     )
     assert created.status_code == 422
     assert "Only the import" in created.json()["error"]["message"]
+
+
+def _task(key: str, parent: str, **fields: Any) -> dict[str, Any]:
+    return {"key": key, "type": "task", "title": f"Task {key}", "status": "open",
+            "parent": parent, **fields}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("batch", "words"),
+    [
+        (
+            {"items": [_task("M1", "J1", status="merged", merged_into="M2"),
+                       _task("M2", "J1"), _task("C1", "M1")]},
+            "merged",
+        ),
+        ({"items": [_task("M3", "J1", status="merged", merged_into="M3")]}, "merged"),
+        (
+            {"places": [{"key": "A", "name": "A", "part_of": "B"},
+                        {"key": "B", "name": "B", "part_of": "A"}]},
+            "inside itself",
+        ),
+        (
+            {"parties": [{"key": "X", "name": "X", "kind": "group", "member_of": "Y"},
+                         {"key": "Y", "name": "Y", "kind": "group", "member_of": "X"}]},
+            "inside itself",
+        ),
+        ({"items": [_task("F1", "J1", former_ids=["W-1"])]}, "reads as a ref"),
+        (
+            {"items": [_task("D1", "J1", dates=[
+                {"kind": "start", "value": "2027-01-01"},
+                {"kind": "start", "value": "2027-02-01"}])]},
+            "given twice",
+        ),
+        (
+            {"changes": [{"item": "J1", "at": "2026-11-01", "field": "title",
+                          "old_value": "a", "new_value": "b", "why": " "}]},
+            "why",
+        ),
+    ],
+)  # fmt: skip
+async def test_the_import_refuses_what_a_single_write_refuses(
+    work: WorkApi, batch: dict[str, Any], words: str
+) -> None:
+    bearer = await importer_token(work)
+    assert (await send_import(work.client, bearer, _batch(work.alice_id))).is_success
+    before = await read_checks(work.client, bearer)
+
+    response = await send_import(work.client, bearer, batch)
+
+    assert response.status_code == 422, response.text
+    assert error_code(response) == "VALIDATION_ERROR"
+    assert words in response.json()["error"]["message"]
+    assert await read_checks(work.client, bearer) == before

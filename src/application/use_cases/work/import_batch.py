@@ -50,6 +50,7 @@ from src.domain.entities.work import (
     WorkItem,
     check_decider,
     check_fallback,
+    check_not_inside_itself,
     check_parent,
     children,
     format_ref,
@@ -332,6 +333,13 @@ def _build_item(
     )
 
 
+def _check_nesting(kind: str, parent_of: Mapping[UUID, UUID | None]) -> None:
+    """No new party or place is inside itself. A held record names no new one, so such
+    a loop runs through new records only."""
+    for record_id in parent_of:
+        _built(f"A new {kind}", check_not_inside_itself, record_id, parent_of, kind)
+
+
 def _check_item(
     key: str,
     item: WorkItem,
@@ -345,7 +353,7 @@ def _check_item(
     def get(item_id: UUID | None) -> WorkItem | None:
         return every.get(item_id) if item_id else None
 
-    _built(f"Item {key}", check_parent, item.type, get(item.parent_id))
+    _built(f"Item {key}", check_parent, item.type, get(item.parent_id), item.status)
     _built(f"Item {key}", check_fallback, item, get(item.fallback_option_id))
     _built(f"Item {key}", check_decider, item, person_ids)
     if item.type == "decision" and item.status in {"decided", "final"}:
@@ -402,6 +410,8 @@ async def import_batch(  # ruff: ignore[too-many-locals, too-many-statements]
 
     new_parties = _new_parties(rec, parties, party_ids)
     new_places = _new_places(rec, places, place_ids)
+    _check_nesting("party", {p.id: p.member_of_id for p in new_parties})
+    _check_nesting("place", {p.id: p.part_of_id for p in new_places})
     held_places = await uow.places.get_by_ids(list(place_ids.held.values()))
     every_place = {p.id: p for p in [*held_places, *new_places]}
 

@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from uuid import UUID, uuid4
 
+from src.application.use_cases._shared.command_validators import as_validation_error
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     PARTIES,
@@ -14,7 +15,7 @@ from src.application.use_cases._shared.tracker_writes import (
     patched,
     with_fields,
 )
-from src.domain.entities.work import Party, PartyKind, Place
+from src.domain.entities.work import Party, PartyKind, Place, check_not_inside_itself
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -43,12 +44,21 @@ async def update_party(
     party_id: UUID,
     changes: Mapping[str, object],
 ) -> Party:
-    """Change a party's fields; record a change per field changed."""
+    """Change a party's fields; record a change per field changed. A party cannot be a
+    member of itself through the groups it is in."""
     recorder = ChangeRecorder.start(ctx)
     if "id" in changes:
         raise ValidationError("A party's id never changes")
     party = await require_by_id(uow.parties.get_by_id, party_id, "Party")
-    saved = await uow.parties.save(patched(party, changes))
+    updated = patched(party, changes)
+    parents = {p.id: p.member_of_id for p in await uow.parties.list_all()}
+    as_validation_error(
+        check_not_inside_itself,
+        updated.id,
+        {**parents, updated.id: updated.member_of_id},
+        "party",
+    )
+    saved = await uow.parties.save(updated)
     recorder.record_entity(PARTIES, party, saved, saved.id)
     await recorder.save(uow)
     await uow.commit()
@@ -86,14 +96,13 @@ async def update_place(
         raise ValidationError("A place's id never changes")
     place = await require_by_id(uow.places.get_by_id, place_id, "Place")
     updated = patched(place, changes)
-    seen = {updated.id}
-    parent = updated.part_of_id
-    while parent is not None:
-        if parent in seen:
-            raise ValidationError("A place cannot be inside itself")
-        seen.add(parent)
-        found = await uow.places.get_by_id(parent)
-        parent = found.part_of_id if found else None
+    parents = {p.id: p.part_of_id for p in await uow.places.list_all()}
+    as_validation_error(
+        check_not_inside_itself,
+        updated.id,
+        {**parents, updated.id: updated.part_of_id},
+        "place",
+    )
     saved = await uow.places.save(updated)
     recorder.record_entity(PLACES, place, saved, saved.id)
     await recorder.save(uow)

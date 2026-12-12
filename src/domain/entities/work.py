@@ -192,8 +192,10 @@ class WorkItem:
             raise ValueError("Only a decision is final")
         if self.status == "decided" and self.type not in {"decision", "option"}:
             raise ValueError("Only a decision or option is decided")
-        if (self.status == "merged") != (self.merged_into_id is not None):
-            raise ValueError("A merged item names the item it was merged into")
+        if (self.status == "merged") != (
+            self.merged_into_id is not None
+        ) or self.merged_into_id == self.id:
+            raise ValueError("A merged item names the other item it was merged into")
         if self.lead_time_days is not None and self.lead_time_days < 0:
             raise ValueError("Lead time cannot be negative")
 
@@ -228,13 +230,35 @@ def check_decider(item: WorkItem, person_ids: Iterable[UUID]) -> None:
         )
 
 
-def check_parent(item_type: ItemType, parent: WorkItem | None) -> None:
-    """Raise ValueError unless a project has no parent, any other item has one, and an
-    option sits under a decision."""
+def check_parent(
+    item_type: ItemType, parent: WorkItem | None, status: ItemStatus = "open"
+) -> None:
+    """Raise ValueError unless a project has no parent, any other item has one, an
+    option sits under a decision, and work not closed sits under no merged item."""
     if (item_type == "project") != (parent is None):
         raise ValueError("A project has no parent, and every other item has one")
     if item_type == "option" and (parent is None or parent.type != "decision"):
         raise ValueError("An option sits under a decision")
+    if (
+        parent is not None
+        and parent.status == "merged"
+        and status not in CLOSED_STATUSES
+    ):
+        raise ValueError("That parent was merged into another item")
+
+
+def check_not_inside_itself(
+    record_id: UUID, parent_of: Mapping[UUID, UUID | None], what: str
+) -> None:
+    """Raise ValueError when following ``parent_of`` up from the record comes back to
+    it: a place inside itself, or a party a member of itself."""
+    seen = {record_id}
+    parent = parent_of.get(record_id)
+    while parent is not None:
+        if parent in seen:
+            raise ValueError(f"A {what} cannot be inside itself")
+        seen.add(parent)
+        parent = parent_of.get(parent)
 
 
 def check_fallback(item: WorkItem, fallback: WorkItem | None) -> None:

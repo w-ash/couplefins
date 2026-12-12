@@ -292,17 +292,18 @@ async def require_item_for_update(uow: UnitOfWorkProtocol, item_id: UUID) -> Wor
 
 
 async def check_item_parent(
-    uow: UnitOfWorkProtocol, item_type: ItemType, parent_id: UUID | None
+    uow: UnitOfWorkProtocol,
+    item_type: ItemType,
+    parent_id: UUID | None,
+    status: ItemStatus = "open",
 ) -> None:
-    """The parent suits the type (``check_parent``) and was not merged away."""
+    """The parent exists and suits the item (``check_parent``)."""
     parent = (
         await require_by_id(uow.work_items.get_by_id, parent_id, "Parent")
         if parent_id
         else None
     )
-    as_validation_error(check_parent, item_type, parent)
-    if parent is not None and parent.status == "merged":
-        raise ValidationError("That parent was merged into another item")
+    as_validation_error(check_parent, item_type, parent, status)
 
 
 @define(frozen=True, slots=True)
@@ -322,7 +323,7 @@ async def insert_item(
     set. The caller saves the changes and commits."""
     check_updatable(command.fields)
     check_status_move(command.ctx.actor, command.type, None, command.status)
-    await check_item_parent(uow, command.type, command.parent_id)
+    await check_item_parent(uow, command.type, command.parent_id, command.status)
     pick: Pick | None = "one" if command.type == "decision" else None
     named = {
         "id": uuid4(),

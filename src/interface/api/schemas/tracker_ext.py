@@ -4,7 +4,13 @@ from datetime import UTC, date, datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, Field
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from src.application.use_cases._shared.command_validators import build_validated
 from src.application.use_cases.work.checks import TrackerChecks
@@ -25,6 +31,7 @@ from src.domain.entities.work import (
     Pick,
     SharedWith,
     at_start_of,
+    parse_ref,
 )
 from src.interface.api.schemas.types import Response
 
@@ -94,6 +101,26 @@ class ImportItemIn(BaseModel):
     places: list[str] = []
     dates: list[ImportDateIn] = []
 
+    @field_validator("former_ids")
+    @classmethod
+    def _not_refs(cls, former_ids: list[str]) -> list[str]:
+        """A former ID that reads as a ref (``W-1``, ``12``) could never be found."""
+        refs = [f for f in former_ids if parse_ref(f) is not None]
+        if refs:
+            raise ValueError(f"{', '.join(refs)} reads as a ref, not a former ID")
+        return former_ids
+
+    @field_validator("dates")
+    @classmethod
+    def _one_of_each_kind(cls, dates: list[ImportDateIn]) -> list[ImportDateIn]:
+        kinds = [d.kind for d in dates]
+        twice = sorted({k for k in kinds if kinds.count(k) > 1})
+        if twice:
+            raise ValueError(
+                f"one date of each kind; {', '.join(twice)} is given twice"
+            )
+        return dates
+
 
 class ImportLinkIn(BaseModel):
     item: str
@@ -110,7 +137,7 @@ class ImportChangeIn(BaseModel):
     field: str = Field(min_length=1)
     old_value: str | None = None
     new_value: str | None = None
-    why: str = Field(min_length=1)
+    why: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     source: str | None = None
     # Optional; the app keys a change by its content when none is sent.
     key: str | None = None
