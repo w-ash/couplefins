@@ -197,8 +197,11 @@ export function TransactionEditor({
         </Field>
 
         <div className="flex items-start gap-2 text-sm text-muted-foreground">
-          <span className="mt-2 w-16 shrink-0">Tags</span>
+          <label htmlFor="tx-tags" className="mt-2 w-16 shrink-0">
+            Tags
+          </label>
           <Combobox
+            id="tx-tags"
             mode="multi"
             options={lookups.tagOptions}
             value={tags}
@@ -251,7 +254,9 @@ export function TransactionEditor({
         </div>
       ) : (
         <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="w-16 shrink-0">Split</span>
+          <label htmlFor="tx-split" className="w-16 shrink-0">
+            Split
+          </label>
           <PercentInput
             id="tx-split"
             value={split}
