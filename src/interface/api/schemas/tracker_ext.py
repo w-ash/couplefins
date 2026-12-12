@@ -183,11 +183,11 @@ class ImportBatchRequest(BaseModel):
 
 
 def _aware(at: datetime | date) -> datetime:
-    """A change's time with its offset: a bare date (which parses as a naive midnight)
-    or a time without an offset is taken as UTC, so every stored time compares."""
+    """A change's time in UTC: a bare date is midnight UTC, and a time without an
+    offset is taken as UTC."""
     if not isinstance(at, datetime):
         return at_start_of(at)
-    return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
+    return at.astimezone(UTC) if at.tzinfo is not None else at.replace(tzinfo=UTC)
 
 
 class ImportResponse(Response):

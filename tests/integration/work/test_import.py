@@ -331,6 +331,36 @@ async def test_imported_history_keeps_its_date_and_is_the_imports(
     assert {c["channel"] for c in history} == {"import"}
 
 
+async def test_imported_change_times_are_kept_in_utc_and_in_time_order(
+    work: WorkApi,
+) -> None:
+    """A time with an offset is stored in UTC: 23:00 at UTC-8 on Nov 30 is 07:00 on
+    Dec 1, so it comes after 02:00 UTC on Dec 1, not before."""
+    bearer = await importer_token(work)
+    assert (await send_import(work.client, bearer, _batch(work.alice_id))).is_success
+    hung = next(i for i in (await work.items()).values() if i["title"] == "Hang rails")
+    response = await send_import(
+        work.client,
+        bearer,
+        {"changes": [
+            {"item": "T2", "at": at, "field": "title", "old_value": old,
+             "new_value": new, "why": "Renamed"}
+            for at, old, new in (
+                ("2026-12-01T02:00:00+00:00", "a", "b"),
+                ("2026-11-30T23:00:00-08:00", "b", "c"),
+            )
+        ]},
+    )  # fmt: skip
+    assert response.status_code == 200, response.text
+
+    renamed = [c for c in await work.history(hung["id"]) if c["why"] == "Renamed"]
+
+    assert [(c["new_value"], c["at"]) for c in renamed] == [
+        ("c", "2026-12-01T07:00:00Z"),
+        ("b", "2026-12-01T02:00:00Z"),
+    ]
+
+
 async def test_cutover_checks_match_a_clean_import(work: WorkApi) -> None:
     bearer = await importer_token(work)
     imported = await send_import(work.client, bearer, _batch(work.alice_id))

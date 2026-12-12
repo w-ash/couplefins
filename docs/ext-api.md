@@ -95,7 +95,8 @@ and adds nothing, so a batch sent twice adds nothing the second time.
   record does not name; only the import sets it, and the app treats the decision as
   settled. The Work pages and the agent tools refuse it.
 - A link's key defaults to `<item>><blocker>`; a change's to a digest of its content.
-  A change's `at` is a date (midnight UTC) or a time; it keeps that date in the log.
+  A change's `at` is a date (midnight UTC) or a time (no offset is UTC); it is kept in
+  the log in UTC.
   Every imported change is recorded as the import's.
 - Refused, as a single write refuses them: a new item's former ID already in use or one
   that reads as a ref (`W-1`, `12`), two records with one key, a key that names nothing,

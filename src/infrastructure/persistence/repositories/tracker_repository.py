@@ -1,7 +1,7 @@
 """SQLAlchemy repositories of the work tracker. None has a delete (rule 7)."""
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import cast
 from uuid import UUID
 
@@ -537,7 +537,8 @@ class TrackerChangeRepository(_TrackerRepository[TrackerChange, TrackerChangeMod
     def _to_model(entity: TrackerChange) -> TrackerChangeModel:
         return TrackerChangeModel(
             id=str(entity.id),
-            at=entity.at.isoformat(),
+            # In UTC, so the stored text sorts in time order.
+            at=entity.at.astimezone(UTC).isoformat(),
             actor_kind=entity.actor_kind,
             person_id=optional_str(entity.person_id),
             for_person_id=optional_str(entity.for_person_id),
