@@ -15,7 +15,6 @@ from src.interface.api.dependencies import CurrentUser
 from src.interface.api.known_device import (
     device_for_name,
     device_of,
-    forget_device,
     remember_device,
 )
 from src.interface.api.rate_limit import (
@@ -128,10 +127,14 @@ async def logout(response: Response) -> None:
 
 
 @router.post("/logout-everywhere", status_code=204)
-async def logout_everywhere(current_user: CurrentUser, response: Response) -> None:
-    await execute_use_case(auth.end_sessions, current_user.id)
+async def logout_everywhere(
+    current_user: CurrentUser, request: Request, response: Response
+) -> None:
+    person = await execute_use_case(auth.end_sessions, current_user.id)
     _end_session(response)
-    forget_device(response)
+    # This device asked, so it stays known: its owner can log back in on it even
+    # while a stranger spends the limits other devices meet.
+    remember_device(response, person, device_of(request, current_user))
 
 
 @router.get("/me")

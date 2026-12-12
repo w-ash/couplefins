@@ -75,7 +75,3 @@ def remember_device(response: Response, person: Person, device_id: str | None) -
         max_age=config.known_device_days * 24 * 60 * 60,
         path=_PATH,
     )
-
-
-def forget_device(response: Response) -> None:
-    response.delete_cookie(key=get_settings().auth.known_device_cookie_name, path=_PATH)

@@ -451,3 +451,20 @@ async def test_a_known_device_is_still_limited() -> None:
             for _ in range(4)
         ]
         assert statuses == [401, 401, 401, 429]
+
+
+async def test_the_device_that_logs_out_everywhere_stays_known() -> None:
+    async with _limited(PER_NAME="1") as client:
+        login = await _attempt(client, "Alice", _PW_ALICE)
+        client.cookies.clear()
+        resp = await client.post(
+            "/api/v1/auth/logout-everywhere",
+            auth=CookieAuth(login.cookies["couplefins_session"]),
+        )
+        assert resp.status_code == 204
+        # The address budget of one is spent, so only a known device gets in.
+        assert (await _attempt(client, "Alice", _PW_ALICE)).status_code == 429
+        renewed = resp.cookies[_DEVICE]
+        assert (
+            await _attempt(client, "Alice", _PW_ALICE, device=renewed)
+        ).status_code == 200

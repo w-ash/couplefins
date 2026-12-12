@@ -163,11 +163,14 @@ async def holds_session_number(
     )
 
 
-async def end_sessions(uow: UnitOfWorkProtocol, person_id: UUID) -> None:
-    """End every session a person has, and forget every device as known."""
+async def end_sessions(uow: UnitOfWorkProtocol, person_id: UUID) -> Person:
+    """End every session a person has, and forget every device as known. Return
+    the person at their new session number."""
     person = await require_by_id(uow.persons.lock, person_id, "Person")
-    await uow.persons.save(evolve(person, session_version=person.session_version + 1))
+    updated = evolve(person, session_version=person.session_version + 1)
+    await uow.persons.save(updated)
     await uow.commit()
+    return updated
 
 
 async def set_password(
