@@ -32,8 +32,13 @@ from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work.agent_writes import (
     AgentCreateCommand,
     AgentDateCommand,
+    AgentRecordCommand,
+    AgentRecordResult,
     agent_create_item,
+    agent_place_item,
     agent_set_date,
+    agent_set_party,
+    agent_set_place,
     agent_update_item,
 )
 from src.application.use_cases.work.first_view import open_captures
@@ -43,6 +48,9 @@ from src.domain.entities.work import (
     AGENT_LABEL_MAX,
     DateKind,
     ItemType,
+    Party,
+    PartyKind,
+    Place,
     check_agent_label,
     format_ref,
 )
@@ -51,6 +59,11 @@ from src.interface.api.schemas.work import ItemFields
 
 READ: Final = "tracker:read"
 WRITE: Final = "tracker:write"
+
+type RecordKey = Annotated[
+    str,
+    Field(min_length=1, description="Its id, its name, or one of its other names."),
+]
 
 type Ref = Annotated[
     str,
@@ -159,6 +172,83 @@ class DateArgs(_Write):
 class BlockerArgs(_Write):
     item: Ref
     blocker: Ref = Field(description="The item that blocks it.")
+
+
+class _RecordArgs(_Write):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    other_names: list[Annotated[str, Field(min_length=1)]] | None = Field(
+        default=None, description="Its other names, all of them: the list is replaced."
+    )
+
+    def changes(self, parent: str) -> dict[str, object]:
+        """The fields the call names, ``parent`` as ``part_of``."""
+        sent = self.model_dump(
+            include={"name", "other_names", "kind", parent}, exclude_unset=True
+        )
+        if "other_names" in sent:
+            sent["other_names"] = tuple(sent["other_names"] or ())
+        if parent in sent:
+            sent["part_of"] = sent.pop(parent)
+        return sent
+
+
+class PartyArgs(_RecordArgs):
+    party: RecordKey | None = Field(
+        default=None,
+        description="The party to change; leave it out to add one (name and kind).",
+    )
+    kind: PartyKind | None = None
+    member_of: RecordKey | None = Field(
+        default=None, description="The group it is a member of; null for none."
+    )
+
+    @model_validator(mode="after")
+    def _adds_or_changes(self) -> Self:
+        _check_record_args(self, self.party, ("name", "kind"))
+        return self
+
+
+class PlaceArgs(_RecordArgs):
+    place: RecordKey | None = Field(
+        default=None, description="The place to change; leave it out to add one (name)."
+    )
+    part_of: RecordKey | None = Field(
+        default=None, description="The place it is part of; null for none."
+    )
+
+    @model_validator(mode="after")
+    def _adds_or_changes(self) -> Self:
+        _check_record_args(self, self.place, ("name",))
+        return self
+
+
+_RECORD_FIELDS: Final = frozenset({
+    "name",
+    "other_names",
+    "kind",
+    "member_of",
+    "part_of",
+})
+
+
+def _check_record_args(
+    args: _RecordArgs, record: str | None, needed: tuple[str, ...]
+) -> None:
+    sent = args.model_fields_set & _RECORD_FIELDS
+    if record is None:
+        missing = [f for f in needed if getattr(args, f) is None]
+        if missing:
+            raise ValueError(f"A new record needs {' and '.join(missing)}")
+    elif not sent:
+        raise ValueError("Name at least one field to change")
+    for f in ("name", "kind", "other_names"):
+        if f in sent and getattr(args, f, ...) is None:
+            raise ValueError(f"{f} cannot be null")
+
+
+class ItemPlaceArgs(_Write):
+    item: Ref
+    place: RecordKey
 
 
 class FileCaptureArgs(_Said):
@@ -342,6 +432,77 @@ async def _blocker(
     return {"dry_run": False, "linked": True}
 
 
+def _record(
+    result: AgentRecordResult[Party] | AgentRecordResult[Place],
+    parent: str,
+    dry_run: bool,
+) -> dict[str, object]:
+    record = result.record
+    up = result.part_of
+    return {
+        "id": None if dry_run and result.added else str(record.id),
+        "name": record.name,
+        **({"kind": record.kind} if isinstance(record, Party) else {}),
+        "other_names": list(record.other_names),
+        parent: {"id": str(up.id), "name": up.name} if up else None,
+    }
+
+
+async def _set_party(
+    args: PartyArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    command = AgentRecordCommand(
+        _ctx(args, principal), args.party, args.changes("member_of")
+    )
+    result = await _run(args, agent_set_party, command)
+    return {
+        "dry_run": args.dry_run,
+        "added": result.added,
+        "party": _record(result, "member_of", args.dry_run),
+    }
+
+
+async def _set_place(
+    args: PlaceArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    command = AgentRecordCommand(
+        _ctx(args, principal), args.place, args.changes("part_of")
+    )
+    result = await _run(args, agent_set_place, command)
+    return {
+        "dry_run": args.dry_run,
+        "added": result.added,
+        "place": _record(result, "part_of", args.dry_run),
+    }
+
+
+def _item_place(
+    *, end: bool
+) -> Callable[
+    [ItemPlaceArgs, ServicePrincipal, ToolContext], Awaitable[dict[str, object]]
+]:
+    async def handle(
+        args: ItemPlaceArgs, principal: ServicePrincipal, _c: ToolContext
+    ) -> dict[str, object]:
+        item = await find_work_item(args.item)
+        place = await _run(
+            args, agent_place_item, _ctx(args, principal), item.id, args.place, end=end
+        )
+        said = (
+            ("would_end" if args.dry_run else "ended")
+            if end
+            else ("would_place" if args.dry_run else "placed")
+        )
+        return {
+            "dry_run": args.dry_run,
+            "ref": format_ref(item.ref),
+            "place": {"id": str(place.id), "name": place.name},
+            said: True,
+        }
+
+    return handle
+
+
 async def _list_captures(
     _args: NoArgs, principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
@@ -457,6 +618,48 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         FileCaptureArgs,
         _file_capture,
+        writes=True,
+    ),
+    _tool(
+        "set_work_party",
+        "Add a party (a person, firm, agency, group, or agent) a source names, or change "
+        "one: its name, other names, kind, or the group it is a member of. Leave out "
+        "party to add one with a name and kind; give party (its id, name, or other "
+        "name) to change the fields you name. Applies at once. A name another party "
+        "already holds is refused with that party's id: change that one instead. The "
+        "reply gives the party's id, which doer_party_id and waiting_on_party_id take.",
+        WRITE,
+        PartyArgs,
+        _set_party,
+        writes=True,
+    ),
+    _tool(
+        "set_work_place",
+        "Add a place a source names, or change one: its name, other names, or the "
+        "place it is part of. Leave out place to add one with a name; give place (its "
+        "id, name, or other name) to change the fields you name. Applies at once. A "
+        "name another place already holds is refused with that place's id.",
+        WRITE,
+        PlaceArgs,
+        _set_place,
+        writes=True,
+    ),
+    _tool(
+        "add_work_place",
+        "Put an item at a place (its id, name, or other name), as a source states. "
+        "Applies at once; an item already there adds nothing.",
+        WRITE,
+        ItemPlaceArgs,
+        _item_place(end=False),
+        writes=True,
+    ),
+    _tool(
+        "end_work_place",
+        "End an item at a place (its id, name, or other name), as a source states. "
+        "Applies at once; an item not there changes nothing.",
+        WRITE,
+        ItemPlaceArgs,
+        _item_place(end=True),
         writes=True,
     ),
 )

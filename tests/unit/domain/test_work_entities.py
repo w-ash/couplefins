@@ -6,6 +6,7 @@ import pytest
 
 from src.domain.entities.work import (
     Party,
+    Place,
     PriorityList,
     TrackerChange,
     WorkLink,
@@ -17,12 +18,13 @@ from src.domain.entities.work import (
     descendants,
     format_ref,
     makes_record,
+    named_record,
     owner_of,
     parse_ref,
     people_of,
     proposes,
 )
-from src.domain.exceptions import ValidationError
+from src.domain.exceptions import NotFoundError, ValidationError
 from tests.fixtures.factories import make_work_item
 
 NOW = datetime(2026, 12, 10, tzinfo=UTC)
@@ -350,3 +352,27 @@ def test_only_a_write_that_makes_its_item_proposed_proposes(
         change(id=uuid4(), record_id=item, field="status", new_value=status),
     )
     assert proposes(write) is expected
+
+
+class TestNamedRecord:
+    """An agent names a party or place by its id, name, or other name."""
+
+    kitchen = Place(id=uuid4(), name="Kitchen", other_names=("Cookhouse",))
+    garden = Place(id=uuid4(), name="Garden")
+
+    @pytest.mark.parametrize("key", ["Kitchen", " kitchen ", "COOKHOUSE"])
+    def test_a_name_or_other_name_finds_the_record(self, key: str) -> None:
+        assert named_record([self.kitchen, self.garden], key, "place") is self.kitchen
+
+    def test_an_id_finds_the_record(self) -> None:
+        places = [self.kitchen, self.garden]
+        assert named_record(places, str(self.garden.id), "place") is self.garden
+
+    def test_no_match_is_not_found(self) -> None:
+        with pytest.raises(NotFoundError, match="No place Attic"):
+            named_record([self.kitchen], "Attic", "place")
+
+    def test_a_shared_name_asks_for_the_id(self) -> None:
+        twin = Place(id=uuid4(), name="Cookhouse")
+        with pytest.raises(ValidationError, match="2 places are named cookhouse"):
+            named_record([self.kitchen, twin], "cookhouse", "place")

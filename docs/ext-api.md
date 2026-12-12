@@ -204,9 +204,13 @@ error="invalid_token"`. The sync job does not use it.
 | `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; a stale date is held |
 | `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, agent_label, dry_run}` |
 | `file_capture` | `tracker:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands Proposed |
+| `set_work_party` | `tracker:write` | `{party, name, kind, other_names, member_of, why, source, agent_label, dry_run}`; adds a party (no `party`) or changes the one named; applies at once (v1.18.0) |
+| `set_work_place` | `tracker:write` | `{place, name, other_names, part_of, why, source, agent_label, dry_run}`; adds a place (no `place`) or changes the one named; applies at once (v1.18.0) |
+| `add_work_place` | `tracker:write` | `{item, place, why, source, agent_label, dry_run}`; puts the item at the place; applies at once (v1.18.0) |
+| `end_work_place` | `tracker:write` | `{item, place, why, source, agent_label, dry_run}`; ends the item at the place; applies at once (v1.18.0) |
 
 A token sees only the tools its scopes allow: `agent-read` the three read tools,
-`agent-write` all eight. A write tool called with an `agent-read` token answers
+`agent-write` all twelve. A write tool called with an `agent-read` token answers
 `FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`.
 
 Each tool's listed `inputSchema` is the one its arguments are checked against before
@@ -264,6 +268,30 @@ Replies are one JSON object in the result's text:
 - `add_work_blocker`: `{"dry_run": false, "linked": true}`, or `{"dry_run": true,
   "would_link": true}`; a link that exists answers `linked` and adds nothing.
 - `file_capture`: below.
+- `set_work_party`: `{"dry_run", "added", "party": {"id", "name", "kind", "other_names",
+  "member_of"}}`, `member_of` `{id, name}` or null; `set_work_place`: `{"dry_run",
+  "added", "place": {"id", "name", "other_names", "part_of"}}`. `added` is true when the
+  call adds the record; `id` is null on a dry run that adds one.
+- `add_work_place`: `{"dry_run": false, "ref", "place": {"id", "name"}, "placed": true}`,
+  or `"would_place": true` on a dry run; an item already at the place answers `placed` and
+  adds nothing. `end_work_place`: the same with `"ended": true` or `"would_end": true`;
+  an item not at the place answers `ended` and changes nothing.
+
+Parties and places (v1.18.0). `party`, `place`, `member_of`, and `part_of` name a record
+by its id, its name, or one of its other names, case and outer spaces ignored: a name that
+fits none answers `NOT_FOUND`, and one that fits several answers `VALIDATION_ERROR` with
+their ids. A party names a party and a place a place. With no `party` (or `place`), the
+call adds one and needs `name` (and a party's `kind`); with one, it changes the fields
+the call names and needs at least one. `other_names` replaces the list (`[]` clears it);
+`member_of` or `part_of` null takes the record out; `name`, `kind`, and `other_names`
+are never null. A name or other name another record of its kind already holds is refused
+with that record's id (`A party named Oak Fence Co exists (<id>): change that one`), so
+a check that runs twice adds one record. A place or a group inside itself is refused.
+Trade, license, reach-by, referred-by, a party's person, and a place's area are not
+fields here and are refused as unknown. Each changed field is recorded on the party or
+place with the agent, its label, the why, and the source; an item's place is recorded on
+the item (field `place`), as `get_work_item`'s history shows. These changes, like
+blockers, are not on the review page and are not undone there.
 
 `file_capture` files one open capture of the person the token acts for, in one write:
 onto an existing item (`item`, a ref or former ID), or as a new item (`type`, `title`,
@@ -283,8 +311,8 @@ Tiers. A change applies at once, is held for the person the token acts for, or i
 refused; a call of `update_work_item` answers each field's outcome.
 
 - At once: `doer_party_id`, `waiting_on_party_id`, `asked_on`, `expect_by`, `firm_due`
-  with its setter and `miss_cost`, `lead_time_days`, dates, blockers, and the status
-  moves below.
+  with its setter and `miss_cost`, `lead_time_days`, dates, blockers, parties, places,
+  an item's places, and the status moves below.
 - Held: `owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `pick`,
   `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, any field whose `expect`
   no longer matches, and `status` `dropped` from open or on hold.
@@ -292,6 +320,21 @@ refused; a call of `update_work_item` answers each field's outcome.
   with other fields answers `refused` for it; a call whose every field is refused is an
   error naming why. A change no one could settle, held parts included, refuses the whole
   call, and so does `decided_by` `not_recorded` (only the import sets it).
+
+Before and after v1.18.0, for the authors of agents on this endpoint (none calls the new
+tools today):
+
+- Before: an agent could set `doer_party_id` or `waiting_on_party_id` only to a party a
+  person had added, read its id from `open-items`, and could not add or change a party
+  or a place, or put an item at a place.
+- After: four new tools, above. Every tool that existed is unchanged: its inputs,
+  replies, and tiers. An `agent-write` token lists twelve tools instead of eight; a
+  client that checks the list for an exact set adds the four. `set_work_party` answers
+  the party's id, which `doer_party_id` and `waiting_on_party_id` take.
+- To record a contractor a message names: `set_work_party` with `name`, `kind`, and the
+  message as `source` (a dry run first, as for any write); a refusal that the name is in
+  use gives the existing party's id. To put work at a place: `set_work_place` if the
+  place is new, then `add_work_place`.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/work_tiers.py`). An agent's moves: `open` and `on_hold` to each other, and
