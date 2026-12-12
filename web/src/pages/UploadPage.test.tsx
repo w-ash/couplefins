@@ -427,6 +427,32 @@ describe("UploadPage", () => {
     });
   });
 
+  it("shows the server's reason when it refuses the import", async () => {
+    const reason =
+      "accepted_change_ids.0: Input should be a valid UUID, invalid length: found 1";
+    server.use(
+      http.post("/api/v1/uploads/preview", () =>
+        HttpResponse.json(previewResponseWithRemovals),
+      ),
+      http.post("/api/v1/uploads/", () =>
+        HttpResponse.json(
+          { error: { code: "VALIDATION_ERROR", message: reason } },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    renderWithProviders(<UploadPage />);
+    setFileAndSubmit();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm Import" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(reason);
+    });
+  });
+
   it("disables Preview button when CSV headers are invalid", async () => {
     renderWithProviders(<UploadPage />);
 

@@ -472,6 +472,27 @@ describe("TransactionsPage", () => {
     await waitFor(() => expect(body).toEqual({ notes: "Birthday\ndinner" }));
   });
 
+  it("shows the server's reason when it refuses an amount", async () => {
+    const reason = "amount: Value error, amount of a trillion or more";
+    server.use(
+      http.patch("/api/v1/transactions/tx1", () =>
+        HttpResponse.json(
+          { error: { code: "VALIDATION_ERROR", message: reason } },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderWithProviders(<TransactionsPage />);
+    await userEvent.click(await screen.findByText("Restaurant"));
+
+    const amount = screen.getByLabelText("Amount");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "1000000000000");
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+  });
+
   it("refuses an amount with more than two decimals", async () => {
     renderWithProviders(<TransactionsPage />);
     await userEvent.click(await screen.findByText("Restaurant"));

@@ -94,17 +94,27 @@ async def test_upload_csv_with_accepted_changes(
 
 
 @pytest.mark.parametrize(
-    "ids", [["nope"], ["5"], ["00000000-0000-0000-0000-000000000001", "not-a-uuid"]]
+    ("ids", "bad_index"),
+    [
+        (["nope"], 0),
+        (["5"], 0),
+        (["00000000-0000-0000-0000-000000000001", "not-a-uuid"], 1),
+    ],
 )
 async def test_upload_csv_bad_accepted_change_ids_returns_422(
-    client: AsyncClient, couple: Couple, ids: list[str]
+    client: AsyncClient, couple: Couple, ids: list[str], bad_index: int
 ) -> None:
-    """An accepted change id that is not a UUID is refused with 422."""
+    """An accepted change id that is not a UUID is refused in the app's error body."""
     response = await post_upload(
         client, VALID_CSV, couple.alice, accepted_change_ids=ids
     )
     assert response.status_code == 422
-    assert response.json()["error"]["message"].startswith("accepted_change_ids")
+    error = response.json()["error"]
+    assert set(error) == {"code", "message"}
+    assert error["code"] == "VALIDATION_ERROR"
+    assert error["message"].startswith(
+        f"accepted_change_ids.{bad_index}: Input should be a valid UUID"
+    )
 
 
 @pytest.mark.skip(
