@@ -176,7 +176,9 @@ would restart the machine into a startup path that needs that same database.
   lasts `AUTH__KNOWN_DEVICE_DAYS` (90). It is signed with a key derived from
   `AUTH__JWT_SECRET`, so rotating the secret forgets every device, and it names
   the person and their session number, so it counts only for that person until
-  their sessions next end; the device that ended them is issued a new one.
+  their sessions next end. The device that changes the password gets a new one,
+  and so does an already-known device that chooses "Log out everywhere"; a
+  session alone never makes a device known.
 - **The address is `Fly-Client-IP`.** Fly documents it as added by Fly Proxy, as
   "the IP address of the client from the perspective of Fly Proxy"
   ([request headers](https://fly.io/docs/networking/request-headers/)). The

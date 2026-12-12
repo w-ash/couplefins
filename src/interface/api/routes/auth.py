@@ -130,11 +130,13 @@ async def logout(response: Response) -> None:
 async def logout_everywhere(
     current_user: CurrentUser, request: Request, response: Response
 ) -> None:
+    device_id = device_of(request, current_user)
     person = await execute_use_case(auth.end_sessions, current_user.id)
     _end_session(response)
-    # This device asked, so it stays known: its owner can log back in on it even
-    # while a stranger spends the limits other devices meet.
-    remember_device(response, person, device_of(request, current_user))
+    # A device already known from a login stays known, so its owner can log back
+    # in on it during an attack. A session alone never makes a device known.
+    if device_id is not None:
+        remember_device(response, person, device_id)
 
 
 @router.get("/me")

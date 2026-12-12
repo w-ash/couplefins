@@ -453,18 +453,24 @@ async def test_a_known_device_is_still_limited() -> None:
         assert statuses == [401, 401, 401, 429]
 
 
-async def test_the_device_that_logs_out_everywhere_stays_known() -> None:
+@pytest.mark.parametrize("known", [True, False])
+async def test_logout_everywhere_keeps_only_an_already_known_device(
+    known: bool,
+) -> None:
     async with _limited(PER_NAME="1") as client:
         login = await _attempt(client, "Alice", _PW_ALICE)
+        session = f"couplefins_session={login.cookies['couplefins_session']}"
+        device = f"; {_DEVICE}={login.cookies[_DEVICE]}" if known else ""
         client.cookies.clear()
         resp = await client.post(
-            "/api/v1/auth/logout-everywhere",
-            auth=CookieAuth(login.cookies["couplefins_session"]),
+            "/api/v1/auth/logout-everywhere", headers={"Cookie": session + device}
         )
         assert resp.status_code == 204
-        # The address budget of one is spent, so only a known device gets in.
-        assert (await _attempt(client, "Alice", _PW_ALICE)).status_code == 429
-        renewed = resp.cookies[_DEVICE]
-        assert (
-            await _attempt(client, "Alice", _PW_ALICE, device=renewed)
-        ).status_code == 200
+        # A session alone never makes a device known.
+        assert (_DEVICE in resp.cookies) is known
+        if known:
+            # The address budget of one is spent, so only a known device gets in.
+            renewed = resp.cookies[_DEVICE]
+            assert (
+                await _attempt(client, "Alice", _PW_ALICE, device=renewed)
+            ).status_code == 200
