@@ -25,9 +25,11 @@ import type {
 
 import type {
   AppleCallbackParams,
+  AppleLinkStart,
   AuthPersonResponse,
   AuthProvidersResponse,
   ChangePasswordRequest,
+  ConfirmPasswordRequest,
   HTTPValidationError,
   LoginRequest,
   PersonResponse,
@@ -840,16 +842,18 @@ export const getStartAppleLinkUrl = () => {
 }
 
 /**
+ * Start linking an Apple ID: a new way to sign in, so it takes the person's
+ * password, not only their session. Answer the Apple URL to open.
  * @summary Start Apple Link
  */
-export const startAppleLink = async ( options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+export const startAppleLink = async (confirmPasswordRequest: ConfirmPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<AppleLinkStart> => {
 
-  return customFetch<unknown>(getStartAppleLinkUrl(),
+  return customFetch<AppleLinkStart>(getStartAppleLinkUrl(),
   {
     ...options,
-    method: 'GET'
-
-
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(confirmPasswordRequest)
   }
 );}
 
@@ -857,81 +861,56 @@ export const startAppleLink = async ( options?: Parameters<typeof customFetch>[1
 
 
 
-export const getStartAppleLinkQueryKey = () => {
-    return [
-    `/api/v1/auth/apple/link`
-    ] as const;
+export const getStartAppleLinkMutationKey = () => ['startAppleLink'] as const;
+
+export const getStartAppleLinkMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAppleLink>>, TError,StartAppleLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startAppleLink>>, TError,StartAppleLinkMutationVariables, TContext> => {
+
+const mutationKey = getStartAppleLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startAppleLink>>, StartAppleLinkMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  startAppleLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartAppleLinkMutationResult = NonNullable<Awaited<ReturnType<typeof startAppleLink>>>
+    export type StartAppleLinkMutationBody = ConfirmPasswordRequest
+    export type StartAppleLinkMutationError = HTTPValidationError
+    export type StartAppleLinkMutationVariables = {data: ConfirmPasswordRequest}
+
+    /**
+ * Start linking an Apple ID: a new way to sign in, so it takes the person's
+ * password, not only their session. Answer the Apple URL to open.
+ * @summary Start Apple Link
+ */
+export const useStartAppleLink = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAppleLink>>, TError,StartAppleLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startAppleLink>>,
+        TError,
+        StartAppleLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartAppleLinkMutationOptions(options), queryClient);
     }
-
-
-export const getStartAppleLinkQueryOptions = <TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getStartAppleLinkQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof startAppleLink>>> = ({ signal }) => startAppleLink({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type StartAppleLinkQueryResult = NonNullable<Awaited<ReturnType<typeof startAppleLink>>>
-export type StartAppleLinkQueryError = unknown
-
-
-/** @summary Start Apple Link */
-export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof startAppleLink>>,
-          TError,
-          Awaited<ReturnType<typeof startAppleLink>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Start Apple Link */
-export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof startAppleLink>>,
-          TError,
-          Awaited<ReturnType<typeof startAppleLink>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Start Apple Link */
-export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Start Apple Link */
-export function useStartAppleLink<TData = Awaited<ReturnType<typeof startAppleLink>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startAppleLink>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getStartAppleLinkQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const getAppleCallbackUrl = (params?: AppleCallbackParams,) => {
+    export const getAppleCallbackUrl = (params?: AppleCallbackParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

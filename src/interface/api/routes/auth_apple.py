@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 
 from src.application.runner import execute_use_case
@@ -16,7 +16,10 @@ from src.interface.api.dependencies import (
     get_apple_sign_in,
     get_current_user,
 )
-from src.interface.api.routes.auth import make_token_factory, set_session_cookie
+from src.interface.api.known_device import device_of
+from src.interface.api.own_password import confirm_own_password
+from src.interface.api.routes.auth import logged_in, make_token_factory
+from src.interface.api.schemas.auth import AppleLinkStart, ConfirmPasswordRequest
 from src.interface.api.schemas.persons import PersonResponse
 
 router = APIRouter(prefix="/auth/apple", tags=["auth"])
@@ -26,9 +29,9 @@ _FLOW_COOKIE_PATH = "/api/v1/auth/apple"
 _SEE_OTHER = 303
 
 
-def _start(apple: AppleSignIn, flow: AppleFlow) -> RedirectResponse:
+def _hold_flow(response: Response, flow: AppleFlow) -> None:
+    """Keep the flow in a short-lived cookie the callback checks."""
     auth = get_settings().auth
-    response = RedirectResponse(apple.authorize_url(flow), status_code=_SEE_OTHER)
     response.set_cookie(
         key=_FLOW_COOKIE,
         value=encode_flow(flow, auth.jwt_secret),
@@ -38,7 +41,6 @@ def _start(apple: AppleSignIn, flow: AppleFlow) -> RedirectResponse:
         max_age=600,
         path=_FLOW_COOKIE_PATH,
     )
-    return response
 
 
 async def _finish(request: Request, flow: AppleFlow, sub: str) -> RedirectResponse:
@@ -49,7 +51,7 @@ async def _finish(request: Request, flow: AppleFlow, sub: str) -> RedirectRespon
             apple_login, sub, create_token=make_token_factory(config)
         )
         response = RedirectResponse("/", status_code=_SEE_OTHER)
-        set_session_cookie(response, result.token, config)
+        logged_in(result, response, config, device_of(request, result.person))
         return response
 
     # The person who started the link must still be the one logged in.
@@ -85,15 +87,26 @@ async def _callback(
 async def start_apple_login(
     apple: AppleSignIn = Depends(get_apple_sign_in),
 ) -> RedirectResponse:
-    return _start(apple, AppleFlow.start())
+    flow = AppleFlow.start()
+    response = RedirectResponse(apple.authorize_url(flow), status_code=_SEE_OTHER)
+    _hold_flow(response, flow)
+    return response
 
 
-@router.get("/link")
+@router.post("/link")
 async def start_apple_link(
+    body: ConfirmPasswordRequest,
     current_user: CurrentUser,
+    request: Request,
+    response: Response,
     apple: AppleSignIn = Depends(get_apple_sign_in),
-) -> RedirectResponse:
-    return _start(apple, AppleFlow.start(link_person_id=current_user.id))
+) -> AppleLinkStart:
+    """Start linking an Apple ID: a new way to sign in, so it takes the person's
+    password, not only their session. Answer the Apple URL to open."""
+    await confirm_own_password(request, current_user, body.current_password)
+    flow = AppleFlow.start(link_person_id=current_user.id)
+    _hold_flow(response, flow)
+    return AppleLinkStart(url=apple.authorize_url(flow))
 
 
 @router.get("/callback")

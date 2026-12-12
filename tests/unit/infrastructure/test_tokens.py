@@ -4,8 +4,11 @@ import jwt
 
 from src.infrastructure.auth.tokens import (
     AccessToken,
+    KnownDevice,
     create_access_token,
+    create_device_token,
     decode_access_token,
+    decode_device_token,
 )
 
 _SECRET = "test-secret-key-at-least-32-bytes!!"  # >=32 bytes for HS256 (RFC 7518 §3.2)
@@ -49,3 +52,16 @@ def test_wrong_secret_returns_none() -> None:
 
 def test_empty_token_returns_none() -> None:
     assert decode_access_token("", _SECRET) is None
+
+
+def _device(session_version: int = 0) -> KnownDevice:
+    return KnownDevice(
+        person_id=uuid.uuid4(), session_version=session_version, device_id="dev-1"
+    )
+
+
+def test_session_and_device_tokens_never_read_as_each_other() -> None:
+    session = create_access_token(_token(), _SECRET, expires_minutes=60)
+    device = create_device_token(_device(), _SECRET, expires_days=90)
+    assert decode_device_token(session, _SECRET) is None
+    assert decode_access_token(device, _SECRET) is None

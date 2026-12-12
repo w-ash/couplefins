@@ -14,6 +14,7 @@ from structlog.testing import capture_logs
 
 from src.interface.api.app import create_app
 from tests.integration.api._tokens import (
+    OWN_PASSWORD,
     Bearer,
     create_token,
     create_token_at,
@@ -257,7 +258,9 @@ class TestAgentRoles:
         async with mcp_app() as client:
             _, auth = await setup_and_login(client)
             no_person = await client.post(
-                "/api/v1/tokens", json={"name": "x", "role": role}, auth=auth
+                "/api/v1/tokens",
+                json={**OWN_PASSWORD, "name": "x", "role": role},
+                auth=auth,
             )
             assert no_person.status_code == 422
             assert "acts for one person" in no_person.text

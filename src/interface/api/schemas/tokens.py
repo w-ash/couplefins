@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from src.application.use_cases.service_tokens import IssuedToken
 from src.domain.entities.service_token import ServiceToken, TokenState
 from src.domain.service_tokens import is_long_lived
-from src.interface.api.schemas.types import Response
+from src.interface.api.schemas.types import PasswordField, Response
 
 type ExpiryChoice = Literal["7d", "30d", "90d", "365d"]
 
@@ -79,6 +79,8 @@ class IssuedTokenResponse(BaseModel):
 
 
 class CreateTokenRequest(BaseModel):
+    # The person's own password: a token can act for the household.
+    current_password: PasswordField
     name: str = Field(min_length=1, max_length=64)
     role: str = Field(min_length=1, max_length=80)
     # A choice or a date; None: 90 days.
@@ -89,6 +91,7 @@ class CreateTokenRequest(BaseModel):
 
 
 class RotateTokenRequest(BaseModel):
+    current_password: PasswordField
     expires: ExpiryChoice | date | None = None
 
 

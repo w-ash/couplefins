@@ -38,7 +38,7 @@ async def test_apple_login_rejects_unlinked_apple_id() -> None:
 async def test_link_sets_apple_sub_and_commits() -> None:
     uow = make_mock_uow()
     alice = ALICE
-    uow.persons.get_by_id.return_value = alice
+    uow.persons.lock.return_value = alice
     uow.persons.get_by_apple_sub.return_value = None
     _echo_save(uow)
 
@@ -51,7 +51,7 @@ async def test_link_sets_apple_sub_and_commits() -> None:
 async def test_relinking_the_same_apple_id_is_allowed() -> None:
     uow = make_mock_uow()
     alice = make_person(name="Alice", apple_sub=_SUB)
-    uow.persons.get_by_id.return_value = alice
+    uow.persons.lock.return_value = alice
     uow.persons.get_by_apple_sub.return_value = alice
     _echo_save(uow)
 
@@ -64,7 +64,7 @@ async def test_link_rejects_apple_id_held_by_partner() -> None:
     uow = make_mock_uow()
     alice = ALICE
     bob = make_person(name="Bob", apple_sub=_SUB)
-    uow.persons.get_by_id.return_value = alice
+    uow.persons.lock.return_value = alice
     uow.persons.get_by_apple_sub.return_value = bob
 
     with pytest.raises(DuplicateError):
@@ -77,7 +77,7 @@ async def test_link_rejects_apple_id_held_by_partner() -> None:
 async def test_unlink_clears_apple_sub() -> None:
     uow = make_mock_uow()
     alice = make_person(name="Alice", apple_sub=_SUB)
-    uow.persons.get_by_id.return_value = alice
+    uow.persons.lock.return_value = alice
     _echo_save(uow)
 
     person = await link_apple_id(uow, alice.id, None)
@@ -88,7 +88,7 @@ async def test_unlink_clears_apple_sub() -> None:
 
 async def test_link_unknown_person_raises() -> None:
     uow = make_mock_uow()
-    uow.persons.get_by_id.return_value = None
+    uow.persons.lock.return_value = None
     person = make_person()
 
     with pytest.raises(NotFoundError):

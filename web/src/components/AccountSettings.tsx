@@ -1,5 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import {
+  getGetMeQueryKey,
   useChangePassword,
   useLogoutEverywhere,
   useResetPartnerPassword,
@@ -20,10 +22,13 @@ function ChangeMyPassword() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [success, setSuccess] = useTemporary(false);
+  const queryClient = useQueryClient();
 
   const mutation = useChangePassword({
     mutation: {
       onSuccess: () => {
+        // The change unlinks the Apple ID; show it.
+        queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
@@ -163,8 +168,8 @@ function LogOutEverywhere() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Log out on every device, this one included. Use it if a device is lost
-        or someone else may be logged in as you.
+        Log out on every device, this one included, and unlink your Apple ID.
+        Use it if a device is lost or someone else may be logged in as you.
       </p>
       <div aria-live="polite" aria-atomic="true">
         <FormError error={mutation.error} fallback="Failed to log out" />

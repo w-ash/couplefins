@@ -23,6 +23,7 @@ import {
   API,
   cells,
   login,
+  PASSWORD,
   personId,
   post,
   setupCouple,
@@ -44,6 +45,7 @@ let aliceId: string;
 /** A context that sends a service token on every request. */
 async function bearer(role: string): Promise<APIRequestContext> {
   const { secret } = await post<{ secret: string }>(alice, "/tokens", {
+    current_password: PASSWORD,
     name: `${role}-e2e-${Date.now()}`,
     role,
   });

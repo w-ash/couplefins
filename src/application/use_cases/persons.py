@@ -67,7 +67,9 @@ async def update_person(
     chat_voice: str | None = None,
 ) -> Person:
     """Change a partner's preferences. A preference given as None stays."""
-    existing = await require_by_id(uow.persons.get_by_id, person_id, "Person")
+    # Locked: the save writes the whole row, so an unlocked read could bring back
+    # a password or session number that a concurrent change replaced.
+    existing = await require_by_id(uow.persons.lock, person_id, "Person")
     changes = {
         name: value
         for name, value in (

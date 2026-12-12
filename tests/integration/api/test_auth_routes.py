@@ -1,7 +1,9 @@
 import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 import jwt
 import pytest
 
@@ -369,3 +371,106 @@ async def test_the_command_line_reset_ends_every_session(client: AsyncClient) ->
 
     assert await _me_status(client, bob) == 401
     await _login(client, "Bob", "resetbycli123")
+
+
+_DEVICE = "couplefins_device"
+_HOME = "198.51.100.7"
+
+
+async def _attempt(
+    client: AsyncClient,
+    name: str,
+    password: str,
+    *,
+    device: str | None = None,
+    address: str = _HOME,
+) -> Response:
+    """A login from ``address``, with only the given known-device cookie."""
+    client.cookies.clear()
+    headers = {"Fly-Client-IP": address}
+    if device is not None:
+        headers["Cookie"] = f"{_DEVICE}={device}"
+    return await client.post(
+        "/api/v1/auth/login",
+        json={"name": name, "password": password},
+        headers=headers,
+    )
+
+
+async def _known_device(client: AsyncClient, name: str, password: str) -> str:
+    resp = await _attempt(client, name, password)
+    assert resp.status_code == 200, resp.text
+    return resp.cookies[_DEVICE]
+
+
+@asynccontextmanager
+async def _limited(**limits: str) -> AsyncGenerator[AsyncClient]:
+    with pytest.MonkeyPatch.context() as patch:
+        for setting, value in limits.items():
+            patch.setenv(f"AUTH__LOGIN_ATTEMPTS_{setting}", value)
+        async with app_client() as client:
+            await setup_couple(client)
+            yield client
+
+
+async def test_a_known_device_logs_in_after_a_stranger_spends_the_budget() -> None:
+    async with _limited(
+        PER_NAME="3", PER_ADDRESS="5", PER_NAME_EVERYWHERE="4"
+    ) as client:
+        laptop = await _known_device(client, "Alice", _PW_ALICE)
+        for n in range(8):
+            await _attempt(client, "Alice", "wrongpass1", address=f"203.0.113.{n % 2}")
+        # The stranger's own address, and Alice's, are now refused without the cookie.
+        assert (await _attempt(client, "Alice", _PW_ALICE)).status_code == 429
+        assert (
+            await _attempt(client, "Alice", _PW_ALICE, device=laptop)
+        ).status_code == 200
+
+
+async def test_a_forged_or_borrowed_device_cookie_gives_no_exemption() -> None:
+    async with _limited(PER_NAME="2") as client:
+        bobs = await _known_device(client, "Bob", _PW_BOB)
+        alices = await _known_device(client, "Alice", _PW_ALICE)
+        forged = jwt.encode(
+            jwt.decode(alices, options={"verify_signature": False}),
+            "not-the-servers-secret-but-32-bytes-long",
+            algorithm="HS256",
+        )
+        # Alice's own login above used one of the two attempts at this address.
+        await _attempt(client, "Alice", "wrongpass1")
+        for cookie in (bobs, forged, "garbage"):
+            refused = await _attempt(client, "Alice", _PW_ALICE, device=cookie)
+            assert refused.status_code == 429
+
+
+async def test_a_known_device_is_still_limited() -> None:
+    async with _limited(PER_KNOWN_DEVICE="3") as client:
+        laptop = await _known_device(client, "Alice", _PW_ALICE)
+        statuses = [
+            (await _attempt(client, "Alice", "wrongpass1", device=laptop)).status_code
+            for _ in range(4)
+        ]
+        assert statuses == [401, 401, 401, 429]
+
+
+@pytest.mark.parametrize("known", [True, False])
+async def test_logout_everywhere_keeps_only_an_already_known_device(
+    known: bool,
+) -> None:
+    async with _limited(PER_NAME="1") as client:
+        login = await _attempt(client, "Alice", _PW_ALICE)
+        session = f"couplefins_session={login.cookies['couplefins_session']}"
+        device = f"; {_DEVICE}={login.cookies[_DEVICE]}" if known else ""
+        client.cookies.clear()
+        resp = await client.post(
+            "/api/v1/auth/logout-everywhere", headers={"Cookie": session + device}
+        )
+        assert resp.status_code == 204
+        # A session alone never makes a device known.
+        assert (_DEVICE in resp.cookies) is known
+        if known:
+            # The address budget of one is spent, so only a known device gets in.
+            renewed = resp.cookies[_DEVICE]
+            assert (
+                await _attempt(client, "Alice", _PW_ALICE, device=renewed)
+            ).status_code == 200

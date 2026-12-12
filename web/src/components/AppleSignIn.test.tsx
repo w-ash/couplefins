@@ -8,7 +8,12 @@ import type { PersonResponse } from "@/api/generated/model";
 import { LoginPage } from "@/pages/LoginPage";
 import { ALICE } from "@/test/persons";
 import { server } from "@/test/server";
-import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
+import {
+  renderWithProviders,
+  screen,
+  userEvent,
+  within,
+} from "@/test/test-utils";
 import { AccountSettings } from "./AccountSettings";
 
 const persons = [{ name: "Alice" }, { name: "Bob" }];
@@ -64,12 +69,27 @@ describe("LoginPage with Sign in with Apple", () => {
 });
 
 describe("AccountSettings Apple ID section", () => {
-  it("offers to link when no Apple ID is linked", async () => {
+  it("links only after my password, then opens Apple", async () => {
     mockApple(true);
+    let sent: unknown;
+    server.use(
+      http.post("/api/v1/auth/apple/link", async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ url: "https://appleid.apple.com/auth" });
+      }),
+    );
     renderWithProviders(<AccountSettings />);
-    expect(
-      await screen.findByRole("button", { name: "Link Apple ID" }),
-    ).toBeInTheDocument();
+    const link = await screen.findByRole("button", { name: "Link Apple ID" });
+    expect(link).toBeDisabled();
+    const form = link.closest("form") as HTMLElement;
+    await userEvent.type(
+      within(form).getByLabelText("Your password"),
+      "mine1234",
+    );
+    await userEvent.click(link);
+    // jsdom does not navigate; the button stays busy while the window leaves.
+    expect(await screen.findByText("Opening Apple...")).toBeInTheDocument();
+    expect(sent).toEqual({ current_password: "mine1234" });
   });
 
   it("is absent when Apple is not configured", async () => {

@@ -12,6 +12,12 @@ from src.domain.entities.person import Person
 from src.domain.exceptions import AuthenticationError, RateLimitExceededError
 from src.infrastructure.auth.tokens import AccessToken, create_access_token
 from src.interface.api.dependencies import CurrentUser
+from src.interface.api.known_device import (
+    device_for_name,
+    device_of,
+    remember_device,
+)
+from src.interface.api.own_password import count_password_check
 from src.interface.api.rate_limit import (
     LoginLimiter,
     client_address,
@@ -30,8 +36,7 @@ logger = get_logger()
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# One limiter for every check of a person's password: logins, and a signed-in
-# person's own password.
+# The one limiter for every check of a person's password (see own_password.py).
 type Limiter = Annotated[LoginLimiter, Depends(get_login_limiter)]
 
 
@@ -58,12 +63,15 @@ def set_session_cookie(response: Response, token: str, config: AuthConfig) -> No
     )
 
 
-def _logged_in(
-    result: auth.LoginResult, response: Response, config: AuthConfig
-) -> PersonResponse:
-    """Set the session cookie and answer the person."""
+def logged_in(
+    result: auth.LoginResult,
+    response: Response,
+    config: AuthConfig,
+    device_id: str | None,
+) -> None:
+    """Set the session cookie, and mark this device known for the person."""
     set_session_cookie(response, result.token, config)
-    return PersonResponse.from_domain(result.person)
+    remember_device(response, result.person, device_id)
 
 
 @router.get("/persons")
@@ -87,8 +95,9 @@ async def login(
 ) -> PersonResponse:
     config = get_settings().auth
     address = client_address(request)
+    device_id = await device_for_name(request, body.name)
     try:
-        limiter.check(body.name, address)
+        limiter.check(body.name, address, device_id)
         result = await execute_use_case(
             auth.login,
             LoginCommand(name=body.name, password=body.password),
@@ -96,9 +105,16 @@ async def login(
             create_token=make_token_factory(config),
         )
     except (AuthenticationError, RateLimitExceededError) as e:
-        logger.warning("login_refused", name=body.name, address=address, reason=str(e))
+        logger.warning(
+            "login_refused",
+            name=body.name,
+            address=address,
+            known_device=device_id is not None,
+            reason=str(e),
+        )
         raise
-    return _logged_in(result, response, config)
+    logged_in(result, response, config, device_id)
+    return PersonResponse.from_domain(result.person)
 
 
 def _end_session(response: Response) -> None:
@@ -111,9 +127,16 @@ async def logout(response: Response) -> None:
 
 
 @router.post("/logout-everywhere", status_code=204)
-async def logout_everywhere(current_user: CurrentUser, response: Response) -> None:
-    await execute_use_case(auth.end_sessions, current_user.id)
+async def logout_everywhere(
+    current_user: CurrentUser, request: Request, response: Response
+) -> None:
+    device_id = device_of(request, current_user)
+    person = await execute_use_case(auth.end_sessions, current_user.id)
     _end_session(response)
+    # A device already known from a login stays known, so its owner can log back
+    # in on it during an attack. A session alone never makes a device known.
+    if device_id is not None:
+        remember_device(response, person, device_id)
 
 
 @router.get("/me")
@@ -129,11 +152,11 @@ async def change_password(
     current_user: CurrentUser,
     request: Request,
     response: Response,
-    limiter: Limiter,
 ) -> None:
-    limiter.check(current_user.name, client_address(request))
+    count_password_check(request, current_user)
+    device_id = device_of(request, current_user)
     config = get_settings().auth
-    token = await execute_use_case(
+    result = await execute_use_case(
         auth.change_password,
         current_user.id,
         body.current_password,
@@ -141,7 +164,7 @@ async def change_password(
         passwords=PASSWORDS,
         create_token=make_token_factory(config),
     )
-    set_session_cookie(response, token, config)
+    logged_in(result, response, config, device_id)
 
 
 @router.post("/reset-partner-password", status_code=204)
@@ -149,9 +172,8 @@ async def reset_partner_password(
     body: ResetPartnerPasswordRequest,
     current_user: CurrentUser,
     request: Request,
-    limiter: Limiter,
 ) -> None:
-    limiter.check(current_user.name, client_address(request))
+    count_password_check(request, current_user)
     await execute_use_case(
         auth.reset_partner_password,
         current_user.id,

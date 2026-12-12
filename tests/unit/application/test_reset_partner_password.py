@@ -30,7 +30,11 @@ async def _reset(
 
 def _couple(uow: AsyncMock) -> None:
     bob = make_person(
-        id=_BOB_ID, name="Bob", password_hash="bob-hash", session_version=4
+        id=_BOB_ID,
+        name="Bob",
+        password_hash="bob-hash",
+        session_version=4,
+        apple_sub="bobs-apple",
     )
     uow.persons.get_all.return_value = [
         make_person(id=_ALICE_ID, name="Alice", password_hash="alice-hash"),
@@ -49,6 +53,7 @@ async def test_reset_partner_password_ends_the_partners_sessions() -> None:
     assert saved.id == _BOB_ID
     assert saved.password_hash == "hashed:newpass123"
     assert saved.session_version == 5
+    assert saved.apple_sub is None
     uow.persons.lock.assert_awaited_once_with(_BOB_ID)
     uow.commit.assert_called_once()
 

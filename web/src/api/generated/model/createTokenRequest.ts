@@ -7,6 +7,8 @@
 import type { ExpiryChoice } from './expiryChoice.ts';
 
 export interface CreateTokenRequest {
+  /** @maxLength 1024 */
+  current_password: string;
   /**
      * @minLength 1
      * @maxLength 64

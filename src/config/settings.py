@@ -1,10 +1,10 @@
 from functools import cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, PositiveInt, field_validator, model_validator
+from pydantic import BaseModel, Field, PositiveInt, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -74,11 +74,17 @@ class AuthConfig(BaseModel):
     cookie_name: str = "couplefins_session"
     cookie_secure: bool = False  # True in prod (HTTPS)
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
-    # Login attempts allowed in each window, per name from one client address
-    # and per client address. The test suite raises them.
-    login_attempts_per_name: PositiveInt = 10
+    # Password checks allowed in each window. A device without a known-device
+    # cookie for the name meets the first three; a known device meets only its
+    # own budget. The test suite raises them.
+    login_attempts_per_name: PositiveInt = 10  # per name, from one client address
     login_attempts_per_address: PositiveInt = 30
+    login_attempts_per_name_everywhere: PositiveInt = 50  # per name, all addresses
+    login_attempts_per_known_device: PositiveInt = 20
     login_window_seconds: PositiveInt = 15 * 60
+    # How long a device stays known after its last login.
+    known_device_days: Annotated[int, Field(gt=0, le=3650)] = 90
+    known_device_cookie_name: str = "couplefins_device"
 
     @field_validator("jwt_secret")
     @classmethod
@@ -93,11 +99,13 @@ class AuthConfig(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def _no_dev_secret_over_https(self) -> AuthConfig:
+    def _check_secret_and_cookies(self) -> AuthConfig:
         # A secure cookie means a real deployment, where the public development
         # secret would let anyone sign a session.
         if self.cookie_secure and self.jwt_secret == _DEV_JWT_SECRET:
             raise ValueError("Set AUTH__JWT_SECRET: the development secret is public")
+        if self.known_device_cookie_name == self.cookie_name:
+            raise ValueError("The known-device and session cookies need two names")
         return self
 
 
