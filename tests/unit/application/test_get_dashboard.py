@@ -182,8 +182,6 @@ async def test_month_with_only_spotted_rows_appears_in_history() -> None:
     assert feb.month == 2
     assert feb.total_household_spending == Decimal(0)
     assert feb.settlement_amount == Decimal("40.00")
-    assert feb.settlement_from_person_id == BOB.id
-    assert feb.settlement_to_person_id == ALICE.id
     assert feb.settlement_status != "settled"
 
 
@@ -215,12 +213,13 @@ async def test_ytd_aggregates_across_months() -> None:
 
     # YTD = $100 + $60 + $40 = $200
     assert result.household_spending_ytd == Decimal("200.00")
-    # YTD settlement: Alice paid $160, Bob paid $40. Each share = $100.
+    # The year's settlement: Alice paid $160, Bob paid $40. Each share = $100.
     # Alice overpaid by $60 → Bob owes Alice $60; nothing is paid yet.
-    assert result.ytd_net_settlement is not None
-    assert result.ytd_net_settlement.amount == Decimal("60.00")
-    assert result.ytd_net_settlement.from_person_id == BOB.id
-    assert result.ytd_net_settlement.to_person_id == ALICE.id
+    balance = result.settlement_year.balance
+    assert balance is not None
+    assert balance.amount == Decimal("60.00")
+    assert balance.from_person_id == BOB.id
+    assert balance.to_person_id == ALICE.id
 
 
 async def test_ytd_excludes_future_months() -> None:
@@ -267,8 +266,6 @@ async def test_settlement_history_entries() -> None:
     jan_entry = result.month_history[-1]
     assert jan_entry.month == 1
     assert jan_entry.settlement_amount == Decimal("50.00")
-    assert jan_entry.settlement_from_person_id == BOB.id
-    assert jan_entry.settlement_to_person_id == ALICE.id
 
 
 async def test_personal_household_share_nets_refund() -> None:
@@ -660,7 +657,6 @@ async def test_portion_decides_the_month_not_settled_at() -> None:
     jan = result.month_history[-1]
     assert jan.settlement_status == "settled"
     assert jan.settled_at == settled_at
-    assert result.ytd_net_settlement is None
     assert result.outstanding_balance is None
     assert result.outstanding_span is None
     assert result.settlement_year.year == 2026
@@ -731,13 +727,8 @@ async def test_month_paid_past_charges_swings_direction() -> None:
     assert jan.settlement_status == "partially_settled"
     assert jan.settlement_amount == Decimal("50.00")
     assert jan.settlement_remaining == Decimal("150.00")
-    # Direction follows the swung balance: Alice now owes Bob.
-    assert jan.settlement_from_person_id == ALICE.id
-    assert jan.settlement_to_person_id == BOB.id
 
-    # The swing rides through the year-to-date net and the balance alike.
-    assert result.ytd_net_settlement is not None
-    assert result.ytd_net_settlement.amount == Decimal("150.00")
+    # The swing rides through the balance: Alice now owes Bob.
     assert result.outstanding_balance is not None
     assert result.outstanding_balance.amount == Decimal("150.00")
     assert result.outstanding_balance.from_person_id == ALICE.id

@@ -31,7 +31,6 @@ async def test_dashboard_with_data(client: AsyncClient, couple: Couple) -> None:
     assert data["current_month_month"] == 1
     assert data["current_month_transaction_count"] == 3
     assert data["household_spending_month"] == pytest.approx(200.0)
-    assert data["ytd_net_settlement"] is not None
     assert len(data["upload_statuses"]) == 2
     assert all(s["has_uploaded"] for s in data["upload_statuses"])
 

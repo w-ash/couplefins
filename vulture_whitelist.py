@@ -143,8 +143,6 @@ if TYPE_CHECKING:
     from src.domain.insights import GroupComparison, SpendingFlowCell
     from src.domain.ledger import LedgerMonth
 
-    MonthHistoryEntry.settlement_from_person_id
-    MonthHistoryEntry.settlement_to_person_id
     MonthHistoryEntry.total_all_spending
     PersonShare.percentage
     PreviewTransaction.is_joint

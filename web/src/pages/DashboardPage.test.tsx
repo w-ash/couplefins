@@ -42,14 +42,6 @@ const dashboardResponse = {
   ],
   household_spending_month: 160.0,
   household_spending_ytd: 160.0,
-  // No payments yet: January's gross is unpaid in full, so the
-  // outstanding balance equals it and YTD-settled is zero.
-  ytd_net_settlement: {
-    amount: 20.0,
-    from_person_id: BOB_ID,
-    to_person_id: ALICE_ID,
-  },
-  ytd_total_settled: 0.0,
   settlement_year: {
     year: 2026,
     charged: { amount: 20.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
@@ -65,12 +57,7 @@ const dashboardResponse = {
       year: 2026,
       month: 1,
       total_household_spending: 160.0,
-      settlement_amount: 20.0,
-      settlement_from_person_id: BOB_ID,
-      settlement_to_person_id: ALICE_ID,
       is_finalized: false,
-      settlement_status: "unpaid",
-      settlement_remaining: 20.0,
       settled_at: null,
     },
   ],
@@ -123,8 +110,6 @@ const emptyResponse = {
   ],
   household_spending_month: 0.0,
   household_spending_ytd: 0.0,
-  ytd_net_settlement: null,
-  ytd_total_settled: 0,
   settlement_year: {
     year: 2026,
     charged: null,

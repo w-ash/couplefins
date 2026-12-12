@@ -4,18 +4,12 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { MonthSettlementStatus } from './monthSettlementStatus.ts';
 
 export interface MonthHistoryEntryResponse {
   year: number;
   month: number;
   total_household_spending: number;
-  settlement_amount: number;
-  settlement_from_person_id: string | null;
-  settlement_to_person_id: string | null;
   is_finalized: boolean;
-  settlement_status: MonthSettlementStatus;
-  settlement_remaining: number;
   settled_at: string | null;
   total_all_spending?: number | null;
 }
