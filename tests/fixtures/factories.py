@@ -580,7 +580,6 @@ def make_agent_context(
         token_id=uuid.uuid4(),
         name="checker",
         role="agent-write",
-        scopes=("tracker:read", "tracker:write"),
         for_person_id=for_person.id,
         expires_at=datetime(2027, 6, 1, tzinfo=UTC),
         expiring_soon=False,

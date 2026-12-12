@@ -96,7 +96,6 @@ async def _seed(work: WorkApi) -> tuple[dict[str, str], Bearer]:
         token_id=UUID(int=1),
         name="checker",
         role="agent-write",
-        scopes=("tracker:read", "tracker:write"),
         for_person_id=UUID(work.alice_id),
         expires_at=NEWS_DAY,
         expiring_soon=False,

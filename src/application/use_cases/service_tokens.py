@@ -23,6 +23,7 @@ from src.domain.service_tokens import (
     MAX_LIFETIME,
     check_name,
     expiry,
+    role_scopes,
     role_spec,
     token_hash,
     well_formed,
@@ -46,10 +47,13 @@ class ServicePrincipal:
     token_id: UUID
     name: str
     role: str
-    scopes: tuple[str, ...]
     for_person_id: UUID | None
     expires_at: datetime
     expiring_soon: bool
+
+    @property
+    def scopes(self) -> tuple[str, ...]:
+        return role_scopes(self.role)
 
 
 @define(frozen=True, slots=True)
@@ -68,7 +72,6 @@ class _TokenDraft:
 
     name: str
     role: str
-    scopes: tuple[str, ...]
     for_person_id: UUID | None
     note: str
     expires_at: datetime
@@ -82,7 +85,6 @@ def _issue(
         id=uuid4(),
         name=draft.name,
         role=draft.role,
-        scopes=draft.scopes,
         for_person_id=draft.for_person_id,
         token_hash=token_hash(secret),
         last_four=secret[-4:],
@@ -112,7 +114,7 @@ async def create_token(
 ) -> IssuedToken:
     """Create a token and return its secret once.
 
-    The token holds its role's scopes. Raise ValidationError for a bad name, role,
+    The token holds its role's scopes, as every token does. Raise ValidationError for a bad name, role,
     or expiry, or an agent role with no person; DuplicateError when a current token
     has the name.
     """
@@ -130,7 +132,6 @@ async def create_token(
     draft = _TokenDraft(
         name=name,
         role=command.role,
-        scopes=spec.scopes,
         for_person_id=command.for_person_id,
         note=command.note,
         expires_at=expiry(command.expires, now),
@@ -151,8 +152,7 @@ async def rotate_token(
 ) -> IssuedToken:
     """Make a successor with the same name and role, and return its secret once.
 
-    The successor holds the role's current scopes, and keeps the old token's
-    lifetime unless a new expiry is given. The old token works until its overlap
+    The successor keeps the old token's lifetime unless a new expiry is given. The old token works until its overlap
     ends (7 days). Raise ValidationError for a revoked token, one already rotated,
     or one whose role no longer exists.
     """
@@ -162,7 +162,7 @@ async def rotate_token(
         raise ValidationError("A revoked token cannot be rotated")
     if old.overlap_ends_at is not None:
         raise ValidationError("This token was already rotated")
-    scopes = role_spec(old.role).scopes
+    role_spec(old.role)
     expires_at = (
         expiry(expires, now)
         if expires is not None
@@ -173,7 +173,6 @@ async def rotate_token(
     draft = _TokenDraft(
         name=old.name,
         role=old.role,
-        scopes=scopes,
         for_person_id=old.for_person_id,
         note=old.note,
         expires_at=expires_at,
@@ -249,7 +248,6 @@ async def authenticate_token(
         token_id=token.id,
         name=token.name,
         role=token.role,
-        scopes=token.scopes,
         for_person_id=token.for_person_id,
         expires_at=token.expires_at,
         expiring_soon=token.expiring_soon(now),

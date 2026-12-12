@@ -21,8 +21,9 @@ the final word on each shape.
 ## Roles and scopes
 
 A token has one role, fixed when it is made, and holds exactly that role's scopes: no
-scope is chosen or added per token. A rotated token's successor holds the role's scopes
-as they are then. The roles, by who holds the token:
+scope is chosen or added per token. Scopes follow the role and are not stored with the
+token, so a change to a role's scopes reaches every live token of the role at once, with
+no rotation. The roles, by who holds the token:
 
 | Role | Held by | Scopes |
 |---|---|---|

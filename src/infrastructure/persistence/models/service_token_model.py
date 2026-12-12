@@ -6,7 +6,7 @@ from src.infrastructure.persistence.models.base import Base
 
 class ServiceTokenModel(Base):
     """A service token. Only the secret's SHA-256 and last four characters are kept.
-    ``scopes`` is a space-separated list."""
+    Its scopes follow its role and are not stored."""
 
     __tablename__ = "service_tokens"
     __table_args__: tuple[CheckConstraint | Index, ...] = (
@@ -16,7 +16,6 @@ class ServiceTokenModel(Base):
         CheckConstraint(
             "char_length(last_four) = 4", name="ck_service_tokens_last_four"
         ),
-        CheckConstraint("scopes <> ''", name="ck_service_tokens_scopes"),
         CheckConstraint(
             "role NOT IN ('agent-read', 'agent-write') OR for_person_id IS NOT NULL",
             name="ck_service_tokens_agent_person",
@@ -33,7 +32,6 @@ class ServiceTokenModel(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     role: Mapped[str] = mapped_column(String, nullable=False)
-    scopes: Mapped[str] = mapped_column(String, nullable=False)
     for_person_id: Mapped[str | None] = mapped_column(
         String, ForeignKey("persons.id"), nullable=True
     )

@@ -202,20 +202,21 @@ class TestLifecycle:
         assert (await ext_client.get(SELF, auth=old)).status_code == 401
         assert (await ext_client.get(SELF, auth=new)).status_code == 200
 
-    async def test_rotation_takes_the_roles_current_scopes(
+    async def test_a_live_token_holds_its_roles_current_scopes(
         self, ext_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _, auth = await setup_and_login(ext_client)
-        record, _ = await create_token(ext_client, auth)
+        _, bearer = await create_token(ext_client, auth)
+        assert (await ext_client.get(DEMO, auth=bearer)).status_code == 403
         widened = RoleSpec("test", "t", ("demo:read", "demo:write"))
         monkeypatch.setitem(ROLES, "test", widened)
-        rotated = await ext_client.post(
-            f"/api/v1/tokens/{record['id']}/rotate",
-            json={"scopes": ["finance:read"]},  # ignored: a role's scopes are fixed
-            auth=auth,
-        )
-        assert rotated.status_code == 201
-        assert rotated.json()["token"]["scopes"] == ["demo:read", "demo:write"]
+        assert (await ext_client.get(DEMO, auth=bearer)).status_code == 200
+        assert (await ext_client.get(SELF, auth=bearer)).json()["scopes"] == [
+            "demo:read",
+            "demo:write",
+        ]
+        listed = (await ext_client.get("/api/v1/tokens", auth=auth)).json()
+        assert listed[0]["scopes"] == ["demo:read", "demo:write"]
 
     async def test_token_of_a_retired_role_cannot_rotate(
         self, ext_client: AsyncClient, monkeypatch: pytest.MonkeyPatch

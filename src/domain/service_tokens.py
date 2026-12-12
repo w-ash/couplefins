@@ -5,7 +5,8 @@ and a 6-character base62 CRC32 of those 32, the layout GitHub documents for its 
 A token with a bad checksum is refused before any database read.
 
 Scopes name a resource and an action (``tracker:read``). A token has one role, fixed at
-creation, and holds exactly that role's scopes.
+creation, and holds exactly that role's scopes as they are now: scopes follow the role
+and are not stored per token.
 """
 
 from datetime import date, datetime, time, timedelta
@@ -79,8 +80,8 @@ class RoleSpec:
     for_person: bool = False
 
 
-# Grouped by who holds the token. The scopes of a role change only here; a live token
-# gets a role's new scopes when it is rotated.
+# Grouped by who holds the token. The scopes of a role change only here, and every
+# token of the role holds the new scopes at once.
 ROLES: dict[str, RoleSpec] = {
     "sync": RoleSpec(
         name="sync",
@@ -132,6 +133,12 @@ def role_spec(role: str) -> RoleSpec:
     if spec is None:
         raise ValidationError(f"Unknown role: {role!r}; roles: {', '.join(ROLES)}")
     return spec
+
+
+def role_scopes(role: str) -> tuple[str, ...]:
+    """The scopes a token of ``role`` holds now; none for a retired role."""
+    spec = ROLES.get(role)
+    return spec.scopes if spec else ()
 
 
 def is_agent_role(role: str) -> bool:

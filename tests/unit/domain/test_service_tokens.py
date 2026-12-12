@@ -112,7 +112,6 @@ def _token(**changes: object) -> ServiceToken:
         "id": uuid4(),
         "name": "job",
         "role": "test",
-        "scopes": ("a:read",),
         "for_person_id": None,
         "token_hash": "0" * 64,
         "last_four": "abcd",

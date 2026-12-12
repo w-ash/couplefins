@@ -1,10 +1,9 @@
 """A named bearer token for a job or an agent that calls the app.
 
 Only a SHA-256 of the secret and its last four characters are kept. A token has one role,
-fixed at creation, and holds that role's scopes as they were when it was made or last
-rotated. It
-expires on a date chosen at creation, stops working the moment it is revoked, and, once
-rotated, works until its overlap ends.
+fixed at creation, and holds that role's scopes as they are now. It expires on a date
+chosen at creation, stops working the moment it is revoked, and, once rotated, works
+until its overlap ends.
 """
 
 from datetime import datetime
@@ -13,7 +12,7 @@ from uuid import UUID
 
 from attrs import define, evolve, field
 
-from src.domain.service_tokens import expiring_soon as in_warning_window
+from src.domain.service_tokens import expiring_soon as in_warning_window, role_scopes
 from src.domain.validators import not_blank
 
 type TokenState = Literal["live", "overlap", "expired", "revoked", "superseded"]
@@ -30,7 +29,6 @@ class ServiceToken:
     id: UUID
     name: str = field(validator=not_blank)
     role: str
-    scopes: tuple[str, ...]
     for_person_id: UUID | None
     token_hash: str
     last_four: str
@@ -53,6 +51,10 @@ class ServiceToken:
             raise ValueError("expires_at must be after created_at")
         if len(self.last_four) != 4:  # ruff: ignore[magic-value-comparison]
             raise ValueError("last_four must be four characters")
+
+    @property
+    def scopes(self) -> tuple[str, ...]:
+        return role_scopes(self.role)
 
     def state(self, now: datetime) -> TokenState:
         """Where the token stands at ``now``. Only ``live`` and ``overlap`` authenticate."""
