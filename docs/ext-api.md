@@ -194,6 +194,14 @@ tool call `Mcp-Name`, and the `_meta` envelope) and the 2025 handshake revisions
 other token, a cookie, or no token gets 401 with `WWW-Authenticate: Bearer realm="couplefins",
 error="invalid_token"`. The sync job does not use it.
 
+A person's own Claude app (claude.ai on the web, desktop, and mobile) reaches the endpoint
+as a custom connector, with an agent-write token that acts for that person entered as its
+API key and sent as Authorization: Bearer. A connector's header can't be changed once
+added, so a rotation means adding the connector again within the overlap. Each tool's
+description carries the conventions an agent with no other rules needs: name items by
+title to a person, say a change before writing it, give the source as who, where, and
+when, put no amount in a title or field, and report each field's outcome.
+
 | Tool | Scope | Does |
 |---|---|---|
 | `search_work` | `tracker:read` | `{query, type, state, open_only}`, all optional (`open_only` defaults true): items with their computed state, filtered by text in the title or notes, type, state |
@@ -328,14 +336,17 @@ tools today):
 - Before: an agent could set `doer_party_id` or `waiting_on_party_id` only to a party a
   person had added, read its id from `open-items`, and could not add or change a party
   or a place, or put an item at a place.
-- After: four new tools, above. Every tool that existed is unchanged: its inputs,
-  replies, and tiers. An `agent-write` token lists twelve tools instead of eight; a
+- After: four new tools, above. Every tool that existed keeps its inputs, replies, and
+  tiers. An `agent-write` token lists twelve tools instead of eight; a
   client that checks the list for an exact set adds the four. `set_work_party` answers
   the party's id, which `doer_party_id` and `waiting_on_party_id` take.
 - To record a contractor a message names: `set_work_party` with `name`, `kind`, and the
   message as `source` (a dry run first, as for any write); a refusal that the name is in
   use gives the existing party's id. To put work at a place: `set_work_place` if the
   place is new, then `add_work_place`.
+- Every tool's description changed: each now carries the conventions above for an agent
+  with no other rules, such as a person's own Claude app. No input, reply, scope, or
+  tier changed, so a client written against the shapes needs no change.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/work_tiers.py`). An agent's moves: `open` and `on_hold` to each other, and

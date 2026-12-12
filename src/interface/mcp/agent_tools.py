@@ -278,6 +278,30 @@ class FileCaptureArgs(_Said):
         return self
 
 
+# Conventions for an agent with no other rules, each in the descriptions it applies to.
+_TITLES: Final = "To a person, name an item by its title; a ref is for tool calls only."
+_SAY_FIRST: Final = (
+    "Before a call with dry_run false, say in plain words what will change. "
+    "Leave agent_label empty unless your own rules give you one."
+)
+_SOURCE: Final = (
+    'source says who said it, where, and when ("Alice, in chat, 12 December 2026"), '
+    "or names the message, booking, invoice, or ledger row."
+)
+_REFUSED: Final = (
+    "A refusal is final: tell the person its reason, and do not try another way."
+)
+_WRITE: Final = f"{_SAY_FIRST} {_SOURCE} {_REFUSED}"
+_NO_FIGURES: Final = "Put no amount in a title or field: the tracker keeps no figures."
+_DUE_AND_TARGET: Final = (
+    "A firm due is a date an outside party set, with who set it and what a miss "
+    "costs; a target is the owners' own date, and a missed target is never late."
+)
+_HELD: Final = (
+    "held, which waits for the person this token acts for to settle it on the Work page"
+)
+
+
 type Run = Callable[
     [Mapping[str, object], ServicePrincipal, ToolContext], Awaitable[dict[str, object]]
 ]
@@ -554,7 +578,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "search_work",
         "List work tracker items (projects, tasks, decisions, options) with their "
         "computed state. Filter by text, type, state, or open only. Each item names "
-        "its ref (W-12), which other work tools take.",
+        f"its ref (W-12), which other work tools take. {_TITLES}",
         READ,
         SearchArgs,
         _read_search,
@@ -562,7 +586,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "get_work_item",
         "One work item in full: fields, computed state and flags, dates with their "
-        "sources, blockers, places, items under it, and its change history.",
+        f"sources, blockers, places, items under it, and its change history. {_TITLES}",
         READ,
         ItemArgs,
         _read_item,
@@ -581,7 +605,9 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "waits, a firm due, and lead time apply at once; owner, title, target, area, "
         "sharing, drop, and decision settings are held for the person this token acts "
         "for; notes are never changed by an agent. Pass expect with the values you "
-        "read: a stale field is held. Dates use set_work_date.",
+        "read: a stale field is held. Dates use set_work_date. Report each field's "
+        f"outcome to the person: applied; {_HELD}; or refused, with its reason. "
+        f"{_DUE_AND_TARGET} {_NO_FIGURES} {_SAY_FIRST} {_SOURCE} {_REFUSED}",
         WRITE,
         UpdateArgs,
         _update,
@@ -592,7 +618,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Add an item. A task applies at once under its parent; a project, decision, or "
         "option lands Proposed until an owner says yes. Set proposed for a task the "
         "source does not state plainly: it lands Proposed too, as does any item with a "
-        "field in fields that update_work_item holds.",
+        "field in fields that update_work_item holds. Tell the person the status it "
+        f"lands at. {_DUE_AND_TARGET} {_NO_FIGURES} {_WRITE}",
         WRITE,
         CreateArgs,
         _create,
@@ -601,7 +628,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "set_work_date",
         "Set, move, or clear one of an item's dates (start, finish, booked, started), "
-        "with the source that states it. A move needs a why.",
+        "with the source that states it. A move needs a why. Report the outcome to the "
+        f"person: applied, or {_HELD}. {_WRITE}",
         WRITE,
         DateArgs,
         _date,
@@ -609,7 +637,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     ),
     _tool(
         "add_work_blocker",
-        "Record that one item blocks another, as a source states.",
+        f"Record that one item blocks another, as a source states. {_WRITE}",
         WRITE,
         BlockerArgs,
         _blocker,
@@ -621,7 +649,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "an existing item (item), or as a new item (type, title, and parent but for a "
         "project), which lands Proposed until an owner says yes. The capture is the "
         "source: its words go on the item's history and it is marked filed with the "
-        "item. A capture already filed or dismissed, or another person's, is refused.",
+        "item. A capture already filed or dismissed, or another person's, is refused. "
+        f"{_NO_FIGURES} {_SAY_FIRST} {_REFUSED}",
         WRITE,
         FileCaptureArgs,
         _file_capture,
@@ -634,7 +663,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "party to add one with a name and kind; give party (its id, name, or other "
         "name) to change the fields you name. Applies at once. A name another party "
         "already holds is refused with that party's id: change that one instead. The "
-        "reply gives the party's id, which doer_party_id and waiting_on_party_id take.",
+        "reply gives the party's id, which doer_party_id and waiting_on_party_id take. "
+        f"{_WRITE}",
         WRITE,
         PartyArgs,
         _set_party,
@@ -645,7 +675,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Add a place a source names, or change one: its name, other names, or the "
         "place it is part of. Leave out place to add one with a name; give place (its "
         "id, name, or other name) to change the fields you name. Applies at once. A "
-        "name another place already holds is refused with that place's id.",
+        f"name another place already holds is refused with that place's id. {_WRITE}",
         WRITE,
         PlaceArgs,
         _set_place,
@@ -654,7 +684,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "add_work_place",
         "Put an item at a place (its id, name, or other name), as a source states. "
-        "Applies at once; an item already there adds nothing.",
+        f"Applies at once; an item already there adds nothing. {_WRITE}",
         WRITE,
         ItemPlaceArgs,
         _item_place(end=False),
@@ -663,7 +693,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "end_work_place",
         "End an item at a place (its id, name, or other name), as a source states. "
-        "Applies at once; an item not there changes nothing.",
+        f"Applies at once; an item not there changes nothing. {_WRITE}",
         WRITE,
         ItemPlaceArgs,
         _item_place(end=True),
