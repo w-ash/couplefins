@@ -18,8 +18,9 @@ async def test_passed_date_not_confirmed_shows_not_confirmed(work: WorkApi) -> N
 
     items = await work.items()
 
-    assert "not_confirmed" in items[stale]["flags"]
-    assert "not_confirmed" not in items[fresh]["flags"]
+    assert items[stale]["flag"].startswith("Start date ")
+    assert items[stale]["flag"].endswith(" passed. Still on? New date?")
+    assert items[fresh]["flag"] is None
 
 
 async def test_project_with_undated_open_tasks_is_not_known(work: WorkApi) -> None:

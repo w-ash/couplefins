@@ -1,5 +1,6 @@
 """v1.17.5: the first view, as one person reads it."""
 
+from tests.integration.conftest import login_as_bob
 from tests.integration.work._work import WorkApi
 
 
@@ -20,66 +21,85 @@ async def test_first_view_sections(work: WorkApi) -> None:
         "task", "Sign the contract", roof,
         firm_due="2027-01-10", firm_due_set_by_party_id=firm, miss_cost="lose the slot",
     )  # fmt: skip
-    decision = await work.create("decision", "Which shingles", roof)
+    decision = await work.create(
+        "decision", "Which shingles", roof, decided_by=work.alice_id
+    )
     blocked = await work.create("task", "Order shingles", roof)
     await work.link(blocked, decision)
     await work.set_date(blocked, "start", "2027-02-01")
-    await work.post(
-        "/priority-lists", {"steps": [{"text": "Roof first", "item_ids": [roof]}]}
-    )
 
     view = await work.get("")
     assert "ref" not in str(view)
-    assert [s["text"] for s in view["steps"]] == ["Roof first"]
-    assert [p["title"] for p in view["steps"][0]["projects"]] == ["Roof"]
-    assert [d["title"] for d in view["decisions_due"]["lines"]] == ["Which shingles"]
-    assert view["decisions_due"]["lines"][0]["when"] == "2027-02-01"
-    mine = {line["title"]: line for line in view["mine"]["lines"]}
-    assert "Clear the gutters" in mine
-    assert mine["Clear the gutters"]["status_by"] == "Alice"
-    assert mine["Clear the gutters"]["project_title"] == "Roof"
-    assert "Order shingles" not in mine
-    [waiting] = view["waiting"]["lines"]
-    assert (waiting["title"], waiting["detail"], waiting["stale"]) == (
-        "Wait for the quote",
-        "A roofer",
-        True,
+    needs = {line["title"]: line for line in view["needs_you"]}
+    assert needs["Clear the gutters"]["meta"] == "Roof"
+    assert needs["Clear the gutters"]["can_mark_done"] is True
+    assert needs["Clear the gutters"]["status_note"] is None
+    assert "Order shingles" not in needs
+    [decide] = view["to_decide"]
+    assert decide["title"] == "Which shingles"
+    assert decide["meta"] == "Roof · Decide by Feb 1, 2027 · 1 task waits on it"
+    [waiting] = view["waiting"]
+    assert waiting["waits"] == "Waits on: A roofer, asked Nov 1"
+    assert waiting["flag"].startswith("Asked Nov 1, no answer in two weeks.")
+    [due] = view["firm_dues"]
+    assert due["meta"] == (
+        "Roof · Due Jan 10, 2027, set by A roofer; a miss costs lose the slot"
     )
-    [due] = view["firm_dues"]["lines"]
-    assert (due["when"], due["detail"]) == ("2027-01-10", "A roofer · lose the slot")
+    [group] = view["projects"]
+    assert [p["title"] for p in group["projects"]] == ["Roof"]
+    assert view["none_recorded"] is None
     assert ready
 
 
-async def test_bob_sees_his_own_list_first(work: WorkApi) -> None:
-    from tests.integration.conftest import login_as_bob
+async def test_a_new_project_shows_with_no_priority_list(work: WorkApi) -> None:
+    await work.create("project", "Paint the porch")
+    view = await work.get("")
+    assert view["priority_list"] is None
+    [group] = view["projects"]
+    assert group["heading"] is None
+    [porch] = group["projects"]
+    assert (porch["title"], porch["total"], porch["progress"]) == (
+        "Paint the porch",
+        0,
+        "No tasks yet",
+    )
+    assert view["none_recorded"] == (
+        "None recorded: work for you, decisions for you, waits on others, firm dues."
+    )
 
+
+async def test_the_readers_list_orders_the_projects(work: WorkApi) -> None:
     roof = await work.create("project", "Roof")
+    await work.create("project", "Porch")
     await work.post(
         "/priority-lists", {"steps": [{"text": "Alice's step", "item_ids": [roof]}]}
     )
     bob = await login_as_bob(work.client)
     view = (await work.client.get("/api/v1/work", auth=bob)).json()
-    assert [s["text"] for s in view["steps"]] == ["Alice's step"]
+    assert [
+        (g["heading"], [p["title"] for p in g["projects"]]) for g in view["projects"]
+    ] == [
+        ("Alice's step", ["Roof"]),
+        ("Other projects", ["Porch"]),
+    ]
     await work.client.post(
         "/api/v1/work/priority-lists",
         json={"steps": [{"text": "Bob's step"}]},
         auth=bob,
     )
-    assert [
-        s["text"]
-        for s in (await work.client.get("/api/v1/work", auth=bob)).json()["steps"]
-    ] == ["Bob's step"]
-    assert [s["text"] for s in (await work.get(""))["steps"]] == ["Alice's step"]
+    view = (await work.client.get("/api/v1/work", auth=bob)).json()
+    assert [g["heading"] for g in view["projects"]] == ["Bob's step", "Other projects"]
+    assert [g["heading"] for g in (await work.get(""))["projects"]] == [
+        "Alice's step",
+        "Other projects",
+    ]
 
 
 async def test_the_page_gets_every_line_of_a_long_section(work: WorkApi) -> None:
     roof = await work.create("project", "Roof")
     for n in range(7):
         await work.create("task", f"Job {n}", roof)
-
-    view = await work.get("")
-    assert len(view["mine"]["lines"]) == 7
-    assert view["mine"]["more"] == 0
+    assert len((await work.get(""))["needs_you"]) == 7
 
 
 async def test_done_from_the_work_page_and_undo(work: WorkApi) -> None:

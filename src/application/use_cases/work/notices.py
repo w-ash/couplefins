@@ -3,8 +3,8 @@
 The app composes one notice per person a day: firm dues first, then what only a person
 can do (decisions to make, work to mark done, Proposed items to say yes or no to,
 captures to file, held changes to settle), then what waits on others, and any service
-token near its expiry. It lists the same items as that person's first view. An outside
-sender delivers it.
+token near its expiry. Each line gives the item's title, date, detail, and its flags in
+the words the pages use. An outside sender delivers it.
 
 What comes back, each recorded as that person with channel ``notice`` and kept by its
 event id so a retried send lands once with the same reply:
@@ -46,13 +46,17 @@ from src.application.use_cases._shared.tracker_writes import (
 )
 from src.application.use_cases.service_tokens import list_tokens
 from src.application.use_cases.work.first_view import (
-    FirstView,
-    Line,
-    Section,
-    first_view,
+    dotted,
+    firm_dues,
+    open_captures,
+    party_name,
+    proposals_for,
+    waiting_on_others,
 )
-from src.application.use_cases.work.reads import read_tracker
+from src.application.use_cases.work.held import held_for
+from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.entities.work import (
+    OPEN_STATUSES,
     ItemStatus,
     ItemType,
     WorkCapture,
@@ -72,6 +76,8 @@ UNTICKED: Final = "Unticked on the daily notice"
 
 # --- The notice -----------------------------------------------------------
 
+NOTICE_LIMIT: Final = 5
+
 
 @define(frozen=True, slots=True)
 class NoticeSection:
@@ -86,43 +92,114 @@ class Notice:
     sections: tuple[NoticeSection, ...]
 
 
-def _line(line: Line) -> str:
-    parts = [line.item.title]
-    if line.when is not None:
-        parts.append(line.when.isoformat())
-    if line.detail:
-        parts.append(line.detail)
-    if line.stale:
-        parts.append("no recent news")
-    return " · ".join(parts)
+def _lines(
+    read: TrackerRead, found: Sequence[tuple[WorkItem, date | None, str | None]]
+) -> tuple[str, ...]:
+    """Each item's title, date, detail, and flags in words, up to the limit, then how
+    many more there are."""
+    texts = [
+        dotted(
+            item.title,
+            when.isoformat() if when else None,
+            detail,
+            read.views[item.id].note,
+        )
+        for item, when, detail in found
+    ]
+    more = len(texts) - NOTICE_LIMIT
+    return (*texts[:NOTICE_LIMIT], *((f"and {more} more",) if more > 0 else ()))
 
 
-def _lines(section: Section) -> tuple[str, ...]:
-    """A first-view section's lines, then how many more it holds."""
-    more = (f"and {section.more} more",) if section.more else ()
-    return (*(_line(x) for x in section.lines), *more)
+def _to_decide(read: TrackerRead) -> list[tuple[WorkItem, date | None, str | None]]:
+    """Open decisions, the soonest decide-by first, with what follows from each."""
+    found = [
+        (d, read.views[d.id].decide_by, _follows(len(read.tracker.descendants(d.id))))
+        for d in read.items.values()
+        if d.type == "decision" and d.status in OPEN_STATUSES - {"decided"}
+    ]
+    return sorted(found, key=lambda f: (f[1] is None, f[1] or date.max, f[0].title))
 
 
-def compose_notice(
+def _follows(count: int) -> str | None:
+    if count == 0:
+        return None
+    return "1 item follows from it" if count == 1 else f"{count} items follow from it"
+
+
+def _yours(
+    read: TrackerRead, person_id: UUID
+) -> list[tuple[WorkItem, date | None, str | None]]:
+    """The person's own tasks that are ready, underway, or late, late first, then by
+    due or finish date."""
+    found = [
+        (t, t.firm_due or read.tracker.date_of(t.id, "finish"), None)
+        for t in read.items.values()
+        if t.type == "task"
+        and t.status in OPEN_STATUSES
+        and owner_of(t, read.items) == person_id
+        and read.views[t.id].state in {"ready", "late", "underway"}
+    ]
+    return sorted(
+        found,
+        key=lambda f: (
+            read.views[f[0].id].state != "late",
+            f[1] is None,
+            f[1] or date.max,
+            f[0].title,
+        ),
+    )
+
+
+async def _notice(
+    uow: UnitOfWorkProtocol,
+    read: TrackerRead,
     person_id: UUID,
     name: str,
-    view: FirstView,
-    proposed: Sequence[WorkItem],
-    captures: Sequence[WorkCapture],
     tokens: Sequence[str],
 ) -> Notice:
-    """One person's notice from their first view. Empty sections are left out."""
+    """One person's notice. Empty sections are left out."""
+    held = len(await held_for(uow, person_id))
+    captures = await open_captures(uow, person_id)
     sections = [
-        NoticeSection("Firm dues", _lines(view.firm_dues)),
-        NoticeSection("To decide", _lines(view.decisions_due)),
-        NoticeSection("Yours to do or mark done", _lines(view.mine)),
-        NoticeSection("Proposed: yes or no", tuple(p.title for p in proposed)),
+        NoticeSection(
+            "Firm dues",
+            _lines(
+                read,
+                [
+                    (
+                        i,
+                        i.firm_due,
+                        dotted(
+                            party_name(read, i.firm_due_set_by_party_id), i.miss_cost
+                        ),
+                    )
+                    for i in firm_dues(read)
+                ],
+            ),
+        ),
+        NoticeSection("To decide", _lines(read, _to_decide(read))),
+        NoticeSection(
+            "Yours to do or mark done", _lines(read, _yours(read, person_id))
+        ),
+        NoticeSection(
+            "Proposed: yes or no",
+            tuple(p.title for p in proposals_for(read, person_id)),
+        ),
         NoticeSection("Captured, to file", tuple(c.text for c in captures)),
         NoticeSection(
             "Held for you",
-            (f"{view.held} agent change(s) to apply or refuse",) if view.held else (),
+            (f"{held} agent change(s) to apply or refuse",) if held else (),
         ),
-        NoticeSection("Waiting on others", _lines(view.waiting)),
+        NoticeSection(
+            "Waiting on others",
+            _lines(
+                read,
+                [
+                    (i, i.expect_by, party_name(read, i.waiting_on_party_id))
+                    for i in waiting_on_others(read)
+                ],
+            ),
+        ),
         NoticeSection(
             "Tokens expiring",
             tuple(f"{t}: rotate it on the Settings page" for t in tokens),
@@ -137,20 +214,10 @@ async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
     read = await read_tracker(uow)
     now = at_start_of(day)
     warnings = [t.name for t in await list_tokens(uow) if t.expiring_soon(now)]
-    notices: list[Notice] = []
-    for person in sorted(persons, key=lambda p: p.name):
-        view = await first_view(uow, person.id, read=read)
-        proposed = [
-            i
-            for i in read.items.values()
-            if i.status == "proposed" and owner_of(i, read.items) in {person.id, None}
-        ]
-        notices.append(
-            compose_notice(
-                person.id, person.name, view, proposed, view.captures, warnings
-            )
-        )
-    return notices
+    return [
+        await _notice(uow, read, person.id, person.name, warnings)
+        for person in sorted(persons, key=lambda p: p.name)
+    ]
 
 
 # --- What comes back ------------------------------------------------------

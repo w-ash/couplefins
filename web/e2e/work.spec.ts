@@ -175,6 +175,7 @@ async function seed(tag: string): Promise<Seeded> {
     parent_id: metal,
   });
   await item({ type: "task", title: t("Order shingles"), parent_id: shingle });
+  await item({ type: "task", title: t("Buy the screws"), parent_id: shed });
   await item({
     type: "task",
     title: t("Fence quote"),
@@ -222,36 +223,43 @@ for (const vp of VIEWPORTS) {
       await context.close();
     });
 
-    test("the first view shows each section, and no ref", async () => {
+    test("the first view leads with what needs Alice, and no ref", async () => {
       await page.goto("/work");
-      for (const name of [
-        "Priorities",
-        "Decisions due",
-        "Yours to do",
-        "Waiting on someone",
-        "Firm dues",
-      ]) {
-        await expect(section(page, name)).toBeVisible();
-      }
-      await expect(section(page, "Priorities")).toContainText(
-        data.t("Get the shed going"),
-      );
-      await expect(section(page, "Decisions due")).toContainText(
-        data.t("Shed roof"),
-      );
-      await expect(section(page, "Yours to do")).toContainText(
-        data.t("Pour the pad"),
-      );
-      const waiting = section(page, "Waiting on someone");
+      const needs = section(page, "Needs you");
+      await expect(needs).toContainText(data.t("Pour the pad"));
+      // The other width's run shares the tracker, so this width's lines may sit past the fold.
+      const more = needs.getByRole("button", { name: /^Show \d+ more$/ });
+      if (await more.count()) await more.click();
+      await expect(needs).toContainText(data.t("Buy the screws"));
+      await expect(needs).not.toContainText("Ready");
+      await expect(section(page, "To decide")).toContainText("Ours to decide");
+      const projects = section(page, "Projects");
+      await expect(projects).toContainText(data.t("Get the shed going"));
+      await expect(projects).toContainText(data.t("Build the shed"));
+      await expect(projects).toContainText(/\d+ of \d+ tasks? done/);
+      await expect(
+        projects.getByRole("button", { name: "Add a project" }),
+      ).toBeVisible();
+      const waiting = section(page, "Waiting on others");
       await expect(waiting).toContainText(data.t("Fence quote"));
-      // Each status names who set it and when; a stale one says so in words.
-      await expect(waiting).toContainText("Alice ·");
+      // A line says what it waits on, and a flag names the date and the next step.
       await expect(waiting).toContainText(
-        "May be out of date: waiting longer than expected",
+        `Waits on: ${data.t("Oak Fence Co")}, asked`,
       );
+      await expect(waiting).toContainText("no answer in two weeks. Ask again?");
       await expect(section(page, "Firm dues")).toContainText("Apply again");
       await noRef(page);
       await shoot(page, "work", vp.name);
+
+      // Done in one tap, then Undo brings the task back.
+      const screws = data.t("Buy the screws");
+      await needs.getByRole("button", { name: `Done: ${screws}` }).click();
+      const notice = page.getByRole("status").filter({ hasText: screws });
+      await expect(notice).toContainText(`Marked done: ${screws}.`);
+      await expect(needs).not.toContainText(screws);
+      await notice.getByRole("button", { name: "Undo" }).click();
+      await expect(notice).toContainText(`${screws} is open again.`);
+      await expect(needs).toContainText(screws);
 
       // Work is in the navigation while the tracker is open.
       if (vp.name === "phone") {
@@ -279,10 +287,12 @@ for (const vp of VIEWPORTS) {
         .fill(data.t("Paint the porch"));
       await shoot(page, "priority-form", vp.name);
       await dialog.getByRole("button", { name: "Save the list" }).click();
-      const priorities = section(page, "Priorities");
-      await expect(priorities).toContainText(data.t("Paint the porch"));
-      await expect(priorities).not.toContainText(data.t("Get the shed going"));
-      await expect(priorities).toContainText("Alice");
+      const projects = section(page, "Projects");
+      await expect(projects).toContainText(data.t("Paint the porch"));
+      await expect(projects).not.toContainText(data.t("Get the shed going"));
+      await expect(
+        page.getByText(/^Projects follow Alice's priority list/),
+      ).toBeVisible();
       await noRef(page);
     });
 
@@ -494,10 +504,10 @@ for (const vp of VIEWPORTS) {
       await expect(firm).toContainText(data.t("File the permit"));
 
       // An agent puts a wait on hold; the line's state changes on Alice's page.
-      const quote = section(page, "Waiting on someone")
+      const quote = section(page, "Waiting on others")
         .getByRole("listitem")
         .filter({ hasText: data.t("Fence quote") });
-      await expect(quote).toContainText("Waiting");
+      await expect(quote).not.toContainText("On hold");
       await tool("update_work_item", {
         item: await agentRef(data.t("Fence quote")),
         changes: { status: "on_hold" },

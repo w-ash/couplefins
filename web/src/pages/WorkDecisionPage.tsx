@@ -15,8 +15,8 @@ import { DecisionTree } from "@/components/work/DecisionTree";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { CostLines } from "@/components/work/PlanFigures";
+import { StaleNote } from "@/components/work/StaleNote";
 import { StatePill } from "@/components/work/StatePill";
-import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
 import { dotted, formatDate } from "@/lib/format";
 import {
@@ -94,7 +94,7 @@ export function WorkDecisionPage() {
                   Outcome: {decision.outcome}
                 </p>
               )}
-              <StaleNote flags={decision.flags} />
+              <StaleNote text={decision.flag} />
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"

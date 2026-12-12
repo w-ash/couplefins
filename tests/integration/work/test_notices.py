@@ -68,13 +68,7 @@ async def test_one_notice_per_person_with_firm_dues_first(work: WorkApi) -> None
         "File the permit · 2027-01-15 · A city office · a fine"
     ]
     first_view = await work.get("")
-    noticed = {line.split(" · ")[0] for s in alice["sections"] for line in s["lines"]}
-    shown = {
-        line["title"]
-        for key in ("firm_dues", "decisions_due", "mine", "waiting")
-        for line in first_view[key]["lines"]
-    }
-    assert shown <= noticed
+    assert [line["title"] for line in first_view["firm_dues"]] == ["File the permit"]
 
 
 async def test_notice_keeps_five_lines_and_counts_the_rest(work: WorkApi) -> None:
@@ -86,7 +80,25 @@ async def test_notice_keeps_five_lines_and_counts_the_rest(work: WorkApi) -> Non
     mine = next(s for s in alice["sections"] if s["heading"].startswith("Yours"))
     assert len(mine["lines"]) == 6
     assert mine["lines"][-1] == "and 2 more"
-    assert len((await work.get(""))["mine"]["lines"]) == 7
+    assert len((await work.get(""))["needs_you"]) == 7
+
+
+async def test_notice_and_page_word_a_flag_alike(work: WorkApi) -> None:
+    project = await work.create("project", "Fence")
+    firm = (
+        await work.post("/parties", {"name": "Oak Fence Co", "kind": "firm"})
+    ).json()["id"]
+    await work.create(
+        "task", "Fence quote", project, waiting_on_party_id=firm, asked_on="2026-11-02"
+    )
+    bearer = await sync_token(work)
+    alice = await _notice(work, bearer, work.alice_id)
+    [waiting] = next(
+        s["lines"] for s in alice["sections"] if s["heading"] == "Waiting on others"
+    )
+    [line] = (await work.get(""))["waiting"]
+    assert waiting == f"Fence quote · Oak Fence Co · {line['flag']}"
+    assert line["flag"].startswith("Asked Nov 2, no answer in two weeks.")
 
 
 async def test_notice_names_a_token_near_expiry(work: WorkApi) -> None:

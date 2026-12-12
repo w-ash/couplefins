@@ -16,8 +16,8 @@ import { ItemTitle } from "@/components/work/ItemTitle";
 import { LinksForm } from "@/components/work/LinksForm";
 import { CostLines } from "@/components/work/PlanFigures";
 import { RowAction } from "@/components/work/RowAction";
+import { StaleNote } from "@/components/work/StaleNote";
 import { HealthPill, StatePill } from "@/components/work/StatePill";
-import { StaleNote } from "@/components/work/StatusMeta";
 import { useRowFromHash } from "@/hooks/useRowFromHash";
 import { useWorkData } from "@/hooks/useWorkData";
 import { cn } from "@/lib/cn";
@@ -240,7 +240,7 @@ function ItemRows({
               <StatePill state={item.state} />
             </div>
             {known && <p className="text-sm text-muted-foreground">{known}</p>}
-            <StaleNote flags={item.flags} />
+            <StaleNote text={item.flag} />
             <div className="flex flex-wrap items-center gap-1">
               <RowAction
                 label="Change"

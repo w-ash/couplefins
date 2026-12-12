@@ -6,7 +6,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
-from src.application.use_cases.work.first_view import FirstView, Line, Section
+from src.application.use_cases.work.first_view import (
+    FirstView,
+    Line,
+    ProjectGroup,
+)
 from src.application.use_cases.work.notices import NewItem
 from src.application.use_cases.work.reads import TrackerRead
 from src.domain.entities.work import (
@@ -64,7 +68,8 @@ class WorkItemResponse(BaseModel):
     parent_id: UUID | None
     status: ItemStatus
     state: str
-    flags: list[str]
+    # The flags in words: the date that passed and the next step.
+    flag: str | None
     health: str | None
     forecast: date | None
     undated: int
@@ -108,7 +113,7 @@ class WorkItemResponse(BaseModel):
             parent_id=item.parent_id,
             status=item.status,
             state=view.state,
-            flags=list(view.flags),
+            flag=view.note,
             health=view.health,
             forecast=view.forecast,
             undated=view.undated,
@@ -326,62 +331,95 @@ class UndoResponse(Response):
 # --- The first view ------------------------------------------------------
 
 
-class FirstViewLine(BaseModel):
-    """One line. ``status_by``, ``status_source``, ``status_at``: who last set the status,
-    from what, and when; ``stale`` says the status may be out of date."""
+class LineItem(BaseModel):
+    """An item a line names, with what the page needs to link to it."""
 
     id: UUID
     type: ItemType
     title: str
-    state: str
     project_id: UUID | None
-    project_title: str | None
-    when: date | None
-    detail: str | None
-    status_by: str | None
-    status_source: str | None
-    status_at: datetime | None
-    stale: bool
-    flags: list[str]
+
+    @classmethod
+    def of(cls, item: WorkItem, project: WorkItem | None) -> LineItem:
+        return cls(
+            id=item.id,
+            type=item.type,
+            title=item.title,
+            project_id=project.id if project else None,
+        )
+
+
+class FirstViewLine(LineItem):
+    """One line, worded on the server: see ``first_view.Line``. ``status`` is what a
+    Done on the line replaces."""
+
+    status: ItemStatus
+    meta: str
+    late: bool
+    badge: str | None
+    waits: str | None
+    after: LineItem | None
+    flag: str | None
+    status_note: str | None
+    can_mark_done: bool
 
     @classmethod
     def from_domain(cls, line: Line) -> FirstViewLine:
-        project = (
-            line.project if line.project and line.project.id != line.item.id else None
-        )
         return cls(
             id=line.item.id,
             type=line.item.type,
             title=line.item.title,
-            state=line.state,
-            project_id=project.id if project else None,
-            project_title=project.title if project else None,
-            when=line.when,
-            detail=line.detail,
-            status_by=line.status_by,
-            status_source=line.status_source,
-            status_at=line.status_at,
-            stale=line.stale,
-            flags=list(line.flags),
+            project_id=line.project.id if line.project else None,
+            status=line.item.status,
+            meta=line.meta,
+            late=line.late,
+            badge=line.badge,
+            waits=line.waits,
+            after=LineItem.of(line.after, line.after_project) if line.after else None,
+            flag=line.flag,
+            status_note=line.status_note,
+            can_mark_done=line.can_mark_done,
         )
 
 
-class FirstViewSection(BaseModel):
-    lines: list[FirstViewLine]
-    more: int
+class FirstViewProject(BaseModel):
+    """An open project: status and forecast in words, and its tasks done of all."""
+
+    id: UUID
+    title: str
+    meta: str
+    late: bool
+    done: int
+    total: int
+    progress: str
+    flag: str | None
+
+
+class FirstViewProjectGroup(BaseModel):
+    """One step of the priority list with its projects, then "Other projects"; no
+    heading when there is no list."""
+
+    heading: str | None
+    projects: list[FirstViewProject]
 
     @classmethod
-    def from_domain(cls, section: Section) -> FirstViewSection:
+    def from_domain(cls, group: ProjectGroup) -> FirstViewProjectGroup:
         return cls(
-            lines=[FirstViewLine.from_domain(x) for x in section.lines],
-            more=section.more,
+            heading=group.heading,
+            projects=[
+                FirstViewProject(
+                    id=p.project.id,
+                    title=p.project.title,
+                    meta=p.meta,
+                    late=p.late,
+                    done=p.done,
+                    total=p.total,
+                    progress=p.progress,
+                    flag=p.flag,
+                )
+                for p in group.projects
+            ],
         )
-
-
-class FirstViewStep(BaseModel):
-    position: int
-    text: str
-    projects: list[FirstViewLine]
 
 
 class CaptureOut(Response):
@@ -418,37 +456,46 @@ class DismissCaptureRequest(BaseModel):
 
 
 class FirstViewResponse(BaseModel):
+    """The first view, in the order the page shows it (``first_view``'s rule)."""
+
     as_of: datetime
-    priority_list_writer_id: UUID | None
-    priority_list_written_at: datetime | None
-    steps: list[FirstViewStep]
-    decisions_due: FirstViewSection
-    mine: FirstViewSection
-    waiting: FirstViewSection
-    firm_dues: FirstViewSection
+    needs_you: list[FirstViewLine]
+    to_decide: list[FirstViewLine]
+    ours_to_decide: list[FirstViewLine]
+    blocked_decisions: str | None
+    priority_list: PriorityListResponse | None
+    priority_note: str
+    projects: list[FirstViewProjectGroup]
+    waiting: list[FirstViewLine]
+    firm_dues: list[FirstViewLine]
+    none_recorded: str | None
+    imported: str | None
     held: int
     agent_changes: int
     captures: list[CaptureOut]
 
     @classmethod
     def from_domain(cls, view: FirstView) -> FirstViewResponse:
-        lst = view.priority_list
+        def lines(found: tuple[Line, ...]) -> list[FirstViewLine]:
+            return [FirstViewLine.from_domain(x) for x in found]
+
         return cls(
             as_of=view.as_of,
-            priority_list_writer_id=lst.writer_person_id if lst else None,
-            priority_list_written_at=lst.written_at if lst else None,
-            steps=[
-                FirstViewStep(
-                    position=s.position,
-                    text=s.text,
-                    projects=[FirstViewLine.from_domain(p) for p in s.projects],
-                )
-                for s in view.steps
-            ],
-            decisions_due=FirstViewSection.from_domain(view.decisions_due),
-            mine=FirstViewSection.from_domain(view.mine),
-            waiting=FirstViewSection.from_domain(view.waiting),
-            firm_dues=FirstViewSection.from_domain(view.firm_dues),
+            needs_you=lines(view.needs_you),
+            to_decide=lines(view.to_decide),
+            ours_to_decide=lines(view.ours_to_decide),
+            blocked_decisions=view.blocked_decisions,
+            priority_list=(
+                PriorityListResponse.model_validate(view.priority_list)
+                if view.priority_list
+                else None
+            ),
+            priority_note=view.priority_note,
+            projects=[FirstViewProjectGroup.from_domain(g) for g in view.projects],
+            waiting=lines(view.waiting),
+            firm_dues=lines(view.firm_dues),
+            none_recorded=view.none_recorded,
+            imported=view.imported,
             held=view.held,
             agent_changes=view.agent_changes,
             captures=[CaptureOut.model_validate(c) for c in view.captures],

@@ -20,7 +20,7 @@ export interface WorkItemResponse {
   parent_id: string | null;
   status: ItemStatus;
   state: string;
-  flags: string[];
+  flag: string | null;
   health: string | null;
   forecast: string | null;
   undated: number;

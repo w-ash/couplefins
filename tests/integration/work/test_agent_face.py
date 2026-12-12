@@ -671,7 +671,10 @@ class TestChangeRecordsAndTiers:
             ).json()
             assert checks["counts"]["task"] == {"open": 1, "proposed": 1}
             view = (await client.get("/api/v1/work", auth=auth)).json()
-            assert "Maybe paint it" not in {x["title"] for x in view["mine"]["lines"]}
+            [proposal] = [
+                x for x in view["needs_you"] if x["title"] == "Maybe paint it"
+            ]
+            assert (proposal["badge"], proposal["can_mark_done"]) == ("Proposed", False)
             item = await call(client, writer, "get_work_item", item=made["ref"])
             assert item["status"] == "proposed"
             assert "checker (self-declared: planner)" in {

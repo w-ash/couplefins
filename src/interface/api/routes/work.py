@@ -120,7 +120,7 @@ async def run_and_broadcast[**P, T](
 @router.get("/work")
 async def get_first_view(user: CurrentUser) -> FirstViewResponse:
     """The first view for the person reading it, with every line of each section."""
-    view = await execute_use_case(first_view, user.id, section_limit=None)
+    view = await execute_use_case(first_view, user.id)
     return FirstViewResponse.from_domain(view)
 
 

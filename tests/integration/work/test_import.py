@@ -509,7 +509,8 @@ async def test_only_the_import_records_a_decider_as_not_recorded(
     [decision] = [i for i in tracker["items"] if i["title"] == "Which gate"]
     assert (decision["status"], decision["decided_by"]) == ("final", "not_recorded")
     view = (await work.client.get("/api/v1/work", auth=work.auth)).json()
-    assert "Which gate" not in {x["title"] for x in view["decisions_due"]["lines"]}
+    decisions = [*view["to_decide"], *view["ours_to_decide"]]
+    assert "Which gate" not in {x["title"] for x in decisions}
     project = next(i["id"] for i in tracker["items"] if i["title"] == "Fence")
     created = await work.post(
         "/items",

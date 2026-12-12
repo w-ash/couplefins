@@ -9,7 +9,7 @@ import type {
   TrackerResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
-import { dotted, formatDate, formatShortDate } from "@/lib/format";
+import { dotted, formatDate } from "@/lib/format";
 
 /** The link back to the Work page, above each page it opens. */
 export const WORK_BACK = { to: "/work", label: "Work" };
@@ -62,14 +62,6 @@ export const TYPE_LABELS: Record<ItemType, string> = {
   task: "Task",
   decision: "Decision",
   option: "Option",
-};
-
-/** What each flag means, in words: each says the status may be out of date. */
-const FLAG_LABELS: Record<string, string> = {
-  no_news: "no news for two weeks",
-  not_confirmed: "a date passed and was not confirmed",
-  waiting_overdue: "waiting longer than expected",
-  started_unchosen: "work started under an option not chosen",
 };
 
 export const PICK_LABELS: Record<PickKind, string> = {
@@ -155,25 +147,6 @@ export const ITEM_DATE_FIELDS = [
   "expect_by",
   "asked_on",
 ] as const;
-
-/** Who set a status, from what, and when: "Alice · email · Dec 3". */
-export function statusText(status: {
-  status_by: string | null;
-  status_source: string | null;
-  status_at: string | null;
-}): string {
-  return dotted(
-    status.status_by,
-    status.status_source,
-    status.status_at ? formatShortDate(status.status_at) : null,
-  );
-}
-
-/** The words for a stale status, or null when none of its flags says so. */
-export function staleText(flags: readonly string[]): string | null {
-  const words = flags.map((f) => FLAG_LABELS[f]).filter(Boolean);
-  return words.length ? `May be out of date: ${words.join("; ")}` : null;
-}
 
 // -- The tracker, indexed --
 

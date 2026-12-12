@@ -1,36 +1,58 @@
+import { Link } from "react-router";
 import type { FirstViewLine } from "@/api/generated/model";
-import { dotted, formatDate } from "@/lib/format";
+import { ToneBadge } from "@/components/ToneBadge";
+import { textLinkClass } from "@/lib/input-styles";
 import { itemPath } from "@/lib/work";
+import { type Doable, DoneButton } from "./DoneButton";
 import { ItemTitle } from "./ItemTitle";
-import { StatePill } from "./StatePill";
-import { StatusMeta } from "./StatusMeta";
+import { StaleNote } from "./StaleNote";
 
-/** One first-view line: the item, its state, its date and detail, and its status. */
+/**
+ * One first-view line as the server words it: the item, a state its section does not
+ * say (coral only for Late), what it waits on, its flags, who set its status, and Done
+ * when the reader may mark it done.
+ */
 export function WorkLine({
   line,
-  whenLabel,
-  detailLabel,
+  onDone,
 }: {
   line: FirstViewLine;
-  whenLabel?: string;
-  detailLabel?: string;
+  onDone?: (item: Doable) => void;
 }) {
-  const facts = dotted(
-    line.project_title,
-    line.when && `${whenLabel ?? "By"} ${formatDate(line.when)}`,
-    line.detail &&
-      (detailLabel ? `${detailLabel} ${line.detail}` : line.detail),
-  );
+  const after = line.after && itemPath(line.after);
   return (
-    <li className="space-y-0.5 py-2">
-      <div className="flex items-start justify-between gap-3">
+    <li className="flex items-start justify-between gap-3 py-2.5">
+      <div className="min-w-0 space-y-0.5">
         <ItemTitle path={itemPath(line)} className="font-medium">
           {line.title}
         </ItemTitle>
-        <StatePill state={line.state} />
+        {line.meta && (
+          <p className="text-sm text-muted-foreground">{line.meta}</p>
+        )}
+        {line.waits && (
+          <p className="text-sm text-muted-foreground">
+            {after ? (
+              <Link to={after} className={textLinkClass}>
+                {line.waits}
+              </Link>
+            ) : (
+              line.waits
+            )}
+          </p>
+        )}
+        <StaleNote text={line.flag} />
+        {line.status_note && (
+          <p className="text-xs text-muted-foreground">{line.status_note}</p>
+        )}
       </div>
-      {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
-      <StatusMeta status={line} flags={line.flags} />
+      <div className="flex shrink-0 flex-col items-end gap-2">
+        {line.badge && (
+          <ToneBadge tone={line.late ? "destructive" : "muted"}>
+            {line.badge}
+          </ToneBadge>
+        )}
+        {line.can_mark_done && <DoneButton item={line} onDone={onDone} />}
+      </div>
     </li>
   );
 }

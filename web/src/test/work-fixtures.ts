@@ -26,21 +26,23 @@ export const IDS = {
   yard: "30000000-0000-0000-0000-000000000001",
 };
 
-function makeLine(overrides: Partial<FirstViewLine> = {}): FirstViewLine {
+export function makeLine(
+  overrides: Partial<FirstViewLine> = {},
+): FirstViewLine {
   return {
     id: IDS.pad,
     type: "task",
     title: "Pour the pad",
-    state: "ready",
     project_id: IDS.shed,
-    project_title: "Build the shed",
-    when: "2026-12-20",
-    detail: null,
-    status_by: "Alice",
-    status_source: "email",
-    status_at: "2026-12-03T10:00:00Z",
-    stale: false,
-    flags: [],
+    status: "open",
+    meta: "Build the shed · Due Dec 20",
+    late: false,
+    badge: null,
+    waits: null,
+    after: null,
+    flag: null,
+    status_note: null,
+    can_mark_done: true,
     ...overrides,
   };
 }
@@ -50,69 +52,103 @@ export function makeFirstView(
 ): FirstViewResponse {
   return {
     as_of: "2026-12-10T08:00:00Z",
-    priority_list_writer_id: ALICE_ID,
-    priority_list_written_at: "2026-12-09T08:00:00Z",
-    steps: [
-      {
-        position: 1,
-        text: "Get the shed going",
-        projects: [
-          makeLine({
-            id: IDS.shed,
-            type: "project",
-            title: "Build the shed",
-            state: "not_started",
-            project_id: null,
-            project_title: null,
-            when: null,
-          }),
-        ],
-      },
-    ],
-    decisions_due: {
-      lines: [
-        makeLine({
+    needs_you: [
+      makeLine({
+        late: true,
+        badge: "Late",
+        waits: "After: Shed roof",
+        after: {
           id: IDS.roof,
           type: "decision",
           title: "Shed roof",
-          state: "open",
-          when: "2026-12-15",
-          detail: "4 items follow from it",
-        }),
-      ],
-      more: 0,
-    },
-    mine: {
-      lines: [
-        makeLine(),
-        ...Array.from({ length: 6 }, (_, n) =>
-          makeLine({
-            id: `50000000-0000-0000-0000-00000000000${n + 1}`,
-            title: `Extra job ${n + 1}`,
-          }),
-        ),
-      ],
-      more: 0,
-    },
-    waiting: {
-      lines: [
+          project_id: IDS.shed,
+        },
+        flag: "Finish date Dec 8 passed. Still on? New date?",
+        status_note: "checker · photo · Dec 9",
+      }),
+      ...Array.from({ length: 6 }, (_, n) =>
         makeLine({
-          id: IDS.quote,
-          title: "Fence quote",
-          state: "waiting",
-          project_id: IDS.fence,
-          project_title: "Fix the fence",
-          when: null,
-          detail: "Oak Fence Co",
-          status_by: "checker",
-          status_source: "the firm's reply",
-          stale: true,
-          flags: ["waiting_overdue"],
+          id: `50000000-0000-0000-0000-00000000000${n + 1}`,
+          title: `Extra job ${n + 1}`,
+          meta: "Build the shed",
         }),
+      ),
+    ],
+    to_decide: [
+      makeLine({
+        id: IDS.roof,
+        type: "decision",
+        title: "Shed roof",
+        meta: "Build the shed · Decide by Dec 15 · 2 tasks wait on it",
+        can_mark_done: false,
+      }),
+    ],
+    ours_to_decide: [
+      makeLine({
+        id: IDS.metal,
+        type: "decision",
+        title: "Gate colour",
+        meta: "Fix the fence",
+        project_id: IDS.fence,
+        can_mark_done: false,
+      }),
+    ],
+    blocked_decisions: "1 more waits on other items",
+    priority_list: {
+      id: "40000000-0000-0000-0000-000000000001",
+      writer_person_id: ALICE_ID,
+      written_at: "2026-12-09T08:00:00Z",
+      steps: [
+        { position: 1, text: "Get the shed going", item_ids: [IDS.shed] },
       ],
-      more: 0,
     },
-    firm_dues: { lines: [], more: 0 },
+    priority_note: "Projects follow Alice's priority list of Dec 9.",
+    projects: [
+      {
+        heading: "Get the shed going",
+        projects: [
+          {
+            id: IDS.shed,
+            title: "Build the shed",
+            meta: "Underway · On track · Forecast Dec 20",
+            late: false,
+            done: 1,
+            total: 4,
+            progress: "1 of 4 tasks done",
+            flag: null,
+          },
+        ],
+      },
+      {
+        heading: "Other projects",
+        projects: [
+          {
+            id: IDS.fence,
+            title: "Fix the fence",
+            meta: "Not started · Not known: 1 task has no date",
+            late: false,
+            done: 0,
+            total: 1,
+            progress: "0 of 1 task done",
+            flag: null,
+          },
+        ],
+      },
+    ],
+    waiting: [
+      makeLine({
+        id: IDS.quote,
+        title: "Fence quote",
+        project_id: IDS.fence,
+        meta: "Fix the fence",
+        waits: "Waits on: Oak Fence Co, asked Nov 2",
+        flag: "Asked Nov 2, no answer in two weeks. Ask again?",
+        can_mark_done: false,
+      }),
+    ],
+    firm_dues: [],
+    none_recorded: "None recorded: firm dues.",
+    imported: null,
     held: 1,
     agent_changes: 2,
     captures: [],
@@ -130,7 +166,7 @@ export function makeItem(
     parent_id: IDS.shed,
     status: "open",
     state: "ready",
-    flags: [],
+    flag: null,
     health: null,
     forecast: null,
     undated: 0,

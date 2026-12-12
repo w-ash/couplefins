@@ -1,89 +1,92 @@
 import { Inbox, ListChecks, Network, Plus } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
-import type { FirstViewResponse } from "@/api/generated/model";
-import { useGetFirstView } from "@/api/generated/work/work";
+import type {
+  FirstViewProject,
+  FirstViewResponse,
+} from "@/api/generated/model";
+import { useGetFirstView, useUndoDone } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
+import { DisclosureButton } from "@/components/ExpandChevron";
+import { FormError } from "@/components/form";
 import { Loaded, Page } from "@/components/Page";
-import { Section, SectionEmpty } from "@/components/Section";
+import { ProgressBar } from "@/components/ProgressBar";
+import { SectionEmpty, SectionList } from "@/components/Section";
+import { ToneBadge } from "@/components/ToneBadge";
 import { CaptureList } from "@/components/work/CaptureList";
-import { FirstViewSection } from "@/components/work/FirstViewSection";
+import type { Doable } from "@/components/work/DoneButton";
+import { FirstViewSection, Folded } from "@/components/work/FirstViewSection";
 import { ItemForm } from "@/components/work/ItemForm";
+import { ItemTitle } from "@/components/work/ItemTitle";
 import { PriorityListForm } from "@/components/work/PriorityListForm";
+import { StaleNote } from "@/components/work/StaleNote";
 import { WorkLine } from "@/components/work/WorkLine";
 import { useWorkData } from "@/hooks/useWorkData";
-import { dotted, formatShortDate, plural } from "@/lib/format";
+import { dotted, plural } from "@/lib/format";
 import { actionLinkClass } from "@/lib/input-styles";
+import { useSaved } from "@/lib/query-keys";
+import { itemPath } from "@/lib/work";
 
 type OpenForm = "list" | "project" | null;
 
+/**
+ * The first view, in the server's order: what needs the reader, what they decide, then
+ * each project; waits and firm dues after, and one line for whatever is empty.
+ */
 export function WorkPage() {
   const query = useGetFirstView();
-  const { persons, index } = useWorkData();
+  const { index } = useWorkData();
   const [form, setForm] = useState<OpenForm>(null);
+  const [done, setDone] = useState<Doable | null>(null);
   const close = () => setForm(null);
 
   return (
-    <Page
-      width="4xl"
-      icon={<ListChecks className="size-6" />}
-      title="Work"
-      actions={
-        <div>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Plus className="size-4" />}
-            onClick={() => setForm("project")}
-          >
-            Add a project
-          </Button>
-        </div>
-      }
-    >
+    <Page width="4xl" icon={<ListChecks className="size-6" />} title="Work">
       <Loaded query={query} label="Loading the work...">
         {(view) => (
           <div className="space-y-4 sm:space-y-6">
+            {view.imported && (
+              <p className="text-sm text-muted-foreground">{view.imported}</p>
+            )}
             <ReviewNotice view={view} />
+            {done && <UndoDone item={done} onClose={() => setDone(null)} />}
+            <FirstViewSection
+              id="work-needs-you"
+              title="Needs you"
+              items={view.needs_you}
+            >
+              {(line) => (
+                <WorkLine key={line.id} line={line} onDone={setDone} />
+              )}
+            </FirstViewSection>
+            <PriorityLink view={view} onWrite={() => setForm("list")} />
             <CaptureList captures={view.captures} index={index} />
-            <Priorities
-              view={view}
-              writer={
-                persons.find((p) => p.id === view.priority_list_writer_id)?.name
-              }
-              onWrite={() => setForm("list")}
-            />
-            <FirstViewSection
-              id="work-decisions"
-              title="Decisions due"
-              empty="No decision is waiting."
-              section={view.decisions_due}
-              whenLabel="Decide by"
-            />
-            <FirstViewSection
-              id="work-mine"
-              title="Yours to do"
-              empty="Nothing of yours is ready or late."
-              section={view.mine}
-              whenLabel="Due"
-            />
+            <ToDecide view={view} />
+            <Projects view={view} onAdd={() => setForm("project")} />
             <FirstViewSection
               id="work-waiting"
-              title="Waiting on someone"
-              empty="Nothing waits on anyone."
-              section={view.waiting}
-              whenLabel="Expected"
-              detailLabel="Waiting on"
-            />
+              title="Waiting on others"
+              items={view.waiting}
+            >
+              {(line) => (
+                <WorkLine key={line.id} line={line} onDone={setDone} />
+              )}
+            </FirstViewSection>
             <FirstViewSection
               id="work-firm"
               title="Firm dues"
-              empty="No firm dues."
-              section={view.firm_dues}
-              whenLabel="Due"
-              detailLabel="Set by"
-            />
+              items={view.firm_dues}
+            >
+              {(line) => (
+                <WorkLine key={line.id} line={line} onDone={setDone} />
+              )}
+            </FirstViewSection>
+            {view.none_recorded && (
+              <p className="text-sm text-muted-foreground">
+                {view.none_recorded}
+              </p>
+            )}
             <nav aria-label="More work" className="flex flex-wrap gap-2">
               <Link to="/work/map" className={actionLinkClass}>
                 <Network className="size-4" />
@@ -108,7 +111,7 @@ export function WorkPage() {
       >
         {form === "list" && query.data && (
           <PriorityListForm
-            shown={query.data.steps}
+            shown={query.data.priority_list?.steps ?? []}
             projects={index.projects}
             onDone={close}
           />
@@ -143,54 +146,177 @@ function ReviewNotice({ view }: { view: FirstViewResponse }) {
   );
 }
 
-function Priorities({
+/** The task just marked done, with an Undo: the status comes back unless it moved since. */
+function UndoDone({ item, onClose }: { item: Doable; onClose: () => void }) {
+  const undo = useUndoDone(useSaved("work"));
+  const state = undo.data?.state;
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-2 text-sm"
+    >
+      <span className="text-foreground">
+        {state === "applied"
+          ? `${item.title} is open again.`
+          : state === "held"
+            ? `${item.title} changed since; your undo waits on the review page.`
+            : `Marked done: ${item.title}.`}
+      </span>
+      <span className="flex items-center gap-1">
+        {!state && (
+          <Button
+            variant="quiet"
+            tone="primary"
+            loading={undo.isPending}
+            onClick={() => undo.mutate({ itemId: item.id })}
+          >
+            Undo
+          </Button>
+        )}
+        <Button variant="quiet" onClick={onClose}>
+          Close
+        </Button>
+      </span>
+      <FormError error={undo.error} fallback="Could not undo it" />
+    </div>
+  );
+}
+
+/** Which priority list orders the projects, in the server's words, and a way to write anew. */
+function PriorityLink({
   view,
-  writer,
   onWrite,
 }: {
   view: FirstViewResponse;
-  writer: string | undefined;
   onWrite: () => void;
 }) {
   return (
-    <Section
-      id="work-priorities"
-      title="Priorities"
-      meta={
-        view.priority_list_written_at &&
-        dotted(writer, formatShortDate(view.priority_list_written_at))
-      }
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      {view.priority_note}
+      <Button variant="quiet" tone="primary" onClick={onWrite}>
+        {view.priority_list ? "Write a new list" : "Write one"}
+      </Button>
+    </p>
+  );
+}
+
+/** Decisions the reader makes now; the shared ones behind one line; blocked ones counted. */
+function ToDecide({ view }: { view: FirstViewResponse }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const ours = view.ours_to_decide;
+  const footer = (ours.length > 0 || view.blocked_decisions) && (
+    <div className="mt-2 space-y-1">
+      {ours.length > 0 && (
+        <>
+          <DisclosureButton
+            expanded={open}
+            onToggle={() => setOpen(!open)}
+            controls={listId}
+          >
+            Ours to decide ({ours.length})
+          </DisclosureButton>
+          {open && (
+            <SectionList id={listId}>
+              {ours.map((line) => (
+                <WorkLine key={line.id} line={line} />
+              ))}
+            </SectionList>
+          )}
+        </>
+      )}
+      {view.blocked_decisions && (
+        <p className="text-sm text-muted-foreground">
+          {view.blocked_decisions}
+        </p>
+      )}
+    </div>
+  );
+  return (
+    <FirstViewSection
+      id="work-decide"
+      title="To decide"
+      items={view.to_decide}
+      footer={footer || undefined}
+    >
+      {(line) => <WorkLine key={line.id} line={line} />}
+    </FirstViewSection>
+  );
+}
+
+/** Each open project with its status, forecast, and tasks done; steps of the list first. */
+function Projects({
+  view,
+  onAdd,
+}: {
+  view: FirstViewResponse;
+  onAdd: () => void;
+}) {
+  const empty = view.projects.every(
+    (g) => g.projects.length === 0 && !g.heading,
+  );
+  return (
+    <FirstViewSection
+      id="work-projects"
+      title="Projects"
+      items={empty ? [] : view.projects}
       action={
-        <Button variant="secondary" size="sm" onClick={onWrite}>
-          Write a new list
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<Plus className="size-4" />}
+          onClick={onAdd}
+        >
+          Add a project
         </Button>
       }
+      footer={empty && <SectionEmpty>No open projects.</SectionEmpty>}
     >
-      {view.steps.length === 0 ? (
-        <SectionEmpty>
-          No priority list yet. Write one to order this page.
-        </SectionEmpty>
-      ) : (
-        <ol className="space-y-2">
-          {view.steps.map((step) => (
-            <li key={step.position}>
-              <p className="text-sm text-foreground">
-                <span className="mr-1.5 tabular-nums text-muted-foreground">
-                  {step.position}.
-                </span>
-                {step.text}
-              </p>
-              {step.projects.length > 0 && (
-                <ul className="ml-5 divide-y divide-border-muted">
-                  {step.projects.map((line) => (
-                    <WorkLine key={line.id} line={line} />
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ol>
+      {(group) => (
+        <li key={group.heading ?? "projects"} className="py-2.5">
+          {group.heading && (
+            <p className="text-sm font-medium text-muted-foreground">
+              {group.heading}
+            </p>
+          )}
+          {group.projects.length > 0 && (
+            <Folded items={group.projects}>
+              {(project) => <ProjectRow key={project.id} project={project} />}
+            </Folded>
+          )}
+        </li>
       )}
-    </Section>
+    </FirstViewSection>
+  );
+}
+
+function ProjectRow({ project }: { project: FirstViewProject }) {
+  const pct = project.total ? (project.done / project.total) * 100 : 0;
+  return (
+    <li className="space-y-1 py-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <ItemTitle
+          path={itemPath({ ...project, type: "project" })}
+          className="font-medium"
+        >
+          {project.title}
+        </ItemTitle>
+        {project.late && <ToneBadge tone="destructive">Late</ToneBadge>}
+      </div>
+      {project.meta && (
+        <p className="text-sm text-muted-foreground">{project.meta}</p>
+      )}
+      <div className="flex items-center gap-3">
+        {project.total > 0 && (
+          <div className="w-24 sm:w-40">
+            <ProgressBar pct={pct} />
+          </div>
+        )}
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {project.progress}
+        </span>
+      </div>
+      <StaleNote text={project.flag} />
+    </li>
   );
 }

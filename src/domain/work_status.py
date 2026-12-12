@@ -19,9 +19,10 @@ today's date, so it stays true with no one keeping it.
 - Flags clear themselves: ``no_news`` (underway, no change for 14 days), ``not_confirmed``
   (a planned date passed and was not confirmed since: a finish or booked date, or a start
   date while the work has not started; a started date is a fact and never flags),
-  ``waiting_overdue`` (past expect-by, or 14 days
-  since asked with no expect-by), ``started_unchosen`` (work already started or done
-  under an option that is pending or not chosen, as after a decision is reopened).
+  ``waiting_overdue`` (past expect-by, or 14 days since asked with no expect-by),
+  ``started_unchosen`` (work already started or done under an option that is pending or
+  not chosen, as after a decision is reopened). Each flag has one wording, which names
+  the date that passed and the next step; pages and notices show that wording.
 """
 
 from collections.abc import Iterable, Mapping
@@ -29,7 +30,7 @@ from datetime import date, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
-from attrs import define
+from attrs import define, evolve
 
 from src.domain.entities.work import (
     UNFINISHED_STATUSES,
@@ -66,7 +67,17 @@ NO_NEWS_AFTER: Final = timedelta(days=14)
 WAITING_RESURFACES_AFTER: Final = timedelta(days=14)
 _RESOLVED: Final = frozenset({"done", "dropped", "decided", "final"})
 # Planned dates, in the order a passed one is named.
-_PLANNED: Final[tuple[DateKind, ...]] = ("finish", "booked", "start")
+_PLANNED: Final[Mapping[DateKind, str]] = {
+    "finish": "Finish",
+    "booked": "Booked",
+    "start": "Start",
+}
+
+
+def day_text(day: date, today: date) -> str:
+    """A date in words, "Dec 3", with the year when it is not this year."""
+    text = f"{day:%b} {day.day}"
+    return text if day.year == today.year else f"{text}, {day.year}"
 
 
 @define(frozen=True, slots=True)
@@ -93,6 +104,8 @@ class Tracker:
 class ItemStatusView:
     state: ItemState
     flags: tuple[Flag, ...] = ()
+    # The flags in words: what passed, and the next step.
+    note: str | None = None
     health: Health | None = None
     forecast: date | None = None
     undated: int = 0
@@ -180,29 +193,57 @@ def _passed(
 
 def _flags(
     tracker: Tracker, item: WorkItem, state: ItemState, now: datetime
-) -> tuple[Flag, ...]:
+) -> list[tuple[Flag, str]]:
+    """Each flag on the item with its words."""
     today = now.date()
-    flags: list[Flag] = []
+    flags: list[tuple[Flag, str]] = []
     if _inactive(tracker, item) and (
         item.status == "done" or tracker.date_of(item.id, "started") is not None
     ):
-        flags.append("started_unchosen")
+        flags.append((
+            "started_unchosen",
+            "Work started under an option not chosen. Drop it, or reopen the choice?",
+        ))
     if item.is_closed:
-        return tuple(flags)
+        return flags
     last = tracker.last_changed.get(item.id)
     if state == "underway" and (last is None or now - last >= NO_NEWS_AFTER):
-        flags.append("no_news")
-    if _passed(tracker, item, state, today) is not None:
-        flags.append("not_confirmed")
+        since = f"since {day_text(last.date(), today)}" if last else "recorded"
+        flags.append(("no_news", f"No news {since}. Still underway?"))
+    passed = _passed(tracker, item, state, today)
+    if passed is not None and passed.value is not None:
+        flags.append((
+            "not_confirmed",
+            f"{_PLANNED[passed.kind]} date {day_text(passed.value, today)} passed. "
+            "Still on? New date?",
+        ))
     if item.waiting_on_party_id is not None and item.asked_on is not None:
-        overdue = (
-            item.expect_by < today
-            if item.expect_by is not None
-            else item.asked_on + WAITING_RESURFACES_AFTER <= today
-        )
-        if overdue:
-            flags.append("waiting_overdue")
-    return tuple(flags)
+        if item.expect_by is not None and item.expect_by < today:
+            flags.append((
+                "waiting_overdue",
+                f"Expected by {day_text(item.expect_by, today)}, not in yet. Ask again?",
+            ))
+        elif (
+            item.expect_by is None and item.asked_on + WAITING_RESURFACES_AFTER <= today
+        ):
+            flags.append((
+                "waiting_overdue",
+                f"Asked {day_text(item.asked_on, today)}, no answer in two weeks. "
+                "Ask again?",
+            ))
+    return flags
+
+
+def _flagged(
+    tracker: Tracker, item: WorkItem, view: ItemStatusView, now: datetime
+) -> ItemStatusView:
+    """The view with the item's flags and their words."""
+    flags = _flags(tracker, item, view.state, now)
+    return evolve(
+        view,
+        flags=tuple(f for f, _ in flags),
+        note=" ".join(words for _, words in flags) or None,
+    )
 
 
 def decide_by(tracker: Tracker, decision: WorkItem) -> date | None:
@@ -227,6 +268,22 @@ def decide_by(tracker: Tracker, decision: WorkItem) -> date | None:
         if needed is not None:
             candidates.append(needed - timedelta(days=work.lead_time_days or 0))
     return min(candidates) if candidates else None
+
+
+def tasks_waiting_on(tracker: Tracker, item_id: UUID) -> int:
+    """How many unfinished tasks wait on the item: those under it, and those it blocks
+    with everything under them."""
+    blocked = {link.item_id for link in tracker.links if link.blocker_id == item_id}
+    waiting = blocked | {
+        i.id for root in (item_id, *blocked) for i in tracker.descendants(root)
+    }
+    return sum(
+        1
+        for i in waiting
+        if (task := tracker.items.get(i)) is not None
+        and task.type == "task"
+        and task.status in UNFINISHED_STATUSES
+    )
 
 
 def _has_open_work(tracker: Tracker, project: WorkItem) -> bool:
@@ -303,28 +360,20 @@ def item_view(tracker: Tracker, item: WorkItem, now: datetime) -> ItemStatusView
     today = now.date()
     if item.type == "project":
         view = project_view(tracker, item, today)
-        return ItemStatusView(
-            state=view.state,
-            flags=_flags(tracker, item, view.state, now),
-            health=view.health,
-            forecast=view.forecast,
-            undated=view.undated,
-        )
-    if item.type == "decision":
+    elif item.type == "decision":
         state: ItemState = item.status
         if item.status == "open" and unresolved_blockers(tracker, item):
             state = "blocked"
-        return ItemStatusView(
+        view = ItemStatusView(
             state=state,
-            flags=_flags(tracker, item, state, now),
             decide_by=decide_by(tracker, item) if not item.is_closed else None,
         )
-    state = task_state(tracker, item, today)
-    return ItemStatusView(
-        state=state,
-        flags=_flags(tracker, item, state, now),
-        starts_after=starts_after(tracker, item, today),
-    )
+    else:
+        view = ItemStatusView(
+            state=task_state(tracker, item, today),
+            starts_after=starts_after(tracker, item, today),
+        )
+    return _flagged(tracker, item, view, now)
 
 
 def all_views(tracker: Tracker, now: datetime) -> dict[UUID, ItemStatusView]:

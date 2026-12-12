@@ -157,15 +157,41 @@ class TestFlags:
             dated(t, "finish", TODAY + timedelta(days=30)),
         ]
         view = views([p, t], dates=dates)(t)
-        assert (view.state, view.flags) == ("underway", ())
+        assert (view.state, view.flags, view.note) == ("underway", (), None)
 
     def test_a_passed_start_flags_until_the_work_starts(self) -> None:
         p = item("project")
         t = item(parent=p.id)
         start = dated(t, "start", date(2026, 12, 1))
-        assert views([p, t], dates=[start])(t).flags == ("not_confirmed",)
+        view = views([p, t], dates=[start])(t)
+        assert view.flags == ("not_confirmed",)
+        assert view.note == "Start date Dec 1 passed. Still on? New date?"
         begun = views([p, t], dates=[start, dated(t, "started", date(2026, 12, 2))])
         assert begun(t).flags == ()
+
+    def test_each_flag_names_its_date_and_next_step(self) -> None:
+        p = item("project")
+        t = item(
+            parent=p.id,
+            waiting_on_party_id=uuid4(),
+            asked_on=date(2026, 11, 2),
+            expect_by=date(2026, 12, 1),
+        )
+        finish = dated(t, "finish", date(2025, 11, 27))
+        assert views([p, t], dates=[finish])(t).note == (
+            "Finish date Nov 27, 2025 passed. Still on? New date? "
+            "Expected by Dec 1, not in yet. Ask again?"
+        )
+        asked = evolve(t, expect_by=None)
+        assert views([p, asked])(asked).note == (
+            "Asked Nov 2, no answer in two weeks. Ask again?"
+        )
+        u = item(parent=p.id)
+        started = [dated(u, "started", TODAY - timedelta(days=20))]
+        quiet = {u.id: datetime(2026, 11, 20, tzinfo=UTC), p.id: NOW}
+        assert views([p, u], dates=started, changed=quiet)(u).note == (
+            "No news since Nov 20. Still underway?"
+        )
 
     def test_waiting_resurfaces_after_14_days(self) -> None:
         p = item("project")

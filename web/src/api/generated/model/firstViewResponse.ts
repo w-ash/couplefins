@@ -5,18 +5,26 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CaptureOut } from './captureOut.ts';
-import type { FirstViewSection } from './firstViewSection.ts';
-import type { FirstViewStep } from './firstViewStep.ts';
+import type { FirstViewLine } from './firstViewLine.ts';
+import type { FirstViewProjectGroup } from './firstViewProjectGroup.ts';
+import type { PriorityListResponse } from './priorityListResponse.ts';
 
+/**
+ * The first view, in the order the page shows it (``first_view``'s rule).
+ */
 export interface FirstViewResponse {
   as_of: string;
-  priority_list_writer_id: string | null;
-  priority_list_written_at: string | null;
-  steps: FirstViewStep[];
-  decisions_due: FirstViewSection;
-  mine: FirstViewSection;
-  waiting: FirstViewSection;
-  firm_dues: FirstViewSection;
+  needs_you: FirstViewLine[];
+  to_decide: FirstViewLine[];
+  ours_to_decide: FirstViewLine[];
+  blocked_decisions: string | null;
+  priority_list: PriorityListResponse | null;
+  priority_note: string;
+  projects: FirstViewProjectGroup[];
+  waiting: FirstViewLine[];
+  firm_dues: FirstViewLine[];
+  none_recorded: string | null;
+  imported: string | null;
   held: number;
   agent_changes: number;
   captures: CaptureOut[];

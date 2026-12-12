@@ -31,8 +31,12 @@ const CAPTURE: CaptureOut = {
   captured_at: "2026-12-09T15:00:00Z",
 };
 
-function region(name: string): HTMLElement {
-  return screen.getByRole("region", { name });
+function region(name: string): HTMLElement;
+function region(name: string, present: false): HTMLElement | null;
+function region(name: string, present = true): HTMLElement | null {
+  return present
+    ? screen.getByRole("region", { name })
+    : screen.queryByRole("region", { name });
 }
 
 describe("WorkPage", () => {
@@ -40,27 +44,61 @@ describe("WorkPage", () => {
     useIdentityStore.setState({ currentPersonId: ALICE_ID });
   });
 
-  it("shows the first view: priorities and the four sections", async () => {
+  it("leads with what needs the reader, then decisions, then the projects", async () => {
     serveWork();
     renderWithProviders(<WorkPage />);
 
-    expect(await screen.findByText("Get the shed going")).toBeInTheDocument();
-    for (const name of [
-      "Priorities",
-      "Decisions due",
-      "Yours to do",
-      "Waiting on someone",
-      "Firm dues",
-    ]) {
-      expect(region(name)).toBeInTheDocument();
-    }
-    expect(region("Decisions due")).toHaveTextContent("Shed roof");
-    expect(region("Decisions due")).toHaveTextContent("Decide by Dec 15");
-    expect(region("Yours to do")).toHaveTextContent("Show 2 more");
-    expect(region("Firm dues")).toHaveTextContent("No firm dues.");
+    const needs = await screen.findByRole("region", { name: "Needs you" });
+    const order = screen
+      .getAllByRole("region")
+      .map((r) => r.getAttribute("aria-labelledby"));
+    expect(order.slice(0, 4)).toEqual([
+      "work-needs-you",
+      "work-decide",
+      "work-projects",
+      "work-waiting",
+    ]);
+    expect(region("Firm dues", false)).toBeNull();
+    expect(screen.getByText("None recorded: firm dues.")).toBeInTheDocument();
+
+    expect(needs).toHaveTextContent("Build the shed · Due Dec 20");
+    expect(needs).toHaveTextContent(
+      "Finish date Dec 8 passed. Still on? New date?",
+    );
+    expect(needs).toHaveTextContent("checker · photo · Dec 9");
+    expect(within(needs).getByText("Late")).toBeInTheDocument();
+    expect(within(needs).queryByText("Ready")).toBeNull();
     expect(
-      within(region("Decisions due")).getByRole("link", { name: "Shed roof" }),
+      within(needs).getByRole("link", { name: "After: Shed roof" }),
     ).toHaveAttribute("href", `/work/decisions/${IDS.roof}`);
+
+    const decide = region("To decide");
+    expect(decide).toHaveTextContent("Decide by Dec 15 · 2 tasks wait on it");
+    expect(decide).toHaveTextContent("1 more waits on other items");
+    expect(within(decide).queryByText("Gate colour")).toBeNull();
+    await userEvent.click(
+      within(decide).getByRole("button", { name: "Ours to decide (1)" }),
+    );
+    expect(within(decide).getByText("Gate colour")).toBeInTheDocument();
+
+    const projects = region("Projects");
+    expect(projects).toHaveTextContent("Get the shed going");
+    expect(projects).toHaveTextContent("1 of 4 tasks done");
+    expect(projects).toHaveTextContent(
+      "Not started · Not known: 1 task has no date",
+    );
+    expect(
+      within(projects).getByRole("link", { name: "Fix the fence" }),
+    ).toHaveAttribute("href", `/work/projects/${IDS.fence}`);
+    expect(
+      within(projects).getByRole("button", { name: "Add a project" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Projects follow Alice's priority list of Dec 9."),
+    ).toBeInTheDocument();
+    expect(region("Waiting on others")).toHaveTextContent(
+      "Waits on: Oak Fence Co, asked Nov 2",
+    );
     expect(screen.getByRole("link", { name: "Views" })).toHaveAttribute(
       "href",
       "/work/map",
@@ -70,43 +108,66 @@ describe("WorkPage", () => {
   it("opens and closes a section's hidden lines in place", async () => {
     serveWork();
     renderWithProviders(<WorkPage />);
-    await screen.findByText("Get the shed going");
-    const mine = within(region("Yours to do"));
+    const needs = within(
+      await screen.findByRole("region", { name: "Needs you" }),
+    );
 
-    expect(mine.getAllByRole("listitem")).toHaveLength(5);
-    expect(mine.queryByText("Extra job 6")).not.toBeInTheDocument();
-    const button = mine.getByRole("button", { name: "Show 2 more" });
+    expect(needs.getAllByRole("listitem")).toHaveLength(5);
+    expect(needs.queryByText("Extra job 6")).not.toBeInTheDocument();
+    const button = needs.getByRole("button", { name: "Show 2 more" });
     expect(button).toHaveAttribute("aria-expanded", "false");
 
     await userEvent.click(button);
-    expect(mine.getAllByRole("listitem")).toHaveLength(7);
-    expect(mine.getByText("Extra job 6")).toBeInTheDocument();
-    expect(mine.getByRole("button", { name: "Show fewer" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(needs.getAllByRole("listitem")).toHaveLength(7);
+    expect(needs.getByText("Extra job 6")).toBeInTheDocument();
 
-    await userEvent.click(mine.getByRole("button", { name: "Show fewer" }));
-    expect(mine.getAllByRole("listitem")).toHaveLength(5);
-    expect(
-      within(region("Decisions due")).queryByRole("button", { name: /more/ }),
-    ).not.toBeInTheDocument();
+    await userEvent.click(needs.getByRole("button", { name: "Show fewer" }));
+    expect(needs.getAllByRole("listitem")).toHaveLength(5);
   });
 
-  it("shows each status's source and date, says a stale one is so, and shows no ref", async () => {
+  it("marks a task done in one tap, and undoes it", async () => {
+    let patched: unknown;
+    let undone = "";
+    serveWork();
+    server.use(
+      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+        patched = await request.json();
+        return HttpResponse.json(IDS.pad);
+      }),
+      http.post("/api/v1/work/items/:id/undo-done", ({ params }) => {
+        undone = params.id as string;
+        return HttpResponse.json({ state: "applied" });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkPage />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Done: Pour the pad" }),
+    );
+    await waitFor(() =>
+      expect(patched).toEqual({
+        changes: { status: "done" },
+        expect: { status: "open" },
+        why: "Marked done on the Work page",
+      }),
+    );
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("Marked done: Pour the pad.");
+    await user.click(within(notice).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(notice).toHaveTextContent("Pour the pad is open again."),
+    );
+    expect(undone).toBe(IDS.pad);
+    expect(
+      within(region("To decide")).queryByRole("button", { name: /^Done/ }),
+    ).toBeNull();
+  });
+
+  it("shows no ref", async () => {
     serveWork();
     const { container } = renderWithProviders(<WorkPage />);
-
-    const waiting = await screen.findByRole("region", {
-      name: "Waiting on someone",
-    });
-    await waitFor(() =>
-      expect(waiting).toHaveTextContent("checker · the firm's reply · Dec 3"),
-    );
-    expect(waiting).toHaveTextContent(
-      "May be out of date: waiting longer than expected",
-    );
-    expect(region("Yours to do")).toHaveTextContent("Alice · email · Dec 3");
+    await screen.findByRole("region", { name: "Needs you" });
     expect(container.textContent).not.toMatch(/\bW-\d+/);
   });
 
@@ -120,12 +181,19 @@ describe("WorkPage", () => {
     expect(link).toHaveAttribute("href", "/work/review");
   });
 
-  it("says what to do when there is no priority list", async () => {
+  it("folds empty sections into one line, and offers a first list", async () => {
     serveWork({
       firstView: makeFirstView({
-        steps: [],
-        priority_list_writer_id: null,
-        priority_list_written_at: null,
+        needs_you: [],
+        to_decide: [],
+        ours_to_decide: [],
+        blocked_decisions: null,
+        waiting: [],
+        priority_list: null,
+        priority_note: "No priority list orders the projects yet.",
+        none_recorded:
+          "None recorded: work for you, decisions for you, waits on others, firm dues.",
+        imported: "3 statuses come from the import of Dec 11, not yet checked.",
         held: 0,
         agent_changes: 0,
       }),
@@ -134,8 +202,19 @@ describe("WorkPage", () => {
 
     expect(
       await screen.findByText(
-        "No priority list yet. Write one to order this page.",
+        "None recorded: work for you, decisions for you, waits on others, firm dues.",
       ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "3 statuses come from the import of Dec 11, not yet checked.",
+      ),
+    ).toBeInTheDocument();
+    for (const name of ["Needs you", "To decide", "Waiting on others"]) {
+      expect(region(name, false)).toBeNull();
+    }
+    expect(
+      screen.getByRole("button", { name: "Write one" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /held for you/ })).toBeNull();
   });
@@ -148,7 +227,7 @@ describe("WorkPage", () => {
         posted = (await request.json()) as CreatePriorityListRequest;
         serveWork({
           firstView: makeFirstView({
-            steps: [{ position: 1, text: "Paint the porch", projects: [] }],
+            projects: [{ heading: "Paint the porch", projects: [] }],
           }),
         });
         return HttpResponse.json({}, { status: 201 });
@@ -175,9 +254,9 @@ describe("WorkPage", () => {
       }),
     );
     await waitFor(() =>
-      expect(region("Priorities")).toHaveTextContent("Paint the porch"),
+      expect(region("Projects")).toHaveTextContent("Paint the porch"),
     );
-    expect(region("Priorities")).not.toHaveTextContent("Get the shed going");
+    expect(region("Projects")).not.toHaveTextContent("Get the shed going");
   });
 
   it("adds an open project to a step from one select, leaving closed ones out", async () => {
@@ -341,7 +420,7 @@ describe("WorkPage", () => {
     serveWork();
     renderWithProviders(<WorkPage />);
 
-    await screen.findByText("Get the shed going");
+    await screen.findByRole("region", { name: "Needs you" });
     expect(screen.queryByRole("region", { name: "Captured" })).toBeNull();
   });
 });

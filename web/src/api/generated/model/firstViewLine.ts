@@ -4,24 +4,26 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { ItemStatus } from './itemStatus.ts';
 import type { ItemType } from './itemType.ts';
+import type { LineItem } from './lineItem.ts';
 
 /**
- * One line. ``status_by``, ``status_source``, ``status_at``: who last set the status,
- * from what, and when; ``stale`` says the status may be out of date.
+ * One line, worded on the server: see ``first_view.Line``. ``status`` is what a
+ * Done on the line replaces.
  */
 export interface FirstViewLine {
   id: string;
   type: ItemType;
   title: string;
-  state: string;
   project_id: string | null;
-  project_title: string | null;
-  when: string | null;
-  detail: string | null;
-  status_by: string | null;
-  status_source: string | null;
-  status_at: string | null;
-  stale: boolean;
-  flags: string[];
+  status: ItemStatus;
+  meta: string;
+  late: boolean;
+  badge: string | null;
+  waits: string | null;
+  after: LineItem | null;
+  flag: string | null;
+  status_note: string | null;
+  can_mark_done: boolean;
 }

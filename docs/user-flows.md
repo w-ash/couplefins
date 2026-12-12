@@ -689,11 +689,18 @@ The co-owned home on its own page. Every figure is computed in Python and served
 
 Shared household work on its own pages: projects, the tasks under them, decisions with options, what blocks what, who does each job, where it happens, and what matters most right now. Both partners change it on the Work pages and agents change it through their own endpoint; every change records who, why, and from what source. **Proposed, pending the maintainer's confirmation**: each criterion is checked by `web/e2e/work.spec.ts` at phone width (390x844) and laptop width (1280x800), or by a component test where marked.
 
-**US-WORK-1** (v1.17.5, proposed): As a partner, I want a Work page with the first view, so that I see on one screen what to do next, what to decide, and what waits on someone.
+**US-WORK-1** (v1.17.5, proposed): As a partner, I want a Work page with the first view, so that I see on one screen what needs me, what to decide, and where each project stands, and finish small things there.
 
 - Given the tracker is open, then Work appears in the sidebar and in the phone's More sheet; given it is closed, then Work is absent from both (closed: component test)
-- Given I open `/work`, then it shows my newest priority list with each step's projects, then Decisions due, Yours to do, Waiting on someone, and Firm dues, each a few lines with how many more there are
-- Given any line, then its status shows who set it, from what source, and when ("Alice · email · Dec 3"); given a stale status, then the line says so in words ("May be out of date: waiting longer than expected")
+- Given I open `/work`, then it leads with Needs you: my tasks that are late, flagged, or dated within 14 days, then Proposed items for me to say yes or no to, then my other ready or underway tasks (those that most tasks wait on first); five lines show, and "Show N more" opens the rest
+- Given Needs you, then To decide follows: open decisions I can make now, ordered by how many tasks wait on each; one I decide alone shows as a line, a shared one where Bob has chosen shows "Your move", other shared ones sit behind one "Ours to decide (n)" line, and ones that wait on other items are a count
+- Given To decide, then Projects follows: every open project with its status, its forecast (or "Not known" with its reason), and a bar of its tasks done; the newest priority list orders them step by step and the rest follow, underway first; with no list, a new project still shows, and "Add a project" sits in this section
+- Given a line, then it names what it waits on ("After: Buy posts", linked to that item, or "Waits on: Oak Fence Co, asked Dec 1") and shows a state only where its section does not already say it (coral for Late only)
+- Given a flagged line, then it names the date that passed and the next step ("Finish date Nov 27 passed. Still on? New date?"), in the same words as the project page and the daily notice; a started date never raises it
+- Given statuses that came from the import and were not changed since, then the page says so in one line ("40 statuses come from the import of Dec 11, not yet checked") instead of on each line; a line names who set its status only when that was the other person or an agent ("checker · photo · Dec 9")
+- Given a section with nothing in it, then it is not shown and one closing line names it ("None recorded: waits on others, firm dues.")
+- Given one of my open tasks on the first view, when I tap Done, then it is done at once and the page offers Undo; given nothing changed it since, when I tap Undo, then its status comes back; otherwise the undo is held for me with both values
+- Given no priority list, then one line says so with "Write one"; given a list, then the line names its writer and date with "Write a new list"
 - Given any Work page, then no item ref appears on it
 - Given changes held for me or agent changes on my items, then the page counts them and links to the review page
 - Given a capture from my daily notice (v1.17.8), when I file it as a new task under a project or onto an existing item, then it leaves Captured and the item's history shows its words; an agent acting for me may file it too, and its new item lands Proposed
@@ -701,7 +708,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 **US-WORK-2** (v1.17.5, proposed): As a partner, I want to write a priority list in my own words, so that the first view follows what matters to me now.
 
 - Given the first view, when I choose "Write a new list", then the form starts from the shown steps; each step is my own words and may name projects
-- Given I save a new list, then it replaces the shown one at once, with my name and the date
+- Given I save a new list, then it replaces the shown one at once: its steps head the Projects section with the projects each names, and the line above names me and the date
 
 **US-WORK-3** (v1.17.5, proposed): As a partner, I want a page for each project, so that I can follow it without asking the other what it stands at.
 

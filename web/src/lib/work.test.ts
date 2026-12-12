@@ -1,45 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { makeChange, makeItem } from "@/test/work-fixtures";
-import {
-  changeAuthor,
-  changeWords,
-  deciderText,
-  itemPath,
-  staleText,
-  statusText,
-} from "./work";
+import { changeAuthor, changeWords, deciderText, itemPath } from "./work";
 
 const names = new Map([
   ["p1", "Alice"],
   ["i1", "Build the shed"],
 ]);
-
-describe("statusText", () => {
-  it("names who set a status, from what, and when", () => {
-    expect(
-      statusText({
-        status_by: "Alice",
-        status_source: "email",
-        status_at: "2026-12-03T12:00:00Z",
-      }),
-    ).toBe("Alice · email · Dec 3");
-  });
-
-  it("leaves out what it does not know", () => {
-    expect(
-      statusText({ status_by: "Bob", status_source: null, status_at: null }),
-    ).toBe("Bob");
-  });
-});
-
-describe("staleText", () => {
-  it("says a stale status is so, in words", () => {
-    expect(staleText(["no_news", "waiting_overdue"])).toBe(
-      "May be out of date: no news for two weeks; waiting longer than expected",
-    );
-    expect(staleText([])).toBeNull();
-  });
-});
 
 describe("changeWords", () => {
   it("hides refs: the ref field, and the values of a blocker link", () => {

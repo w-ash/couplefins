@@ -176,11 +176,12 @@ async def test_reopening_returns_unstarted_work_and_flags_started_work(
     assert items[decision]["status"] == "open"
     assert items[gravel]["status"] == items[slabs]["status"] == "open"
     assert (items[lay]["status"], items[lay]["state"]) == ("open", "inactive")
-    assert items[lay]["flags"] == []
+    unchosen = "Work started under an option not chosen. Drop it, or reopen the choice?"
+    assert items[lay]["flag"] is None
     assert items[dig]["status"] == "dropped"
-    assert "started_unchosen" in items[dig]["flags"]
+    assert items[dig]["flag"] == unchosen
     assert (items[spread]["status"], items[spread]["state"]) == ("open", "inactive")
-    assert "started_unchosen" in items[spread]["flags"]
+    assert items[spread]["flag"] == unchosen
 
 
 async def test_merging_moves_the_absorbed_ref_into_the_survivors_former_ids(

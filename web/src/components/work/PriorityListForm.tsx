@@ -1,6 +1,9 @@
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import type { FirstViewStep, WorkItemResponse } from "@/api/generated/model";
+import type {
+  PriorityStepResponse,
+  WorkItemResponse,
+} from "@/api/generated/model";
 import { useCreatePriorityList } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { DialogForm } from "@/components/Dialog";
@@ -30,19 +33,12 @@ export function PriorityListForm({
   projects,
   onDone,
 }: {
-  shown: FirstViewStep[];
+  shown: PriorityStepResponse[];
   projects: WorkItemResponse[];
   onDone: () => void;
 }) {
   const [steps, setSteps] = useState<StepDraft[]>(() =>
-    shown.length
-      ? shown.map((s) =>
-          draft(
-            s.text,
-            s.projects.map((p) => p.id),
-          ),
-        )
-      : [draft()],
+    shown.length ? shown.map((s) => draft(s.text, s.item_ids)) : [draft()],
   );
   const create = useCreatePriorityList(useSaved("work", onDone));
   const written = steps.filter((s) => s.text.trim());
