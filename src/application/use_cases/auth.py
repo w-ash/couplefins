@@ -78,7 +78,7 @@ async def link_apple_id(
     uow: UnitOfWorkProtocol, person_id: UUID, apple_sub: str | None
 ) -> Person:
     """Link an Apple ID to a person, or unlink it when `apple_sub` is None."""
-    person = await require_by_id(uow.persons.get_by_id, person_id, "Person")
+    person = await require_by_id(uow.persons.lock, person_id, "Person")
     if apple_sub is not None:
         holder = await uow.persons.get_by_apple_sub(apple_sub)
         if holder is not None and holder.id != person.id:
@@ -99,8 +99,8 @@ async def _require_own_password(
 
 def _end_access(person: Person) -> Person:
     """The person with every session ended, every known device forgotten, and
-    their Apple ID unlinked: whoever else had access loses all of it. The person
-    links Apple again, with their password."""
+    their Apple ID unlinked: whoever else signed in as the person loses that. The
+    person links Apple again, with their password. Service tokens stay."""
     return evolve(person, session_version=person.session_version + 1, apple_sub=None)
 
 

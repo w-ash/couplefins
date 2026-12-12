@@ -137,7 +137,7 @@ Each person has their own login. Criteria marked *(login hardening)* ship in the
 **US-AUTH-5** *(login hardening)*: As a partner, I want to log out everywhere, so that a lost device or a session I don't recognize stops working.
 
 - Given I choose "Log Out Everywhere" under Account → Security, then every device I'm logged in on is logged out, this one included, and I see the login screen
-- Given I log out everywhere, then my Apple ID is unlinked, and this device stays known for my next login *(known device, next release)*
+- Given I log out everywhere, then my Apple ID is unlinked, and this device, if it was known, stays known for my next login *(known device, next release)*
 - Given my partner's sessions, then they are unaffected
 
 ---

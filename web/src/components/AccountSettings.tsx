@@ -168,8 +168,8 @@ function LogOutEverywhere() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Log out on every device, this one included. Use it if a device is lost
-        or someone else may be logged in as you.
+        Log out on every device, this one included, and unlink your Apple ID.
+        Use it if a device is lost or someone else may be logged in as you.
       </p>
       <div aria-live="polite" aria-atomic="true">
         <FormError error={mutation.error} fallback="Failed to log out" />
