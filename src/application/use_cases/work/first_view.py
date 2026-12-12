@@ -38,7 +38,7 @@ from uuid import UUID
 
 from attrs import define, evolve
 
-from src.application.use_cases.work.held import agent_changes_for, held_for
+from src.application.use_cases.work.held import agent_changes_for, handling, held_for
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.entities.work import (
     BOTH,
@@ -63,6 +63,8 @@ from src.domain.work_status import (
 # How far ahead a task's date needs its people now.
 NEEDS_YOU_WITHIN: Final = timedelta(days=14)
 _SETTLED: Final = frozenset({"decided", "final"})
+# How long one person's filing or dismissal of the other's capture shows, with Undo.
+HANDLED_WITHIN: Final = timedelta(days=7)
 _BADGES: Final = {
     "late": "Late",
     "underway": "Underway",
@@ -138,6 +140,27 @@ class ProjectGroup:
 
 
 @define(frozen=True, slots=True)
+class OthersCaptures:
+    """The other person's open captures behind one line ("3 of Bob's to file");
+    ``whose`` marks each of them ("Bob's")."""
+
+    line: str
+    whose: str
+    captures: tuple[WorkCapture, ...]
+
+
+@define(frozen=True, slots=True)
+class HandledCapture:
+    """A capture one person filed or dismissed for the other within
+    ``HANDLED_WITHIN``: the change that did it, which either of them undoes, and what
+    was done in words."""
+
+    capture: WorkCapture
+    change: TrackerChange
+    words: str
+
+
+@define(frozen=True, slots=True)
 class FirstView:
     as_of: datetime
     needs_you: tuple[Line, ...]
@@ -156,7 +179,11 @@ class FirstView:
     imported: str | None
     held: int
     agent_changes: int
+    # The Captured section: the reader's open captures, the other person's, and the
+    # captures one of them filed or dismissed for the other.
     captures: tuple[WorkCapture, ...]
+    others_captures: OthersCaptures | None
+    handled_captures: tuple[HandledCapture, ...]
 
 
 def dotted(*parts: str | None) -> str:
@@ -339,13 +366,64 @@ def decider(read: TrackerRead, decision: WorkItem, settled: Settlement | None) -
     )
 
 
-async def open_captures(uow: UnitOfWorkProtocol, person_id: UUID) -> list[WorkCapture]:
+def _open_of(
+    captures: Iterable[WorkCapture], person_id: UUID
+) -> tuple[WorkCapture, ...]:
+    return tuple(c for c in captures if c.person_id == person_id and c.is_open)
+
+
+async def open_captures(
+    uow: UnitOfWorkProtocol, person_id: UUID
+) -> tuple[WorkCapture, ...]:
     """One person's captures from the daily notice that wait to be filed or dismissed."""
-    return [
-        c
-        for c in await uow.captures.list_all()
-        if c.person_id == person_id and c.is_open
-    ]
+    return _open_of(await uow.captures.list_all(), person_id)
+
+
+def _others_captures(
+    words: Words, captures: Sequence[WorkCapture]
+) -> OthersCaptures | None:
+    """The other person's open captures, behind one line."""
+    other = next((p for p in words.names if p != words.reader), None)
+    others = _open_of(captures, other) if other else ()
+    if not others:
+        return None
+    whose = f"{words.name(other)}'s"
+    return OthersCaptures(f"{len(others)} of {whose} to file", whose, others)
+
+
+def _handled_captures(
+    words: Words, captures: Iterable[WorkCapture]
+) -> tuple[HandledCapture, ...]:
+    """The captures one person filed or dismissed for the other, where the reader is
+    one of the two, newest first."""
+    read = words.read
+    newest_first: dict[UUID, list[TrackerChange]] = {}
+    for c in reversed(read.changes):
+        newest_first.setdefault(c.record_id, []).append(c)
+    found: list[HandledCapture] = []
+    for capture in captures:
+        done = None if capture.is_open else handling(newest_first.get(capture.id, ()))
+        if (
+            done is None
+            or done.at < read.now - HANDLED_WITHIN
+            or done.actor_kind != "person"
+            or words.reader not in {capture.person_id, done.person_id}
+            or done.person_id == capture.person_id
+        ):
+            continue
+        item = read.items.get(capture.filed_item_id) if capture.filed_item_id else None
+        what = (
+            f"filed it onto {item.title}"
+            if item
+            else f"dismissed it: {capture.dismissed_reason}"
+        )
+        said = (
+            dotted(f"{words.name(capture.person_id)}'s", f"You {what}")
+            if done.person_id == words.reader
+            else f"{words.name(done.person_id)} {what}"
+        )
+        found.append(HandledCapture(capture, done, dotted(said, words.day(done.at))))
+    return tuple(sorted(found, key=lambda h: h.change.at, reverse=True))
 
 
 class Words:
@@ -368,6 +446,10 @@ class Words:
         for c in sorted(read.changes, key=lambda c: c.at):
             if c.field in {"status", "ref"} and c.state == "applied":
                 self.last_status[c.record_id] = c
+
+    def name(self, person_id: UUID | None) -> str:
+        """A person's name; "The other" when not known."""
+        return self.names.get(person_id, "The other") if person_id else "The other"
 
     def day(self, value: date) -> str:
         """A day in words; a time by the day it falls on in the read's time zone."""
@@ -742,6 +824,7 @@ async def first_view(
     read = read or await read_tracker(uow)
     names = read.names
     words = Words(read, person_id)
+    captures = await uow.captures.list_all()
     lists = sorted(read.priority_lists, key=lambda lst: lst.written_at, reverse=True)
     newest = next(
         (lst for lst in lists if lst.writer_person_id == person_id), None
@@ -799,7 +882,9 @@ async def first_view(
         imported=_imported(words),
         held=len(await held_for(uow, person_id)),
         agent_changes=len(await agent_changes_for(uow, person_id)),
-        captures=tuple(await open_captures(uow, person_id)),
+        captures=_open_of(captures, person_id),
+        others_captures=_others_captures(words, captures),
+        handled_captures=_handled_captures(words, captures),
     )
 
 

@@ -2376,7 +2376,8 @@ export const getUndoChangeUrl = (changeId: string,) => {
 }
 
 /**
- * Undo the agent write that made the change, unless anything it set moved since.
+ * Undo the write that made the change, unless anything it set moved since: an
+ * agent's write, or a person's filing or dismissal of a capture.
  * @summary Undo Change
  */
 export const undoChange = async (changeId: string, options?: Parameters<typeof customFetch>[1]): Promise<UndoResponse> => {
@@ -2429,7 +2430,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UndoChangeMutationVariables = {changeId: string}
 
     /**
- * Undo the agent write that made the change, unless anything it set moved since.
+ * Undo the write that made the change, unless anything it set moved since: an
+ * agent's write, or a person's filing or dismissal of a capture.
  * @summary Undo Change
  */
 export const useUndoChange = <TError = HTTPValidationError,
@@ -2677,7 +2679,7 @@ export const getFileCaptureUrl = (captureId: string,) => {
 }
 
 /**
- * File one of your captures onto an item, or as a new item, open at once.
+ * File a capture, either person's, onto an item, or as a new item, open at once.
  * @summary File Capture
  */
 export const fileCapture = async (captureId: string,
@@ -2731,7 +2733,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type FileCaptureMutationVariables = {captureId: string;data: FileCaptureRequest}
 
     /**
- * File one of your captures onto an item, or as a new item, open at once.
+ * File a capture, either person's, onto an item, or as a new item, open at once.
  * @summary File Capture
  */
 export const useFileCapture = <TError = HTTPValidationError,

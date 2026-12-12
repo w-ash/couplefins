@@ -9,7 +9,9 @@ from pydantic import BaseModel, Field, model_validator
 from src.application.use_cases.work.first_view import (
     FinishedLine,
     FirstView,
+    HandledCapture,
     Line,
+    OthersCaptures,
     ProjectGroup,
     ProjectLine,
     ProjectPage,
@@ -517,6 +519,41 @@ class CaptureOut(Response):
     captured_at: datetime
 
 
+class OthersCapturesOut(BaseModel):
+    """The other person's open captures behind one line; ``whose`` marks each."""
+
+    line: str
+    whose: str
+    captures: list[CaptureOut]
+
+    @classmethod
+    def from_domain(cls, others: OthersCaptures) -> OthersCapturesOut:
+        return cls(
+            line=others.line,
+            whose=others.whose,
+            captures=[CaptureOut.model_validate(c) for c in others.captures],
+        )
+
+
+class HandledCaptureOut(BaseModel):
+    """A capture one person filed or dismissed for the other, with what was done in
+    words; Undo sends ``change_id`` to the change's undo."""
+
+    id: UUID
+    text: str
+    change_id: UUID
+    words: str
+
+    @classmethod
+    def from_domain(cls, handled: HandledCapture) -> HandledCaptureOut:
+        return cls(
+            id=handled.capture.id,
+            text=handled.capture.text,
+            change_id=handled.change.id,
+            words=handled.words,
+        )
+
+
 class FileCaptureRequest(BaseModel):
     """File onto an existing item (``item_id``), or as a new item (``title``, with its
     ``type`` and ``parent_id``): one or the other."""
@@ -564,6 +601,8 @@ class FirstViewResponse(BaseModel):
     held: int
     agent_changes: int
     captures: list[CaptureOut]
+    others_captures: OthersCapturesOut | None
+    handled_captures: list[HandledCaptureOut]
 
     @classmethod
     def from_domain(cls, view: FirstView) -> FirstViewResponse:
@@ -591,6 +630,14 @@ class FirstViewResponse(BaseModel):
             held=view.held,
             agent_changes=view.agent_changes,
             captures=[CaptureOut.model_validate(c) for c in view.captures],
+            others_captures=(
+                OthersCapturesOut.from_domain(view.others_captures)
+                if view.others_captures
+                else None
+            ),
+            handled_captures=[
+                HandledCaptureOut.from_domain(h) for h in view.handled_captures
+            ],
         )
 
 

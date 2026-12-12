@@ -25,11 +25,12 @@ from src.domain.entities.work import (
     PriorityList,
     PriorityStep,
     TrackerChange,
+    WorkCapture,
     WorkItem,
     WorkLink,
 )
 from src.domain.exceptions import NotFoundError
-from tests.fixtures.factories import ALICE, BOB, make_work_item
+from tests.fixtures.factories import ALICE, BOB, make_capture, make_work_item
 from tests.fixtures.mocks import make_mock_uow
 
 MADE = datetime(2026, 12, 1, tzinfo=UTC)
@@ -645,3 +646,65 @@ async def test_the_decider_in_words() -> None:
         "Chosen": "Decided by Alice · Dec 9",
         "Both": "Decided by both of us",
     }
+
+
+# The Captured section: the reader's captures, the other person's, and what one filed
+# or dismissed for the other.
+
+
+def _handled(
+    capture: WorkCapture, by: UUID, at: datetime, field: str, new: str
+) -> TrackerChange:
+    return _change(
+        at, field, new, "applied",
+        person_id=by, record_table="work_captures", record_id=capture.id,
+    )  # fmt: skip
+
+
+def _captured(
+    captures: Sequence[WorkCapture], changes: Sequence[TrackerChange] = ()
+) -> AsyncMock:
+    uow = _uow([PROJECT, TASK], changes)
+    uow.captures.list_all.return_value = list(captures)
+    return uow
+
+
+async def test_the_other_persons_open_captures_fold_behind_one_line() -> None:
+    mine = make_capture(id=uuid4(), person_id=BOB.id, text="Oil the hinges")
+    hers = [make_capture(id=uuid4(), text=t) for t in ("Call the roofer", "Gate")]
+    view = await _view(_captured([*hers, mine]), BOB.id)
+    assert view.captures == (mine,)
+    assert view.others_captures is not None
+    assert (view.others_captures.line, view.others_captures.whose) == (
+        "2 of Alice's to file",
+        "Alice's",
+    )
+    assert view.others_captures.captures == tuple(hers)
+    assert (await _view(_captured([mine]), BOB.id)).others_captures is None
+
+
+async def test_a_filing_or_dismissal_for_the_other_shows_to_both() -> None:
+    """Only a person's filing or dismissal of the other's capture, within a week."""
+    filed = make_capture(id=uuid4(), filed_item_id=TASK.id)
+    dismissed = make_capture(id=uuid4(), dismissed_reason="Done already")
+    own, old, agents = (make_capture(id=uuid4(), filed_item_id=TASK.id) for _ in "abc")
+    changes = [
+        _handled(filed, BOB.id, LATER, "filed_as", "W-2"),
+        _handled(dismissed, BOB.id, NOW, "dismissed", "Done already"),
+        _handled(own, ALICE.id, LATER, "filed_as", "W-2"),
+        _handled(old, BOB.id, MADE, "filed_as", "W-2"),
+        evolve(
+            _handled(agents, BOB.id, LATER, "filed_as", "W-2"),
+            actor_kind="agent", person_id=None, token_name="checker", source="s",
+        ),
+    ]  # fmt: skip
+    uow = _captured([filed, dismissed, own, old, agents], changes)
+    alices = (await _view(uow, ALICE.id)).handled_captures
+    assert [(h.capture, h.change, h.words) for h in alices] == [
+        (dismissed, changes[1], "Bob dismissed it: Done already · Dec 10"),
+        (filed, changes[0], "Bob filed it onto Tile the backsplash · Dec 9"),
+    ]
+    assert [h.words for h in (await _view(uow, BOB.id)).handled_captures] == [
+        "Alice's · You dismissed it: Done already · Dec 10",
+        "Alice's · You filed it onto Tile the backsplash · Dec 9",
+    ]

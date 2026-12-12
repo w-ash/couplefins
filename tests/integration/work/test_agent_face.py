@@ -1452,9 +1452,8 @@ class TestUndo:
             assert (await _item(client, auth, item["id"]))["status"] == "dropped"
 
     async def test_no_to_a_filed_proposal_puts_the_capture_back(self) -> None:
-        """Alice's No to an item an agent filed from her capture drops the item and
-        reopens the capture in the one write; Bob, who does not own the item, cannot
-        answer for her."""
+        """A No to an item an agent filed from Alice's capture drops the item and
+        reopens the capture in the one write, whichever person answers it."""
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             alice = persons[0]["id"]
@@ -1462,15 +1461,8 @@ class TestUndo:
             capture = await _capture(client, auth, alice, "Paint the shed")
             item = await _file_as_agent(client, auth, alice, capture)
             no = {"changes": {"status": "dropped"}, "why": "No"}
-            bob = await login_as_bob(client)
-            refused = await client.patch(
-                f"/api/v1/work/items/{item}", json=no, auth=bob
-            )
-            assert refused.status_code == 403, refused.text
-            assert (await _item(client, auth, item))["status"] == "proposed"
-            assert await _filed_as(client, auth, capture) is not None
             answered = await client.patch(
-                f"/api/v1/work/items/{item}", json=no, auth=auth
+                f"/api/v1/work/items/{item}", json=no, auth=await login_as_bob(client)
             )
             assert answered.status_code == 200, answered.text
             assert (await _item(client, auth, item))["status"] == "dropped"

@@ -437,35 +437,33 @@ async def test_open_items_for_the_checker(work: WorkApi) -> None:
         assert key in titles["Buy posts"]
 
 
-async def _alice_capture(work: WorkApi, text: str) -> str:
-    response = await work.client.post(
-        f"{EXT}/captures",
-        json={
-            "person_id": work.alice_id,
-            "event_id": str(uuid4()),
-            "text": text,
-            "at": NOW,
-        },
-        auth=await sync_token(work),
-    )
-    return response.json()["id"]
+async def _alice_captures(work: WorkApi, *texts: str) -> list[str]:
+    """Alice's captures, sent by the sync job with one token: their ids."""
+    bearer = await sync_token(work)
+    ids = []
+    for text_ in texts:
+        response = await work.client.post(
+            f"{EXT}/captures",
+            json={
+                "person_id": work.alice_id,
+                "event_id": str(uuid4()),
+                "text": text_,
+                "at": NOW,
+            },
+            auth=bearer,
+        )
+        ids.append(response.json()["id"])
+    return ids
 
 
 async def test_a_person_files_a_capture_onto_an_existing_item(work: WorkApi) -> None:
     project = await work.create("project", "Fence")
     task = await work.create("task", "Buy posts", project)
-    capture_id = await _alice_capture(work, "Posts come in two heights")
+    [capture_id] = await _alice_captures(work, "Posts come in two heights")
     both = await work.post(
         f"/captures/{capture_id}/file", {"item_id": task, "title": "Posts"}
     )
     assert both.status_code == 422
-    bob = await login_as_bob(work.client)
-    refused = await work.client.post(
-        f"/api/v1/work/captures/{capture_id}/file",
-        json={"item_id": task, "why": "mine now"},
-        auth=bob,
-    )
-    assert refused.status_code == 403
     filed = await work.post(f"/captures/{capture_id}/file", {"item_id": task})
     assert filed.status_code == 201, filed.text
     assert filed.json() == task
@@ -477,6 +475,37 @@ async def test_a_person_files_a_capture_onto_an_existing_item(work: WorkApi) -> 
     )
     assert change["source"].startswith("Captured on the daily notice")
     assert (await work.items())[task]["status"] == "open"
+
+
+async def test_either_person_undoes_the_others_filing_or_dismissal(
+    work: WorkApi,
+) -> None:
+    """Bob files one of Alice's captures as a new task and dismisses the other; Alice
+    undoes the filing, which drops the task, and Bob undoes his dismissal."""
+    project = await work.create("project", "Fence")
+    ids = await _alice_captures(work, "Paint the gate", "Ask about the gate")
+    bob = await login_as_bob(work.client)
+    for path, body in (
+        (f"/captures/{ids[0]}/file", {"title": "Paint the gate", "parent_id": project}),
+        (f"/captures/{ids[1]}/dismiss", {"reason": "Not needed"}),
+    ):
+        response = await work.client.post(
+            f"/api/v1/work{path}", json={"why": "Sorting", **body}, auth=bob
+        )
+        assert response.status_code in {200, 201}, response.text
+    bobs = (await work.client.get("/api/v1/work", auth=bob)).json()
+    handled = {h["id"]: h["change_id"] for h in bobs["handled_captures"]}
+    undo = await work.post(f"/changes/{handled[ids[0]]}/undo", {})
+    assert undo.json() == {"undone": True}
+    undo = await work.client.post(
+        f"/api/v1/work/changes/{handled[ids[1]]}/undo", json={"why": "w"}, auth=bob
+    )
+    assert undo.json() == {"undone": True}
+    again = await work.post(f"/changes/{handled[ids[1]]}/undo", {})
+    assert again.status_code == 422, again.text
+    assert {c["id"] for c in (await work.get(""))["captures"]} == set(ids)
+    titles = {i["title"]: i["status"] for i in (await work.items()).values()}
+    assert titles["Paint the gate"] == "dropped"
 
 
 async def test_an_evening_change_is_on_the_next_mornings_notice(

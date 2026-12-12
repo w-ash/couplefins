@@ -486,6 +486,80 @@ describe("WorkPage", () => {
     );
   });
 
+  it("folds the other person's captures behind one line, each marked theirs", async () => {
+    let filed: string | undefined;
+    serveWork({
+      firstView: makeFirstView({
+        others_captures: {
+          line: "1 of Bob's to file",
+          whose: "Bob's",
+          captures: [CAPTURE],
+        },
+      }),
+    });
+    server.use(
+      http.post("/api/v1/work/captures/:id/file", ({ params }) => {
+        filed = params.id as string;
+        return HttpResponse.json(IDS.roof, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkPage />);
+
+    const captured = await screen.findByRole("region", { name: "Captured" });
+    expect(captured).not.toHaveTextContent("Call the roofer about gutters");
+    const line = within(captured).getByRole("button", {
+      name: "1 of Bob's to file",
+    });
+    expect(line).toHaveAttribute("aria-expanded", "false");
+    await user.click(line);
+    expect(captured).toHaveTextContent("Bob's · Captured Dec 9");
+    await user.click(within(captured).getByRole("button", { name: "File it" }));
+    const dialog = screen.getByRole("dialog");
+    await user.selectOptions(
+      within(dialog).getByLabelText("File as"),
+      "Shed roof",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "File the capture" }),
+    );
+    await waitFor(() => expect(filed).toBe(CAPTURE.id));
+  });
+
+  it("undoes a filing or dismissal made for the other person", async () => {
+    let undone: string | undefined;
+    serveWork({
+      firstView: makeFirstView({
+        handled_captures: [
+          {
+            id: CAPTURE.id,
+            text: CAPTURE.text,
+            change_id: "80000000-0000-0000-0000-000000000001",
+            words: "Bob filed it onto Shed roof · Dec 10",
+          },
+        ],
+      }),
+    });
+    server.use(
+      http.post("/api/v1/work/changes/:id/undo", ({ params }) => {
+        undone = params.id as string;
+        return HttpResponse.json({ undone: false });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkPage />);
+
+    const captured = await screen.findByRole("region", { name: "Captured" });
+    expect(captured).toHaveTextContent("Bob filed it onto Shed roof · Dec 10");
+    await user.click(within(captured).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(undone).toBe("80000000-0000-0000-0000-000000000001"),
+    );
+    expect(
+      await within(captured).findByText(/changed since, so nothing was undone/),
+    ).toBeInTheDocument();
+  });
+
   it("shows no Captured section when nothing waits to be filed", async () => {
     serveWork();
     renderWithProviders(<WorkPage />);

@@ -353,8 +353,9 @@ async def get_agent_changes(user: CurrentUser) -> list[AgentChangeResponse]:
 
 @router.post("/work/changes/{change_id}/undo")
 async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
-    """Undo the agent write that made the change, unless anything it set moved since."""
-    ctx = _ctx(user, "Undid an agent's change")
+    """Undo the write that made the change, unless anything it set moved since: an
+    agent's write, or a person's filing or dismissal of a capture."""
+    ctx = _ctx(user, "Undid a change")
     return UndoResponse(
         undone=await run_and_broadcast(held.undo_change, ctx, change_id)
     )
@@ -377,7 +378,7 @@ async def get_cost_lines(item_id: UUID, _user: CurrentUser) -> CostLinesResponse
 async def file_capture(
     capture_id: UUID, body: FileCaptureRequest, user: CurrentUser
 ) -> UUID:
-    """File one of your captures onto an item, or as a new item, open at once."""
+    """File a capture, either person's, onto an item, or as a new item, open at once."""
     item = await run_and_broadcast(
         notices.file_capture, _ctx(user, body.why), capture_id, body.onto
     )

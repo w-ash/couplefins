@@ -15,10 +15,14 @@ person's No to a Proposed item (``reopen_capture``). When anything the write set
 changed since, Undo writes nothing, and the review shows both values instead of Undo.
 Each undo is a change of its own that names the one it reverses; the write's changes
 move to ``undone``, and undone writes are counted per token.
+
+A person's filing or dismissal of a capture undoes the same way, from the Captured
+section, by either person (``check_capture_actor``): the capture opens again, and an
+item the filing made drops.
 """
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from typing import Final, cast
 from uuid import UUID
@@ -28,6 +32,7 @@ from attrs import define, evolve, fields_dict
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     CAPTURE_NOT_YOURS,
+    CAPTURES,
     DATES,
     ITEMS,
     ChangeRecorder,
@@ -39,6 +44,7 @@ from src.application.use_cases._shared.tracker_writes import (
     require_open,
 )
 from src.application.use_cases.work.items import (
+    capture_context,
     merge_items,
     move_item,
     reopen_capture,
@@ -228,44 +234,10 @@ async def _undo_of(
     return _Undo(restore, filed, tuple(moved))
 
 
-def _applied_on_items(changes: list[TrackerChange]) -> list[TrackerChange]:
-    return [c for c in changes if c.state == "applied" and c.record_table == ITEMS]
-
-
-async def undo_change(
-    uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID
+async def _apply_undo(
+    uow: UnitOfWorkProtocol, recorder: ChangeRecorder, item: WorkItem, undo: _Undo
 ) -> bool:
-    """Undo the agent write that made the change, as one change: False, and nothing
-    written, when anything it set changed since. Only the item's owner undoes; the
-    capture's person may also undo a write that only filed her capture."""
-    recorder = ChangeRecorder.start(ctx)
-    if ctx.actor.kind != "person":
-        raise ForbiddenError("A person undoes an agent's change")
-    change = await _change(uow, change_id)
-    if change.actor_kind != "agent" or change.state != "applied":
-        raise ValidationError("Only an agent's applied change can be undone")
-    if change.record_table != ITEMS:
-        raise ValidationError("Only a change to an item's field can be undone here")
-    item = await require_item_for_update(uow, change.record_id)
-    items = {i.id: i for i in await uow.work_items.list_all()}
-    write = next(
-        w
-        for w in by_write(
-            _applied_on_items(await uow.tracker_changes.list_for_records([item.id]))
-        )
-        if change in w
-    )
-    undo = await _undo_of(uow, write, item)
-    person = ctx.actor.person_id
-    only_filed = undo.filed[1] if undo.filed and not undo.restore else None
-    if not reviews(person, item, items) and (
-        only_filed is None or only_filed.person_id != person
-    ):
-        raise ForbiddenError(
-            "The item's owner undoes an agent's change on it"
-            if only_filed is None
-            else f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own"
-        )
+    """Write the planned undo: False, and nothing written, when anything moved since."""
     if undo.moved:
         return False
     if undo.restore:
@@ -280,11 +252,116 @@ async def undo_change(
     if undo.filed is not None:
         filing, capture = undo.filed
         await uow.captures.save(reopen_capture(recorder, item, filing, capture))
+    return True
+
+
+def _applied_on_items(changes: list[TrackerChange]) -> list[TrackerChange]:
+    return [c for c in changes if c.state == "applied" and c.record_table == ITEMS]
+
+
+async def undo_change(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID
+) -> bool:
+    """Undo the write that made the change, as one change: False, and nothing written,
+    when anything it set changed since. An agent's write: only the item's owner undoes
+    it; the capture's person may also undo a write that only filed her capture. A
+    person's filing or dismissal of a capture (the change on the capture): as
+    ``check_capture_actor`` allows."""
+    require_open(ctx)
+    if ctx.actor.kind != "person":
+        raise ForbiddenError("A person undoes a change")
+    change = await _change(uow, change_id)
+    if change.record_table == CAPTURES and change.actor_kind == "person":
+        return await _undo_handling(uow, ctx, change)
+    recorder = ChangeRecorder.start(ctx)
+    if change.actor_kind != "agent" or change.state != "applied":
+        raise ValidationError("Only an agent's applied change can be undone")
+    if change.record_table != ITEMS:
+        raise ValidationError("Only a change to an item's field can be undone here")
+    item = await require_item_for_update(uow, change.record_id)
+    items = {i.id: i for i in await uow.work_items.list_all()}
+    write = await _write_of(uow, item, change)
+    undo = await _undo_of(uow, write, item)
+    person = ctx.actor.person_id
+    only_filed = undo.filed[1] if undo.filed and not undo.restore else None
+    if not reviews(person, item, items) and (
+        only_filed is None or only_filed.person_id != person
+    ):
+        raise ForbiddenError(
+            "The item's owner undoes an agent's change on it"
+            if only_filed is None
+            else f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own"
+        )
+    if not await _apply_undo(uow, recorder, item, undo):
+        return False
     await recorder.save(uow)
     for c in write:
         await uow.tracker_changes.save(evolve(c, state="undone"))
     await uow.commit()
     return True
+
+
+async def _write_of(
+    uow: UnitOfWorkProtocol, item: WorkItem, change: TrackerChange
+) -> tuple[TrackerChange, ...]:
+    """The applied changes to the item that one write made with the change."""
+    return next(
+        w
+        for w in by_write(
+            _applied_on_items(await uow.tracker_changes.list_for_records([item.id]))
+        )
+        if (w[0].at, w[0].actor_kind, w[0].person_id, w[0].token_name)
+        == (change.at, change.actor_kind, change.person_id, change.token_name)
+    )
+
+
+async def _undo_handling(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, change: TrackerChange
+) -> bool:
+    """Undo a person's filing or dismissal of a capture: the capture opens again, and
+    an item the filing made drops. Refuse a change that no longer stands."""
+    capture = await require_by_id(uow.captures.get_by_id, change.record_id, "Capture")
+    recorder = ChangeRecorder.start(
+        capture_context(ctx, capture, await uow.persons.get_by_id(capture.person_id))
+    )
+    if (
+        capture.is_open
+        or handling(await uow.tracker_changes.list_for_records([capture.id])) != change
+    ):
+        raise ValidationError("This capture was reopened since: nothing to undo")
+    if capture.filed_item_id is None:
+        recorder.record(
+            CAPTURES,
+            capture.id,
+            "dismissed",
+            capture.dismissed_reason,
+            None,
+            reverses=change.id,
+        )
+        await uow.captures.save(evolve(capture, dismissed_reason=None))
+    else:
+        item = await require_item_for_update(uow, capture.filed_item_id)
+        write = await _write_of(uow, item, change)
+        if not await _apply_undo(uow, recorder, item, await _undo_of(uow, write, item)):
+            return False
+    await recorder.save(uow)
+    await uow.commit()
+    return True
+
+
+def handling(changes: Iterable[TrackerChange]) -> TrackerChange | None:
+    """The change that filed or dismissed a capture, from the capture's changes newest
+    first; None for a capture never filed or dismissed."""
+    return next(
+        (
+            c
+            for c in changes
+            if c.record_table == CAPTURES
+            and c.field in {"filed_as", "dismissed"}
+            and c.new_value is not None
+        ),
+        None,
+    )
 
 
 async def held_for(uow: UnitOfWorkProtocol, person_id: UUID) -> list[TrackerChange]:
