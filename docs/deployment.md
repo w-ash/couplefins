@@ -306,7 +306,7 @@ Every step changes production, so the maintainer runs it. In order:
    appears in the navigation). Check that the first view shows the imported records, and
    that your own tick (through the sync job), notice, and page edit each reach the app.
    The sync job needs a `sync` token and each writing agent an `agent-write` token; if
-   one is missing, make it on the Settings page or with
+   one is missing, make it on the Settings page (it asks for your password) or with
    `uv run python -m src.cli tokens create <name> --role sync --expires 365d` (an agent:
    `--role agent-write --for <their name as shown in the app>`).
 7. **Revoke the importer:** `uv run python -m src.cli tokens revoke importer`. From

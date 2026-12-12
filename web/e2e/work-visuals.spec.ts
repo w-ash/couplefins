@@ -25,6 +25,7 @@ import {
   daysFromNow,
   escapeRegExp,
   login,
+  PASSWORD,
   post,
   setupCouple,
   shoot,
@@ -50,6 +51,7 @@ test.beforeAll(async () => {
 
   // The plan model's push: the yard drifts to 7% over its budget.
   const issued = await post<{ secret: string }>(alice, "/tokens", {
+    current_password: PASSWORD,
     name: `plan-model-${Date.now()}`,
     role: "sync",
     expires: "365d",

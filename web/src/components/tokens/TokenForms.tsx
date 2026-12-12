@@ -10,7 +10,8 @@ import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { CopyButton } from "@/components/CopyButton";
 import { DialogActions, DialogForm } from "@/components/Dialog";
-import { NamedOptions, Select, TextField } from "@/components/form";
+import { Field, NamedOptions, Select, TextField } from "@/components/form";
+import { PasswordInput } from "@/components/PasswordInput";
 import {
   type Expiry,
   ExpiryPicker,
@@ -18,6 +19,25 @@ import {
   expiryReady,
   ScopeList,
 } from "./TokenPickers";
+
+/** The person's own password, which making or rotating a token takes. */
+function OwnPassword({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label="Your password" hint="A token can act for the household.">
+      <PasswordInput
+        autoComplete="current-password"
+        value={value}
+        onChange={onChange}
+      />
+    </Field>
+  );
+}
 
 /** The secret of a new token, shown once. */
 export function SecretView({
@@ -85,6 +105,7 @@ export function CreateTokenForm({
   const [personId, setPersonId] = useState("");
   const [expiry, setExpiry] = useState<Expiry>({ choice: "90d", date: "" });
   const [note, setNote] = useState("");
+  const [password, setPassword] = useState("");
   const mutation = useCreateToken({ mutation: { onSuccess: onIssued } });
 
   function chooseRole(next: string) {
@@ -94,6 +115,7 @@ export function CreateTokenForm({
   }
 
   const ready =
+    password !== "" &&
     name.trim() !== "" &&
     (!role.for_person || personId !== "") &&
     expiryReady(expiry);
@@ -103,6 +125,7 @@ export function CreateTokenForm({
       onSubmit={() =>
         mutation.mutate({
           data: {
+            current_password: password,
             name: name.trim(),
             role: role.name,
             expires: expiresField(expiry),
@@ -154,6 +177,7 @@ export function CreateTokenForm({
         placeholder="e.g. the keychain on the home server"
         maxLength={500}
       />
+      <OwnPassword value={password} onChange={setPassword} />
     </DialogForm>
   );
 }
@@ -171,6 +195,7 @@ export function RotateTokenForm({
 }) {
   const spec = roles.find((r) => r.name === token.role);
   const [expiry, setExpiry] = useState<Expiry>({ choice: "same", date: "" });
+  const [password, setPassword] = useState("");
   const mutation = useRotateToken({ mutation: { onSuccess: onIssued } });
 
   return (
@@ -178,10 +203,10 @@ export function RotateTokenForm({
       onSubmit={() =>
         mutation.mutate({
           tokenId: token.id,
-          data: { expires: expiresField(expiry) },
+          data: { current_password: password, expires: expiresField(expiry) },
         })
       }
-      canSave={expiryReady(expiry)}
+      canSave={password !== "" && expiryReady(expiry)}
       mutation={mutation}
       errorFallback="Could not rotate the token"
       submitLabel="Rotate Token"
@@ -194,6 +219,7 @@ export function RotateTokenForm({
       </p>
       <ScopeList scopes={spec?.scopes ?? token.scopes} />
       <ExpiryPicker value={expiry} onChange={setExpiry} allowSame />
+      <OwnPassword value={password} onChange={setPassword} />
     </DialogForm>
   );
 }

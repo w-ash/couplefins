@@ -101,6 +101,12 @@ function row(name: string) {
   return screen.getByRole("listitem", { name });
 }
 
+const OWN = "my-own-pw";
+
+async function typeOwnPassword(dialog: HTMLElement) {
+  await userEvent.type(within(dialog).getByLabelText("Your password"), OWN);
+}
+
 describe("TokensSettings", () => {
   beforeEach(() => {
     server.use(
@@ -193,6 +199,7 @@ describe("TokensSettings", () => {
       within(dialog).getByLabelText("Where will this token be kept?"),
       "the home server keychain",
     );
+    await typeOwnPassword(dialog);
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Create Token" }),
     );
@@ -201,6 +208,7 @@ describe("TokensSettings", () => {
       SECRET,
     );
     expect(sent).toEqual({
+      current_password: OWN,
       name: "new-job",
       role: "sync",
       expires: "90d",
@@ -245,11 +253,13 @@ describe("TokensSettings", () => {
       within(dialog).getByLabelText("Acts for"),
       "Bob",
     );
+    await typeOwnPassword(dialog);
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Create Token" }),
     );
     await waitFor(() =>
       expect(sent).toEqual({
+        current_password: OWN,
         name: "helper",
         role: "agent-read",
         expires: "90d",
@@ -270,6 +280,7 @@ describe("TokensSettings", () => {
       within(dialog).getByLabelText("Role"),
       "agent-read",
     );
+    await typeOwnPassword(dialog);
     const submit = within(dialog).getByRole("button", { name: "Create Token" });
     expect(submit).toBeDisabled();
 
@@ -330,13 +341,14 @@ describe("TokensSettings", () => {
     expect(
       within(dialog).getByRole("radio", { name: /Same length as before/ }),
     ).toBeChecked();
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Rotate Token" }),
-    );
+    const rotate = within(dialog).getByRole("button", { name: "Rotate Token" });
+    expect(rotate).toBeDisabled();
+    await typeOwnPassword(dialog);
+    await userEvent.click(rotate);
     expect(await within(dialog).findByTestId("token-secret")).toHaveTextContent(
       SECRET,
     );
-    expect(sent[0]).toEqual({ expires: null });
+    expect(sent[0]).toEqual({ current_password: OWN, expires: null });
     await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
 
     await userEvent.click(within(live).getByRole("button", { name: "Rotate" }));
@@ -344,6 +356,7 @@ describe("TokensSettings", () => {
     await userEvent.click(
       within(dialog).getByRole("radio", { name: /On a date/ }),
     );
+    await typeOwnPassword(dialog);
     const submit = within(dialog).getByRole("button", { name: "Rotate Token" });
     expect(submit).toBeDisabled();
     await userEvent.type(
@@ -351,7 +364,9 @@ describe("TokensSettings", () => {
       "2027-03-01",
     );
     await userEvent.click(submit);
-    await waitFor(() => expect(sent[1]).toEqual({ expires: "2027-03-01" }));
+    await waitFor(() =>
+      expect(sent[1]).toEqual({ current_password: OWN, expires: "2027-03-01" }),
+    );
   });
 
   it("ends an overlap", async () => {

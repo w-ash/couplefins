@@ -16,7 +16,7 @@ from src.application.use_cases.service_tokens import (
 )
 from src.domain.service_tokens import ROLES, RoleSpec
 from src.infrastructure.auth.service_token_secrets import new_service_token
-from tests.integration.conftest import CookieAuth
+from tests.integration.conftest import ALICE_PASSWORD, CookieAuth
 
 TEST_ROLE = RoleSpec(name="test", description="Tests only", scopes=("demo:read",))
 TEST_WRITE_ROLE = RoleSpec(
@@ -48,7 +48,9 @@ async def create_token(
     **body: object,
 ) -> tuple[dict, Bearer]:
     response = await client.post(
-        "/api/v1/tokens", json={"name": name, "role": role, **body}, auth=auth
+        "/api/v1/tokens",
+        json={"current_password": ALICE_PASSWORD, "name": name, "role": role, **body},
+        auth=auth,
     )
     assert response.status_code == 201, response.text
     payload = response.json()
@@ -93,3 +95,8 @@ def effective_routes(app: FastAPI) -> list[tuple[str, set[str], Dependant]]:
                 for c in route.effective_route_contexts()
             )
     return found
+
+
+# Creating or rotating a token takes the signed-in person's password; the
+# helpers above sign in as Alice.
+OWN_PASSWORD = {"current_password": ALICE_PASSWORD}

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import service_tokens
@@ -12,6 +12,7 @@ from src.domain.service_tokens import ROLES
 from src.infrastructure.auth.service_token_secrets import new_service_token
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import CurrentUser
+from src.interface.api.own_password import confirm_own_password
 from src.interface.api.schemas.tokens import (
     CreateTokenRequest,
     IssuedTokenResponse,
@@ -45,8 +46,11 @@ async def get_token_roles(_user: CurrentUser) -> list[RoleResponse]:
 
 @router.post("/tokens", status_code=201)
 async def create_token(
-    body: CreateTokenRequest, user: CurrentUser
+    body: CreateTokenRequest, user: CurrentUser, request: Request
 ) -> IssuedTokenResponse:
+    # A token lets an agent or a job act for the household, so making one takes
+    # the person's password, not only their session.
+    await confirm_own_password(request, user, body.current_password)
     command = service_tokens.CreateTokenCommand(
         name=body.name,
         role=body.role,
@@ -64,8 +68,9 @@ async def create_token(
 
 @router.post("/tokens/{token_id}/rotate", status_code=201)
 async def rotate_token(
-    token_id: UUID, body: RotateTokenRequest, user: CurrentUser
+    token_id: UUID, body: RotateTokenRequest, user: CurrentUser, request: Request
 ) -> IssuedTokenResponse:
+    await confirm_own_password(request, user, body.current_password)
     issued = await execute_use_case(
         service_tokens.rotate_token,
         token_id,

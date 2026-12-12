@@ -24,6 +24,7 @@ import {
 import {
   daysFromNow,
   login,
+  PASSWORD,
   personId,
   post,
   section,
@@ -102,6 +103,7 @@ test.beforeAll(async () => {
   const bobId = await personId(alice, "Bob");
   // A name per setup: each worker (and a rerun) makes its own token.
   const issued = await post<{ secret: string }>(alice, "/tokens", {
+    current_password: PASSWORD,
     name: `checker-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
     role: "agent-write",
     for_person_id: aliceId,

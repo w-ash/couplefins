@@ -7,5 +7,7 @@
 import type { ExpiryChoice } from './expiryChoice.ts';
 
 export interface RotateTokenRequest {
+  /** @maxLength 1024 */
+  current_password: string;
   expires?: ExpiryChoice | string | null;
 }

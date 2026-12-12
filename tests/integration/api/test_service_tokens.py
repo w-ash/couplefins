@@ -10,6 +10,7 @@ from sqlalchemy import text
 from structlog.testing import capture_logs
 
 from src.application.use_cases.service_tokens import ServicePrincipal
+from src.config.settings import get_settings
 from src.domain.service_tokens import ROLES, RoleSpec, compose
 from src.infrastructure.persistence.database.db_connection import get_session
 from src.interface.api.app import create_app
@@ -18,7 +19,9 @@ from src.interface.api.dependencies import (
     refuse_undeclared_scope,
     require_scope,
 )
+from src.interface.api.rate_limit import get_login_limiter
 from tests.integration.api._tokens import (
+    OWN_PASSWORD,
     Bearer,
     create_token,
     create_token_at,
@@ -187,7 +190,7 @@ class TestLifecycle:
         _, auth = await setup_and_login(ext_client)
         record, old = await create_token(ext_client, auth)
         rotated = await ext_client.post(
-            f"/api/v1/tokens/{record['id']}/rotate", json={}, auth=auth
+            f"/api/v1/tokens/{record['id']}/rotate", json=OWN_PASSWORD, auth=auth
         )
         assert rotated.status_code == 201
         new = Bearer(rotated.json()["secret"])
@@ -225,7 +228,7 @@ class TestLifecycle:
         record, _ = await create_token(ext_client, auth)
         monkeypatch.delitem(ROLES, "test")
         rotated = await ext_client.post(
-            f"/api/v1/tokens/{record['id']}/rotate", json={}, auth=auth
+            f"/api/v1/tokens/{record['id']}/rotate", json=OWN_PASSWORD, auth=auth
         )
         assert rotated.status_code == 422
         assert "Unknown role" in rotated.text
@@ -271,7 +274,7 @@ class TestLifecycle:
         far = (datetime.now(UTC) + timedelta(days=400)).date().isoformat()
         response = await ext_client.post(
             "/api/v1/tokens",
-            json={"name": "far", "role": "test", "expires": far},
+            json={**OWN_PASSWORD, "name": "far", "role": "test", "expires": far},
             auth=auth,
         )
         assert response.status_code == 422
@@ -280,6 +283,32 @@ class TestLifecycle:
 
 
 class TestManagement:
+    @pytest.mark.parametrize("action", ["create", "rotate"])
+    async def test_making_a_token_takes_the_password_and_meets_the_limit(
+        self, ext_client: AsyncClient, monkeypatch: pytest.MonkeyPatch, action: str
+    ) -> None:
+        _, auth = await setup_and_login(ext_client)
+        record, _ = await create_token(ext_client, auth)
+        monkeypatch.setenv("AUTH__LOGIN_ATTEMPTS_PER_NAME", "2")
+        get_settings.cache_clear()
+        get_login_limiter.cache_clear()
+        path, body = (
+            ("/api/v1/tokens", {"name": "other", "role": "test"})
+            if action == "create"
+            else (f"/api/v1/tokens/{record['id']}/rotate", {})
+        )
+        statuses = [
+            (
+                await ext_client.post(
+                    path, json={**body, "current_password": "notalices1"}, auth=auth
+                )
+            ).status_code
+            for _ in range(3)
+        ]
+        assert statuses == [403, 403, 429]
+        listed = (await ext_client.get("/api/v1/tokens", auth=auth)).json()
+        assert [t["name"] for t in listed] == ["job"]
+
     async def test_each_owner_sees_and_revokes_the_others_token(
         self, ext_client: AsyncClient
     ) -> None:
@@ -299,7 +328,9 @@ class TestManagement:
         _, auth = await setup_and_login(ext_client)
         await create_token(ext_client, auth)
         response = await ext_client.post(
-            "/api/v1/tokens", json={"name": "job", "role": "test"}, auth=auth
+            "/api/v1/tokens",
+            json={**OWN_PASSWORD, "name": "job", "role": "test"},
+            auth=auth,
         )
         assert response.status_code == 409
 
@@ -339,7 +370,12 @@ class TestManagement:
         persons, auth = await setup_and_login(ext_client)
         response = await ext_client.post(
             "/api/v1/tokens",
-            json={"name": "old", "role": role, "for_person_id": persons[0]["id"]},
+            json={
+                **OWN_PASSWORD,
+                "name": "old",
+                "role": role,
+                "for_person_id": persons[0]["id"],
+            },
             auth=auth,
         )
         assert response.status_code == 422
