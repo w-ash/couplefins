@@ -27,7 +27,9 @@ from src.application.use_cases._shared.tracker_writes import (
     as_text,
     check_updatable,
     field_value,
+    patched,
     require_item_for_update,
+    require_references,
 )
 from src.application.use_cases.work.items import create_item
 from src.application.use_cases.work.links import SetDateCommand, set_date
@@ -106,6 +108,10 @@ async def agent_update_item(
         raise ValidationError(
             "Refused: " + "; ".join(f"{o.field} ({o.reason})" for o in outcomes)
         )
+    # A change held now must be one its person can settle: the item with every change
+    # not refused keeps every rule.
+    taken = {o.field: changes[o.field] for o in outcomes if o.outcome != "refused"}
+    await require_references(uow, patched(item, taken))
     saved = (
         await apply_item_changes(
             uow, recorder, item, apply, {k: expect.get(k) for k in apply}

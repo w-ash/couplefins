@@ -544,6 +544,29 @@ class TestChangeRecordsAndTiers:
             )
             assert out["fields"][0]["outcome"] == outcome
 
+    @pytest.mark.parametrize(
+        "changes",
+        [{"decided_by": "nobody"}, {"owner_person_id": "<alice>"}],
+    )
+    async def test_a_change_no_one_could_settle_is_refused_not_held(
+        self, changes: dict
+    ) -> None:
+        """A decider on a task, or an owner on one, breaks a rule however it is
+        settled: it is refused at once, not left in the held list."""
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            out = await call(
+                client, writer, "update_work_item",
+                item=await _ref(client, writer, "Level the base"),
+                changes={k: persons[0]["id"] if v == "<alice>" else v
+                         for k, v in changes.items()},
+                why="w", source="s", dry_run=False,
+            )  # fmt: skip
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert (await client.get("/api/v1/work/held", auth=auth)).json() == []
+
     async def test_owner_change_is_held_and_notes_refused(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
