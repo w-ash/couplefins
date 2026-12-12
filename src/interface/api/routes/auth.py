@@ -1,33 +1,48 @@
-from collections.abc import Callable
-from uuid import UUID
+from typing import Annotated
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Request, Response
+from structlog.stdlib import get_logger
 
 from src.application.runner import execute_use_case
 from src.application.use_cases import auth
-from src.application.use_cases.auth import LoginCommand, SetInitialPasswordCommand
+from src.application.use_cases.auth import CreateToken, LoginCommand, Passwords
 from src.application.use_cases.persons import list_persons
 from src.config.settings import AuthConfig, get_settings
-from src.infrastructure.auth.password import hash_password, verify_password
-from src.infrastructure.auth.tokens import create_access_token
+from src.domain.entities.person import Person
+from src.domain.exceptions import AuthenticationError, RateLimitExceededError
+from src.infrastructure.auth.password import (
+    hash_password_async,
+    verify_password_async,
+)
+from src.infrastructure.auth.tokens import AccessToken, create_access_token
 from src.interface.api.dependencies import CurrentUser
+from src.interface.api.rate_limit import (
+    LoginLimiter,
+    client_address,
+    get_login_limiter,
+)
 from src.interface.api.schemas.auth import (
     AuthPersonResponse,
     AuthProvidersResponse,
     ChangePasswordRequest,
     LoginRequest,
     ResetPartnerPasswordRequest,
-    SetInitialPasswordRequest,
 )
 from src.interface.api.schemas.persons import PersonResponse
+
+logger = get_logger()
+
+_PASSWORDS = Passwords(verify=verify_password_async, hash=hash_password_async)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def make_token_factory(config: AuthConfig) -> Callable[[UUID], str]:
-    def _create(person_id: UUID) -> str:
+def make_token_factory(config: AuthConfig) -> CreateToken:
+    def _create(person: Person) -> str:
         return create_access_token(
-            person_id, config.jwt_secret, config.token_expiry_minutes
+            AccessToken(person_id=person.id, session_version=person.session_version),
+            config.jwt_secret,
+            config.token_expiry_minutes,
         )
 
     return _create
@@ -56,8 +71,7 @@ def _logged_in(
 @router.get("/persons")
 async def list_auth_persons() -> list[AuthPersonResponse]:
     return [
-        AuthPersonResponse(name=p.name, has_password=bool(p.password_hash))
-        for p in await execute_use_case(list_persons)
+        AuthPersonResponse(name=p.name) for p in await execute_use_case(list_persons)
     ]
 
 
@@ -67,34 +81,41 @@ async def list_auth_providers() -> AuthProvidersResponse:
 
 
 @router.post("/login")
-async def login(body: LoginRequest, response: Response) -> PersonResponse:
+async def login(
+    body: LoginRequest,
+    request: Request,
+    response: Response,
+    limiter: Annotated[LoginLimiter, Depends(get_login_limiter)],
+) -> PersonResponse:
     config = get_settings().auth
-    result = await execute_use_case(
-        auth.login,
-        LoginCommand(name=body.name, password=body.password),
-        verify_password=verify_password,
-        create_token=make_token_factory(config),
-    )
+    address = client_address(request)
+    try:
+        limiter.check(body.name, address)
+        result = await execute_use_case(
+            auth.login,
+            LoginCommand(name=body.name, password=body.password),
+            verify_password=verify_password_async,
+            create_token=make_token_factory(config),
+        )
+    except (AuthenticationError, RateLimitExceededError) as e:
+        logger.warning("login_refused", name=body.name, address=address, reason=str(e))
+        raise
     return _logged_in(result, response, config)
+
+
+def _end_session(response: Response) -> None:
+    response.delete_cookie(key=get_settings().auth.cookie_name, path="/")
 
 
 @router.post("/logout", status_code=204)
 async def logout(response: Response) -> None:
-    response.delete_cookie(key=get_settings().auth.cookie_name, path="/")
+    _end_session(response)
 
 
-@router.post("/set-initial-password")
-async def set_initial_password(
-    body: SetInitialPasswordRequest, response: Response
-) -> PersonResponse:
-    config = get_settings().auth
-    result = await execute_use_case(
-        auth.set_initial_password,
-        SetInitialPasswordCommand(name=body.name, new_password=body.new_password),
-        hash_password=hash_password,
-        create_token=make_token_factory(config),
-    )
-    return _logged_in(result, response, config)
+@router.post("/logout-everywhere", status_code=204)
+async def logout_everywhere(current_user: CurrentUser, response: Response) -> None:
+    await execute_use_case(auth.end_sessions, current_user.id)
+    _end_session(response)
 
 
 @router.get("/me")
@@ -108,15 +129,18 @@ async def get_me(
 async def change_password(
     body: ChangePasswordRequest,
     current_user: CurrentUser,
+    response: Response,
 ) -> None:
-    await execute_use_case(
+    config = get_settings().auth
+    token = await execute_use_case(
         auth.change_password,
         current_user.id,
         body.current_password,
         body.new_password,
-        verify_password=verify_password,
-        hash_password=hash_password,
+        passwords=_PASSWORDS,
+        create_token=make_token_factory(config),
     )
+    set_session_cookie(response, token, config)
 
 
 @router.post("/reset-partner-password", status_code=204)
@@ -127,6 +151,7 @@ async def reset_partner_password(
     await execute_use_case(
         auth.reset_partner_password,
         current_user.id,
+        body.current_password,
         body.new_password,
-        hash_password=hash_password,
+        passwords=_PASSWORDS,
     )

@@ -20,3 +20,6 @@ class Person:
     chat_voice: str = "fiona"
     # The `sub` claim of the linked Apple ID. Unset means no Apple ID is linked.
     apple_sub: str | None = None
+    # A session token is valid only while it carries this number. Raising it
+    # ends every session the person has.
+    session_version: int = 0

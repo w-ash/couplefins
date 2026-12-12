@@ -12,17 +12,13 @@ class ChangePasswordRequest(BaseModel):
 
 
 class ResetPartnerPasswordRequest(BaseModel):
-    new_password: str
-
-
-class SetInitialPasswordRequest(BaseModel):
-    name: str
+    # The requester's own password, not the partner's.
+    current_password: str
     new_password: str
 
 
 class AuthPersonResponse(BaseModel):
     name: str
-    has_password: bool
 
 
 class AuthProvidersResponse(BaseModel):

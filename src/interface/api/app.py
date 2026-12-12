@@ -48,6 +48,10 @@ from src.interface.api.routes.transactions import router as transactions_router
 from src.interface.api.routes.uploads import router as uploads_router
 from src.interface.api.routes.work import router as work_router
 from src.interface.api.schemas.ext import EXT_PREFIX
+from src.interface.api.security_headers import (
+    SecurityHeadersMiddleware,
+    inline_script_hashes,
+)
 from src.interface.mcp.remote import MCP_PATH, RemoteMcpApp
 
 logger = get_logger()
@@ -149,6 +153,14 @@ def create_app() -> FastAPI:
     if settings.canonical_host:
         app.add_middleware(CanonicalHostMiddleware, host=settings.canonical_host)
     app.add_middleware(RequestLoggingMiddleware)
+    index_html = _WEB_DIST / "index.html"
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        script_hashes=inline_script_hashes(index_html.read_text())
+        if index_html.is_file()
+        else [],
+        https=settings.auth.cookie_secure,
+    )
     register_error_handlers(app)
     app.include_router(auth_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(auth_apple_router, prefix=AppConfig.API_V1_PREFIX)

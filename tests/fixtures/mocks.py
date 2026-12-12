@@ -1,6 +1,7 @@
 from collections.abc import Awaitable, Callable, Sequence
 from unittest.mock import AsyncMock
 
+from src.application.use_cases.auth import Passwords
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import CategoryGroup
 from src.domain.entities.person import Person
@@ -111,3 +112,15 @@ def run_on(uow: object) -> Callable[..., Awaitable[object]]:
         return await use_case(uow, *args, **kwargs)
 
     return run
+
+
+def fake_passwords(*, verify_result: bool = True) -> Passwords:
+    """Password functions that hash to ``hashed:<plain>`` and verify as told."""
+
+    async def verify(_plain: str, _hashed: str) -> bool:
+        return verify_result
+
+    async def hash_(plain: str) -> str:
+        return f"hashed:{plain}"
+
+    return Passwords(verify=verify, hash=hash_)

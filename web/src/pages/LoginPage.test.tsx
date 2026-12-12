@@ -12,10 +12,7 @@ import {
 } from "@/test/test-utils";
 import { LoginPage } from "./LoginPage";
 
-const persons = [
-  { name: "Alice", has_password: true },
-  { name: "Bob", has_password: true },
-];
+const persons = [{ name: "Alice" }, { name: "Bob" }];
 
 describe("LoginPage", () => {
   beforeEach(() => {

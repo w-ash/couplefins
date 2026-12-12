@@ -1,4 +1,9 @@
-from src.infrastructure.auth.password import hash_password, verify_password
+from src.infrastructure.auth.password import (
+    hash_password,
+    hash_password_async,
+    verify_password,
+    verify_password_async,
+)
 
 
 def test_hash_and_verify_roundtrip() -> None:
@@ -21,3 +26,9 @@ def test_different_hashes_for_same_password() -> None:
     h1 = hash_password("samepassword")
     h2 = hash_password("samepassword")
     assert h1 != h2  # salted hashes differ
+
+
+async def test_async_forms_hash_and_verify() -> None:
+    hashed = await hash_password_async("mysecretpassword")
+    assert await verify_password_async("mysecretpassword", hashed) is True
+    assert await verify_password_async("wrongpassword", hashed) is False

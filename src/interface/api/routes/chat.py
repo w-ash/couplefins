@@ -39,7 +39,7 @@ logger = get_logger()
 
 router = APIRouter(tags=["chat"])
 
-_chat_limiter = InMemoryRateLimiter(max_requests=20, window_seconds=60)
+_chat_limiter = InMemoryRateLimiter[UUID](max_requests=20, window_seconds=60)
 
 
 async def _handle_confirmation(

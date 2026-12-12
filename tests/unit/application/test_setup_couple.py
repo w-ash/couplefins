@@ -3,7 +3,7 @@ import pytest
 from src.application.use_cases.persons import SetupCoupleCommand, setup_couple
 from src.domain.exceptions import DuplicateError, ValidationError
 from tests.fixtures.factories import ALICE, BOB
-from tests.fixtures.mocks import make_mock_uow
+from tests.fixtures.mocks import fake_passwords, make_mock_uow
 
 _PW1 = "password123"
 _PW2 = "password456"
@@ -20,8 +20,7 @@ def _make_command(
     )
 
 
-def _hash(password: str) -> str:
-    return f"hashed:{password}"
+_hash = fake_passwords().hash
 
 
 async def test_creates_both_persons_and_commits() -> None:

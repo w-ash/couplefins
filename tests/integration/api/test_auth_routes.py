@@ -1,6 +1,11 @@
-from httpx import AsyncClient
+from datetime import UTC, datetime, timedelta
 
-from tests.integration.conftest import CookieAuth, setup_couple
+from httpx import AsyncClient
+import jwt
+import pytest
+
+from src.config.settings import get_settings
+from tests.integration.conftest import CookieAuth, app_client, setup_couple
 
 _PW_ALICE = "password123"
 _PW_BOB = "password456"
@@ -84,80 +89,142 @@ async def test_logout_clears_cookie(client: AsyncClient) -> None:
     assert me_resp.status_code == 401
 
 
-async def test_change_password(client: AsyncClient) -> None:
-    await setup_couple(client)
-    login_resp = await client.post(
-        "/api/v1/auth/login",
-        json={"name": "Alice", "password": _PW_ALICE},
+async def _login(client: AsyncClient, name: str, password: str) -> CookieAuth:
+    resp = await client.post(
+        "/api/v1/auth/login", json={"name": name, "password": password}
     )
-    auth = CookieAuth(login_resp.cookies["couplefins_session"])
+    assert resp.status_code == 200, resp.text
+    return CookieAuth(resp.cookies["couplefins_session"])
 
-    change_resp = await client.post(
+
+async def _me_status(client: AsyncClient, auth: CookieAuth) -> int:
+    return (await client.get("/api/v1/auth/me", auth=auth)).status_code
+
+
+async def test_change_password_ends_other_sessions_but_not_this_one(
+    client: AsyncClient,
+) -> None:
+    await setup_couple(client)
+    laptop = await _login(client, "Alice", _PW_ALICE)
+    phone = await _login(client, "Alice", _PW_ALICE)
+
+    resp = await client.post(
         "/api/v1/auth/change-password",
         json={"current_password": _PW_ALICE, "new_password": "newpass12345"},
-        auth=auth,
+        auth=laptop,
     )
-    assert change_resp.status_code == 204
+    assert resp.status_code == 204
 
-    # Old password no longer works
-    resp = await client.post(
-        "/api/v1/auth/login",
-        json={"name": "Alice", "password": _PW_ALICE},
+    # The laptop gets a new cookie; the phone's session has ended.
+    assert (
+        await _me_status(client, CookieAuth(resp.cookies["couplefins_session"])) == 200
     )
-    assert resp.status_code == 401
+    assert await _me_status(client, phone) == 401
+    assert await _me_status(client, laptop) == 401
 
-    # New password works
-    resp = await client.post(
-        "/api/v1/auth/login",
-        json={"name": "Alice", "password": "newpass12345"},
+    wrong = await client.post(
+        "/api/v1/auth/login", json={"name": "Alice", "password": _PW_ALICE}
     )
-    assert resp.status_code == 200
+    assert wrong.status_code == 401
+    await _login(client, "Alice", "newpass12345")
 
 
-async def test_change_password_wrong_current(client: AsyncClient) -> None:
+async def test_change_password_wrong_current_keeps_the_session(
+    client: AsyncClient,
+) -> None:
     await setup_couple(client)
-    login_resp = await client.post(
-        "/api/v1/auth/login",
-        json={"name": "Alice", "password": _PW_ALICE},
-    )
-    auth = CookieAuth(login_resp.cookies["couplefins_session"])
+    auth = await _login(client, "Alice", _PW_ALICE)
 
     resp = await client.post(
         "/api/v1/auth/change-password",
         json={"current_password": "wrongpassword", "new_password": "newpass12345"},
         auth=auth,
     )
-    assert resp.status_code == 401
+    # Not a 401, which the web app reads as a session that has ended.
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "INCORRECT_PASSWORD"
+    assert await _me_status(client, auth) == 200
 
 
-async def test_reset_partner_password(client: AsyncClient) -> None:
+async def test_reset_partner_password_ends_the_partners_sessions(
+    client: AsyncClient,
+) -> None:
     await setup_couple(client)
-    login_resp = await client.post(
-        "/api/v1/auth/login",
-        json={"name": "Alice", "password": _PW_ALICE},
-    )
-    auth = CookieAuth(login_resp.cookies["couplefins_session"])
+    alice = await _login(client, "Alice", _PW_ALICE)
+    bob = await _login(client, "Bob", _PW_BOB)
 
-    reset_resp = await client.post(
+    resp = await client.post(
         "/api/v1/auth/reset-partner-password",
-        json={"new_password": "bobsnewpass123"},
-        auth=auth,
+        json={"current_password": _PW_ALICE, "new_password": "bobsnewpass123"},
+        auth=alice,
     )
-    assert reset_resp.status_code == 204
+    assert resp.status_code == 204
 
-    # Bob can login with new password
-    resp = await client.post(
-        "/api/v1/auth/login",
-        json={"name": "Bob", "password": "bobsnewpass123"},
+    assert await _me_status(client, bob) == 401
+    assert await _me_status(client, alice) == 200
+    await _login(client, "Bob", "bobsnewpass123")
+    old = await client.post(
+        "/api/v1/auth/login", json={"name": "Bob", "password": _PW_BOB}
     )
-    assert resp.status_code == 200
+    assert old.status_code == 401
 
-    # Bob's old password no longer works
+
+async def test_reset_partner_password_needs_the_requesters_password(
+    client: AsyncClient,
+) -> None:
+    await setup_couple(client)
+    alice = await _login(client, "Alice", _PW_ALICE)
+
     resp = await client.post(
-        "/api/v1/auth/login",
-        json={"name": "Bob", "password": _PW_BOB},
+        "/api/v1/auth/reset-partner-password",
+        json={"current_password": "notalicespassword", "new_password": "bobsnew123"},
+        auth=alice,
     )
-    assert resp.status_code == 401
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "INCORRECT_PASSWORD"
+    await _login(client, "Bob", _PW_BOB)
+
+
+async def test_logout_everywhere_ends_every_session(client: AsyncClient) -> None:
+    await setup_couple(client)
+    laptop = await _login(client, "Alice", _PW_ALICE)
+    phone = await _login(client, "Alice", _PW_ALICE)
+    bob = await _login(client, "Bob", _PW_BOB)
+
+    resp = await client.post("/api/v1/auth/logout-everywhere", auth=laptop)
+    assert resp.status_code == 204
+
+    assert await _me_status(client, laptop) == 401
+    assert await _me_status(client, phone) == 401
+    assert await _me_status(client, bob) == 200
+    assert await _me_status(client, await _login(client, "Alice", _PW_ALICE)) == 200
+
+
+async def test_a_token_from_before_session_numbers_stays_valid(
+    client: AsyncClient,
+) -> None:
+    persons = await setup_couple(client)
+    legacy = jwt.encode(
+        {"sub": persons[0]["id"], "exp": datetime.now(UTC) + timedelta(hours=1)},
+        get_settings().auth.jwt_secret,
+        algorithm="HS256",
+    )
+    assert await _me_status(client, CookieAuth(legacy)) == 200
+
+
+async def test_set_initial_password_route_is_gone(client: AsyncClient) -> None:
+    await setup_couple(client)
+    resp = await client.post(
+        "/api/v1/auth/set-initial-password",
+        json={"name": "Alice", "new_password": "newpassword123"},
+    )
+    assert resp.status_code in {404, 405}
+
+
+async def test_responses_carry_security_headers(client: AsyncClient) -> None:
+    resp = await client.get("/api/v1/auth/persons")
+    assert resp.headers["x-content-type-options"] == "nosniff"
+    assert "frame-ancestors 'none'" in resp.headers["content-security-policy"]
 
 
 async def test_setup_couple_requires_passwords(client: AsyncClient) -> None:
@@ -181,45 +248,22 @@ async def test_setup_couple_rejects_weak_password(client: AsyncClient) -> None:
     assert resp.status_code == 422
 
 
-async def test_list_auth_persons_has_password_field(client: AsyncClient) -> None:
-    await setup_couple(client)
-    resp = await client.get("/api/v1/auth/persons")
-    assert resp.status_code == 200
-    persons = resp.json()
-    # Both persons were created with passwords via setup_couple
-    assert all(p["has_password"] is True for p in persons)
-    assert all("has_password" in p for p in persons)
+async def test_login_is_limited_per_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH__LOGIN_ATTEMPTS_PER_NAME", "2")
+    async with app_client() as client:
+        await setup_couple(client)
+        attempts = [
+            await client.post(
+                "/api/v1/auth/login", json={"name": "Alice", "password": "wrongpass1"}
+            )
+            for _ in range(2)
+        ]
+        assert [r.status_code for r in attempts] == [401, 401]
 
-
-async def test_set_initial_password_success(client: AsyncClient) -> None:
-    # Create couple without passwords for one person by using setup directly
-    # We need a person without a password_hash. The setup_couple helper always
-    # sets passwords, so we use the setup endpoint with passwords, then reset
-    # one via partner reset to verify the flow. Instead, test the endpoint
-    # by verifying it rejects when password is already set.
-    await setup_couple(client)
-
-    # Alice already has a password — set-initial-password should fail
-    resp = await client.post(
-        "/api/v1/auth/set-initial-password",
-        json={"name": "Alice", "new_password": "newpassword123"},
-    )
-    assert resp.status_code == 422
-
-
-async def test_set_initial_password_unknown_person(client: AsyncClient) -> None:
-    resp = await client.post(
-        "/api/v1/auth/set-initial-password",
-        json={"name": "Nobody", "new_password": "somepassword123"},
-    )
-    assert resp.status_code == 401
-
-
-async def test_set_initial_password_weak_password(client: AsyncClient) -> None:
-    await setup_couple(client)
-    resp = await client.post(
-        "/api/v1/auth/set-initial-password",
-        json={"name": "Alice", "new_password": "short"},
-    )
-    # Should fail — either weak password or already-set password
-    assert resp.status_code in {422, 401}
+        # Even the right password waits out the window.
+        refused = await client.post(
+            "/api/v1/auth/login", json={"name": "alice", "password": _PW_ALICE}
+        )
+        assert refused.status_code == 429
+        assert refused.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
+        await _login(client, "Bob", _PW_BOB)

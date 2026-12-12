@@ -239,7 +239,6 @@ export * from './saveBudgetRequest.ts';
 export * from './saveCoOwnedAssetRequest.ts';
 export * from './setAsideSectionResponse.ts';
 export * from './setDateRequest.ts';
-export * from './setInitialPasswordRequest.ts';
 export * from './settledOutcome.ts';
 export * from './settlementCandidateResponse.ts';
 export * from './settlementMerchantResponse.ts';

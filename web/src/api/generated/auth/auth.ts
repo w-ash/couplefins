@@ -31,8 +31,7 @@ import type {
   HTTPValidationError,
   LoginRequest,
   PersonResponse,
-  ResetPartnerPasswordRequest,
-  SetInitialPasswordRequest
+  ResetPartnerPasswordRequest
 } from '../model';
 
 import { customFetch } from '../../client.ts';
@@ -419,25 +418,25 @@ export const useLogout = <TError = unknown,
       > => {
       return useMutation(getLogoutMutationOptions(options), queryClient);
     }
-    export const getSetInitialPasswordUrl = () => {
+    export const getLogoutEverywhereUrl = () => {
 
 
 
 
-  return `/api/v1/auth/set-initial-password`
+  return `/api/v1/auth/logout-everywhere`
 }
 
 /**
- * @summary Set Initial Password
+ * @summary Logout Everywhere
  */
-export const setInitialPassword = async (setInitialPasswordRequest: SetInitialPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<PersonResponse> => {
+export const logoutEverywhere = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<PersonResponse>(getSetInitialPasswordUrl(),
+  return customFetch<void>(getLogoutEverywhereUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setInitialPasswordRequest)
+    method: 'POST'
+
+
   }
 );}
 
@@ -445,13 +444,13 @@ export const setInitialPassword = async (setInitialPasswordRequest: SetInitialPa
 
 
 
-export const getSetInitialPasswordMutationKey = () => ['setInitialPassword'] as const;
+export const getLogoutEverywhereMutationKey = () => ['logoutEverywhere'] as const;
 
-export const getSetInitialPasswordMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setInitialPassword>>, TError,SetInitialPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof setInitialPassword>>, TError,SetInitialPasswordMutationVariables, TContext> => {
+export const getLogoutEverywhereMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutEverywhere>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof logoutEverywhere>>, TError,void, TContext> => {
 
-const mutationKey = getSetInitialPasswordMutationKey();
+const mutationKey = getLogoutEverywhereMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -461,10 +460,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setInitialPassword>>, SetInitialPasswordMutationVariables> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logoutEverywhere>>, void> = () => {
 
-          return  setInitialPassword(data,requestOptions)
+
+          return  logoutEverywhere(requestOptions)
         }
 
 
@@ -474,21 +473,21 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type SetInitialPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof setInitialPassword>>>
-    export type SetInitialPasswordMutationBody = SetInitialPasswordRequest
-    export type SetInitialPasswordMutationError = HTTPValidationError
-    export type SetInitialPasswordMutationVariables = {data: SetInitialPasswordRequest}
+    export type LogoutEverywhereMutationResult = NonNullable<Awaited<ReturnType<typeof logoutEverywhere>>>
 
-    /** @summary Set Initial Password */
-export const useSetInitialPassword = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setInitialPassword>>, TError,SetInitialPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+    export type LogoutEverywhereMutationError = unknown
+
+
+    /** @summary Logout Everywhere */
+export const useLogoutEverywhere = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutEverywhere>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof setInitialPassword>>,
+        Awaited<ReturnType<typeof logoutEverywhere>>,
         TError,
-        SetInitialPasswordMutationVariables,
+        void,
         TContext
       > => {
-      return useMutation(getSetInitialPasswordMutationOptions(options), queryClient);
+      return useMutation(getLogoutEverywhereMutationOptions(options), queryClient);
     }
     export const getGetMeUrl = () => {
 

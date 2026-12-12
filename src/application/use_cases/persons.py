@@ -1,6 +1,6 @@
 """The two partners: the couple's setup and each partner's preferences."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 import uuid
 
 import attrs
@@ -31,7 +31,7 @@ async def setup_couple(
     uow: UnitOfWorkProtocol,
     command: SetupCoupleCommand,
     *,
-    hash_password: Callable[[str], str],
+    hash_password: Callable[[str], Awaitable[str]],
 ) -> list[Person]:
     """Add the two partners, each with a password. Raise DuplicateError when
     the couple is set up already."""
@@ -47,7 +47,7 @@ async def setup_couple(
         Person(
             id=uuid.uuid4(),
             name=name.strip(),
-            password_hash=hash_password(password),
+            password_hash=await hash_password(password),
         )
         for name, password in (
             (command.name1, command.password1),

@@ -52,6 +52,7 @@ def make_person(
     theme_preference: ThemePreference = "system",
     chat_voice: str = "fiona",
     apple_sub: str | None = None,
+    session_version: int = 0,
 ) -> Person:
     return Person(
         id=id or uuid.uuid4(),
@@ -61,6 +62,7 @@ def make_person(
         theme_preference=theme_preference,
         chat_voice=chat_voice,
         apple_sub=apple_sub,
+        session_version=session_version,
     )
 
 

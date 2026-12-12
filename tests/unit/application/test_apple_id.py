@@ -20,7 +20,7 @@ async def test_apple_login_returns_linked_person_and_token() -> None:
     alice = make_person(name="Alice", apple_sub=_SUB)
     uow.persons.get_by_apple_sub.return_value = alice
 
-    result = await apple_login(uow, _SUB, create_token=lambda _pid: "tok")
+    result = await apple_login(uow, _SUB, create_token=lambda _person: "tok")
 
     assert result.person == alice
     assert result.token == "tok"
@@ -32,7 +32,7 @@ async def test_apple_login_rejects_unlinked_apple_id() -> None:
     uow.persons.get_by_apple_sub.return_value = None
 
     with pytest.raises(AuthenticationError, match="not linked"):
-        await apple_login(uow, _SUB, create_token=lambda _pid: "tok")
+        await apple_login(uow, _SUB, create_token=lambda _person: "tok")
 
 
 async def test_link_sets_apple_sub_and_commits() -> None:

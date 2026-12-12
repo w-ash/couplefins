@@ -11,10 +11,7 @@ import { server } from "@/test/server";
 import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
 import { AccountSettings } from "./AccountSettings";
 
-const persons = [
-  { name: "Alice", has_password: true },
-  { name: "Bob", has_password: true },
-];
+const persons = [{ name: "Alice" }, { name: "Bob" }];
 
 function mockApple(enabled: boolean, me: PersonResponse = ALICE) {
   server.use(

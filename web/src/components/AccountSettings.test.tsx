@@ -80,6 +80,7 @@ describe("AccountSettings", () => {
     );
     renderWithProviders(<AccountSettings />);
     const partner = part("Reset partner's password");
+    await userEvent.type(within(partner).getByLabelText("Your password"), OLD);
     await userEvent.type(
       await within(partner).findByLabelText("New password for Bob"),
       NEW,
@@ -92,6 +93,62 @@ describe("AccountSettings", () => {
       within(partner).getByRole("button", { name: "Reset Password" }),
     );
     expect(await within(partner).findByText("Too common")).toBeInTheDocument();
-    expect(sent).toEqual({ new_password: NEW });
+    expect(sent).toEqual({ current_password: OLD, new_password: NEW });
+  });
+
+  it("keeps me logged in when my own password is wrong", async () => {
+    server.use(
+      http.post("/api/v1/auth/reset-partner-password", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "INCORRECT_PASSWORD",
+              message: "Your current password is incorrect",
+            },
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+    renderWithProviders(<AccountSettings />);
+    const partner = part("Reset partner's password");
+    const submit = within(partner).getByRole("button", {
+      name: "Reset Password",
+    });
+    await userEvent.type(
+      await within(partner).findByLabelText("New password for Bob"),
+      NEW,
+    );
+    await userEvent.type(
+      within(partner).getByLabelText("Confirm password"),
+      NEW,
+    );
+    expect(submit).toBeDisabled();
+    await userEvent.type(within(partner).getByLabelText("Your password"), "x");
+    await userEvent.click(submit);
+    expect(
+      await within(partner).findByText("Your current password is incorrect"),
+    ).toBeInTheDocument();
+    expect(useIdentityStore.getState().currentPersonId).toBe(ALICE_ID);
+  });
+
+  it("logs out everywhere and forgets who was logged in", async () => {
+    let called = false;
+    server.use(
+      http.post("/api/v1/auth/logout-everywhere", () => {
+        called = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderWithProviders(<AccountSettings />);
+    await userEvent.click(
+      within(part("Log out everywhere")).getByRole("button", {
+        name: "Log Out Everywhere",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(useIdentityStore.getState().currentPersonId).toBeNull(),
+    );
+    expect(called).toBe(true);
   });
 });

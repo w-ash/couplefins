@@ -152,7 +152,15 @@ would restart the machine into a startup path that needs that same database.
   seconds; it is under Fly's 60s `kill_timeout` so shutdown always completes
   cleanly. The frontend's `EventSource` reconnects on its own.
 - **Rotating `AUTH__JWT_SECRET` logs both people out**, since tokens are signed
-  with it and last 7 days.
+  with it and last 7 days. To log out one person only, use Account → "Log out
+  everywhere", or change their password: either raises `persons.session_version`,
+  and a session token carrying an older number is refused.
+- **The app refuses to start with `AUTH__COOKIE_SECURE=true` and no
+  `AUTH__JWT_SECRET`**, because the development secret is public.
+- **Logins are rate-limited in memory**: 10 attempts per name and 30 per client
+  address (`Fly-Client-IP`) in each 15-minute window, right or wrong, answered
+  429 past that. A restart resets the counts. Each refused login logs
+  `login_refused` with the name, address, and reason.
 - **Logs are stdout only** (`fly logs`). `LOGGING__FILE_PATH` is unset in
   production on purpose — a rotating file on an ephemeral disk is write-only.
 
@@ -316,6 +324,17 @@ checks reach the machine by its own address.
 origin, so CORS never comes into play — and an empty list also stops the
 development default (`http://localhost:5174`) from being a credentialed origin
 against production.
+
+`AUTH__LOGIN_ATTEMPTS_PER_NAME`, `AUTH__LOGIN_ATTEMPTS_PER_ADDRESS`, and
+`AUTH__LOGIN_WINDOW_SECONDS` size the login limit; the defaults suit production,
+and the test suite raises them.
+
+Every response carries a Content-Security-Policy, `X-Content-Type-Options`,
+`X-Frame-Options`, and `Referrer-Policy`, and over HTTPS (`AUTH__COOKIE_SECURE`)
+HSTS. The policy allows scripts from the app's own origin plus the hash of each
+inline script in the built `index.html`, computed at startup, and fonts from
+Fontshare and Google Fonts. A new external origin in `web/index.html` needs a
+matching entry in `src/interface/api/security_headers.py`.
 
 `HOUSEHOLD__TIME_ZONE` is the household's IANA time zone name. It sets the
 household's "today" (late and due-soon work, flags, the first view, the daily notice's

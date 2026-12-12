@@ -12,10 +12,7 @@ import { App } from "./App";
 
 const meResponse = { ...ALICE, adjustment_account: "adj-1" };
 
-const authPersons = [
-  { name: "Alice", has_password: true },
-  { name: "Bob", has_password: true },
-];
+const authPersons = [{ name: "Alice" }, { name: "Bob" }];
 
 function renderApp() {
   return render(
@@ -59,7 +56,7 @@ describe("App auth gate", () => {
     server.use(
       mockAuth401(),
       http.get("/api/v1/auth/persons", () =>
-        HttpResponse.json([{ name: "Alice", has_password: true }]),
+        HttpResponse.json([{ name: "Alice" }]),
       ),
     );
     renderApp();
@@ -102,22 +99,6 @@ describe("App auth gate", () => {
     );
     expect(await screen.findByText("Wrong password")).toBeInTheDocument();
     expect(screen.getByText("Log in as Alice")).toBeInTheDocument();
-  });
-
-  it("shows SetInitialPasswordPage when persons have no passwords", async () => {
-    server.use(
-      mockAuth401(),
-      http.get("/api/v1/auth/persons", () =>
-        HttpResponse.json([
-          { name: "Alice", has_password: false },
-          { name: "Bob", has_password: false },
-        ]),
-      ),
-    );
-    renderApp();
-    await waitFor(() => {
-      expect(screen.getByText("Set Your Password")).toBeInTheDocument();
-    });
   });
 
   it("shows app shell when authenticated", async () => {

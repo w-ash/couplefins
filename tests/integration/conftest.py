@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import (
 from src.config.settings import get_settings
 from src.infrastructure.persistence.database.db_connection import run_migrations
 from src.infrastructure.persistence.models import Base
+from src.interface.api.rate_limit import get_login_limiter
 
 load_dotenv()
 
@@ -104,6 +105,7 @@ async def app_client(
     url = _get_test_db_url()
     os.environ["DATABASE__URL"] = url
     get_settings.cache_clear()
+    get_login_limiter.cache_clear()
     reset_engine_cache()
 
     from src.application.runner import execute_use_case

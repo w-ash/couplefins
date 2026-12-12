@@ -1,6 +1,6 @@
 """Sign-in: passwords, Apple IDs, and the session token a login returns."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from attrs import define, evolve, field
@@ -11,11 +11,26 @@ from src.domain.entities.person import Person
 from src.domain.exceptions import (
     AuthenticationError,
     DuplicateError,
+    IncorrectPasswordError,
     NotFoundError,
-    ValidationError,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.validators import not_blank
+
+type VerifyPassword = Callable[[str, str], Awaitable[bool]]
+type HashPassword = Callable[[str], Awaitable[str]]
+
+
+@define(frozen=True, slots=True)
+class Passwords:
+    """How passwords are checked and hashed."""
+
+    verify: VerifyPassword
+    hash: HashPassword
+
+
+# Signs a session token for a person at their current session number.
+type CreateToken = Callable[[Person], str]
 
 _AUTH_FAILURE = "Invalid name or password"
 
@@ -24,12 +39,6 @@ _AUTH_FAILURE = "Invalid name or password"
 class LoginCommand:
     name: str = field(validator=not_blank)
     password: str = field(validator=not_blank)
-
-
-@define(frozen=True, slots=True)
-class SetInitialPasswordCommand:
-    name: str = field(validator=not_blank)
-    new_password: str = field(validator=not_blank)
 
 
 @define(frozen=True, slots=True)
@@ -42,27 +51,27 @@ async def login(
     uow: UnitOfWorkProtocol,
     command: LoginCommand,
     *,
-    verify_password: Callable[[str, str], bool],
-    create_token: Callable[[UUID], str],
+    verify_password: VerifyPassword,
+    create_token: CreateToken,
 ) -> LoginResult:
     """Log in by name and password."""
     person = await uow.persons.get_by_name(command.name)
     if person is None or not person.password_hash:
         raise AuthenticationError(_AUTH_FAILURE)
-    if not verify_password(command.password, person.password_hash):
+    if not await verify_password(command.password, person.password_hash):
         raise AuthenticationError(_AUTH_FAILURE)
-    return LoginResult(person=person, token=create_token(person.id))
+    return LoginResult(person=person, token=create_token(person))
 
 
 async def apple_login(
-    uow: UnitOfWorkProtocol, apple_sub: str, *, create_token: Callable[[UUID], str]
+    uow: UnitOfWorkProtocol, apple_sub: str, *, create_token: CreateToken
 ) -> LoginResult:
     """Log in the person whose linked Apple ID has this `sub`. An Apple ID that
     no person has linked never creates or matches a person."""
     person = await uow.persons.get_by_apple_sub(apple_sub)
     if person is None:
         raise AuthenticationError("This Apple ID is not linked to anyone")
-    return LoginResult(person=person, token=create_token(person.id))
+    return LoginResult(person=person, token=create_token(person))
 
 
 async def link_apple_id(
@@ -79,24 +88,22 @@ async def link_apple_id(
     return updated
 
 
-async def set_initial_password(
-    uow: UnitOfWorkProtocol,
-    command: SetInitialPasswordCommand,
-    *,
-    hash_password: Callable[[str], str],
-    create_token: Callable[[UUID], str],
-) -> LoginResult:
-    """Set the first password of a person who has none, and log them in."""
-    person = await uow.persons.get_by_name(command.name)
-    if person is None:
-        raise AuthenticationError("Person not found")
-    if person.password_hash:
-        raise ValidationError("Password is already set")
-    validate_password_strength(command.new_password)
-    updated = evolve(person, password_hash=hash_password(command.new_password))
-    await uow.persons.save(updated)
-    await uow.commit()
-    return LoginResult(person=updated, token=create_token(updated.id))
+async def _require_own_password(
+    person: Person, password: str, passwords: Passwords
+) -> None:
+    if not person.password_hash or not await passwords.verify(
+        password, person.password_hash
+    ):
+        raise IncorrectPasswordError("Your current password is incorrect")
+
+
+def _with_new_password(person: Person, password_hash: str) -> Person:
+    """The person with a new password, and every earlier session ended."""
+    return evolve(
+        person,
+        password_hash=password_hash,
+        session_version=person.session_version + 1,
+    )
 
 
 async def change_password(
@@ -105,34 +112,45 @@ async def change_password(
     current_password: str,
     new_password: str,
     *,
-    verify_password: Callable[[str, str], bool],
-    hash_password: Callable[[str], str],
-) -> None:
-    """Change a person's password after a check of the current one."""
+    passwords: Passwords,
+    create_token: CreateToken,
+) -> str:
+    """Change a person's password after a check of the current one. End their
+    other sessions, and return a new session token for this one."""
     person = await require_by_id(uow.persons.get_by_id, person_id, "Person")
-    if not person.password_hash or not verify_password(
-        current_password, person.password_hash
-    ):
-        raise AuthenticationError("Current password is incorrect")
+    await _require_own_password(person, current_password, passwords)
     validate_password_strength(new_password)
-    await uow.persons.save(evolve(person, password_hash=hash_password(new_password)))
+    updated = _with_new_password(person, await passwords.hash(new_password))
+    await uow.persons.save(updated)
     await uow.commit()
+    return create_token(updated)
 
 
 async def reset_partner_password(
     uow: UnitOfWorkProtocol,
     requester_person_id: UUID,
+    requester_password: str,
     new_password: str,
     *,
-    hash_password: Callable[[str], str],
+    passwords: Passwords,
 ) -> None:
-    """Set the partner's password."""
-    partner = next(
-        (p for p in await uow.persons.get_all() if p.id != requester_person_id),
-        None,
-    )
-    if partner is None:
+    """Set the partner's password after a check of the requester's own, and end
+    every session the partner has."""
+    people = await uow.persons.get_all()
+    requester = next((p for p in people if p.id == requester_person_id), None)
+    partner = next((p for p in people if p.id != requester_person_id), None)
+    if requester is None or partner is None:
         raise NotFoundError("Partner not found")
+    await _require_own_password(requester, requester_password, passwords)
     validate_password_strength(new_password)
-    await uow.persons.save(evolve(partner, password_hash=hash_password(new_password)))
+    await uow.persons.save(
+        _with_new_password(partner, await passwords.hash(new_password))
+    )
+    await uow.commit()
+
+
+async def end_sessions(uow: UnitOfWorkProtocol, person_id: UUID) -> None:
+    """End every session a person has, on every device."""
+    person = await require_by_id(uow.persons.get_by_id, person_id, "Person")
+    await uow.persons.save(evolve(person, session_version=person.session_version + 1))
     await uow.commit()

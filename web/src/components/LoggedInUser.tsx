@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { Link } from "react-router";
 import { useLogout } from "@/api/generated/auth/auth";
 import { useGetPersons } from "@/api/generated/persons/persons";
 import { IconButton } from "@/components/IconButton";
 import { PersonAvatar } from "@/components/PersonAvatar";
+import { useLoggedOut } from "@/hooks/useLoggedOut";
 import { cn } from "@/lib/cn";
 import { useIdentityStore } from "@/lib/identity";
 import { usePersonMaps } from "@/lib/persons";
@@ -19,16 +19,8 @@ export function LoggedInUser({
   const currentPersonName = useIdentityStore((s) => s.currentPersonName);
   const { data: persons } = useGetPersons();
   const { getPersonIndex } = usePersonMaps(persons);
-  const queryClient = useQueryClient();
-
-  const logoutMutation = useLogout({
-    mutation: {
-      onSuccess: () => {
-        useIdentityStore.getState().clearIdentity();
-        queryClient.clear();
-      },
-    },
-  });
+  const loggedOut = useLoggedOut();
+  const logoutMutation = useLogout({ mutation: { onSuccess: loggedOut } });
 
   if (!currentPersonName) return null;
 

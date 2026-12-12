@@ -611,7 +611,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "login",
             "apple_login",
             "link_apple_id",
-            "set_initial_password",
+            "end_sessions",
             "change_password",
             "reset_partner_password",
             "setup_couple",
