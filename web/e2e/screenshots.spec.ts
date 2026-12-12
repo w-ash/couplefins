@@ -6,7 +6,8 @@
  * Usage:
  *   1. Start the API and Vite on a fresh database with the tracker open and the login
  *      limits raised: TRACKER__OPEN=true AUTH__LOGIN_ATTEMPTS_PER_NAME=1000
- *      AUTH__LOGIN_ATTEMPTS_PER_ADDRESS=1000 pnpm dev
+ *      AUTH__LOGIN_ATTEMPTS_PER_ADDRESS=1000
+ *      AUTH__LOGIN_ATTEMPTS_PER_NAME_EVERYWHERE=1000 pnpm dev
  *   2. Run screenshots:       pnpm screenshots
  *   3. Review:                open screenshots/
  */
