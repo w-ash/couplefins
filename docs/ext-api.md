@@ -282,7 +282,8 @@ by its id, its name, or one of its other names, case and outer spaces ignored: a
 fits none answers `NOT_FOUND`, and one that fits several answers `VALIDATION_ERROR` with
 their ids. A party names a party and a place a place. With no `party` (or `place`), the
 call adds one and needs `name` (and a party's `kind`); with one, it changes the fields
-the call names and needs at least one. `other_names` replaces the list (`[]` clears it);
+the call names and needs at least one. A name or other name is one line; outer spaces are trimmed and a blank one is refused.
+`other_names` replaces the list (`[]` clears it);
 `member_of` or `part_of` null takes the record out; `name`, `kind`, and `other_names`
 are never null. A name or other name another record of its kind already holds is refused
 with that record's id (`A party named Oak Fence Co exists (<id>): change that one`), so

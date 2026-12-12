@@ -17,7 +17,7 @@ from typing import Annotated, Final, Self
 from uuid import UUID
 
 from attrs import define
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from src.application.chat.protocols import ToolContext
 from src.application.chat.tracker_tools import (
@@ -60,9 +60,16 @@ from src.interface.api.schemas.work import ItemFields
 READ: Final = "tracker:read"
 WRITE: Final = "tracker:write"
 
-type RecordKey = Annotated[
+# A party's or place's name: one line, trimmed, not blank. Other names are stored one
+# per line, so a line break would split one name into two.
+type Name = Annotated[
     str,
-    Field(min_length=1, description="Its id, its name, or one of its other names."),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    Field(pattern=r"^[^\r\n]*$"),
+]
+
+type RecordKey = Annotated[
+    Name, Field(description="Its id, its name, or one of its other names.")
 ]
 
 type Ref = Annotated[
@@ -175,8 +182,8 @@ class BlockerArgs(_Write):
 
 
 class _RecordArgs(_Write):
-    name: str | None = Field(default=None, min_length=1, max_length=200)
-    other_names: list[Annotated[str, Field(min_length=1)]] | None = Field(
+    name: Name | None = None
+    other_names: list[Name] | None = Field(
         default=None, description="Its other names, all of them: the list is replaced."
     )
 

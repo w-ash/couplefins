@@ -1,11 +1,23 @@
 """v1.18.0: agents add and change parties and places, and put items at places."""
 
+import asyncio
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID, uuid4
 
 from httpx import AsyncClient
 import pytest
 
+from src.application.runner import execute_use_case
+from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases.service_tokens import ServicePrincipal
+from src.application.use_cases.work.agent_writes import (
+    AgentRecordCommand,
+    agent_set_party,
+    agent_set_place,
+)
+from src.domain.exceptions import ValidationError
 from tests.integration.api._tokens import Bearer
 from tests.integration.conftest import CookieAuth, setup_and_login
 from tests.integration.work.test_agent_face import agent_token, call, mcp_app
@@ -165,7 +177,7 @@ class TestParties:
                 client, writer, "set_work_party", party="Alex", kind="firm", **SAID
             )
             assert out["code"] == "VALIDATION_ERROR"
-            assert "give the id" in out["error"]
+            assert "give the party's id" in out["error"]
             missing = await call(
                 client, writer, "set_work_party", party="Nobody", kind="firm", **SAID
             )
@@ -226,6 +238,15 @@ class TestPlaces:
             ("set_work_place", {"name": "Attic", "area_key": "a"}, "area_key"),
             ("set_work_party", {"name": "X", "kind": "firm", "trade": "t"}, "trade"),
             ("set_work_party", {"name": "X", "kind": "boss"}, "kind"),
+            ("set_work_place", {"name": "   "}, "name"),
+            ("set_work_place", {"name": "A\nB"}, "name"),
+            (
+                "set_work_place",
+                {"name": "A", "other_names": ["x\nKitchen"]},
+                "other_names.0",
+            ),
+            ("set_work_place", {"name": "A", "other_names": [" "]}, "other_names.0"),
+            ("set_work_place", {"place": " "}, "place"),
             ("add_work_place", {"item": "W-1"}, "place"),
         ],
     )
@@ -339,3 +360,44 @@ async def test_a_closed_tracker_refuses(
         assert out["code"] == "TRACKER_CLOSED", out
         set_tracker_open(True)
         assert await _tracker(client, auth) == before
+
+
+async def test_names_are_trimmed() -> None:
+    async with mcp_app() as client:
+        _, writer, _ = await _setup(client)
+        await call(client, writer, "set_work_place", name="Garden", **SAID)
+        out = await call(
+            client, writer, "set_work_place", place=" garden ", name="  Back Yard  ",
+            other_names=[" Yard "], **SAID,
+        )  # fmt: skip
+        assert out["place"]["name"] == "Back Yard"
+        assert out["place"]["other_names"] == ["Yard"]
+
+
+@pytest.mark.parametrize("use_case", [agent_set_party, agent_set_place])
+async def test_adds_at_the_same_time_make_one_record(use_case: Any) -> None:
+    """Each add checks the name under a lock, so only one of several at once adds."""
+    async with mcp_app() as client:
+        persons, _ = await setup_and_login(client)
+        principal = ServicePrincipal(
+            token_id=uuid4(),
+            name="checker",
+            role="agent-write",
+            for_person_id=UUID(persons[0]["id"]),
+            expires_at=datetime.now(UTC),
+            expiring_soon=False,
+        )
+        command = AgentRecordCommand(
+            WriteContext(Actor.agent(principal, None), why="w", source="s"),
+            None,
+            {"name": "Oak", "kind": "firm"}
+            if use_case is agent_set_party
+            else {"name": "Oak"},
+        )
+        results = await asyncio.gather(
+            *(execute_use_case(use_case, command) for _ in range(3)),
+            return_exceptions=True,
+        )
+        added = [r for r in results if not isinstance(r, BaseException)]
+        refused = [r for r in results if isinstance(r, ValidationError)]
+        assert (len(added), len(refused)) == (1, 2), results

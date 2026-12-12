@@ -306,6 +306,7 @@ async def agent_set_party(
 ) -> AgentRecordResult[Party]:
     """Add a party, or change the one named; applies at once."""
     _require_agent(command.ctx)
+    await uow.parties.lock_names()
     parties = await uow.parties.list_all()
     target, changes = _resolved(parties, command, "party", "member_of_id")
     if target is None:
@@ -327,6 +328,7 @@ async def agent_set_place(
 ) -> AgentRecordResult[Place]:
     """Add a place, or change the one named; applies at once."""
     _require_agent(command.ctx)
+    await uow.places.lock_names()
     places = await uow.places.list_all()
     target, changes = _resolved(places, command, "place", "part_of_id")
     if target is None:

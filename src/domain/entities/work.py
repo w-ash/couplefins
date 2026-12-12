@@ -425,7 +425,7 @@ def named_record[R: (Party, Place)](records: Iterable[R], key: str, what: str) -
         raise NotFoundError(f"No {what} {key}")
     if len(fits) > 1:
         raise ValidationError(
-            f"{len(fits)} {what}s are named {key}: give the id "
+            f"{len(fits)} records are named {key}: give the {what}'s id "
             f"({', '.join(sorted(str(r.id) for r in fits))})"
         )
     return fits[0]

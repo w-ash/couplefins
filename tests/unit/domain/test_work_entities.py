@@ -374,5 +374,7 @@ class TestNamedRecord:
 
     def test_a_shared_name_asks_for_the_id(self) -> None:
         twin = Place(id=uuid4(), name="Cookhouse")
-        with pytest.raises(ValidationError, match="2 places are named cookhouse"):
+        with pytest.raises(
+            ValidationError, match="2 records are named cookhouse: give the place's id"
+        ):
             named_record([self.kitchen, twin], "cookhouse", "place")
