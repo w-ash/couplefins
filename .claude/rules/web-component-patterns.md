@@ -8,17 +8,14 @@ paths:
 
 Use shared building blocks — never hand-roll equivalent styling inline.
 
-- **Buttons**: `<Button>` from `@/components/Button` (variants: primary/secondary/destructive, sizes: default/sm)
-- **Inputs**: compose from `baseInputClass` / `selectInputClass` in `@/lib/input-styles`
-- **Percent inputs**: `<PercentInput>` component
-- **Cards**: top-level `rounded-xl border border-border bg-card p-6 shadow-sm`, nested `rounded-lg`
-- **Segmented controls**: `<SegmentedControl>` from `@/components/SegmentedControl` (shapes: rounded/pill, sizes: default/sm)
-- **Page header**: `<PageHeader>` — never hand-roll h1 + flex layout
-- **Async states**: `<PageLoading>`, `<PageError>`, `<PageEmpty>` from `@/components/PageStates`
-- **Stats row**: `<StatsGrid>` component
-- **Dialogs**: `<Dialog>` from `@/components/Dialog` (sizes: default/sm). Use `<DialogHeader>` for title + close button, `<DialogFooter>` for action buttons. Confirmation dialogs can use `<Dialog size="sm">` with inline body/footer.
-- **Section headers**: `<SectionHeader>` from `@/components/SectionHeader` (props: title, description?, id?)
-- **Inline feedback**: `<InlineError>` for errors, `<InlineSuccess>` for confirmations — never hand-roll icon + text-positive
+- **Pages**: `<Page width icon title badge? back? actions? nav?>` from `@/components/Page` — never hand-roll the wrapper or h1
+- **Async states**: `<Loaded query label inline? errorFallback? notFound?>{(data) => …}</Loaded>` from `@/components/Page`; `PageEmpty` from `@/components/PageStates`
+- **Cards**: `<Section title description? meta? action? icon? padding?>` for a labelled card, with `SectionEmpty` and `SectionList`; `<Card padding>` (default/compact/none) otherwise — a padding class has no effect; nested cards use `nestedCardClass`
+- **Dialogs**: `<Dialog open onClose title size?>` (a bottom sheet on phones); `<DialogForm>` for a form, `<ConfirmDialog>` for yes/no, `<DialogActions>` for other buttons
+- **Forms**: `Field`, `TextField`, `Select`, `FieldGroup`, `FormError`, and the rest of `@/components/form`; inputs compose from `baseInputClass` / `selectInputClass` in `@/lib/input-styles`; `<PercentInput>` for a percent
+- **Buttons**: `<Button>` (primary/secondary/destructive, or `quiet` with a `tone`); `<IconButton label icon>` for an icon-only action; `<DisclosureButton>` (`@/components/ExpandChevron`) to show or hide what follows
+- **Status**: `<ToneBadge tone icon?>` (tones in `@/lib/tone`), `<Banner tone title>`, `<Pill>`; `<InlineError>` / `<InlineSuccess>` for inline feedback
+- **Segmented controls**: `<SegmentedControl>` (shapes: rounded/pill, sizes: default/sm); **Stats row**: `<StatsGrid>`
 - **Hero cards**: compose from `heroCardClass` in `@/lib/layout` (settlement status, key figures)
 - **Class concatenation**: use `cn()` from `@/lib/cn` — never `${className ?? ""}` template literals
 - **Table header rows**: use `tableHeaderRowClass` from `@/lib/layout` on `<tr>` inside `<thead>`

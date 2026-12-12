@@ -9,57 +9,38 @@ Filters, date ranges, view modes, and month navigation are all stored in URL sea
 Key hooks:
 - `useMonthYear()` → `{ year, month }` from `?year=&month=` (`web/src/lib/format.ts`)
 - `useDateRange()` → `{ startDate, endDate }` from URL params (`web/src/lib/date-range.ts`)
-- `useBudgetFilters()` → `{ viewMode, sortMode }` from URL params (`web/src/lib/budget-filters.ts`)
+- `useBudgetFilters()` → `{ scope, viewMode, sortMode }` from URL params (`web/src/lib/budget-filters.ts`)
 - `useTransactionFilters()` → filters + sorted results (`web/src/lib/transaction-filters.ts`)
 
-### Zustand (identity only)
+### Zustand (identity and chat panel)
 
-- `useIdentityStore` — `currentPersonId` persisted to `localStorage` key `couplefins:currentPersonId` (`web/src/lib/identity.ts`)
-- `useIdentityHydrated()` — Detects Zustand rehydration before rendering identity-dependent UI
+- `useIdentityStore` — `currentPersonId` and `currentPersonName`, in memory only; `signedIn(onSuccess)` for a sign-in mutation (`web/src/lib/identity.ts`)
+- `useChatStore` — the chat panel's state (`web/src/lib/chat.ts`)
 
 ### Tanstack Query (server state)
 
-- All API calls via Orval-generated hooks in `web/src/api/generated/`
-- Pattern: `const { data, isLoading, error } = useGetThing(params)`
-- Response access: `data?.status === 200 ? data.data : undefined`
-- Cache invalidation on mutations: `queryClient.invalidateQueries({ queryKey: getGetThingQueryKey(params) })`
-
-## Data Fetching Pattern
-
-```tsx
-import { useGetBudgetOverview, getGetBudgetOverviewQueryKey } from "@/api/generated/budgets/budgets";
-
-// Read
-const params = useMemo(() => ({ year, month }), [year, month]);
-const { data: response, isLoading, error, refetch } = useGetBudgetOverview(params);
-const data = response?.status === 200 ? response.data : undefined;
-
-// Mutate + invalidate
-const queryClient = useQueryClient();
-const mutation = usePostBudget({
-  mutation: {
-    onSuccess: () => queryClient.invalidateQueries({
-      queryKey: getGetBudgetOverviewQueryKey(params),
-    }),
-  },
-});
-```
+- All API calls via Orval-generated hooks in `web/src/api/generated/`; they return the response body, with no status wrapper
+- Read: `const query = useGetThing(params)`, rendered through `<Loaded query={query} label="Loading the thing...">{(data) => …}</Loaded>`
+- Write: `useThing(useSaved("entity", onDone))` refetches every query a change to that entity affects (`lib/query-keys.ts`); `useInvalidate("entity")` gives the same refetch to a hand-written handler.
 
 ## Utility Module Reference
 
 | Module | Key exports |
 |---|---|
-| `lib/format.ts` | `formatCurrency()`, `formatDate()`, `formatSplit()`, `plural()`, `buildSettlementLabel()`, `useMonthYear()`, `MONTHS` |
-| `lib/input-styles.ts` | `baseInputClass`, `selectInputClass`, `triggerButtonClass`, `actionLinkClass`, `inputErrorClass` |
-| `lib/theme.ts` | `getStoredTheme()`, `storeTheme()`, `resolveIsDark()`, `applyTheme()` |
-| `lib/identity.ts` | `useIdentityStore`, `useIdentityHydrated()` |
-| `lib/persons.ts` | `usePersonMaps()` → `personNames`, `getPersonName()`, `getPersonColor()`, `getPersonIndex()` |
-| `lib/categories.ts` | `useGroupIconMap()`, `useInvalidateCategories()` |
-| `lib/category-icons.ts` | `getCategoryGroupIcon()`, `ICON_OPTIONS`, `CATEGORY_ICON_REGISTRY` |
+| `lib/format.ts` | `formatCurrency()`, `formatPercent()`, `formatDate()`, `formatSplit()`, `plural()`, `buildSettlementLabel()`, `useMonthYear()`, `MONTHS` |
+| `lib/input-styles.ts` | `inputSurfaceClass`, `baseInputClass`, `selectInputClass`, `percentInputClass`, `triggerButtonClass`, `actionLinkClass`, `inputErrorClass`, `textLinkClass` |
+| `lib/theme.ts` | `getStoredTheme()`, `storeTheme()`, `clearStoredTheme()`, `resolveIsDark()`, `applyTheme()` |
+| `lib/identity.ts` | `useIdentityStore`, `signedIn()` |
+| `lib/persons.ts` | `usePersonMaps()` → `personNames`, `getPersonName()`, `getPersonColor()`, `getPersonIndex()`; `getPersonAccentColor()`, `getPersonBarColor()`, `getPersonChartColor()` |
+| `lib/categories.tsx` | `useGroupIconMap()`, `useGroupOptions()`, `categoryOptions()`, `categoryGroupNames()` |
+| `lib/category-icons.ts` | `getCategoryGroupIcon()`, `ICON_OPTIONS` |
 | `lib/date-range.ts` | `monthStartEnd()`, `thisMonth()`, `lastMonth()`, `useDateRange()`, `formatRangeLabel()` |
-| `lib/budget-filters.ts` | `useBudgetFilters()` → `viewMode`, `sortMode` |
-| `lib/transaction-filters.ts` | `useTransactionFilters()` → filtered results + active filter count |
+| `lib/budget-filters.ts` | `useBudgetFilters()` → `scope`, `viewMode`, `sortMode` |
+| `lib/transaction-filters.ts` | `useTransactionFilters()` → `filtered`, the filter state and setters, per-filter counts |
 | `lib/adjustments.ts` | `downloadAdjustmentCsv()` |
+| `lib/query-keys.ts` | `useSaved()`, `useInvalidate()`, `invalidateEntity()` |
+| `lib/tone.ts` | `Tone`, `TONE_BADGE_CLASSES`, `stateTone()` |
+| `lib/navigation.ts` | `PRIMARY_ROUTES`, `SECONDARY_ROUTES`, `visibleSecondaryRoutes()`, `CHAT_ROUTE` |
+| `hooks/useFeatures.ts` | `useFeatures()` → `{ chat, tracker }` from the health check |
 | `hooks/useSetToggle.ts` | `useSetToggle()` → Set-based multi-select state |
 | `hooks/useTemporary.ts` | `useTemporary()` → auto-resetting state (e.g., success messages) |
-| `types/person.ts` | `getPersonAccentColor()`, `PERSON_ACCENT_COLORS` |

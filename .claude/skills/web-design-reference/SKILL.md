@@ -12,13 +12,13 @@ Couplefins is a monthly-use tool for a couple reconciling shared expenses — op
 
 Four principles guide every decision:
 
-**Warm over clinical.** Financial apps default to cold precision. This app is about a relationship. Cream backgrounds, teal/coral semantics, Satoshi's humanist geometry, rounded surfaces — every material choice favors warmth over sterility. The warm hue shift (`oklch(... 85)` angle) carries through every neutral, including dark mode.
+**Warm over clinical.** Financial apps default to cold precision. This app is about a relationship. Cream backgrounds, teal/coral semantics, Satoshi's humanist geometry, rounded surfaces — every material choice favors warmth over sterility. Warm hues (58–85 in OKLCH) carry through every neutral, including dark mode.
 
 **Informative, not alarming.** Teal and coral replace green and red. Green/red triggers traffic-light associations (good/bad, go/stop) that turn every expense into a small judgment. Teal and coral communicate direction without the emotional weight. The settlement card states a fact ("Alice owes Bob $127.50"), not an alert.
 
 **Clarity over density.** Two users, once a month. The interface can afford generous whitespace and progressive disclosure. Who-owes-whom is the hero element. Category breakdowns expand on demand. Tables show essential columns, not every field the API returns.
 
-**Presence over authentication.** Both partners are always visible in the sidebar, switchable in one click. No login wall — this is a trusted-device, two-person tool. The sidebar makes the couple nature spatially obvious even when only one person is using it.
+**Two people, one signed in.** Each partner signs in; the sidebar shows who is signed in, and both partners' names and colors appear wherever figures split between them.
 
 Full design rationale: `docs/ui-identity.md`. Enforcement rules (anti-patterns): `.claude/rules/web-design-system.md`.
 
@@ -39,11 +39,11 @@ OKLCH throughout. **Warm neutrals** (hue-85 shift, never pure black/white). **Te
 |---|---|---|---|
 | `--background` | `oklch(0.985 0.003 85)` | `oklch(0.175 0.006 58)` | `bg-background` |
 | `--foreground` | `oklch(0.268 0.006 58)` | `oklch(0.93 0.004 85)` | `text-foreground` |
-| `--primary` | `oklch(0.525 0.105 175)` | `oklch(0.575 0.1 175)` | `bg-primary`, `text-primary` |
+| `--primary` | `oklch(0.45 0.12 175)` | `oklch(0.61 0.1 175)` | `bg-primary`, `text-primary` |
 | `--destructive` | `oklch(0.577 0.15 27)` | `oklch(0.63 0.17 27)` | `bg-destructive` |
 | `--warning` | `oklch(0.666 0.14 55)` | `oklch(0.72 0.14 55)` | `bg-warning` |
-| `--positive` | = primary teal | `oklch(0.65 0.1 175)` | `text-positive` |
-| `--negative` | = destructive coral | `oklch(0.65 0.14 27)` | `text-negative` |
+| `--positive` | `oklch(0.525 0.105 175)` | `oklch(0.65 0.1 175)` | `text-positive` |
+| `--negative` | `oklch(0.577 0.15 27)` | `oklch(0.65 0.14 27)` | `text-negative` |
 
 Muted variants: `*-muted` (background), `*-muted-foreground` (text), `*-border`. Structure: `--border`, `--border-muted`, `--input`, `--ring`, `--placeholder`, `--icon-muted`.
 
@@ -51,11 +51,11 @@ Muted variants: `*-muted` (background), `*-muted-foreground` (text), `*-border`.
 
 | Token | Hue | Color | Meaning | Tailwind |
 |---|---|---|---|---|
-| `--household` | 175 | teal | Shared/household spending — same as primary | `bg-household`, `text-household-muted-foreground` |
+| `--household` | 175 | teal | Shared/household spending | `bg-household`, `text-household-muted-foreground` |
 | `--person-0` | 230 | blue | First person's individual spending | `bg-person-0`, `bg-person-0-muted` |
 | `--person-1` | 290 | violet | Second person's individual spending | `bg-person-1`, `bg-person-1-muted` |
 
-Cool-tone triad, ~55-60° apart. Person index is creation-order (deterministic). Used in budget category bars (stacked segments), person badges, sidebar identity toggle, transaction payer pills, and the Insights flow's source nodes (who paid). Utilities: `getPersonAccentColor(index)` and `getPersonChartColor(index)` (chart lines and swatches) from `types/person.ts`, `usePersonMaps()` from `lib/persons.ts`.
+Cool-tone triad, ~55-60° apart. Person index is creation-order (deterministic). Used in budget category bars (stacked segments), person badges and avatars, transaction payer pills, and the Insights flow's source nodes (who paid). Utilities in `lib/persons.ts`: `getPersonAccentColor(index)`, `getPersonBarColor(index)`, `getPersonChartColor(index)` (chart lines and swatches), `usePersonMaps()`.
 
 All tokens in `web/src/app.css` `:root` (light) and `.dark` (dark), mapped via `@theme`.
 
@@ -63,9 +63,8 @@ All tokens in `web/src/app.css` `:root` (light) and `.dark` (dark), mapped via `
 
 Content floats centered, reinforcing the notebook metaphor. Generous whitespace signals "take your time."
 
-- Standard: `mx-auto max-w-4xl px-6 py-12`
-- Settings: `max-w-3xl`. Upload: toggles `max-w-3xl`/`max-w-5xl`. Full-screen flows: `max-w-md`
-- Page skeleton: `PageHeader` → `PageLoading`/`PageError`/`PageEmpty` → `space-y-6` content
+- Width: `Page`'s `width` prop (`3xl`/`4xl`/`5xl`). Full-screen sign-in flows: `AuthShell` (`max-w-md`)
+- Page skeleton: `Page` → `Loaded` (or `PageEmpty`) → `space-y-6` content
 - Rhythm: `space-y-6` between sections, `space-y-4` within cards, `space-y-1` for tight lists
 - Varied spacing — uniform grids signal template, not craft
 
@@ -73,8 +72,8 @@ Content floats centered, reinforcing the notebook metaphor. Generous whitespace 
 
 Cards are paper in a notebook. Shallow depth: flat → raised → popover.
 
-- Cards: `rounded-xl border border-border bg-card p-6 shadow-sm`
-- Nested: `rounded-lg`
+- Cards: `Card` / `Section` (`rounded-xl border border-border bg-card shadow-sm`, padding by prop)
+- Nested: `nestedCardClass` (`rounded-lg`)
 - `shadow-sm` only. `border-border` structural, `border-border-muted` subtle. No glassmorphism.
 
 ## Motion
@@ -106,7 +105,7 @@ Plain language, factual, no celebration. "Import Complete" with a summary, not "
 
 ## Information Architecture
 
-8-page sidebar: Dashboard / Transactions / Settle Up / Budget / Insights / House / Upload / Settings. Ordered by workflow frequency. "History" is NOT a standalone page.
+9-page sidebar (`lib/navigation.ts`): Dashboard / Transactions / Settle Up / Budget / Insights / House / Work (only while the tracker is open) / Upload / Settings, plus the Ask chat panel. Ordered by workflow frequency. "History" is NOT a standalone page.
 
 ---
 
@@ -115,5 +114,5 @@ Plain language, factual, no celebration. "Import Complete" with a summary, not "
 These files load on-demand — read them when you need specifics:
 
 - **[Component library](components.md)** — All shared components with props, input styles, icon library
-- **[Utilities & state management](utilities.md)** — URL-driven state hooks, data fetching pattern, Tanstack Query, utility module reference
+- **[Utilities & state management](utilities.md)** — URL-driven state hooks, Tanstack Query reads and writes, utility module reference
 - **[Implementation details](implementation.md)** — User identity states, dark mode implementation, accessibility baseline, UI audit checklist

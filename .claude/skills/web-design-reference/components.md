@@ -2,72 +2,66 @@
 
 All components live in `web/src/components/`.
 
-## Primitives
+## Page frame
 
 | Component | Purpose | Key props |
 |---|---|---|
-| `Button` | Primary actions | `variant` (primary/secondary/destructive), `size` (default/sm), `loading`, `loadingText`, `icon`, `fullWidth` |
-| `Card` | Container with border + shadow | `as` (div/section/form/aside), `className` |
-| `SegmentedControl` | Radio toggle with sliding indicator | `options` (with optional icons), `value`, `onChange`, `size` (sm/default), `shape` (rounded/pill) |
-| `Combobox` | Accessible select with search | `mode` (single/multi), `options`, `value`, `onChange`, `allowCreate` |
-| `PercentInput` | 0-100 number input | `value`, `onChange`, `error`, `errorMessage` |
-| `PersonBadge` | Colored name badge | `name`, `accentColor`, `size` (xs/sm/base/lg) |
-| `InlineError` | Field-level error with icon | `children` |
+| `Page` (`Page.tsx`) | Page wrapper and title row | `width` (3xl/4xl/5xl), `icon`, `title`, `badge`, `back`, `actions`, `nav` |
+| `Loaded` (`Page.tsx`) | Renders children with a query's data; loading, error, and not-found states before then | `query`, `label`, `inline`, `errorFallback`, `notFound`; `bothQueries(a, b)` joins two queries |
+| `Section` / `SectionEmpty` / `SectionList` | A labelled card, its empty line, its divided rows | `title`, `description`, `meta`, `action`, `icon`, `example`, `padding` |
+| `Card` | Raised surface | `as` (div/section/form/aside/li), `padding` (default/compact/none); a padding class has no effect |
+| `PageEmpty` (`PageStates.tsx`) | No data: icon + heading + description | `PageLoading`, `PageError`, `InlineLoading` are what `Loaded` renders |
 
-## Navigation & Layout
+## Actions and dialogs
+
+| Component | Purpose | Key props |
+|---|---|---|
+| `Button` | Actions | `variant` (primary/secondary/destructive/quiet), `size` (default/sm/icon), `tone` (quiet only: muted/primary/destructive), `loading`, `loadingText`, `icon`, `fullWidth` |
+| `IconButton` | Icon-only action, 44px target on phones | `label`, `icon`, `tone` (muted/destructive), `pending` |
+| `DisclosureButton` (`ExpandChevron.tsx`) | Quiet button that shows or hides what follows | `expanded`, `onToggle`, `controls`, `size` (sm/xs) |
+| `Dialog` | Modal; a bottom sheet on phones | `open`, `onClose`, `title`, `subtitle`, `size` (default/sm) |
+| `DialogForm` / `ConfirmDialog` / `DialogActions` | A form with Cancel and submit; a yes/no question; other buttons | `onSubmit`, `submitLabel`, `mutation`, `tone`, `onCancel` / `confirmLabel`, `onConfirm` |
+| `CopyButton`, `RadioCards` | Copy to clipboard; a choice shown as cards | |
+
+## Forms (`form.tsx` and inputs)
+
+`Field`, `TextField`, `Select`, `FieldGroup`, `NamedOptions`, `LabelOptions`, `FormError`, `NewPasswordFields`. Also `SegmentedControl` (`options`, `value`, `onChange`, `size` sm/default, `shape` rounded/pill), `Combobox` (`mode` single/multi, `options`, `value`, `onChange`, `allowCreate`), `PercentInput` (`value`, `onChange`, `error`), `PasswordInput`, `InlineError`, `InlineSuccess`.
+
+## Status and display
 
 | Component | Purpose |
 |---|---|
-| `Sidebar` | Left nav (w-56), wordmark, 8 `NavItem`s, identity toggle |
-| `NavItem` | Sidebar link with icon, active: `border-l-2 bg-accent font-semibold` |
-| `PageHeader` | Title + icon, optional right-side children for controls |
-| `AppLayout` | Shell: `flex min-h-screen` with `Sidebar` + `<main>` outlet |
+| `ToneBadge` | A status in words on a tone (`lib/tone.ts`), with an optional icon |
+| `Banner` | Notice box, `tone` warning/destructive: icon + title line, optional detail (`role` alert/status) |
+| `Pill` | Small uppercase muted label (a kind, "estimate"); `GroupKindPill` wraps it |
+| `PersonBadge` / `PersonAvatar` | A person's name or initial on their color; badge `size` xs/sm/base/lg |
+| `StatsGrid` | Figure tiles: one row from `sm` up, two or one columns on phones |
+| `UploadStatusRow`, `UnmappedCategoriesWarning`, `settle/FinalizationBanner` | Upload readiness, unmapped categories, the month's lock state |
+| `ThemeToggle` | Light/system/dark radio with icons |
+
+## Navigation and shell
+
+| Component | Purpose |
+|---|---|
+| `Sidebar` | Left nav (w-56) with a `NavItem` per route in `lib/navigation.ts`, and `LoggedInUser` |
+| `BottomNav` / `MoreSheet` | Phone nav: the primary routes, then the rest in a sheet |
+| `NavItem` | Sidebar link for one `NavRoute`; active: `border-l-2 border-primary bg-accent font-medium` |
+| `AppLayout` (`layouts/`) | Shell: sidebar, skip link, `<main id="main-content">` outlet |
+| `AuthShell` | Full-screen frame before the app opens: theme toggle, mark (logo or `warning`), title, subtitle |
+| `PersonPicker` / `PersonForm` | Sign-in: choose a person, then their form |
 
 ## Date & Filters
 
-| Component | Purpose |
-|---|---|
-| `MonthPicker` | Month/year selector popover with `MonthGrid` |
-| `MonthGrid` | 12-month grid with year navigation |
-| `DateRangePicker` | Start/end date range selection |
-| `TransactionFilters` | Payer, category, tag, amount range filters with active pills |
-
-## Page States (`PageStates.tsx`)
-
-| Component | When | Renders |
-|---|---|---|
-| `PageLoading` | Data fetching | Spinner + contextual label |
-| `PageError` | API failure | Error message + retry button |
-| `PageEmpty` | No data | Icon + heading + description + CTA link |
-
-## Display
-
-| Component | Purpose |
-|---|---|
-| `StatsGrid` | KPI card grid (3 cols if ≤ 3 items, else 2/4 responsive) |
-| `UploadStatusRow` | Per-person upload status (pending/done) |
-| `FinalizationBanner` | Lock state with icon |
-| `UnmappedCategoriesWarning` | Alert with link to Settings |
-| `WarningBanner` | Warning box: icon + title line, optional detail below (`role` alert/status) |
-| `Pill` | Small uppercase muted label (a kind, "estimate"); `GroupKindPill`, `ActivityKindPill` wrap it |
-| `ThemeToggle` | Light/dark/system radio with icons |
+`MonthPicker` (popover with `MonthGrid`), `MonthGrid` (12 months with year navigation), `DateRangePicker`, `transactions/TransactionFilterBar` (payer, category, tag, amount filters with active pills).
 
 ## Input Styles (`web/src/lib/input-styles.ts`)
 
-Shared Tailwind class strings for consistent form elements:
-- `baseInputClass` — Standard text input: `rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm` with focus ring
-- `selectInputClass` — Same as base but `py-1.5`
-- `percentInputClass` — `w-16 tabular-nums` + baseInputClass
-- `triggerButtonClass` — Dropdown trigger (inline-flex, gap, border, shadow, hover:bg-muted)
-- `actionLinkClass` — Card-styled action link
-- `inputErrorClass` — `border-negative focus:border-negative focus:ring-negative`
-
-Use these instead of writing raw Tailwind for inputs.
+Use these instead of raw Tailwind for inputs: `inputSurfaceClass` (border, surface, focus ring; caller sets padding), `baseInputClass` (`px-3 min-h-11 py-2`), `selectInputClass` (`py-1.5`), `percentInputClass` (`w-20 tabular-nums`), `triggerButtonClass`, `actionLinkClass`, `inputErrorClass`, `textLinkClass`.
 
 ## Icon Library
 
-**lucide-react** (v0.577.0). All icons come from this package.
+**lucide-react** (^1.88.0). All icons come from this package.
 
-Nav icons: `LayoutDashboard`, `ArrowLeftRight`, `HandCoins`, `PieChart`, `TrendingUp`, `House`, `Upload`, `Settings`
+Nav icons: `LayoutDashboard`, `ArrowLeftRight`, `HandCoins`, `PieChart`, `TrendingUp`, `House`, `ListChecks`, `Upload`, `Settings`, `MessageCircle` (Ask)
 
-Category group icons registered in `lib/category-icons.ts` — 19 icons mapped by name string. Use `getCategoryGroupIcon(iconName)` to resolve; defaults to `Tag` icon.
+Category group icons registered in `lib/category-icons.ts` — 20 icons mapped by name string. Use `getCategoryGroupIcon(iconName)` to resolve; defaults to `Tag` icon.

@@ -15,8 +15,8 @@ Recent commits:
 !`git log --oneline -5`
 
 - Version: `$ARGUMENTS`, or the first `Planned` row of the matrix in `docs/backlog/README.md`.
-  A version whose stories are all `[x]` and whose row is `Completed` is already released: stop.
-  When stories stay open, mark the row `Partial`. Archive a series file to
+  A version whose stories are all `[x]` and whose row is `Completed (YYYY-MM-DD)` is already
+  released: stop. When stories stay open, mark the row `Partial (<what is open>)`. Archive a series file to
   `docs/backlog/completed/` only when every version in it is done.
 - Acceptance criteria: compare `docs/user-flows.md` with what shipped and propose updates to the
   user; don't edit it silently.

@@ -2,14 +2,14 @@
 
 ## User Identity
 
-Three app states, checked in `AppLayout`:
-1. **needs-setup** — `GET /api/v1/persons/` returns < 2 → full-screen `SetupPage`
-2. **needs-identity** — persons exist but `currentPersonId` is null/stale → full-screen `ProfilePicker`
-3. **has-identity** — valid identity → main app shell with sidebar
+`App.tsx` gates on the health check, then `GET /auth/me`, before the router mounts:
+1. **upgrade** — `schema_ok` false → `UpgradeScreen` (on `AuthShell warning`)
+2. **setup** — `/auth/me` is 401 and `GET /auth/persons` returns < 2 → `SetupPage`
+3. **login** — `/auth/me` is 401 → `LoginPage` (`PersonPicker`, then `PersonForm`)
+4. **signed in** — `/auth/me` succeeds → the router with `AppLayout`
 
-- Identity persists in localStorage via Zustand (`couplefins:currentPersonId`)
-- Sidebar shows both names with colored avatars — click inactive name to switch (1-click toggle, not dropdown)
-- Upload page auto-selects person from identity store
+- The session is a cookie. `useIdentityStore` (Zustand, `lib/identity.ts`) holds the signed-in person in memory only; `signedIn(onSuccess)` gives a sign-in mutation its options.
+- A 401 while signed in clears the identity and re-checks `/auth/me`; a 401 before sign-in is the form's to show.
 
 ## Dark/Light Mode
 
@@ -18,7 +18,7 @@ Three app states, checked in `AppLayout`:
 - Three-way preference: system / light / dark, stored in localStorage as `couplefins:theme`
 - FOIT prevention: synchronous `<script>` in `index.html` `<head>` reads localStorage + matchMedia, sets `.dark` class before first paint
 - `color-scheme` property on `:root` (light) and `.dark` (dark) for native browser elements
-- Theme management: `web/src/lib/theme.ts` — `getStoredTheme()`, `storeTheme()`, `resolveIsDark()`, `applyTheme()`
+- Theme management: `web/src/lib/theme.ts` — `getStoredTheme()`, `storeTheme()`, `clearStoredTheme()`, `resolveIsDark()`, `applyTheme()`
 
 ### Rules
 - Use semantic tokens via `@theme` (NOT `@theme inline` — inline bakes values at build time, breaking dark mode)
@@ -43,11 +43,11 @@ Built into the existing codebase:
 - [ ] Numbers: `tabular-nums` on all financial figures? Right-aligned?
 - [ ] Color: warm neutrals only, no pure black/white? Semantic teal/coral?
 - [ ] Spacing: `space-y-6` between sections? Varied rhythm, not uniform?
-- [ ] Depth: `shadow-sm` only? `rounded-xl` on cards, `rounded-lg` nested?
-- [ ] States: `PageLoading`, `PageError`, `PageEmpty` for every async view?
+- [ ] Depth: `Card`/`Section` for cards, `nestedCardClass` nested?
+- [ ] States: `Loaded` (or `PageEmpty`) for every async view?
 - [ ] Dark mode: renders correctly in both modes? Native elements styled?
 - [ ] Accessibility: contrast passes, focus visible, keyboard nav works?
 - [ ] Finance: `formatCurrency()` used, amounts colored, status has icon + color?
 - [ ] Copy: verb + object CTAs, neutral framing, no generic text?
-- [ ] Components: using `Button`, `Card`, `baseInputClass`, `SegmentedControl` (not ad-hoc)?
-- [ ] State: URL params for filters/dates, Zustand only for identity?
+- [ ] Components: using `Page`, `Section`, `Dialog`, the form kit, `Button`, `ToneBadge` (not ad-hoc)?
+- [ ] State: URL params for filters/dates, Zustand only for identity and the chat panel?
