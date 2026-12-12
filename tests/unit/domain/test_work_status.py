@@ -258,6 +258,20 @@ class TestDecideBy:
         )
         assert decide_by(tracker, d) == TODAY + timedelta(days=20)
 
+    def test_own_target_counts_and_the_earliest_wins(self) -> None:
+        p = item("project")
+        d = item("decision", parent=p.id, target=TODAY + timedelta(days=12))
+        o = item("option", parent=d.id)
+        order = item(parent=o.id)
+        later = [dated(order, "start", TODAY + timedelta(days=30))]
+        sooner = [dated(order, "start", TODAY + timedelta(days=5))]
+        assert decide_by(
+            build_tracker([p, d, o, order], [], later, {}), d
+        ) == TODAY + timedelta(days=12)
+        assert decide_by(
+            build_tracker([p, d, o, order], [], sooner, {}), d
+        ) == TODAY + timedelta(days=5)
+
 
 class TestStartsAfter:
     def test_task_waiting_on_another_projects_finish(self) -> None:

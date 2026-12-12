@@ -13,8 +13,8 @@ today's date, so it stays true with no one keeping it.
   known" (with the count of undated open tasks, or live open work with no finish date
   under it; settled decisions, chosen options, and work under options not chosen do not
   count), or on track.
-- A decision's decide-by is the earliest date something after it needs it: its own firm
-  due, or the start (or firm due) of what it blocks or turns on, less that work's lead
+- A decision's decide-by is its one date: the earliest of its own target, its own firm
+  due, and the start (or firm due) of what it blocks or turns on, less that work's lead
   time.
 - Flags clear themselves: ``no_news`` (underway, no change for 14 days), ``not_confirmed``
   (a planned date passed and was not confirmed since: a finish or booked date, or a start
@@ -247,10 +247,9 @@ def _flagged(
 
 
 def decide_by(tracker: Tracker, decision: WorkItem) -> date | None:
-    """The earliest date something after the decision needs it."""
-    candidates: list[date] = []
-    if decision.firm_due is not None:
-        candidates.append(decision.firm_due)
+    """The decision's one date: its own target or firm due, or the earliest date
+    something after it needs it."""
+    candidates = [d for d in (decision.target, decision.firm_due) if d is not None]
     blocked = [
         tracker.items[link.item_id]
         for link in tracker.links
