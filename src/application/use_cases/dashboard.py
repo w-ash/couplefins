@@ -35,7 +35,6 @@ from src.domain.ledger import (
     MonthKey,
     MonthSettlementStatus,
     SettlementLedger,
-    sum_settlement_results,
     year_row,
 )
 from src.domain.money import ZERO
@@ -78,8 +77,6 @@ class MonthHistoryEntry:
     # The month's balance after coverage-applied payments — the honest figure
     # for a partially_settled row (settlement_amount is the pre-payment gross).
     settlement_remaining: Decimal
-    settlement_from_person_id: UUID | None
-    settlement_to_person_id: UUID | None
     is_finalized: bool
     settlement_status: MonthSettlementStatus
     settled_at: datetime | None
@@ -124,7 +121,6 @@ class GetDashboardResult:
     upload_statuses: list[UploadStatus]
     household_spending_month: Decimal
     household_spending_ytd: Decimal
-    ytd_net_settlement: SettlementResult | None
     ytd_total_settled: Decimal
     # The requested year's settlement totals — the same row Settle Up's hero
     # renders, so the two pages can never state different figures.
@@ -186,9 +182,6 @@ def _build_month_history(inputs: _MonthHistoryInputs) -> list[MonthHistoryEntry]
         row = inputs.ledger_rows.get(month)
         gross = row.charged if row else None
         balance = row.balance if row else None
-        # Direction follows what's still owed; a settled month falls back to
-        # its charge direction for the (zero-remaining) display.
-        direction = balance or gross
         # No ledger row → no settlement-relevant activity → trivially settled.
         status: MonthSettlementStatus = row.status if row else "settled"
         entries.append(
@@ -203,10 +196,6 @@ def _build_month_history(inputs: _MonthHistoryInputs) -> list[MonthHistoryEntry]
                 ),
                 settlement_amount=gross.amount if gross else ZERO,
                 settlement_remaining=balance.amount if balance else ZERO,
-                settlement_from_person_id=(
-                    direction.from_person_id if direction else None
-                ),
-                settlement_to_person_id=direction.to_person_id if direction else None,
                 is_finalized=month in inputs.finalized_months,
                 settlement_status=status,
                 settled_at=(
@@ -414,7 +403,6 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
     )
 
     ytd_household_txs = [tx for tx in household_txs if tx.date.month <= active_month]
-    ytd_rows = [row for month, row in year_rows.items() if month <= active_month]
 
     # True household spending (all household=true, including no-split),
     # through the same lens Budget and Insights use; refunds net.
@@ -460,12 +448,6 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
         upload_statuses=upload_statuses,
         household_spending_month=household_spending_month,
         household_spending_ytd=household_spending_ytd,
-        # What's still unpaid across the year's months through the
-        # active month (payments already netted by the ledger).
-        ytd_net_settlement=sum_settlement_results(
-            (row.balance for row in ytd_rows),
-            ctx.person_ids,
-        ),
         # Annotation-independent: everything paid during this year.
         ytd_total_settled=sum(
             (s.amount for s in settlements if s.settled_at.year == command.year),

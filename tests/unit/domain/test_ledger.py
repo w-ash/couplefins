@@ -24,7 +24,6 @@ from src.domain.ledger import (
     compute_ledger,
     empty_ledger_year,
     plan_portions,
-    sum_settlement_results,
 )
 from src.domain.reconciliation import SettlementResult
 from tests.fixtures.factories import (
@@ -110,9 +109,6 @@ class TestEmptyAndDegenerate:
         ledger = compute_ledger([month_debt(2026, 1, "100")], [], [], [ALICE.id])
         assert ledger.outstanding is None
         assert ledger.months == ()
-
-    def test_sum_settlement_results_requires_couple(self) -> None:
-        assert sum_settlement_results([], [ALICE.id]) is None
 
 
 class TestCharges:

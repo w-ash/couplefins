@@ -75,15 +75,6 @@ export function stepMonth(
   return [y, next];
 }
 
-export function monthAtOrAfter(
-  y: number,
-  m: number,
-  floorY: number,
-  floorM: number,
-): boolean {
-  return y > floorY || (y === floorY && m >= floorM);
-}
-
 export function isSingleMonth(
   startDate: string,
   endDate: string,

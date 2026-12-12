@@ -968,7 +968,6 @@ def _dashboard_result(**overrides: object) -> GetDashboardResult:
         upload_statuses=[],
         household_spending_month=Decimal("1150.00"),
         household_spending_ytd=Decimal("3400.00"),
-        ytd_net_settlement=None,
         ytd_total_settled=Decimal("500.00"),
         settlement_year=empty_ledger_year(2026),
         outstanding_balance=SettlementResult(
@@ -984,8 +983,6 @@ def _dashboard_result(**overrides: object) -> GetDashboardResult:
                 total_household_spending=Decimal("1000.00"),
                 settlement_amount=Decimal("200.00"),
                 settlement_remaining=Decimal("50.00"),
-                settlement_from_person_id=ALICE.id,
-                settlement_to_person_id=BOB.id,
                 is_finalized=True,
                 settlement_status="partially_settled",
                 settled_at=None,

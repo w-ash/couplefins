@@ -4,11 +4,9 @@ from uuid import UUID
 from src.application.use_cases._shared.command_validators import Scope
 from src.application.use_cases.dashboard import GetDashboardResult
 from src.domain.budget import HealthStatus
-from src.domain.ledger import MonthSettlementStatus
 from src.interface.api.schemas.ledger import LedgerYearResponse
 from src.interface.api.schemas.persons import PersonName
 from src.interface.api.schemas.reconciliation import (
-    OwedAmountResponse,
     UploadStatusResponse,
 )
 from src.interface.api.schemas.types import MoneyField, Response
@@ -18,12 +16,7 @@ class MonthHistoryEntryResponse(Response):
     year: int
     month: int
     total_household_spending: MoneyField
-    settlement_amount: MoneyField
-    settlement_from_person_id: UUID | None
-    settlement_to_person_id: UUID | None
     is_finalized: bool
-    settlement_status: MonthSettlementStatus
-    settlement_remaining: MoneyField  # unpaid balance after applied portions
     settled_at: datetime | None
     total_all_spending: MoneyField | None = None
 
@@ -64,8 +57,6 @@ class DashboardResponse(Response):
     upload_statuses: list[UploadStatusResponse]
     household_spending_month: MoneyField
     household_spending_ytd: MoneyField
-    ytd_net_settlement: OwedAmountResponse | None
-    ytd_total_settled: MoneyField
     # The dashboard's settlement card renders this row as-is — same shape and
     # same numbers as the Settle Up hero for that year.
     settlement_year: LedgerYearResponse
@@ -92,8 +83,6 @@ class DashboardResponse(Response):
             "upload_statuses": result.upload_statuses,
             "household_spending_month": result.household_spending_month,
             "household_spending_ytd": result.household_spending_ytd,
-            "ytd_net_settlement": result.ytd_net_settlement,
-            "ytd_total_settled": result.ytd_total_settled,
             "settlement_year": result.settlement_year,
             "month_history": result.month_history,
             "persons": result.persons,

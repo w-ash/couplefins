@@ -7,7 +7,6 @@
 import type { DashboardResponseScope } from './dashboardResponseScope.ts';
 import type { LedgerYearResponse } from './ledgerYearResponse.ts';
 import type { MonthHistoryEntryResponse } from './monthHistoryEntryResponse.ts';
-import type { OwedAmountResponse } from './owedAmountResponse.ts';
 import type { PersonalDashboardResponse } from './personalDashboardResponse.ts';
 import type { PersonName } from './personName.ts';
 import type { UploadStatusResponse } from './uploadStatusResponse.ts';
@@ -21,8 +20,6 @@ export interface DashboardResponse {
   upload_statuses: UploadStatusResponse[];
   household_spending_month: number;
   household_spending_ytd: number;
-  ytd_net_settlement: OwedAmountResponse | null;
-  ytd_total_settled: number;
   settlement_year: LedgerYearResponse;
   month_history: MonthHistoryEntryResponse[];
   persons: PersonName[];

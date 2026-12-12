@@ -100,21 +100,6 @@ def year_row(years: Iterable[LedgerYear], year: int) -> LedgerYear:
     return next((row for row in years if row.year == year), empty_ledger_year(year))
 
 
-def sum_settlement_results(
-    results: Iterable[SettlementResult | None],
-    person_ids: list[UUID],
-) -> SettlementResult | None:
-    """Direction-aware sum of positions over the UUID-anchored person pair.
-
-    None when the signed total nets to zero (or the couple is incomplete).
-    """
-    if len(person_ids) != CoupleDefaults.EXPECTED_PERSON_COUNT:
-        return None
-    person_a, person_b = sorted(person_ids)
-    signed = sum((_signed_result(result, person_a) for result in results), ZERO)
-    return _result_from_signed(signed, person_a, person_b)
-
-
 def _covered_needs(
     months: Iterable[LedgerMonth],
     from_person_id: UUID,
