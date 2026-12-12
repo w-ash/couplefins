@@ -1451,6 +1451,61 @@ class TestUndo:
             assert await _filed_as(client, auth, capture) is None
             assert (await _item(client, auth, item["id"]))["status"] == "dropped"
 
+    async def test_no_to_a_filed_proposal_puts_the_capture_back(self) -> None:
+        """Alice's No to an item an agent filed from her capture drops the item and
+        reopens the capture in the one write; Bob, who does not own the item, cannot
+        answer for her."""
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice = persons[0]["id"]
+            await _project_with_task(client, auth, alice)
+            capture = await _capture(client, auth, alice, "Paint the shed")
+            item = await _file_as_agent(client, auth, alice, capture)
+            no = {"changes": {"status": "dropped"}, "why": "No"}
+            bob = await login_as_bob(client)
+            refused = await client.patch(
+                f"/api/v1/work/items/{item}", json=no, auth=bob
+            )
+            assert refused.status_code == 403, refused.text
+            assert (await _item(client, auth, item))["status"] == "proposed"
+            assert await _filed_as(client, auth, capture) is not None
+            answered = await client.patch(
+                f"/api/v1/work/items/{item}", json=no, auth=auth
+            )
+            assert answered.status_code == 200, answered.text
+            assert (await _item(client, auth, item))["status"] == "dropped"
+            assert await _filed_as(client, auth, capture) is None
+            view = (await client.get("/api/v1/work", auth=auth)).json()
+            assert [c["text"] for c in view["captures"]] == ["Paint the shed"]
+            history = await _history(client, auth, item)
+            assert {
+                (c["field"], c["new_value"])
+                for c in history
+                if c["actor_kind"] == "person"
+            } == {("status", "dropped"), ("capture", None)}
+            assert {
+                c["id"]
+                for c in await _history(client, auth, capture)
+                if c["field"] == "filed_as" and c["new_value"] is None
+            }
+
+    async def test_yes_to_a_filed_proposal_leaves_the_capture_filed(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice = persons[0]["id"]
+            await _project_with_task(client, auth, alice)
+            capture = await _capture(client, auth, alice, "Paint the shed")
+            item = await _file_as_agent(client, auth, alice, capture)
+            yes = await client.patch(
+                f"/api/v1/work/items/{item}",
+                json={"changes": {"status": "open"}, "why": "Yes"},
+                auth=auth,
+            )
+            assert yes.status_code == 200, yes.text
+            assert await _filed_as(client, auth, capture) is not None
+            view = (await client.get("/api/v1/work", auth=auth)).json()
+            assert view["captures"] == []
+
     async def test_one_write_to_two_fields_is_one_change(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
@@ -1488,6 +1543,25 @@ async def _capture(
     )
     assert response.status_code == 200, response.text
     return response.json()["id"]
+
+
+async def _file_as_agent(
+    client: AsyncClient, auth: CookieAuth, person: str, capture: str
+) -> str:
+    """An agent files the capture as a new task, which lands Proposed; its id."""
+    writer = await agent_token(client, auth, person, write=True)
+    await call(
+        client, writer, "file_capture", capture=capture, type="task",
+        title="Paint the shed", parent=await _ref(client, writer, "Shed"),
+        why="From the notice", dry_run=False,
+    )  # fmt: skip
+    item = next(
+        i
+        for i in (await client.get("/api/v1/work/tracker", auth=auth)).json()["items"]
+        if i["title"] == "Paint the shed"
+    )
+    assert item["status"] == "proposed"
+    return item["id"]
 
 
 async def _filed_as(client: AsyncClient, auth: CookieAuth, capture: str) -> str | None:
