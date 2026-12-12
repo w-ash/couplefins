@@ -215,6 +215,7 @@ pnpm --prefix web check && pnpm --prefix web test
 | v1.17.8 | Notices and checks, app side — daily notice per owner; ticks, unticks, and captures; endpoints for the outside checker ([spec](v1.17.x.md)) | Completed (2026-12-12) | M |
 | v1.17.9 | Work visuals — dependency map, timeline, area trends, decision tree, places grid ([spec](v1.17.x.md)) | Completed (2026-12-12) | L |
 | v1.17.10 | Cutover support — back up, freeze, import, check, and open the tracker on production ([spec](v1.17.x.md)) | Partial (the cutover run is open) | S |
+| v1.17.11 | Sign-in follow-up — known devices; the password for Apple links and service tokens ([spec](v1.17.x.md)) | Completed (2026-12-12) | M |
 
 ## Infrastructure Readiness
 

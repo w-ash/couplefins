@@ -399,7 +399,7 @@ Money is a decimal string with two places (`"-80.00"`). Ids are UUIDs.
 ### `GET /api/ext/v1/meta` (scope `finance:read`)
 
 ```json
-{"api_version": "1", "app_version": "1.17.10",
+{"api_version": "1", "app_version": "1.17.11",
  "persons": [{"id": "<uuid>", "name": "Alice"}, {"id": "<uuid>", "name": "Bob"}],
  "accounts": [{"id": "<uuid>", "name": "Chase", "kind": "personal",
                "owner_person_id": "<uuid>", "hand_entered": false},

@@ -98,23 +98,23 @@ One-time setup. The couple does this once and never thinks about it again.
 
 ### Signing In & Account Security
 
-Each person has their own login. Criteria marked *(login hardening)* ship in the release that follows v1.15.6's Sign in with Apple; the release sets their version.
+Each person has their own login.
 
 **US-AUTH-1** (v0.11.0): As a partner, I want to log in with my name and password, so that only I act as me.
 
 - Given I'm not logged in, then I see the login screen: I pick my name and enter my password
 - Given the right password, then I'm logged in for 7 days on this device
 - Given a wrong password, then I stay on the form and see "Invalid name or password"
-- Given 10 attempts for my name from one network address within 15 minutes, right or wrong, then further attempts for my name from that address are refused until the window ends *(login hardening)*
-- Given 30 attempts from one address within 15 minutes, for any names, then further attempts from it are refused until the window ends *(login hardening)*
-- Given 50 attempts for my name from any addresses within 15 minutes, on devices not known for my name, then further such attempts are refused until the window ends, with a message to log in on a device I have used before *(known device, next release)*
-- Given I have logged in on this device before, when a stranger has used up those limits, even from my own network, then I still log in with my password on this device; it allows 20 attempts of its own in 15 minutes *(known device, next release)*
-- Given I change my password, my partner resets it, or I log out everywhere, then my other devices are no longer known and meet the limits above until I log in on them again *(known device, next release)*
+- Given 10 attempts for my name from one network address within 15 minutes, right or wrong, then further attempts for my name from that address are refused until the window ends
+- Given 30 attempts from one address within 15 minutes, for any names, then further attempts from it are refused until the window ends
+- Given 50 attempts for my name from any addresses within 15 minutes, on devices not known for my name, then further such attempts are refused until the window ends, with a message to log in on a device I have used before
+- Given I have logged in on this device before, when a stranger has used up those limits, even from my own network, then I still log in with my password on this device; it allows 20 attempts of its own in 15 minutes
+- Given I change my password, my partner resets it, or I log out everywhere, then my other devices are no longer known and meet the limits above until I log in on them again
 
 **US-AUTH-2** (v1.15.6): As a partner, I want to sign in with my Apple ID, so that I don't type a password.
 
 - Given I'm logged in, when I enter my password, choose "Link Apple ID", under Account → Security and approve at Apple, then my Apple ID is linked
-- Given a wrong password, then linking does not start *(known device, next release)*
+- Given a wrong password, then linking does not start
 - Given my Apple ID is linked, when I choose "Sign in with Apple" on the login screen, then I'm logged in
 - Given an Apple ID nobody has linked, then signing in with it is refused with a message to log in with my password and link it first; it never creates a person
 - Given an Apple ID my partner has linked, then I can't link it
@@ -123,21 +123,21 @@ Each person has their own login. Criteria marked *(login hardening)* ship in the
 **US-AUTH-3** (v0.11.0): As a partner, I want to change my password, so that I can replace one I think is known.
 
 - Given my current password and a new one of at least 8 characters, confirmed, then my password changes
-- Given a wrong current password, then the change is refused and I stay logged in *(login hardening)*
-- Given the change succeeds, then every other device I'm logged in on is logged out, and this device stays logged in *(login hardening)*
-- Given the change succeeds, then my Apple ID is unlinked, and I can link it again with my password *(known device, next release)*
+- Given a wrong current password, then the change is refused and I stay logged in
+- Given the change succeeds, then every other device I'm logged in on is logged out, and this device stays logged in
+- Given the change succeeds, then my Apple ID is unlinked, and I can link it again with my password
 
 **US-AUTH-4** (v0.11.0): As a partner, I want to reset my partner's password, so that a forgotten password doesn't lock them out.
 
-- Given my own password and a new password for my partner, confirmed, then their password changes *(own password: login hardening)*
-- Given a wrong own password, then the reset is refused and I stay logged in *(login hardening)*
-- Given the reset succeeds, then every device my partner is logged in on is logged out *(login hardening)*
-- Given the reset succeeds, then my partner's Apple ID is unlinked and their devices are no longer known *(known device, next release)*
+- Given my own password and a new password for my partner, confirmed, then their password changes
+- Given a wrong own password, then the reset is refused and I stay logged in
+- Given the reset succeeds, then every device my partner is logged in on is logged out
+- Given the reset succeeds, then my partner's Apple ID is unlinked and their devices are no longer known
 
-**US-AUTH-5** *(login hardening)*: As a partner, I want to log out everywhere, so that a lost device or a session I don't recognize stops working.
+**US-AUTH-5**: As a partner, I want to log out everywhere, so that a lost device or a session I don't recognize stops working.
 
 - Given I choose "Log Out Everywhere" under Account → Security, then every device I'm logged in on is logged out, this one included, and I see the login screen
-- Given I log out everywhere, then my Apple ID is unlinked, and this device, if it was known, stays known for my next login *(known device, next release)*
+- Given I log out everywhere, then my Apple ID is unlinked, and this device, if it was known, stays known for my next login
 - Given my partner's sessions, then they are unaffected
 
 ---

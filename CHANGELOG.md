@@ -10,6 +10,31 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.17.11] - 2026-12-12
+
+### Added
+
+- Remember each device you log in on, with your password or Apple, for 90 days from the last login. On it you can still log in when someone else has used up the login attempts for your name, even from your own network.
+- A remembered device has 20 password attempts of its own in each 15 minutes; past them it says "Too many attempts on this device".
+- Settings `AUTH__LOGIN_ATTEMPTS_PER_NAME_EVERYWHERE` (default 50), `AUTH__LOGIN_ATTEMPTS_PER_KNOWN_DEVICE` (20), `AUTH__KNOWN_DEVICE_DAYS` (90, at most 3,650), and `AUTH__KNOWN_DEVICE_COOKIE_NAME` (`couplefins_device`). The defaults suit production, and no migration runs.
+
+### Changed
+
+- **Breaking:** Linking an Apple ID asks for your password. `/api/v1/auth/apple/link` is a POST with `current_password` and answers the Apple URL to open, where it was a GET that redirected; a wrong password answers 403.
+- **Breaking:** Creating or rotating a service token on the Settings page asks for your password. `POST /api/v1/tokens` and `POST /api/v1/tokens/{id}/rotate` require `current_password`, and a wrong one answers 403; revoking still needs only your session.
+- "Log Out Everywhere" says it also unlinks your Apple ID.
+
+### Fixed
+
+- A profile change or an Apple link made at the same moment as a password change, a partner reset, or "Log out everywhere" no longer brings back the old password and sessions.
+
+### Security
+
+- A name has 50 login attempts in each 15 minutes across all addresses on devices not remembered for it. Past that, the login says to log in on a device you have used before.
+- Changing your password, your partner's reset, `reset-password`, and "Log out everywhere" also unlink your Apple ID and forget your other remembered devices. The device that changed the password stays remembered, and so does a remembered device that logged out everywhere. Service tokens keep working until revoked on the Settings page.
+- An IPv4-mapped address counts as its IPv4 address for the login limits, and a value that is not an address shares one count.
+- The password check for an Apple link or a service token counts against the login limits, as a password change does.
+
 ## [1.17.10] - 2026-12-12
 
 ### Added
