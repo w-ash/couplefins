@@ -231,7 +231,13 @@ describe("WorkDecisionPage", () => {
     const user = userEvent.setup();
     renderDecision();
 
-    expect(await screen.findByText(/Decided by Bob/)).toBeInTheDocument();
+    // Waiting on Alice, it still reads as open: its decide-by, its rule, and who chose.
+    expect(await screen.findByText(/^Bob chose/)).toBeInTheDocument();
+    expect(screen.getByText(/Decide by Dec 15/)).toHaveTextContent(
+      "Either of us decides",
+    );
+    expect(screen.getByText("Waits on you to confirm.")).toBeInTheDocument();
+    expect(screen.queryByText(/Decided by/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     let dialog = screen.getByRole("dialog");
     const confirm = within(dialog).getByRole("button", { name: "Confirm" });
