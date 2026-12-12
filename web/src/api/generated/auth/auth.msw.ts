@@ -20,8 +20,7 @@ import type {
   ChangePasswordRequest,
   LoginRequest,
   PersonResponse,
-  ResetPartnerPasswordRequest,
-  SetInitialPasswordRequest
+  ResetPartnerPasswordRequest
 } from '../model';
 
 import {
@@ -29,11 +28,10 @@ import {
   getListAuthPersonsResponseMock,
   getListAuthProvidersResponseMock,
   getLoginResponseMock,
-  getSetInitialPasswordResponseMock,
   getUnlinkAppleIdResponseMock
 } from './auth.faker.ts';
 
-export { getListAuthPersonsResponseMock, getListAuthProvidersResponseMock, getLoginResponseMock, getSetInitialPasswordResponseMock, getGetMeResponseMock, getUnlinkAppleIdResponseMock } from './auth.faker.ts';
+export { getListAuthPersonsResponseMock, getListAuthProvidersResponseMock, getLoginResponseMock, getGetMeResponseMock, getUnlinkAppleIdResponseMock } from './auth.faker.ts';
 
 
 export const getListAuthPersonsMockHandler = (overrideResponse?: AuthPersonResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuthPersonResponse[]> | AuthPersonResponse[]), options?: RequestHandlerOptions) => {
@@ -82,14 +80,12 @@ export const getLogoutMockHandler = (overrideResponse?: void | ((info: Parameter
   }, options)
 }
 
-export const getSetInitialPasswordMockHandler = (overrideResponse?: PersonResponse | ((info: Parameters<HttpResponseResolver<PathParams, SetInitialPasswordRequest>>[0]) => Promise<PersonResponse> | PersonResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, SetInitialPasswordRequest>('*/api/v1/auth/set-initial-password', async (info: Parameters<HttpResponseResolver<PathParams, SetInitialPasswordRequest>>[0]) => {
+export const getLogoutEverywhereMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/auth/logout-everywhere', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getSetInitialPasswordResponseMock(),
-      { status: 200
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -172,7 +168,7 @@ export const getAuthMock = () => [
   getListAuthProvidersMockHandler(),
   getLoginMockHandler(),
   getLogoutMockHandler(),
-  getSetInitialPasswordMockHandler(),
+  getLogoutEverywhereMockHandler(),
   getGetMeMockHandler(),
   getChangePasswordMockHandler(),
   getResetPartnerPasswordMockHandler(),

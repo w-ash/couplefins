@@ -23,6 +23,7 @@ class PersonRepository(BaseRepository[Person, PersonModel]):
             ),
             chat_voice=model.chat_voice,
             apple_sub=model.apple_sub,
+            session_version=model.session_version,
         )
 
     @staticmethod
@@ -35,6 +36,15 @@ class PersonRepository(BaseRepository[Person, PersonModel]):
             theme_preference=entity.theme_preference,
             chat_voice=entity.chat_voice,
             apple_sub=entity.apple_sub,
+            session_version=entity.session_version,
+        )
+
+    async def lock(self, id: UUID) -> Person | None:
+        return await self._first(
+            self
+            ._select(PersonModel.id == str(id))
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
 
     async def get_by_name(self, name: str) -> Person | None:

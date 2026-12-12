@@ -7,5 +7,4 @@
 
 export interface AuthPersonResponse {
   name: string;
-  has_password: boolean;
 }

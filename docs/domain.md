@@ -165,6 +165,11 @@ Settlement and budget are separate concerns:
 
 Two named people. Each signs in on their own laptop with a password, or with a linked Apple ID; the session is a 7-day cookie, and the identity is held in memory only.
 
+- **Session number**: each person has a `session_version`, and a session cookie is valid only while it carries that number. Raising it ends every session the person has. It rises when the person changes their password (the device that made the change gets a new cookie), when their partner resets their password, when an operator resets it with `src/cli.py reset-password`, and when they choose "Log out everywhere". Each rise locks the person's row, so two at once both count. A cookie from before session numbers existed counts as number 0. A live-update stream opened before the rise keeps receiving change notices (entity names only) until it reconnects, and the reconnect is refused.
+- **Partner reset**: either person can set the other's password, after entering their own.
+- **Password limit**: 10 password checks per name from one network address and 30 per address in each 15-minute window, right or wrong. Logins count, and so do checks of a signed-in person's own password (changing it, resetting the partner's). An IPv6 address counts as its /64. A stranger on another network can't lock a person out; one sharing their address (the same home network, a café, a carrier's shared address) can, for up to 15 minutes. No limit spans addresses, so a guesser with many addresses is slowed only by the password hash.
+- **No sign-up**: the couple's setup creates both people with passwords. An Apple ID only signs in a person who linked it; it never creates one. A lost password is reset by the partner, or with `src/cli.py reset-password`.
+
 ## Category Groups
 
 Monarch Money has ~75 transaction categories (e.g., "Groceries & Home Supplies", "Dining Out", "Coffee Shops & Treats"). These roll up into ~12 **category groups** for budget tracking and reconciliation summaries:

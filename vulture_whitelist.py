@@ -23,9 +23,13 @@ if TYPE_CHECKING:
     DashboardResponse.current_month_person_summaries
     DashboardResponse.current_month_settlement
 
-    from src.interface.api.schemas.auth import AuthPersonResponse
+    # --- HTMLParser callbacks: called by HTMLParser.feed ---
 
-    AuthPersonResponse.has_password  # serialized to JSON in GET /auth/persons
+    from src.interface.api.security_headers import _InlineScripts
+
+    _InlineScripts.handle_starttag
+    _InlineScripts.handle_endtag
+    _InlineScripts.handle_data
 
     from src.interface.api.schemas.persons import PersonResponse
 

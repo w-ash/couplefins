@@ -22,9 +22,8 @@ from pathlib import Path
 import sys
 from typing import cast
 
-from attrs import evolve
-
-from src.application.runner import execute_use_case
+from src.application.runner import PASSWORDS, execute_use_case
+from src.application.use_cases import auth
 from src.application.use_cases.service_tokens import (
     CreateTokenCommand,
     create_token,
@@ -38,12 +37,10 @@ from src.application.use_cases.work.checks import (
     run_checks,
 )
 from src.application.use_cases.work.held import undo_counts
-from src.domain.auth import validate_password_strength
 from src.domain.entities.person import Person
 from src.domain.exceptions import DomainError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.service_tokens import EXPIRY_CHOICES, ROLES, is_long_lived
-from src.infrastructure.auth.password import hash_password
 from src.infrastructure.auth.service_token_secrets import new_service_token
 
 
@@ -54,19 +51,13 @@ async def _person_named(uow: UnitOfWorkProtocol, name: str) -> Person:
     return person
 
 
-async def _save_password_hash(
-    uow: UnitOfWorkProtocol, person: Person, password_hash: str
-) -> None:
-    await uow.persons.save(evolve(person, password_hash=password_hash))
-    await uow.commit()
-
-
 async def _reset_password(name: str) -> None:
     person = await execute_use_case(_person_named, name)
     password = getpass.getpass(f"New password for {person.name}: ")
-    validate_password_strength(password)
-    await execute_use_case(_save_password_hash, person, hash_password(password))
-    print(f"Password reset for {person.name}")
+    await execute_use_case(
+        auth.set_password, person.name, password, passwords=PASSWORDS
+    )
+    print(f"Password reset for {person.name}; every session they had has ended")
 
 
 def _expires(raw: str) -> str | date:

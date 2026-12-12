@@ -1,9 +1,11 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import {
   useChangePassword,
+  useLogoutEverywhere,
   useResetPartnerPassword,
 } from "@/api/generated/auth/auth";
 import { useGetPersons } from "@/api/generated/persons/persons";
+import { useLoggedOut } from "@/hooks/useLoggedOut";
 import { useTemporary } from "@/hooks/useTemporary";
 import { useIdentityStore } from "@/lib/identity";
 import { getPasswordErrors } from "@/lib/password";
@@ -84,6 +86,7 @@ function ResetPartnerPassword() {
   const { data: persons } = useGetPersons();
 
   const partner = persons?.find((p) => p.id !== currentPersonId);
+  const [ownPassword, setOwnPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [success, setSuccess] = useTemporary(false);
@@ -91,6 +94,7 @@ function ResetPartnerPassword() {
   const mutation = useResetPartnerPassword({
     mutation: {
       onSuccess: () => {
+        setOwnPassword("");
         setNewPassword("");
         setConfirmPassword("");
         setSuccess(true);
@@ -101,18 +105,28 @@ function ResetPartnerPassword() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
-    mutation.mutate({ data: { new_password: newPassword } });
+    mutation.mutate({
+      data: { current_password: ownPassword, new_password: newPassword },
+    });
   }
 
   const { isValid } = getPasswordErrors(newPassword, confirmPassword);
-  const canSubmit = isValid && !mutation.isPending;
+  const canSubmit = ownPassword && isValid && !mutation.isPending;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <p className="text-sm text-muted-foreground">
         Reset {partner?.name ?? "your partner"}'s password. They'll need the new
-        password to log in.
+        password to log in, and every device they're logged in on is logged out.
       </p>
+      <Field label="Your password">
+        <PasswordInput
+          autoComplete="current-password"
+          value={ownPassword}
+          onChange={setOwnPassword}
+          disabled={mutation.isPending}
+        />
+      </Field>
       <NewPasswordFields
         label={`New password for ${partner?.name ?? "partner"}`}
         password={newPassword}
@@ -142,6 +156,32 @@ function ResetPartnerPassword() {
   );
 }
 
+function LogOutEverywhere() {
+  const loggedOut = useLoggedOut();
+  const mutation = useLogoutEverywhere({ mutation: { onSuccess: loggedOut } });
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Log out on every device, this one included. Use it if a device is lost
+        or someone else may be logged in as you.
+      </p>
+      <div aria-live="polite" aria-atomic="true">
+        <FormError error={mutation.error} fallback="Failed to log out" />
+      </div>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => mutation.mutate()}
+        loading={mutation.isPending}
+        loadingText="Logging out..."
+      >
+        Log Out Everywhere
+      </Button>
+    </div>
+  );
+}
+
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
@@ -166,6 +206,9 @@ export function AccountSettings() {
           <AppleIdSettings />
         </Part>
       )}
+      <Part title="Log out everywhere">
+        <LogOutEverywhere />
+      </Part>
     </div>
   );
 }

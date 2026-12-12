@@ -26,6 +26,10 @@ class ForbiddenError(DomainError):
     pass
 
 
+class IncorrectPasswordError(DomainError):
+    """A signed-in person's own password did not match. Not a 401: the session stays."""
+
+
 class InvariantViolationError(DomainError):
     pass
 

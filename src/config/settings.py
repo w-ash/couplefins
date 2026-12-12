@@ -4,7 +4,7 @@ from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, PositiveInt, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -64,14 +64,21 @@ class DatabaseConfig(BaseModel):
 
 # HS256 signing keys must be >=32 bytes (RFC 7518 §3.2 / PyJWT InsecureKeyLength).
 _MIN_JWT_SECRET_BYTES = 32
+# Public in this repository, so it signs development sessions only.
+_DEV_JWT_SECRET = "couplefins-dev-secret-change-in-prod"  # ruff: ignore[hardcoded-password-string]
 
 
 class AuthConfig(BaseModel):
-    jwt_secret: str = "couplefins-dev-secret-change-in-prod"  # ruff: ignore[hardcoded-password-string]
+    jwt_secret: str = _DEV_JWT_SECRET
     token_expiry_minutes: int = 60 * 24 * 7  # 7 days
     cookie_name: str = "couplefins_session"
     cookie_secure: bool = False  # True in prod (HTTPS)
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Login attempts allowed in each window, per name from one client address
+    # and per client address. The test suite raises them.
+    login_attempts_per_name: PositiveInt = 10
+    login_attempts_per_address: PositiveInt = 30
+    login_window_seconds: PositiveInt = 15 * 60
 
     @field_validator("jwt_secret")
     @classmethod
@@ -84,6 +91,14 @@ class AuthConfig(BaseModel):
                 f"jwt_secret must be at least {_MIN_JWT_SECRET_BYTES} bytes for HS256"
             )
         return v
+
+    @model_validator(mode="after")
+    def _no_dev_secret_over_https(self) -> AuthConfig:
+        # A secure cookie means a real deployment, where the public development
+        # secret would let anyone sign a session.
+        if self.cookie_secure and self.jwt_secret == _DEV_JWT_SECRET:
+            raise ValueError("Set AUTH__JWT_SECRET: the development secret is public")
+        return self
 
 
 class AppleConfig(BaseModel):

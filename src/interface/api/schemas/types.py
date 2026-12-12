@@ -22,6 +22,11 @@ class Response(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# Caps on what a caller types, so an unauthenticated request cannot send a huge
+# name (kept as a rate-limit key and logged) or a huge password (hashed).
+NameField = Annotated[str, Field(max_length=50)]
+PasswordField = Annotated[str, Field(max_length=1024)]
+
 Year = Annotated[int, Field(ge=1, le=9999)]
 Month = Annotated[int, Field(ge=1, le=12)]
 

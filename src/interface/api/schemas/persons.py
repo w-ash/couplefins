@@ -1,20 +1,23 @@
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
 from src.application.chat.voices import VOICE_NAMES
 from src.application.use_cases.adjustments import PreviewAdjustmentsResult
 from src.domain.entities.person import Person, ThemePreference
-from src.interface.api.schemas.types import MoneyField, Response
-
-_NAME_MAX = 50
+from src.interface.api.schemas.types import (
+    MoneyField,
+    NameField,
+    PasswordField,
+    Response,
+)
 
 
 class SetupCoupleRequest(BaseModel):
-    name1: str = Field(max_length=_NAME_MAX)
-    name2: str = Field(max_length=_NAME_MAX)
-    password1: str
-    password2: str
+    name1: NameField
+    name2: NameField
+    password1: PasswordField
+    password2: PasswordField
 
     @field_validator("name1", "name2")
     @classmethod

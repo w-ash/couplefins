@@ -14,7 +14,6 @@ import { AccountPage } from "./pages/AccountPage";
 import { BudgetPage } from "./pages/BudgetPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
-import { SetInitialPasswordPage } from "./pages/SetInitialPasswordPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SettleUpPage } from "./pages/SettleUpPage";
 import { SetupPage } from "./pages/SetupPage";
@@ -231,15 +230,6 @@ export function App() {
 
     if (persons.length < 2) {
       return <SetupPage />;
-    }
-
-    if (persons.some((p) => !p.has_password)) {
-      return (
-        <SetInitialPasswordPage
-          persons={persons}
-          onSuccess={() => meQuery.refetch()}
-        />
-      );
     }
 
     return <LoginPage persons={persons} onSuccess={() => meQuery.refetch()} />;

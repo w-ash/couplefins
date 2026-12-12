@@ -46,14 +46,16 @@ async def get_current_user(request: Request) -> Person:
     if not token:
         raise AuthenticationError("Not authenticated")
 
-    person_id = decode_access_token(token, settings.auth.jwt_secret)
-    if person_id is None:
+    session = decode_access_token(token, settings.auth.jwt_secret)
+    if session is None:
         raise AuthenticationError("Invalid or expired token")
 
     async def _lookup(uow: UnitOfWorkProtocol) -> Person:
-        person = await uow.persons.get_by_id(person_id)
+        person = await uow.persons.get_by_id(session.person_id)
         if person is None:
             raise AuthenticationError("User not found")
+        if person.session_version != session.session_version:
+            raise AuthenticationError("This session has ended")
         return person
 
     return await execute_use_case(_lookup)

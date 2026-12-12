@@ -124,6 +124,10 @@ One of them was edited in place while it was unreleased, so a development or scr
 database that reached 0021 or later before the cutover is rebuilt from a fresh dump
 (`scripts/restore-test.sh --keep`), not upgraded.
 
+Downgrading past 0028 drops `persons.session_version`, and upgrading again sets it
+to 0 for everyone, which revives every session token that was ended. Rotate
+`AUTH__JWT_SECRET` after such a downgrade.
+
 There is deliberately no `sqlalchemy.url` in `alembic.ini`: `alembic/env.py`
 prefers that value and falls back to settings only when it is empty, so a value
 there would send every CLI `alembic upgrade` to localhost regardless of
@@ -152,7 +156,28 @@ would restart the machine into a startup path that needs that same database.
   seconds; it is under Fly's 60s `kill_timeout` so shutdown always completes
   cleanly. The frontend's `EventSource` reconnects on its own.
 - **Rotating `AUTH__JWT_SECRET` logs both people out**, since tokens are signed
-  with it and last 7 days.
+  with it and last 7 days. To log out one person only, use Account → "Log out
+  everywhere", or change their password: either raises `persons.session_version`,
+  and a session token carrying an older number is refused.
+- **The app refuses to start with `AUTH__COOKIE_SECURE=true` and no
+  `AUTH__JWT_SECRET`**, because the development secret is public.
+- **Password checks are rate-limited in memory**: 10 per name from one client
+  address and 30 per address in each 15-minute window, right or wrong, answered
+  429 past that. Logins count, and so do checks of a signed-in person's own
+  password. An IPv6 address counts as its /64. A stranger sharing a person's
+  address (home network, café, carrier NAT) can lock that person out for up to 15
+  minutes; one on another network can't. A restart resets the counts. Each
+  refused login logs `login_refused` with the name (at most 50 characters), the
+  address, and the reason, so a flood of refused logins still writes one line each.
+- **The address is `Fly-Client-IP`.** Fly documents it as added by Fly Proxy, as
+  "the IP address of the client from the perspective of Fly Proxy"
+  ([request headers](https://fly.io/docs/networking/request-headers/)). The
+  documentation does not say whether the proxy replaces a value the client sent,
+  so the limit assumes it does. A client that reaches the app without the proxy,
+  for example over Fly's private network, can choose its own address.
+- **Request bodies on `/api/v1/auth` and `/api/v1/persons/setup` are capped at
+  16 KiB** (413), and names at 50 characters and passwords at 1,024 (422), so a
+  stranger cannot make the app hash, count, or log a huge value.
 - **Logs are stdout only** (`fly logs`). `LOGGING__FILE_PATH` is unset in
   production on purpose — a rotating file on an ephemeral disk is write-only.
 
@@ -316,6 +341,17 @@ checks reach the machine by its own address.
 origin, so CORS never comes into play — and an empty list also stops the
 development default (`http://localhost:5174`) from being a credentialed origin
 against production.
+
+`AUTH__LOGIN_ATTEMPTS_PER_NAME`, `AUTH__LOGIN_ATTEMPTS_PER_ADDRESS`, and
+`AUTH__LOGIN_WINDOW_SECONDS` size the login limit; the defaults suit production,
+and the test suite raises them.
+
+Every response carries a Content-Security-Policy, `X-Content-Type-Options`,
+`X-Frame-Options`, and `Referrer-Policy`, and over HTTPS (`AUTH__COOKIE_SECURE`)
+HSTS. The policy allows scripts from the app's own origin plus the hash of each
+inline script in the built `index.html`, computed at startup, and fonts from
+Fontshare and Google Fonts. A new external origin in `web/index.html` needs a
+matching entry in `src/interface/api/security_headers.py`.
 
 `HOUSEHOLD__TIME_ZONE` is the household's IANA time zone name. It sets the
 household's "today" (late and due-soon work, flags, the first view, the daily notice's
