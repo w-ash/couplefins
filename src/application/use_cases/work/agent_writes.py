@@ -5,8 +5,8 @@ Type, parent, and merge are not plain fields and are refused here. A field whose
 changed since the agent read it (``expect``) is held. A new project, decision, or
 option, and a new task whose source is unclear, land Proposed until an owner says yes.
 
-Every agent write carries why and source, and ``dry_run`` (default true) reports what
-would apply, be held, or be refused without writing anything.
+Every agent write carries why and source. A dry run is the same call rolled back
+(``dry_run_use_case``), so it runs every check the write runs.
 """
 
 from collections.abc import Mapping
@@ -31,7 +31,7 @@ from src.application.use_cases._shared.tracker_writes import (
 )
 from src.application.use_cases.work.items import create_item
 from src.application.use_cases.work.links import SetDateCommand, set_date
-from src.domain.entities.work import DateKind, ItemStatus, ItemType, WorkItem
+from src.domain.entities.work import DateKind, ItemType, WorkItem
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.work_tiers import NEVER, agent_new_status, status_refusal, tier_of
@@ -40,7 +40,7 @@ from src.domain.work_tiers import NEVER, agent_new_status, status_refusal, tier_
 @define(frozen=True, slots=True)
 class FieldOutcome:
     field: str
-    outcome: Literal["applied", "held", "refused", "would apply", "would hold"]
+    outcome: Literal["applied", "held", "refused"]
     old: str | None
     new: str | None
     reason: str = ""
@@ -65,7 +65,6 @@ async def agent_update_item(
     item_id: UUID,
     changes: Mapping[str, object],
     expect: Mapping[str, str | None] = MappingProxyType({}),
-    dry_run: bool = True,
 ) -> AgentUpdateResult:
     """Apply, hold, or refuse each field change by tier; a stale field is held.
 
@@ -97,27 +96,16 @@ async def agent_update_item(
             reason = "" if tier == "apply" else "held for the owner"
         if tier == "apply":
             apply[name] = value
-            outcomes.append(
-                FieldOutcome(
-                    name, "would apply" if dry_run else "applied", current, new
-                )
-            )
+            outcomes.append(FieldOutcome(name, "applied", current, new))
             continue
-        outcomes.append(
-            FieldOutcome(
-                name, "would hold" if dry_run else "held", current, new, reason
-            )
+        outcomes.append(FieldOutcome(name, "held", current, new, reason))
+        recorder.record(
+            ITEMS, item.id, name, current, new, value_read=read, state="held"
         )
-        if not dry_run:
-            recorder.record(
-                ITEMS, item.id, name, current, new, value_read=read, state="held"
-            )
     if outcomes and all(o.outcome == "refused" for o in outcomes):
         raise ValidationError(
             "Refused: " + "; ".join(f"{o.field} ({o.reason})" for o in outcomes)
         )
-    if dry_run:
-        return AgentUpdateResult(item=item, fields=tuple(outcomes))
     saved = (
         await apply_item_changes(
             uow, recorder, item, apply, {k: expect.get(k) for k in apply}
@@ -137,20 +125,13 @@ class AgentCreateCommand:
     parent_id: UUID | None
     ctx: WriteContext
     fields: Mapping[str, object] = {}
-    dry_run: bool = True
     # The source does not state the work plainly: the item lands Proposed.
     proposed: bool = False
 
 
-@define(frozen=True, slots=True)
-class AgentCreateResult:
-    item: WorkItem | None
-    status: ItemStatus
-
-
 async def agent_create_item(
     uow: UnitOfWorkProtocol, command: AgentCreateCommand
-) -> AgentCreateResult:
+) -> WorkItem:
     """Create an item open, or Proposed when any part of it is held; a field an agent
     never sets refuses the whole create."""
     _require_agent(command.ctx)
@@ -160,21 +141,17 @@ async def agent_create_item(
             f"An agent does not set {', '.join(sorted(refused))} on a new item"
         )
     check_updatable(command.fields)
-    status = agent_new_status(command.type, command.fields, command.proposed)
-    if command.dry_run:
-        return AgentCreateResult(item=None, status=status)
-    item = await create_item(
+    return await create_item(
         uow,
         CreateItemCommand(
             type=command.type,
             title=command.title,
             parent_id=command.parent_id,
             ctx=command.ctx,
-            status=status,
+            status=agent_new_status(command.type, command.fields, command.proposed),
             fields=command.fields,
         ),
     )
-    return AgentCreateResult(item=item, status=status)
 
 
 @define(frozen=True, slots=True)
@@ -184,12 +161,11 @@ class AgentDateCommand:
     value: date | None
     ctx: WriteContext
     expect: str | None = None
-    dry_run: bool = True
 
 
 @define(frozen=True, slots=True)
 class AgentDateResult:
-    outcome: Literal["applied", "held", "would apply", "would hold"]
+    outcome: Literal["applied", "held"]
     old: str | None
     new: str | None
 
@@ -204,10 +180,7 @@ async def agent_set_date(
     current = await uow.work_dates.get_for(command.item_id, command.kind)
     old = as_text(current.value if current else None)
     new = as_text(command.value)
-    stale = command.expect is not None and command.expect != old
-    if command.dry_run:
-        return AgentDateResult("would hold" if stale else "would apply", old, new)
-    if stale:
+    if command.expect is not None and command.expect != old:
         recorder = ChangeRecorder.start(ctx)
         recorder.record(
             DATES,

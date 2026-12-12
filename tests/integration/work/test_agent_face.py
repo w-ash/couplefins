@@ -922,6 +922,94 @@ class TestStatusMoves:
             assert (await _item(client, auth, decision))["status"] == "open"
 
 
+class TestDryRuns:
+    """A dry run is the write rolled back: it refuses what the write refuses."""
+
+    async def _same_refusal(
+        self, client: AsyncClient, writer: Bearer, tool: str, **arguments: object
+    ) -> str:
+        dry = await call(client, writer, tool, why="w", source="s", **arguments)
+        real = await call(
+            client, writer, tool, why="w", source="s", dry_run=False, **arguments
+        )
+        assert "error" in dry, dry
+        assert dry == real
+        return dry["error"]
+
+    async def test_each_tool_refuses_on_a_dry_run_what_it_refuses(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            alice = persons[0]["id"]
+            await _project_with_task(client, auth, alice)
+            writer = await agent_token(client, auth, alice, write=True)
+            shed = await _ref(client, writer, "Shed")
+            task = await _ref(client, writer, "Level the base")
+            twice = await self._same_refusal(
+                client, writer, "add_work_item", type="task", title="Gate",
+                parent=shed, fields={"title": "Gate"},
+            )  # fmt: skip
+            assert "once" in twice
+            assert "parent" in await self._same_refusal(
+                client, writer, "add_work_item", type="task", title="Gate"
+            )
+            assert "loop" in await self._same_refusal(
+                client, writer, "add_work_blocker", item=shed, blocker=task
+            )
+            assert "label" in await self._same_refusal(
+                client, writer, "add_work_blocker", item=task, blocker=shed,
+                agent_label="<script>",
+            )  # fmt: skip
+            assert "under this one are still open" in await self._same_refusal(
+                client, writer, "update_work_item", item=shed,
+                changes={"status": "done"},
+            )  # fmt: skip
+            assert "kind" in await self._same_refusal(
+                client, writer, "set_work_date", item=task, kind="someday",
+                value="2027-01-01",
+            )  # fmt: skip
+            captured = await client.post(
+                "/api/ext/v1/tracker/captures",
+                json={"person_id": alice, "event_id": "c1", "text": "Gate", "at": NOW},
+                auth=(await create_token(client, auth, name="s", role="sync"))[1],
+            )
+            assert captured.status_code == 200, captured.text
+            assert "decision" in await self._same_refusal(
+                client, writer, "file_capture", capture=captured.json()["id"],
+                type="option", title="Gate", parent=task,
+            )  # fmt: skip
+
+    async def test_a_dry_run_keeps_nothing(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            _, task = await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            shed = await _ref(client, writer, "Shed")
+            before = await client.get("/api/v1/work/tracker", auth=auth)
+            history = await _history(client, auth, task)
+            dry = await call(
+                client, writer, "add_work_item", type="project", title="Gutters",
+                fields={"target": "2027-01-01"}, why="w", source="s",
+            )  # fmt: skip
+            assert dry == {
+                "dry_run": True,
+                "would_create": "project",
+                "status": "proposed",
+            }
+            for tool, arguments in (
+                ("update_work_item", {"item": shed, "changes": {"title": "Barn"}}),
+                (
+                    "set_work_date",
+                    {"item": shed, "kind": "start", "value": "2027-01-01"},
+                ),
+            ):
+                out = await call(client, writer, tool, why="w", source="s", **arguments)
+                assert out["dry_run"] is True, out
+            after = await client.get("/api/v1/work/tracker", auth=auth)
+            assert after.json()["items"] == before.json()["items"]
+            assert await _history(client, auth, task) == history
+            assert (await client.get("/api/v1/work/held", auth=auth)).json() == []
+
+
 class TestStaleWrites:
     async def test_agent_stale_write_is_held_while_a_persons_applies(self) -> None:
         async with mcp_app() as client:

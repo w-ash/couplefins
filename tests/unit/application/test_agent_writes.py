@@ -50,7 +50,6 @@ async def test_new_item_status(
             title="Paint the shed",
             parent_id=PROJECT.id,
             ctx=make_agent_context(),
-            dry_run=False,
             proposed=proposed,
         ),
     )
@@ -60,24 +59,7 @@ async def test_new_item_status(
     uow.commit.assert_awaited_once()
 
 
-async def test_dry_run_reports_proposed_and_writes_nothing() -> None:
-    uow = _uow()
-    result = await agent_create_item(
-        uow,
-        AgentCreateCommand(
-            type="task",
-            title="Paint the shed",
-            parent_id=PROJECT.id,
-            ctx=make_agent_context(),
-            proposed=True,
-        ),
-    )
-    assert (result.item, result.status) == (None, "proposed")
-    uow.work_items.save.assert_not_awaited()
-    uow.commit.assert_not_awaited()
-
-
-async def test_dry_run_refuses_a_decider_not_recorded() -> None:
+async def test_a_decider_not_recorded_is_refused() -> None:
     uow = _uow()
     with pytest.raises(ValidationError, match="Only the import"):
         await agent_create_item(

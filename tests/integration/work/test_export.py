@@ -157,16 +157,12 @@ async def test_version_names_the_exports_newest_change_after_settle_and_undo(
         export = await _export(work.client, bearer)
         assert version.json()["version"] == export["version"]
 
-    await execute_use_case(
-        agent_update_item, ctx, UUID(task), {"title": "Sand it"}, dry_run=False
-    )
+    await execute_use_case(agent_update_item, ctx, UUID(task), {"title": "Sand it"})
     [held] = await work.get("/held")
     settled = await work.post(f"/changes/{held['id']}/settle", {"apply": True})
     assert settled.status_code == 200, settled.text
     await same()
-    await execute_use_case(
-        agent_update_item, ctx, UUID(task), {"lead_time_days": 2}, dry_run=False
-    )
+    await execute_use_case(agent_update_item, ctx, UUID(task), {"lead_time_days": 2})
     [applied] = await work.get("/agent-changes")
     undone = await work.post(f"/changes/{applied['id']}/undo", {})
     assert undone.status_code == 200, undone.text

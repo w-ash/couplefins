@@ -113,7 +113,6 @@ async def _seed(work: WorkApi) -> tuple[dict[str, str], Bearer]:
                 why="The latch quote names a spring",
                 source="email from Oak Fence Co",
             ),
-            dry_run=False,
             proposed=True,
         ),
     )

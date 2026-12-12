@@ -166,7 +166,10 @@ error="invalid_token"`. The sync job does not use it.
 
 A token sees only the tools its scopes allow: `agent-read` the three read tools,
 `agent-write` all eight. A write tool called with an `agent-read` token answers a scope
-error and writes nothing. `dry_run` defaults to true. Every write
+error and writes nothing. `dry_run` defaults to true: a dry run is the call itself,
+rolled back, so it runs every check the call runs (a field given twice, a missing
+parent, a loop, a bad label) and keeps nothing; a ref it draws for a new item stays
+used. Every write
 needs `why` and `source`; `item` is a ref (`W-12`) or a former ID. `add_work_item`
 refuses a field given both beside `fields` and in it (`title` beside `fields.title`).
 `proposed` (default false) is for a task whose source does not state it plainly: the

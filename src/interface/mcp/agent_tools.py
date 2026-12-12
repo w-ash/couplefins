@@ -25,7 +25,7 @@ from src.application.chat.tracker_tools import (
     handle_search_work,
 )
 from src.application.chat.user_data import UserData
-from src.application.runner import execute_use_case
+from src.application.runner import UseCase, dry_run_use_case, execute_use_case
 from src.application.use_cases._shared.tracker_writes import (
     UPDATABLE,
     Actor,
@@ -42,13 +42,12 @@ from src.application.use_cases.work.agent_writes import (
 from src.application.use_cases.work.first_view import open_captures
 from src.application.use_cases.work.held import parse_field
 from src.application.use_cases.work.links import add_link
-from src.application.use_cases.work.notices import NewItem, check_filing, file_capture
+from src.application.use_cases.work.notices import NewItem, file_capture
 from src.domain.entities.work import (
     AGENT_LABEL_MAX,
     DATE_KINDS,
     ITEM_TYPES,
     ItemType,
-    WorkItem,
     check_agent_label,
     format_ref,
 )
@@ -231,6 +230,22 @@ def _dry(args: Mapping[str, object]) -> bool:
     return args.get("dry_run", True) is not False
 
 
+async def _run[**P, R](
+    args: Mapping[str, object], use_case: UseCase[P, R], /, *a: P.args, **k: P.kwargs
+) -> R:
+    """Run a write, or on a dry run the same write rolled back: every check, nothing kept."""
+    runner = dry_run_use_case if _dry(args) else execute_use_case
+    return await runner(use_case, *a, **k)
+
+
+_WOULD: Final = {"applied": "would apply", "held": "would hold"}
+
+
+def _said(outcome: str, dry_run: bool) -> str:
+    """An outcome as a dry run reports it: what would apply or be held."""
+    return _WOULD.get(outcome, outcome) if dry_run else outcome
+
+
 async def _item_id(key: object) -> UUID:
     return (await find_work_item(key)).id
 
@@ -281,13 +296,13 @@ async def _update(
     if not isinstance(changes, dict) or not changes:
         raise ToolExecutionError("changes names at least one field")
     dry_run = _dry(args)
-    result = await execute_use_case(
+    result = await _run(
+        args,
         agent_update_item,
         _ctx(args, principal),
         await _item_id(args["item"]),
         _typed(cast(dict[str, object], changes)),
         _texts(args.get("expect")),
-        dry_run,
     )
     return {
         "ref": format_ref(result.item.ref),
@@ -295,7 +310,7 @@ async def _update(
         "fields": [
             {
                 "field": f.field,
-                "outcome": f.outcome,
+                "outcome": _said(f.outcome, dry_run),
                 "old": f.old,
                 "new": f.new,
                 "reason": f.reason,
@@ -318,17 +333,12 @@ async def _create(
         if isinstance(fields, dict)
         else {},
         ctx=_ctx(args, principal),
-        dry_run=_dry(args),
         proposed=args.get("proposed") is True,
     )
-    result = await execute_use_case(agent_create_item, command)
-    if result.item is None:
-        return {"dry_run": True, "would_create": item_type, "status": result.status}
-    return {
-        "dry_run": False,
-        "ref": format_ref(result.item.ref),
-        "status": result.status,
-    }
+    item = await _run(args, agent_create_item, command)
+    if _dry(args):
+        return {"dry_run": True, "would_create": item_type, "status": item.status}
+    return {"dry_run": False, "ref": format_ref(item.ref), "status": item.status}
 
 
 async def _date(
@@ -343,13 +353,12 @@ async def _date(
         value=date.fromisoformat(str(args["value"])) if args.get("value") else None,
         expect=None if args.get("expect") is None else str(args["expect"]),
         ctx=_ctx(args, principal),
-        dry_run=_dry(args),
     )
-    result = await execute_use_case(agent_set_date, command)
+    result = await _run(args, agent_set_date, command)
     return {
-        "dry_run": command.dry_run,
+        "dry_run": _dry(args),
         "kind": kind,
-        "outcome": result.outcome,
+        "outcome": _said(result.outcome, _dry(args)),
         "old": result.old,
         "new": result.new,
     }
@@ -358,12 +367,14 @@ async def _date(
 async def _blocker(
     args: Mapping[str, object], principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
+    ctx = _ctx(args, principal)
     item_id = await _item_id(args["item"])
-    blocker_id = await _item_id(args["blocker"])
-    if _dry(args):
-        return {"dry_run": True, "would_link": True}
-    await execute_use_case(add_link, _ctx(args, principal), item_id, blocker_id)
-    return {"dry_run": False, "linked": True}
+    await _run(args, add_link, ctx, item_id, await _item_id(args["blocker"]))
+    return (
+        {"dry_run": True, "would_link": True}
+        if _dry(args)
+        else {"dry_run": False, "linked": True}
+    )
 
 
 async def _list_captures(
@@ -403,18 +414,13 @@ async def _file_capture(
     )
     ctx = _ctx(args, principal, source=f"capture {capture_id}")
     dry_run = _dry(args)
-    if dry_run:
-        filing = await execute_use_case(check_filing, ctx, capture_id, onto)
-        target, status = filing.target, filing.status
-    else:
-        target = await execute_use_case(file_capture, ctx, capture_id, onto)
-        status = target.status
+    target = await _run(args, file_capture, ctx, capture_id, onto)
     return {
         "dry_run": dry_run,
         "capture": str(capture_id),
-        "ref": format_ref(target.ref) if isinstance(target, WorkItem) else None,
+        "ref": None if dry_run and not onto_item else format_ref(target.ref),
         "new": not onto_item,
-        "status": status,
+        "status": target.status,
     }
 
 

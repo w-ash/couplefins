@@ -462,7 +462,7 @@ async def _own_open_capture(
     return found
 
 
-async def check_filing(
+async def _check_filing(
     uow: UnitOfWorkProtocol,
     ctx: WriteContext,
     capture_id: UUID,
@@ -495,7 +495,7 @@ async def file_capture(
     item (with its id as the value read), and the item on the capture. A new project or decision a person files is
     theirs.
     """
-    filing = await check_filing(uow, ctx, capture_id, onto)
+    filing = await _check_filing(uow, ctx, capture_id, onto)
     found = filing.capture
     ctx = evolve(
         ctx,

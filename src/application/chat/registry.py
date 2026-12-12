@@ -692,7 +692,6 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "held_for",
             "agent_changes_for",
             "open_captures",
-            "check_filing",
             "file_capture",
             "dismiss_capture",
         ),

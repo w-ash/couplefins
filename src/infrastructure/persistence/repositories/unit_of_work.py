@@ -74,8 +74,12 @@ from src.infrastructure.persistence.repositories.upload_repository import (
 
 
 class UnitOfWork:
-    def __init__(self, session: AsyncSession) -> None:
+    """One transaction. A dry run's commit only flushes, and it ends rolled back: every
+    check and write runs, and nothing is kept."""
+
+    def __init__(self, session: AsyncSession, *, dry_run: bool = False) -> None:
         self._session = session
+        self._dry_run = dry_run
         self.persons = PersonRepository(session)
         self.accounts = AccountRepository(session)
         self.transactions = TransactionRepository(session)
@@ -116,10 +120,13 @@ class UnitOfWork:
         _exc_val: BaseException | None,
         _exc_tb: object,
     ) -> None:
-        if exc_type is not None:
+        if exc_type is not None or self._dry_run:
             await self.rollback()
 
     async def commit(self) -> None:
+        if self._dry_run:
+            await self._session.flush()
+            return
         await self._session.commit()
         if self.tracker_changes.wrote:
             # After the commit, so a version never names a change an export cannot see.

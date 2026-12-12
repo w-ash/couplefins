@@ -8,7 +8,6 @@ import pytest
 from src.application.use_cases._shared.tracker_writes import WriteContext
 from src.application.use_cases.work.notices import (
     NewItem,
-    check_filing,
     dismiss_capture,
     file_capture,
 )
@@ -108,20 +107,6 @@ async def test_an_agent_files_onto_an_item_and_changes_no_field() -> None:
     assert {(c.token_name, c.agent_label, c.source) for c in changes} == {
         ("checker", "sorter", SOURCE)
     }
-
-
-async def test_check_filing_writes_nothing() -> None:
-    capture = make_capture()
-    uow = _uow(capture)
-    filing = await check_filing(
-        uow, make_agent_context(), capture.id, NewItem("task", "Gate", PROJECT.id)
-    )
-    assert filing.status == "proposed"
-    onto = await check_filing(uow, make_agent_context(), capture.id, TASK.id)
-    assert (onto.target, onto.status) == (TASK, "open")
-    uow.captures.save.assert_not_awaited()
-    uow.tracker_changes.add_batch.assert_not_awaited()
-    uow.commit.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
