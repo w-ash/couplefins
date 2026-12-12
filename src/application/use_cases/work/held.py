@@ -6,14 +6,16 @@ changes. Either way it moves to ``settled``, with who settled it, when, and how.
 deploy or restart loses nothing, since the change log is the store.
 
 An agent's change to an item a person owns can be undone in one step: when the agent's
-value is still there, the value it replaced comes back; when someone changed the field
-since, undo writes nothing and shows both. An item an agent made undoes to Dropped, and
+value is still there, the value it replaced comes back; when someone changed the field since, undo writes nothing and shows
+both. Fields set and cleared together (a wait and the date asked; a firm due, its setter,
+and its miss cost) undo together, as one change. An item an agent made undoes to Dropped, and
 a capture an agent filed goes back to its person's Captured list.
 The undo is a change of its own that names the one it reverses, which moves to
 ``undone``; undos are counted per token.
 """
 
 from collections import Counter
+from collections.abc import Mapping
 from datetime import date
 from typing import Final, cast
 from uuid import UUID
@@ -43,6 +45,7 @@ from src.domain.entities.work import (
     WorkItem,
     format_ref,
     owner_of,
+    tied_with,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
 from src.domain.literals import parse_literal
@@ -152,10 +155,28 @@ class UndoResult:
     restored_value: str | None
 
 
+async def _set_together(
+    uow: UnitOfWorkProtocol, change: TrackerChange
+) -> list[TrackerChange]:
+    """The change, and the agent's applied changes its write made to the fields set
+    and cleared with it (``tied_with``): one change to undo."""
+    tied = tied_with(change.field)
+    return [
+        c
+        for c in await uow.tracker_changes.list_for_records([change.record_id])
+        if c.field in tied
+        and c.at == change.at
+        and c.token_name == change.token_name
+        and c.actor_kind == "agent"
+        and c.state == "applied"
+    ]
+
+
 async def undo_change(
     uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID
 ) -> UndoResult:
-    """Undo an agent's applied change to an item's field, unless the field changed since."""
+    """Undo an agent's applied change to an item's field, with the fields its write set
+    with it, unless any of them changed since."""
     recorder = ChangeRecorder.start(ctx)
     if ctx.actor.kind != "person":
         raise ForbiddenError("A person undoes an agent's change")
@@ -165,23 +186,37 @@ async def undo_change(
     if change.record_table != ITEMS:
         raise ValidationError("Only a change to an item's field can be undone here")
     item = await require_item_for_update(uow, change.record_id)
+    items = {i.id: i for i in await uow.work_items.list_all()}
     if change.field == "capture":
-        return await _unfile(uow, recorder, item, change)
+        return await _unfile(uow, recorder, item, change, items)
     made_by_agent = change.field == "ref" and change.old_value is None
+    undo: dict[str, tuple[TrackerChange, object]] = (
+        {"status": (change, "dropped")}
+        if made_by_agent
+        else {
+            c.field: (c, parse_field(c.field, c.old_value))
+            for c in await _set_together(uow, change)
+        }
+    )
     field = "status" if made_by_agent else change.field
     current = as_text(field_value(item, field))
-    if not made_by_agent and current != change.new_value:
+    if not made_by_agent and any(
+        as_text(field_value(item, f)) != c.new_value for f, (c, _) in undo.items()
+    ):
         return UndoResult(False, change.new_value, current, None)
-    restore: object = (
-        "dropped" if made_by_agent else parse_field(field, change.old_value)
-    )
     await apply_item_changes(
-        uow, recorder, item, {field: restore}, {}, reverses=change.id
+        uow,
+        recorder,
+        item,
+        {f: value for f, (_, value) in undo.items()},
+        {},
+        {f: c.id for f, (c, _) in undo.items()},
     )
     await recorder.save(uow)
-    await uow.tracker_changes.save(evolve(change, state="undone"))
+    for c, _ in undo.values():
+        await uow.tracker_changes.save(evolve(c, state="undone"))
     await uow.commit()
-    return UndoResult(True, change.new_value, current, as_text(restore))
+    return UndoResult(True, change.new_value, current, as_text(undo[field][1]))
 
 
 async def _unfile(
@@ -189,6 +224,7 @@ async def _unfile(
     recorder: ChangeRecorder,
     item: WorkItem,
     change: TrackerChange,
+    items: Mapping[UUID, WorkItem],
 ) -> UndoResult:
     """Open again the capture the change filed onto the item (its ``value_read`` names
     it), when the undoing person is the capture's or owns the item; nothing when it was
@@ -198,7 +234,6 @@ async def _unfile(
     filed = await require_by_id(
         uow.captures.get_by_id, UUID(change.value_read), "Capture"
     )
-    items = {i.id: i for i in await uow.work_items.list_all()}
     if recorder.ctx.actor.person_id not in {filed.person_id, owner_of(item, items)}:
         raise ForbiddenError(f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own")
     if filed.filed_item_id != item.id:

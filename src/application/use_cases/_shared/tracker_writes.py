@@ -8,6 +8,7 @@ lock and runs the loop check (rule 1).
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
+from types import MappingProxyType
 from typing import Final, cast
 from uuid import UUID, uuid4
 
@@ -452,11 +453,11 @@ async def apply_item_changes(
     item: WorkItem,
     changes: Mapping[str, object],
     expect: Mapping[str, str | None],
-    reverses: UUID | None = None,
+    reverses: Mapping[str, UUID] = MappingProxyType({}),
 ) -> WorkItem:
     """Apply plain field changes to a locked item, under every rule, and record them.
 
-    ``reverses`` names the change these undo.
+    ``reverses`` names, by field, the change each undoes.
     """
     check_updatable(changes)
     if "status" in changes:
@@ -474,6 +475,6 @@ async def apply_item_changes(
             field_value(item, name),
             field_value(saved, name),
             value_read=expect.get(name),
-            reverses=reverses,
+            reverses=reverses.get(name),
         )
     return saved

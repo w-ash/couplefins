@@ -358,7 +358,7 @@ async def _undo_own_done(
     ):
         restore = own_done.old_value or "open"
         saved = await apply_item_changes(
-            uow, recorder, item, {"status": restore}, {}, reverses=own_done.id
+            uow, recorder, item, {"status": restore}, {}, {"status": own_done.id}
         )
         await recorder.save(uow)
         await uow.tracker_changes.save(evolve(own_done, state="undone"))

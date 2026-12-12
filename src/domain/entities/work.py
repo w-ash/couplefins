@@ -103,6 +103,24 @@ def parse_ref(text: str) -> int | None:
     return int(body) if body.isdigit() else None
 
 
+# Fields set and cleared together (rule 5), each set with the rule it keeps.
+TIED_FIELDS: Final[tuple[tuple[tuple[str, ...], str], ...]] = (
+    (
+        ("firm_due", "firm_due_set_by_party_id", "miss_cost"),
+        "A firm due names who set it and what a miss costs",
+    ),
+    (
+        ("waiting_on_party_id", "asked_on"),
+        "Waiting on someone needs the date they were asked",
+    ),
+)
+
+
+def tied_with(field: str) -> tuple[str, ...]:
+    """The fields set and cleared with ``field``, itself among them."""
+    return next((names for names, _ in TIED_FIELDS if field in names), (field,))
+
+
 @define(frozen=True, slots=True, kw_only=True)
 class WorkItem:
     """One item. ``ref`` is permanent and never reused.
@@ -156,11 +174,10 @@ class WorkItem:
             and self.owner_person_id is None
         ):
             raise ValueError(f"An open {self.type} needs an owner")
-        firm = (self.firm_due, self.firm_due_set_by_party_id, self.miss_cost)
-        if any(v is not None for v in firm) and not all(v is not None for v in firm):
-            raise ValueError("A firm due names who set it and what a miss costs")
-        if (self.waiting_on_party_id is None) != (self.asked_on is None):
-            raise ValueError("Waiting on someone needs the date they were asked")
+        for names, rule in TIED_FIELDS:
+            unset = [getattr(self, n) is None for n in names]
+            if any(unset) and not all(unset):
+                raise ValueError(rule)
         if (self.type == "decision") != (self.pick is not None):
             raise ValueError("A decision is pick one or pick any, and only a decision")
         if (

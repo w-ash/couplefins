@@ -1066,6 +1066,56 @@ class TestUndo:
                 "restored_value": None,
             }
 
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"waiting_on_party_id": "<party>", "asked_on": "2026-12-01"},
+            {
+                "firm_due": "2027-02-01",
+                "firm_due_set_by_party_id": "<party>",
+                "miss_cost": "a late fee",
+            },
+        ],
+    )
+    async def test_undo_takes_back_fields_set_together(self, changes: dict) -> None:
+        """A wait and its date asked, or a firm due with its setter and miss cost, are
+        one change to undo: undoing any of them restores all."""
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            _, task = await _project_with_task(client, auth, persons[0]["id"])
+            party = await client.post(
+                "/api/v1/work/parties",
+                json={"name": "Roofer", "kind": "firm", "why": "w"},
+                auth=auth,
+            )
+            changes = {
+                k: party.json()["id"] if v == "<party>" else v
+                for k, v in changes.items()
+            }
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            await call(
+                client, writer, "update_work_item",
+                item=await _ref(client, writer, "Level the base"), changes=changes,
+                why="asked", source="mail", dry_run=False,
+            )  # fmt: skip
+            first, *rest = (
+                await client.get("/api/v1/work/agent-changes", auth=auth)
+            ).json()
+            undone = await client.post(
+                f"/api/v1/work/changes/{first['id']}/undo", auth=auth
+            )
+            assert undone.status_code == 200, undone.text
+            assert undone.json()["undone"] is True
+            item = await _item(client, auth, task)
+            assert {k: item[k] for k in changes} == dict.fromkeys(changes)
+            assert (
+                await client.get("/api/v1/work/agent-changes", auth=auth)
+            ).json() == []
+            again = await client.post(
+                f"/api/v1/work/changes/{rest[0]['id']}/undo", auth=auth
+            )
+            assert again.status_code == 422
+
     async def test_agent_made_item_undoes_to_dropped_and_count_is_kept(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
