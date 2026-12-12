@@ -1,10 +1,14 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
 import jwt
 import pytest
 
+from src.application.runner import PASSWORDS, execute_use_case
+from src.application.use_cases import auth
 from src.config.settings import get_settings
+from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from tests.integration.conftest import CookieAuth, app_client, setup_couple
 
 _PW_ALICE = "password123"
@@ -277,3 +281,91 @@ async def test_login_is_limited_per_name_and_address(
             headers={"Fly-Client-IP": "198.51.100.7"},
         )
         assert own.status_code == 200
+
+
+async def test_an_overlong_name_is_refused_before_any_check(
+    client: AsyncClient,
+) -> None:
+    resp = await client.post(
+        "/api/v1/auth/login", json={"name": "A" * 51, "password": "whatever1"}
+    )
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+async def test_an_oversized_body_is_refused_unread(client: AsyncClient) -> None:
+    resp = await client.post(
+        "/api/v1/auth/login", json={"name": "Alice", "password": "x" * 20_000}
+    )
+    assert resp.status_code == 413
+    assert resp.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
+    assert resp.headers["x-content-type-options"] == "nosniff"
+
+
+async def test_own_password_checks_share_the_login_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AUTH__LOGIN_ATTEMPTS_PER_NAME", "3")
+    async with app_client() as client:
+        await setup_couple(client)
+        bob = await _login(client, "Bob", _PW_BOB)
+        wrong = {"current_password": "notbobs123", "new_password": "newpass12345"}
+        statuses = [
+            (
+                await client.post("/api/v1/auth/change-password", json=wrong, auth=bob)
+            ).status_code,
+            (
+                await client.post(
+                    "/api/v1/auth/reset-partner-password", json=wrong, auth=bob
+                )
+            ).status_code,
+            (
+                await client.post("/api/v1/auth/change-password", json=wrong, auth=bob)
+            ).status_code,
+        ]
+        # The login counted once; the two wrong guesses used the rest.
+        assert statuses == [403, 403, 429]
+
+
+async def _session_version(name: str) -> int:
+    async def read(uow: UnitOfWorkProtocol) -> int:
+        person = await uow.persons.get_by_name(name)
+        assert person is not None
+        return person.session_version
+
+    return await execute_use_case(read)
+
+
+async def test_concurrent_session_ends_are_never_lost(client: AsyncClient) -> None:
+    await setup_couple(client)
+    password = _PW_BOB
+    for trial in range(3):
+        bob = await _login(client, "Bob", password)
+        new = f"bobtrial{trial}pass"
+        before = await _session_version("Bob")
+        change, everywhere = await asyncio.gather(
+            client.post(
+                "/api/v1/auth/change-password",
+                json={"current_password": password, "new_password": new},
+                auth=bob,
+            ),
+            client.post("/api/v1/auth/logout-everywhere", auth=bob),
+        )
+        password = new
+        assert everywhere.status_code == 204
+        # The logout may run first and end the change's session before it starts.
+        assert change.status_code in {204, 401}
+        expected = 2 if change.status_code == 204 else 1
+        assert await _session_version("Bob") == before + expected
+
+
+async def test_the_command_line_reset_ends_every_session(client: AsyncClient) -> None:
+    await setup_couple(client)
+    bob = await _login(client, "Bob", _PW_BOB)
+
+    await execute_use_case(
+        auth.set_password, "Bob", "resetbycli123", passwords=PASSWORDS
+    )
+
+    assert await _me_status(client, bob) == 401
+    await _login(client, "Bob", "resetbycli123")

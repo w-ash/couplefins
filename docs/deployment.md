@@ -124,6 +124,10 @@ One of them was edited in place while it was unreleased, so a development or scr
 database that reached 0021 or later before the cutover is rebuilt from a fresh dump
 (`scripts/restore-test.sh --keep`), not upgraded.
 
+Downgrading past 0028 drops `persons.session_version`, and upgrading again sets it
+to 0 for everyone, which revives every session token that was ended. Rotate
+`AUTH__JWT_SECRET` after such a downgrade.
+
 There is deliberately no `sqlalchemy.url` in `alembic.ini`: `alembic/env.py`
 prefers that value and falls back to settings only when it is empty, so a value
 there would send every CLI `alembic upgrade` to localhost regardless of
@@ -157,11 +161,23 @@ would restart the machine into a startup path that needs that same database.
   and a session token carrying an older number is refused.
 - **The app refuses to start with `AUTH__COOKIE_SECURE=true` and no
   `AUTH__JWT_SECRET`**, because the development secret is public.
-- **Logins are rate-limited in memory**: 10 attempts per name from one client
-  address (`Fly-Client-IP`) and 30 per address in each 15-minute window, right or
-  wrong, answered 429 past that. No limit spans addresses, so a stranger's
-  guesses never lock a person out. A restart resets the counts. Each refused login logs
-  `login_refused` with the name, address, and reason.
+- **Password checks are rate-limited in memory**: 10 per name from one client
+  address and 30 per address in each 15-minute window, right or wrong, answered
+  429 past that. Logins count, and so do checks of a signed-in person's own
+  password. An IPv6 address counts as its /64. A stranger sharing a person's
+  address (home network, café, carrier NAT) can lock that person out for up to 15
+  minutes; one on another network can't. A restart resets the counts. Each
+  refused login logs `login_refused` with the name (at most 50 characters), the
+  address, and the reason, so a flood of refused logins still writes one line each.
+- **The address is `Fly-Client-IP`.** Fly documents it as added by Fly Proxy, as
+  "the IP address of the client from the perspective of Fly Proxy"
+  ([request headers](https://fly.io/docs/networking/request-headers/)). The
+  documentation does not say whether the proxy replaces a value the client sent,
+  so the limit assumes it does. A client that reaches the app without the proxy,
+  for example over Fly's private network, can choose its own address.
+- **Request bodies on `/api/v1/auth` and `/api/v1/persons/setup` are capped at
+  16 KiB** (413), and names at 50 characters and passwords at 1,024 (422), so a
+  stranger cannot make the app hash, count, or log a huge value.
 - **Logs are stdout only** (`fly logs`). `LOGGING__FILE_PATH` is unset in
   production on purpose — a rotating file on an ephemeral disk is write-only.
 

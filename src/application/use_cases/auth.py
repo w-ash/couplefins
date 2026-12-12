@@ -117,7 +117,7 @@ async def change_password(
 ) -> str:
     """Change a person's password after a check of the current one. End their
     other sessions, and return a new session token for this one."""
-    person = await require_by_id(uow.persons.get_by_id, person_id, "Person")
+    person = await require_by_id(uow.persons.lock, person_id, "Person")
     await _require_own_password(person, current_password, passwords)
     validate_password_strength(new_password)
     updated = _with_new_password(person, await passwords.hash(new_password))
@@ -138,7 +138,8 @@ async def reset_partner_password(
     every session the partner has."""
     people = await uow.persons.get_all()
     requester = next((p for p in people if p.id == requester_person_id), None)
-    partner = next((p for p in people if p.id != requester_person_id), None)
+    partner_id = next((p.id for p in people if p.id != requester_person_id), None)
+    partner = await uow.persons.lock(partner_id) if partner_id else None
     if requester is None or partner is None:
         raise NotFoundError("Partner not found")
     await _require_own_password(requester, requester_password, passwords)
@@ -151,6 +152,22 @@ async def reset_partner_password(
 
 async def end_sessions(uow: UnitOfWorkProtocol, person_id: UUID) -> None:
     """End every session a person has, on every device."""
-    person = await require_by_id(uow.persons.get_by_id, person_id, "Person")
+    person = await require_by_id(uow.persons.lock, person_id, "Person")
     await uow.persons.save(evolve(person, session_version=person.session_version + 1))
     await uow.commit()
+
+
+async def set_password(
+    uow: UnitOfWorkProtocol, name: str, new_password: str, *, passwords: Passwords
+) -> Person:
+    """Set a person's password with no check of the old one, for an operator at
+    the command line, and end every session the person has."""
+    found = await uow.persons.get_by_name(name)
+    person = await uow.persons.lock(found.id) if found else None
+    if person is None:
+        raise NotFoundError(f"No person named {name}")
+    validate_password_strength(new_password)
+    updated = _with_new_password(person, await passwords.hash(new_password))
+    await uow.persons.save(updated)
+    await uow.commit()
+    return updated

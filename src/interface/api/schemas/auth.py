@@ -1,20 +1,22 @@
 from pydantic import BaseModel
 
+from src.interface.api.schemas.types import NameField, PasswordField
+
 
 class LoginRequest(BaseModel):
-    name: str
-    password: str
+    name: NameField
+    password: PasswordField
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str
+    current_password: PasswordField
+    new_password: PasswordField
 
 
 class ResetPartnerPasswordRequest(BaseModel):
     # The requester's own password, not the partner's.
-    current_password: str
-    new_password: str
+    current_password: PasswordField
+    new_password: PasswordField
 
 
 class AuthPersonResponse(BaseModel):

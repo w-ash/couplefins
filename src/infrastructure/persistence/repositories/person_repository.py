@@ -39,6 +39,14 @@ class PersonRepository(BaseRepository[Person, PersonModel]):
             session_version=entity.session_version,
         )
 
+    async def lock(self, id: UUID) -> Person | None:
+        return await self._first(
+            self
+            ._select(PersonModel.id == str(id))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
     async def get_by_name(self, name: str) -> Person | None:
         return await self._first(
             self._select(func.lower(PersonModel.name) == name.lower())

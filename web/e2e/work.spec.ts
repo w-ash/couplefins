@@ -2,7 +2,7 @@
  * The Work pages end to end, at phone width and laptop width, against a running app.
  *
  * Needs, on a fresh database with the tracker open (`TRACKER__OPEN=true`):
- *   1. The API:  uv run uvicorn src.interface.api.app:app --port 8021
+ *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 uv run uvicorn src.interface.api.app:app --port 8021
  *   2. Vite:     VITE_API_TARGET=http://localhost:8021 pnpm --prefix web exec vite --port 5194
  *   3. Run:      E2E_BASE_URL=http://localhost:5194 E2E_API_URL=http://localhost:8021 \
  *                  pnpm --prefix web exec playwright test e2e/work.spec.ts

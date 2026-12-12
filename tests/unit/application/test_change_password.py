@@ -31,7 +31,7 @@ async def _change(
 
 
 def _alice(uow: AsyncMock, *, password_hash: str = _HASHED) -> None:
-    uow.persons.get_by_id.return_value = make_person(
+    uow.persons.lock.return_value = make_person(
         id=_PERSON_ID, name="Alice", password_hash=password_hash, session_version=2
     )
 

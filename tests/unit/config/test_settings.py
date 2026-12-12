@@ -20,3 +20,12 @@ def test_secure_cookie_accepts_a_real_secret() -> None:
 
 def test_development_secret_is_fine_without_a_secure_cookie() -> None:
     AuthConfig(cookie_secure=False)
+
+
+@pytest.mark.parametrize(
+    "setting",
+    ["login_attempts_per_name", "login_attempts_per_address", "login_window_seconds"],
+)
+def test_login_limits_must_be_positive(setting: str) -> None:
+    with pytest.raises(ValidationError):
+        AuthConfig.model_validate({setting: 0})

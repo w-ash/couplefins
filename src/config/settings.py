@@ -4,7 +4,7 @@ from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, PositiveInt, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -76,9 +76,9 @@ class AuthConfig(BaseModel):
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     # Login attempts allowed in each window, per name from one client address
     # and per client address. The test suite raises them.
-    login_attempts_per_name: int = 10
-    login_attempts_per_address: int = 30
-    login_window_seconds: int = 15 * 60
+    login_attempts_per_name: PositiveInt = 10
+    login_attempts_per_address: PositiveInt = 30
+    login_window_seconds: PositiveInt = 15 * 60
 
     @field_validator("jwt_secret")
     @classmethod

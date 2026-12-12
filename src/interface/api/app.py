@@ -24,6 +24,7 @@ from src.infrastructure.persistence.database.db_connection import (
     dispose_engine,
     init_db,
 )
+from src.interface.api.body_limit import BodyLimitMiddleware
 from src.interface.api.canonical_host import CanonicalHostMiddleware
 from src.interface.api.dependencies import is_chat_available, set_llm_client
 from src.interface.api.error_handling import register_error_handlers
@@ -153,6 +154,15 @@ def create_app() -> FastAPI:
     if settings.canonical_host:
         app.add_middleware(CanonicalHostMiddleware, host=settings.canonical_host)
     app.add_middleware(RequestLoggingMiddleware)
+    # The routes a stranger can call take only short JSON bodies.
+    app.add_middleware(
+        BodyLimitMiddleware,
+        prefixes=[
+            f"{AppConfig.API_V1_PREFIX}/auth",
+            f"{AppConfig.API_V1_PREFIX}/persons/setup",
+        ],
+        max_bytes=16 * 1024,
+    )
     index_html = _WEB_DIST / "index.html"
     app.add_middleware(
         SecurityHeadersMiddleware,

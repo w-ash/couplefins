@@ -3,7 +3,7 @@
  * and laptop width, against a running app.
  *
  * Needs, on a database with the tracker open (`TRACKER__OPEN=true`):
- *   1. The API:  uv run uvicorn src.interface.api.app:app --port 8061
+ *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 uv run uvicorn src.interface.api.app:app --port 8061
  *   2. Vite:     VITE_API_TARGET=http://localhost:8061 pnpm --prefix web exec vite --port 5261
  *   3. Run:      E2E_BASE_URL=http://localhost:5261 E2E_API_URL=http://localhost:8061 \
  *                  pnpm --prefix web exec playwright test e2e/work-visuals.spec.ts

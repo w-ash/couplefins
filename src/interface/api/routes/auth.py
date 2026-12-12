@@ -3,17 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from structlog.stdlib import get_logger
 
-from src.application.runner import execute_use_case
+from src.application.runner import PASSWORDS, execute_use_case
 from src.application.use_cases import auth
-from src.application.use_cases.auth import CreateToken, LoginCommand, Passwords
+from src.application.use_cases.auth import CreateToken, LoginCommand
 from src.application.use_cases.persons import list_persons
 from src.config.settings import AuthConfig, get_settings
 from src.domain.entities.person import Person
 from src.domain.exceptions import AuthenticationError, RateLimitExceededError
-from src.infrastructure.auth.password import (
-    hash_password_async,
-    verify_password_async,
-)
 from src.infrastructure.auth.tokens import AccessToken, create_access_token
 from src.interface.api.dependencies import CurrentUser
 from src.interface.api.rate_limit import (
@@ -32,9 +28,11 @@ from src.interface.api.schemas.persons import PersonResponse
 
 logger = get_logger()
 
-_PASSWORDS = Passwords(verify=verify_password_async, hash=hash_password_async)
-
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# One limiter for every check of a person's password: logins, and a signed-in
+# person's own password.
+type Limiter = Annotated[LoginLimiter, Depends(get_login_limiter)]
 
 
 def make_token_factory(config: AuthConfig) -> CreateToken:
@@ -85,7 +83,7 @@ async def login(
     body: LoginRequest,
     request: Request,
     response: Response,
-    limiter: Annotated[LoginLimiter, Depends(get_login_limiter)],
+    limiter: Limiter,
 ) -> PersonResponse:
     config = get_settings().auth
     address = client_address(request)
@@ -94,7 +92,7 @@ async def login(
         result = await execute_use_case(
             auth.login,
             LoginCommand(name=body.name, password=body.password),
-            verify_password=verify_password_async,
+            verify_password=PASSWORDS.verify,
             create_token=make_token_factory(config),
         )
     except (AuthenticationError, RateLimitExceededError) as e:
@@ -129,15 +127,18 @@ async def get_me(
 async def change_password(
     body: ChangePasswordRequest,
     current_user: CurrentUser,
+    request: Request,
     response: Response,
+    limiter: Limiter,
 ) -> None:
+    limiter.check(current_user.name, client_address(request))
     config = get_settings().auth
     token = await execute_use_case(
         auth.change_password,
         current_user.id,
         body.current_password,
         body.new_password,
-        passwords=_PASSWORDS,
+        passwords=PASSWORDS,
         create_token=make_token_factory(config),
     )
     set_session_cookie(response, token, config)
@@ -147,11 +148,14 @@ async def change_password(
 async def reset_partner_password(
     body: ResetPartnerPasswordRequest,
     current_user: CurrentUser,
+    request: Request,
+    limiter: Limiter,
 ) -> None:
+    limiter.check(current_user.name, client_address(request))
     await execute_use_case(
         auth.reset_partner_password,
         current_user.id,
         body.current_password,
         body.new_password,
-        passwords=_PASSWORDS,
+        passwords=PASSWORDS,
     )

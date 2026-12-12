@@ -3,12 +3,11 @@ from uuid import UUID
 from fastapi import APIRouter
 from fastapi.responses import Response
 
-from src.application.runner import execute_use_case
+from src.application.runner import PASSWORDS, execute_use_case
 from src.application.use_cases import adjustments, persons
 from src.application.use_cases.adjustments import ExportAdjustmentsCommand
 from src.application.use_cases.persons import SetupCoupleCommand
 from src.domain.exceptions import ForbiddenError
-from src.infrastructure.auth.password import hash_password_async
 from src.interface.api.dependencies import CurrentUser
 from src.interface.api.schemas.persons import (
     AdjustmentPreviewResponse,
@@ -38,7 +37,7 @@ async def setup_couple(body: SetupCoupleRequest) -> list[PersonResponse]:
         password2=body.password2,
     )
     result = await execute_use_case(
-        persons.setup_couple, command, hash_password=hash_password_async
+        persons.setup_couple, command, hash_password=PASSWORDS.hash
     )
     return [PersonResponse.from_domain(p) for p in result]
 

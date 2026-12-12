@@ -2,6 +2,7 @@
 
 from collections.abc import Hashable
 from functools import cache
+import ipaddress
 import time
 
 from starlette.requests import Request
@@ -13,9 +14,15 @@ from src.domain.exceptions import RateLimitExceededError
 class InMemoryRateLimiter[K: Hashable]:
     """Fixed-window counter. Resets on server restart — acceptable for 2 users."""
 
-    def __init__(self, max_requests: int, window_seconds: int) -> None:
+    def __init__(
+        self, max_requests: int, window_seconds: int, message: str | None = None
+    ) -> None:
         self._max = max_requests
         self._window = window_seconds
+        self._message = (
+            message
+            or f"Rate limit exceeded — max {max_requests} requests per {window_seconds}s"
+        )
         self._counters: dict[K, tuple[float, int]] = {}
         self._last_sweep = time.monotonic()
 
@@ -40,9 +47,7 @@ class InMemoryRateLimiter[K: Hashable]:
             return
         window_start, count = entry
         if count >= self._max:
-            raise RateLimitExceededError(
-                f"Rate limit exceeded — max {self._max} requests per {self._window}s"
-            )
+            raise RateLimitExceededError(self._message)
         self._counters[key] = (window_start, count + 1)
 
     def __len__(self) -> int:
@@ -54,16 +59,24 @@ class InMemoryRateLimiter[K: Hashable]:
 
 
 def client_address(request: Request) -> str:
-    """The caller's address. Fly's proxy sets Fly-Client-IP and overwrites any
-    value the client sent; without it, the socket peer."""
-    forwarded = request.headers.get("fly-client-ip")
-    if forwarded:
-        return forwarded
-    return request.client.host if request.client else "unknown"
+    """The caller's address, as a rate-limit key: Fly-Client-IP, which Fly's
+    proxy adds, or else the socket peer. An IPv6 address counts as its /64,
+    the block one subscriber usually holds whole."""
+    raw = request.headers.get("fly-client-ip") or (
+        request.client.host if request.client else ""
+    )
+    try:
+        address = ipaddress.ip_address(raw.strip())
+    except ValueError:
+        return raw or "unknown"
+    if isinstance(address, ipaddress.IPv6Address):
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)
 
 
 class LoginLimiter:
-    """Limit login attempts per name from one address, and per address.
+    """Limit password checks per name from one address, and per address: each
+    login, and each check of a signed-in person's own password.
 
     Every attempt counts, so a guesser cannot learn a password by spacing
     failures between successes. No limit covers a name across addresses: the
@@ -73,11 +86,15 @@ class LoginLimiter:
 
     def __init__(self, config: AuthConfig) -> None:
         window = config.login_window_seconds
+        message = (
+            "Too many attempts from this network. "
+            f"Try again in {-(-window // 60)} minutes."
+        )
         self._by_name = InMemoryRateLimiter[tuple[str, str]](
-            config.login_attempts_per_name, window
+            config.login_attempts_per_name, window, message
         )
         self._by_address = InMemoryRateLimiter[str](
-            config.login_attempts_per_address, window
+            config.login_attempts_per_address, window, message
         )
 
     def check(self, name: str, address: str) -> None:

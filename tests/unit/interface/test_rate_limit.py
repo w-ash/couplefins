@@ -66,6 +66,23 @@ def test_client_address_prefers_fly_client_ip() -> None:
     assert client_address(request) == "203.0.113.9"
 
 
+def test_client_address_keys_ipv6_by_its_64() -> None:
+    one = client_address(_request({"fly-client-ip": "2001:db8:1:2::1"}, None))
+    other = client_address(_request({"fly-client-ip": "2001:db8:1:2:ffff::9"}, None))
+    elsewhere = client_address(_request({"fly-client-ip": "2001:db8:1:3::1"}, None))
+    assert one == other == "2001:db8:1:2::/64"
+    assert elsewhere != one
+
+
+def test_refusal_reads_plainly() -> None:
+    limiter = _limiter(per_name=1)
+    limiter.check("Alice", "1.1.1.1")
+    with pytest.raises(
+        RateLimitExceededError, match="Too many attempts from this network"
+    ):
+        limiter.check("Alice", "1.1.1.1")
+
+
 def test_client_address_falls_back_to_the_socket_peer() -> None:
     assert client_address(_request({}, "10.0.0.1")) == "10.0.0.1"
     assert client_address(_request({}, None)) == "unknown"
