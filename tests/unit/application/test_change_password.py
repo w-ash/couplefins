@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from src.application.use_cases.auth import change_password
+from src.application.use_cases.auth import LoginResult, change_password
 from src.domain.entities.person import Person
 from src.domain.exceptions import IncorrectPasswordError, ValidationError
 from tests.fixtures.factories import make_person
@@ -19,7 +19,7 @@ def _token(person: Person) -> str:
 
 async def _change(
     uow: AsyncMock, current: str, new: str, *, verify_result: bool = True
-) -> str:
+) -> LoginResult:
     return await change_password(
         uow,
         _PERSON_ID,
@@ -40,12 +40,13 @@ async def test_change_password_ends_other_sessions_and_signs_this_one() -> None:
     uow = make_mock_uow()
     _alice(uow)
 
-    token = await _change(uow, "oldpass123", "newpass123")
+    result = await _change(uow, "oldpass123", "newpass123")
 
     saved = uow.persons.save.call_args[0][0]
     assert saved.password_hash == "hashed:newpass123"
     assert saved.session_version == 3
-    assert token == "token:3"
+    assert result.token == "token:3"
+    assert result.person == saved
     uow.commit.assert_called_once()
 
 

@@ -161,14 +161,22 @@ would restart the machine into a startup path that needs that same database.
   and a session token carrying an older number is refused.
 - **The app refuses to start with `AUTH__COOKIE_SECURE=true` and no
   `AUTH__JWT_SECRET`**, because the development secret is public.
-- **Password checks are rate-limited in memory**: 10 per name from one client
-  address and 30 per address in each 15-minute window, right or wrong, answered
-  429 past that. Logins count, and so do checks of a signed-in person's own
-  password. An IPv6 address counts as its /64. A stranger sharing a person's
-  address (home network, café, carrier NAT) can lock that person out for up to 15
-  minutes; one on another network can't. A restart resets the counts. Each
-  refused login logs `login_refused` with the name (at most 50 characters), the
-  address, and the reason, so a flood of refused logins still writes one line each.
+- **Password checks are rate-limited in memory**, right or wrong: logins, and
+  checks of a signed-in person's own password. A device without a known-device
+  cookie for the name gets 10 per name from one client address, 30 per address,
+  and 50 per name across addresses in each 15-minute window; a known device gets
+  20 of its own and skips the rest (`AUTH__LOGIN_ATTEMPTS_*`), answered 429 past
+  that. An IPv6 address counts as its /64, an IPv4-mapped one as its IPv4
+  address, and a value that does not parse as an address shares one key. A
+  restart resets the counts. Each refused login logs `login_refused` with the
+  name (at most 50 characters), the address, whether the device was known, and
+  the reason.
+- **The known-device cookie** (`couplefins_device`, `Path=/api/v1/auth`,
+  HttpOnly, Secure over HTTPS, SameSite=Lax) is set at each successful login and
+  lasts `AUTH__KNOWN_DEVICE_DAYS` (90). It is signed with a key derived from
+  `AUTH__JWT_SECRET`, so rotating the secret forgets every device, and it names
+  the person and their session number, so it counts only for that person until
+  their sessions next end.
 - **The address is `Fly-Client-IP`.** Fly documents it as added by Fly Proxy, as
   "the IP address of the client from the perspective of Fly Proxy"
   ([request headers](https://fly.io/docs/networking/request-headers/)). The

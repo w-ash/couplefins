@@ -12,11 +12,18 @@ from src.interface.api.rate_limit import (
 )
 
 
-def _limiter(per_name: int = 2, per_address: int = 3) -> LoginLimiter:
+def _limiter(
+    per_name: int = 2,
+    per_address: int = 3,
+    everywhere: int = 100,
+    per_device: int = 100,
+) -> LoginLimiter:
     return LoginLimiter(
         AuthConfig(
             login_attempts_per_name=per_name,
             login_attempts_per_address=per_address,
+            login_attempts_per_name_everywhere=everywhere,
+            login_attempts_per_known_device=per_device,
         )
     )
 
@@ -66,6 +73,26 @@ def test_client_address_prefers_fly_client_ip() -> None:
     assert client_address(request) == "203.0.113.9"
 
 
+def test_a_name_is_limited_across_addresses_for_unknown_devices() -> None:
+    limiter = _limiter(per_name=10, per_address=10, everywhere=3)
+    for n in range(3):
+        limiter.check("Alice", f"203.0.113.{n}")
+    with pytest.raises(RateLimitExceededError, match="device you have used before"):
+        limiter.check("Alice", "203.0.113.99")
+
+
+def test_client_address_reads_an_ipv4_mapped_address_as_ipv4() -> None:
+    one = client_address(_request({"fly-client-ip": "::ffff:203.0.113.5"}, None))
+    other = client_address(_request({"fly-client-ip": "::ffff:198.51.100.9"}, None))
+    assert one == "203.0.113.5"
+    assert other == "198.51.100.9"
+
+
+def test_client_address_never_keys_by_an_unparsed_value() -> None:
+    for raw in ("garbage", "1.2.3.4, 5.6.7.8", "x" * 60_000):
+        assert client_address(_request({"fly-client-ip": raw}, None)) == "unparsed"
+
+
 def test_client_address_keys_ipv6_by_its_64() -> None:
     one = client_address(_request({"fly-client-ip": "2001:db8:1:2::1"}, None))
     other = client_address(_request({"fly-client-ip": "2001:db8:1:2:ffff::9"}, None))
@@ -85,7 +112,7 @@ def test_refusal_reads_plainly() -> None:
 
 def test_client_address_falls_back_to_the_socket_peer() -> None:
     assert client_address(_request({}, "10.0.0.1")) == "10.0.0.1"
-    assert client_address(_request({}, None)) == "unknown"
+    assert client_address(_request({}, None)) == "unparsed"
 
 
 def test_counters_from_ended_windows_are_dropped(

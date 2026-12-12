@@ -16,7 +16,8 @@ from src.interface.api.dependencies import (
     get_apple_sign_in,
     get_current_user,
 )
-from src.interface.api.routes.auth import make_token_factory, set_session_cookie
+from src.interface.api.known_device import device_of
+from src.interface.api.routes.auth import logged_in, make_token_factory
 from src.interface.api.schemas.persons import PersonResponse
 
 router = APIRouter(prefix="/auth/apple", tags=["auth"])
@@ -49,7 +50,7 @@ async def _finish(request: Request, flow: AppleFlow, sub: str) -> RedirectRespon
             apple_login, sub, create_token=make_token_factory(config)
         )
         response = RedirectResponse("/", status_code=_SEE_OTHER)
-        set_session_cookie(response, result.token, config)
+        logged_in(result, response, config, device_of(request, result.person))
         return response
 
     # The person who started the link must still be the one logged in.

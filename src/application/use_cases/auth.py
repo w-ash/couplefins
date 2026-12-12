@@ -114,16 +114,16 @@ async def change_password(
     *,
     passwords: Passwords,
     create_token: CreateToken,
-) -> str:
+) -> LoginResult:
     """Change a person's password after a check of the current one. End their
-    other sessions, and return a new session token for this one."""
+    other sessions, and return the person with a new token for this one."""
     person = await require_by_id(uow.persons.lock, person_id, "Person")
     await _require_own_password(person, current_password, passwords)
     validate_password_strength(new_password)
     updated = _with_new_password(person, await passwords.hash(new_password))
     await uow.persons.save(updated)
     await uow.commit()
-    return create_token(updated)
+    return LoginResult(person=updated, token=create_token(updated))
 
 
 async def reset_partner_password(
@@ -150,8 +150,21 @@ async def reset_partner_password(
     await uow.commit()
 
 
+async def holds_session_number(
+    uow: UnitOfWorkProtocol, name: str, person_id: UUID, session_version: int
+) -> bool:
+    """Whether the person named ``name`` is ``person_id`` at ``session_version``:
+    a known-device token for them, issued since their sessions last ended."""
+    person = await uow.persons.get_by_name(name)
+    return (
+        person is not None
+        and person.id == person_id
+        and person.session_version == session_version
+    )
+
+
 async def end_sessions(uow: UnitOfWorkProtocol, person_id: UUID) -> None:
-    """End every session a person has, on every device."""
+    """End every session a person has, and forget every device as known."""
     person = await require_by_id(uow.persons.lock, person_id, "Person")
     await uow.persons.save(evolve(person, session_version=person.session_version + 1))
     await uow.commit()

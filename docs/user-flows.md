@@ -107,6 +107,8 @@ Each person has their own login. Criteria marked *(login hardening)* ship in the
 - Given a wrong password, then I stay on the form and see "Invalid name or password"
 - Given 10 attempts for my name from one network address within 15 minutes, right or wrong, then further attempts from that address are refused until the window ends, and attempts from other addresses are unaffected *(login hardening)*
 - Given 30 attempts from one address within 15 minutes, for any names, then further attempts from it are refused until the window ends *(login hardening)*
+- Given I have logged in on this device before, when a stranger has used up those limits, even from my own network, then I still log in with my password on this device; it allows 20 attempts of its own in 15 minutes *(known device, next release)*
+- Given I change my password, my partner resets it, or I log out everywhere, then my other devices are no longer known and meet the limits above until I log in on them again *(known device, next release)*
 
 **US-AUTH-2** (v1.15.6): As a partner, I want to sign in with my Apple ID, so that I don't type a password.
 

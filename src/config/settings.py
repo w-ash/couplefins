@@ -74,11 +74,17 @@ class AuthConfig(BaseModel):
     cookie_name: str = "couplefins_session"
     cookie_secure: bool = False  # True in prod (HTTPS)
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
-    # Login attempts allowed in each window, per name from one client address
-    # and per client address. The test suite raises them.
-    login_attempts_per_name: PositiveInt = 10
+    # Password checks allowed in each window. A device without a known-device
+    # cookie for the name meets the first three; a known device meets only its
+    # own budget. The test suite raises them.
+    login_attempts_per_name: PositiveInt = 10  # per name, from one client address
     login_attempts_per_address: PositiveInt = 30
+    login_attempts_per_name_everywhere: PositiveInt = 50  # per name, all addresses
+    login_attempts_per_known_device: PositiveInt = 20
     login_window_seconds: PositiveInt = 15 * 60
+    # How long a device stays known after its last login.
+    known_device_days: PositiveInt = 90
+    known_device_cookie_name: str = "couplefins_device"
 
     @field_validator("jwt_secret")
     @classmethod

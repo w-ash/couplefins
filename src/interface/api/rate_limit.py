@@ -68,38 +68,59 @@ def client_address(request: Request) -> str:
     try:
         address = ipaddress.ip_address(raw.strip())
     except ValueError:
-        return raw or "unknown"
+        # Never a value only a client off Fly's proxy could send: all such share one key.
+        return "unparsed"
     if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
         return str(ipaddress.ip_network(f"{address}/64", strict=False))
     return str(address)
 
 
 class LoginLimiter:
-    """Limit password checks per name from one address, and per address: each
-    login, and each check of a signed-in person's own password.
+    """Limit password checks: each login, and each check of a signed-in
+    person's own password.
 
-    Every attempt counts, so a guesser cannot learn a password by spacing
-    failures between successes. No limit covers a name across addresses: the
-    login page lists the names, so such a limit would let a stranger keep a
-    person from logging in with their correct password.
+    A device without a known-device cookie for the name meets three budgets:
+    per name from its address, per address, and per name across all addresses.
+    The last slows a guesser with many addresses; a person's own known devices
+    are exempt from all three, so no stranger can keep them out. A known device
+    meets a budget of its own instead, so a stolen cookie does not give
+    unlimited guesses. Every attempt counts, right or wrong.
     """
 
     def __init__(self, config: AuthConfig) -> None:
         window = config.login_window_seconds
-        message = (
-            "Too many attempts from this network. "
-            f"Try again in {-(-window // 60)} minutes."
+        minutes = -(-window // 60)
+        network = (
+            f"Too many attempts from this network. Try again in {minutes} minutes."
         )
-        self._by_name = InMemoryRateLimiter[tuple[str, str]](
-            config.login_attempts_per_name, window, message
+        everywhere = (
+            f"Too many attempts for this name. Try again in {minutes} minutes, "
+            "or log in on a device you have used before."
+        )
+        self._by_name_at_address = InMemoryRateLimiter[tuple[str, str]](
+            config.login_attempts_per_name, window, network
         )
         self._by_address = InMemoryRateLimiter[str](
-            config.login_attempts_per_address, window, message
+            config.login_attempts_per_address, window, network
+        )
+        self._by_name = InMemoryRateLimiter[str](
+            config.login_attempts_per_name_everywhere, window, everywhere
+        )
+        self._by_device = InMemoryRateLimiter[str](
+            config.login_attempts_per_known_device, window, network
         )
 
-    def check(self, name: str, address: str) -> None:
+    def check(self, name: str, address: str, device_id: str | None = None) -> None:
+        """Count an attempt; ``device_id`` is the known device's, or None."""
+        if device_id is not None:
+            self._by_device.check(device_id)
+            return
+        key = name.strip().casefold()
         self._by_address.check(address)
-        self._by_name.check((name.strip().casefold(), address))
+        self._by_name_at_address.check((key, address))
+        self._by_name.check(key)
 
 
 @cache

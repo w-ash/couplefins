@@ -14,6 +14,8 @@ os.environ.setdefault("TRACKER__OPEN", "true")
 # Tests log in many times; a test of the login limit lowers these itself.
 os.environ.setdefault("AUTH__LOGIN_ATTEMPTS_PER_NAME", "100000")
 os.environ.setdefault("AUTH__LOGIN_ATTEMPTS_PER_ADDRESS", "100000")
+os.environ.setdefault("AUTH__LOGIN_ATTEMPTS_PER_NAME_EVERYWHERE", "100000")
+os.environ.setdefault("AUTH__LOGIN_ATTEMPTS_PER_KNOWN_DEVICE", "100000")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
