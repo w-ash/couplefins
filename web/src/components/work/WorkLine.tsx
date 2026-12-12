@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Link } from "react-router";
 import type { FirstViewLine } from "@/api/generated/model";
 import { ToneBadge } from "@/components/ToneBadge";
@@ -30,13 +30,18 @@ export function WorkLine({
   onAnswered?: (answered: Answered) => void;
   title?: ReactNode;
   id?: string;
-  /** Highlighted, as a row opened from a link. */
+  /** Highlighted and scrolled into view, as a row opened from a link. */
   lit?: boolean;
   children?: ReactNode;
 }) {
   const after = line.after && itemPath(line.after);
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (lit) ref.current?.scrollIntoView({ block: "center" });
+  }, [lit]);
   return (
     <li
+      ref={ref}
       id={id}
       className={cn(
         "space-y-2 py-2.5 transition-colors duration-300",

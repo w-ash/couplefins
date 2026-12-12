@@ -21,7 +21,7 @@ import {
 } from "@/components/work/Answer";
 import { DateForm } from "@/components/work/DateForm";
 import type { Doable } from "@/components/work/DoneButton";
-import { FirstViewSection } from "@/components/work/FirstViewSection";
+import { FirstViewSection, useFold } from "@/components/work/FirstViewSection";
 import { HeldNotes } from "@/components/work/HeldNotes";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
@@ -96,6 +96,7 @@ export function WorkProjectPage() {
   useEffect(() => {
     if (lit) setOpen(lit);
   }, [lit]);
+  const isLit = (line: FirstViewLine) => itemRowId(line.id) === lit;
   const rows: RowContext = {
     index,
     open,
@@ -206,13 +207,19 @@ export function WorkProjectPage() {
                 </SectionEmpty>
               </Card>
             )}
-            <FirstViewSection id="work-next" title="Next" items={page.next}>
+            <FirstViewSection
+              id="work-next"
+              title="Next"
+              items={page.next}
+              reveal={isLit}
+            >
               {(line) => <Row key={line.id} line={line} rows={rows} />}
             </FirstViewSection>
             <FirstViewSection
               id="work-waiting"
               title="Waiting"
               items={page.waiting}
+              reveal={isLit}
             >
               {(line) => <Row key={line.id} line={line} rows={rows} />}
             </FirstViewSection>
@@ -220,6 +227,7 @@ export function WorkProjectPage() {
               heading={page.settled_heading}
               lines={page.settled}
               rows={rows}
+              reveal={page.settled.some(isLit)}
             />
 
             <CostLines
@@ -261,17 +269,19 @@ export function WorkProjectPage() {
   );
 }
 
-/** Settled work, folded behind one line with its count. */
+/** Settled work, folded behind one line with its count; it opens for a linked row. */
 function Settled({
   heading,
   lines,
   rows,
+  reveal,
 }: {
   heading: string;
   lines: FirstViewLine[];
   rows: RowContext;
+  reveal: boolean;
 }) {
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useFold(reveal);
   const listId = useId();
   if (lines.length === 0) return null;
   return (

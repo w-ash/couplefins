@@ -143,6 +143,42 @@ describe("WorkProjectPage", () => {
     scroll.mockRestore();
   });
 
+  it.each([
+    ["past the first five in Next", "Next", "Show 1 more"],
+    ["in the folded Done group", "Done", "Show 1"],
+  ])(
+    "unfolds, scrolls to, and highlights a linked row %s",
+    async (_, section, fold) => {
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+      const chores = Array.from({ length: 5 }, (_, i) =>
+        makeLine({
+          id: `40000000-0000-0000-0000-00000000000${i}`,
+          title: `Chore ${i}`,
+        }),
+      );
+      const target = makeLine({ id: IDS.fence, title: "Paint the fence" });
+      serveWork({
+        projectPage: makeProjectPage(
+          section === "Next"
+            ? { next: [...chores, target] }
+            : { settled: [{ ...target, status: "done", badge: "Done" }] },
+        ),
+      });
+      renderProject(`#item-${IDS.fence}`);
+
+      const region = await screen.findByRole("region", { name: section });
+      const row = (await within(region).findByText("Paint the fence")).closest(
+        "li",
+      ) as HTMLElement;
+      await waitFor(() => expect(scroll.mock.contexts).toContain(row));
+      expect(row).toHaveClass("bg-primary-muted");
+      expect(
+        within(region).queryByRole("button", { name: fold }),
+      ).not.toBeInTheDocument();
+      scroll.mockRestore();
+    },
+  );
+
   it("shows the other owner a change held on her item, and who settles it", async () => {
     const tracker = makeTracker();
     tracker.items = tracker.items.map((i) =>
