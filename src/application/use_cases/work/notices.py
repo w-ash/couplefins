@@ -29,6 +29,7 @@ from attrs import define, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
+    CAPTURES,
     ITEMS,
     Actor,
     ChangeRecorder,
@@ -63,7 +64,6 @@ from src.domain.entities.work import (
 from src.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
-CAPTURES: Final = "work_captures"
 TICKED: Final = "Ticked on the daily notice"
 UNTICKED: Final = "Unticked on the daily notice"
 

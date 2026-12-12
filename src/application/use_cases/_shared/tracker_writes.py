@@ -53,6 +53,7 @@ ITEM_PLACES: Final = "work_item_places"
 PARTIES: Final = "parties"
 PLACES: Final = "places"
 PRIORITY_LISTS: Final = "priority_lists"
+CAPTURES: Final = "work_captures"
 
 # Fields a plain update may change. Type and parent move with move_item, merging with
 # merge_items, and a decision's choice with choose_options.

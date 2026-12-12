@@ -1020,6 +1020,15 @@ class TestCaptures:
                 dry_run=False,
             )
             assert again == {"error": "This capture was already filed or dismissed"}
+            listed = (await client.get("/api/v1/work/agent-changes", auth=auth)).json()
+            filing = next(c for c in listed if c["field"] == "capture")
+            undone = await client.post(
+                f"/api/v1/work/changes/{filing['id']}/undo", auth=auth
+            )
+            assert undone.json()["undone"] is True
+            assert await _filed_as(client, auth, capture) is None
+            view = (await client.get("/api/v1/work", auth=auth)).json()
+            assert [c["text"] for c in view["captures"]] == ["Base needs more gravel"]
 
     async def test_another_persons_capture_is_refused(self) -> None:
         async with mcp_app() as client:

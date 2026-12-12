@@ -7,7 +7,8 @@ deploy or restart loses nothing, since the change log is the store.
 
 An agent's change to an item a person owns can be undone in one step: when the agent's
 value is still there, the value it replaced comes back; when someone changed the field
-since, undo writes nothing and shows both. An item an agent made undoes to Dropped.
+since, undo writes nothing and shows both. An item an agent made undoes to Dropped, and
+a capture an agent filed goes back to its person's Captured list.
 The undo is a change of its own that names the one it reverses, which moves to
 ``undone``; undos are counted per token.
 """
@@ -21,6 +22,7 @@ from attrs import define, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
+    CAPTURES,
     DATES,
     ITEMS,
     ChangeRecorder,
@@ -37,6 +39,8 @@ from src.domain.entities.work import (
     DATE_KINDS,
     ITEM_TYPES,
     TrackerChange,
+    WorkItem,
+    format_ref,
     owner_of,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
@@ -160,6 +164,8 @@ async def undo_change(
     if change.record_table != ITEMS:
         raise ValidationError("Only a change to an item's field can be undone here")
     item = await require_item_for_update(uow, change.record_id)
+    if change.field == "capture":
+        return await _unfile(uow, recorder, item, change)
     made_by_agent = change.field == "ref" and change.old_value is None
     field = "status" if made_by_agent else change.field
     current = as_text(field_value(item, field))
@@ -175,6 +181,34 @@ async def undo_change(
     await uow.tracker_changes.save(evolve(change, state="undone"))
     await uow.commit()
     return UndoResult(True, change.new_value, current, as_text(restore))
+
+
+async def _unfile(
+    uow: UnitOfWorkProtocol,
+    recorder: ChangeRecorder,
+    item: WorkItem,
+    change: TrackerChange,
+) -> UndoResult:
+    """Open again the capture an agent filed onto the item; nothing when it moved on."""
+    filed = next(
+        (
+            c
+            for c in await uow.captures.list_all()
+            if c.filed_item_id == item.id and c.text == change.new_value
+        ),
+        None,
+    )
+    if filed is None:
+        return UndoResult(False, change.new_value, None, None)
+    await uow.captures.save(evolve(filed, filed_item_id=None))
+    recorder.record(ITEMS, item.id, "capture", filed.text, None, reverses=change.id)
+    recorder.record(
+        CAPTURES, filed.id, "filed_as", format_ref(item.ref), None, reverses=change.id
+    )
+    await recorder.save(uow)
+    await uow.tracker_changes.save(evolve(change, state="undone"))
+    await uow.commit()
+    return UndoResult(True, change.new_value, change.new_value, None)
 
 
 async def held_for(uow: UnitOfWorkProtocol, person_id: UUID) -> list[TrackerChange]:
