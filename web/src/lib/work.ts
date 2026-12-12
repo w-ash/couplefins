@@ -107,6 +107,17 @@ function settlers(history: ChangeResponse[]): Set<string> {
   return people;
 }
 
+/** Who decides a decision by its rule: "Either of us decides", "Bob decides". */
+export function deciderRule(
+  decision: WorkItemResponse,
+  names: Map<string, string>,
+): string {
+  const rule = decision.decided_by;
+  if (!rule || rule === NOT_RECORDED) return `${DECIDER_LABELS.either} decides`;
+  if (rule === "both") return `${DECIDER_LABELS.both} decide`;
+  return `${names.get(rule) ?? "One of us"} decides`;
+}
+
 /**
  * Who decides an open decision ("Either of us decides"), or who decided a decided or
  * final one ("Decided by Alice"), from its history; "Decider not recorded" when no
@@ -118,13 +129,7 @@ export function deciderText(
   history: ChangeResponse[] | undefined,
   names: Map<string, string>,
 ): string | null {
-  const rule = decision.decided_by;
-  if (!SETTLED.has(decision.status)) {
-    if (!rule || rule === NOT_RECORDED)
-      return `${DECIDER_LABELS.either} decides`;
-    if (rule === "both") return `${DECIDER_LABELS.both} decide`;
-    return `${names.get(rule) ?? "One of us"} decides`;
-  }
+  if (!SETTLED.has(decision.status)) return deciderRule(decision, names);
   if (!history) return null;
   const people = [...settlers(history)];
   if (people.length === 0) {
@@ -137,22 +142,25 @@ export function deciderText(
 }
 
 /**
- * When a decided or final decision was settled, and whether `personId` settled it,
- * from its history (newest first). No time when no change on record settled it.
+ * When a decided or final decision was settled, who chose it when one person did, and
+ * whether `personId` settled it, from its history (newest first). No time when no
+ * change on record settled it.
  */
 export function settlement(
   history: ChangeResponse[] | undefined,
   personId: string | null,
-): { at: string | null; byMe: boolean } {
+): { at: string | null; chooser: string | null; byMe: boolean } {
   const latest = history?.find(
     (c) =>
       c.field === "status" &&
       c.state === "applied" &&
       SETTLED.has(c.new_value ?? ""),
   );
+  const people = [...settlers(history ?? [])];
   return {
     at: latest?.at ?? null,
-    byMe: personId !== null && settlers(history ?? []).has(personId),
+    chooser: people.length === 1 ? people[0] : null,
+    byMe: personId !== null && people.includes(personId),
   };
 }
 

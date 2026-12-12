@@ -42,7 +42,7 @@ const figureClass = "text-lg font-semibold tabular-nums";
 /** The small line under a card's figure. */
 function Caption({ children }: { children: ReactNode }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-tight text-muted-foreground/70">
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-tight text-muted-foreground">
       {children}
     </p>
   );
@@ -273,7 +273,7 @@ function ImportedCard({
             Both uploaded
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-warning">
+          <span className="inline-flex items-center gap-1 text-warning-muted-foreground">
             <AlertTriangle className="size-3" />
             {plural("pending upload", pendingUploads.length)}
           </span>
@@ -292,7 +292,7 @@ function ImportedCard({
             <span>·</span>
             <Link
               to="/settings"
-              className="inline-flex items-center gap-1 text-warning underline underline-offset-2"
+              className="inline-flex items-center gap-1 text-warning-muted-foreground underline underline-offset-2"
             >
               <AlertTriangle className="size-3" />
               {plural("unmapped", unmappedCount)}

@@ -170,7 +170,7 @@ export function DashboardPage() {
   const query = useGetDashboard(params, {
     query: { refetchInterval: 5_000 },
   });
-  const { personNames, getPersonColor } = usePersonMaps(query.data?.persons);
+  const people = usePersonMaps(query.data?.persons);
 
   return (
     <Page
@@ -210,7 +210,7 @@ export function DashboardPage() {
 
               <UploadStatusRow
                 statuses={data.upload_statuses}
-                getPersonColor={getPersonColor}
+                getPersonColor={people.getPersonColor}
               />
 
               <StatsGrid
@@ -228,7 +228,7 @@ export function DashboardPage() {
               ) : (
                 <HouseholdMonthHistory
                   entries={data.month_history}
-                  personNames={personNames}
+                  people={people}
                   all={scope === "all"}
                 />
               )}

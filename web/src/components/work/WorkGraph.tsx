@@ -156,12 +156,13 @@ function Node({
         rx={1.5}
         className={STRIPE[tone]}
       />
+      {/* Each text ends in a space, so the words of one part never run into the next's. */}
       <text
         x={12}
         y={18}
         className="fill-muted-foreground text-[9.5px] font-medium uppercase tracking-wide"
       >
-        {TYPE_LABELS[item.type]}
+        {`${TYPE_LABELS[item.type]} `}
       </text>
       <text
         x={12}
@@ -173,7 +174,7 @@ function Node({
       >
         {lines.map((line, i) => (
           <tspan key={line} x={12} dy={i === 0 ? 0 : 16}>
-            {line}
+            {`${line} `}
           </tspan>
         ))}
       </text>
@@ -194,7 +195,7 @@ function Node({
     <a
       href={path}
       data-node={item.id}
-      aria-label={`${item.title}, ${TYPE_LABELS[item.type]}, ${state}`}
+      aria-label={`${TYPE_LABELS[item.type]}: ${item.title}, ${state}`}
       className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
       onClick={(event) => {
         event.preventDefault();
@@ -295,15 +296,17 @@ export function WorkGraph({
   return (
     <div className="space-y-3">
       <Legend kinds={kinds} broken={broken.length > 0} />
-      <div className="overflow-x-auto rounded-lg border border-border-muted bg-background/40 p-2">
+      <figure
+        aria-label={label}
+        className="overflow-x-auto rounded-lg border border-border-muted bg-background/40 p-2"
+      >
         <svg
-          role="img"
-          aria-label={label}
           width={layout.width}
           height={layout.height}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           className="mx-auto block font-sans"
         >
+          <title>{label}</title>
           <defs>
             {(["wait", "broken"] as const).map((kind) => (
               <marker
@@ -343,7 +346,7 @@ export function WorkGraph({
             />
           ))}
         </svg>
-      </div>
+      </figure>
       {listLinks && graph.edges.length > 0 && (
         <div>
           <DisclosureButton

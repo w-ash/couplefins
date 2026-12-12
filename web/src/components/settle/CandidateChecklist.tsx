@@ -87,7 +87,7 @@ function TransferRow({
           )}
         </p>
         {reasons.length > 0 && (
-          <p className="mt-1 text-xs text-muted-foreground/70">
+          <p className="mt-1 text-xs text-muted-foreground">
             {reasons.join(", ")}
           </p>
         )}

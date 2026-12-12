@@ -71,7 +71,7 @@ const SCOPE_BADGE_CLASSES: Record<
   string
 > = {
   household: "bg-primary-muted text-primary-muted-foreground",
-  personal: "bg-muted/50 text-muted-foreground/50",
+  personal: "bg-muted/50 text-muted-foreground",
   joint: "bg-muted text-muted-foreground",
 };
 

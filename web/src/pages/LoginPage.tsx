@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getStartAppleLoginUrl, useLogin } from "@/api/generated/auth/auth";
 import type { AuthPersonResponse } from "@/api/generated/model";
 import {
@@ -34,6 +34,12 @@ export function LoginPage({
   const appleOutcome = useAppleOutcome();
   const appleMessage = appleOutcome && APPLE_MESSAGES[appleOutcome];
   const mutation = useLogin(signedIn(onSuccess));
+  // The field is disabled while the login runs, which drops its focus; a refused
+  // password puts focus back for another try.
+  const passwordInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (mutation.isError) passwordInput.current?.focus();
+  }, [mutation.isError]);
 
   function back() {
     setSelectedName(null);
@@ -83,6 +89,7 @@ export function LoginPage({
         >
           <Field label="Password">
             <PasswordInput
+              ref={passwordInput}
               autoComplete="current-password"
               value={password}
               onChange={setPassword}

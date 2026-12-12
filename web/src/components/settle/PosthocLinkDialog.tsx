@@ -110,7 +110,7 @@ export function PosthocLinkDialog({
               {formatCurrency(settlement.amount)}
             </span>
           </p>
-          <p className="mt-2 text-xs text-muted-foreground/70">
+          <p className="mt-2 text-xs text-muted-foreground">
             Linked transactions are excluded from spending totals.
           </p>
         </>

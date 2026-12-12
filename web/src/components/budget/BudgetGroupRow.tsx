@@ -289,7 +289,6 @@ function BudgetGroupRow({
         type="button"
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50"
         aria-expanded={expanded}
-        aria-label={`${expanded ? "Collapse" : "Expand"} ${status.group_name}`}
         onClick={() => setExpanded(!expanded)}
       >
         <ExpandChevron expanded={expanded} />

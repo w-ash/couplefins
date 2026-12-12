@@ -211,7 +211,7 @@ async def _post_csv(
     csv_text: str,
     auth: CookieAuth | None,
     filename: str,
-    form: dict[str, str],
+    form: dict[str, str | list[str]],
 ) -> Response:
     return await client.post(
         path,
@@ -227,9 +227,10 @@ async def post_upload(
     auth: CookieAuth | None = None,
     *,
     filename: str = "test.csv",
-    **form: str,
+    **form: str | list[str],
 ) -> Response:
-    """POST a CSV string to the upload route; the uploader is the session's person."""
+    """POST a CSV string to the upload route as the web client does: a list sends
+    one form part per value. The uploader is the session's person."""
     return await _post_csv(client, "/api/v1/uploads/", csv_text, auth, filename, form)
 
 
@@ -239,7 +240,7 @@ async def preview_csv(
     auth: CookieAuth | None = None,
     *,
     filename: str = "test.csv",
-    **form: str,
+    **form: str | list[str],
 ) -> Response:
     """POST a CSV string to the upload preview route."""
     return await _post_csv(

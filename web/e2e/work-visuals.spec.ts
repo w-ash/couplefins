@@ -233,11 +233,11 @@ for (const vp of VIEWPORTS) {
       await shoot(page, "map-words", vp.name);
 
       await page.getByText("Drawing", { exact: true }).click();
-      const map = page.getByRole("img", { name: "Dependency map" });
+      const map = page.getByRole("figure", { name: "Dependency map" });
       await expect(map).toBeVisible();
       await expect(
         map.getByRole("link", {
-          name: new RegExp(`^${escapeRegExp(data.t("Pour the pad"))},`),
+          name: new RegExp(`: ${escapeRegExp(data.t("Pour the pad"))},`),
         }),
       ).toBeAttached();
       await expect(
@@ -299,7 +299,7 @@ for (const vp of VIEWPORTS) {
 
     test("a decision draws as a tree of its options and their work", async () => {
       await page.goto(`/work/decisions/${data.beds}`);
-      const tree = page.getByRole("img", {
+      const tree = page.getByRole("figure", {
         name: `Tree of ${data.t("Garden beds")}`,
       });
       await expect(tree).toBeVisible();
@@ -311,7 +311,7 @@ for (const vp of VIEWPORTS) {
       ]) {
         await expect(
           tree.getByRole("link", {
-            name: new RegExp(`^${escapeRegExp(data.t(title))},`),
+            name: new RegExp(`: ${escapeRegExp(data.t(title))},`),
           }),
         ).toBeAttached();
       }

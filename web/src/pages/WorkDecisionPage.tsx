@@ -28,6 +28,7 @@ import { cn } from "@/lib/cn";
 import { dotted, formatDate, formatShortDate } from "@/lib/format";
 import { useIdentityStore } from "@/lib/identity";
 import {
+  deciderRule,
   deciderText,
   itemPath,
   settlement,
@@ -60,7 +61,8 @@ export function WorkDecisionPage() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [answered, setAnswered] = useState<Answered | null>(null);
   const close = () => setEditing(null);
-  const decision = index.items.get(id);
+  const item = index.items.get(id);
+  const decision = item?.type === "decision" ? item : undefined;
   const options = decision
     ? index.children(decision.id).filter((i) => i.type === "option")
     : [];
@@ -92,7 +94,10 @@ export function WorkDecisionPage() {
       >
         {(decision) => {
           const choosing = ["open", "on_hold"].includes(decision.status);
-          const settled = ["decided", "final"].includes(decision.status);
+          // A decided decision waits on the other's confirmation; only a final one is
+          // past its decide-by and rule.
+          const final = decision.status === "final";
+          const settled = final || decision.status === "decided";
           const done = settlement(history.data, me);
           const one = decision.pick !== "any";
           const toggle = (optionId: string) =>
@@ -116,11 +121,10 @@ export function WorkDecisionPage() {
                   <StatePill state={decision.state} />
                   <p className="text-sm text-muted-foreground">
                     {dotted(
-                      !settled &&
+                      !final &&
                         decision.decide_by &&
                         `Decide by ${formatDate(decision.decide_by)}`,
-                      !settled &&
-                        deciderText(decision, history.data, index.names),
+                      !final && deciderRule(decision, index.names),
                       decision.owner_person_id &&
                         `Owner ${index.names.get(decision.owner_person_id)}`,
                     )}
@@ -132,9 +136,19 @@ export function WorkDecisionPage() {
                     options={options}
                     decider={deciderText(decision, history.data, index.names)}
                     at={done.at}
-                    waitsOnOther={decision.status === "decided" && done.byMe}
-                    other={
-                      persons.find((p) => p.id !== me)?.name ?? "the other"
+                    waiting={
+                      final
+                        ? null
+                        : {
+                            chooser: done.byMe
+                              ? "You"
+                              : done.chooser &&
+                                (index.names.get(done.chooser) ?? null),
+                            on: done.byMe
+                              ? (persons.find((p) => p.id !== me)?.name ??
+                                "the other")
+                              : "you",
+                          }
                     }
                   />
                 )}
@@ -288,46 +302,52 @@ export function WorkDecisionPage() {
   );
 }
 
-/** A settled decision's outcome: what was chosen, who decided, and when. */
+/**
+ * A settled decision's outcome: what was chosen, who decided, and when. A decided one
+ * says who chose and whose confirmation it waits on.
+ */
 function Outcome({
   decision,
   options,
   decider,
   at,
-  waitsOnOther,
-  other,
+  waiting,
 }: {
   decision: WorkItemResponse;
   options: WorkItemResponse[];
   decider: string | null;
   at: string | null;
-  waitsOnOther: boolean;
-  other: string;
+  waiting: { chooser: string | null; on: string } | null;
 }) {
   const chose = options
     .filter((o) => o.status === "decided")
     .map((o) => o.title)
     .join(", ");
+  const chooser = waiting?.chooser;
   return (
     <div className="space-y-1">
       {chose && (
-        <p className="text-base font-medium text-foreground">Chose {chose}</p>
+        <p className="text-base font-medium text-foreground">
+          {chooser ? `${chooser} chose` : "Chose"} {chose}
+        </p>
       )}
       {decision.outcome && (
         <p className="text-sm text-foreground">{decision.outcome}</p>
       )}
       <p className="text-sm text-muted-foreground">
-        {dotted(decider, at && formatShortDate(at))}
+        {dotted(
+          chooser ? !chose && `${chooser} chose` : decider,
+          at && formatShortDate(at),
+        )}
       </p>
-      {waitsOnOther && (
+      {waiting && (
         <p className="text-sm text-muted-foreground">
-          Waits on {other} to confirm.
+          Waits on {waiting.on} to confirm.
         </p>
       )}
     </div>
   );
 }
-
 interface Pick {
   type: "radio" | "checkbox";
   name: string;

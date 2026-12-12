@@ -1,6 +1,7 @@
 /** Shared setup for the e2e specs: the API as Alice and Bob, signed-in browsers, and shots. */
 
 import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import {
   type APIRequestContext,
   type Browser,
@@ -69,6 +70,18 @@ export async function post<T = string>(
   return res.json();
 }
 
+/** Uploads a Monarch CSV as the context's person. */
+export async function uploadCsv(
+  api: APIRequestContext,
+  name: string,
+  buffer: Buffer,
+) {
+  const res = await api.post("/api/v1/uploads/", {
+    multipart: { file: { name, mimeType: "text/csv", buffer } },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
 export async function signedIn(
   browser: Browser,
   as: APIRequestContext,
@@ -116,21 +129,41 @@ export async function expectNoSideScroll(page: Page) {
 }
 
 /**
- * Checks the page does not scroll sideways, then saves it, light and dark, to
- * `E2E_SHOTS`; the check runs even when that is unset.
+ * Fails, without stopping the test, on each serious or critical axe violation on the
+ * page in the color scheme it shows.
+ */
+export async function expectAccessible(page: Page, name: string) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const blocking = violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`,
+    );
+  expect.soft(blocking, `${name} accessibility`).toEqual([]);
+}
+
+/**
+ * Checks the page does not scroll sideways, then passes axe light and dark, and saves
+ * it in each scheme to `E2E_SHOTS`; the checks run even when that is unset.
  */
 export async function shoot(page: Page, name: string, width: string) {
   await expectNoSideScroll(page);
-  if (!SHOTS) return;
-  const style = await page.addStyleTag({ content: UNSCROLL });
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForFunction(
+      (dark) => document.documentElement.classList.contains("dark") === dark,
+      scheme === "dark",
+    );
+    // Let color transitions finish before reading colors.
     await page.waitForTimeout(150);
+    await expectAccessible(page, `${name} ${width} ${scheme}`);
+    if (!SHOTS) continue;
+    const style = await page.addStyleTag({ content: UNSCROLL });
     await page.screenshot({
       path: join(SHOTS, `${name}-${width}-${scheme}.png`),
       fullPage: true,
     });
+    await style.evaluate((el) => (el as Element).remove());
   }
   await page.emulateMedia({ colorScheme: "light" });
-  await style.evaluate((el) => (el as Element).remove());
 }

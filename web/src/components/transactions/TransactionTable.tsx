@@ -7,7 +7,7 @@ import {
   Pencil,
   StickyNote,
 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import type { TransactionResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { GroupKindPill, JointPill } from "@/components/GroupKindPill";
@@ -346,6 +346,11 @@ function TransactionRow({
     tx.depositor_person_id && lookups.personNames.get(tx.depositor_person_id);
   // One tint at a time: a fresh save, then the open editor, then a settlement leg.
   // An excluded row already reads as muted, so it gets no settlement tint.
+  const toggle = useRef<HTMLButtonElement>(null);
+  const closeEditor = (close: () => void) => () => {
+    close();
+    toggle.current?.focus();
+  };
   const rowTint = isSaved
     ? "bg-positive/10"
     : isExpanded
@@ -382,7 +387,19 @@ function TransactionRow({
         </td>
         <td className={cn(cellClass, "text-foreground", strike)}>
           <span className="flex items-center gap-1.5">
-            {tx.merchant}
+            {canEdit ? (
+              // The row's click opens the editor; the button lets a keyboard reach it.
+              <button
+                ref={toggle}
+                type="button"
+                aria-expanded={isExpanded}
+                className="rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {tx.merchant}
+              </button>
+            ) : (
+              tx.merchant
+            )}
             {isSaved && <Check className="size-3.5 text-positive" />}
             {tx.notes && (
               <span title={tx.notes.slice(0, 80)} className="shrink-0">
@@ -478,8 +495,8 @@ function TransactionRow({
               <TransactionEditor
                 tx={tx}
                 lookups={lookups}
-                onSaved={onSaved}
-                onCancel={onCancel}
+                onSaved={closeEditor(onSaved)}
+                onCancel={closeEditor(onCancel)}
               />
             </div>
           </td>

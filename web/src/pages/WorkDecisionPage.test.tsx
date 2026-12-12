@@ -130,6 +130,16 @@ describe("WorkDecisionPage", () => {
     expect(screen.queryByText(/decides/)).toBeNull();
   });
 
+  it("finds no decision at an item of another type", async () => {
+    serveWork();
+    renderDecision(IDS.pad);
+
+    expect(await screen.findByText("No such decision")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Record a choice" }),
+    ).toBeNull();
+  });
+
   it("says an imported decision's decider was not recorded", async () => {
     const tracker = chosenTracker();
     tracker.items = tracker.items.map((i) =>
@@ -231,7 +241,13 @@ describe("WorkDecisionPage", () => {
     const user = userEvent.setup();
     renderDecision();
 
-    expect(await screen.findByText(/Decided by Bob/)).toBeInTheDocument();
+    // Waiting on Alice, it still reads as open: its decide-by, its rule, and who chose.
+    expect(await screen.findByText(/^Bob chose/)).toBeInTheDocument();
+    expect(screen.getByText(/Decide by Dec 15/)).toHaveTextContent(
+      "Either of us decides",
+    );
+    expect(screen.getByText("Waits on you to confirm.")).toBeInTheDocument();
+    expect(screen.queryByText(/Decided by/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     let dialog = screen.getByRole("dialog");
     const confirm = within(dialog).getByRole("button", { name: "Confirm" });
@@ -402,7 +418,7 @@ describe("WorkDecisionPage", () => {
   it("draws a pick-any decision as a tree: each option with its work and state", async () => {
     serveWork({ tracker: makeVisualTracker() });
     renderDecision(V.beds);
-    const tree = await screen.findByRole("img", {
+    const tree = await screen.findByRole("figure", {
       name: "Tree of Garden beds",
     });
     for (const [title, type, state] of [
@@ -415,7 +431,7 @@ describe("WorkDecisionPage", () => {
       ["Dig the pond", "Task", "Dropped"],
     ]) {
       expect(
-        within(tree).getByRole("link", { name: `${title}, ${type}, ${state}` }),
+        within(tree).getByRole("link", { name: `${type}: ${title}, ${state}` }),
       ).toBeInTheDocument();
     }
     const edge = (from: string, to: string) =>

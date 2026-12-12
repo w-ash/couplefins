@@ -156,8 +156,8 @@ describe("BudgetPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "Select month" }),
-      ).toHaveTextContent("March 2026");
+        screen.getByRole("button", { name: "March 2026" }),
+      ).toBeInTheDocument();
     });
     // The period must be omitted, never sent as "null".
     expect(requested?.has("year")).toBe(false);
@@ -179,8 +179,8 @@ describe("BudgetPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "Select month" }),
-      ).toHaveTextContent("July 2025");
+        screen.getByRole("button", { name: "July 2025" }),
+      ).toBeInTheDocument();
     });
     expect(requested?.get("year")).toBe("2025");
     expect(requested?.get("month")).toBe("7");
@@ -189,12 +189,12 @@ describe("BudgetPage", () => {
   it("leaves the month picker inert until the month is known", async () => {
     renderWithProviders(<BudgetPage />);
 
-    expect(screen.getByRole("button", { name: "Select month" })).toBeDisabled();
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: "Select month" }),
-      ).toBeEnabled();
-    });
+    expect(
+      screen.getByRole("button", { name: "Loading month" }),
+    ).toBeDisabled();
+    expect(
+      await screen.findByRole("button", { name: "March 2026" }),
+    ).toBeEnabled();
   });
 
   it("shows empty state when no budgets exist", async () => {
@@ -384,7 +384,7 @@ describe("BudgetPage", () => {
 
     expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
+    fireEvent.click(screen.getByRole("button", { name: /^Food & Dining/ }));
 
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     expect(screen.getByText("Dining Out")).toBeInTheDocument();
@@ -402,7 +402,7 @@ describe("BudgetPage", () => {
     expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Year to date"));
-    fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
+    fireEvent.click(screen.getByRole("button", { name: /^Food & Dining/ }));
 
     // Fast Food only appears in ytd_categories — proves the YTD view reads
     // it instead of the (unchanged) monthly categories list.
@@ -421,7 +421,7 @@ describe("BudgetPage", () => {
 
     expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
+    fireEvent.click(screen.getByRole("button", { name: /^Food & Dining/ }));
 
     fireEvent.click(screen.getByText("Remove budget"));
 
@@ -449,7 +449,7 @@ describe("BudgetPage", () => {
     renderWithProviders(<BudgetPage />);
 
     expect(await screen.findByText("Food & Dining")).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Expand Food & Dining"));
+    fireEvent.click(screen.getByRole("button", { name: /^Food & Dining/ }));
     fireEvent.click(screen.getByText("Remove budget"));
     fireEvent.click(screen.getByRole("button", { name: "Remove Budget" }));
 
@@ -471,7 +471,9 @@ describe("BudgetPage", () => {
 
     renderWithProviders(<BudgetPage />);
 
-    fireEvent.click(await screen.findByLabelText("Expand Food & Dining"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Food & Dining/ }),
+    );
     fireEvent.click(screen.getByText("Edit amount"));
     fireEvent.change(screen.getByLabelText("New budget amount"), {
       target: { value: "600" },

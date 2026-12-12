@@ -15,8 +15,8 @@ describe("MonthPicker", () => {
       routerProps: { initialEntries: ["/?month=9&year=2020"] },
     });
     expect(
-      screen.getByRole("button", { name: "Select month" }),
-    ).toHaveTextContent("March 2025");
+      screen.getByRole("button", { name: "March 2025" }),
+    ).toBeInTheDocument();
   });
 
   it("opens popover on click and shows month grid", async () => {
@@ -25,7 +25,7 @@ describe("MonthPicker", () => {
       routerProps: { initialEntries: ["/?month=6&year=2026"] },
     });
 
-    await user.click(screen.getByRole("button", { name: "Select month" }));
+    await user.click(screen.getByRole("button", { name: "June 2026" }));
     const dialog = screen.getByRole("dialog", { name: "Choose month" });
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByText("Jan")).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe("MonthPicker", () => {
       routerProps: { initialEntries: ["/?month=1&year=2026"] },
     });
 
-    await user.click(screen.getByRole("button", { name: "Select month" }));
+    await user.click(screen.getByRole("button", { name: "January 2026" }));
     const dialog = screen.getByRole("dialog", { name: "Choose month" });
     expect(dialog).toBeInTheDocument();
 
@@ -59,7 +59,7 @@ describe("MonthPicker", () => {
     const user = userEvent.setup();
     renderWithProviders(<MonthPicker value={null} />);
 
-    const trigger = screen.getByRole("button", { name: "Select month" });
+    const trigger = screen.getByRole("button", { name: "Loading month" });
     expect(trigger).toBeDisabled();
 
     await user.click(trigger);
@@ -77,7 +77,7 @@ describe("MonthPicker", () => {
       </>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Select month" }));
+    await user.click(screen.getByRole("button", { name: "June 2026" }));
     const dialog = screen.getByRole("dialog", { name: "Choose month" });
     await user.click(within(dialog).getByText("Mar"));
 
@@ -91,7 +91,7 @@ describe("MonthPicker", () => {
       routerProps: { initialEntries: ["/?month=6&year=2026"] },
     });
 
-    await user.click(screen.getByRole("button", { name: "Select month" }));
+    await user.click(screen.getByRole("button", { name: "June 2026" }));
     const dialog = screen.getByRole("dialog", { name: "Choose month" });
     await user.click(within(dialog).getByText("Mar"));
 
@@ -100,7 +100,7 @@ describe("MonthPicker", () => {
     ).not.toBeInTheDocument();
     // The label follows the value the page hands back, not the pick itself.
     expect(
-      screen.getByRole("button", { name: "Select month" }),
-    ).toHaveTextContent("June 2026");
+      screen.getByRole("button", { name: "June 2026" }),
+    ).toBeInTheDocument();
   });
 });

@@ -5,8 +5,8 @@ import { useLocation } from "react-router";
 const HIGHLIGHT_MS = 2000;
 
 /**
- * Scrolls to the row the URL's hash names once the rows are drawn, and returns that row's
- * id while it is highlighted.
+ * The row id the URL's hash names, from when the rows are drawn until its highlight
+ * fades. A fold that holds the row opens for it, and the row scrolls itself into view.
  */
 export function useRowFromHash(ready: boolean): string | null {
   const { hash } = useLocation();
@@ -14,9 +14,6 @@ export function useRowFromHash(ready: boolean): string | null {
   const [lit, setLit] = useState<string | null>(null);
   useEffect(() => {
     if (!ready || !target) return;
-    const row = document.getElementById(target);
-    if (!row) return;
-    row.scrollIntoView({ block: "center" });
     setLit(target);
     const timer = setTimeout(() => setLit(null), HIGHLIGHT_MS);
     return () => clearTimeout(timer);

@@ -90,7 +90,8 @@ describe("HousePage", () => {
     expect(screen.getByText("Short by $450.00")).toBeInTheDocument();
     expect(screen.getAllByText("Tax reserve").length).toBeGreaterThan(0);
     expect(screen.getByText("estimate")).toBeInTheDocument();
-    expect(screen.getByText("Deposit")).toBeInTheDocument();
+    // The kind shows as a pill from sm up, and in the line under Who on a phone.
+    expect(screen.getAllByText("Deposit")).toHaveLength(2);
     expect(screen.getByText("Alice $300.00 · Bob $0.00")).toBeInTheDocument();
     expect(screen.getByText("60.0%")).toBeInTheDocument();
     expect(screen.getByText("4.50%")).toBeInTheDocument();
@@ -164,8 +165,13 @@ describe("HousePage", () => {
 
     const table = await screen.findByRole("table", { name: "Deposits" });
     const [, alice, bob] = within(table).getAllByRole("row");
-    expect(alice).toHaveTextContent("Alice$4,000.00$0.00$1,825.00$2,175.00");
-    expect(bob).toHaveTextContent("Bob$2,200.00$1,000.00$1,785.00$1,415.00");
+    // A phone reads Own and Gift under the owner; wider screens give them columns.
+    expect(alice).toHaveTextContent(
+      "AliceOwn $4,000.00 · Gift $0.00$4,000.00$0.00$1,825.00$2,175.00",
+    );
+    expect(bob).toHaveTextContent(
+      "BobOwn $2,200.00 · Gift $1,000.00$2,200.00$1,000.00$1,785.00$1,415.00",
+    );
   });
 
   it("says so when a list is empty", async () => {

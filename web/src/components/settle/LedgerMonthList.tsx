@@ -1,4 +1,3 @@
-import { CheckCircle2, Circle, Clock, type LucideIcon } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import type {
   LedgerMonthResponse,
@@ -6,52 +5,11 @@ import type {
 } from "@/api/generated/model";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { Section } from "@/components/Section";
-import { type People, Person } from "@/components/settle/people";
-import { ToneBadge } from "@/components/ToneBadge";
+import { MonthBalance, MonthStatus } from "@/components/settle/MonthState";
+import type { People } from "@/components/settle/people";
 import { cn } from "@/lib/cn";
-import { formatCurrency, formatMonthYear, formatShortDate } from "@/lib/format";
-import {
-  ledgerMonthKey,
-  type MonthPaidState,
-  monthPaidState,
-} from "@/lib/ledger";
-import type { Tone } from "@/lib/tone";
-
-const STATUS_CHIP: Record<
-  MonthPaidState,
-  { icon: LucideIcon; tone: Tone; label: string; dated: boolean }
-> = {
-  settled: {
-    icon: CheckCircle2,
-    tone: "primary",
-    label: "settled",
-    dated: true,
-  },
-  paid: { icon: CheckCircle2, tone: "muted", label: "paid", dated: true },
-  partial: {
-    icon: Clock,
-    tone: "warning",
-    label: "partially settled",
-    dated: false,
-  },
-  unpaid: { icon: Circle, tone: "muted", label: "unpaid", dated: false },
-};
-
-function StatusChip({
-  month,
-  paidOn,
-}: {
-  month: LedgerMonthResponse;
-  // When the newest covering payment landed.
-  paidOn: string | null;
-}) {
-  const { icon, tone, label, dated } = STATUS_CHIP[monthPaidState(month)];
-  return (
-    <ToneBadge tone={tone} icon={icon}>
-      {dated && paidOn ? `${label} ${formatShortDate(paidOn)}` : label}
-    </ToneBadge>
-  );
-}
+import { formatMonthYear } from "@/lib/format";
+import { ledgerMonthKey, newestPaymentByMonth } from "@/lib/ledger";
 
 export function LedgerMonthList({
   months,
@@ -78,21 +36,11 @@ export function LedgerMonthList({
   // nothing at all.
   emptyLabel?: string;
 }) {
-  // Newest covering payment per month, keyed by ledgerMonthKey — built once,
-  // since settlement history grows without bound.
-  const coveredDates = useMemo(() => {
-    const newest = new Map<string, string>();
-    for (const s of settlements) {
-      for (const p of s.portions ?? []) {
-        const key = ledgerMonthKey(p);
-        const prev = newest.get(key);
-        if (prev === undefined || s.settled_at > prev) {
-          newest.set(key, s.settled_at);
-        }
-      }
-    }
-    return newest;
-  }, [settlements]);
+  // Built once, since settlement history grows without bound.
+  const paidOn = useMemo(
+    () => newestPaymentByMonth(settlements),
+    [settlements],
+  );
 
   if (months.length === 0 && emptyLabel === undefined) return null;
 
@@ -110,7 +58,6 @@ export function LedgerMonthList({
         {oldestFirst.map((m) => {
           const key = ledgerMonthKey(m);
           const isExpanded = expandedKey === key;
-          const balance = m.balance;
           return (
             <div key={key}>
               <button
@@ -127,29 +74,10 @@ export function LedgerMonthList({
                   {formatMonthYear(m.year, m.month, "long")}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {balance ? (
-                    <>
-                      {/* The hero already names the year's direction — a row
-                          names its person only when it runs the other way. */}
-                      {m.runs_against_year && (
-                        <>
-                          <Person people={people} id={balance.from_person_id} />{" "}
-                          owes{" "}
-                        </>
-                      )}
-                      <span className="tabular-nums text-foreground">
-                        {formatCurrency(balance.amount)}
-                      </span>
-                    </>
-                  ) : (
-                    "No balance"
-                  )}
+                  <MonthBalance month={m} people={people} />
                 </span>
                 <span className="ml-auto">
-                  <StatusChip
-                    month={m}
-                    paidOn={coveredDates.get(key) ?? null}
-                  />
+                  <MonthStatus month={m} paidOn={paidOn.get(key) ?? null} />
                 </span>
               </button>
               {isExpanded && (

@@ -214,7 +214,7 @@ describe("changeState", () => {
 });
 
 describe("settlement", () => {
-  it("finds when a decision was settled, and whether the reader settled it", () => {
+  it("finds when a decision was settled, who chose it, and whether the reader settled it", () => {
     const history = [
       makeChange({
         at: "2026-12-09T10:00:00Z",
@@ -225,10 +225,15 @@ describe("settlement", () => {
     ];
     expect(settlement(history, "p1")).toEqual({
       at: "2026-12-09T10:00:00Z",
+      chooser: "p1",
       byMe: true,
     });
     expect(settlement(history, "p2").byMe).toBe(false);
-    expect(settlement(undefined, "p1")).toEqual({ at: null, byMe: false });
+    expect(settlement(undefined, "p1")).toEqual({
+      at: null,
+      chooser: null,
+      byMe: false,
+    });
   });
 });
 

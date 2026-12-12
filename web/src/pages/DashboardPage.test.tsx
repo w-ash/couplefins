@@ -1,7 +1,16 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { DashboardResponse } from "@/api/generated/model";
+import type {
+  DashboardResponse,
+  LedgerMonthResponse,
+  LedgerSettlementResponse,
+} from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
+import {
+  makeLedgerMonth,
+  makeLedgerSettlement,
+  makeSettleUpData,
+} from "@/test/ledger-fixtures";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
@@ -33,7 +42,7 @@ const dashboardResponse = {
   ],
   household_spending_month: 160.0,
   household_spending_ytd: 160.0,
-  // No payments yet: January's gross is carried forward in full, so the
+  // No payments yet: January's gross is unpaid in full, so the
   // outstanding balance equals it and YTD-settled is zero.
   ytd_net_settlement: {
     amount: 20.0,
@@ -74,6 +83,25 @@ const dashboardResponse = {
   finalized_at: null,
   personal: null,
 } satisfies DashboardResponse;
+
+/** Bob owes Alice `amount`. */
+function owed(amount: number) {
+  return { amount, from_person_id: BOB_ID, to_person_id: ALICE_ID };
+}
+
+/** Settle Up's ledger for the current month, whose months the history words. */
+function serveLedger(
+  months: LedgerMonthResponse[],
+  settlements: LedgerSettlementResponse[] = [],
+) {
+  server.use(
+    http.get("/api/v1/settle-up", () =>
+      HttpResponse.json(
+        makeSettleUpData({ year: 2026, month: 1, months, settlements }),
+      ),
+    ),
+  );
+}
 
 const emptyResponse = {
   scope: "household",
@@ -215,31 +243,23 @@ describe("DashboardPage", () => {
     ).toHaveAttribute("href", "/transactions?year=2026&month=1");
   });
 
-  it("shows unsettled month with pending indicator text", async () => {
-    const unsettledResponse = {
-      ...dashboardResponse,
-      month_history: [
-        {
-          ...dashboardResponse.month_history[0],
-          settlement_status: "unpaid",
-          settled_at: null,
-        },
-      ],
-    };
-    server.use(
-      http.get("/api/v1/dashboard", () => HttpResponse.json(unsettledResponse)),
-    );
-
+  it("words an unpaid month as Settle Up does", async () => {
+    serveLedger([
+      makeLedgerMonth({
+        year: 2026,
+        month: 1,
+        charged: owed(20),
+        balance: owed(20),
+        status: "unpaid",
+      }),
+    ]);
     renderWithProviders(<DashboardPage />);
 
-    await waitFor(() => {
-      const table = screen.getByRole("region", { name: "Month History" });
-      if (!table) throw new Error("Expected history container");
-      // Assert the formatted amount too — a missing settlement_remaining
-      // renders "$NaN", which /owes/ alone would still match.
-      expect(within(table).getByText(/owes .*\$20\.00/)).toBeInTheDocument();
-      expect(within(table).getByText("· carried forward")).toBeInTheDocument();
+    const table = await screen.findByRole("region", { name: "Month History" });
+    const january = await within(table).findByRole("row", {
+      name: /January 2026/,
     });
+    expect(january).toHaveTextContent("$20.00unpaid");
   });
 
   it("shows the year's balance with its covered span in the hero", async () => {
@@ -323,83 +343,74 @@ describe("DashboardPage", () => {
     });
   });
 
-  it("shows a settled month as all settled, with partial coverage flagged", async () => {
-    // One payment of $30 covered January in full ($20) and part of
-    // February ($10 of $50) — statuses derive FIFO oldest-first.
-    const ledgerResponse = {
-      ...dashboardResponse,
-      ytd_total_settled: 30.0,
-      ytd_net_settlement: {
-        amount: 40.0,
-        from_person_id: BOB_ID,
-        to_person_id: ALICE_ID,
-      },
-      settlement_year: {
-        year: 2026,
-        charged: {
-          amount: 70.0,
-          from_person_id: BOB_ID,
-          to_person_id: ALICE_ID,
-        },
-        paid: { amount: 30.0, from_person_id: BOB_ID, to_person_id: ALICE_ID },
-        balance: {
-          amount: 40.0,
-          from_person_id: BOB_ID,
-          to_person_id: ALICE_ID,
-        },
-        span: {
-          start: { year: 2026, month: 1 },
-          end: { year: 2026, month: 2 },
-        },
-      },
-      month_history: [
-        {
+  it("words settled, paid, and partly paid months as Settle Up does", async () => {
+    serveLedger(
+      [
+        makeLedgerMonth({ year: 2026, month: 1, charged: owed(20) }),
+        makeLedgerMonth({
           year: 2026,
           month: 2,
-          total_household_spending: 200.0,
-          settlement_amount: 50.0,
-          // $50 gross, $40 already applied — the row must show the $10
-          // remaining, not the gross.
-          settlement_remaining: 10.0,
-          settlement_from_person_id: BOB_ID,
-          settlement_to_person_id: ALICE_ID,
-          is_finalized: false,
-          settlement_status: "partially_settled",
-          settled_at: "2026-03-01T12:00:00Z",
-        },
-        {
+          charged: owed(50),
+          balance: owed(10),
+          status: "partially_settled",
+        }),
+        makeLedgerMonth({
           year: 2026,
-          month: 1,
-          total_household_spending: 160.0,
-          settlement_amount: 20.0,
-          settlement_remaining: 0.0,
-          settlement_from_person_id: BOB_ID,
-          settlement_to_person_id: ALICE_ID,
-          is_finalized: true,
-          settlement_status: "settled",
-          settled_at: "2026-03-01T12:00:00Z",
-        },
+          month: 3,
+          charged: owed(30),
+          // Paid $35 of $30: the balance runs back to Bob.
+          balance: {
+            amount: 5,
+            from_person_id: ALICE_ID,
+            to_person_id: BOB_ID,
+          },
+          status: "partially_settled",
+          runs_against_year: true,
+        }),
       ],
-    };
-    server.use(
-      http.get("/api/v1/dashboard", () => HttpResponse.json(ledgerResponse)),
+      [
+        makeLedgerSettlement({
+          id: "s1",
+          from_person_id: BOB_ID,
+          to_person_id: ALICE_ID,
+          settled_at: "2026-04-02T12:00:00Z",
+          portions: [
+            { year: 2026, month: 1, amount: 20 },
+            { year: 2026, month: 2, amount: 40 },
+            { year: 2026, month: 3, amount: 35 },
+          ],
+        }),
+      ],
     );
-
+    server.use(
+      http.get("/api/v1/dashboard", () =>
+        HttpResponse.json({
+          ...dashboardResponse,
+          month_history: [3, 2, 1].map((month) => ({
+            ...dashboardResponse.month_history[0],
+            month,
+            is_finalized: month === 1,
+          })),
+        }),
+      ),
+    );
     renderWithProviders(<DashboardPage />);
 
-    await waitFor(() => {
-      const table = screen.getByRole("region", { name: "Month History" });
-      if (!table) throw new Error("Expected history container");
-      expect(within(table).getByText("All settled")).toBeInTheDocument();
-      // January is locked: the lock reads as a word, not an icon alone.
-      expect(
-        within(table).getByRole("rowheader", { name: /January 2026/ }),
-      ).toHaveTextContent("Locked");
-      expect(within(table).getByText("· partial")).toBeInTheDocument();
-      // Remaining balance, not the $50 gross.
-      expect(within(table).getByText(/\$10\.00/)).toBeInTheDocument();
-      expect(within(table).queryByText(/\$50\.00/)).not.toBeInTheDocument();
-    });
+    const table = await screen.findByRole("region", { name: "Month History" });
+    const row = (name: RegExp) => within(table).findByRole("row", { name });
+    expect(await row(/January 2026/)).toHaveTextContent(
+      "No balancesettled Apr 2",
+    );
+    // January is locked: the lock reads as a word, not an icon alone.
+    expect(
+      within(table).getByRole("rowheader", { name: /January 2026/ }),
+    ).toHaveTextContent("Locked");
+    expect(await row(/February 2026/)).toHaveTextContent(
+      "$10.00partially settled",
+    );
+    expect(await row(/March 2026/)).toHaveTextContent(
+      "Alice owes $5.00paid Apr 2",
+    );
   });
 
   it("shows scope toggle with three options", async () => {

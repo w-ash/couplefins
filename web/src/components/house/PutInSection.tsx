@@ -9,6 +9,7 @@ import {
   amountHeaderCellClass,
   cellClass,
   headerCellClass,
+  phoneNoteClass,
   tableHeaderRowClass,
   wideOnlyClass,
 } from "@/lib/layout";
@@ -63,6 +64,9 @@ export function PutInSection({
               <tr key={row.kind} className="border-b border-border-muted">
                 <td className={cellClass}>
                   {CONTRIBUTION_KIND_LABELS[row.kind]}
+                  <p className={phoneNoteClass}>
+                    Total {formatCurrency(row.total)}
+                  </p>
                 </td>
                 {owners.map((o) => (
                   <td key={o.id} className={amountCellClass}>

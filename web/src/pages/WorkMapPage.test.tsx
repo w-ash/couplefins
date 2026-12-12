@@ -61,7 +61,7 @@ describe("WorkMapPage", () => {
 
   it("draws a task waiting on another project's finish, with each link", async () => {
     renderMap(`/work/map?project=all`);
-    const map = await screen.findByRole("img", { name: "Dependency map" });
+    const map = await screen.findByRole("figure", { name: "Dependency map" });
     const wait = drawnEdge(map, V.fence, V.pad);
     expect(wait).toHaveAttribute("data-kind", "blocker");
     expect(wait).toHaveAttribute("data-broken", "false");
@@ -75,14 +75,14 @@ describe("WorkMapPage", () => {
     );
     for (const title of ["Build the shed", "Fix the fence", "Pour the pad"]) {
       expect(
-        within(map).getByRole("link", { name: new RegExp(`^${title},`) }),
+        within(map).getByRole("link", { name: new RegExp(`: ${title},`) }),
       ).toBeInTheDocument();
     }
   });
 
   it("draws a link to a Dropped or Merged item in red", async () => {
     renderMap(`/work/map?project=all`);
-    const map = await screen.findByRole("img", { name: "Dependency map" });
+    const map = await screen.findByRole("figure", { name: "Dependency map" });
     for (const [from, to] of [
       [V.oldPaint, V.paint],
       [V.oldDoor, V.door],
@@ -98,16 +98,16 @@ describe("WorkMapPage", () => {
 
   it("switches between words and the drawing, and narrows to one project", async () => {
     renderMap(`/work/map?project=all`);
-    await screen.findByRole("img", { name: "Dependency map" });
+    await screen.findByRole("figure", { name: "Dependency map" });
     await userEvent.selectOptions(
       screen.getByLabelText("Show"),
       "Fix the fence",
     );
-    const map = screen.getByRole("img", { name: "Dependency map" });
+    const map = screen.getByRole("figure", { name: "Dependency map" });
     expect(drawnEdge(map, V.fence, V.pad)).not.toBeNull();
     expect(drawnEdge(map, V.oldPaint, V.paint)).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: "In words" }));
-    expect(screen.queryByRole("img", { name: "Dependency map" })).toBeNull();
+    expect(screen.queryByRole("figure", { name: "Dependency map" })).toBeNull();
     expect(wordsRow("Fence quote")).toBeDefined();
   });
 });

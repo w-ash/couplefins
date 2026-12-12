@@ -106,7 +106,7 @@ function GuideTable({
                   {row.tag}
                 </code>
               ) : (
-                <span className="text-xs italic text-muted-foreground/70">
+                <span className="text-xs italic text-muted-foreground">
                   no tag
                 </span>
               )}

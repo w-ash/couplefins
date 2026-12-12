@@ -31,7 +31,7 @@ export function FinalizationBanner({
           <span className="text-sm font-medium text-primary-muted-foreground">
             Month locked
             {finalizedAt && (
-              <span className="ml-1 font-normal text-primary-muted-foreground/70">
+              <span className="ml-1 font-normal text-primary-muted-foreground">
                 {formatFullDate(finalizedAt)}
               </span>
             )}
@@ -57,7 +57,7 @@ export function FinalizationBanner({
         <span className="text-sm text-muted-foreground">
           This month is still open for changes
         </span>
-        <p className="text-xs text-muted-foreground/70">
+        <p className="text-xs text-muted-foreground">
           Lock it once you've both reviewed and settled up.
         </p>
         {warnings.length > 0 && (

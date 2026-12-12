@@ -124,10 +124,7 @@ export function FileDropZone({
             <span className="hidden text-sm text-muted-foreground pointer-coarse:inline">
               Choose a CSV
             </span>
-            <span
-              id="dropzone-help"
-              className="text-xs text-muted-foreground/70"
-            >
+            <span id="dropzone-help" className="text-xs text-muted-foreground">
               {accept} files only
             </span>
           </>

@@ -155,10 +155,14 @@ describe("WorkPage", () => {
     );
     const notice = await screen.findByRole("status");
     expect(notice).toHaveTextContent("Marked done: Pour the pad.");
-    await user.click(within(notice).getByRole("button", { name: "Undo" }));
+    // Done is gone with its line, so focus waits on Undo, then on Close.
+    const undo = within(notice).getByRole("button", { name: "Undo" });
+    expect(undo).toHaveFocus();
+    await user.click(undo);
     await waitFor(() =>
       expect(notice).toHaveTextContent("Pour the pad is open again."),
     );
+    expect(within(notice).getByRole("button", { name: "Close" })).toHaveFocus();
     expect(undone).toBe(IDS.pad);
     expect(
       within(region("To decide")).queryByRole("button", { name: /^Done/ }),

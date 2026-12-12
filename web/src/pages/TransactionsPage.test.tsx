@@ -472,6 +472,36 @@ describe("TransactionsPage", () => {
     await waitFor(() => expect(body).toEqual({ notes: "Birthday\ndinner" }));
   });
 
+  it("refuses an amount with more than two decimals", async () => {
+    renderWithProviders(<TransactionsPage />);
+    await userEvent.click(await screen.findByText("Restaurant"));
+
+    const amount = screen.getByLabelText("Amount");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "-42.255");
+    expect(
+      screen.getByText("Enter dollars and cents, like -42.25"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+
+    await userEvent.type(amount, "{Backspace}");
+    expect(screen.queryByText(/Enter dollars and cents/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
+  });
+
+  it("opens a row from the keyboard, and returns focus to it on close", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TransactionsPage />);
+    const row = await screen.findByRole("button", { name: "Restaurant" });
+
+    row.focus();
+    await user.keyboard("{Enter}");
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(row).toHaveFocus();
+  });
+
   it("opens a row without taking focus, and clears a discuss flag in one tap", async () => {
     let body: unknown;
     server.use(
