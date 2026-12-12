@@ -10,6 +10,15 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.18.0] - 2026-12-12
+
+### Added
+
+- Agents can add and change parties and places through the MCP endpoint with `set_work_party` and `set_work_place`: name, other names, kind, and what each is part of. A name another party or place already holds is refused with that record's id, so a check that runs twice adds one record.
+- Agents can put an item at a place, or end it there, with `add_work_place` and `end_work_place`.
+- An agent names a party or place by its id, its name, or one of its other names, ignoring case and outer spaces.
+- A person's own Claude app can reach the MCP endpoint as a custom connector with an `agent-write` token. Each tool's description gives an agent with no other rules the conventions it needs: name items by title, say a change before making it, give the source as who, where, and when, put no amount in a title or field, and report each field's outcome.
+
 ## [1.17.11] - 2026-12-12
 
 ### Added
