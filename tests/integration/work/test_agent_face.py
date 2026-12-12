@@ -1116,6 +1116,28 @@ class TestUndo:
             )
             assert again.status_code == 422
 
+    async def test_only_the_items_owner_undoes_an_agent_change(self) -> None:
+        async with mcp_app() as client:
+            persons, alice = await setup_and_login(client)
+            bob = await login_as_bob(client)
+            await _project_with_task(client, alice, persons[0]["id"])
+            writer = await agent_token(client, alice, persons[0]["id"], write=True)
+            await call(
+                client, writer, "update_work_item",
+                item=await _ref(client, writer, "Level the base"),
+                changes={"lead_time_days": 4}, why="w", source="s", dry_run=False,
+            )  # fmt: skip
+            [change] = (
+                await client.get("/api/v1/work/agent-changes", auth=alice)
+            ).json()
+            assert (
+                await client.get("/api/v1/work/agent-changes", auth=bob)
+            ).json() == []
+            refused = await client.post(
+                f"/api/v1/work/changes/{change['id']}/undo", auth=bob
+            )
+            assert refused.status_code == 403
+
     async def test_agent_made_item_undoes_to_dropped_and_count_is_kept(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)

@@ -5,8 +5,9 @@ for settles it: applied, it takes effect as that person's change; refused, nothi
 changes. Either way it moves to ``settled``, with who settled it, when, and how. A
 deploy or restart loses nothing, since the change log is the store.
 
-An agent's change to an item a person owns can be undone in one step: when the agent's
-value is still there, the value it replaced comes back; when someone changed the field since, undo writes nothing and shows
+An agent's change to an item can be undone in one step by the item's owner (by either
+person when no one owns it): when the agent's value is still there, the value it
+replaced comes back; when someone changed the field since, undo writes nothing and shows
 both. Fields set and cleared together (a wait and the date asked; a firm due, its setter,
 and its miss cost) undo together, as one change. An item an agent made undoes to Dropped, and
 a capture an agent filed goes back to its person's Captured list.
@@ -155,6 +156,14 @@ class UndoResult:
     restored_value: str | None
 
 
+def _reviews(
+    person_id: UUID | None, item: WorkItem, items: Mapping[UUID, WorkItem]
+) -> bool:
+    """Whether the person reviews agent changes on the item: its owner does, and either
+    person does on an item no one owns."""
+    return owner_of(item, items) in {person_id, None}
+
+
 async def _set_together(
     uow: UnitOfWorkProtocol, change: TrackerChange
 ) -> list[TrackerChange]:
@@ -176,7 +185,7 @@ async def undo_change(
     uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID
 ) -> UndoResult:
     """Undo an agent's applied change to an item's field, with the fields its write set
-    with it, unless any of them changed since."""
+    with it, unless any of them changed since. Only the item's owner undoes."""
     recorder = ChangeRecorder.start(ctx)
     if ctx.actor.kind != "person":
         raise ForbiddenError("A person undoes an agent's change")
@@ -189,6 +198,8 @@ async def undo_change(
     items = {i.id: i for i in await uow.work_items.list_all()}
     if change.field == "capture":
         return await _unfile(uow, recorder, item, change, items)
+    if not _reviews(ctx.actor.person_id, item, items):
+        raise ForbiddenError("The item's owner undoes an agent's change on it")
     made_by_agent = change.field == "ref" and change.old_value is None
     undo: dict[str, tuple[TrackerChange, object]] = (
         {"status": (change, "dropped")}
@@ -227,14 +238,15 @@ async def _unfile(
     items: Mapping[UUID, WorkItem],
 ) -> UndoResult:
     """Open again the capture the change filed onto the item (its ``value_read`` names
-    it), when the undoing person is the capture's or owns the item; nothing when it was
-    filed elsewhere since."""
+    it), when the undoing person is the capture's or reviews the item; nothing when it
+    was filed elsewhere since."""
     if change.value_read is None:
         raise ValidationError("This filing names no capture")
     filed = await require_by_id(
         uow.captures.get_by_id, UUID(change.value_read), "Capture"
     )
-    if recorder.ctx.actor.person_id not in {filed.person_id, owner_of(item, items)}:
+    person = recorder.ctx.actor.person_id
+    if person != filed.person_id and not _reviews(person, item, items):
         raise ForbiddenError(f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own")
     if filed.filed_item_id != item.id:
         return UndoResult(False, change.new_value, None, None)
@@ -261,7 +273,7 @@ async def held_for(uow: UnitOfWorkProtocol, person_id: UUID) -> list[TrackerChan
 async def agent_changes_for(
     uow: UnitOfWorkProtocol, person_id: UUID
 ) -> list[TrackerChange]:
-    """Agent changes applied to items this person owns, newest first, with an Undo."""
+    """Agent changes applied to items this person reviews, newest first, with an Undo."""
     items = {i.id: i for i in await uow.work_items.list_all()}
     changes = await uow.tracker_changes.list_by_actor("agent")
     return [
@@ -270,7 +282,7 @@ async def agent_changes_for(
         if c.state == "applied"
         and c.record_table == ITEMS
         and c.record_id in items
-        and owner_of(items[c.record_id], items) == person_id
+        and _reviews(person_id, items[c.record_id], items)
     ]
 
 
