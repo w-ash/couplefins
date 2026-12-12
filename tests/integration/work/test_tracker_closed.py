@@ -180,7 +180,7 @@ async def test_closed_tracker_refuses_every_write(
         response = await _send(work, method, path, body)
         assert response.status_code == 409, (path, response.text)
         assert error_code(response) == "TRACKER_CLOSED"
-        assert "not open yet" in response.json()["error"]["message"]
+        assert "closed for the moment" in response.json()["error"]["message"]
 
     after = await work.tracker()
     assert after["items"] == before["items"]
@@ -198,7 +198,7 @@ async def test_closed_tracker_refuses_a_chat_write(
         {"item": ref, "title": "Gate", "why": "Asked"}, ctx
     )
 
-    with pytest.raises(TrackerClosedError, match="not open yet"):
+    with pytest.raises(TrackerClosedError, match="closed for the moment"):
         await confirm(proposal, ctx).run()
 
     assert [i["title"] for i in (await work.items()).values()] == ["Fence"]

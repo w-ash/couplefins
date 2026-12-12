@@ -138,16 +138,17 @@ class WriteContext:
 
 
 def require_open(ctx: WriteContext) -> None:
-    """Refuse the import once the tracker is open, and every other write before: the
-    import moves the old tracker in, and from then on people and agents write."""
+    """Refuse the import while the tracker is open, and every other write while it is
+    closed: the import runs only in a closed window, and people and agents write only
+    outside one."""
     is_open = get_settings().tracker.open
     if ctx.actor.kind == "import" and is_open:
         raise TrackerOpenError(
-            "The work tracker is open: the import ran when the current tracker moved in"
+            "The work tracker is open: an import runs only while it is closed"
         )
     if ctx.actor.kind != "import" and not is_open:
         raise TrackerClosedError(
-            "The work tracker is not open yet: it opens when the current tracker moves in"
+            "The work tracker is closed for the moment. Try again shortly."
         )
 
 

@@ -15,8 +15,8 @@ Errors are `{"error": {"code", "message"}}`:
 | 401 | `AUTHENTICATION_ERROR` | A missing, unknown, expired, revoked, or rotated-away token (a rotated token works for its overlap, below) |
 | 403 | `FORBIDDEN` | A token without the route's scope; a tick by a person who neither owns nor does the item |
 | 404 | `NOT_FOUND` | A ref that names no item |
-| 409 | `TRACKER_CLOSED` | A tracker write before the cutover |
-| 409 | `TRACKER_OPEN` | An import once the tracker is open |
+| 409 | `TRACKER_CLOSED` | A tracker write while the tracker is closed |
+| 409 | `TRACKER_OPEN` | An import while the tracker is open |
 | 409 | `CONFLICT` | A write that breaks a stored record, such as a capture for a `person_id` that is no person |
 | 422 | `VALIDATION_ERROR` | A refused request or row, or a body or parameter that fails its schema; the message names each failing field by path (`items.0.title: Field required`) |
 | 422 | `LOOP`, `CONSTRAINT` | A link that would close a loop; a record that breaks a stored rule |
