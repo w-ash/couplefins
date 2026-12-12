@@ -82,6 +82,10 @@ SETTLED_OUTCOMES: tuple[SettledOutcome, ...] = get_args(_SettledOutcomeValues)
 
 REF_PREFIX: Final = "W-"
 
+# ``decided_by`` of a decided or final decision whose decider the old record does not
+# name. Only the import sets it; the rules read it as no rule (either person decides).
+NOT_RECORDED: Final = "not_recorded"
+
 
 def format_ref(ref: int) -> str:
     """The ref as agents see it, ``W-<n>``. Never shown on a page."""

@@ -6,7 +6,7 @@ and the value read (rule 8), and, for writes that change the graph, takes the ad
 lock and runs the loop check (rule 1).
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Final, cast
 from uuid import UUID, uuid4
@@ -18,6 +18,7 @@ from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.config.settings import get_settings
 from src.domain.entities.work import (
+    NOT_RECORDED,
     UNFINISHED_STATUSES,
     ActorKind,
     ChangeState,
@@ -423,11 +424,16 @@ async def require_fallback(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
         as_validation_error(check_fallback, item, option)
 
 
-def check_updatable(names: Iterable[str]) -> None:
-    """Raise ValidationError for a field a plain write may not set."""
-    bad = set(names) - UPDATABLE
+def check_updatable(fields: Mapping[str, object]) -> None:
+    """Raise ValidationError for a field a plain write may not set, and for a decider
+    set to not recorded, which only the import sets."""
+    bad = set(fields) - UPDATABLE
     if bad:
         raise ValidationError(f"Cannot change {', '.join(sorted(bad))} here")
+    if fields.get("decided_by") == NOT_RECORDED:
+        raise ValidationError(
+            "Only the import records a decision's decider as not recorded"
+        )
 
 
 async def apply_item_changes(

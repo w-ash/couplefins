@@ -86,12 +86,17 @@ and adds nothing, so a batch sent twice adds nothing the second time.
   hold" or `on_hold`). Party `kind`: `person`, `firm`, `agency`, `group`, `agent`,
   `other`. Date `kind`: `start`, `finish`, `booked`, `started`.
 - A decision's `pick` defaults to `one`. Owners go on projects and decisions only.
+- `decided_by` is who may settle a decision: null (either person alone), `both`, or a
+  person's id. `not_recorded` marks a decided or final decision whose decider the old
+  record does not name; only the import sets it, and the app treats the decision as
+  settled. The Work pages and the agent tools refuse it.
 - A link's key defaults to `<item>><blocker>`; a change's to a digest of its content.
   A change's `at` is a date (midnight UTC) or a time; it keeps that date in the log.
   Every imported change is recorded as the import's.
 - Refused: a new item's former ID already in use, two records with one key, a key that
   names nothing, an option not under a decision, a decided decision with no chosen
-  option or outcome, and a batch that would close a loop.
+  option or outcome, `decided_by` `not_recorded` on anything but a decided or final
+  decision, and a batch that would close a loop.
 
 Reply:
 
@@ -183,8 +188,9 @@ Tiers: at once, `status` (`open`, `on_hold`, `done`), `doer_party_id`,
 `miss_cost`, `lead_time_days`, dates, blockers. Held for the person the token acts for:
 `owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `status` `dropped`,
 `pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, and any field
-whose `expect` no longer matches. Refused: `notes`, and `status` `decided`, `final`, or
-`merged` (an agent never chooses).
+whose `expect` no longer matches. Refused: `notes`, `status` `decided`, `final`, or
+`merged` (an agent never chooses), and `decided_by` `not_recorded` (only the import sets
+it; the whole call is refused and writes nothing).
 
 ## The read-only copy (v1.17.4)
 

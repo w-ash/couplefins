@@ -21,6 +21,7 @@ import { useSaved } from "@/lib/query-keys";
 import {
   DECIDER_LABELS,
   ITEM_DATE_FIELDS,
+  NOT_RECORDED,
   PICK_LABELS,
   SETTABLE_STATUSES,
   STATUS_LABELS,
@@ -248,6 +249,11 @@ export function ItemForm({
             <option value="">{DECIDER_LABELS.either}</option>
             <option value="both">{DECIDER_LABELS.both}</option>
             <NamedOptions records={persons} />
+            {original.decided_by === NOT_RECORDED && (
+              <option value={NOT_RECORDED} disabled>
+                {DECIDER_LABELS.not_recorded}
+              </option>
+            )}
           </Select>
           {item && (
             <Select

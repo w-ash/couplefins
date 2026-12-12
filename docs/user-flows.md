@@ -711,7 +711,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-4** (v1.17.5, proposed): As a partner, I want a page for each decision, so that I can see the options and record a choice.
 
-- Given `/work/decisions/:id`, then it shows each option with its state and the work it turns on, the decide-by date, who decides, and the fallback
+- Given `/work/decisions/:id`, then it shows each option with its state and the work it turns on, the decide-by date, who decides (an open decision) or who decided (a decided or final one, "Decider not recorded" for one imported without a decider), and the fallback
 - Given I pick an option (one, or any for a pick-any decision) and write a why, when I record the choice, then the chosen option's work turns on and the other options and their work drop, in one write
 - Given a choice is recorded, then the decision's history shows the chooser and the why
 - Given the choice cannot be recorded without a why, then "Record the choice" stays disabled until one is written

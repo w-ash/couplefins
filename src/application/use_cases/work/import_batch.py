@@ -32,6 +32,7 @@ from src.application.use_cases._shared.tracker_writes import (
     save_link,
 )
 from src.domain.entities.work import (
+    NOT_RECORDED,
     DateKind,
     ItemStatus,
     ItemType,
@@ -334,7 +335,8 @@ def _build_item(
 
 def _check_item(key: str, item: WorkItem, every: Mapping[UUID, WorkItem]) -> None:
     """The rules a constraint cannot state: the parent suits the type, a decided
-    decision names its choice, and a fallback is one of its own options."""
+    decision names its choice, a decider not recorded is a decided or final
+    decision's, and a fallback is one of its own options."""
 
     def get(item_id: UUID | None) -> WorkItem | None:
         return every.get(item_id) if item_id else None
@@ -349,6 +351,10 @@ def _check_item(key: str, item: WorkItem, every: Mapping[UUID, WorkItem]) -> Non
         ]
         if not chosen and not (item.outcome or "").strip():
             raise ValidationError(f"Item {key}: a decided decision names its choice")
+    elif item.decided_by == NOT_RECORDED:
+        raise ValidationError(
+            f"Item {key}: only a decided or final decision has a decider not recorded"
+        )
 
 
 async def import_batch(  # ruff: ignore[too-many-branches, too-many-locals, too-many-statements]

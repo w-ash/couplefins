@@ -89,6 +89,52 @@ describe("WorkDecisionPage", () => {
     ).toHaveTextContent("Order metal sheets");
   });
 
+  it("says who decides an open decision, and who decided a settled one", async () => {
+    serveWork();
+    const { unmount } = renderDecision();
+    expect(await screen.findByText(/Decide by Dec 15/)).toHaveTextContent(
+      "Either of us decides",
+    );
+    unmount();
+
+    serveWork({
+      tracker: chosenTracker(),
+      history: [
+        makeChange({
+          record_id: IDS.roof,
+          old_value: "open",
+          new_value: "final",
+        }),
+      ],
+    });
+    renderDecision();
+    expect(await screen.findByText(/Decided by Alice/)).toBeInTheDocument();
+    expect(screen.queryByText(/decides/)).toBeNull();
+  });
+
+  it("says an imported decision's decider was not recorded", async () => {
+    const tracker = chosenTracker();
+    tracker.items = tracker.items.map((i) =>
+      i.id === IDS.roof ? { ...i, decided_by: "not_recorded" } : i,
+    );
+    serveWork({
+      tracker,
+      history: [
+        makeChange({
+          record_id: IDS.roof,
+          actor_kind: "import",
+          person_id: null,
+          channel: "import",
+          old_value: null,
+          new_value: "final",
+        }),
+      ],
+    });
+    renderDecision();
+    expect(await screen.findByText(/Decider not recorded/)).toBeInTheDocument();
+    expect(screen.queryByText(/Either of us/)).toBeNull();
+  });
+
   it("records a choice with a why; the chosen work turns on and the rest drops", async () => {
     let chosen: ChooseRequest | undefined;
     serveWork();

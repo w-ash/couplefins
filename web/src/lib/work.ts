@@ -77,8 +77,60 @@ export const PICK_LABELS: Record<PickKind, string> = {
   any: "Pick any",
 };
 
-/** Who may settle a decision, besides one named person. */
-export const DECIDER_LABELS = { either: "Either of us", both: "Both of us" };
+/** `decided_by` of an imported decided or final decision whose decider the old record does not name. Only the import sets it. */
+export const NOT_RECORDED = "not_recorded";
+
+/** `decided_by` values other than one person: who may settle a decision, or not recorded. */
+export const DECIDER_LABELS = {
+  either: "Either of us",
+  both: "Both of us",
+  not_recorded: "Not recorded",
+};
+
+const SETTLED = new Set<string>(["decided", "final"]);
+
+/**
+ * The people who settled a decision since it was last open: the authors of the applied
+ * status changes to Decided or Final at the top of its history (newest first).
+ */
+function settlers(history: ChangeResponse[]): Set<string> {
+  const people = new Set<string>();
+  for (const c of history) {
+    if (c.field !== "status" || c.state !== "applied") continue;
+    if (!SETTLED.has(c.new_value ?? "")) break;
+    if (c.actor_kind === "person" && c.person_id) people.add(c.person_id);
+  }
+  return people;
+}
+
+/**
+ * Who decides an open decision ("Either of us decides"), or who decided a decided or
+ * final one ("Decided by Alice"), from its history; "Decider not recorded" when no
+ * person's choice is on record, as for an imported decision. Null while the history
+ * loads.
+ */
+export function deciderText(
+  decision: WorkItemResponse,
+  history: ChangeResponse[] | undefined,
+  names: Map<string, string>,
+): string | null {
+  const rule = decision.decided_by;
+  if (!SETTLED.has(decision.status)) {
+    if (!rule || rule === NOT_RECORDED)
+      return `${DECIDER_LABELS.either} decides`;
+    if (rule === "both") return `${DECIDER_LABELS.both} decide`;
+    return `${names.get(rule) ?? "One of us"} decides`;
+  }
+  if (!history) return null;
+  const people = [...settlers(history)];
+  if (people.length === 0) {
+    return `Decider ${DECIDER_LABELS.not_recorded.toLowerCase()}`;
+  }
+  if (people.length > 1) {
+    return `Decided by ${DECIDER_LABELS.both.toLowerCase()}`;
+  }
+  return `Decided by ${names.get(people[0]) ?? "one of us"}`;
+}
 
 export const DATE_KIND_LABELS: Record<DateKind, string> = {
   start: "Start",
@@ -232,7 +284,7 @@ const FIELD_LABELS: Record<string, string> = {
   shared_with: "Shared with",
   notes: "Notes",
   pick: "Pick",
-  decided_by: "Decided by",
+  decided_by: "Who decides",
   outcome: "Outcome",
   fallback_option_id: "Fallback",
   merged_into_id: "Merged into",
@@ -272,10 +324,13 @@ export function valueText(
   value: string | null,
   names: Map<string, string>,
 ): string {
-  if (value === null || value === "") return "none";
-  if (field === "decided_by" && value === "both") {
-    return DECIDER_LABELS.both.toLowerCase();
+  if (field === "decided_by") {
+    if (!value) return DECIDER_LABELS.either.toLowerCase();
+    if (value === "both" || value === NOT_RECORDED) {
+      return DECIDER_LABELS[value].toLowerCase();
+    }
   }
+  if (value === null || value === "") return "none";
   if (field === "pick") return PICK_LABELS[value as PickKind].toLowerCase();
   if (field === "status" && value in STATUS_LABELS) {
     return STATUS_LABELS[value as ItemStatus];

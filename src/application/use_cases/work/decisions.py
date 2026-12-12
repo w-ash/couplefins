@@ -3,7 +3,9 @@
 Choosing turns on the chosen options' work and drops the rest in one write. A decision's
 ``decided_by`` says who settles it: empty, either person alone (the choice lands Final);
 ``both``, both people (it lands Decided until the other confirms); or one person's id
-(Final when they choose, Decided when the other does). Reopening returns the options to
+(Final when they choose, Decided when the other does). ``not_recorded`` marks an
+imported decided or final decision whose decider the old record does not name: it
+settles nothing and asks no one to decide, and once reopened either person decides. Reopening returns the options to
 pending; their unstarted work goes back to waiting on the choice, and started work stays
 as it is and is flagged.
 """
@@ -19,7 +21,13 @@ from src.application.use_cases._shared.tracker_writes import (
     WriteContext,
     require_item,
 )
-from src.domain.entities.work import OPEN_STATUSES, ItemStatus, WorkItem, descendants
+from src.domain.entities.work import (
+    NOT_RECORDED,
+    OPEN_STATUSES,
+    ItemStatus,
+    WorkItem,
+    descendants,
+)
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -27,7 +35,7 @@ BOTH = "both"
 
 
 def landing_status(decision: WorkItem, chooser: UUID) -> ItemStatus:
-    if decision.decided_by is None:
+    if decision.decided_by in {None, NOT_RECORDED}:
         return "final"
     if decision.decided_by == BOTH:
         return "decided"

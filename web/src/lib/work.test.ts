@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { makeChange, makeItem } from "@/test/work-fixtures";
 import {
   changeAuthor,
   changeWords,
+  deciderText,
   itemPath,
   staleText,
   statusText,
@@ -135,5 +137,84 @@ describe("itemPath", () => {
       "/work/projects/a#item-c",
     );
     expect(itemPath({ id: "d", type: "task" })).toBeNull();
+  });
+});
+
+describe("deciderText", () => {
+  const people = new Map([
+    ["p1", "Alice"],
+    ["p2", "Bob"],
+  ]);
+  const decision = (
+    status: "open" | "decided" | "final",
+    decided_by: string | null,
+  ) => makeItem({ type: "decision", pick: "one", status, decided_by });
+  const settled = (person_id: string | null, new_value = "final") =>
+    makeChange({
+      field: "status",
+      new_value,
+      person_id,
+      actor_kind: person_id ? "person" : "import",
+    });
+
+  it("says who decides an open decision, by its rule", () => {
+    expect(deciderText(decision("open", null), [], people)).toBe(
+      "Either of us decides",
+    );
+    expect(deciderText(decision("open", "both"), [], people)).toBe(
+      "Both of us decide",
+    );
+    expect(deciderText(decision("open", "p2"), [], people)).toBe("Bob decides");
+    expect(deciderText(decision("open", "not_recorded"), [], people)).toBe(
+      "Either of us decides",
+    );
+  });
+
+  it("says who decided a settled decision, from its history", () => {
+    expect(deciderText(decision("final", null), [settled("p1")], people)).toBe(
+      "Decided by Alice",
+    );
+    expect(
+      deciderText(
+        decision("final", "both"),
+        [settled("p2"), settled("p1", "decided")],
+        people,
+      ),
+    ).toBe("Decided by both of us");
+    expect(
+      deciderText(
+        decision("decided", null),
+        [settled("p2", "decided"), settled("p1", "open"), settled("p1")],
+        people,
+      ),
+    ).toBe("Decided by Bob");
+  });
+
+  it("says the decider was not recorded when no person's choice is on record", () => {
+    expect(
+      deciderText(decision("final", "not_recorded"), [settled(null)], people),
+    ).toBe("Decider not recorded");
+    expect(deciderText(decision("decided", null), [], people)).toBe(
+      "Decider not recorded",
+    );
+  });
+
+  it("waits for the history of a settled decision", () => {
+    expect(deciderText(decision("final", null), undefined, people)).toBeNull();
+  });
+
+  it("words the rule in the change log", () => {
+    expect(
+      changeWords(
+        { field: "decided_by", old_value: "both", new_value: "p1" },
+        people,
+      ),
+    ).toBe("Who decides: both of us → Alice");
+    expect(
+      changeWords(
+        { field: "decided_by", old_value: null, new_value: "not_recorded" },
+        people,
+      ),
+    ).toBe("Who decides: not recorded");
   });
 });

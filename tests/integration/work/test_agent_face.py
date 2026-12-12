@@ -568,6 +568,38 @@ class TestChangeRecordsAndTiers:
             )
             assert "notes" in notes["error"]
 
+    async def test_agent_cannot_record_a_decider_as_not_recorded(self) -> None:
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            await _project_with_task(client, auth, persons[0]["id"])
+            writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            parent = await _ref(client, writer, "Shed")
+            for tool, arguments in (
+                (
+                    "add_work_item",
+                    {
+                        "type": "decision",
+                        "title": "Which gate",
+                        "parent": parent,
+                        "fields": {"decided_by": "not_recorded"},
+                    },
+                ),
+                (
+                    "update_work_item",
+                    {"item": parent, "changes": {"decided_by": "not_recorded"}},
+                ),
+            ):
+                out = await call(
+                    client,
+                    writer,
+                    tool,
+                    **arguments,
+                    why="w",
+                    source="s",
+                    dry_run=False,
+                )
+                assert "Only the import" in out["error"]
+
     async def test_new_project_lands_proposed_and_task_applies(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)

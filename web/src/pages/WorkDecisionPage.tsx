@@ -2,6 +2,7 @@ import { Plus, Signpost } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router";
 import type { WorkItemResponse } from "@/api/generated/model";
+import { useGetHistory } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
@@ -19,7 +20,7 @@ import { StaleNote } from "@/components/work/StatusMeta";
 import { useWorkData } from "@/hooks/useWorkData";
 import { dotted, formatDate } from "@/lib/format";
 import {
-  DECIDER_LABELS,
+  deciderText,
   itemPath,
   PICK_LABELS,
   type TrackerIndex,
@@ -28,16 +29,10 @@ import {
 
 type Editing = "change" | "option" | null;
 
-/** Who settles a decision, in words. */
-function decider(decision: WorkItemResponse, index: TrackerIndex): string {
-  if (!decision.decided_by) return `${DECIDER_LABELS.either} decides`;
-  if (decision.decided_by === "both") return `${DECIDER_LABELS.both} decide`;
-  return `${index.names.get(decision.decided_by) ?? "One of us"} decides`;
-}
-
 export function WorkDecisionPage() {
   const { id = "" } = useParams();
   const { index, isLoading, error, refetch } = useWorkData();
+  const history = useGetHistory(id);
   const [editing, setEditing] = useState<Editing>(null);
   const [recorded, setRecorded] = useState<string | null>(null);
   const close = () => setEditing(null);
@@ -87,7 +82,7 @@ export function WorkDecisionPage() {
                 {dotted(
                   decision.decide_by &&
                     `Decide by ${formatDate(decision.decide_by)}`,
-                  decider(decision, index),
+                  deciderText(decision, history.data, index.names),
                   decision.owner_person_id &&
                     `Owner ${index.names.get(decision.owner_person_id)}`,
                   decision.fallback_option_id &&

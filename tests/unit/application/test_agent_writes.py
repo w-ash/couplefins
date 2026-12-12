@@ -8,7 +8,8 @@ from src.application.use_cases.work.agent_writes import (
     AgentCreateCommand,
     agent_create_item,
 )
-from src.domain.entities.work import ItemType, WorkItem
+from src.domain.entities.work import NOT_RECORDED, ItemType, WorkItem
+from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import ALICE, make_agent_context, make_work_item
 from tests.fixtures.mocks import make_mock_uow
 
@@ -74,3 +75,18 @@ async def test_dry_run_reports_proposed_and_writes_nothing() -> None:
     assert (result.item, result.status) == (None, "proposed")
     uow.work_items.save.assert_not_awaited()
     uow.commit.assert_not_awaited()
+
+
+async def test_dry_run_refuses_a_decider_not_recorded() -> None:
+    uow = _uow()
+    with pytest.raises(ValidationError, match="Only the import"):
+        await agent_create_item(
+            uow,
+            AgentCreateCommand(
+                type="decision",
+                title="Which gate",
+                parent_id=PROJECT.id,
+                ctx=make_agent_context(),
+                fields={"decided_by": NOT_RECORDED},
+            ),
+        )

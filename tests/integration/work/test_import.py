@@ -468,3 +468,57 @@ async def test_a_record_that_fails_the_schema_gets_the_ext_error(
             "message": "items.0.title: Field required",
         }
     }
+
+
+def _settled_decision(status: str, alice_id: str) -> dict[str, Any]:
+    return {
+        "owner_person_id": alice_id,
+        "key": "D9",
+        "type": "decision",
+        "title": "Which gate",
+        "status": status,
+        "parent": "J1",
+        "decided_by": "not_recorded",
+        "outcome": "A wooden gate",
+    }
+
+
+async def test_only_the_import_records_a_decider_as_not_recorded(
+    work: WorkApi,
+) -> None:
+    bearer = await importer_token(work)
+    batch = _batch(work.alice_id)
+    refused = await send_import(
+        work.client,
+        bearer,
+        {**batch, "items": [*batch["items"], _settled_decision("open", work.alice_id)]},
+    )
+    assert refused.status_code == 422
+    assert "decider not recorded" in refused.json()["error"]["message"]
+    imported = await send_import(
+        work.client,
+        bearer,
+        {
+            **batch,
+            "items": [*batch["items"], _settled_decision("final", work.alice_id)],
+        },
+    )
+    assert imported.status_code == 200, imported.text
+    work.client.cookies.clear()
+    tracker = (await work.client.get("/api/v1/work/tracker", auth=work.auth)).json()
+    [decision] = [i for i in tracker["items"] if i["title"] == "Which gate"]
+    assert (decision["status"], decision["decided_by"]) == ("final", "not_recorded")
+    view = (await work.client.get("/api/v1/work", auth=work.auth)).json()
+    assert "Which gate" not in {x["title"] for x in view["decisions_due"]["lines"]}
+    project = next(i["id"] for i in tracker["items"] if i["title"] == "Fence")
+    created = await work.post(
+        "/items",
+        {
+            "type": "decision",
+            "title": "Which latch",
+            "parent_id": project,
+            "fields": {"owner_person_id": work.alice_id, "decided_by": "not_recorded"},
+        },
+    )
+    assert created.status_code == 422
+    assert "Only the import" in created.json()["error"]["message"]

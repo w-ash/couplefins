@@ -195,6 +195,7 @@ async def agent_create_item(
         raise ValidationError(
             f"An agent does not set {', '.join(sorted(refused))} on a new item"
         )
+    check_updatable(command.fields)
     status = agent_create_status(command.type, command.proposed)
     if command.dry_run:
         return AgentCreateResult(item=None, status=status)
