@@ -12,7 +12,7 @@ For enforcement rules, see [`.claude/rules/web-design-system.md`](../.claude/rul
 
 Uses Monarch Money daily to track personal spending. Tags shared expenses with `shared` (and optional `sXX` split tags). Exports a CSV once a month. Tech comfort is high — this is a personal dev tool built by one of them.
 
-Each person uses their own laptop. Identity is set once during setup and rarely changed — Alice is always Alice on Alice's machine. The sidebar toggle exists for edge cases (showing your partner something on your screen), not daily switching.
+Each person uses their own laptop and signs in there — Alice is always Alice on Alice's machine.
 
 **Primary question**: "How much do I owe, or am I owed?"
 **Secondary**: "Are we on budget?" and "How's this year going overall?"
@@ -52,7 +52,7 @@ The couple sits down to:
 
 ## Information Architecture
 
-Eight top-level pages in the sidebar, ordered by workflow, plus a chat assistant panel:
+Nine top-level pages in the sidebar (Work only while the tracker is open), ordered by workflow, plus a chat assistant panel:
 
 | Page | Purpose | Ships in |
 |---|---|---|
@@ -86,6 +86,8 @@ One-time setup. The couple does this once and never thinks about it again.
 - Given I enter the same name twice, then I see a warning (but can proceed)
 
 **US-SETUP-2**: As a new user, I want to select which person I am so the app remembers me on this device.
+
+> **Superseded (v0.11.0)**: each person signs in with a password, or a linked Apple ID, and the session is a 7-day cookie; the app stores no identity in the browser. The setup flow now leads to setting each person's first password and signing in. Original criteria preserved below for history.
 
 - Given setup is complete, then I see a profile picker with both names as large selectable cards
 - Given I select my name, then I'm redirected to the main app and my identity persists across sessions
@@ -694,7 +696,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given the tracker is open, then Work appears in the sidebar and in the phone's More sheet, and Home leads with a Work entry, linked to `/work`, that counts what needs me and shows the line that leads Needs you ("Nothing needs you" when none does); given it is closed, then Work is absent from all three (closed: component test)
 - Given I open `/work`, then it leads with Needs you: my tasks that are late, flagged, or dated within 14 days, then Proposed items for me to say yes or no to, then my other ready or underway tasks (those that most tasks wait on first); five lines show, and "Show N more" opens the rest
 - Given Needs you, then To decide follows: open decisions I can make now, ordered by how many tasks wait on each; one I decide alone shows as a line, a shared one where Bob has chosen shows "Your move", other shared ones sit behind one "Ours to decide (n)" line, and ones that wait on other items are a count
-- Given To decide, then Projects follows: every open project with its status, its forecast (or "Not known" with its reason), and a bar of its tasks done; the newest priority list orders them step by step and the rest follow, underway first; with no list, a new project still shows, and "Add a project" sits in this section
+- Given To decide, then Projects follows: every open project with its status, its forecast (or "Not known" with its reason), and a bar of its tasks done; my newest priority list (else the newest by anyone) orders them step by step and the rest follow, underway first, then by forecast; with no list, a new project still shows, and "Add a project" sits in this section
 - Given a line, then it names what it waits on ("After: Buy posts", linked to that item, or "Waits on: Oak Fence Co, asked Dec 1") and shows a state only where its section does not already say it (coral for Late only)
 - Given a flagged line, then it names the date that passed and the next step ("Finish date Nov 27 passed. Still on? New date?"), in the same words as the project page and the daily notice; a started date never raises it
 - Given statuses that came from the import and were not changed since, then the page says so in one line ("40 statuses come from the import of Dec 11, not yet checked") instead of on each line; a line names who set its status only when that was the other person or an agent ("checker · photo · Dec 9")
@@ -936,8 +938,8 @@ A natural language assistant for quick answers without page-hopping. Optional �
 |---|---|---|---|
 | 1 | Welcome | Open app for the first time | Welcome screen with two name inputs |
 | 2 | Welcome | Enter "Alice" and "Bob", click Get Started | Both persons created |
-| 3 | Profile Picker | See two large cards | — |
-| 4 | Profile Picker | Click "Alice" | Identity stored, redirected to Upload |
+| 3 | Set Your Password | Choose a name, create a password; repeat for the other person | Both persons have a password |
+| 4 | Login | Sign in as "Alice" | Signed in; the session lasts 7 days |
 
 ### Journey 2: Solo Prep (Monthly Upload + Review)
 
