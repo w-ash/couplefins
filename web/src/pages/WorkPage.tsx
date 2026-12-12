@@ -5,27 +5,26 @@ import type {
   FirstViewProject,
   FirstViewResponse,
 } from "@/api/generated/model";
-import { useGetFirstView, useUndoDone } from "@/api/generated/work/work";
+import { useGetFirstView } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
-import { FormError } from "@/components/form";
 import { Loaded, Page } from "@/components/Page";
-import { ProgressBar } from "@/components/ProgressBar";
 import { SectionEmpty, SectionList } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
+import { type Answered, AnsweredNotice } from "@/components/work/Answer";
 import { CaptureList } from "@/components/work/CaptureList";
 import type { Doable } from "@/components/work/DoneButton";
 import { FirstViewSection, Folded } from "@/components/work/FirstViewSection";
 import { ItemForm } from "@/components/work/ItemForm";
 import { ItemTitle } from "@/components/work/ItemTitle";
 import { PriorityListForm } from "@/components/work/PriorityListForm";
-import { StaleNote } from "@/components/work/StaleNote";
+import { ProjectProgress } from "@/components/work/ProjectProgress";
+import { UndoDone } from "@/components/work/UndoNotice";
 import { WorkLine } from "@/components/work/WorkLine";
 import { useWorkData } from "@/hooks/useWorkData";
 import { dotted, plural } from "@/lib/format";
 import { actionLinkClass } from "@/lib/input-styles";
-import { useSaved } from "@/lib/query-keys";
 import { itemPath } from "@/lib/work";
 
 type OpenForm = "list" | "project" | null;
@@ -39,6 +38,7 @@ export function WorkPage() {
   const { index } = useWorkData();
   const [form, setForm] = useState<OpenForm>(null);
   const [done, setDone] = useState<Doable | null>(null);
+  const [answered, setAnswered] = useState<Answered | null>(null);
   const close = () => setForm(null);
 
   return (
@@ -51,13 +51,24 @@ export function WorkPage() {
             )}
             <ReviewNotice view={view} />
             {done && <UndoDone item={done} onClose={() => setDone(null)} />}
+            {answered && (
+              <AnsweredNotice
+                answered={answered}
+                onClose={() => setAnswered(null)}
+              />
+            )}
             <FirstViewSection
               id="work-needs-you"
               title="Needs you"
               items={view.needs_you}
             >
               {(line) => (
-                <WorkLine key={line.id} line={line} onDone={setDone} />
+                <WorkLine
+                  key={line.id}
+                  line={line}
+                  onDone={setDone}
+                  onAnswered={setAnswered}
+                />
               )}
             </FirstViewSection>
             <PriorityLink view={view} onWrite={() => setForm("list")} />
@@ -143,42 +154,6 @@ function ReviewNotice({ view }: { view: FirstViewResponse }) {
       </span>
       <span className="font-medium underline">Review</span>
     </Link>
-  );
-}
-
-/** The task just marked done, with an Undo: the status comes back unless it moved since. */
-function UndoDone({ item, onClose }: { item: Doable; onClose: () => void }) {
-  const undo = useUndoDone(useSaved("work"));
-  const state = undo.data?.state;
-  return (
-    <div
-      role="status"
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-4 py-2 text-sm"
-    >
-      <span className="text-foreground">
-        {state === "applied"
-          ? `${item.title} is open again.`
-          : state === "held"
-            ? `${item.title} changed since; your undo waits on the review page.`
-            : `Marked done: ${item.title}.`}
-      </span>
-      <span className="flex items-center gap-1">
-        {!state && (
-          <Button
-            variant="quiet"
-            tone="primary"
-            loading={undo.isPending}
-            onClick={() => undo.mutate({ itemId: item.id })}
-          >
-            Undo
-          </Button>
-        )}
-        <Button variant="quiet" onClick={onClose}>
-          Close
-        </Button>
-      </span>
-      <FormError error={undo.error} fallback="Could not undo it" />
-    </div>
   );
 }
 
@@ -291,7 +266,6 @@ function Projects({
 }
 
 function ProjectRow({ project }: { project: FirstViewProject }) {
-  const pct = project.total ? (project.done / project.total) * 100 : 0;
   return (
     <li className="space-y-1 py-2.5">
       <div className="flex items-start justify-between gap-3">
@@ -303,20 +277,7 @@ function ProjectRow({ project }: { project: FirstViewProject }) {
         </ItemTitle>
         {project.late && <ToneBadge tone="destructive">Late</ToneBadge>}
       </div>
-      {project.meta && (
-        <p className="text-sm text-muted-foreground">{project.meta}</p>
-      )}
-      <div className="flex items-center gap-3">
-        {project.total > 0 && (
-          <div className="w-24 sm:w-40">
-            <ProgressBar pct={pct} />
-          </div>
-        )}
-        <span className="text-xs tabular-nums text-muted-foreground">
-          {project.progress}
-        </span>
-      </div>
-      <StaleNote text={project.flag} />
+      <ProjectProgress project={project} />
     </li>
   );
 }

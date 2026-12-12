@@ -275,7 +275,12 @@ export function ItemForm({
           <div className="mt-2 space-y-4">
             <FieldGroup title="Dates">
               <TextField
-                label="Target"
+                label={type === "decision" ? "Decide by" : "Target"}
+                hint={
+                  type === "decision"
+                    ? "Work that needs the choice sooner sets an earlier date."
+                    : undefined
+                }
                 type="date"
                 value={draft.target}
                 onChange={set("target")}

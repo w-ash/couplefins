@@ -27,7 +27,7 @@ from src.application.use_cases.work import (
     priority_lists,
     records,
 )
-from src.application.use_cases.work.first_view import first_view
+from src.application.use_cases.work.first_view import first_view, project_page
 from src.application.use_cases.work.links import SetDateCommand
 from src.application.use_cases.work.priority_lists import StepInput
 from src.application.use_cases.work.reads import read_tracker, record_history
@@ -59,6 +59,7 @@ from src.interface.api.schemas.work import (
     PartyResponse,
     PlaceResponse,
     PriorityListResponse,
+    ProjectPageResponse,
     SetDateRequest,
     SettleRequest,
     TrackerResponse,
@@ -130,6 +131,14 @@ async def get_work_summary(user: CurrentUser) -> WorkSummaryResponse:
     """The first view's Needs you, for the Home page: its count and its first line."""
     view = await execute_use_case(first_view, user.id)
     return WorkSummaryResponse.from_domain(view)
+
+
+@router.get("/work/projects/{project_id}")
+async def get_project_page(project_id: UUID, user: CurrentUser) -> ProjectPageResponse:
+    """One project for the person reading it: its line, then its work as Next,
+    Waiting, and settled."""
+    read = await execute_use_case(read_tracker)
+    return ProjectPageResponse.from_domain(project_page(read, user.id, project_id))
 
 
 @router.get("/work/tracker")

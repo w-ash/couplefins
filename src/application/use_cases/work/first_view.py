@@ -21,6 +21,9 @@ A section with nothing in it is named in one closing line, "None recorded". A li
 what it waits on ("After: <item>", "Waits on: <party>, asked <date>"), a flag names the
 date that passed and the next step, and statuses from the import are one page line, not
 a stamp on every line.
+
+A project page (``project_page``) uses the same lines: the project's own line and its
+work as Next, Waiting, and settled.
 """
 
 from collections.abc import Callable, Iterable
@@ -29,7 +32,7 @@ from operator import itemgetter
 from typing import Final
 from uuid import UUID
 
-from attrs import define
+from attrs import define, evolve
 
 from src.application.use_cases.work.held import agent_changes_for, held_for
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
@@ -45,6 +48,7 @@ from src.domain.entities.work import (
     owner_of,
     people_of,
 )
+from src.domain.exceptions import NotFoundError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.work_status import (
     day_text,
@@ -77,7 +81,8 @@ class Line:
     say; ``waits`` what it waits on, with ``after`` the item (and ``after_project`` its
     project) when that is another item;
     ``flag`` its flags in words; ``status_note`` who set its status, when that was not
-    the reader or the import; ``can_mark_done`` whether the reader marks it done here.
+    the reader or the import; ``can_mark_done`` whether the reader marks it done here;
+    ``can_answer`` whether it is a proposal to say yes or no to.
     """
 
     item: WorkItem
@@ -91,6 +96,7 @@ class Line:
     flag: str | None = None
     status_note: str | None = None
     can_mark_done: bool = False
+    can_answer: bool = False
 
 
 @define(frozen=True, slots=True)
@@ -197,13 +203,17 @@ async def open_captures(uow: UnitOfWorkProtocol, person_id: UUID) -> list[WorkCa
     ]
 
 
-class _Words:
-    """Words for one reader's lines, as of the read."""
+class Words:
+    """Words for one reader's lines, as of the read; ``within`` is the project a page
+    shows, which its lines then leave unnamed."""
 
-    def __init__(self, read: TrackerRead, names: dict[UUID, str], reader: UUID) -> None:
+    def __init__(
+        self, read: TrackerRead, reader: UUID, within: UUID | None = None
+    ) -> None:
         self.read = read
-        self.names = names
+        self.names = read.names
         self.reader = reader
+        self.within = within
         self.today = read.now.date()
         self.last_status: dict[UUID, TrackerChange] = {}
         # Only an applied change sets the current value. A held change waits; a settled
@@ -228,7 +238,9 @@ class _Words:
         if change is None or change.actor_kind not in {"agent", "person"}:
             return None
         if change.actor_kind == "person" and (
-            change.person_id == self.reader or change.field != "status"
+            change.person_id == self.reader
+            or change.field != "status"
+            or change.old_value is None
         ):
             return None
         name = self.names.get(change.person_id) if change.person_id else None
@@ -265,7 +277,10 @@ class _Words:
             item=item,
             project=project,
             meta=dotted(
-                project.title if project and project != item else None, *details
+                project.title
+                if project and project != item and project.id != self.within
+                else None,
+                *details,
             ),
             late=view.state == "late",
             badge=badge or _BADGES.get(view.state),
@@ -275,6 +290,7 @@ class _Words:
             flag=view.note,
             status_note=self.status_note(item),
             can_mark_done=self.can_mark_done(item),
+            can_answer=item.status == "proposed",
         )
 
     def next_date(self, item: WorkItem) -> tuple[str, date] | None:
@@ -308,41 +324,50 @@ type _Key = tuple[int, int, date, datetime, str]
 _LATE, _FLAGGED, _SOON, _PROPOSED, _OTHER = range(5)
 
 
-def _needs_you(words: _Words) -> list[Line]:
-    read, today = words.read, words.today
-    soon = today + NEEDS_YOU_WITHIN
+def _task_key(words: Words, item: WorkItem) -> _Key | None:
+    """Where a live task sits among the next things to do: late, flagged, dated soon,
+    then ready or underway (those that most tasks wait on first); None when it waits."""
+    view = words.read.views[item.id]
+    found = words.next_date(item)
+    when = found[1] if found else None
+    if view.state == "late":
+        rank = _LATE
+    elif view.flags:
+        rank = _FLAGGED
+    elif when is not None and when <= words.today + NEEDS_YOU_WITHIN:
+        rank = _SOON
+    elif view.state in {"ready", "underway"}:
+        rank = _OTHER
+    else:
+        return None
+    waiting = tasks_waiting_on(words.read.tracker, item.id) if rank == _OTHER else 0
+    return (rank, -waiting, when or date.max, item.created_at, item.title)
+
+
+def _proposal(words: Words, item: WorkItem) -> tuple[_Key, Line]:
+    key = (_PROPOSED, 0, date.max, item.created_at, item.title)
+    return key, words.line(item, "Say yes or no")
+
+
+def _needs_you(words: Words) -> list[Line]:
+    read = words.read
     ranked: list[tuple[_Key, Line]] = []
     for item in read.items.values():
-        view = read.views[item.id]
         if (
             item.type != "task"
             or item.status not in UNFINISHED_STATUSES
-            or view.state == "inactive"
+            or read.views[item.id].state == "inactive"
             or words.reader not in needed_by(read, item)
         ):
             continue
-        found = words.next_date(item)
-        when = found[1] if found else None
-        if view.state == "late":
-            rank = _LATE
-        elif view.flags:
-            rank = _FLAGGED
-        elif when is not None and when <= soon:
-            rank = _SOON
-        elif view.state in {"ready", "underway"}:
-            rank = _OTHER
-        else:
-            continue
-        waiting = tasks_waiting_on(read.tracker, item.id) if rank == _OTHER else 0
-        key = (rank, -waiting, when or date.max, item.created_at, item.title)
-        ranked.append((key, words.line(item, words.dated(item))))
-    for item in proposals_for(read, words.reader):
-        key = (_PROPOSED, 0, date.max, item.created_at, item.title)
-        ranked.append((key, words.line(item, "Say yes or no")))
+        key = _task_key(words, item)
+        if key is not None:
+            ranked.append((key, words.line(item, words.dated(item))))
+    ranked.extend(_proposal(words, i) for i in proposals_for(read, words.reader))
     return [line for _, line in sorted(ranked, key=itemgetter(0))]
 
 
-def _chooser(words: _Words, decision: WorkItem) -> UUID | None:
+def _chooser(words: Words, decision: WorkItem) -> UUID | None:
     """The person whose choice made the decision Decided."""
     found = [
         c
@@ -355,7 +380,38 @@ def _chooser(words: _Words, decision: WorkItem) -> UUID | None:
     return found[-1].person_id if found else None
 
 
-def _decisions(words: _Words) -> tuple[list[Line], list[Line], int]:
+def _chose(words: Words, decision: WorkItem) -> str | None:
+    """What a settled decision chose: its chosen options, else its outcome in words."""
+    chosen = [
+        o.title
+        for o in words.read.tracker.children(decision.id)
+        if o.status == "decided"
+    ]
+    return dotted(*chosen) or decision.outcome
+
+
+def _decision_details(words: Words, decision: WorkItem) -> tuple[str | None, ...]:
+    """An open decision's decide-by and how many tasks wait on it, in words."""
+    view = words.read.views[decision.id]
+    waiting = tasks_waiting_on(words.read.tracker, decision.id)
+    return (
+        f"Decide by {words.day(view.decide_by)}" if view.decide_by else None,
+        count_of(waiting, "task waits on it", "tasks wait on it") if waiting else None,
+    )
+
+
+def _your_move(words: Words, decision: WorkItem) -> Line | None:
+    """A Decided decision the other person chose, for the reader to confirm."""
+    chooser = _chooser(words, decision)
+    if chooser is None or chooser == words.reader:
+        return None
+    chose = _chose(words, decision)
+    said = f"{words.names.get(chooser, 'The other')} chose {chose}" if chose else None
+    details = _decision_details(words, decision)
+    return words.line(decision, said, *details, badge="Your move")
+
+
+def _decisions(words: Words) -> tuple[list[Line], list[Line], int]:
     """The reader's decisions to make now, the shared ones, and how many wait on
     other items."""
     read, reader = words.read, words.reader
@@ -366,33 +422,14 @@ def _decisions(words: _Words) -> tuple[list[Line], list[Line], int]:
         if d.type != "decision":
             continue
         view = read.views[d.id]
-        waiting = tasks_waiting_on(read.tracker, d.id)
-        details = (
-            f"Decide by {words.day(view.decide_by)}" if view.decide_by else None,
-            count_of(waiting, "task waits on it", "tasks wait on it")
-            if waiting
-            else None,
+        key = (
+            -tasks_waiting_on(read.tracker, d.id),
+            view.decide_by or date.max,
+            d.title,
         )
-        key = (-waiting, view.decide_by or date.max, d.title)
         if d.status == "decided" and d.decided_by != NOT_RECORDED:
-            chooser = _chooser(words, d)
-            if chooser is not None and chooser != reader:
-                chose = (
-                    dotted(
-                        *(
-                            o.title
-                            for o in read.tracker.children(d.id)
-                            if o.status == "decided"
-                        )
-                    )
-                    or d.outcome
-                )
-                said = (
-                    f"{words.names.get(chooser, 'The other')} chose {chose}"
-                    if chose
-                    else None
-                )
-                mine.append((key, words.line(d, said, *details, badge="Your move")))
+            if (move := _your_move(words, d)) is not None:
+                mine.append((key, move))
             continue
         shared = d.decided_by in {None, NOT_RECORDED, "both"}
         if d.status != "open" or not (shared or d.decided_by == str(reader)):
@@ -400,7 +437,8 @@ def _decisions(words: _Words) -> tuple[list[Line], list[Line], int]:
         if view.state == "blocked":
             blocked += 1
             continue
-        (ours if shared else mine).append((key, words.line(d, *details)))
+        line = words.line(d, *_decision_details(words, d))
+        (ours if shared else mine).append((key, line))
     return (
         [line for _, line in sorted(mine, key=itemgetter(0))],
         [line for _, line in sorted(ours, key=itemgetter(0))],
@@ -408,7 +446,7 @@ def _decisions(words: _Words) -> tuple[list[Line], list[Line], int]:
     )
 
 
-def _project_line(words: _Words, project: WorkItem) -> ProjectLine:
+def _project_line(words: Words, project: WorkItem) -> ProjectLine:
     read = words.read
     view = read.views[project.id]
     tasks = [
@@ -448,7 +486,7 @@ def _project_line(words: _Words, project: WorkItem) -> ProjectLine:
     )
 
 
-def _projects(words: _Words, newest: PriorityList | None) -> tuple[ProjectGroup, ...]:
+def _projects(words: Words, newest: PriorityList | None) -> tuple[ProjectGroup, ...]:
     """Each step of the list with its open projects, then the other open projects."""
     read = words.read
     open_projects = {
@@ -481,7 +519,7 @@ def _projects(words: _Words, newest: PriorityList | None) -> tuple[ProjectGroup,
     return tuple(groups)
 
 
-def _imported(words: _Words) -> str | None:
+def _imported(words: Words) -> str | None:
     """One line for the open items whose status is still the import's."""
     stamps = [
         c
@@ -504,7 +542,7 @@ def _none_recorded(empty: Iterable[tuple[bool, str]]) -> str | None:
     return f"None recorded: {', '.join(named)}." if named else None
 
 
-def _next_for(words: _Words) -> str:
+def _next_for(words: Words) -> str:
     """Work for the reader, with the next date on any of their open tasks."""
     upcoming = [
         found[1]
@@ -523,7 +561,7 @@ def _next_for(words: _Words) -> str:
 
 
 def _lines(
-    words: _Words, items: Iterable[WorkItem], details: Callable[[WorkItem], str | None]
+    words: Words, items: Iterable[WorkItem], details: Callable[[WorkItem], str | None]
 ) -> tuple[Line, ...]:
     return tuple(words.line(i, details(i)) for i in items)
 
@@ -533,8 +571,8 @@ async def first_view(
 ) -> FirstView:
     """The first view for one person; ``read`` is a tracker read the caller holds."""
     read = read or await read_tracker(uow)
-    names = {p.id: p.name for p in await uow.persons.get_all()}
-    words = _Words(read, names, person_id)
+    names = read.names
+    words = Words(read, person_id)
     lists = sorted(read.priority_lists, key=lambda lst: lst.written_at, reverse=True)
     newest = next(
         (lst for lst in lists if lst.writer_person_id == person_id), None
@@ -588,4 +626,133 @@ async def first_view(
         held=len(await held_for(uow, person_id)),
         agent_changes=len(await agent_changes_for(uow, person_id)),
         captures=tuple(await open_captures(uow, person_id)),
+    )
+
+
+@define(frozen=True, slots=True)
+class ProjectPage:
+    """One project for one reader: its line, owner and target in words, and the work
+    under it as Next, Waiting, and settled (``settled_heading`` names that group)."""
+
+    project: ProjectLine
+    facts: str
+    next: tuple[Line, ...]
+    waiting: tuple[Line, ...]
+    settled: tuple[Line, ...]
+    settled_heading: str
+
+
+_SETTLED_BADGES: Final = {
+    "done": "Done",
+    "dropped": "Dropped",
+    "decided": "Decided",
+    "final": "Final",
+}
+
+
+def _behind_a_choice(read: TrackerRead, item: WorkItem) -> bool:
+    """Work under an option not chosen yet (or not chosen), unflagged: its decision's
+    page shows it."""
+    return not read.views[item.id].flags and any(
+        a.type == "option" and a.status != "decided"
+        for a in ancestors(item, read.items)
+    )
+
+
+def _settled_heading(settled: list[WorkItem]) -> str:
+    kinds = {i.type == "decision" for i in settled}
+    if kinds == {True}:
+        return "Decided"
+    return "Done" if kinds == {False} else "Decided and done"
+
+
+type _Place = tuple[bool, _Key, Line]
+
+
+def _open_decision(words: Words, item: WorkItem) -> _Place:
+    """Where an open or Decided decision sits: next (``True``) or waiting."""
+    view = words.read.views[item.id]
+    details = _decision_details(words, item)
+    when = view.decide_by or date.max
+    soon = when <= words.today + NEEDS_YOU_WITHIN or item.status == "decided"
+    waiting = tasks_waiting_on(words.read.tracker, item.id)
+    key = (_SOON if soon else _OTHER, -waiting, when, item.created_at, item.title)
+    if item.status == "decided" and _chooser(words, item) == words.reader:
+        other = next((n for p, n in words.names.items() if p != words.reader), "")
+        line = words.line(item, _chose(words, item), *details)
+        return False, key, evolve(line, waits=f"Waits on: {other} to confirm")
+    if item.status == "decided":
+        move = _your_move(words, item) or words.line(
+            item, _chose(words, item), *details, badge="Your move"
+        )
+        return True, key, move
+    return view.state not in {"blocked", "on_hold"}, key, words.line(item, *details)
+
+
+def _open_task(words: Words, item: WorkItem) -> _Place:
+    """Where a task sits: next, in the first view's order, or waiting, by date."""
+    view = words.read.views[item.id]
+    line = evolve(
+        words.line(item, words.dated(item)), can_mark_done=item.status == "open"
+    )
+    waits = view.state in {"blocked", "waiting", "on_hold"} and not view.flags
+    key = None if waits else _task_key(words, item)
+    if key is not None:
+        return True, key, line
+    when = (words.next_date(item) or ("", date.max))[1]
+    return False, (_OTHER, 0, when, item.created_at, item.title), line
+
+
+def project_page(read: TrackerRead, reader: UUID, project_id: UUID) -> ProjectPage:
+    """The project page's rule: proposals, open decisions, and live tasks the reader
+    can move now are Next, in the first view's order; blocked, waiting, and on-hold
+    work, and decisions that wait on the other's confirmation, are Waiting; settled
+    work is last, newest first. Options and work behind a pending choice show on their
+    decision's page."""
+    project = read.items.get(project_id)
+    if project is None or project.type != "project":
+        raise NotFoundError("No such project")
+    words = Words(read, reader, project_id)
+    places: list[_Place] = []
+    settled: list[WorkItem] = []
+    for item in read.tracker.descendants(project_id):
+        if (
+            item.type == "option"
+            or item.status == "merged"
+            or _behind_a_choice(read, item)
+        ):
+            continue
+        if item.status == "proposed":
+            places.append((True, *_proposal(words, item)))
+        elif item.status in _SETTLED_BADGES and (
+            item.status != "decided" or item.decided_by == NOT_RECORDED
+        ):
+            settled.append(item)
+        elif item.type == "decision":
+            places.append(_open_decision(words, item))
+        else:
+            places.append(_open_task(words, item))
+    places.sort(key=itemgetter(1))
+    last = words.last_status
+    settled.sort(
+        key=lambda i: last[i.id].at if i.id in last else i.created_at, reverse=True
+    )
+    owner = project.owner_person_id
+    return ProjectPage(
+        project=_project_line(words, project),
+        facts=dotted(
+            f"Owner {read.names.get(owner, 'not known')}" if owner else None,
+            f"Target {words.day(project.target)}" if project.target else None,
+        ),
+        next=tuple(line for ahead, _, line in places if ahead),
+        waiting=tuple(line for ahead, _, line in places if not ahead),
+        settled=tuple(
+            words.line(
+                i,
+                _chose(words, i) if i.type == "decision" else None,
+                badge=_SETTLED_BADGES[i.status],
+            )
+            for i in settled
+        ),
+        settled_heading=_settled_heading(settled),
     )

@@ -124,6 +124,26 @@ export function deciderText(
   return `Decided by ${names.get(people[0]) ?? "one of us"}`;
 }
 
+/**
+ * When a decided or final decision was settled, and whether `personId` settled it,
+ * from its history (newest first). No time when no change on record settled it.
+ */
+export function settlement(
+  history: ChangeResponse[] | undefined,
+  personId: string | null,
+): { at: string | null; byMe: boolean } {
+  const latest = history?.find(
+    (c) =>
+      c.field === "status" &&
+      c.state === "applied" &&
+      SETTLED.has(c.new_value ?? ""),
+  );
+  return {
+    at: latest?.at ?? null,
+    byMe: personId !== null && settlers(history ?? []).has(personId),
+  };
+}
+
 export const DATE_KIND_LABELS: Record<DateKind, string> = {
   start: "Start",
   finish: "Finish",
@@ -364,6 +384,30 @@ export function changeAuthor(
     return `${change.token_name} (self-declared: ${change.agent_label})`;
   }
   return change.token_name ?? change.actor_kind;
+}
+
+/**
+ * Where a change stands, when it did not simply apply: held for whom, undone, or
+ * settled by whom and how. Null for an applied change.
+ */
+export function changeState(
+  change: Pick<
+    ChangeResponse,
+    "state" | "for_person_id" | "settled_by_person_id" | "settled_outcome"
+  >,
+  names: Map<string, string>,
+): string | null {
+  const name = (id: string | null) => (id && names.get(id)) || "either of us";
+  switch (change.state) {
+    case "held":
+      return `Held for ${name(change.for_person_id)}`;
+    case "undone":
+      return "Undone";
+    case "settled":
+      return `${change.settled_outcome === "refused" ? "Refused" : "Applied"} by ${name(change.settled_by_person_id)}`;
+    default:
+      return null;
+  }
 }
 
 /** The id of an item's row on its project page, and the hash that opens the page there. */

@@ -7,7 +7,7 @@ import type {
   UpdateItemRequest,
 } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
-import { ALICE_ID } from "@/test/persons";
+import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderRoute,
@@ -20,7 +20,11 @@ import {
   IDS,
   makeChange,
   makeCostLine,
+  makeHeld,
+  makeLine,
+  makeProjectPage,
   makeRoofCosts,
+  makeTracker,
   refusal,
   serveWork,
   trackerDown,
@@ -34,21 +38,30 @@ function renderProject(hash = "") {
   });
 }
 
+/** Opens Pour the pad's row in place, for its facts and row actions. */
+async function openPad(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Pour the pad" }));
+}
+
 describe("WorkProjectPage", () => {
   beforeEach(() => {
     useIdentityStore.setState({ currentPersonId: ALICE_ID });
   });
 
-  it("lists its items with state, blockers, places, and dates with their sources", async () => {
+  it("leads with the project's line, then Next and Waiting, with what is settled folded", async () => {
     serveWork({
+      projectPage: makeProjectPage({
+        waiting: [
+          makeLine({
+            id: IDS.quote,
+            title: "Fence quote",
+            meta: "",
+            waits: "Waits on: Oak Fence Co, asked Nov 2",
+            can_mark_done: false,
+          }),
+        ],
+      }),
       history: [
-        makeChange({
-          record_id: IDS.shed,
-          field: "ref",
-          old_value: null,
-          new_value: "W-7",
-          why: "Started the shed",
-        }),
         makeChange({
           record_id: IDS.shed,
           field: "title",
@@ -58,19 +71,33 @@ describe("WorkProjectPage", () => {
         }),
       ],
     });
+    const user = userEvent.setup();
     const { container } = renderProject();
 
-    const items = await screen.findByRole("region", { name: "Items" });
-    const pad = within(items)
-      .getByText("Pour the pad")
-      .closest("li") as HTMLElement;
-    expect(pad).toHaveTextContent("Ready");
-    expect(pad).toHaveTextContent("Blocked by Shed roof");
-    expect(pad).toHaveTextContent("At Back yard");
-    expect(pad).toHaveTextContent("Finish Dec 20 (the plan)");
     expect(
-      within(items).getByRole("link", { name: "Shed roof" }),
+      await screen.findByText("Not started · Not known: 1 task has no date"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 of 3 tasks done")).toBeInTheDocument();
+    expect(screen.getByText("Owner Alice · Target Mar 1")).toBeInTheDocument();
+    const next = screen.getByRole("region", { name: "Next" });
+    expect(next).toHaveTextContent("Due Dec 20");
+    expect(
+      within(next).getByRole("link", { name: "After: Shed roof" }),
     ).toHaveAttribute("href", `/work/decisions/${IDS.roof}`);
+    expect(
+      within(next).getByRole("link", { name: "Shed roof" }),
+    ).toHaveAttribute("href", `/work/decisions/${IDS.roof}`);
+    expect(screen.getByRole("region", { name: "Waiting" })).toHaveTextContent(
+      "Waits on: Oak Fence Co, asked Nov 2",
+    );
+    const settled = screen.getByRole("region", { name: "Done" });
+    expect(settled).not.toHaveTextContent("Clear the site");
+    await user.click(within(settled).getByRole("button", { name: "Show 1" }));
+    expect(settled).toHaveTextContent("Clear the site");
+    // A row keeps Done and its title; its edits wait behind the title.
+    expect(
+      screen.queryByRole("button", { name: "Dates: Pour the pad" }),
+    ).toBeNull();
 
     const history = screen.getByRole("region", { name: "History" });
     await waitFor(() =>
@@ -79,13 +106,24 @@ describe("WorkProjectPage", () => {
     expect(container.textContent).not.toMatch(/\bW-\d+/);
   });
 
-  it("shows the project's health as a pill beside its state", async () => {
-    serveWork();
+  it("opens a task in place to its facts with sources, its actions, and its history", async () => {
+    serveWork({ history: [makeChange({ why: "Rain all week" })] });
+    const user = userEvent.setup();
     renderProject();
 
-    const health = await screen.findByText("On track");
-    expect(health).toHaveClass("bg-primary-muted");
-    expect(health.querySelector("svg")).not.toBeNull();
+    await openPad(user);
+    const pad = screen.getByRole("button", { name: "Pour the pad" });
+    expect(pad).toHaveAttribute("aria-expanded", "true");
+    const row = pad.closest("li") as HTMLElement;
+    expect(row).toHaveTextContent("Blocked by Shed roof");
+    expect(row).toHaveTextContent("At Back yard");
+    expect(row).toHaveTextContent("Finish Dec 20 (the plan)");
+    for (const action of ["Change", "Dates", "Blockers and places"]) {
+      expect(
+        within(row).getByRole("button", { name: `${action}: Pour the pad` }),
+      ).toBeInTheDocument();
+    }
+    await waitFor(() => expect(row).toHaveTextContent("Rain all week"));
   });
 
   it("opens at the linked task's row and highlights it", async () => {
@@ -93,15 +131,101 @@ describe("WorkProjectPage", () => {
     serveWork();
     renderProject(`#item-${IDS.pad}`);
 
-    const items = await screen.findByRole("region", { name: "Items" });
-    const pad = within(items)
-      .getByText("Pour the pad")
+    const next = await screen.findByRole("region", { name: "Next" });
+    const pad = within(next)
+      .getByRole("button", { name: "Pour the pad" })
       .closest("li") as HTMLElement;
     await waitFor(() => expect(scroll.mock.contexts).toContain(pad));
     expect(pad).toHaveClass("bg-primary-muted");
+    expect(
+      within(pad).getByRole("button", { name: "Pour the pad" }),
+    ).toHaveAttribute("aria-expanded", "true");
     scroll.mockRestore();
   });
 
+  it("shows the other owner a change held on her item, and who settles it", async () => {
+    const tracker = makeTracker();
+    tracker.items = tracker.items.map((i) =>
+      i.id === IDS.pad ? { ...i, held: [makeHeld()] } : i,
+    );
+    serveWork({ tracker });
+    useIdentityStore.setState({ currentPersonId: BOB_ID });
+    const { unmount } = renderProject();
+
+    const held = await screen.findByRole("list", { name: "Held changes" });
+    expect(held).toHaveTextContent(
+      "checker asks for Title: Pour the pad → Level the pad",
+    );
+    expect(held).toHaveTextContent("Held for Alice to settle.");
+    expect(within(held).queryByRole("button", { name: "Apply" })).toBeNull();
+    unmount();
+
+    let settled: unknown;
+    server.use(
+      http.post("/api/v1/work/changes/:id/settle", async ({ request }) => {
+        settled = await request.json();
+        return HttpResponse.json(makeHeld({ state: "settled" }));
+      }),
+    );
+    useIdentityStore.setState({ currentPersonId: ALICE_ID });
+    renderProject();
+    const mine = await screen.findByRole("list", { name: "Held changes" });
+    await userEvent
+      .setup()
+      .click(within(mine).getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(settled).toEqual({ apply: true }));
+  });
+
+  it("says yes or no to a proposal in one tap, with an Undo", async () => {
+    const sent: UpdateItemRequest[] = [];
+    serveWork({
+      projectPage: makeProjectPage({
+        next: [
+          makeLine({
+            id: IDS.quote,
+            title: "Stain the shed",
+            status: "proposed",
+            meta: "Say yes or no",
+            badge: "Proposed",
+            can_mark_done: false,
+            can_answer: true,
+          }),
+        ],
+      }),
+    });
+    server.use(
+      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+        sent.push((await request.json()) as UpdateItemRequest);
+        return HttpResponse.json(IDS.quote);
+      }),
+    );
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Yes: Stain the shed" }),
+    );
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("Said yes to Stain the shed.");
+    await user.click(within(notice).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(notice).toHaveTextContent(
+        "Stain the shed waits for an answer again.",
+      ),
+    );
+    expect(sent).toEqual([
+      {
+        changes: { status: "open" },
+        expect: { status: "proposed" },
+        why: "Said yes on the Work page",
+      },
+      {
+        changes: { status: "proposed" },
+        expect: { status: "open" },
+        why: "Undid an answer on the Work page",
+      },
+    ]);
+  });
   it("will not save a date move without a why", async () => {
     let sent: SetDateRequest | undefined;
     serveWork();
@@ -114,8 +238,9 @@ describe("WorkProjectPage", () => {
     const user = userEvent.setup();
     renderProject();
 
+    await openPad(user);
     await user.click(
-      await screen.findByRole("button", { name: "Dates: Pour the pad" }),
+      screen.getByRole("button", { name: "Dates: Pour the pad" }),
     );
     const dialog = screen.getByRole("dialog");
     const date = within(dialog).getByLabelText("Date");
@@ -154,8 +279,9 @@ describe("WorkProjectPage", () => {
     const user = userEvent.setup();
     renderProject();
 
+    await openPad(user);
     await user.click(
-      await screen.findByRole("button", { name: "Change: Pour the pad" }),
+      screen.getByRole("button", { name: "Change: Pour the pad" }),
     );
     const dialog = screen.getByRole("dialog");
     await user.click(
@@ -195,8 +321,9 @@ describe("WorkProjectPage", () => {
     const user = userEvent.setup();
     renderProject();
 
+    await openPad(user);
     await user.click(
-      await screen.findByRole("button", { name: "Change: Pour the pad" }),
+      screen.getByRole("button", { name: "Change: Pour the pad" }),
     );
     const dialog = screen.getByRole("dialog");
     await user.click(
@@ -233,10 +360,9 @@ describe("WorkProjectPage", () => {
     const user = userEvent.setup();
     renderProject();
 
+    await openPad(user);
     await user.click(
-      await screen.findByRole("button", {
-        name: "Links: Pour the pad",
-      }),
+      screen.getByRole("button", { name: "Blockers and places: Pour the pad" }),
     );
     const dialog = screen.getByRole("dialog");
     const why = within(dialog).getByLabelText(/^Why/);
@@ -256,7 +382,7 @@ describe("WorkProjectPage", () => {
     );
   });
 
-  it("marks an open task done in one tap", async () => {
+  it("marks an open task done in one tap, with an Undo", async () => {
     let sent: UpdateItemRequest | undefined;
     serveWork();
     server.use(
@@ -278,8 +404,11 @@ describe("WorkProjectPage", () => {
         why: "Marked done on the Work page",
       }),
     );
-    // Only open tasks offer it: not the project, a decision, or an option.
-    expect(screen.getAllByRole("button", { name: /^Done: / })).toHaveLength(3);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Marked done: Pour the pad.",
+    );
+    // The page's lines say which offer it: not the decision.
+    expect(screen.getAllByRole("button", { name: /^Done: / })).toHaveLength(1);
   });
 
   it("keeps the rarer fields behind More fields until one holds a value", async () => {

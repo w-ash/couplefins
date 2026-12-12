@@ -6,7 +6,13 @@ from uuid import UUID
 
 from attrs import define
 
-from src.application.use_cases._shared.tracker_writes import DATES, require_item
+from src.application.use_cases._shared.tracker_writes import (
+    DATES,
+    ITEMS,
+    as_text,
+    field_value,
+    require_item,
+)
 from src.domain.entities.work import (
     ItemDate,
     ItemPlace,
@@ -47,6 +53,8 @@ class TrackerRead:
     areas: Mapping[UUID, str | None]
     # The whole change log, oldest first.
     changes: tuple[TrackerChange, ...]
+    # Each person's name.
+    names: Mapping[UUID, str]
     # Each item's first recorded start and finish: the fixed baseline a timeline shows
     # a moved date against.
     baselines: Mapping[UUID, Mapping[str, date]] = {}
@@ -85,6 +93,7 @@ async def read_tracker(
         priority_lists=tuple(await uow.priority_lists.list_all()),
         areas=areas(tracker, place_areas),
         changes=tuple(changes),
+        names={p.id: p.name for p in await uow.persons.get_all()},
         baselines=baselines(changes),
     )
 
@@ -97,6 +106,34 @@ def baselines(changes: Iterable[TrackerChange]) -> dict[UUID, dict[str, date]]:
             found.setdefault(c.record_id, {}).setdefault(
                 c.field, date.fromisoformat(c.new_value)
             )
+    return found
+
+
+@define(frozen=True, slots=True)
+class HeldChange:
+    """A change held on an item, with the value its field holds now."""
+
+    change: TrackerChange
+    current: str | None
+
+
+def held_by_item(read: TrackerRead) -> dict[UUID, list[HeldChange]]:
+    """Each item's held changes, newest first, each with its field's value now."""
+    found: dict[UUID, list[HeldChange]] = {}
+    for c in reversed(read.changes):
+        item = read.items.get(c.record_id)
+        if c.state != "held" or item is None:
+            continue
+        if c.record_table == ITEMS:
+            current = as_text(field_value(item, c.field))
+        elif c.record_table == DATES:
+            dates = read.tracker.dates.get(item.id, {})
+            current = as_text(
+                next((d.value for k, d in dates.items() if k == c.field), None)
+            )
+        else:
+            continue
+        found.setdefault(item.id, []).append(HeldChange(c, current))
     return found
 
 

@@ -303,8 +303,14 @@ for (const vp of VIEWPORTS) {
       ).toBeVisible();
       await shoot(page, "decision", vp.name);
       await page.getByRole("radio", { name: data.t("Metal roof") }).check();
-      await page.getByLabel(/^Why/).fill(data.t("Lasts longer"));
-      await page.getByRole("button", { name: "Record the choice" }).click();
+      await page.getByRole("button", { name: "Record a choice" }).click();
+      const choice = page.getByRole("dialog");
+      await choice.getByLabel(/^Why/).fill(data.t("Lasts longer"));
+      await choice.getByRole("button", { name: "Record the choice" }).click();
+      await expect(choice).toBeHidden();
+      await expect(
+        page.getByText(`Chose ${data.t("Metal roof")}`),
+      ).toBeVisible();
 
       const options = section(page, "Options");
       const metal = options
@@ -337,6 +343,10 @@ for (const vp of VIEWPORTS) {
         page.getByRole("heading", { name: data.t("Build the shed") }),
       ).toBeVisible();
       await shoot(page, "project", vp.name);
+      // A task opens in place to its facts and its row actions.
+      await page
+        .getByRole("button", { name: data.t("Pour the pad"), exact: true })
+        .click();
       await page
         .getByRole("button", { name: `Dates: ${data.t("Pour the pad")}` })
         .click();
@@ -349,7 +359,7 @@ for (const vp of VIEWPORTS) {
       await dialog.getByLabel(/^Why/).fill("The concrete comes later");
       await expect(save).toBeEnabled();
       await save.click();
-      await expect(section(page, "Items")).toContainText(
+      await expect(page.locator("main")).toContainText(
         "(a call with the builder)",
       );
 
@@ -463,9 +473,7 @@ for (const vp of VIEWPORTS) {
 
       // The settled change is in the item's history with the settler.
       await page.goto(`/work/projects/${data.shed}`);
-      await expect(section(page, "Items")).toContainText(
-        data.t("Level the pad"),
-      );
+      await expect(page.locator("main")).toContainText(data.t("Level the pad"));
       const tracker = await (
         await people.alice.get("/api/v1/work/tracker")
       ).json();
@@ -493,6 +501,9 @@ for (const vp of VIEWPORTS) {
       const bob = await signedIn(browser, people.bob, size);
       const bobPage = await bob.newPage();
       await bobPage.goto(`/work/projects/${data.shed}`);
+      await bobPage
+        .getByRole("button", { name: data.t("Permit filing"), exact: true })
+        .click();
       await bobPage
         .getByRole("button", { name: `Change: ${data.t("Permit filing")}` })
         .click();
@@ -546,7 +557,13 @@ for (const vp of VIEWPORTS) {
       await page.goto(`/work/projects/${data.shed}`);
       await page
         .getByRole("button", {
-          name: `Links: ${data.t("Order metal sheets")}`,
+          name: data.t("Order metal sheets"),
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("button", {
+          name: `Blockers and places: ${data.t("Order metal sheets")}`,
         })
         .click();
       const links = page.getByRole("dialog");
@@ -556,7 +573,7 @@ for (const vp of VIEWPORTS) {
       await links.getByRole("button", { name: "Add" }).nth(1).click();
       await expect(links).toContainText(data.t("Front porch"));
       await links.getByRole("button", { name: "Done" }).click();
-      await expect(section(page, "Items")).toContainText(
+      await expect(page.locator("main")).toContainText(
         `At ${data.t("Front porch")}`,
       );
     });

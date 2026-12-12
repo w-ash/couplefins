@@ -8,7 +8,11 @@ from uuid import UUID, uuid4
 from attrs import evolve
 import pytest
 
-from src.application.use_cases.work.first_view import FirstView, first_view
+from src.application.use_cases.work.first_view import (
+    FirstView,
+    first_view,
+    project_page,
+)
 from src.application.use_cases.work.reads import read_tracker
 from src.domain.entities.work import (
     ChangeState,
@@ -20,6 +24,7 @@ from src.domain.entities.work import (
     WorkItem,
     WorkLink,
 )
+from src.domain.exceptions import NotFoundError
 from tests.fixtures.factories import ALICE, BOB, make_work_item
 from tests.fixtures.mocks import make_mock_uow
 
@@ -171,6 +176,15 @@ async def test_a_status_from_the_import_is_one_page_line() -> None:
     assert view.imported == "1 status comes from the import of Dec 1, not yet checked."
 
 
+async def test_the_other_persons_creation_is_no_status_note() -> None:
+    made = _change(MADE, "status", "open", "applied", person_id=BOB.id)
+    moved = _change(LATER, "status", "on_hold", "applied", person_id=BOB.id)
+    assert await _status_note([BASE, made]) is None
+    assert await _status_note([BASE, made, evolve(moved, old_value="open")]) == (
+        "Bob · Dec 9"
+    )
+
+
 async def test_needs_you_leads_with_late_then_flagged_then_soon_then_the_rest() -> None:
     late = _task("Late job")
     flagged = _task("Flagged job")
@@ -312,3 +326,73 @@ async def test_every_open_project_shows_underway_first_and_a_list_orders_them() 
     ]
     assert view.priority_list == listed
     assert view.priority_note == "Projects follow Bob's priority list of Dec 9."
+
+
+def _fence() -> AsyncMock:
+    """A project with work in each group: next, waiting, settled, and behind a choice."""
+    first, then = _task("Buy posts"), _task("Set the posts")
+    late = _task("Pour the footing")
+    ask = _decision("Post height", target=date(2026, 12, 20))
+    final = _decision("Rail style", status="final")
+    pending = make_work_item(
+        id=uuid4(), type="option", title="Tall", parent_id=ask.id, created_at=MADE
+    )
+    mine = _decision("Gate side", decided_by="both", status="decided")
+    items = [
+        PROJECT, first, then, late, ask, final, pending, mine,
+        _task("Paint the rails", status="on_hold"),
+        _task("Measure the run", status="done"),
+        _task("Maybe stain it", status="proposed"),
+        _task("Order tall posts", parent_id=pending.id),
+        make_work_item(
+            id=uuid4(), type="option", title="Flat", parent_id=final.id,
+            status="decided", created_at=MADE,
+        ),
+    ]  # fmt: skip
+    link = WorkLink(
+        id=uuid4(), item_id=then.id, blocker_id=first.id,
+        added_change_id=None, ended_change_id=None,
+    )  # fmt: skip
+    return _uow(
+        items,
+        changes=[_change(LATER, "status", "decided", "applied", record_id=mine.id)],
+        dates=[_date(late, "finish", date(2026, 12, 1))],
+        links=[link],
+    )
+
+
+async def test_a_project_page_groups_next_waiting_and_settled() -> None:
+    read = await read_tracker(_fence(), NOW)
+    page = project_page(read, ALICE.id, PROJECT.id)
+    assert [x.item.title for x in page.next] == [
+        "Pour the footing",
+        "Post height",
+        "Maybe stain it",
+        "Buy posts",
+    ]
+    assert page.next[1].meta == "Decide by Dec 20 · 1 task waits on it"
+    assert (page.next[2].can_answer, page.next[2].badge) == (True, "Proposed")
+    assert all(x.can_mark_done for x in (page.next[0], page.next[3]))
+    assert [x.item.title for x in page.waiting] == [
+        "Gate side",
+        "Paint the rails",
+        "Set the posts",
+    ]
+    assert page.waiting[0].waits == "Waits on: Bob to confirm"
+    assert page.waiting[2].waits == "After: Buy posts"
+    assert {(x.item.title, x.badge, x.meta) for x in page.settled} == {
+        ("Rail style", "Final", "Flat"),
+        ("Measure the run", "Done", ""),
+    }
+    assert page.settled_heading == "Decided and done"
+    assert page.facts == "Owner Alice"
+    assert page.project.progress == "1 of 5 tasks done"
+    with pytest.raises(NotFoundError):
+        project_page(read, ALICE.id, page.next[0].item.id)
+
+
+async def test_a_proposal_from_any_owner_is_answerable_on_its_page() -> None:
+    proposal = _task("Maybe stain it", status="proposed")
+    read = await read_tracker(_uow([PROJECT, proposal]), NOW)
+    [line] = project_page(read, BOB.id, PROJECT.id).next
+    assert (line.can_answer, line.meta) == (True, "Say yes or no")

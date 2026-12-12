@@ -6,6 +6,8 @@ import type {
   CostLinesResponse,
   FirstViewLine,
   FirstViewResponse,
+  HeldChangeResponse,
+  ProjectPageResponse,
   TrackerResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
@@ -43,6 +45,7 @@ export function makeLine(
     flag: null,
     status_note: null,
     can_mark_done: true,
+    can_answer: false,
     ...overrides,
   };
 }
@@ -196,6 +199,7 @@ export function makeItem(
     dates: [],
     blocker_ids: [],
     place_ids: [],
+    held: [],
     created_at: "2026-12-01T00:00:00Z",
     ...overrides,
   };
@@ -331,6 +335,82 @@ export function makeChange(
   };
 }
 
+/** A change an agent asked for that waits on Alice, with the field's value now. */
+export function makeHeld(
+  overrides: Partial<HeldChangeResponse> = {},
+): HeldChangeResponse {
+  return {
+    ...makeChange({
+      id: "60000000-0000-0000-0000-000000000009",
+      actor_kind: "agent",
+      person_id: null,
+      for_person_id: ALICE_ID,
+      token_name: "checker",
+      channel: "mcp",
+      field: "title",
+      old_value: "Pour the pad",
+      value_read: "Pour the pad",
+      new_value: "Level the pad",
+      why: "Renamed in the builder's mail",
+      source: "builder's mail",
+      state: "held",
+    }),
+    current_value: "Pour the pad",
+    ...overrides,
+  };
+}
+
+/** The shed's project page: its line, then Pour the pad and Shed roof next, one task done. */
+export function makeProjectPage(
+  overrides: Partial<ProjectPageResponse> = {},
+): ProjectPageResponse {
+  return {
+    project: {
+      id: IDS.shed,
+      title: "Build the shed",
+      meta: "Not started · Not known: 1 task has no date",
+      late: false,
+      done: 1,
+      total: 3,
+      progress: "1 of 3 tasks done",
+      flag: null,
+    },
+    facts: "Owner Alice · Target Mar 1",
+    next: [
+      makeLine({
+        meta: "Due Dec 20",
+        waits: "After: Shed roof",
+        after: {
+          id: IDS.roof,
+          type: "decision",
+          title: "Shed roof",
+          project_id: IDS.shed,
+        },
+      }),
+      makeLine({
+        id: IDS.roof,
+        type: "decision",
+        title: "Shed roof",
+        meta: "Decide by Dec 15 · 2 tasks wait on it",
+        can_mark_done: false,
+      }),
+    ],
+    waiting: [],
+    settled: [
+      makeLine({
+        id: "10000000-0000-0000-0000-000000000010",
+        title: "Clear the site",
+        status: "done",
+        meta: "",
+        badge: "Done",
+        can_mark_done: false,
+      }),
+    ],
+    settled_heading: "Done",
+    ...overrides,
+  };
+}
+
 /** A cost line from the plan model, with no figures unless given. */
 export function makeCostLine(
   overrides: Partial<CostLineOut> = {},
@@ -431,8 +511,10 @@ export function serveWork({
   agent = [] as ChangeResponse[],
   areas = NO_AREAS,
   costs = NO_COSTS,
+  projectPage = makeProjectPage(),
 } = {}) {
   server.use(
+    http.get("/api/v1/work/projects/:id", () => HttpResponse.json(projectPage)),
     http.get("/api/v1/work", () => HttpResponse.json(firstView)),
     http.get("/api/v1/work/tracker", () => HttpResponse.json(tracker)),
     http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)),

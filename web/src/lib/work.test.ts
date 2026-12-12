@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { makeChange, makeItem } from "@/test/work-fixtures";
-import { changeAuthor, changeWords, deciderText, itemPath } from "./work";
+import {
+  changeAuthor,
+  changeState,
+  changeWords,
+  deciderText,
+  itemPath,
+  settlement,
+} from "./work";
 
 const names = new Map([
   ["p1", "Alice"],
@@ -182,5 +189,44 @@ describe("deciderText", () => {
         people,
       ),
     ).toBe("Who decides: not recorded");
+  });
+});
+
+describe("changeState", () => {
+  it("says who a held change waits on, and who settled one and how", () => {
+    expect(changeState(makeChange(), names)).toBeNull();
+    expect(
+      changeState(makeChange({ state: "held", for_person_id: "p1" }), names),
+    ).toBe("Held for Alice");
+    expect(
+      changeState(
+        makeChange({
+          state: "settled",
+          settled_by_person_id: "p1",
+          settled_outcome: "refused",
+        }),
+        names,
+      ),
+    ).toBe("Refused by Alice");
+    expect(changeState(makeChange({ state: "undone" }), names)).toBe("Undone");
+  });
+});
+
+describe("settlement", () => {
+  it("finds when a decision was settled, and whether the reader settled it", () => {
+    const history = [
+      makeChange({
+        at: "2026-12-09T10:00:00Z",
+        person_id: "p1",
+        new_value: "decided",
+      }),
+      makeChange({ at: "2026-12-01T10:00:00Z", new_value: "open" }),
+    ];
+    expect(settlement(history, "p1")).toEqual({
+      at: "2026-12-09T10:00:00Z",
+      byMe: true,
+    });
+    expect(settlement(history, "p2").byMe).toBe(false);
+    expect(settlement(undefined, "p1")).toEqual({ at: null, byMe: false });
   });
 });

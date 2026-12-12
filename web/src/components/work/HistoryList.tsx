@@ -4,12 +4,7 @@ import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { formatDateTime } from "@/lib/format";
-import { changeAuthor, changeWords } from "@/lib/work";
-
-const STATE_WORDS: Record<string, string> = {
-  held: "Held",
-  undone: "Undone",
-};
+import { changeAuthor, changeState, changeWords } from "@/lib/work";
 
 interface Entry {
   key: string;
@@ -17,7 +12,7 @@ interface Entry {
   lines: string[];
 }
 
-/** Changes written together (same time, author, and why) read as one entry. */
+/** Changes written together (same time, author, why, and standing) read as one entry. */
 function entries(
   changes: ChangeResponse[],
   names: Map<string, string>,
@@ -26,7 +21,7 @@ function entries(
   for (const c of changes) {
     const words = changeWords(c, names);
     if (!words) continue;
-    const key = `${c.at}|${changeAuthor(c, names)}|${c.why}|${c.state}`;
+    const key = `${c.at}|${changeAuthor(c, names)}|${c.why}|${changeState(c, names)}`;
     const last = out.at(-1);
     if (last?.key === key) last.lines.push(words);
     else out.push({ key, first: c, lines: [words] });
@@ -34,25 +29,32 @@ function entries(
   return out;
 }
 
-/** A record's changes from the change log, newest first. */
+/**
+ * A record's changes from the change log, newest first, each with who, why, and where
+ * it stands: held for whom, undone, or applied or refused by its settler. `bare` drops
+ * the card, for a row that opens in place.
+ */
 export function HistoryList({
   recordId,
   names,
+  bare = false,
 }: {
   recordId: string;
   names: Map<string, string>;
+  bare?: boolean;
 }) {
   const query = useGetHistory(recordId);
-  return (
-    <Section id="work-history" title="History">
-      <Loaded query={query} label="Loading changes..." inline>
-        {(changes) => {
-          const list = entries(changes, names);
-          return list.length === 0 ? (
-            <SectionEmpty>No changes yet.</SectionEmpty>
-          ) : (
-            <SectionList ordered>
-              {list.map(({ key, first, lines }) => (
+  const body = (
+    <Loaded query={query} label="Loading changes..." inline>
+      {(changes) => {
+        const list = entries(changes, names);
+        return list.length === 0 ? (
+          <SectionEmpty>No changes yet.</SectionEmpty>
+        ) : (
+          <SectionList ordered>
+            {list.map(({ key, first, lines }) => {
+              const state = changeState(first, names);
+              return (
                 <li key={key} className="space-y-1 py-2.5 text-sm">
                   <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                     <span className="font-medium text-foreground">
@@ -60,9 +62,7 @@ export function HistoryList({
                     </span>
                     {first.source && <span>{first.source}</span>}
                     <time dateTime={first.at}>{formatDateTime(first.at)}</time>
-                    {STATE_WORDS[first.state] && (
-                      <Pill>{STATE_WORDS[first.state]}</Pill>
-                    )}
+                    {state && <Pill>{state}</Pill>}
                   </p>
                   <p className="text-foreground">{first.why}</p>
                   <ul className="text-muted-foreground">
@@ -72,11 +72,24 @@ export function HistoryList({
                     ))}
                   </ul>
                 </li>
-              ))}
-            </SectionList>
-          );
-        }}
-      </Loaded>
+              );
+            })}
+          </SectionList>
+        );
+      }}
+    </Loaded>
+  );
+  if (bare) {
+    return (
+      <div className="space-y-1">
+        <h3 className="text-sm font-medium text-foreground">History</h3>
+        {body}
+      </div>
+    );
+  }
+  return (
+    <Section id="work-history" title="History">
+      {body}
     </Section>
   );
 }

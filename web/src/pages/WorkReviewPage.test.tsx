@@ -9,7 +9,12 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import { makeChange, serveWork } from "@/test/work-fixtures";
+import {
+  makeChange,
+  makeFirstView,
+  makeLine,
+  serveWork,
+} from "@/test/work-fixtures";
 import { WorkReviewPage } from "./WorkReviewPage";
 
 const agentChange = {
@@ -160,5 +165,55 @@ describe("WorkReviewPage", () => {
     const held = await card("Held for you");
     expect(held).toHaveTextContent("Loading held changes...");
     expect(held).not.toHaveTextContent("Nothing is held for you.");
+  });
+
+  it("answers a proposal for the reader with Yes or No, and undoes the answer", async () => {
+    const proposal = makeLine({
+      id: "70000000-0000-0000-0000-000000000009",
+      title: "Clean the gutters",
+      status: "proposed",
+      meta: "Say yes or no",
+      badge: "Proposed",
+      can_mark_done: false,
+      can_answer: true,
+    });
+    serveWork({
+      firstView: makeFirstView({ needs_you: [makeLine(), proposal] }),
+    });
+    const sent: unknown[] = [];
+    server.use(
+      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(proposal.id);
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<WorkReviewPage />);
+
+    const proposed = await card("Proposed for you");
+    await waitFor(() =>
+      expect(proposed).toHaveTextContent("Clean the gutters"),
+    );
+    expect(proposed).not.toHaveTextContent("Pour the pad");
+    await user.click(
+      within(proposed).getByRole("button", { name: "No: Clean the gutters" }),
+    );
+    const notice = await within(proposed).findByRole("status");
+    expect(notice).toHaveTextContent("Said no to Clean the gutters.");
+    await user.click(within(notice).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          changes: { status: "dropped" },
+          expect: { status: "proposed" },
+          why: "Said no on the Work page",
+        },
+        {
+          changes: { status: "proposed" },
+          expect: { status: "dropped" },
+          why: "Undid an answer on the Work page",
+        },
+      ]),
+    );
   });
 });
