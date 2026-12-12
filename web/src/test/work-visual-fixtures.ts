@@ -72,6 +72,8 @@ export function makeVisualTracker(): TrackerResponse {
       parent_id: null,
       state: "underway",
       owner_person_id: BOB_ID,
+      // Runs past both edges of the six weeks.
+      dates: dates({ start: "2026-11-20", finish: "2027-02-01" }),
       created_at: at(),
     }),
     // A task waiting on another project's finish, with a date moved from its baseline.

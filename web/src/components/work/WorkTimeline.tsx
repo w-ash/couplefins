@@ -4,7 +4,12 @@ import { ChartLegend } from "@/components/charts";
 import { cn } from "@/lib/cn";
 import { dotted, formatDate, plural } from "@/lib/format";
 import { stateTone, type Tone } from "@/lib/tone";
-import { DATE_KIND_LABELS, isClosed, type TrackerIndex } from "@/lib/work";
+import {
+  DATE_KIND_LABELS,
+  isClosed,
+  type TrackerIndex,
+  TYPE_LABELS,
+} from "@/lib/work";
 import {
   type DateMove,
   dateOf,
@@ -34,6 +39,32 @@ function columns(from: number, to: number): CSSProperties {
 function inside(day: number): boolean {
   return day >= 0 && day < TIMELINE_DAYS;
 }
+
+/** A bar's ends cut by the six weeks' edges, drawn as points: work that runs on past them. */
+function clipped(start: boolean, end: boolean): CSSProperties {
+  if (!start && !end) return {};
+  const tip = "5px";
+  const points = [
+    start ? `${tip} 0` : "0 0",
+    ...(end ? [`calc(100% - ${tip}) 0`, "100% 50%"] : ["100% 0"]),
+    end ? `calc(100% - ${tip}) 100%` : "100% 100%",
+    ...(start ? [`${tip} 100%`, "0 50%"] : ["0 100%"]),
+  ];
+  return { clipPath: `polygon(${points.join(", ")})` };
+}
+
+/** Which ends of a bar the window cuts, for its data attribute and its words. */
+function cut(start: boolean, end: boolean): string | undefined {
+  if (start && end) return "both";
+  if (start) return "start";
+  return end ? "end" : undefined;
+}
+
+const CUT_WORDS: Record<string, string> = {
+  start: "Runs from before these six weeks",
+  end: "Runs on after these six weeks",
+  both: "Runs from before and on after these six weeks",
+};
 
 /** "Finish moved from Dec 20 to Jan 3, 14 days later". */
 function moveWords(move: DateMove): string {
@@ -84,6 +115,9 @@ function Track({ row, today }: { row: TimelineRow; today: number }) {
   const tone = isClosed(row.item) ? "muted" : stateTone(row.item.state);
   const point = row.milestone || row.from === row.to;
   const day = row.milestone ? row.to : row.from;
+  const early = row.from < 0;
+  const late = row.to >= TIMELINE_DAYS;
+  const ends = cut(early, late);
   return (
     <div className="relative">
       <Backdrop today={today} />
@@ -102,14 +136,22 @@ function Track({ row, today }: { row: TimelineRow; today: number }) {
         ) : (
           <span
             data-mark="bar"
+            data-clipped={ends}
+            title={ends && CUT_WORDS[ends]}
             className={cn(
               "h-2.5 rounded-full",
-              row.from < 0 && "rounded-l-none",
-              row.to >= TIMELINE_DAYS && "rounded-r-none",
+              early && "rounded-l-none",
+              late && "rounded-r-none",
               BAR[tone],
             )}
-            style={{ ...columns(row.from, row.to), gridRow: 1 }}
-          />
+            style={{
+              ...columns(row.from, row.to),
+              ...clipped(early, late),
+              gridRow: 1,
+            }}
+          >
+            {ends && <span className="sr-only">{CUT_WORDS[ends]}</span>}
+          </span>
         )}
         {row.booked !== null && !point && inside(row.booked) && (
           <span
@@ -175,12 +217,22 @@ const LEGEND = [
       <span className="h-1.5 w-4 rounded-full border border-dashed border-muted-foreground" />
     ),
   },
+  {
+    label: "Runs past the six weeks",
+    swatch: (
+      <span
+        className="h-2 w-4 rounded-r-full bg-primary"
+        style={clipped(true, false)}
+      />
+    ),
+  },
   { label: "Today", swatch: <span className="h-3 w-0.5 bg-primary" /> },
 ];
 
 /**
- * Six weeks of dated work, one row an item: a bar from start to finish, a diamond for a
- * milestone, and a dashed mark under it where a date moved from its baseline.
+ * Six weeks of dated work, projects first, one row an item: a bar from start to finish
+ * (pointed where it runs past the window), a diamond for a milestone, and a dashed mark
+ * under it where a date moved from its baseline. What is not drawn is counted on top.
  */
 export function WorkTimeline({
   timeline,
@@ -192,6 +244,21 @@ export function WorkTimeline({
   return (
     <div className="space-y-3">
       <ChartLegend items={LEGEND} />
+      {(timeline.undated > 0 || timeline.outside > 0) && (
+        <div className="space-y-0.5 text-sm text-muted-foreground">
+          {timeline.undated > 0 && (
+            <p>
+              {plural("open task", timeline.undated)} with no dates, not drawn.
+            </p>
+          )}
+          {timeline.outside > 0 && (
+            <p>
+              {plural("open item", timeline.outside)} dated outside these six
+              weeks.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="sm:grid sm:grid-cols-[14rem_1fr] lg:grid-cols-[19rem_1fr] sm:gap-x-4">
         <div className="hidden sm:block" />
@@ -225,7 +292,10 @@ export function WorkTimeline({
                     <StatePill state={item.state} />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {dotted(project, datesText(row))}
+                    {dotted(
+                      item.type === "project" ? TYPE_LABELS.project : project,
+                      datesText(row),
+                    )}
                   </p>
                   {row.moves.map((move) => (
                     <p
@@ -247,22 +317,6 @@ export function WorkTimeline({
             );
           })}
         </ol>
-      )}
-
-      {(timeline.undated > 0 || timeline.outside > 0) && (
-        <div className="space-y-0.5 text-sm text-muted-foreground">
-          {timeline.undated > 0 && (
-            <p>
-              {plural("open task", timeline.undated)} with no dates, not drawn.
-            </p>
-          )}
-          {timeline.outside > 0 && (
-            <p>
-              {plural("open item", timeline.outside)} dated outside these six
-              weeks.
-            </p>
-          )}
-        </div>
       )}
     </div>
   );

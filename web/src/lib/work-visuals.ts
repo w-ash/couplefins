@@ -373,7 +373,7 @@ export function dayOf(timestamp: string): string {
   return localISODate(new Date(timestamp));
 }
 
-/** Six weeks from the Monday of `today`'s week. */
+/** Six weeks from the Monday of `today`'s week; projects first, then by date. */
 export function timelineOf(items: WorkItemResponse[], today: string): Timeline {
   const todayNumber = dayNumber(today);
   // Day 0 of the Unix epoch was a Thursday; Monday is 4 days on.
@@ -439,7 +439,10 @@ export function timelineOf(items: WorkItemResponse[], today: string): Timeline {
       baseline,
     });
   }
-  rows.sort((a, b) => a.from - b.from || a.to - b.to);
+  const isProject = (row: TimelineRow) => (row.item.type === "project" ? 0 : 1);
+  rows.sort(
+    (a, b) => isProject(a) - isProject(b) || a.from - b.from || a.to - b.to,
+  );
   return {
     start: isoOfDay(first),
     weeks: Array.from({ length: TIMELINE_DAYS / 7 }, (_, w) =>

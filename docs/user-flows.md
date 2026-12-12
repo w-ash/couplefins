@@ -754,6 +754,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 - Given I open `/work/map`, then it shows the first project in the first view's order; "Show" picks another project or all open work
 - Given a phone, then the map opens in words: each open item of the project with what it is after and what waits on it, each linked, a closed one named with its status and a broken link said in words; given a wider screen, then it opens as the drawing; either can switch with "In words" and "Drawing"
+- Given I open `/work/timeline`, then the counts of open work not drawn come first, then dated projects, then the other dated work by date; a bar that runs past an edge of the six weeks ends in a point at that edge
 
 ### Asking Questions (v1.5.x)
 
