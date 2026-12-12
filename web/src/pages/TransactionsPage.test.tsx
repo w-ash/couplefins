@@ -472,6 +472,23 @@ describe("TransactionsPage", () => {
     await waitFor(() => expect(body).toEqual({ notes: "Birthday\ndinner" }));
   });
 
+  it("refuses an amount with more than two decimals", async () => {
+    renderWithProviders(<TransactionsPage />);
+    await userEvent.click(await screen.findByText("Restaurant"));
+
+    const amount = screen.getByLabelText("Amount");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "-42.255");
+    expect(
+      screen.getByText("Enter dollars and cents, like -42.25"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+
+    await userEvent.type(amount, "{Backspace}");
+    expect(screen.queryByText(/Enter dollars and cents/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
+  });
+
   it("opens a row from the keyboard, and returns focus to it on close", async () => {
     const user = userEvent.setup();
     renderWithProviders(<TransactionsPage />);

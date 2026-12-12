@@ -37,6 +37,9 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+/** An amount the ledger keeps as typed: at most two decimals. */
+const DOLLARS_AND_CENTS = /^-?(\d+(\.\d{0,2})?|\.\d{1,2})$/;
+
 /**
  * One row's fields as a form. It saves only the fields that changed; a row flagged
  * for discussion also offers to save with the flag removed.
@@ -72,7 +75,7 @@ export function TransactionEditor({
 
   const parsedAmount = Number.parseFloat(amount);
   const parsedSplit = parsePercent(split);
-  const amountHasError = amount !== "" && Number.isNaN(parsedAmount);
+  const amountHasError = amount !== "" && !DOLLARS_AND_CENTS.test(amount);
   const splitHasError = !isJoint && split !== "" && parsedSplit === null;
   const ownerSharesInvalid = isJoint && ownerShares.invalid;
 
@@ -180,7 +183,7 @@ export function TransactionEditor({
           </Field>
           {amountHasError && (
             <div className="mt-1 pl-18">
-              <InlineError>Enter a valid number</InlineError>
+              <InlineError>Enter dollars and cents, like -42.25</InlineError>
             </div>
           )}
         </div>
