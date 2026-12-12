@@ -451,7 +451,7 @@ async def test_save_budget_refuses_bounds(
         auth=couple.alice,
     )
     assert response.status_code == 422
-    assert "detail" in response.json()
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 @pytest.mark.parametrize("amount", ["1E+1000000", "Infinity", "NaN", "1000000000000"])
@@ -465,7 +465,7 @@ async def test_save_budget_refuses_an_amount_that_is_not_money(
         auth=couple.alice,
     )
     assert response.status_code == 422, response.text
-    assert response.json()["detail"][0]["loc"] == ["body", "monthly_amount"]
+    assert response.json()["error"]["message"].startswith("monthly_amount")
 
 
 async def test_save_budget_keeps_a_normal_amount(

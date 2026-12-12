@@ -376,4 +376,4 @@ async def test_a_query_with_no_one_window_is_refused(
         "/api/v1/reconciliation", params=params, auth=couple.alice
     )
     assert response.status_code == 422
-    assert message in str(response.json()["detail"])
+    assert message in response.json()["error"]["message"]

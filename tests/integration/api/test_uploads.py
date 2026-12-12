@@ -103,7 +103,7 @@ async def test_upload_csv_bad_accepted_change_ids_returns_422(
         client, VALID_CSV, couple.alice, accepted_change_ids=ids
     )
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"][:2] == ["body", "accepted_change_ids"]
+    assert response.json()["error"]["message"].startswith("accepted_change_ids")
 
 
 @pytest.mark.skip(

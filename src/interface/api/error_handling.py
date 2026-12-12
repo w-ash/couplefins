@@ -1,5 +1,4 @@
 from fastapi import FastAPI, Request
-from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import TypeAdapter
@@ -23,7 +22,6 @@ from src.domain.exceptions import (
     TrackerClosedError,
     ValidationError,
 )
-from src.interface.api.schemas.ext import EXT_PREFIX
 
 logger = get_logger()
 
@@ -83,11 +81,9 @@ _ERRORS = TypeAdapter(list[ErrorDetails])
 
 
 async def _handle_request_validation(
-    request: Request, exc: RequestValidationError
+    _: Request, exc: RequestValidationError
 ) -> Response:
-    """Answer an ext request that fails its schema in the ext error shape."""
-    if not request.url.path.startswith(EXT_PREFIX):
-        return await request_validation_exception_handler(request, exc)
+    """Answer a request that fails its schema in the app's error shape."""
     problems = (
         f"{'.'.join(str(part) for part in error['loc'][1:]) or error['loc'][0]}: "
         f"{error['msg']}"
