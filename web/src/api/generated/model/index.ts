@@ -227,6 +227,7 @@ export * from './recordManualTransactionRequestOwnerShares.ts';
 export * from './recordSettlementRequest.ts';
 export * from './recordSettlementResponse.ts';
 export * from './recordWaivedSettlementRequest.ts';
+export * from './reminderOut.ts';
 export * from './replaceLoanRequest.ts';
 export * from './replaceLoanResponse.ts';
 export * from './resetPartnerPasswordRequest.ts';

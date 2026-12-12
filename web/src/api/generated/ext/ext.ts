@@ -1190,7 +1190,8 @@ export const usePutMoneySnapshots = <TError = ErrorResponse,
 }
 
 /**
- * One notice per person for the day: firm dues first, then what only they can do.
+ * One notice per person for the day: what changed and what needs them, and their
+ * phone list.
  * @summary Get Tracker Notices
  */
 export const getTrackerNotices = async (params?: GetTrackerNoticesParams, options?: Parameters<typeof customFetch>[1]): Promise<NoticesResponse> => {
@@ -1238,7 +1239,8 @@ export type GetTrackerNoticesQueryError = ErrorResponse
 
 
 /**
- * One notice per person for the day: firm dues first, then what only they can do.
+ * One notice per person for the day: what changed and what needs them, and their
+ * phone list.
  * @summary Get Tracker Notices
  */
 export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(
@@ -1252,7 +1254,8 @@ export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTracke
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One notice per person for the day: firm dues first, then what only they can do.
+ * One notice per person for the day: what changed and what needs them, and their
+ * phone list.
  * @summary Get Tracker Notices
  */
 export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(
@@ -1266,7 +1269,8 @@ export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTracke
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One notice per person for the day: firm dues first, then what only they can do.
+ * One notice per person for the day: what changed and what needs them, and their
+ * phone list.
  * @summary Get Tracker Notices
  */
 export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(
@@ -1274,7 +1278,8 @@ export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTracke
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One notice per person for the day: firm dues first, then what only they can do.
+ * One notice per person for the day: what changed and what needs them, and their
+ * phone list.
  * @summary Get Tracker Notices
  */
 export function useGetTrackerNotices<TData = Awaited<ReturnType<typeof getTrackerNotices>>, TError = ErrorResponse>(

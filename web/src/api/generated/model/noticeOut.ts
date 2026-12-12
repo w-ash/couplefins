@@ -5,9 +5,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NoticeSectionOut } from './noticeSectionOut.ts';
+import type { ReminderOut } from './reminderOut.ts';
 
 export interface NoticeOut {
   person_id: string;
   name: string;
   sections: NoticeSectionOut[];
+  reminders: ReminderOut[];
 }
