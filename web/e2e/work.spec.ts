@@ -524,6 +524,11 @@ for (const vp of VIEWPORTS) {
       await expect(section(page, "Parties")).toContainText(
         data.t("Oak Fence Co"),
       );
+      await page.getByLabel("Find a party").fill("oak fence");
+      await expect(section(page, "Firms")).toContainText(
+        data.t("Oak Fence Co"),
+      );
+      await page.getByLabel("Find a party").fill("");
       await expect(section(page, "Places")).toContainText(data.t("Back yard"));
       await page.getByRole("button", { name: "Add a place" }).click();
       const dialog = page.getByRole("dialog");

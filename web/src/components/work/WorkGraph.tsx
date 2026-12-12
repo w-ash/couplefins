@@ -270,11 +270,14 @@ export function WorkGraph({
   label,
   index,
   direction = "LR",
+  listLinks = true,
 }: {
   graph: MapGraph;
   label: string;
   index: TrackerIndex;
   direction?: "LR" | "TB";
+  /** Show "Links in words" under the drawing; off where the page words the links itself. */
+  listLinks?: boolean;
 }) {
   const navigate = useNavigate();
   const [wordsOpen, setWordsOpen] = useState(false);
@@ -341,7 +344,7 @@ export function WorkGraph({
           ))}
         </svg>
       </div>
-      {graph.edges.length > 0 && (
+      {listLinks && graph.edges.length > 0 && (
         <div>
           <DisclosureButton
             expanded={wordsOpen}

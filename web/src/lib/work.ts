@@ -140,6 +140,16 @@ export const PARTY_KIND_LABELS: Record<PartyKind, string> = {
   other: "Other",
 };
 
+/** Each party kind as a group heading, in the order the groups list. */
+export const PARTY_KIND_GROUPS: Record<PartyKind, string> = {
+  person: "People",
+  firm: "Firms",
+  agency: "Agencies",
+  group: "Groups",
+  agent: "Agents",
+  other: "Other",
+};
+
 /** Item fields that hold a date: changing one is a date move and needs a why. */
 export const ITEM_DATE_FIELDS = [
   "target",

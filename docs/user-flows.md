@@ -691,7 +691,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-1** (v1.17.5, proposed): As a partner, I want a Work page with the first view, so that I see on one screen what needs me, what to decide, and where each project stands, and finish small things there.
 
-- Given the tracker is open, then Work appears in the sidebar and in the phone's More sheet; given it is closed, then Work is absent from both (closed: component test)
+- Given the tracker is open, then Work appears in the sidebar and in the phone's More sheet, and Home leads with a Work entry, linked to `/work`, that counts what needs me and shows the line that leads Needs you ("Nothing needs you" when none does); given it is closed, then Work is absent from all three (closed: component test)
 - Given I open `/work`, then it leads with Needs you: my tasks that are late, flagged, or dated within 14 days, then Proposed items for me to say yes or no to, then my other ready or underway tasks (those that most tasks wait on first); five lines show, and "Show N more" opens the rest
 - Given Needs you, then To decide follows: open decisions I can make now, ordered by how many tasks wait on each; one I decide alone shows as a line, a shared one where Bob has chosen shows "Your move", other shared ones sit behind one "Ours to decide (n)" line, and ones that wait on other items are a count
 - Given To decide, then Projects follows: every open project with its status, its forecast (or "Not known" with its reason), and a bar of its tasks done; the newest priority list orders them step by step and the rest follow, underway first; with no list, a new project still shows, and "Add a project" sits in this section
@@ -733,7 +733,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-6** (v1.17.5, proposed): As a partner, I want to add and change parties and places, so that work names who does it and where.
 
-- Given `/work/records`, then it lists the parties with their kind and the places with what they are part of
+- Given `/work/records`, then it lists the parties grouped by kind (people, firms, agencies, groups, agents, other) and the places with what they are part of
+- Given about a hundred parties, when I type part of a name, another name, or a trade into "Find a party", then only the parties that match show, still grouped; given none match, then the page says so
 - Given I add a place, then it appears in the list, and an item can be put at it
 - Given I change a party or a place, then only the fields I changed are saved (component test)
 
@@ -749,6 +750,12 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 - Given Alice has the Work page open, when Bob changes an item on his own page, then Alice's page shows the change without a reload
 - Given Alice has the Work page open, when an agent changes an item, then Alice's page shows the change, with the agent and its source, without a reload
+
+**US-WORK-9** (v1.17.9, proposed): As a partner on a phone, I want the map and the timeline to read at phone width, so that I can see what waits on what and what is coming without a laptop. Checked by `web/e2e/work-visuals.spec.ts`.
+
+- Given I open `/work/map`, then it shows the first project in the first view's order; "Show" picks another project or all open work
+- Given a phone, then the map opens in words: each open item of the project with what it is after and what waits on it, each linked, a closed one named with its status and a broken link said in words; given a wider screen, then it opens as the drawing; either can switch with "In words" and "Drawing"
+- Given I open `/work/timeline`, then the counts of open work not drawn come first, then dated projects, then the other dated work by date; a bar that runs past an edge of the six weeks ends in a point at that edge
 
 ### Asking Questions (v1.5.x)
 

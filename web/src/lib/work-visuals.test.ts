@@ -5,6 +5,7 @@ import {
   decisionItems,
   graphOf,
   layoutGraph,
+  linksInWords,
   type MapEdge,
   mapItems,
   placesOf,
@@ -62,6 +63,20 @@ describe("the dependency map", () => {
       expect.arrayContaining([V.fence, V.quote, V.pad, V.shed]),
     );
     expect(ids).not.toContain(V.paint);
+  });
+
+  it("in words, lists all open work with what waits on what, blockers first", () => {
+    const { index } = indexOf();
+    const rows = linksInWords(graphOf(mapItems(index), index), index, null);
+    const ids = rows.map((r) => r.item.id);
+    expect(ids).not.toContain(V.oldPaint);
+    expect(ids.indexOf(V.fence)).toBeLessThan(ids.indexOf(V.pad));
+    const fence = rows.find((r) => r.item.id === V.fence);
+    expect(fence?.holdsUp.map((l) => l.item.id)).toEqual([V.pad]);
+    const paint = rows.find((r) => r.item.id === V.paint);
+    expect(paint?.after).toEqual([
+      { item: expect.objectContaining({ id: V.oldPaint }), broken: true },
+    ]);
   });
 
   it("lays blockers and parents out before what waits on them", () => {

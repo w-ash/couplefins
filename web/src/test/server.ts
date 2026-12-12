@@ -15,6 +15,7 @@ import {
 } from "@/api/generated/tokens/tokens.msw";
 import { getTransactionsMock } from "@/api/generated/transactions/transactions.msw";
 import { getUploadsMock } from "@/api/generated/uploads/uploads.msw";
+import { getGetWorkSummaryMockHandler } from "@/api/generated/work/work.msw";
 
 export const server = setupServer(
   getHealthCheckMockHandler({
@@ -42,4 +43,6 @@ export const server = setupServer(
   getGetTokensMockHandler([]),
   getGetTokenWarningsMockHandler([]),
   getGetTokenRolesMockHandler([]),
+  // Nothing needs the reader by default, so Home's Work entry stays quiet.
+  getGetWorkSummaryMockHandler({ needs_you: 0, lead: null }),
 );

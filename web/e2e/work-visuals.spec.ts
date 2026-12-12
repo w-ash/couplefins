@@ -208,13 +208,31 @@ for (const vp of VIEWPORTS) {
       await page.context().close();
     });
 
-    test("the first view links to the map, and the map draws the chain", async () => {
+    test("the first view links to the map, and the map words and draws the chain", async () => {
       await page.goto("/work");
       await page.getByRole("link", { name: "Views" }).click();
       await expect(page).toHaveURL(/\/work\/map$/);
       await page
         .getByLabel("Show")
         .selectOption({ label: data.t("Build the shed") });
+
+      await page.getByText("In words", { exact: true }).click();
+      const words = page.getByRole("list", { name: "Links in words" });
+      const row = (title: string) =>
+        words.getByRole("listitem").filter({
+          has: page.getByRole("link", {
+            name: new RegExp(`^${escapeRegExp(data.t(title))}$`),
+          }),
+        });
+      await expect(row("Pour the pad")).toContainText(
+        `After: ${data.t("Fix the fence")} (Project)`,
+      );
+      await expect(row("Paint the shed")).toContainText(
+        `After: ${data.t("Order the old paint")} (Dropped · broken link)`,
+      );
+      await shoot(page, "map-words", vp.name);
+
+      await page.getByText("Drawing", { exact: true }).click();
       const map = page.getByRole("img", { name: "Dependency map" });
       await expect(map).toBeVisible();
       await expect(
@@ -227,14 +245,6 @@ for (const vp of VIEWPORTS) {
       ).not.toHaveCount(0);
       await expect(map.locator('[data-edge][data-broken="true"]')).toHaveCount(
         1,
-      );
-      await page.getByText(/^Links in words/).click();
-      const links = page.getByRole("list", { name: "Links" });
-      await expect(links).toContainText(
-        `${data.t("Pour the pad")} waits on ${data.t("Fix the fence")}`,
-      );
-      await expect(links).toContainText(
-        `Broken: ${data.t("Order the old paint")} is Dropped`,
       );
       await shoot(page, "map", vp.name);
     });

@@ -1,10 +1,11 @@
 import type {
   AreaTrendResponse,
+  FirstViewResponse,
   ItemDateResponse,
   TrackerResponse,
 } from "@/api/generated/model";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
-import { makeItem } from "@/test/work-fixtures";
+import { makeFirstView, makeItem } from "@/test/work-fixtures";
 
 /** Invented work for the Work views: a chain across projects, dated work, a decision. */
 export const V = {
@@ -71,6 +72,8 @@ export function makeVisualTracker(): TrackerResponse {
       parent_id: null,
       state: "underway",
       owner_person_id: BOB_ID,
+      // Runs past both edges of the six weeks.
+      dates: dates({ start: "2026-11-20", finish: "2027-02-01" }),
       created_at: at(),
     }),
     // A task waiting on another project's finish, with a date moved from its baseline.
@@ -260,6 +263,31 @@ export function makeVisualTracker(): TrackerResponse {
       },
     ],
   };
+}
+
+/** The first view's projects for the visual tracker: the fence first, then the shed. */
+export function makeVisualFirstView(): FirstViewResponse {
+  const project = (id: string, title: string) => ({
+    id,
+    title,
+    meta: "Underway",
+    late: false,
+    done: 0,
+    total: 1,
+    progress: "0 of 1 task done",
+    flag: null,
+  });
+  return makeFirstView({
+    projects: [
+      {
+        heading: null,
+        projects: [
+          project(V.fence, "Fix the fence"),
+          project(V.shed, "Build the shed"),
+        ],
+      },
+    ],
+  });
 }
 
 /** Two areas: the yard drifting to 7% over budget, the kitchen under it. */

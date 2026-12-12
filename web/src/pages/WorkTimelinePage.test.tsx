@@ -54,6 +54,26 @@ describe("WorkTimelinePage", () => {
     expect(screen.getByText("Dec 7")).toBeInTheDocument();
   });
 
+  it("lists projects first, points a bar the window cuts, and counts on top", async () => {
+    renderTimeline();
+    const list = await screen.findByRole("list", { name: "Dated work" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Fix the fence");
+    expect(rows[0]).toHaveTextContent("Project · Start Nov 20 · Finish Feb 1");
+    const bar = rows[0].querySelector('[data-mark="bar"]');
+    expect(bar).toHaveAttribute("data-clipped", "both");
+    expect(bar).toHaveTextContent(
+      "Runs from before and on after these six weeks",
+    );
+    expect(
+      row(list, "Pour the pad").querySelector('[data-mark="bar"]'),
+    ).not.toHaveAttribute("data-clipped");
+    const count = screen.getByText("5 open tasks with no dates, not drawn.");
+    expect(
+      count.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("shows the load error, then the timeline after Try Again", async () => {
     serveWork();
     server.use(trackerDown());
