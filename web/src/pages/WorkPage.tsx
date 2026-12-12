@@ -50,7 +50,13 @@ export function WorkPage() {
               <p className="text-sm text-muted-foreground">{view.imported}</p>
             )}
             <ReviewNotice view={view} />
-            {done && <UndoDone item={done} onClose={() => setDone(null)} />}
+            {done && (
+              <UndoDone
+                key={done.id}
+                item={done}
+                onClose={() => setDone(null)}
+              />
+            )}
             {answered && (
               <AnsweredNotice
                 answered={answered}

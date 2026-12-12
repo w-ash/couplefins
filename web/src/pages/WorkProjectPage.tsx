@@ -134,7 +134,13 @@ export function WorkProjectPage() {
       >
         {({ project, page }) => (
           <div className="space-y-4 sm:space-y-6">
-            {done && <UndoDone item={done} onClose={() => setDone(null)} />}
+            {done && (
+              <UndoDone
+                key={done.id}
+                item={done}
+                onClose={() => setDone(null)}
+              />
+            )}
             {answered && (
               <AnsweredNotice
                 answered={answered}

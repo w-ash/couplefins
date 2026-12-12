@@ -50,7 +50,7 @@ describe("LoginPage", () => {
     expect(useIdentityStore.getState().currentPersonId).toBe(ALICE.id);
   });
 
-  it("shows the server's refusal, and goes back to the choice", async () => {
+  it("shows the server's refusal with focus back in the password, and goes back to the choice", async () => {
     server.use(
       http.post("/api/v1/auth/login", () =>
         HttpResponse.json(
@@ -65,6 +65,8 @@ describe("LoginPage", () => {
     await userEvent.click(screen.getByRole("button", { name: /Bob/ }));
     await userEvent.type(screen.getByLabelText("Password"), "nope{Enter}");
     expect(await screen.findByText("Wrong password")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    expect(screen.getByLabelText("Password")).toHaveValue("nope");
 
     await userEvent.click(screen.getByRole("button", { name: "Not Bob?" }));
     expect(screen.getByText("Welcome back")).toBeInTheDocument();
