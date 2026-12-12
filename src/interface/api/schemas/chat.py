@@ -25,8 +25,8 @@ class ChatRequest(BaseModel):
     confirmation: ConfirmationInput | None = None
     # The browser's local calendar date, so "today"/"this month" resolve to
     # what the user actually sees on their clock — not UTC, which is
-    # tomorrow (or next month) for the entire US evening. Falls back to
-    # server UTC when absent (headless callers, tests).
+    # tomorrow (or next month) for the entire US evening. Falls back to the
+    # household's today when absent (headless callers, tests).
     client_date: date | None = None
     # Per-request effort override — the user picks per task in the chat UI
     # (quick lookup vs. deep analysis). Falls back to ChatConfig.effort.

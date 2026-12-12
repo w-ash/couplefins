@@ -11,7 +11,6 @@ registry -> subagent -> use_case free of cycles.
 """
 
 from contextlib import aclosing
-from datetime import UTC, datetime
 
 from structlog.stdlib import get_logger
 
@@ -19,6 +18,7 @@ from src.application.chat.events import TextDelta, ToolStartEvent
 from src.application.chat.protocols import ToolContext, ToolExecutorFn
 from src.application.chat.use_case import ChatCommand, ChatEvent, ChatUseCase
 from src.application.chat.user_data import UserData
+from src.application.use_cases._shared.household_clock import household_date
 from src.config.settings import ChatConfig
 from src.domain.exceptions import (
     MaxRoundsExceededError,
@@ -69,9 +69,7 @@ when quoting a wrapped value in your summary.
 
 def _build_system(ctx: ToolContext) -> list[dict[str, object]]:
     names = ", ".join(p.name for p in ctx.persons)
-    text = _SYSTEM_PROMPT.format(
-        today=datetime.now(UTC).date().isoformat(), persons=names
-    )
+    text = _SYSTEM_PROMPT.format(today=household_date().isoformat(), persons=names)
     return [
         {
             "type": "text",

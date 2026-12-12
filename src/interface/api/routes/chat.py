@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from contextlib import aclosing
-from datetime import UTC, datetime
 import json
 from typing import cast
 from uuid import UUID
@@ -25,6 +24,7 @@ from src.application.chat.system_prompt import build_system_prompt
 from src.application.chat.use_case import ChatCommand, ChatUseCase
 from src.application.chat.user_data import wrap_for_model
 from src.application.runner import execute_use_case
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases.categories import list_category_groups
 from src.application.use_cases.persons import list_persons
 from src.config.settings import get_settings
@@ -85,7 +85,7 @@ async def _build_command(
         _fetch_persons(), _fetch_category_group_names()
     )
     partner = _find_partner(current_user, persons)
-    today = body.client_date or datetime.now(UTC).date()
+    today = body.client_date or household_date()
     # Validated once: unknown client strings become None (no promotion, no
     # <current_view> block) — they must never reach model-facing text.
     page = canonical_page(body.page)

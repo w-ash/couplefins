@@ -7,6 +7,7 @@ from uuid import UUID
 from attrs import define, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
     ITEM_PLACES,
@@ -84,7 +85,7 @@ async def set_date(uow: UnitOfWorkProtocol, command: SetDateCommand) -> ItemDate
     recorder = ChangeRecorder.start(command.ctx)
     await require_item(uow, command.item_id)
     current = await uow.work_dates.get_for(command.item_id, command.kind)
-    confirmed = command.confirmed_on or command.ctx.at.date()
+    confirmed = command.confirmed_on or household_date(command.ctx.at)
     updated = (
         evolve(
             current, value=command.value, source=command.source, confirmed_on=confirmed

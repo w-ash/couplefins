@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 from attrs import define, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
+from src.application.use_cases._shared.household_clock import household_time
 from src.domain.entities.service_token import ServiceToken
 from src.domain.exceptions import AuthenticationError, DuplicateError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -134,7 +135,7 @@ async def create_token(
         role=command.role,
         for_person_id=command.for_person_id,
         note=command.note,
-        expires_at=expiry(command.expires, now),
+        expires_at=expiry(command.expires, household_time(now)),
     )
     issued = _issue(new_secret(), draft, command.actor_id, now)
     await uow.service_tokens.save(issued.token)
@@ -164,7 +165,7 @@ async def rotate_token(
         raise ValidationError("This token was already rotated")
     role_spec(old.role)
     expires_at = (
-        expiry(expires, now)
+        expiry(expires, household_time(now))
         if expires is not None
         else now + min(old.expires_at - old.created_at, MAX_LIFETIME)
     )

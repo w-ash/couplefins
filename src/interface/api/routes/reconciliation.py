@@ -1,5 +1,3 @@
-import datetime
-from datetime import UTC
 from typing import Annotated
 from uuid import UUID
 
@@ -8,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from src.application.runner import execute_use_case
 from src.application.use_cases import periods, reconciliation
 from src.application.use_cases._shared.command_validators import person_for_scope
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.transaction_reads import TagFilter
 from src.application.use_cases.periods import (
     FinalizePeriodCommand,
@@ -48,7 +47,7 @@ def _build_command(
     if start_date is not None and end_date is not None:
         window = (start_date, end_date)
     else:
-        now = datetime.datetime.now(UTC).date()
+        now = household_date()
         window = month_bounds(query.year or now.year, query.month or now.month)
     return GetReconciliationCommand(
         *window, scope=query.scope, person_id=person_id, tag_filter=tag_filter

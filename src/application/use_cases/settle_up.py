@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 
 from attrs import define, field
 
@@ -6,6 +6,7 @@ from src.application.use_cases._shared.command_validators import (
     month_range,
 )
 from src.application.use_cases._shared.finalization import load_period_status
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
@@ -106,7 +107,7 @@ async def get_settle_up_data(
     today: date | None = None,
 ) -> GetSettleUpDataResult:
     """The Settle Up page for one month: every year's balance, the settlements, and the
-    month's audit. `today` (today in UTC when None) gives the current year."""
+    month's audit. `today` (the household's today when None) gives the current year."""
     ctx = await load_reconciliation_context(uow)
 
     bundle = await load_settlement_ledger(uow, ctx)
@@ -125,7 +126,7 @@ async def get_settle_up_data(
 
     years = _pad_years(
         list(bundle.ledger.years),
-        {command.year, (today or datetime.now(UTC).date()).year},
+        {command.year, (today or household_date()).year},
     )
     # _pad_years guarantees the selected year is present.
     selected_year = year_row(years, command.year)

@@ -4,12 +4,13 @@ A session cookie never authenticates here. A route that declares no scope refuse
 every token (``refuse_undeclared_scope``).
 """
 
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.money.snapshots import (
     PushSnapshotsCommand,
@@ -169,7 +170,7 @@ async def get_tracker_notices(
 ) -> NoticesResponse:
     """One notice per person for the day: what changed and what needs them, and their
     phone list."""
-    when = day or datetime.now(UTC).date()
+    when = day or household_date()
     composed = await execute_use_case(notices.compose_notices, when)
     return NoticesResponse.model_validate({"date": when, "notices": composed})
 

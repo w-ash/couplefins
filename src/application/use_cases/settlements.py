@@ -2,7 +2,7 @@
 rows that carry them."""
 
 from collections.abc import Iterable
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 import uuid
 from uuid import UUID
@@ -19,6 +19,7 @@ from src.application.use_cases._shared.finalization import (
     assert_months_open,
     months_of,
 )
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.reconciliation_context import (
     ReconciliationContext,
     load_reconciliation_context,
@@ -407,8 +408,8 @@ async def find_settlement_candidates(
     today: date | None = None,
 ) -> list[SettlementCandidate]:
     """The rows that may be the payment settling `command.amount`. The default window
-    runs to `today` (today in UTC when None)."""
-    window = await _resolve_window(uow, command, today or datetime.now(UTC).date())
+    runs to `today` (the household's today when None)."""
+    window = await _resolve_window(uow, command, today or household_date())
     if window is None:
         return []
     start, end = window

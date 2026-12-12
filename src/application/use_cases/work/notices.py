@@ -1,7 +1,7 @@
 """The daily notice per owner, and what a person sends back from it.
 
-The app composes one notice per person a day, as of the start of that day (UTC), from
-the person's first view: what others changed on their work the day before, then what
+The app composes one notice per person a day, as of the start of that day in the
+household's time zone, from the person's first view: what others changed on their work the day before, then what
 needs them (the first view's Needs you), then counts of what waits on the Work page
 (decisions to make now, captures to file, changes to review), and any service token near
 its expiry. A section shows three lines and counts the rest. Lines use the first view's
@@ -33,6 +33,7 @@ from uuid import UUID, uuid4
 from attrs import define, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
+from src.application.use_cases._shared.household_clock import day_start, household_date
 from src.application.use_cases._shared.tracker_writes import (
     CAPTURE_NOT_YOURS,
     CAPTURES,
@@ -64,7 +65,6 @@ from src.domain.entities.work import (
     TrackerChange,
     WorkCapture,
     WorkItem,
-    at_start_of,
     format_ref,
     owner_of,
     parse_ref,
@@ -246,8 +246,8 @@ async def _notice(
 
 
 async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
-    """One notice per person, as of the start of ``day``."""
-    now = at_start_of(day)
+    """One notice per person, as of the start of ``day`` in the household's time zone."""
+    now = day_start(day)
     read = await read_tracker(uow, now)
     names = {p.id: p.name for p in await uow.persons.get_all()}
     warnings = [t.name for t in await list_tokens(uow) if t.expiring_soon(now)]
@@ -499,7 +499,7 @@ async def file_capture(
     found = filing.capture
     ctx = evolve(
         ctx,
-        source=f"Captured on the daily notice, {found.captured_at.date().isoformat()}",
+        source=f"Captured on the daily notice, {household_date(found.captured_at).isoformat()}",
     )
     recorder = ChangeRecorder.start(ctx)
     match filing.target:

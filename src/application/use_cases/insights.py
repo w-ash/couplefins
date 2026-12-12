@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import date
 from uuid import UUID
 
 from attrs import define, field
@@ -9,6 +9,7 @@ from src.application.use_cases._shared.command_validators import (
     month_range,
     require_person_for_personal_scope,
 )
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
@@ -75,7 +76,7 @@ async def get_spending_trends(
 ) -> GetSpendingTrendsResult:
     """The spending trends of a year, with the month and a comparison year. With no
     month named, it opens on the latest month with spending, else on `today`'s month
-    (today in UTC when None)."""
+    (the household's today when None)."""
     ctx = await load_reconciliation_context(uow)
     # Resolve before fetching: the row fetch needs the resolved year.
     year, target_month = await resolve_period(
@@ -83,7 +84,7 @@ async def get_spending_trends(
         ctx,
         command.year,
         command.month,
-        today=today or datetime.now(UTC).date(),
+        today=today or household_date(),
     )
     # Year to date ends at the month being viewed, in every year —
     # the label says "Jan-Mar", and Budget and Dashboard bound their

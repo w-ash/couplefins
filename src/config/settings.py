@@ -2,6 +2,7 @@ from functools import cache
 from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -127,6 +128,22 @@ class TrackerConfig(BaseModel):
     open: bool = False
 
 
+class HouseholdConfig(BaseModel):
+    # The household's IANA time zone: its "today", the notice's day, and the month a
+    # payment falls in. Stored times stay UTC.
+    time_zone: str = "UTC"
+
+    @field_validator("time_zone")
+    @classmethod
+    def _known_zone(cls, v: str) -> str:
+        ZoneInfo(v)  # raises for a name the zone database does not hold
+        return v
+
+    @property
+    def zone(self) -> ZoneInfo:
+        return ZoneInfo(self.time_zone)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_nested_delimiter="__",
@@ -141,6 +158,7 @@ class Settings(BaseSettings):
     apple: AppleConfig = AppleConfig()
     chat: ChatConfig = ChatConfig()
     tracker: TrackerConfig = TrackerConfig()
+    household: HouseholdConfig = HouseholdConfig()
     cors_origins: list[str] = ["http://localhost:5174"]
     # Hostname every request is redirected to. Unset serves any host.
     canonical_host: str | None = None

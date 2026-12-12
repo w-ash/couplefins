@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from attrs import define, field
 
 from src.application.use_cases._shared.entity_lookup import require_all
+from src.application.use_cases._shared.household_clock import household_date
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_portion import SettlementPortion
 from src.domain.entities.transaction import Transaction
@@ -127,7 +128,7 @@ async def allocate_and_save_portions(
     ledger computed *before* the settlement was saved — the plan zeroes the
     pre-payment balances.
     """
-    covered = covered_months or [month_of(settlement.settled_at)]
+    covered = covered_months or [month_of(household_date(settlement.settled_at))]
     plans = plan_portions(
         ledger_months, settlement.amount, settlement.from_person_id, covered
     )

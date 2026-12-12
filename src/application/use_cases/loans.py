@@ -15,6 +15,7 @@ from src.application.use_cases._shared.command_validators import (
     build_validated,
 )
 from src.application.use_cases._shared.entity_lookup import require_asset, require_by_id
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.transaction_reads import fetch_labelled_rows
 from src.domain.entities.loan import Loan, LoanKind, slugify
 from src.domain.entities.obligation import Obligation
@@ -225,7 +226,7 @@ async def add_loan_payment_obligations(
     today: date | None = None,
 ) -> list[Obligation]:
     """Add the loan's next monthly payments as obligations, from its
-    schedule: from the first day of `today`'s month (today in UTC when
+    schedule: from the first day of `today`'s month (the household's today when
     None), only after its latest payment obligation, and in months that
     have none. Fewer are added when its term runs out. Return the ones
     added, in due order.
@@ -238,7 +239,7 @@ async def add_loan_payment_obligations(
         raise ValidationError(f"Loan {loan.name!r} is closed")
     existing = await uow.obligations.get_by_loan_id(loan.id)
     added = generate_loan_payment_obligations(
-        loan, existing, command.months, today or datetime.now(UTC).date()
+        loan, existing, command.months, today or household_date()
     )
     saved = await uow.obligations.save_batch(added)
     await uow.commit()

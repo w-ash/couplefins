@@ -208,7 +208,11 @@ def _flags(
         return flags
     last = tracker.last_changed.get(item.id)
     if state == "underway" and (last is None or now - last >= NO_NEWS_AFTER):
-        since = f"since {day_text(last.date(), today)}" if last else "recorded"
+        since = (
+            f"since {day_text(last.astimezone(now.tzinfo).date(), today)}"
+            if last
+            else "recorded"
+        )
         flags.append(("no_news", f"No news {since}. Still underway?"))
     passed = _passed(tracker, item, state, today)
     if passed is not None and passed.value is not None:

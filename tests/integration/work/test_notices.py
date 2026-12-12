@@ -1,5 +1,6 @@
 """v1.17.8: the daily notice, ticks, unticks, captures, and the checker's open items."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -13,6 +14,7 @@ from src.application.use_cases.work.agent_writes import (
     AgentCreateCommand,
     agent_create_item,
 )
+from tests.conftest import EVENING, EXAMPLE_ZONE
 from tests.integration.api._tokens import (
     Bearer,
     create_token,
@@ -455,3 +457,43 @@ async def test_a_person_files_a_capture_onto_an_existing_item(work: WorkApi) -> 
     )
     assert change["source"].startswith("Captured on the daily notice")
     assert (await work.items())[task]["status"] == "open"
+
+
+async def test_an_evening_change_is_on_the_next_mornings_notice(
+    work: WorkApi, household_zone: Callable[[str], None]
+) -> None:
+    """In the household's zone, 20:00 on Aug 31 is Sep 1 in UTC: Bob's change then is
+    news on the Sep 1 notice, as of Aug 31."""
+    household_zone(EXAMPLE_ZONE)
+    fence = await work.create("project", "Fence")
+    posts = await work.create("task", "Buy posts", fence)
+    bob = await login_as_bob(work.client)
+    done = await work.client.patch(
+        f"/api/v1/work/items/{posts}",
+        json={"changes": {"status": "done"}, "why": "Bought them"},
+        auth=bob,
+    )
+    assert done.status_code == 200, done.text
+    await _restamp(EVENING)
+    bearer = await sync_token(work)
+    work.client.cookies.clear()
+    body = (await work.client.get(f"{EXT}/notices?date=2026-09-01", auth=bearer)).json()
+    alice = next(n for n in body["notices"] if n["name"] == "Alice")
+    assert alice["sections"][0] == {
+        "heading": "New since Aug 31",
+        "lines": ["Buy posts · Marked done by Bob"],
+    }
+
+
+async def test_work_due_today_is_not_late_in_the_evening(
+    work: WorkApi,
+    household_evening: datetime,
+) -> None:
+    fence = await work.create("project", "Fence")
+    posts = await work.create("task", "Buy posts", fence)
+    await work.set_date(posts, "finish", "2026-08-31")
+    assert (await work.items())[posts]["state"] != "late"
+    needs_you = (await work.get(""))["needs_you"]
+    assert [(line["title"], line["late"]) for line in needs_you] == [
+        ("Buy posts", False)
+    ]

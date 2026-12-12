@@ -224,6 +224,9 @@ class Words:
                 self.last_status[c.record_id] = c
 
     def day(self, value: date) -> str:
+        """A day in words; a time by the day it falls on in the read's time zone."""
+        if isinstance(value, datetime):
+            value = value.astimezone(self.read.now.tzinfo).date()
         return day_text(value, self.today)
 
     def project_of(self, item: WorkItem) -> WorkItem | None:
@@ -244,7 +247,7 @@ class Words:
         ):
             return None
         name = self.names.get(change.person_id) if change.person_id else None
-        return dotted(change.author(name), change.source, self.day(change.at.date()))
+        return dotted(change.author(name), change.source, self.day(change.at))
 
     def waits(self, item: WorkItem) -> tuple[str | None, WorkItem | None]:
         """What the item waits on in words, and the item when that is another item."""
@@ -530,7 +533,7 @@ def _imported(words: Words) -> str | None:
     ]
     if not stamps:
         return None
-    on = words.day(max(c.at for c in stamps).date())
+    on = words.day(max(c.at for c in stamps))
     return (
         f"{count_of(len(stamps), 'status comes', 'statuses come')} from the import "
         f"of {on}, not yet checked."
@@ -607,7 +610,7 @@ async def first_view(
         priority_list=newest,
         priority_note=(
             f"Projects follow {names.get(newest.writer_person_id, 'a')}'s priority "
-            f"list of {words.day(newest.written_at.date())}."
+            f"list of {words.day(newest.written_at)}."
             if newest
             else "No priority list orders the projects yet."
         ),

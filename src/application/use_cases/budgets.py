@@ -1,7 +1,7 @@
 """The couple's monthly budgets per spending group: household, or one
 person's own."""
 
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 import uuid
@@ -21,6 +21,7 @@ from src.application.use_cases._shared.command_validators import (
 )
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.finalization import assert_months_open
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
@@ -269,7 +270,7 @@ async def get_budget_overview(
     today: date | None = None,
 ) -> GetBudgetOverviewResult:
     """One month's budgets against its spending, by group. With no month named, it
-    opens on the latest month with spending, else on `today`'s month (today in UTC
+    opens on the latest month with spending, else on `today`'s month (the household's today
     when None)."""
     ctx = await load_reconciliation_context(uow)
     year, month = await resolve_period(
@@ -277,7 +278,7 @@ async def get_budget_overview(
         ctx,
         command.year,
         command.month,
-        today=today or datetime.now(UTC).date(),
+        today=today or household_date(),
     )
     if command.scope == "personal" and command.person_id is not None:
         lens: SpendingLens = PersonalLens(command.person_id, ctx.person_ids)

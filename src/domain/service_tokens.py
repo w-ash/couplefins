@@ -9,7 +9,7 @@ creation, and holds exactly that role's scopes as they are now: scopes follow th
 and are not stored per token.
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 import hashlib
 import re
 from typing import Final
@@ -159,8 +159,9 @@ def check_name(name: str) -> str:
 def expiry(choice: str | date | None, now: datetime) -> datetime:
     """The expiry for ``choice``: ``7d``, ``30d``, ``90d``, ``365d``, a date, or None (90 days).
 
-    A date expires at the end of that day (UTC). Raise ValidationError for an unknown
-    choice, a date not after today, or one more than a year away.
+    A date expires at the end of that day in ``now``'s time zone; the expiry is in UTC.
+    Raise ValidationError for an unknown choice, a date not after today, or one more than
+    a year away.
     """
     if choice is None:
         at = now + DEFAULT_LIFETIME
@@ -176,7 +177,7 @@ def expiry(choice: str | date | None, now: datetime) -> datetime:
         raise ValidationError("A token must expire in the future")
     if at - now > MAX_LIFETIME + timedelta(days=1):
         raise ValidationError("A token cannot expire more than one year away")
-    return at
+    return at.astimezone(UTC)
 
 
 def is_long_lived(created_at: datetime, expires_at: datetime) -> bool:

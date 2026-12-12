@@ -1,5 +1,5 @@
 from collections.abc import Collection
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -12,6 +12,7 @@ from src.application.use_cases._shared.command_validators import (
     month_range,
     require_person_for_personal_scope,
 )
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.reconciliation_context import (
     load_reconciliation_context,
 )
@@ -346,7 +347,7 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
     uow: UnitOfWorkProtocol, command: GetDashboardCommand, *, today: date | None = None
 ) -> GetDashboardResult:
     """The Dashboard for one year: spending, budgets, and the settlement history by
-    month. With no month named, it opens on the active month as of `today` (today in UTC
+    month. With no month named, it opens on the active month as of `today` (the household's today
     when None)."""
     ctx = await load_reconciliation_context(uow)
 
@@ -369,7 +370,7 @@ async def get_dashboard(  # ruff: ignore[too-many-locals]
     year_periods = await uow.reconciliation_periods.get_by_year(command.year)
     finalized_months = {p.month for p in year_periods if p.is_finalized}
 
-    today = today or datetime.now(UTC).date()
+    today = today or household_date()
     active_month = (
         command.month
         if command.month is not None

@@ -1,11 +1,12 @@
 """Reads of the tracker: every record with its computed state, and one record's history."""
 
 from collections.abc import Iterable, Mapping
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from attrs import define
 
+from src.application.use_cases._shared.household_clock import household_time
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
     ITEMS,
@@ -67,7 +68,7 @@ class TrackerRead:
 async def read_tracker(
     uow: UnitOfWorkProtocol, now: datetime | None = None
 ) -> TrackerRead:
-    now = now or datetime.now(UTC)
+    now = now or household_time()
     items = await uow.work_items.list_all()
     links = await uow.work_links.list_active()
     dates = await uow.work_dates.list_all()

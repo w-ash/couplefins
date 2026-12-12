@@ -16,6 +16,7 @@ from src.application.use_cases._shared.house_example import (
     EXAMPLE_HOUSE,
     example_house,
 )
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.reconciliation_context import (
     ReconciliationContext,
     load_reconciliation_context,
@@ -270,7 +271,7 @@ async def get_house(
     real; once the asset exists, every section is. Only real sections
     leave `example_sections`. The example sections then name the couple,
     so every owner list keys on the same persons, and every real figure
-    counts the rows dated through `as_of` (today in UTC when None).
+    counts the rows dated through `as_of` (the household's today when None).
     """
     joint = joint_accounts(await uow.accounts.get_all())
     asset = await uow.co_owned_assets.get_current()
@@ -279,7 +280,7 @@ async def get_house(
             figures=EXAMPLE_HOUSE, example_sections=HOUSE_SECTIONS, asset=None
         )
     ctx = await load_reconciliation_context(uow)
-    as_of = as_of or datetime.now(UTC).date()
+    as_of = as_of or household_date()
     real = await _real_sections(uow, joint, asset, ctx, as_of)
     persons = tuple(HousePerson(p.id, p.name) for p in ctx.persons)
     first, second = (p.id for p in persons)

@@ -310,6 +310,15 @@ origin, so CORS never comes into play — and an empty list also stops the
 development default (`http://localhost:5174`) from being a credentialed origin
 against production.
 
+`HOUSEHOLD__TIME_ZONE` is the household's IANA time zone name. It sets the
+household's "today" (late and due-soon work, flags, the first view, the daily notice's
+date and its "New since" day, the House page, the default month of Budget, Insights,
+and the dashboard, the month a payment with no named months covers, and a token's
+expiry date). It defaults to `UTC`, which in a US evening reads as tomorrow, so set it
+in production with `fly secrets set HOUSEHOLD__TIME_ZONE=<IANA name>`; it is kept out
+of `fly.toml` because it says where the household lives. Stored times stay UTC. A name
+the zone database does not hold stops the app at boot.
+
 Secrets live in `fly secrets` and are never committed. See `.env.example` for
 the full variable surface.
 

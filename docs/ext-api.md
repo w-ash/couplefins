@@ -466,7 +466,8 @@ Both scopes are the `sync` role's.
                   {"ref": null, "text": "1 to decide"}]}]}
 ```
 
-One notice per person, as of the start of `date` (UTC; default today). It is the
+One notice per person, as of the start of `date` in the household's time zone
+(`HOUSEHOLD__TIME_ZONE`; default today there). It is the
 person's first view, shorter: the same rule picks what needs them, in the same words.
 
 `sections`, in this order, empty ones left out:

@@ -1,5 +1,3 @@
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
@@ -8,6 +6,7 @@ from src.application.use_cases._shared.command_validators import (
     Scope,
     person_for_scope,
 )
+from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases.dashboard import GetDashboardCommand
 from src.interface.api.dependencies import CurrentUser, get_current_user
 from src.interface.api.schemas.dashboard import DashboardResponse
@@ -23,7 +22,7 @@ async def get_dashboard(
     month: Month | None = None,
     scope: Scope = Query("household"),
 ) -> DashboardResponse:
-    now = datetime.now(UTC)
+    now = household_date()
     command = GetDashboardCommand(
         year=year or now.year,
         month=month,
