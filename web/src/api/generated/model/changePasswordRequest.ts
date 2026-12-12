@@ -6,6 +6,8 @@
  */
 
 export interface ChangePasswordRequest {
+  /** @maxLength 1024 */
   current_password: string;
+  /** @maxLength 1024 */
   new_password: string;
 }
