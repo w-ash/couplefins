@@ -43,6 +43,7 @@ from src.domain.entities.work import (
 from src.domain.exceptions import (
     LoopError,
     TrackerClosedError,
+    TrackerOpenError,
     ValidationError,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -137,8 +138,14 @@ class WriteContext:
 
 
 def require_open(ctx: WriteContext) -> None:
-    """Refuse every tracker write but the import while the tracker is closed."""
-    if ctx.actor.kind != "import" and not get_settings().tracker.open:
+    """Refuse the import once the tracker is open, and every other write before: the
+    import moves the old tracker in, and from then on people and agents write."""
+    is_open = get_settings().tracker.open
+    if ctx.actor.kind == "import" and is_open:
+        raise TrackerOpenError(
+            "The work tracker is open: the import ran when the current tracker moved in"
+        )
+    if ctx.actor.kind != "import" and not is_open:
         raise TrackerClosedError(
             "The work tracker is not open yet: it opens when the current tracker moves in"
         )

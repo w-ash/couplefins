@@ -6,7 +6,8 @@ Each route declares the scope it needs; a route that declares none refuses every
 Within v1 changes are additive. Money is a decimal string. Dates are `YYYY-MM-DD`, times
 ISO 8601 with an offset. Errors are `{"error": {"code", "message"}}`: 401 for a missing,
 unknown, expired, revoked, or rotated-away token; 403 for a token without the route's
-scope; 409 `TRACKER_CLOSED` for a tracker write before the cutover; 422 for a refused
+scope; 409 `TRACKER_CLOSED` for a tracker write before the cutover, and
+`TRACKER_OPEN` for an import after it; 422 for a refused
 request or row, with `code` `VALIDATION_ERROR`, `LOOP`, or `CONSTRAINT` and a plain
 message. A body or parameter that fails its schema is `VALIDATION_ERROR` too, and its
 message names each failing field by path (`items.0.title: Field required`).

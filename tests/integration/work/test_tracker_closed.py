@@ -20,6 +20,7 @@ from tests.integration.work._work import (
     confirm,
     error_code,
     importer_token,
+    read_checks,
     send_import,
 )
 
@@ -243,3 +244,19 @@ async def test_open_tracker_applies_every_write(
         auth = bob if route.endswith("/confirm") else None
         response = await _send(work, method, path, body, auth)
         assert response.status_code in {200, 201}, (path, response.text)
+
+
+async def test_open_tracker_refuses_the_import(work: WorkApi) -> None:
+    """Once the tracker is open, people and agents own it: the import is refused."""
+    bearer = await importer_token(work)
+
+    response = await work.client.post(
+        "/api/ext/v1/tracker/import",
+        json={"items": [{"key": "J1", "type": "project", "title": "Fence",
+                         "status": "proposed", "notes": "the importer wrote this"}]},
+        auth=bearer,
+    )  # fmt: skip
+
+    assert response.status_code == 409, response.text
+    assert error_code(response) == "TRACKER_OPEN"
+    assert (await read_checks(work.client, bearer))["counts"] == {}

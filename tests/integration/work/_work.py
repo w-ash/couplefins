@@ -1,5 +1,8 @@
 """Helpers for work tracker integration tests: the Work API as Alice, and the importer."""
 
+from collections.abc import Generator
+from contextlib import contextmanager
+import os
 from typing import Any
 from uuid import UUID
 
@@ -8,6 +11,7 @@ from httpx import AsyncClient, Response
 from src.application.chat.pending_actions import PendingAction, pending_action_store
 from src.application.chat.protocols import ToolContext
 from src.application.runner import execute_use_case
+from src.config.settings import get_settings
 from src.domain.entities.person import Person
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from tests.fixtures.fake_llm_client import make_tool_context
@@ -123,10 +127,25 @@ async def sync_token(work: WorkApi) -> Bearer:
     return bearer
 
 
+@contextmanager
+def tracker_closed() -> Generator[None]:
+    """The tracker closed, as the import needs it, then as it was."""
+    was = os.environ.get("TRACKER__OPEN", "true")
+    os.environ["TRACKER__OPEN"] = "false"
+    get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        os.environ["TRACKER__OPEN"] = was
+        get_settings.cache_clear()
+
+
 async def send_import(
     client: AsyncClient, bearer: Bearer, batch: dict[str, Any]
 ) -> Response:
-    return await client.post("/api/ext/v1/tracker/import", json=batch, auth=bearer)
+    """Send one import batch with the tracker closed, as before the cutover."""
+    with tracker_closed():
+        return await client.post("/api/ext/v1/tracker/import", json=batch, auth=bearer)
 
 
 async def read_checks(client: AsyncClient, bearer: Bearer) -> dict[str, Any]:

@@ -58,5 +58,9 @@ class TrackerClosedError(DomainError):
     pass
 
 
+class TrackerOpenError(DomainError):
+    pass
+
+
 class LoopError(DomainError):
     pass

@@ -4,6 +4,7 @@ from httpx import AsyncClient
 
 from tests.integration.api._tokens import create_token
 from tests.integration.conftest import Couple
+from tests.integration.work._work import send_import
 
 BATCH = {
     "parties": [{"key": "P1", "name": "Pat's Roofing", "kind": "firm"}],
@@ -68,7 +69,7 @@ async def test_import_then_again_adds_nothing(
         client, couple.alice, name="importer", role="importer", expires="7d"
     )
     client.cookies.clear()
-    first = await client.post("/api/ext/v1/tracker/import", json=batch, auth=bearer)
+    first = await send_import(client, bearer, batch)
     assert first.status_code == 200, first.text
     body = first.json()
     assert body["added"] == {
@@ -79,7 +80,7 @@ async def test_import_then_again_adds_nothing(
         "changes": 1,
     }
     assert set(body["refs"]) == {"J1", "T1", "D1", "O1"}
-    second = await client.post("/api/ext/v1/tracker/import", json=batch, auth=bearer)
+    second = await send_import(client, bearer, batch)
     assert second.json()["added"] == dict.fromkeys(body["added"], 0)
     assert second.json()["refs"] == body["refs"]
     checks = (await client.get("/api/ext/v1/tracker/checks", auth=bearer)).json()
@@ -123,10 +124,8 @@ async def test_a_later_batch_names_records_from_an_earlier_one(
         client, couple.alice, name="importer", role="importer", expires="7d"
     )
     client.cookies.clear()
-    assert (
-        await client.post("/api/ext/v1/tracker/import", json=first, auth=bearer)
-    ).status_code == 200
-    later = await client.post("/api/ext/v1/tracker/import", json=second, auth=bearer)
+    assert (await send_import(client, bearer, first)).status_code == 200
+    later = await send_import(client, bearer, second)
     assert later.status_code == 200, later.text
     assert later.json()["added"]["items"] == 1
 
@@ -167,7 +166,7 @@ async def test_a_change_dated_by_day_reads_back_on_the_first_view(
     _, bearer = await create_token(
         client, couple.alice, name="importer", role="importer", expires="7d"
     )
-    imported = await client.post("/api/ext/v1/tracker/import", json=batch, auth=bearer)
+    imported = await send_import(client, bearer, batch)
     assert imported.status_code == 200, imported.text
     history = (
         await client.get(

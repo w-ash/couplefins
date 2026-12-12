@@ -267,7 +267,8 @@ Every step changes production, so the maintainer runs it. In order:
    one is missing, make it on the Settings page or with
    `uv run python -m src.cli tokens create <name> --role sync --expires 365d` (an agent:
    `--role agent-write --for <person>`).
-7. **Revoke the importer:** `uv run python -m src.cli tokens revoke importer`.
+7. **Revoke the importer:** `uv run python -m src.cli tokens revoke importer`. From
+   step 6 on, the app refuses an import (409 `TRACKER_OPEN`) whatever the token.
 8. **Set the old tracker read-only** (outside this repo; nothing is deleted).
 
 To back out before step 6, leave the tracker closed and revoke the importer's token
