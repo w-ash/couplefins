@@ -29,6 +29,7 @@ from attrs import define, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
+    CAPTURE_NOT_YOURS,
     CAPTURES,
     ITEMS,
     Actor,
@@ -328,8 +329,8 @@ async def _own_open_capture(
     found = await require_by_id(uow.captures.get_by_id, capture_id, "Capture")
     if found.person_id not in {ctx.actor.person_id, ctx.actor.for_person_id}:
         raise ForbiddenError(
-            "This capture is another person's: only they, or an agent acting for "
-            "them, file or dismiss it"
+            f"{CAPTURE_NOT_YOURS}: only they, or an agent acting for them, file or "
+            "dismiss it"
         )
     if not found.is_open:
         raise ValidationError("This capture was already filed or dismissed")
@@ -366,7 +367,7 @@ async def file_capture(
     """File a capture in one write, onto an existing item or as a new one.
 
     The capture is the source of every change the filing records: its words on the
-    item, and the item on the capture. A new project or decision a person files is
+    item (with its id as the value read), and the item on the capture. A new project or decision a person files is
     theirs.
     """
     filing = await check_filing(uow, ctx, capture_id, onto)
@@ -393,7 +394,10 @@ async def file_capture(
             )
         case WorkItem() as item:
             pass
-    recorder.record(ITEMS, item.id, "capture", None, found.text)
+    # The capture's id, as what the filing read, ties this change to the capture.
+    recorder.record(
+        ITEMS, item.id, "capture", None, found.text, value_read=str(found.id)
+    )
     await uow.captures.save(evolve(found, filed_item_id=item.id))
     recorder.record(CAPTURES, found.id, "filed_as", None, format_ref(item.ref))
     await recorder.save(uow)

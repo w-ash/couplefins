@@ -176,7 +176,8 @@ onto an existing item (`item`, a ref or former ID), or as a new item (`type`, `t
 and `parent` but for a project); give one or the other. A new item lands Proposed. It
 takes no `source`: the capture is the source of every change it records, as "Captured
 on the daily notice, YYYY-MM-DD". It records the capture's words on the item (field
-`capture`) and the item on the capture (field `filed_as`), and the capture leaves
+`capture`, with the capture's id as `value_read`) and the item on the capture (field
+`filed_as`), and the capture leaves
 `list_captures` and the person's first view. It answers `{"dry_run", "capture", "ref",
 "new", "status"}`; on a dry run for a new item `ref` is null and `status` is the one it
 would land at. Filing onto an item changes none of its fields, so it applies at once;

@@ -22,6 +22,7 @@ from attrs import define, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
+    CAPTURE_NOT_YOURS,
     CAPTURES,
     DATES,
     ITEMS,
@@ -189,16 +190,18 @@ async def _unfile(
     item: WorkItem,
     change: TrackerChange,
 ) -> UndoResult:
-    """Open again the capture an agent filed onto the item; nothing when it moved on."""
-    filed = next(
-        (
-            c
-            for c in await uow.captures.list_all()
-            if c.filed_item_id == item.id and c.text == change.new_value
-        ),
-        None,
+    """Open again the capture the change filed onto the item (its ``value_read`` names
+    it), when the undoing person is the capture's or owns the item; nothing when it was
+    filed elsewhere since."""
+    if change.value_read is None:
+        raise ValidationError("This filing names no capture")
+    filed = await require_by_id(
+        uow.captures.get_by_id, UUID(change.value_read), "Capture"
     )
-    if filed is None:
+    items = {i.id: i for i in await uow.work_items.list_all()}
+    if recorder.ctx.actor.person_id not in {filed.person_id, owner_of(item, items)}:
+        raise ForbiddenError(f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own")
+    if filed.filed_item_id != item.id:
         return UndoResult(False, change.new_value, None, None)
     await uow.captures.save(evolve(filed, filed_item_id=None))
     recorder.record(ITEMS, item.id, "capture", filed.text, None, reverses=change.id)

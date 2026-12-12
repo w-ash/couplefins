@@ -54,6 +54,7 @@ PARTIES: Final = "parties"
 PLACES: Final = "places"
 PRIORITY_LISTS: Final = "priority_lists"
 CAPTURES: Final = "work_captures"
+CAPTURE_NOT_YOURS: Final = "This capture is another person's"
 
 # Fields a plain update may change. Type and parent move with move_item, merging with
 # merge_items, and a decision's choice with choose_options.
