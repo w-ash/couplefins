@@ -344,10 +344,15 @@ The OpenAPI document types these as plain strings; the values are:
 - `state` (computed): `proposed`, `on_hold`, `inactive`, `blocked`, `waiting`, `ready`,
   `underway`, `late`, `open`, `decided`, `final`, `not_started`, `done`, `dropped`,
   `merged`. A task is `ready`, `blocked`, `waiting`, `underway`, `late`, or `inactive`
-  while it is open; a project is `not_started` or `underway`; an open decision or option is `open`; any
-  other item shows its status.
-- `flags`, each self-clearing: `no_news`, `not_confirmed`, `waiting_overdue`,
-  `started_unchosen`. `health` (projects): `on_track`, `at_risk`, `late`, `not_known`,
+  while it is open, and takes the first of these that is true: `inactive` (behind a
+  choice not made), `late` (its firm due passed), `on_hold`, `blocked`, `late` (its
+  finish date passed), `waiting`, `underway`, `ready`. So a task whose firm due passed is
+  `late` even when it is also on hold, blocked, or waiting, and its `blocked_by`,
+  `waiting_on`, and `asked_on` still say what it waits on. A project is `not_started` or
+  `underway`; an open decision is `late` once its firm due passed, else `blocked` or
+  `open`; an open option is `inactive`; any other item shows its status.
+- `flags`, each self-clearing: `firm_due_passed`, `no_news`, `not_confirmed`,
+  `waiting_overdue`, `started_unchosen`. `health` (projects): `on_track`, `at_risk`, `late`, `not_known`,
   else null.
 - `shared_with`: `owners` or `viewers`; `pick`: `one` or `any`; a party's `kind`:
   `person`, `firm`, `agency`, `group`, `agent`, `other`.
@@ -575,7 +580,8 @@ Both scopes are the `sync` role's.
                  "Fence · Say yes or no",
                  "and 2 more"]},
       {"heading": "On the Work page",
-       "lines": ["4 changes held for you", "8 agent changes on your items"]}],
+       "lines": ["4 to decide: Gate latch, Stain colour, Post height, and 1 more",
+                 "4 changes held for you", "8 agent changes on your items"]}],
     "reminders": [{"ref": "W-14", "text": "Paint the gate"}]},
    {"person_id": "<bob>", "name": "Bob",
     "sections": [
@@ -598,32 +604,40 @@ words.
   Proposed, Marked done, Dropped, Put on hold, Set open, Decided, Confirmed, Merged, or
   Changed). <who> is a person's name, or an agent's token name, followed by "(self-declared:
   <label>)" when the agent sent an `agent_label`. A quiet day has no such section.
-- `Needs you`: the first view's Needs you (the person's late, flagged, and due-soon
-  tasks, then Proposed items, then their other ready tasks), each as title, project
-  and date, what it waits on, and its flag, else "Late".
-- `On the Work page`: counts, each left out at zero: decisions they can make now ("2 to
-  decide"), captures to file, changes held for them, agent changes on their items.
+- `Needs you`: the first view's Needs you, which the Work page's Home count also reads:
+  the tasks that need the person now, then Proposed items for them to say yes or no to.
+  A task needs its owner (its project's owner when it has none of its own) and the
+  people its doer stands for when a date of it passed (it is late, or a planned date
+  passed unconfirmed), or its start, finish, or firm due is within 14 days, or its
+  firm due is within its lead time. A wait due to be chased (past its expect-by, or two
+  weeks after it was asked with no expect-by) needs whoever asked, else the owner.
+  Other ready or underway work needs no one. Each line is title, project and date, what
+  it comes after, its ask ("Waits on <party>, asked <date>"), and its flag, else "Late".
+- `On the Work page`: counts, each left out at zero: decisions they can make now, with
+  the first three by title ("4 to decide: Gate latch, Stain colour, Post height, and 1
+  more"), captures to file, changes held for them, agent changes on their items.
 - `Tokens expiring`: "<name>: rotate it on the Settings page".
 
 A section shows three lines, then "and n more". A title longer than one line on a phone
 is cut at a word with "…". Dates are month names ("Dec 15"; the year only when it is not
 the notice's year). Lines carry no ref. A notice with no sections has nothing to send.
 
-`reminders` is the person's phone list: each task on their Needs you that they can mark
-done (open, and theirs: its doer stands for them, else they own it), in Needs you's
-order, with its `ref`; then one line with `ref` null for the decisions they can make
-now, when there are any. A task whose doer is both people is on both lists. Tick or
-untick a reminder by its ref (below); the decisions line has no tick, and opens the Work
-page. An item that leaves the list no longer needs that person.
+`reminders` is the person's phone list: exactly the tasks on their Needs you that they
+can tick done (open, and they own it or its doer stands for them), in Needs you's
+order, each with its `ref`, never null. Nothing else is on it: decisions are named in
+the `On the Work page` section. A task one person owns and the other does is on both
+lists. A wait that needs the person who asked, when they neither own nor do the task, is
+in their Needs you but not on their list. Tick or untick a reminder by its ref (below).
+An item that leaves the list no longer needs that person.
 
 What the sync job changes:
 
 - Send `sections` as they come; drop any handling of the old headings (Firm dues, To
   decide, Yours to do or mark done, Proposed: yes or no, Captured, to file, Held for
   you, Waiting on others).
-- Build each person's phone list from their `reminders`, keyed by `ref` (null for the
-  decisions line), instead of its own rule (a doer who is a person, decisions left out);
-  take due date, notes, and link from the export by ref as before.
+- Build each person's phone list from their `reminders`, keyed by `ref`, instead of its
+  own rule (a doer who is a person); take due date, notes, and link from the export by
+  ref as before. No reminder has a null ref.
 
 ### `POST /api/ext/v1/tracker/items/{ref}/done` and `/undone` (scope `notices:reply`)
 

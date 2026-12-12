@@ -23,6 +23,7 @@ export interface FirstViewLine {
   badge: string | null;
   waits: string | null;
   after: LineItem | null;
+  asked: string | null;
   flag: string | null;
   status_note: string | null;
   can_mark_done: boolean;

@@ -172,8 +172,8 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                         "heading": "Needs you",
                         "lines": [
                             "Buy posts · Fence · Due Dec 1 · Late",
-                            "Fence quote · Fence · Waits on: Oak Fence Co, asked Nov 2"
-                            " · Asked Nov 2, no answer in two weeks. Ask again?",
+                            "Fence quote · Fence · Waits on Oak Fence Co, asked Nov 2."
+                            " No answer yet: ask again?",
                             "Paint the gate · Fence · Due Dec 15",
                             "and 1 more",
                         ],
@@ -181,7 +181,7 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                     {
                         "heading": "On the Work page",
                         "lines": [
-                            "1 to decide",
+                            "1 to decide: Choose the gate latch",
                             "1 capture to file",
                         ],
                     },
@@ -190,7 +190,6 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                     {"ref": refs["Buy posts"], "text": "Buy posts"},
                     {"ref": refs["Fence quote"], "text": "Fence quote"},
                     {"ref": refs["Paint the gate"], "text": "Paint the gate"},
-                    {"ref": None, "text": "1 to decide"},
                 ],
             },
             {
@@ -205,11 +204,13 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                         "heading": "Needs you",
                         "lines": ["Paint the gate · Fence · Due Dec 15"],
                     },
-                    {"heading": "On the Work page", "lines": ["1 to decide"]},
+                    {
+                        "heading": "On the Work page",
+                        "lines": ["1 to decide: Choose the gate latch"],
+                    },
                 ],
                 "reminders": [
                     {"ref": refs["Paint the gate"], "text": "Paint the gate"},
-                    {"ref": None, "text": "1 to decide"},
                 ],
             },
         ],

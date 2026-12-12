@@ -2,6 +2,7 @@ import { Inbox, ListChecks, Network, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import type {
+  FinishedProject,
   FirstViewProject,
   FirstViewResponse,
 } from "@/api/generated/model";
@@ -225,7 +226,10 @@ function ToDecide({ view }: { view: FirstViewResponse }) {
   );
 }
 
-/** Each open project with its status, forecast, and tasks done; steps of the list first. */
+/**
+ * Each open project with its status, forecast, and tasks done; steps of the list first;
+ * then one line that opens the Done projects.
+ */
 function Projects({
   view,
   onAdd,
@@ -251,7 +255,14 @@ function Projects({
           Add a project
         </Button>
       }
-      footer={empty && <SectionEmpty>No open projects.</SectionEmpty>}
+      footer={
+        (empty || view.finished.length > 0) && (
+          <>
+            {empty && <SectionEmpty>No open projects.</SectionEmpty>}
+            <Finished projects={view.finished} />
+          </>
+        )
+      }
     >
       {(group) => (
         <li key={group.heading ?? "projects"} className="py-2.5">
@@ -268,6 +279,41 @@ function Projects({
         </li>
       )}
     </FirstViewSection>
+  );
+}
+
+/** One line, "Finished and agreed (n)", that opens the Done projects; none when n is 0. */
+function Finished({ projects }: { projects: FinishedProject[] }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  if (projects.length === 0) return null;
+  return (
+    <div className="mt-2">
+      <DisclosureButton
+        expanded={open}
+        onToggle={() => setOpen(!open)}
+        controls={listId}
+      >
+        Finished and agreed ({projects.length})
+      </DisclosureButton>
+      {open && (
+        <SectionList id={listId}>
+          {projects.map((project) => (
+            <li key={project.id} className="space-y-0.5 py-2.5">
+              <ItemTitle
+                path={itemPath({ ...project, type: "project" })}
+                className="font-medium"
+              >
+                {project.title}
+              </ItemTitle>
+              {project.meta && (
+                <p className="text-sm text-muted-foreground">{project.meta}</p>
+              )}
+            </li>
+          ))}
+        </SectionList>
+      )}
+    </div>
   );
 }
 

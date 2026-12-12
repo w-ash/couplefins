@@ -10,14 +10,18 @@ import pytest
 
 from src.application.use_cases.work.first_view import (
     FirstView,
+    decider,
     first_view,
+    needs,
     project_page,
+    settlements,
 )
 from src.application.use_cases.work.reads import read_tracker
 from src.domain.entities.work import (
     ChangeState,
     DateKind,
     ItemDate,
+    Party,
     PriorityList,
     PriorityStep,
     TrackerChange,
@@ -115,12 +119,14 @@ def _uow(
     dates: Sequence[ItemDate] = (),
     links: Sequence[WorkLink] = (),
     lists: Sequence[PriorityList] = (),
+    parties: Sequence[Party] = (),
 ) -> AsyncMock:
     uow = make_mock_uow(persons=[ALICE, BOB])
     uow.work_items.list_all.return_value = list(items)
     uow.work_dates.list_all.return_value = list(dates)
     uow.priority_lists.list_all.return_value = list(lists)
-    for repo in (uow.places, uow.parties, uow.captures):
+    uow.parties.list_all.return_value = list(parties)
+    for repo in (uow.places, uow.captures):
         repo.list_all.return_value = []
     uow.work_links.list_active.return_value = list(links)
     uow.work_item_places.list_active.return_value = []
@@ -140,8 +146,11 @@ async def _view(uow: AsyncMock, reader: UUID = ALICE.id) -> FirstView:
     return await first_view(uow, reader, read=await read_tracker(uow, NOW))
 
 
+SOON = date(2026, 12, 15)
+
+
 async def _status_note(changes: list[TrackerChange]) -> str | None:
-    view = await _view(_uow([PROJECT, TASK], changes))
+    view = await _view(_uow([PROJECT, TASK], changes, [_date(TASK, "finish", SOON)]))
     [line] = view.needs_you
     assert line.item.id == TASK.id
     return line.status_note
@@ -171,7 +180,7 @@ async def test_a_change_that_did_not_apply_is_not_credited(
 
 async def test_a_status_from_the_import_is_one_page_line() -> None:
     imported = evolve(BASE, actor_kind="import", person_id=None, channel="import")
-    view = await _view(_uow([PROJECT, TASK], [imported]))
+    view = await _view(_uow([PROJECT, TASK], [imported], [_date(TASK, "finish", SOON)]))
     assert view.needs_you[0].status_note is None
     assert view.imported == "1 status comes from the import of Dec 1, not yet checked."
 
@@ -239,37 +248,34 @@ async def test_the_other_persons_creation_is_no_status_note() -> None:
     )
 
 
-async def test_needs_you_leads_with_late_then_flagged_then_soon_then_the_rest() -> None:
+async def test_needs_you_leads_with_late_then_flagged_then_soon_then_proposals() -> (
+    None
+):
     late = _task("Late job")
     flagged = _task("Flagged job")
     soon = _task("Soon job")
     later = _task("Later job")
     busy = _task("Unblocks two")
     waits = [_task("Waits A"), _task("Waits B")]
-    blocked = _task("Blocked far off")
-    other = _task("Bob's job", doer_party_id=None)
     proposal = _task("Agent's idea", status="proposed")
     dates = [
         _date(late, "finish", date(2026, 12, 1)),
         _date(flagged, "start", date(2026, 12, 5)),
         _date(soon, "finish", date(2026, 12, 20)),
         _date(later, "finish", date(2027, 2, 1)),
-        _date(blocked, "finish", date(2027, 3, 1)),
     ]
     links = [
         WorkLink(id=uuid4(), item_id=w.id, blocker_id=busy.id, added_change_id=None,
                  ended_change_id=None)
-        for w in [*waits, blocked]
+        for w in waits
     ]  # fmt: skip
-    items = [PROJECT, late, flagged, soon, later, busy, *waits, blocked, proposal]
+    items = [PROJECT, late, flagged, soon, later, busy, *waits, proposal]
     view = await _view(_uow(items, dates=dates, links=links))
     assert [line.item.title for line in view.needs_you] == [
         "Late job",
         "Flagged job",
         "Soon job",
         "Agent's idea",
-        "Unblocks two",
-        "Later job",
     ]
     by_title = {line.item.title: line for line in view.needs_you}
     assert (by_title["Late job"].late, by_title["Late job"].badge) == (True, "Late")
@@ -279,7 +285,6 @@ async def test_needs_you_leads_with_late_then_flagged_then_soon_then_the_rest() 
     )
     assert by_title["Soon job"].can_mark_done
     assert not by_title["Agent's idea"].can_mark_done
-    assert other.title not in by_title
     assert (
         view.none_recorded
         == "None recorded: decisions for you, waits on others, firm dues."
@@ -356,6 +361,11 @@ async def test_every_open_project_shows_underway_first_and_a_list_orders_them() 
         2,
         "1 of 2 tasks done",
     )
+    # No task done: status and forecast only, no bar.
+    assert [(p.done, p.total, p.progress) for p in rest.projects[1:]] == [
+        (0, 0, None),
+        (0, 0, None),
+    ]
     assert view.priority_note == "No priority list orders the projects yet."
     assert kitchen.meta == "Underway · Not known: 1 task has no date"
 
@@ -432,7 +442,7 @@ async def test_a_project_page_groups_next_waiting_and_settled() -> None:
         "Paint the rails",
         "Set the posts",
     ]
-    assert page.waiting[0].waits == "Waits on: Bob to confirm"
+    assert page.waiting[0].waits == "Waits on Bob to confirm"
     assert page.waiting[2].waits == "After: Buy posts"
     assert {(x.item.title, x.badge, x.meta) for x in page.settled} == {
         ("Rail style", "Final", "Flat"),
@@ -450,3 +460,188 @@ async def test_a_proposal_from_any_owner_is_answerable_on_its_page() -> None:
     read = await read_tracker(_uow([PROJECT, proposal]), NOW)
     [line] = project_page(read, BOB.id, PROJECT.id).next
     assert (line.can_answer, line.meta) == (True, "Say yes or no")
+
+
+# --- The needs rule ---------------------------------------------------------
+
+OAK = Party(id=uuid4(), name="Oak Fence Co", kind="firm")
+ALICE_P = Party(id=uuid4(), name="Alice", kind="person", person_id=ALICE.id)
+BOB_P = Party(id=uuid4(), name="Bob", kind="person", person_id=BOB.id)
+PARTIES = (OAK, ALICE_P, BOB_P)
+BOBS = make_work_item(
+    type="project", title="Garden", parent_id=None, owner_person_id=BOB.id,
+    created_at=MADE,
+)  # fmt: skip
+
+
+async def _needs(
+    items: Sequence[WorkItem],
+    dates: Sequence[ItemDate] = (),
+    changes: Sequence[TrackerChange] = (),
+) -> dict[str, set[str]]:
+    """Who each item needs now, by title; an item that needs no one is left out."""
+    uow = _uow(items, changes, dates, parties=PARTIES)
+    read = await read_tracker(uow, NOW)
+    found = {
+        i.title: {read.names[p] for p in needs(read, i)} for i in read.items.values()
+    }
+    return {title: people for title, people in found.items() if people}
+
+
+async def test_the_needs_rule_its_clauses_its_people_and_what_needs_no_one() -> None:
+    due = {"firm_due_set_by_party_id": OAK.id, "miss_cost": "a fee"}
+    wait = {"waiting_on_party_id": OAK.id, "asked_on": date(2026, 10, 1)}
+    dated = {
+        "Finish passed": ("finish", date(2026, 12, 9)),
+        "Start passed": ("start", date(2026, 12, 9)),
+        "Start within 14 days": ("start", date(2026, 12, 24)),
+        "Finish within 14 days": ("finish", date(2026, 12, 24)),
+        "Underway, far date": ("finish", date(2027, 3, 1)),
+        # Who: the owner, else the project's owner, and the people the doer stands for.
+        "Contractor's job": ("finish", date(2026, 12, 15)),
+        "Bob's project task": ("finish", date(2026, 12, 15)),
+        "Alice owns, Bob does": ("finish", date(2026, 12, 15)),
+    }
+    doers = {"Contractor's job": OAK.id, "Alice owns, Bob does": BOB_P.id}
+    tasks = {
+        title: _task(
+            title,
+            parent_id=BOBS.id if title.startswith("Bob's") else PROJECT.id,
+            doer_party_id=doers.get(title),
+        )
+        for title in dated
+    }
+    items = [
+        PROJECT,
+        BOBS,
+        *tasks.values(),
+        _task("Firm due near", firm_due=date(2026, 12, 20), **due),
+        _task("Firm due far", firm_due=date(2027, 1, 20), **due),
+        _task(
+            "Firm due in lead time",
+            firm_due=date(2027, 1, 20),
+            lead_time_days=45,
+            **due,
+        ),
+        _task("Ask, no expect-by", **wait),
+        _task(
+            "Ask past expect-by",
+            **wait | {"asked_on": date(2026, 12, 1)},
+            expect_by=date(2026, 12, 5),
+        ),
+        bobs_ask := _task("Ask Bob made", **wait),
+        _task("Asked last week", **wait | {"asked_on": date(2026, 12, 3)}),
+        _task("Ready, no date"),
+        _decision(
+            "Settled",
+            status="decided",
+            decided_by="not_recorded",
+            target=date(2026, 12, 1),
+        ),
+    ]
+    dates = [_date(tasks[title], kind, value) for title, (kind, value) in dated.items()]
+    dates.append(_date(tasks["Underway, far date"], "started", date(2026, 12, 1)))
+    asked_by_bob = _change(
+        MADE, "asked_on", "2026-10-01", "applied", record_id=bobs_ask.id,
+        person_id=BOB.id,
+    )  # fmt: skip
+    assert await _needs(items, dates, [asked_by_bob]) == {
+        "Finish passed": {"Alice"},
+        "Start passed": {"Alice"},
+        "Start within 14 days": {"Alice"},
+        "Finish within 14 days": {"Alice"},
+        "Contractor's job": {"Alice"},
+        "Bob's project task": {"Bob"},
+        "Alice owns, Bob does": {"Alice", "Bob"},
+        "Firm due near": {"Alice"},
+        "Firm due in lead time": {"Alice"},
+        "Ask, no expect-by": {"Alice"},
+        "Ask past expect-by": {"Alice"},
+        "Ask Bob made": {"Bob"},
+    }
+
+
+async def test_a_blocked_task_past_its_firm_due_is_late_for_both_people() -> None:
+    first = _task("Get the permit", parent_id=BOBS.id)
+    insure = make_work_item(
+        id=uuid4(), title="Renew the cover", parent_id=PROJECT.id, created_at=MADE,
+        doer_party_id=BOB_P.id, firm_due=date(2026, 12, 3),
+        firm_due_set_by_party_id=OAK.id, miss_cost="a lapse",
+    )  # fmt: skip
+    link = WorkLink(
+        id=uuid4(), item_id=insure.id, blocker_id=first.id,
+        added_change_id=None, ended_change_id=None,
+    )  # fmt: skip
+    uow = _uow([PROJECT, BOBS, first, insure], links=[link], parties=PARTIES)
+    for reader in (ALICE.id, BOB.id):
+        view = await _view(uow, reader)
+        [line] = [x for x in view.needs_you if x.item.id == insure.id]
+        assert (line.late, line.badge, line.waits) == (
+            True,
+            "Late",
+            "After: Get the permit",
+        )
+        assert line.flag == "Firm due Dec 3 passed. Done, or what now?"
+        assert line.can_mark_done
+        assert view.firm_dues == ()
+
+
+async def test_an_ask_line_names_whom_and_shows_in_one_section() -> None:
+    wait = {"waiting_on_party_id": OAK.id}
+    fresh = _task("Fence quote", **wait, asked_on=date(2026, 12, 1),
+                  expect_by=date(2026, 12, 20))  # fmt: skip
+    old = _task("Gate quote", **wait, asked_on=date(2026, 10, 1))
+    view = await _view(_uow([PROJECT, fresh, old], parties=PARTIES))
+    [waiting] = view.waiting
+    assert (waiting.item.title, waiting.asked) == (
+        "Fence quote",
+        "Waits on Oak Fence Co, asked Dec 1",
+    )
+    [chase] = view.needs_you
+    assert (chase.item.title, chase.asked) == ("Gate quote", None)
+    assert chase.flag == "Waits on Oak Fence Co, asked Oct 1. No answer yet: ask again?"
+
+
+async def test_finished_lists_done_projects_with_when_and_what_they_hold() -> None:
+    items, done = _settled_history()
+    task = _task("Fit the sink", parent_id=done.id, status="done")
+    closed = _change(LATER, "status", "done", "applied", record_id=done.id)
+    view = await _view(_uow([*items, task], [*_imported_all(items), closed]))
+    [line] = view.finished
+    assert (line.project.title, line.meta) == (
+        "Old kitchen",
+        "Closed Dec 9 · 21 decisions · 1 task",
+    )
+    imported_only = await _view(_uow(items, _imported_all(items)))
+    assert imported_only.finished[0].meta == "21 decisions"
+
+
+async def test_the_decider_in_words() -> None:
+    open_ = _decision("Open")
+    bobs = _decision("Bob's", decided_by=str(BOB.id))
+    imported = _decision("Imported", status="final", decided_by="not_recorded")
+    chosen = _decision("Chosen", status="decided")
+    both = _decision("Both", status="final", decided_by="both")
+    by_alice = _change(LATER, "status", "decided", "applied", record_id=chosen.id)
+    import_settled = evolve(
+        by_alice, id=uuid4(), record_id=imported.id, new_value="final",
+        actor_kind="import", person_id=None,
+    )  # fmt: skip
+    read = await read_tracker(
+        _uow([PROJECT, open_, bobs, imported, chosen, both],
+             [by_alice, import_settled]),
+        NOW,
+    )  # fmt: skip
+    settled = settlements(read.changes)
+    words = {
+        i.title: decider(read, i, settled.get(i.id))
+        for i in read.items.values()
+        if i.type == "decision"
+    }
+    assert words == {
+        "Open": "Either of us decides",
+        "Bob's": "Bob decides",
+        "Imported": "Decider not recorded",
+        "Chosen": "Decided by Alice · Dec 9",
+        "Both": "Decided by both of us",
+    }

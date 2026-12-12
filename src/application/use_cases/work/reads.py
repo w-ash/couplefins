@@ -72,8 +72,9 @@ async def read_tracker(
     items = await uow.work_items.list_all()
     links = await uow.work_links.list_active()
     dates = await uow.work_dates.list_all()
+    parties = await uow.parties.list_all()
     tracker = build_tracker(
-        items, links, dates, await uow.tracker_changes.last_change_times()
+        items, links, dates, await uow.tracker_changes.last_change_times(), parties
     )
     item_places = await uow.work_item_places.list_active()
     places = {p.id: p for p in await uow.places.list_all()}
@@ -88,7 +89,7 @@ async def read_tracker(
         links=tuple(links),
         dates=tuple(dates),
         item_places=tuple(item_places),
-        parties={p.id: p for p in await uow.parties.list_all()},
+        parties={p.id: p for p in parties},
         places=places,
         former_ids=await uow.former_ids.list_all(),
         priority_lists=tuple(await uow.priority_lists.list_all()),

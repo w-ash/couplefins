@@ -230,36 +230,38 @@ for (const vp of VIEWPORTS) {
       // The other width's run shares the tracker, so this width's lines may sit past the fold.
       const more = needs.getByRole("button", { name: /^Show \d+ more$/ });
       if (await more.count()) await more.click();
-      await expect(needs).toContainText(data.t("Buy the screws"));
+      // Ready work with no date needs no one: it shows under its project.
+      await expect(needs).not.toContainText(data.t("Buy the screws"));
       await expect(needs).not.toContainText("Ready");
+      // Alice asked for the quote a month ago: the ask is hers to chase, named with
+      // whom.
+      await expect(needs).toContainText(data.t("Fence quote"));
+      await expect(needs).toContainText(
+        `Waits on ${data.t("Oak Fence Co")}, asked`,
+      );
+      await expect(needs).toContainText("No answer yet: ask again?");
       await expect(section(page, "To decide")).toContainText("Ours to decide");
       const projects = section(page, "Projects");
       await expect(projects).toContainText(data.t("Get the shed going"));
       await expect(projects).toContainText(data.t("Build the shed"));
-      await expect(projects).toContainText(/\d+ of \d+ tasks? done/);
+      // No task done yet: no bar, and no "0 of n".
+      await expect(projects).not.toContainText(/\b0 of \d+ tasks? done/);
       await expect(
         projects.getByRole("button", { name: "Add a project" }),
       ).toBeVisible();
-      const waiting = section(page, "Waiting on others");
-      await expect(waiting).toContainText(data.t("Fence quote"));
-      // A line says what it waits on, and a flag names the date and the next step.
-      await expect(waiting).toContainText(
-        `Waits on: ${data.t("Oak Fence Co")}, asked`,
-      );
-      await expect(waiting).toContainText("no answer in two weeks. Ask again?");
       await expect(section(page, "Firm dues")).toContainText("Apply again");
       await noRef(page);
       await shoot(page, "work", vp.name);
 
       // Done in one tap, then Undo brings the task back.
-      const screws = data.t("Buy the screws");
-      await needs.getByRole("button", { name: `Done: ${screws}` }).click();
-      const notice = page.getByRole("status").filter({ hasText: screws });
-      await expect(notice).toContainText(`Marked done: ${screws}.`);
-      await expect(needs).not.toContainText(screws);
+      const pad = data.t("Pour the pad");
+      await needs.getByRole("button", { name: `Done: ${pad}` }).click();
+      const notice = page.getByRole("status").filter({ hasText: pad });
+      await expect(notice).toContainText(`Marked done: ${pad}.`);
+      await expect(needs).not.toContainText(pad);
       await notice.getByRole("button", { name: "Undo" }).click();
-      await expect(notice).toContainText(`${screws} is open again.`);
-      await expect(needs).toContainText(screws);
+      await expect(notice).toContainText(`${pad} is open again.`);
+      await expect(needs).toContainText(pad);
 
       // Work is in the navigation while the tracker is open.
       if (vp.name === "phone") {
@@ -515,7 +517,7 @@ for (const vp of VIEWPORTS) {
       await expect(firm).toContainText(data.t("File the permit"));
 
       // An agent puts a wait on hold; the line's state changes on Alice's page.
-      const quote = section(page, "Waiting on others")
+      const quote = section(page, "Needs you")
         .getByRole("listitem")
         .filter({ hasText: data.t("Fence quote") });
       await expect(quote).not.toContainText("On hold");

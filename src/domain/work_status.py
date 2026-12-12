@@ -4,10 +4,15 @@ decision's decide-by, and the self-clearing flags.
 Like ``obligation_status``, everything here is computed on each read from the records and
 today's date, so it stays true with no one keeping it.
 
-- A task (or option) is inactive while the option above it is pending or not chosen;
-  blocked while a blocker on it or above it is unresolved; waiting while it waits on a
-  party; underway once it has a started date; late once its firm due or finish date has
-  passed; else ready.
+- A task (or option) takes the first state that is true of it, in this order: its
+  status when done, dropped, merged, or Proposed; inactive while the option above it is
+  pending or not chosen; late once its firm due passed (a firm due is set outside and a
+  miss costs, so nothing hides it); on hold; blocked while a blocker on it or above it
+  is unresolved; late once its finish date passed (blocked work slips its own plan, and
+  its ``not_confirmed`` flag names the date); waiting while it waits on a party;
+  underway once it has a started date; else ready.
+- An open decision is late once its firm due passed, else blocked while a blocker on it
+  or above it is unresolved, else open.
 - A project is not started, underway, or done (done only by its status, which needs
   nothing open under it). Its health is late, at risk (forecast past target), "not
   known" (with the count of undated open tasks, or live open work with no finish date
@@ -16,10 +21,12 @@ today's date, so it stays true with no one keeping it.
 - A decision's decide-by is its one date: the earliest of its own target, its own firm
   due, and the start (or firm due) of what it blocks or turns on, less that work's lead
   time.
-- Flags clear themselves: ``no_news`` (underway, no change for 14 days), ``not_confirmed``
+- Flags clear themselves: ``firm_due_passed`` (an open item's firm due passed),
+  ``no_news`` (underway, no change for 14 days), ``not_confirmed``
   (a planned date passed and was not confirmed since: a finish or booked date, or a start
   date while the work has not started; a started date is a fact and never flags),
-  ``waiting_overdue`` (past expect-by, or 14 days since asked with no expect-by),
+  ``waiting_overdue`` (past expect-by, or 14 days since asked with no expect-by; its
+  words start with the ask, "Waits on <party>, asked <date>"),
   ``started_unchosen`` (work already started or done under an option that is pending or
   not chosen, as after a decision is reopened). Each flag has one wording, which names
   the date that passed and the next step; pages and notices show that wording.
@@ -36,6 +43,7 @@ from src.domain.entities.work import (
     UNFINISHED_STATUSES,
     DateKind,
     ItemDate,
+    Party,
     WorkItem,
     WorkLink,
     ancestors,
@@ -62,7 +70,13 @@ type ItemState = Literal[
     "merged",
 ]
 type Health = Literal["on_track", "at_risk", "late", "not_known"]
-type Flag = Literal["no_news", "not_confirmed", "waiting_overdue", "started_unchosen"]
+type Flag = Literal[
+    "firm_due_passed",
+    "no_news",
+    "not_confirmed",
+    "waiting_overdue",
+    "started_unchosen",
+]
 
 NO_NEWS_AFTER: Final = timedelta(days=14)
 WAITING_RESURFACES_AFTER: Final = timedelta(days=14)
@@ -80,14 +94,22 @@ def day_text(day: date, today: date) -> str:
     return text if day.year == today.year else f"{text}, {day.year}"
 
 
+def ask_text(party: str, asked_on: date, today: date) -> str:
+    """An ask in words, "Waits on Oak Fence Co, asked Dec 3": every page, flag, and
+    notice says an ask this way."""
+    return f"Waits on {party}, asked {day_text(asked_on, today)}"
+
+
 @define(frozen=True, slots=True)
 class Tracker:
-    """What the computations read: items by id, active links, dates, last change times."""
+    """What the computations read: items by id, active links, dates, last change times,
+    and each party's name."""
 
     items: Mapping[UUID, WorkItem]
     links: tuple[WorkLink, ...]
     dates: Mapping[UUID, Mapping[DateKind, ItemDate]]
     last_changed: Mapping[UUID, datetime]
+    party_names: Mapping[UUID, str]
 
     def children(self, item_id: UUID) -> list[WorkItem]:
         return children(item_id, self.items.values())
@@ -98,6 +120,13 @@ class Tracker:
     def date_of(self, item_id: UUID, kind: DateKind) -> date | None:
         found = self.dates.get(item_id, {}).get(kind)
         return found.value if found else None
+
+    def ask(self, item: WorkItem, today: date) -> str | None:
+        """The item's ask in words (``ask_text``); None when it waits on no one."""
+        if item.waiting_on_party_id is None or item.asked_on is None:
+            return None
+        party = self.party_names.get(item.waiting_on_party_id, "a party")
+        return ask_text(party, item.asked_on, today)
 
 
 @define(frozen=True, slots=True)
@@ -139,29 +168,41 @@ def _inactive(tracker: Tracker, item: WorkItem) -> bool:
     )
 
 
-def _is_late(tracker: Tracker, item: WorkItem, today: date) -> bool:
+def _firm_due_passed(item: WorkItem, today: date) -> bool:
+    return item.firm_due is not None and item.firm_due < today
+
+
+def _finish_passed(tracker: Tracker, item: WorkItem, today: date) -> bool:
     finish = tracker.date_of(item.id, "finish")
-    return (item.firm_due is not None and item.firm_due < today) or (
-        finish is not None and finish < today
-    )
+    return finish is not None and finish < today
+
+
+def _is_late(tracker: Tracker, item: WorkItem, today: date) -> bool:
+    return _firm_due_passed(item, today) or _finish_passed(tracker, item, today)
 
 
 def task_state(  # ruff: ignore[too-many-return-statements] (one per state)
     tracker: Tracker, item: WorkItem, today: date
 ) -> ItemState:
-    if item.status in {"done", "dropped", "merged", "proposed", "on_hold"}:
+    """The task's (or option's) state: the first that is true of it, in the order the
+    module's docstring gives."""
+    if item.status in {"done", "dropped", "merged", "proposed"}:
         return item.status
     if item.type == "option" and item.status == "decided":
         return "decided"
     if _inactive(tracker, item) or (item.type == "option" and item.status == "open"):
         return "inactive"
+    if _firm_due_passed(item, today):
+        return "late"
+    if item.status == "on_hold":
+        return "on_hold"
     if unresolved_blockers(tracker, item):
         return "blocked"
-    started = tracker.date_of(item.id, "started")
-    if _is_late(tracker, item, today):
+    if _finish_passed(tracker, item, today):
         return "late"
     if item.waiting_on_party_id is not None:
         return "waiting"
+    started = tracker.date_of(item.id, "started")
     if started is not None and started <= today:
         return "underway"
     return "ready"
@@ -198,6 +239,15 @@ def _flags(
         ))
     if item.is_closed:
         return flags
+    if (
+        item.firm_due is not None
+        and _firm_due_passed(item, today)
+        and not item.is_resolved
+    ):
+        flags.append((
+            "firm_due_passed",
+            f"Firm due {day_text(item.firm_due, today)} passed. Done, or what now?",
+        ))
     last = tracker.last_changed.get(item.id)
     if state == "underway" and (last is None or now - last >= NO_NEWS_AFTER):
         since = (
@@ -213,20 +263,18 @@ def _flags(
             f"{_PLANNED[passed.kind]} date {day_text(passed.value, today)} passed. "
             "Still on? New date?",
         ))
-    if item.waiting_on_party_id is not None and item.asked_on is not None:
+    ask = tracker.ask(item, today)
+    if ask is not None and item.asked_on is not None:
         if item.expect_by is not None and item.expect_by < today:
             flags.append((
                 "waiting_overdue",
-                f"Expected by {day_text(item.expect_by, today)}, not in yet. Ask again?",
+                f"{ask}. Expected by {day_text(item.expect_by, today)}, not in yet: "
+                "ask again?",
             ))
         elif (
             item.expect_by is None and item.asked_on + WAITING_RESURFACES_AFTER <= today
         ):
-            flags.append((
-                "waiting_overdue",
-                f"Asked {day_text(item.asked_on, today)}, no answer in two weeks. "
-                "Ask again?",
-            ))
+            flags.append(("waiting_overdue", f"{ask}. No answer yet: ask again?"))
     return flags
 
 
@@ -357,7 +405,9 @@ def item_view(tracker: Tracker, item: WorkItem, now: datetime) -> ItemStatusView
         view = project_view(tracker, item, today)
     elif item.type == "decision":
         state: ItemState = item.status
-        if item.status == "open" and unresolved_blockers(tracker, item):
+        if item.status == "open" and _firm_due_passed(item, today):
+            state = "late"
+        elif item.status == "open" and unresolved_blockers(tracker, item):
             state = "blocked"
         view = ItemStatusView(
             state=state,
@@ -383,6 +433,7 @@ def build_tracker(
     links: Iterable[WorkLink],
     dates: Iterable[ItemDate],
     last_changed: Mapping[UUID, datetime],
+    parties: Iterable[Party] = (),
 ) -> Tracker:
     by_item: dict[UUID, dict[DateKind, ItemDate]] = {}
     for d in dates:
@@ -392,6 +443,7 @@ def build_tracker(
         links=tuple(link for link in links if link.is_active),
         dates=by_item,
         last_changed=last_changed,
+        party_names={p.id: p.name for p in parties},
     )
 
 

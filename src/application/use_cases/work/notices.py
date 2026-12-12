@@ -3,11 +3,11 @@
 The app composes one notice per person a day, as of the start of that day in the
 household's time zone, from the person's first view: what others changed on their work the day before, then what
 needs them (the first view's Needs you), then counts of what waits on the Work page
-(decisions to make now, captures to file, changes to review), and any service token near
-its expiry. A section shows three lines and counts the rest. Lines use the first view's
-words: month names, what an item waits on, and its flags. Each notice also gives the
-person's phone list: the tasks on Needs you they can mark done, by ref, and one line for
-the decisions to make. An outside sender delivers both.
+(decisions to make now, named up to three, captures to file, changes to review), and any
+service token near its expiry. A section shows three lines and counts the rest. Lines
+use the first view's words: month names, what an item waits on, and its flags. Each
+notice also gives the person's phone list: the tasks on Needs you they can mark done, by
+ref, and nothing else. An outside sender delivers both.
 
 What comes back, each recorded as that person with channel ``notice`` and kept by its
 event id so a retried send lands once with the same reply:
@@ -105,10 +105,10 @@ class NoticeSection:
 
 @define(frozen=True, slots=True)
 class Reminder:
-    """One line of a person's phone list: a task they can tick, by its ref, or the
-    decisions they can make, as a count with no ref."""
+    """One line of a person's phone list: a task on their Needs you that they can tick,
+    by its ref."""
 
-    ref: str | None
+    ref: str
     text: str
 
 
@@ -140,8 +140,19 @@ def _needs_you(line: Line) -> str:
         one_line(line.item.title),
         line.meta,
         line.waits,
+        line.asked,
         line.flag or ("Late" if line.late else None),
     )
+
+
+def _to_decide(view: FirstView) -> str:
+    """How many decisions the person can make now, the first three by title."""
+    titles = [one_line(x.item.title) for x in (*view.to_decide, *view.ours_to_decide)]
+    more = len(titles) - NOTICE_LINES
+    named = ", ".join(titles[:NOTICE_LINES]) + (
+        f", and {more} more" if more > 0 else ""
+    )
+    return f"{len(titles)} to decide: {named}"
 
 
 def _news(
@@ -202,10 +213,8 @@ async def _notice(
 ) -> Notice:
     """One person's notice from their first view. Empty sections are left out."""
     view = await first_view(uow, person_id, read)
-    to_decide = len(view.to_decide) + len(view.ours_to_decide)
-    decide = f"{to_decide} to decide"
     on_page = (
-        (to_decide, decide),
+        (len(view.to_decide) + len(view.ours_to_decide), _to_decide(view)),
         (
             len(view.captures),
             count_of(len(view.captures), "capture", "captures") + " to file",
@@ -232,13 +241,10 @@ async def _notice(
             tuple(f"{t}: rotate it on the Settings page" for t in tokens),
         ),
     )
-    reminders = (
-        *(
-            Reminder(format_ref(line.item.ref), one_line(line.item.title))
-            for line in view.needs_you
-            if line.can_mark_done
-        ),
-        *((Reminder(None, decide),) if to_decide else ()),
+    reminders = tuple(
+        Reminder(format_ref(line.item.ref), one_line(line.item.title))
+        for line in view.needs_you
+        if line.can_mark_done
     )
     return Notice(
         person_id, names[person_id], tuple(s for s in sections if s.lines), reminders

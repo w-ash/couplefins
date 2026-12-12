@@ -84,85 +84,12 @@ export const PICK_LABELS: Record<PickKind, string> = {
 /** `decided_by` of an imported decided or final decision whose decider the old record does not name. Only the import sets it. */
 export const NOT_RECORDED = "not_recorded";
 
-/** `decided_by` values other than one person: who may settle a decision, or not recorded. */
+/** `decided_by` values other than one person, as the item form and history name them. */
 export const DECIDER_LABELS = {
   either: "Either of us",
   both: "Both of us",
   not_recorded: "Not recorded",
 };
-
-const SETTLED = new Set<string>(["decided", "final"]);
-
-/**
- * The people who settled a decision since it was last open: the authors of the applied
- * status changes to Decided or Final at the top of its history (newest first).
- */
-function settlers(history: ChangeResponse[]): Set<string> {
-  const people = new Set<string>();
-  for (const c of history) {
-    if (c.field !== "status" || c.state !== "applied") continue;
-    if (!SETTLED.has(c.new_value ?? "")) break;
-    if (c.actor_kind === "person" && c.person_id) people.add(c.person_id);
-  }
-  return people;
-}
-
-/** Who decides a decision by its rule: "Either of us decides", "Bob decides". */
-export function deciderRule(
-  decision: WorkItemResponse,
-  names: Map<string, string>,
-): string {
-  const rule = decision.decided_by;
-  if (!rule || rule === NOT_RECORDED) return `${DECIDER_LABELS.either} decides`;
-  if (rule === "both") return `${DECIDER_LABELS.both} decide`;
-  return `${names.get(rule) ?? "One of us"} decides`;
-}
-
-/**
- * Who decides an open decision ("Either of us decides"), or who decided a decided or
- * final one ("Decided by Alice"), from its history; "Decider not recorded" when no
- * person's choice is on record, as for an imported decision. Null while the history
- * loads.
- */
-export function deciderText(
-  decision: WorkItemResponse,
-  history: ChangeResponse[] | undefined,
-  names: Map<string, string>,
-): string | null {
-  if (!SETTLED.has(decision.status)) return deciderRule(decision, names);
-  if (!history) return null;
-  const people = [...settlers(history)];
-  if (people.length === 0) {
-    return `Decider ${DECIDER_LABELS.not_recorded.toLowerCase()}`;
-  }
-  if (people.length > 1) {
-    return `Decided by ${DECIDER_LABELS.both.toLowerCase()}`;
-  }
-  return `Decided by ${names.get(people[0]) ?? "one of us"}`;
-}
-
-/**
- * When a decided or final decision was settled, who chose it when one person did, and
- * whether `personId` settled it, from its history (newest first). No time when no
- * change on record settled it.
- */
-export function settlement(
-  history: ChangeResponse[] | undefined,
-  personId: string | null,
-): { at: string | null; chooser: string | null; byMe: boolean } {
-  const latest = history?.find(
-    (c) =>
-      c.field === "status" &&
-      c.state === "applied" &&
-      SETTLED.has(c.new_value ?? ""),
-  );
-  const people = [...settlers(history ?? [])];
-  return {
-    at: latest?.at ?? null,
-    chooser: people.length === 1 ? people[0] : null,
-    byMe: personId !== null && people.includes(personId),
-  };
-}
 
 export const DATE_KIND_LABELS: Record<DateKind, string> = {
   start: "Start",
@@ -262,10 +189,7 @@ export function itemFacts(item: WorkItemResponse, index: TrackerIndex): string {
   const name = (id: string | null) => (id ? index.names.get(id) : undefined);
   return dotted(
     item.doer_party_id && `Done by ${name(item.doer_party_id)}`,
-    item.waiting_on_party_id &&
-      `Waiting on ${name(item.waiting_on_party_id)}${
-        item.asked_on ? `, asked ${formatDate(item.asked_on)}` : ""
-      }`,
+    item.ask,
     dated("Expected", item.expect_by),
     item.blocker_ids.length > 0 &&
       `Blocked by ${item.blocker_ids.map((b) => name(b) ?? "an item").join(", ")}`,

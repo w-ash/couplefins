@@ -6,6 +6,6 @@
  */
 
 export interface ReminderOut {
-  ref: string | null;
+  ref: string;
   text: string;
 }

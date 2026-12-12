@@ -30,17 +30,21 @@ async def test_first_view_sections(work: WorkApi) -> None:
 
     view = await work.get("")
     assert "ref" not in str(view)
-    needs = {line["title"]: line for line in view["needs_you"]}
-    assert needs["Clear the gutters"]["meta"] == "Roof"
-    assert needs["Clear the gutters"]["can_mark_done"] is True
-    assert needs["Clear the gutters"]["status_note"] is None
-    assert "Order shingles" not in needs
+    # The ask to chase needs Alice, who asked; the rest of the work needs no one now.
+    [chase] = view["needs_you"]
+    assert (chase["title"], chase["meta"], chase["asked"]) == (
+        "Wait for the quote",
+        "Roof",
+        None,
+    )
+    assert chase["flag"] == "Waits on A roofer, asked Nov 1. No answer yet: ask again?"
+    assert chase["can_mark_done"] is True
+    assert chase["status_note"] is None
     [decide] = view["to_decide"]
     assert decide["title"] == "Which shingles"
     assert decide["meta"] == "Roof · Decide by Feb 1, 2027 · 1 task waits on it"
-    [waiting] = view["waiting"]
-    assert waiting["waits"] == "Waits on: A roofer, asked Nov 1"
-    assert waiting["flag"].startswith("Asked Nov 1, no answer in two weeks.")
+    # Shown once: the ask is in Needs you, so not in Waiting on others.
+    assert view["waiting"] == []
     [due] = view["firm_dues"]
     assert due["meta"] == (
         "Roof · Due Jan 10, 2027, set by A roofer; a miss costs lose the slot"
@@ -61,7 +65,7 @@ async def test_a_new_project_shows_with_no_priority_list(work: WorkApi) -> None:
     assert (porch["title"], porch["total"], porch["progress"]) == (
         "Paint the porch",
         0,
-        "No tasks yet",
+        None,
     )
     assert view["none_recorded"] == (
         "None recorded: work for you, decisions for you, waits on others, firm dues."
@@ -98,7 +102,8 @@ async def test_the_readers_list_orders_the_projects(work: WorkApi) -> None:
 async def test_the_page_gets_every_line_of_a_long_section(work: WorkApi) -> None:
     roof = await work.create("project", "Roof")
     for n in range(7):
-        await work.create("task", f"Job {n}", roof)
+        job = await work.create("task", f"Job {n}", roof)
+        await work.set_date(job, "finish", "2026-01-05")
     assert len((await work.get(""))["needs_you"]) == 7
 
 

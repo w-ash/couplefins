@@ -7,6 +7,7 @@
 
 /**
  * An open project: status and forecast in words, and its tasks done of all.
+ * ``progress`` is null, and the page shows no bar, until a task is done.
  */
 export interface FirstViewProject {
   id: string;
@@ -15,6 +16,6 @@ export interface FirstViewProject {
   late: boolean;
   done: number;
   total: number;
-  progress: string;
+  progress: string | null;
   flag: string | null;
 }

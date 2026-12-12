@@ -395,7 +395,7 @@ class NoticeSectionOut(Response):
 
 
 class ReminderOut(Response):
-    ref: str | None
+    ref: str
     text: str
 
 
