@@ -340,6 +340,27 @@ async def test_an_event_sent_twice_lands_once(work: WorkApi) -> None:
     assert len((await work.get(""))["captures"]) == 1
 
 
+async def test_an_event_id_names_one_kind_of_event(work: WorkApi) -> None:
+    """A tick that reuses a capture's event id, or an untick a tick's, is refused."""
+    project = await work.create("project", "Fence")
+    task = await work.create("task", "Buy posts", project)
+    ref = await work.ref(task)
+    bearer = await sync_token(work)
+    captured = await work.client.post(
+        f"{EXT}/captures",
+        json={"person_id": work.alice_id, "event_id": "e1", "text": "x", "at": NOW},
+        auth=bearer,
+    )
+    assert captured.status_code == 200, captured.text
+    reused = await _tick(work, bearer, ref, work.alice_id, event="e1")
+    assert reused.status_code == 422, reused.text
+    assert (
+        await _tick(work, bearer, ref, work.alice_id, event="e2")
+    ).status_code == 200
+    untick = await _tick(work, bearer, ref, work.alice_id, kind="undone", event="e2")
+    assert untick.status_code == 422, untick.text
+
+
 async def test_capture_shows_on_first_view_then_files_into_an_item(
     work: WorkApi,
 ) -> None:

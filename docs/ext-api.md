@@ -519,7 +519,9 @@ What the sync job changes:
 
 Body `{"person_id", "event_id", "at"}`. Reply `{"ref", "status", "state"}` with `state`
 `applied` or `held`. Idempotent on `event_id`: a retried send gets the same reply and
-lands once. A tick marks the item done as that person with channel `notice`; an untick
+lands once; an `event_id` already used by another kind of event (a capture, a tick, an
+untick) is refused with 422. A tick marks a task or project done, never a decision
+(422): a decision settles on the Work page. A tick marks the item done as that person with channel `notice`; an untick
 reverses that person's own tick when nothing changed the item since, else it is held
 for that person with both values. A person who neither owns nor does the item gets 403;
 an unknown ref 404; a rule refusal (open work under it) 422. Changes are stamped when

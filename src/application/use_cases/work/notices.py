@@ -280,6 +280,18 @@ class TickReply:
         return cls(ref=data["ref"], status=data["status"], state=state)
 
 
+async def _replayed(uow: UnitOfWorkProtocol, event_id: str, kind: str) -> str | None:
+    """The stored reply of an event sent again, or None for a new one. Raise
+    ValidationError when the id names an event of another kind."""
+    found = await uow.notice_events.reply_for(event_id)
+    if found is None:
+        return None
+    stored_kind, reply = found
+    if stored_kind != kind:
+        raise ValidationError(f"Event {event_id} was a {stored_kind}, not a {kind}")
+    return reply
+
+
 def _ctx(person_id: UUID, why: str) -> WriteContext:
     """Changes are stamped when they arrive, so their order is the order they landed;
     the phone's own time is kept with the event (``notice_events``)."""
@@ -295,7 +307,7 @@ async def tick(
     at: datetime,
 ) -> TickReply:
     """Mark done (tick) or reverse that person's own tick (untick)."""
-    stored = await uow.notice_events.reply_for(event_id)
+    stored = await _replayed(uow, event_id, kind)
     if stored is not None:
         return TickReply.from_json(stored)
     number = parse_ref(ref)
@@ -391,7 +403,7 @@ async def capture(
     uow: UnitOfWorkProtocol, event_id: str, person_id: UUID, text: str, at: datetime
 ) -> WorkCapture:
     """Record a thought from the daily notice; a retried send returns the same capture."""
-    stored = await uow.notice_events.reply_for(event_id)
+    stored = await _replayed(uow, event_id, "capture")
     if stored is not None:
         found = await uow.captures.get_by_id(
             UUID(cast(dict[str, str], json.loads(stored))["id"])

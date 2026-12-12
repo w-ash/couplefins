@@ -124,8 +124,8 @@ class CaptureRepositoryProtocol(Protocol):
 
 
 class NoticeEventRepositoryProtocol(Protocol):
-    # The stored reply (JSON) for an event already handled, or None.
-    async def reply_for(self, event_id: str) -> str | None: ...
+    # The kind and stored reply (JSON) of an event already handled, or None.
+    async def reply_for(self, event_id: str) -> tuple[str, str] | None: ...
     async def add(
         self,
         event_id: str,

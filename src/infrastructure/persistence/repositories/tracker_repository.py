@@ -684,9 +684,9 @@ class NoticeEventRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def reply_for(self, event_id: str) -> str | None:
+    async def reply_for(self, event_id: str) -> tuple[str, str] | None:
         model = await self._session.get(NoticeEventModel, event_id)
-        return model.reply if model else None
+        return (model.kind, model.reply) if model else None
 
     async def add(
         self,
