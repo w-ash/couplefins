@@ -68,7 +68,7 @@ export function AccountPage() {
         <Section
           id="account-security"
           title="Security"
-          description="Manage passwords for you and your partner"
+          description="Passwords, Sign in with Apple, and where you are logged in"
         >
           <AccountSettings />
         </Section>
