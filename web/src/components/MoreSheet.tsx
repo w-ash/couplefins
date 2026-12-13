@@ -2,7 +2,7 @@ import { User } from "lucide-react";
 import { NavLink } from "react-router";
 import { useFeatures } from "@/hooks/useFeatures";
 import { cn } from "@/lib/cn";
-import { CHAT_ROUTE, visibleSecondaryRoutes } from "@/lib/navigation";
+import { CHAT_ROUTE, SECONDARY_ROUTES } from "@/lib/navigation";
 import { BottomSheet } from "./BottomSheet";
 import { LoggedInUser } from "./LoggedInUser";
 
@@ -21,11 +21,11 @@ export function MoreSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const { chat, tracker } = useFeatures();
+  const { chat } = useFeatures();
   return (
     <BottomSheet open={open} onClose={onClose}>
       <div className="space-y-0.5">
-        {visibleSecondaryRoutes(tracker).map(({ to, label, icon: Icon }) => (
+        {SECONDARY_ROUTES.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}

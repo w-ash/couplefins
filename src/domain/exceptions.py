@@ -58,13 +58,5 @@ class RateLimitExceededError(DomainError):
     pass
 
 
-class TrackerClosedError(DomainError):
-    pass
-
-
-class TrackerOpenError(DomainError):
-    pass
-
-
 class LoopError(DomainError):
     pass

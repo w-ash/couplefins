@@ -14,5 +14,4 @@ export interface HealthResponse {
   database_host: string;
   database_mode: string;
   chat_available: boolean;
-  tracker_open: boolean;
 }

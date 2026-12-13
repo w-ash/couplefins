@@ -3,13 +3,11 @@ import { Link } from "react-router";
 import { useGetWorkSummary } from "@/api/generated/work/work";
 import { Card } from "@/components/Card";
 import { ToneBadge } from "@/components/ToneBadge";
-import { useFeatures } from "@/hooks/useFeatures";
 
-/** Work on Home while the tracker is open: how much needs you, and the line that leads it. */
+/** Work on Home: how much needs you, and the line that leads it. */
 export function WorkSummary() {
-  const { tracker } = useFeatures();
-  const { data } = useGetWorkSummary({ query: { enabled: tracker } });
-  if (!tracker || !data) return null;
+  const { data } = useGetWorkSummary();
+  if (!data) return null;
   const { needs_you: count, lead } = data;
   return (
     <Card as="section" aria-label="Work" padding="none">

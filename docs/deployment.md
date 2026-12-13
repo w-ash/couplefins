@@ -119,10 +119,8 @@ A failed migration fails startup, the health check never passes, and Fly aborts
 the release with the previous machine still serving — the same protection as a
 release command, without a second migration path to keep in step.
 
-Migrations 0020 to 0027 are new in this version, and production has never run them.
-One of them was edited in place while it was unreleased, so a development or scratch
-database that reached 0021 or later before the cutover is rebuilt from a fresh dump
-(`scripts/restore-test.sh --keep`), not upgraded.
+Migration 0030 (v1.19.1) revokes every `importer` token and drops `tracker_import_keys`;
+a downgrade brings back the empty table, and the tokens stay revoked.
 
 Downgrading past 0028 drops `persons.session_version`, and upgrading again sets it
 to 0 for everyone, which revives every session token that was ended. Rotate
@@ -251,7 +249,7 @@ scripts/restore-test.sh                   # Neon if NEON_API_KEY is set, else lo
 scripts/restore-test.sh --target local    # into a new database on RESTORE__LOCAL_ADMIN_URL
 scripts/restore-test.sh --target neon     # into a scratch branch (RESTORE__NEON_PROJECT_ID, NEON_API_KEY)
 scripts/restore-test.sh backups/couplefins-<timestamp>.dump   # a given dump
-scripts/restore-test.sh --keep            # leave it for a rehearsal import, then drop it yourself
+scripts/restore-test.sh --keep            # leave the scratch database, then drop it yourself
 ```
 
 On Neon it first waits up to 60 seconds for the new database to accept connections. It passes when every table's count equals the counts file (a table missing on either
@@ -260,86 +258,16 @@ side is named) and the app, booted against the copy, reports `schema_ok: true` o
 real data. The scratch database is deleted after a pass and after a failure; a Neon
 scratch branch also expires after a day.
 
-## Rehearsing the import (before the cutover)
+## Unsetting `TRACKER__OPEN` (after the v1.19.1 deploy)
 
-The pages are checked against data shaped like the household's, on a throwaway copy only
-the maintainer uses; production keeps one record throughout. Each rehearsal starts fresh:
+v1.19.1 removes the `TRACKER__OPEN` setting: the tracker is always open. Production
+still has the Fly secret; the app ignores it (unknown settings are ignored). After the
+v1.19.1 deploy reports `version` 1.19.1 and `schema_ok: true` on `/api/v1/health`:
 
-1. `scripts/restore-test.sh --keep` restores the newest dump into a scratch database (or
-   `--target neon` into a scratch branch) and prints its name as `host/database`, without
-   credentials.
-2. Compose the scratch URL with `+asyncpg` (`postgresql+asyncpg://USER:PASS@host/database`)
-   and run the app against it with the tracker closed (the import is refused once it is
-   open): `DATABASE__URL=<the step 2 URL> pnpm dev`.
-3. Make the importer's token on the scratch database:
-   `DATABASE__URL=<the step 2 URL> uv run python -m src.cli tokens create importer --role importer --expires 7d`.
-4. Run the private importer against `http://localhost:8001` with that token, then read
-   `GET /api/ext/v1/tracker/checks` with it: `passed` must be true and the counts must
-   match the importer's manifest.
-5. Restart the app with `TRACKER__OPEN=true` and check each Work page at phone and laptop
-   width.
-6. Drop the scratch database (`dropdb`, or `neonctl branches delete`) when done, after a
-   pass and after a failure.
-
-## The work tracker's cutover
-
-The tracker is closed in production (`TRACKER__OPEN` unset, so false) until this run.
-Every step changes production, so the maintainer runs it. In order:
-
-1. **Back up and prove it.** `scripts/backup-neon.sh`, then `scripts/restore-test.sh
-   --target neon` against that dump; both must pass. Back up the old tracker's own
-   stores too (outside this repo).
-2. **Freeze the old tracker** (outside this repo: pause the sync job, stop the agents
-   that write the old tables).
-3. **Make the importer's token** for the run only:
-   `uv run python -m src.cli tokens create importer --role importer --expires 7d`
-   against production's direct `DATABASE__URL`; keep it in the Keychain.
-4. **Import** with the private importer (outside this repo), which posts to
-   `POST /api/ext/v1/tracker/import` and writes its manifest: counts by type then status,
-   the number of links, and the number of former IDs, as JSON
-   (`{"counts": {"task": {"open": 61}}, "links": 140, "former_ids": 300}`).
-5. **Check:** `uv run python -m src.cli tracker checks --expect manifest.json`. It prints
-   the counts and exits non-zero on any count, link, or former-ID difference, any loop,
-   and any open task or decision outside a project or without an owner. Trace a sample of
-   rows by former ID in `GET /api/ext/v1/tracker/checks` (`former_ids`).
-6. **Open the tracker:** `fly secrets set TRACKER__OPEN=true` (the machine restarts; Work
-   appears in the navigation). Check that the first view shows the imported records, and
-   that your own tick (through the sync job), notice, and page edit each reach the app.
-   The sync job needs a `sync` token and each writing agent an `agent-write` token; if
-   one is missing, make it on the Settings page (it asks for your password) or with
-   `uv run python -m src.cli tokens create <name> --role sync --expires 365d` (an agent:
-   `--role agent-write --for <their name as shown in the app>`).
-7. **Revoke the importer:** `uv run python -m src.cli tokens revoke importer`. From
-   step 6 on, the app refuses an import (409 `TRACKER_OPEN`) whatever the token.
-8. **Set the old tracker read-only** (outside this repo; nothing is deleted).
-
-To back out before step 6, leave the tracker closed and revoke the importer's token
-(step 7's command). Then empty the tracker's tables, in one transaction, against
-production's direct `DATABASE__URL`:
-
-```sql
-BEGIN;
-TRUNCATE parties, places, work_items, work_item_former_ids, work_item_dates,
-  work_item_places, work_links, tracker_changes, tracker_import_keys,
-  priority_list_step_items, work_captures;
-ALTER SEQUENCE work_item_ref_seq RESTART WITH 1;
-COMMIT;
+```bash
+fly secrets unset TRACKER__OPEN   # the machine restarts
+curl -s https://couplefins.com/api/v1/health   # version 1.19.1, schema_ok true
 ```
-
-Then restart the app (`fly apps restart`): it holds the tracker's version in memory, and
-until the next write that version still names a change the back-out removed, while the
-export answers `null`.
-
-Keep step 2's sync job paused until the back-out is done and the import has run again:
-its money push (`PUT /api/ext/v1/money/snapshots`) works while the tracker is closed, and
-a push in between could leave `cost_line_snapshots.item_ref` naming refs that the second
-import gives to other items.
-
-The first nine tables are the ones the import writes; `priority_list_step_items` and
-`work_captures` hold foreign keys to `work_items`, so `TRUNCATE` needs them in the list
-(no `CASCADE`). People, service tokens, and the finance tables are not touched. Step 1's
-dump is never restored over production: it would lose the uploads and settlements made
-since.
 
 ## Configuration reference
 
@@ -380,8 +308,7 @@ of `fly.toml` because it says where the household lives. Stored times stay UTC. 
 the zone database does not hold stops the app at boot.
 
 Secrets live in `fly secrets` and are never committed. `.env.example` lists the
-local settings, not `TRACKER__OPEN`, `CANONICAL_HOST`, `CORS_ORIGINS`, or
-`HOUSEHOLD__TIME_ZONE`.
+local settings, not `CANONICAL_HOST`, `CORS_ORIGINS`, or `HOUSEHOLD__TIME_ZONE`.
 
 ## CI
 

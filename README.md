@@ -121,7 +121,7 @@ src/
 ├── interface/       # FastAPI route handlers (api/), MCP endpoint for agents (mcp/)
 ├── ops/             # Backups and the test restore
 ├── config/          # Settings, constants, logging
-└── cli.py           # Token, password, and cutover-check commands
+└── cli.py           # Token and password commands
 
 web/src/
 ├── api/             # Fetch client, query client, generated hooks
@@ -145,5 +145,5 @@ tests/
 - [Domain concepts](docs/domain.md) — Monarch Money conventions, reconciliation math, accounting model
 - [User flows](docs/user-flows.md) — Personas, monthly workflow, user stories with acceptance criteria
 - [The ext API](docs/ext-api.md) — The contract for the sync job and agents: routes, scopes, MCP tools
-- [Deployment](docs/deployment.md) — Fly.io, backups, the work tracker's cutover
+- [Deployment](docs/deployment.md) — Fly.io, backups, and configuration
 - [Project roadmap](docs/backlog/README.md) — Version matrix, infrastructure readiness, technical decisions

@@ -218,6 +218,7 @@ pnpm --prefix web check && pnpm --prefix web test
 | v1.17.11 | Sign-in follow-up — known devices; the password for Apple links and service tokens ([spec](v1.17.x.md)) | Completed (2026-12-12) | M |
 | v1.18.0 | Places and parties through the agent tools — add and change parties and places, put items at places and end them there; conventions for a person's own Claude app in the tool descriptions ([spec](v1.18.x.md)) | Completed (2026-12-12) | S |
 | v1.19.0 | Phases and order, and every agent write applies at once — phases with start and end dates, a project's phase and priority, a step's position, moves, merges, choices, and a batch through the agent tools; held changes and Yes to all removed; no page change but the review page ([spec](v1.19.x.md)) | Completed (2026-12-12) | L |
+| v1.19.1 | Clean breaks, page links, and an Undo for every agent change — the import, the cutover checks, the importer role, and the closed-tracker switch removed; links in the tool replies; undo for agents' date, blocker, place, party, and phase changes ([spec](v1.19.x.md)) | In Progress | M |
 
 ## Infrastructure Readiness
 

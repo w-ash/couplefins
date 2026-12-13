@@ -8,9 +8,6 @@ from src.application.use_cases import categories
 from src.application.use_cases._shared import household_clock
 from src.config.settings import get_settings
 
-# The work tracker is open in tests, as in development; production keeps it closed
-# until the cutover. A test of the closed tracker sets it off itself.
-os.environ.setdefault("TRACKER__OPEN", "true")
 # Tests log in many times; a test of the login limit lowers these itself.
 os.environ.setdefault("AUTH__LOGIN_ATTEMPTS_PER_NAME", "100000")
 os.environ.setdefault("AUTH__LOGIN_ATTEMPTS_PER_ADDRESS", "100000")

@@ -6,7 +6,6 @@ Usage:
                                            [--for <person>] [--note TEXT]   # prints the token once
     uv run python -m src.cli tokens list
     uv run python -m src.cli tokens revoke <name>
-    uv run python -m src.cli tracker checks [--expect manifest.json]   # the cutover checks
 
 The token commands are for first setup and recovery; owners manage tokens on the Settings
 page. They run against ``DATABASE__URL`` and work while the app is down.
@@ -17,8 +16,6 @@ import asyncio
 from collections.abc import Coroutine
 from datetime import UTC, date, datetime
 import getpass
-import json
-from pathlib import Path
 import sys
 from typing import cast
 
@@ -30,11 +27,6 @@ from src.application.use_cases.service_tokens import (
     find_current_by_name,
     list_tokens,
     revoke_token,
-)
-from src.application.use_cases.work.checks import (
-    Manifest,
-    compare_with_manifest,
-    run_checks,
 )
 from src.application.use_cases.work.undo import undo_counts
 from src.domain.entities.person import Person
@@ -148,39 +140,6 @@ def _add_token_parsers(tokens: argparse.ArgumentParser) -> None:
     revoke.add_argument("name")
 
 
-def _read_manifest(path: str) -> Manifest:
-    data = cast(dict[str, object], json.loads(Path(path).read_text(encoding="utf-8")))
-    counts = cast(dict[str, dict[str, int]], data.get("counts", {}))
-    return Manifest(
-        counts=counts,
-        links=int(cast(int, data.get("links", 0))),
-        former_ids=int(cast(int, data.get("former_ids", 0))),
-    )
-
-
-def _tracker(args: argparse.Namespace) -> None:
-    """Print the cutover checks; with --expect, compare them with the importer's manifest
-    and exit non-zero on any difference, loop, or homeless or unowned open work."""
-    checks = asyncio.run(execute_use_case(run_checks))
-    total = sum(n for by in checks.counts.values() for n in by.values())
-    print(
-        f"items {total}, links {len(checks.links)}, former IDs {len(checks.former_ids)}"
-    )
-    for kind, by in sorted(checks.counts.items()):
-        print(f"  {kind}: " + ", ".join(f"{s} {n}" for s, n in sorted(by.items())))
-    expect = cast(str | None, args.expect)
-    problems = (
-        compare_with_manifest(checks, _read_manifest(expect))
-        if expect
-        else [*checks.loops, *checks.unplaced, *checks.unowned]
-    )
-    for problem in problems:
-        print(f"FAIL {problem}")
-    if problems or not checks.passed:
-        sys.exit(1)
-    print("checks passed")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Couplefins CLI")
     sub = parser.add_subparsers(dest="command")
@@ -189,12 +148,6 @@ def main() -> None:
     _add_token_parsers(
         sub.add_parser("tokens", help="Create, list, or revoke service tokens")
     )
-    tracker = sub.add_parser("tracker", help="Work tracker checks for the cutover")
-    tracker_actions = tracker.add_subparsers(dest="action")
-    checks = tracker_actions.add_parser("checks", help="Counts, links, loops, owners")
-    checks.add_argument(
-        "--expect", help="the importer's manifest (JSON) to compare with"
-    )
     args = parser.parse_args()
 
     command = cast(str | None, args.command)
@@ -202,8 +155,6 @@ def main() -> None:
         _run(_reset_password(cast(str, args.name)))
     elif command == "tokens":
         _tokens(args)
-    elif command == "tracker" and cast(str | None, args.action) == "checks":
-        _tracker(args)
     else:
         parser.print_help()
         sys.exit(1)

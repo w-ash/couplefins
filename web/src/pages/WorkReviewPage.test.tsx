@@ -56,6 +56,7 @@ describe("WorkReviewPage", () => {
         {
           id: "70000000-0000-0000-0000-000000000010",
           made: true,
+          undoable: true,
           changes: [
             made("ref", "W-9", 0),
             made("title", "Pour the pad", 1),
@@ -96,6 +97,7 @@ describe("WorkReviewPage", () => {
         {
           id: paused.id,
           made: false,
+          undoable: true,
           changes: [paused],
           moved: [
             { field: "lead_time_days", agent_value: "3", current_value: "9" },
@@ -115,6 +117,39 @@ describe("WorkReviewPage", () => {
     );
     expect(row).toHaveTextContent("Changed since");
     expect(row).toHaveTextContent("The agent set 3; it is now 9.");
+    expect(within(row).queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("shows a party the agent added with no Undo", async () => {
+    serveWork({
+      agent: [
+        {
+          id: "70000000-0000-0000-0000-000000000020",
+          made: true,
+          undoable: false,
+          changes: [
+            makeChange({
+              ...agentChange,
+              id: "70000000-0000-0000-0000-000000000020",
+              record_table: "parties",
+              field: "name",
+              old_value: null,
+              new_value: "Oak Fence Co",
+              why: "Named in the quote",
+              source: "quote",
+            }),
+          ],
+          moved: [],
+        },
+      ],
+    });
+    renderWithProviders(<WorkReviewPage />);
+
+    const agent = await card("Agent changes on your items");
+    const row = (await within(agent).findByText("Named in the quote")).closest(
+      "li",
+    ) as HTMLElement;
+    expect(row).toHaveTextContent("Added; a record is never removed.");
     expect(within(row).queryByRole("button", { name: "Undo" })).toBeNull();
   });
 

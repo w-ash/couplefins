@@ -78,7 +78,7 @@ async def test_a_new_project_or_decision_is_owned(
 
 async def test_a_decider_not_recorded_is_refused() -> None:
     uow = _uow()
-    with pytest.raises(ValidationError, match="Only the import"):
+    with pytest.raises(ValidationError, match="imported in v1"):
         await agent_create_item(
             uow,
             AgentCreateCommand(

@@ -22,6 +22,7 @@ from src.domain.entities.work import (
     WorkItem,
     WorkLink,
     format_ref,
+    item_path,
     parse_ref,
 )
 from src.domain.exceptions import NotFoundError
@@ -118,6 +119,12 @@ def baselines(changes: Iterable[TrackerChange]) -> dict[UUID, dict[str, date]]:
                 c.field, date.fromisoformat(c.new_value)
             )
     return found
+
+
+async def item_link(uow: UnitOfWorkProtocol, item_id: UUID) -> str:
+    """The path where the item opens on the Work pages (``item_path``)."""
+    items = {i.id: i for i in await uow.work_items.list_all()}
+    return item_path(items[item_id], items)
 
 
 async def find_item(uow: UnitOfWorkProtocol, key: str) -> WorkItem:

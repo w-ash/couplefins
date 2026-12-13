@@ -360,10 +360,11 @@ class TestManagement:
             ),
             "agent-read": (["tracker:read"], True),
             "agent-write": (["tracker:read", "tracker:write"], True),
-            "importer": (["import:write", "tracker:read", "tracker:export"], False),
         }
 
-    @pytest.mark.parametrize("role", ["reader", "money-push", "agent", "agent:checker"])
+    @pytest.mark.parametrize(
+        "role", ["reader", "money-push", "agent", "agent:checker", "importer"]
+    )
     async def test_retired_roles_are_refused_at_creation(
         self, ext_client: AsyncClient, role: str
     ) -> None:

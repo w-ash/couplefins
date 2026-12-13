@@ -12,7 +12,7 @@ plan model.
 """
 
 from collections.abc import Iterable, Mapping
-from datetime import UTC, date, datetime, time
+from datetime import date, datetime
 import re
 from typing import Final, Literal, get_args
 from uuid import UUID
@@ -43,7 +43,7 @@ RESOLVED_STATUSES: Final = CLOSED_STATUSES | frozenset[ItemStatus]({"decided", "
 UNFINISHED_STATUSES: Final[frozenset[ItemStatus]] = (
     frozenset(ITEM_STATUSES) - RESOLVED_STATUSES - {"proposed"}
 )
-# What the export, the cutover checks, and Choose take as open: past Proposed and not
+# What the export and Choose take as open: past Proposed and not
 # closed, with a decision Decided but not yet Final.
 OPEN_STATUSES: Final = UNFINISHED_STATUSES | frozenset[ItemStatus]({"decided"})
 # Open projects and decisions need an owner; these do not.
@@ -98,7 +98,7 @@ SETTLED_OUTCOMES: tuple[SettledOutcome, ...] = get_args(_SettledOutcomeValues)
 REF_PREFIX: Final = "W-"
 
 # ``decided_by`` of a decided or final decision whose decider the old record does not
-# name. Only the import sets it; the rules read it as no rule (either person decides).
+# name. Only the v1.17 import set it; the rules read it as no rule (either person decides).
 NOT_RECORDED: Final = "not_recorded"
 # ``decided_by`` of a decision both people settle together.
 BOTH: Final = "both"
@@ -107,11 +107,6 @@ BOTH: Final = "both"
 def format_ref(ref: int) -> str:
     """The ref as agents see it, ``W-<n>``. Never shown on a page."""
     return f"{REF_PREFIX}{ref}"
-
-
-def at_start_of(day: date) -> datetime:
-    """Midnight UTC at the start of ``day``."""
-    return datetime.combine(day, time.min, tzinfo=UTC)
 
 
 def parse_ref(text: str) -> int | None:
@@ -314,6 +309,25 @@ def ancestors(item: WorkItem, items: Mapping[UUID, WorkItem]) -> list[WorkItem]:
         seen.add(node.id)
         node = items.get(node.parent_id) if node.parent_id else None
     return chain
+
+
+def item_path(item: WorkItem, items: Mapping[UUID, WorkItem]) -> str:
+    """Where the item opens on the Work pages: a project or decision on its own page;
+    an option, and work under an option not chosen (it waits on the choice, or was
+    dropped with it), on its decision's page; any other item on its row of the project
+    above it; else the Work page."""
+    if item.type in {"project", "decision"}:
+        return f"/work/{item.type}s/{item.id}"
+    above = ancestors(item, items)
+    if item.type == "option" and above and above[0].type == "decision":
+        return f"/work/decisions/{above[0].id}"
+    option = next(
+        (a for a in above if a.type == "option" and a.status != "decided"), None
+    )
+    if option is not None and option.parent_id is not None:
+        return f"/work/decisions/{option.parent_id}"
+    project = next((a for a in above if a.type == "project"), None)
+    return f"/work/projects/{project.id}#item-{item.id}" if project else "/work"
 
 
 def owner_of(item: WorkItem, items: Mapping[UUID, WorkItem]) -> UUID | None:

@@ -1,14 +1,10 @@
-import { useFeatures } from "@/hooks/useFeatures";
-import { PRIMARY_ROUTES, visibleSecondaryRoutes } from "@/lib/navigation";
+import { PRIMARY_ROUTES, SECONDARY_ROUTES } from "@/lib/navigation";
 import { CoupleFinsLogo } from "./CoupleFinsLogo";
 import { LoggedInUser } from "./LoggedInUser";
 import { NavItem } from "./NavItem";
 
 export function Sidebar() {
-  const routes = [
-    ...PRIMARY_ROUTES,
-    ...visibleSecondaryRoutes(useFeatures().tracker),
-  ];
+  const routes = [...PRIMARY_ROUTES, ...SECONDARY_ROUTES];
   return (
     <aside
       aria-label="Main navigation"

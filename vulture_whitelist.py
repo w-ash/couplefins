@@ -88,12 +88,10 @@ if TYPE_CHECKING:
 
     # --- Work tracker response fields: serialized by FastAPI ---
 
-    from src.interface.api.routes.health import HealthResponse
-    from src.interface.api.schemas.work import WorkItemResponse, YesToAllResponse
+    from src.interface.api.schemas.work import WorkItemResponse
 
-    HealthResponse.tracker_open
-    YesToAllResponse.said_yes  # serialized in POST /work/review/yes-to-all
     WorkItemResponse.blocker_ids
+    WorkItemResponse.place_ids
     WorkItemResponse.baseline_start
     WorkItemResponse.baseline_finish
 
@@ -102,6 +100,8 @@ if TYPE_CHECKING:
     from src.interface.api.schemas.tracker_export import (
         ExportCapture,
         ExportItem,
+        ExportParty,
+        ExportPlace,
         ExportResponse,
     )
 
@@ -109,6 +109,22 @@ if TYPE_CHECKING:
     ExportItem.booked
     ExportCapture.filed_as
     ExportResponse.exported_at
+    ExportItem.waiting_on
+    ExportItem.firm_due_set_by
+    ExportItem.merged_into
+    ExportParty.member_of
+    ExportParty.reach_by
+    ExportParty.referred_by
+    ExportPlace.part_of
+
+    # --- MCP tool arguments: read by name from model_dump ---
+
+    from src.interface.mcp.agent_tools import PartyArgs, PlaceArgs
+
+    PartyArgs.member_of
+    PartyArgs.reach_by
+    PartyArgs.referred_by
+    PlaceArgs.part_of
 
     # --- Read API fields: serialized by FastAPI for outside readers ---
 
@@ -128,8 +144,7 @@ if TYPE_CHECKING:
         PreviewTransaction,
         UploadCsvResult,
     )
-    from src.application.use_cases.work.held import UndoResult
-    from src.application.use_cases.work.import_batch import ImportResult
+    from src.application.use_cases.work.undo import Moved
     from src.domain.insights import GroupComparison, SpendingFlowCell
     from src.domain.ledger import LedgerMonth
 
@@ -141,10 +156,8 @@ if TYPE_CHECKING:
     PreviewCsvResult.removed_transactions
     UploadCsvResult.new_count
     UploadCsvResult.removed_count
-    UndoResult.undone
-    UndoResult.agent_value
-    UndoResult.current_value
-    ImportResult.unchanged
+    Moved.agent_value
+    Moved.current_value
     GroupComparison.current_month_amount
     GroupComparison.trailing_average
     SpendingFlowCell.source_kind

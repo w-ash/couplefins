@@ -1,7 +1,7 @@
 /**
  * The Work pages end to end, at phone width and laptop width, against a running app.
  *
- * Needs, on a fresh database with the tracker open (`TRACKER__OPEN=true`):
+ * Needs, on a fresh database:
  *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 \
  *                AUTH__LOGIN_ATTEMPTS_PER_ADDRESS=1000 \
  *                AUTH__LOGIN_ATTEMPTS_PER_NAME_EVERYWHERE=1000 uv run uvicorn src.interface.api.app:app --port 8021
@@ -267,7 +267,7 @@ for (const vp of VIEWPORTS) {
       await expect(notice).toContainText(`${pad} is open again.`);
       await expect(needs).toContainText(pad);
 
-      // Work is in the navigation while the tracker is open.
+      // Work is in the navigation.
       if (vp.name === "phone") {
         await page.getByRole("button", { name: "More" }).click();
         await expect(page.getByRole("link", { name: "Work" })).toBeVisible();

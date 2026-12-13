@@ -119,14 +119,6 @@ ROLES: dict[str, RoleSpec] = {
         scopes=("tracker:read", "tracker:write"),
         for_person=True,
     ),
-    "importer": RoleSpec(
-        name="importer",
-        description=(
-            "The private importer: rehearsals on scratch databases, then the cutover. "
-            "Make it with a 7-day expiry and revoke it after the checks pass."
-        ),
-        scopes=("import:write", "tracker:read", "tracker:export"),
-    ),
 }
 
 
@@ -188,6 +180,6 @@ def is_long_lived(created_at: datetime, expires_at: datetime) -> bool:
 
 def expiring_soon(expires_at: datetime, now: datetime, created_at: datetime) -> bool:
     """Inside the warning window: 14 days, or the last half of a shorter life, so a
-    7-day token (an importer's) does not warn from the day it is made."""
+    7-day token does not warn from the day it is made."""
     window = min(WARNING_WINDOW, (expires_at - created_at) / 2)
     return now < expires_at <= now + window

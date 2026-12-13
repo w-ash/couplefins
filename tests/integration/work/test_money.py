@@ -52,12 +52,9 @@ async def test_push_is_stored_and_echoed(work: WorkApi) -> None:
     assert body["unmatched"] == []
 
 
-async def test_push_token_never_reaches_the_import_or_api_v1(work: WorkApi) -> None:
+async def test_push_token_never_reaches_api_v1(work: WorkApi) -> None:
     bearer = await _pusher(work)
     work.client.cookies.clear()
-    assert (
-        await work.client.post("/api/ext/v1/tracker/import", json={}, auth=bearer)
-    ).status_code == 403
     assert (await work.client.get("/api/v1/work/areas", auth=bearer)).status_code == 401
 
 
@@ -71,17 +68,11 @@ async def test_other_tokens_and_a_session_are_refused_on_the_push(
         role="agent-write",
         for_person_id=work.alice_id,
     )
-    _, importer = await create_token(
-        work.client, work.auth, name="imp", role="importer"
-    )
     assert (
         await work.client.put(PUSH, json=_push(), auth=work.auth)
     ).status_code == 401
     work.client.cookies.clear()
-    for bearer in (agent, importer):
-        assert (
-            await work.client.put(PUSH, json=_push(), auth=bearer)
-        ).status_code == 403
+    assert (await work.client.put(PUSH, json=_push(), auth=agent)).status_code == 403
 
 
 async def test_each_dates_snapshot_is_kept_and_the_newest_is_shown(

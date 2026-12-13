@@ -47,7 +47,6 @@ from src.application.use_cases._shared.tracker_writes import (
     check_item_parent,
     insert_item,
     require_item_for_update,
-    require_open,
 )
 from src.application.use_cases.service_tokens import list_tokens
 from src.application.use_cases.work.first_view import (
@@ -350,7 +349,6 @@ async def _undo_own_done(
     Done on the same channel (else before its newest Done); change nothing when it is
     not done. The writer's own Done, when found, is recorded as reversed. Return the
     item and whether it reopened."""
-    require_open(ctx)
     if item.status != "done":
         return item, False
     dones = [
@@ -452,7 +450,6 @@ async def _open_capture(
 ) -> tuple[WorkCapture, WriteContext]:
     """The capture, when it is still open and the writer may act on it, with the
     context of the write on it (``capture_context``)."""
-    require_open(ctx)
     found = await require_by_id(uow.captures.get_by_id, capture_id, "Capture")
     ctx = capture_context(ctx, found, await uow.persons.get_by_id(found.person_id))
     if not found.is_open:

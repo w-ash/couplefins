@@ -12,7 +12,6 @@ const HEALTH = {
   schema_ok: true,
   database_host: "localhost",
   database_mode: "Local PostgreSQL",
-  tracker_open: true,
 };
 
 describe("AccountPage", () => {

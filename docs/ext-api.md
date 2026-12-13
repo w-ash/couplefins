@@ -3,8 +3,8 @@
 Routes under `/api/ext/v1` take a service token only (`Authorization: Bearer cfns_...`);
 a session cookie never authenticates here, and a token never authenticates `/api/v1`.
 Each route declares the scope it needs; a route that declares none refuses every token.
-This release changes the contract before its first release; from the first release on, a
-change within v1 is additive. Money is a decimal string. Dates are `YYYY-MM-DD`; a time is
+A version that removes a route, a field, a role, or an error names each in its "Before
+and after" note below; other changes are additive. Money is a decimal string. Dates are `YYYY-MM-DD`; a time is
 ISO 8601, and a client sends one with an offset (a capture's time sent without one is
 accepted and read back without one).
 
@@ -15,8 +15,6 @@ Errors are `{"error": {"code", "message"}}`:
 | 401 | `AUTHENTICATION_ERROR` | A missing, unknown, expired, revoked, or rotated-away token (a rotated token works for its overlap, below) |
 | 403 | `FORBIDDEN` | A token without the route's scope; a tick by a person who neither owns nor does the item |
 | 404 | `NOT_FOUND` | A ref that names no item |
-| 409 | `TRACKER_CLOSED` | A tracker write while the tracker is closed |
-| 409 | `TRACKER_OPEN` | An import while the tracker is open |
 | 409 | `CONFLICT` | A write that breaks a stored record, such as a capture for a `person_id` that is no person |
 | 422 | `VALIDATION_ERROR` | A refused request or row, or a body or parameter that fails its schema; the message names each failing field by path (`items.0.title: Field required`) |
 | 422 | `LOOP`, `CONSTRAINT` | A link that would close a loop; a record that breaks a stored rule |
@@ -31,8 +29,8 @@ Clients call the canonical host, `https://couplefins.com`; any other host answer
 and a client may drop the header when it follows a redirect to another host.
 
 A token near expiry gets `Couplefins-Token-Expires: YYYY-MM-DD` on each response: within
-14 days of expiry, or in the last half of its life when that is shorter (a 7-day importer
-token gets it from day 4). The header is absent otherwise. A token made without an expiry
+14 days of expiry, or in the last half of its life when that is shorter (a 7-day token
+gets it from day 4). The header is absent otherwise. A token made without an expiry
 lives 90 days; the longest is a year.
 
 ## Roles and scopes
@@ -47,7 +45,6 @@ no rotation. The roles, by who holds the token:
 | `sync` | The sync job on the Mac: one token for all its calls | `tracker:read`, `tracker:export`, `notices:read`, `notices:reply`, `finance:read`, `snapshots:write` |
 | `agent-read` | An agent that only reads, through the MCP endpoint | `tracker:read` |
 | `agent-write` | An agent that writes, through the MCP endpoint, by tier | `tracker:read`, `tracker:write` |
-| `importer` | The private importer, short-lived, for rehearsals and the cutover | `import:write`, `tracker:read`, `tracker:export` |
 
 An `agent-read` or `agent-write` token acts for one person (`for_person_id`): an
 agent's new project or decision is that person's unless it names another owner, and it
@@ -74,117 +71,6 @@ and money-push calls to its one `sync` token.
             "finance:read", "snapshots:write"],
  "expires_at": "2027-03-10T07:42:34Z"}
 ```
-
-## Import and cutover checks (v1.17.2)
-
-### `POST /api/ext/v1/tracker/import` (scope `import:write`)
-
-One batch, applied whole or not at all, and only while the tracker is closed: once it is
-open the import answers 409 `TRACKER_OPEN`. Every record carries a `key` the importer
-keeps stable (an old row ID). Records name each other by key, never by app id or ref, and
-a key from an earlier batch resolves. A record whose key the app already holds counts as
-unchanged and adds nothing, so a batch sent twice adds nothing the second time.
-
-```json
-{
-  "parties": [{"key": "CT-1", "name": "A roofer", "kind": "firm",
-               "other_names": [], "member_of": null, "reach_by": null, "referred_by": null,
-               "trade": null, "license": null, "person_id": null}],
-  "places":  [{"key": "room:kitchen", "name": "Kitchen", "other_names": [],
-               "part_of": null, "area_key": null}],
-  "items": [{"key": "job:roof", "type": "project", "title": "Replace the roof",
-             "status": "open", "owner_person_id": "<uuid>"},
-            {"key": "DC-12", "type": "decision", "title": "Pick a shingle",
-             "status": "On hold", "parent": "job:roof", "former_ids": ["DC-12", "DC-15"],
-             "owner_person_id": "<uuid>", "doer": "CT-1", "waiting_on": null,
-             "asked_on": null, "expect_by": null, "target": null, "firm_due": null,
-             "firm_due_set_by": null, "miss_cost": null, "lead_time_days": null,
-             "area_key": null, "shared_with": null, "notes": "", "pick": "one",
-             "decided_by": null, "outcome": null, "fallback": null, "replaces": null,
-             "merged_into": null, "places": ["room:kitchen"],
-             "dates": [{"kind": "start", "value": "2027-01-05", "source": "quote of Nov 3",
-                        "confirmed_on": null}]},
-            {"key": "AC-104", "type": "task", "title": "Order the underlayment",
-             "status": "open", "parent": "job:roof", "former_ids": ["AC-104"]}],
-  "links":   [{"item": "AC-104", "blocker": "DC-12", "key": null}],
-  "changes": [{"item": "DC-12", "at": "2026-11-01", "field": "outcome",
-               "old_value": null, "new_value": "Charcoal", "why": "Recorded in the old tracker",
-               "source": "old tracker row DC-12", "key": null}]
-}
-```
-
-- Every list is optional, and a key the request does not name is ignored (a misspelled
-  list imports nothing and answers 200). Required fields: a party `key`, `name`, `kind`;
-  a place `key`, `name`; an item `key`, `type`, `title`, `status`; a link `item`,
-  `blocker`; a change `item`, `at`, `field`, `why`; a date `kind`, `value` (null
-  allowed). Other fields default as shown.
-- `type`: `project`, `task`, `decision`, `option`. `status`: `proposed`, `open`,
-  `on_hold`, `done`, `dropped`, `decided`, `final`, `merged`, written either way ("On
-  hold" or `on_hold`): the OpenAPI document lists the stored forms only. Party `kind`:
-  `person`, `firm`, `agency`, `group`, `agent`, `other`. Date `kind`: `start`, `finish`,
-  `booked`, `started`. `shared_with`: `owners` or `viewers`. `pick`: `one` or `any`.
-- A decision's `pick` defaults to `one`. Owners go on projects and decisions only, and an
-  open project or decision needs its own owner (`Item DC-12: An open decision needs an
-  owner`, even under an owned project).
-- `decided_by` is who may settle a decision: null (either person alone), `both`, or a
-  person's id; anything else, or a decider on anything but a decision, is refused, here
-  and on every other write. `not_recorded` marks a decided or final decision whose decider
-  the old record does not name; only the import sets it, and the app treats the decision
-  as settled. The Work pages and the agent tools refuse it.
-- A link's key defaults to `<item>><blocker>`; a change's to a digest of its content.
-  A change's `at` is a date (midnight UTC) or a time (no offset is UTC); it is kept in
-  the log in UTC. Every imported change is recorded as the import's.
-- Refused with 422, as a single write refuses them: a new item's former ID already in use
-  or one that reads as a ref (`W-1`, `12`), two records with one key, a key that names
-  nothing, an option not under a decision, open work under a merged item, an item merged
-  into itself, a party or place inside itself, two dates of one kind on an item, a change
-  whose `why` is blank, a decided decision with no chosen option or outcome, `decided_by`
-  `not_recorded` on anything but a decided or final decision, and a batch that would
-  close a loop. A refused batch adds nothing.
-
-Reply:
-
-```json
-{"added":     {"items": 3, "links": 1, "parties": 1, "places": 1, "changes": 1},
- "unchanged": {"items": 0, "links": 0, "parties": 0, "places": 0, "changes": 0},
- "refs": {"job:roof": "W-1", "DC-12": "W-2", "AC-104": "W-3"}}
-```
-
-`refs` names every item in the batch, new or not. Refs are unique, not consecutive: a
-refused batch, or a dry run, that drew refs leaves a gap.
-
-The import sends a fixed number of statements, about 22, whatever the batch size: one
-read per kind of lookup, one for all the new refs, and one insert per table. A batch of
-300 items, 94 parties, 20 places, and 228 links took 0.2 s against a local database
-(`tests/integration/work/test_import_size.py`). Before this, a batch the rehearsal's size
-(293 items) sent 3,543 statements and took 73.9 s against a remote database, about 21 ms
-a statement. At that round trip the import is estimated at under 1 s (22 statements,
-about 0.5 s, plus the local work). The cutover rehearsal measures the real time. A
-client sets its timeout well above that time, and before any retry reads
-`GET /api/ext/v1/tracker/checks` to see whether the batch landed.
-
-### `GET /api/ext/v1/tracker/checks` (scope `tracker:read`)
-
-```json
-{"passed": true,
- "counts": {"project": {"open": 1}, "decision": {"on_hold": 1}, "task": {"open": 1}},
- "links": [{"item": "W-3", "blocker": "W-2"}],
- "loops": [],
- "unplaced": [],
- "unowned": [],
- "former_ids": {"AC-104": "W-3", "DC-12": "W-2", "DC-15": "W-2"}}
-```
-
-`unplaced`: open tasks and decisions not under a project. `unowned`: those with no owner
-up their chain (Proposed aside). `passed` is true when `loops`, `unplaced`, and `unowned`
-are empty.
-
-## Where this differs from the sync client's assumed shapes
-
-- Import: as assumed, with these additions: `key` on links and changes is optional (the
-  app derives one); a key from an earlier batch resolves; party kinds also include
-  `agency`, `group`, and `agent`.
-- Checks: as assumed, plus `passed`.
 
 ## The remote MCP endpoint for agents (v1.17.3)
 
@@ -260,9 +146,9 @@ Replies are one JSON object in the result's text:
 
 - `search_work`: `{"count", "items": [{"ref", "type", "title", "status", "state",
   "flags", "parent", "owner", "target", "firm_due", "former_ids", "phase", "priority",
-  "position"}], "truncated"}`; at most 60 items, `truncated` true when there are more.
+  "position", "url"}], "truncated"}`; at most 60 items, `truncated` true when there are more.
   `phase` is the project's phase by name, or null.
-- `get_work_item`: the search item's keys, with `notes`, `health`, `decide_by`, `dates`
+- `get_work_item`: the search item's keys (`url` among them), with `notes`, `health`, `decide_by`, `dates`
   (`{kind: {value, source}}`), `blocked_by`, `under`, `places`, and `history` (the 20
   newest changes, each `{at, field, old, new, why, by}`).
 - `update_work_item`: `{"ref", "dry_run", "fields": [{"field", "outcome", "old",
@@ -307,9 +193,9 @@ record of its kind already holds is refused with that record's id (`A party name
 Fence Co exists (<id>): change that one`), so a check that runs twice adds one record.
 A place or a group inside itself is refused. Each changed field is recorded on the party
 or place with the agent, its label, the why, and the source; an item's place is recorded
-on the item (field `place`), as `get_work_item`'s history shows. These changes, like
-blockers, are not on the review page and are not undone there: to take one back, an
-agent sets the old value again, which the change log keeps.
+on the item (field `place`), as `get_work_item`'s history shows. Each change undoes
+on the review page (v1.19.1), as below; a party or place the agent added has no undo,
+since nothing is deleted.
 
 `file_capture` files one open capture of the person the token acts for, in one write:
 onto an existing item (`item`, a ref or former ID), or as a new item (`type`, `title`,
@@ -328,8 +214,26 @@ dismisses either person's captures; the agent tools are unchanged by that.
 Every agent write applies at once (v1.19.0), on any item, whoever owns it, from either
 person's token, or is refused when it breaks a rule. Nothing waits for a person's yes.
 Each change is in the change log with the agent, its label, the why, and the source,
-and an agent's write to an item undoes in one step on the review page of the item's
-owner, or of its owner before the write when the write moved it or changed its owner.
+and every agent write undoes in one step on the review page (`/work/review`):
+
+- A write to an item's fields, dates, blockers, or places: on the review page of the
+  item's owner, or of its owner before the write when the write moved it or changed its
+  owner. A date comes back with its source; a blocker or place the agent added ends, and
+  one it ended comes back (dates, blockers, and places since v1.19.1).
+- A write to a party, place, or phase: on either person's review page (v1.19.1); its
+  fields get back the values it replaced. One the agent added has no undo: nothing is
+  deleted.
+- Undo writes nothing when what the write set changed since; the page shows both values.
+
+Links (v1.19.1). Each item `search_work` lists, and the item `get_work_item` reads,
+carries `url`, the full link to its page in couplefins: a project or decision on its
+own page; an option, and work under an option not chosen, on its decision's page; any
+other item on its row of the project above it (`/work/projects/<id>#item-<id>`); else
+the Work page. Every write that is not a dry run answers `url`, the page of what it
+changed (the item's page; `/work/records` for a party or place; none for a phase or a
+batch), and `undo_url`, the review page that lists the change, with an Undo unless the
+write added a party, place, or phase. Links use the canonical host
+(`https://couplefins.com/...`).
 
 - A new item lands open. A new project or decision with no `owner_person_id` in
   `fields` is owned by the person the token acts for.
@@ -339,7 +243,7 @@ owner, or of its owner before the write when the write moved it or changed its o
 - Refused, and nothing kept: a status move the tracker never makes (below), a rule
   broken (an owner on a task, a decider on a task, an open task with no project above
   it, a loop, open work under a done item), and `decided_by` `not_recorded` (only the
-  import sets it).
+  import of v1.17 set it).
 
 Choosing (v1.19.0). `choose_work_option` records a decision's choice, as the Work page's
 "Record a choice" does, for the person the token acts for, who asked for it: the options
@@ -397,7 +301,7 @@ and a priority`). Each applies at once through `update_work_item`.
   item's write leaves the merged IDs with it): the merged item goes back to the status
   it had, merged into nothing, and the former IDs the merge moved go back to it; the
   undo is refused when one of them moved again (the kept item merged on since). A
-  phase's change is not undone there, as with parties and places. To take back a whole
+  phase's change undoes on either person's review page (v1.19.1). To take back a whole
   batch, send another batch with the old values, which the first batch's reply (or its
   dry run) gives.
 
@@ -465,6 +369,22 @@ among them:
   merges, then each project's phase and priority and each step's position, as a dry run
   first.
 
+Before and after v1.19.1, for the authors of the sync job and the agents on this
+endpoint, frigg and muninn among them:
+
+- Removed: `POST /api/ext/v1/tracker/import` and `GET /api/ext/v1/tracker/checks`, with
+  the CLI's `tracker checks`; the `importer` role and the `import:write` scope (a
+  migration revokes every importer token); the 409 errors `TRACKER_CLOSED` and
+  `TRACKER_OPEN`; and the health field `tracker_open`. The tracker is always open: the
+  `TRACKER__OPEN` setting is gone, every write is allowed, and Work always shows in the
+  navigation. A client that read `tracker_open` or handled the 409s drops that code.
+- Added to replies: `url` on every item from `search_work` and `get_work_item`, and
+  `url` and `undo_url` on every write that is not a dry run (Links, above). No input or
+  other reply key changed.
+- Undo: an agent's change to an item's dates, blockers, or places, or to a party,
+  place, or phase, is now on the review page with an Undo; the review list (`GET
+  /api/v1/work/agent-changes`) gains those writes and an `undoable` key on each.
+
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/work_tiers.py`). A plain write moves an item among `proposed`, `open`,
 `on_hold`, `done`, and `dropped`, and a new item starts `proposed`, `open`, or `on_hold`
@@ -485,9 +405,9 @@ the export only when it differs.
 
 ### `GET /api/ext/v1/tracker/export` (scope `tracker:export`)
 
-The export holds both people's captures and the whole change log, so only the `sync` and
-`importer` roles, which act for no one person, hold its scope. An agent reads items
-through the MCP tools and `open-items`.
+The export holds both people's captures and the whole change log, so only the `sync`
+role, which acts for no one person, holds its scope. An agent reads items through the
+MCP tools and `open-items`.
 
 ```json
 {"version": "...", "exported_at": "...",
@@ -556,7 +476,7 @@ written and may quote an amount: that is history, never a source for a figure.
 Differences from the sync client's assumed shapes:
 
 - `status` comes in the stored form (`on_hold`, `open`, ...), as every other route sends
-  it, not capitalized words. The import accepts either.
+  it, not capitalized words.
 - A party reference is `{id, name, person_ids}`: parties have ids, not refs.
 - Extra keys beyond the assumed ones: `flags`, `blocked_by`, `places`, `firm_due_set_by`,
   `miss_cost`, `lead_time_days`, `starts_after`, `forecast`, `health`, `undated`,
@@ -566,7 +486,7 @@ Differences from the sync client's assumed shapes:
 ## Read API v1 (v1.17.6)
 
 Read-only finance routes, each with scope `finance:read`, which only a `sync` token
-holds. An agent or importer token gets 403 here, and every token gets 401 on
+holds. An agent token gets 403 here, and every token gets 401 on
 `/api/v1`. Each list is wrapped in an object; there is no pagination.
 Money is a decimal string with two places (`"-80.00"`). Ids are UUIDs.
 
@@ -714,8 +634,7 @@ they mean; a client sends the string form. Any figure out of bounds (`NaN`, `Inf
 `1E+1000000`, `12.345`) refuses the push with 422 `VALIDATION_ERROR`. A line names
 exactly one area, which must be one of the push's areas (a missing, empty, list-valued,
 or unknown `area_key` gets 422). `item_ref` is a ref (`W-12`), a former ID, or null; one
-that names no item is kept and listed in `unmatched`. The push is outside the "tracker
-closed" switch.
+that names no item is kept and listed in `unmatched`.
 
 Reply: the stored push, each figure a decimal string with two places (`"500"` comes
 back as `"500.00"`).

@@ -6,11 +6,15 @@ import os
 from uuid import UUID
 
 from attrs import evolve
+import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.application.runner import execute_use_case
-from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
-from src.application.use_cases.work.checks import run_checks
+from src.application.use_cases._shared.tracker_writes import (
+    Actor,
+    WriteContext,
+    check_no_loop,
+)
 from src.application.use_cases.work.links import add_link
 from src.domain.entities.work import WorkLink
 from src.domain.exceptions import LoopError
@@ -101,7 +105,7 @@ async def test_loop_through_a_merged_blocker_is_refused(work: WorkApi) -> None:
     assert error_code(response) == "LOOP"
 
 
-async def test_merging_into_a_loop_is_refused_and_checks_find_one(
+async def test_merging_into_a_loop_is_refused_and_a_stored_one_is_found(
     work: WorkApi,
 ) -> None:
     fence = await work.create("project", "Fence")
@@ -124,9 +128,8 @@ async def test_merging_into_a_loop_is_refused_and_checks_find_one(
         await uow.commit()
 
     await execute_use_case(merge_past_the_rules)
-    checks = await execute_use_case(run_checks)
-    assert checks.loops
-    assert not checks.passed
+    with pytest.raises(LoopError, match="loop"):
+        await execute_use_case(check_no_loop)
 
 
 async def test_two_concurrent_writes_closing_a_loop_one_is_refused(

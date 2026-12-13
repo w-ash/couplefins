@@ -732,8 +732,6 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     **dict.fromkeys(
         (
             "authenticate_token",
-            "import_batch",
-            "run_checks",
             "export_tracker",
             "newest_change_id",
             "push_snapshots",
@@ -763,6 +761,13 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
         ),
         "Agents' writes, on the remote MCP endpoint only.",
     ),
+    **dict.fromkeys(
+        ("moved_since", "undo_write"),
+        "Undo of an agent's non-item change, reached through undo_change on the Work"
+        " page; chat changes an item's fields with update_item.",
+    ),
+    "item_link": "An item's page, for the links in agents' replies on the remote MCP"
+    " endpoint; chat gives each item's url in search_work and get_work_item.",
     "list_phases": "The phases in order, for agents on the remote MCP endpoint;"
     " chat reads each project's phase on search_work and get_work_item.",
     "undo_counts": "The CLI's count of undone agent changes per token.",

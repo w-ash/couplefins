@@ -145,12 +145,6 @@ class ChatConfig(BaseModel):
     subagent_effort: EffortLevel = "low"
 
 
-class TrackerConfig(BaseModel):
-    # Off in production until the cutover run turns it on; on in development,
-    # tests, and rehearsal databases. While off, only the import writes.
-    open: bool = False
-
-
 class HouseholdConfig(BaseModel):
     # The household's IANA time zone: its "today", the notice's day, and the month a
     # payment falls in. Stored times stay UTC.
@@ -180,7 +174,6 @@ class Settings(BaseSettings):
     auth: AuthConfig = AuthConfig()
     apple: AppleConfig = AppleConfig()
     chat: ChatConfig = ChatConfig()
-    tracker: TrackerConfig = TrackerConfig()
     household: HouseholdConfig = HouseholdConfig()
     cors_origins: list[str] = ["http://localhost:5174"]
     # Hostname every request is redirected to. Unset serves any host.

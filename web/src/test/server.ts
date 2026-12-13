@@ -27,7 +27,6 @@ export const server = setupServer(
     database_host: "localhost",
     database_mode: "Local PostgreSQL",
     chat_available: false,
-    tracker_open: true,
   }),
   ...getPersonsMock(),
   ...getUploadsMock(),

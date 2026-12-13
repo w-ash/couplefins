@@ -364,7 +364,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     default_target = "neon" if os.environ.get("NEON_API_KEY") else "local"
     parser.add_argument("--target", choices=["local", "neon"], default=default_target)
     parser.add_argument(
-        "--keep", action="store_true", help="leave the scratch database for a rehearsal"
+        "--keep", action="store_true", help="leave the scratch database"
     )
     parser.add_argument(
         "dump",

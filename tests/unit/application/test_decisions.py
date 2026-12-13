@@ -43,7 +43,7 @@ async def test_a_person_cannot_record_a_decider_as_not_recorded() -> None:
     decision = _decision(None, status="decided")
     uow = make_mock_uow()
     uow.work_items.get_for_update.return_value = decision
-    with pytest.raises(ValidationError, match="Only the import"):
+    with pytest.raises(ValidationError, match="imported in v1"):
         await update_item(
             uow, make_person_context(), decision.id, {"decided_by": NOT_RECORDED}
         )

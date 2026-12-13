@@ -15,7 +15,6 @@ TRACKER_FILES = (
     "application/chat/tracker_tools.py",
     "interface/api/routes/work.py",
     "interface/api/schemas/work.py",
-    "interface/api/schemas/tracker_ext.py",
 )
 TRACKER_DIRS = ("application/use_cases/work",)
 _DELETE = re.compile(r"\bdelete\(|\bDELETE\b|\.delete\b|sa_delete|@router\.delete")

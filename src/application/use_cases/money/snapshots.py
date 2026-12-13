@@ -1,7 +1,6 @@
 """The plan model's push, and the reads that show its figures beside the work.
 
-The push is outside the "tracker closed" switch: it holds the plan model's figures, not
-tracker records. The area view reads only the snapshots and the tracker, never the
+The push holds the plan model's figures, not tracker records. The area view reads only the snapshots and the tracker, never the
 owners' share accounts or the House page's figures. Sums are computed here and served precomputed.
 """
 
