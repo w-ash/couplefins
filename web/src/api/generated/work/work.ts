@@ -48,7 +48,6 @@ import type {
   PriorityListResponse,
   ProjectPageResponse,
   SetDateRequest,
-  SettleRequest,
   TrackerResponse,
   UndoDoneResponse,
   UndoResponse,
@@ -993,8 +992,8 @@ export const useUpdateItem = <TError = HTTPValidationError,
 }
 
 /**
- * Undo your own Done from this page. The status comes back unless the item
- * changed since; then the undo is held for you with both values.
+ * Undo your own Done from this page: a done item reopens to the status it had
+ * before; any other item stays as it is.
  * @summary Undo Done
  */
 export const undoDone = async (itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<UndoDoneResponse> => {
@@ -1047,8 +1046,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UndoDoneMutationVariables = {itemId: string}
 
     /**
- * Undo your own Done from this page. The status comes back unless the item
- * changed since; then the undo is held for you with both values.
+ * Undo your own Done from this page: a done item reopens to the status it had
+ * before; any other item stays as it is.
  * @summary Undo Done
  */
 export const useUndoDone = <TError = HTTPValidationError,
@@ -2068,191 +2067,6 @@ export const useUpdatePlace = <TError = HTTPValidationError,
         TContext
       > => {
       return useMutation(getUpdatePlaceMutationOptions(options), queryClient);
-    }
-    export const getGetHeldUrl = () => {
-
-
-
-
-  return `/api/v1/work/held`
-}
-
-/**
- * Agent changes held for this person, newest first.
- * @summary Get Held
- */
-export const getHeld = async ( options?: Parameters<typeof customFetch>[1]): Promise<ChangeResponse[]> => {
-
-  return customFetch<ChangeResponse[]>(getGetHeldUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetHeldQueryKey = () => {
-    return [
-    `/api/v1/work/held`
-    ] as const;
-    }
-
-
-export const getGetHeldQueryOptions = <TData = Awaited<ReturnType<typeof getHeld>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeld>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetHeldQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHeld>>> = ({ signal }) => getHeld({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHeld>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetHeldQueryResult = NonNullable<Awaited<ReturnType<typeof getHeld>>>
-export type GetHeldQueryError = unknown
-
-
-/**
- * Agent changes held for this person, newest first.
- * @summary Get Held
- */
-export function useGetHeld<TData = Awaited<ReturnType<typeof getHeld>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeld>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getHeld>>,
-          TError,
-          Awaited<ReturnType<typeof getHeld>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Agent changes held for this person, newest first.
- * @summary Get Held
- */
-export function useGetHeld<TData = Awaited<ReturnType<typeof getHeld>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeld>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getHeld>>,
-          TError,
-          Awaited<ReturnType<typeof getHeld>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Agent changes held for this person, newest first.
- * @summary Get Held
- */
-export function useGetHeld<TData = Awaited<ReturnType<typeof getHeld>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeld>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Agent changes held for this person, newest first.
- * @summary Get Held
- */
-export function useGetHeld<TData = Awaited<ReturnType<typeof getHeld>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHeld>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetHeldQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const getSettleChangeUrl = (changeId: string,) => {
-
-
-
-
-  return `/api/v1/work/changes/${changeId}/settle`
-}
-
-/**
- * @summary Settle Change
- */
-export const settleChange = async (changeId: string,
-    settleRequest: SettleRequest, options?: Parameters<typeof customFetch>[1]): Promise<ChangeResponse> => {
-
-  return customFetch<ChangeResponse>(getSettleChangeUrl(changeId),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(settleRequest)
-  }
-);}
-
-
-
-
-
-export const getSettleChangeMutationKey = () => ['settleChange'] as const;
-
-export const getSettleChangeMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settleChange>>, TError,SettleChangeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof settleChange>>, TError,SettleChangeMutationVariables, TContext> => {
-
-const mutationKey = getSettleChangeMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settleChange>>, SettleChangeMutationVariables> = (props) => {
-          const {changeId,data} = props ?? {};
-
-          return  settleChange(changeId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SettleChangeMutationResult = NonNullable<Awaited<ReturnType<typeof settleChange>>>
-    export type SettleChangeMutationBody = SettleRequest
-    export type SettleChangeMutationError = HTTPValidationError
-    export type SettleChangeMutationVariables = {changeId: string;data: SettleRequest}
-
-    /** @summary Settle Change */
-export const useSettleChange = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settleChange>>, TError,SettleChangeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof settleChange>>,
-        TError,
-        SettleChangeMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSettleChangeMutationOptions(options), queryClient);
     }
     export const getGetAgentChangesUrl = () => {
 

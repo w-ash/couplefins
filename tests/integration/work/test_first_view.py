@@ -120,7 +120,7 @@ async def test_done_from_the_work_page_and_undo(work: WorkApi) -> None:
         auth=work.auth,
     )
     undone = await work.post(f"/items/{task}/undo-done", {})
-    assert undone.json() == {"state": "applied"}
+    assert undone.json() == {"status": "open", "reopened": True}
     assert (await work.items())[task]["status"] == "open"
     status = [c for c in await work.history(task) if c["field"] == "status"]
     done = next(c for c in status if c["new_value"] == "done")
@@ -128,7 +128,7 @@ async def test_done_from_the_work_page_and_undo(work: WorkApi) -> None:
     assert (done["state"], undo["new_value"]) == ("undone", "open")
 
 
-async def test_undo_after_a_change_since_is_held(work: WorkApi) -> None:
+async def test_undo_after_a_change_since_still_reopens(work: WorkApi) -> None:
     roof = await work.create("project", "Roof")
     task = await work.create("task", "Clear the gutters", roof)
     await work.client.patch(
@@ -141,8 +141,24 @@ async def test_undo_after_a_change_since_is_held(work: WorkApi) -> None:
         json={"changes": {"notes": "Both sides"}, "why": "Noted"},
         auth=work.auth,
     )
-    assert (await work.post(f"/items/{task}/undo-done", {})).json() == {"state": "held"}
-    held = await work.get("/held")
-    assert [(h["field"], h["old_value"], h["new_value"]) for h in held] == [
-        ("status", "done", "open")
-    ]
+    assert (await work.post(f"/items/{task}/undo-done", {})).json() == {
+        "status": "open",
+        "reopened": True,
+    }
+    item = (await work.items())[task]
+    assert (item["status"], item["notes"]) == ("open", "Both sides")
+
+
+async def test_undo_of_a_done_no_longer_done_changes_nothing(work: WorkApi) -> None:
+    roof = await work.create("project", "Roof")
+    task = await work.create("task", "Clear the gutters", roof)
+    for status in ("done", "dropped"):
+        await work.client.patch(
+            f"/api/v1/work/items/{task}",
+            json={"changes": {"status": status}, "why": status},
+            auth=work.auth,
+        )
+    before = await work.history(task)
+    undone = await work.post(f"/items/{task}/undo-done", {})
+    assert undone.json() == {"status": "dropped", "reopened": False}
+    assert await work.history(task) == before

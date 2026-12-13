@@ -173,7 +173,7 @@ describe("WorkPage", () => {
       }),
       http.post("/api/v1/work/items/:id/undo-done", ({ params }) => {
         undone = params.id as string;
-        return HttpResponse.json({ state: "applied" });
+        return HttpResponse.json({ status: "open", reopened: true });
       }),
     );
     const user = userEvent.setup();
@@ -240,13 +240,14 @@ describe("WorkPage", () => {
     expect(container.textContent).not.toMatch(/\bW-\d+/);
   });
 
-  it("links the held and agent counts to the review page", async () => {
+  it("links the count of agent changes to the review page", async () => {
     serveWork();
     renderWithProviders(<WorkPage />);
 
     const link = await screen.findByRole("link", {
-      name: /1 change held for you · 2 agent changes on your items/,
+      name: /2 agent changes on your items/,
     });
+    expect(link).not.toHaveTextContent("held");
     expect(link).toHaveAttribute("href", "/work/review");
   });
 
@@ -263,7 +264,6 @@ describe("WorkPage", () => {
         none_recorded:
           "None recorded: work for you, decisions for you, waits on others, firm dues.",
         imported: "3 statuses come from the import of Dec 11, not yet checked.",
-        held: 0,
         agent_changes: 0,
       }),
     });

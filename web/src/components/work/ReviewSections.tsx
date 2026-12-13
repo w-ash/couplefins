@@ -6,8 +6,6 @@ import type {
 import {
   useGetAgentChanges,
   useGetFirstView,
-  useGetHeld,
-  useSettleChange,
   useUndoChange,
 } from "@/api/generated/work/work";
 import { Banner } from "@/components/Banner";
@@ -78,95 +76,6 @@ function ReviewCard<T>({
         }
       </Loaded>
     </Section>
-  );
-}
-
-/** Agent changes held for the reader, each applied or refused. */
-export function HeldChanges({ names }: { names: Map<string, string> }) {
-  const query = useGetHeld();
-  const settle = useSettleChange(useSaved("work"));
-  return (
-    <ReviewCard
-      id="work-held"
-      title="Held for you"
-      description="Changes an agent asked for that wait on you."
-      empty="Nothing is held for you."
-      query={query}
-      label="Loading held changes..."
-    >
-      {(held) => (
-        <>
-          {held.map((change) => {
-            const stale =
-              change.value_read !== null &&
-              change.value_read !== change.old_value;
-            return (
-              <li key={change.id} className="space-y-2 py-3">
-                <ChangeSummary
-                  change={change}
-                  words={changeWords(change, names)}
-                  names={names}
-                />
-                {stale && (
-                  <Banner
-                    tone="warning"
-                    role="status"
-                    title="Changed since the agent read it"
-                  >
-                    <p>
-                      The agent read{" "}
-                      <strong>
-                        {valueText(change.field, change.value_read, names)}
-                      </strong>
-                      ; it is now{" "}
-                      <strong>
-                        {valueText(change.field, change.old_value, names)}
-                      </strong>
-                      .
-                    </p>
-                  </Banner>
-                )}
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    disabled={settle.isPending}
-                    onClick={() =>
-                      settle.mutate({
-                        changeId: change.id,
-                        data: { apply: true },
-                      })
-                    }
-                  >
-                    Apply
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={settle.isPending}
-                    onClick={() =>
-                      settle.mutate({
-                        changeId: change.id,
-                        data: { apply: false },
-                      })
-                    }
-                  >
-                    Refuse
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-          {settle.isError && (
-            <li className="py-2">
-              <FormError
-                error={settle.error}
-                fallback="Could not settle the change"
-              />
-            </li>
-          )}
-        </>
-      )}
-    </ReviewCard>
   );
 }
 

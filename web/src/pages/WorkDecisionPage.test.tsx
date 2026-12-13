@@ -14,7 +14,6 @@ import {
 import {
   IDS,
   makeChange,
-  makeHeld,
   makeRoofCosts,
   makeTracker,
   serveWork,
@@ -322,7 +321,7 @@ describe("WorkDecisionPage", () => {
     expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
   });
 
-  it("says yes or no to a proposed decision, and shows a held change with who settles it", async () => {
+  it("says yes or no to a proposed decision", async () => {
     const tracker = makeTracker();
     tracker.items = tracker.items.map((i) =>
       i.id === IDS.roof
@@ -330,15 +329,6 @@ describe("WorkDecisionPage", () => {
             ...i,
             status: "proposed",
             state: "proposed",
-            held: [
-              makeHeld({
-                record_id: IDS.roof,
-                old_value: "Shed roof",
-                value_read: "Shed roof",
-                current_value: "Shed roof",
-                new_value: "Roof for the shed",
-              }),
-            ],
           }
         : i,
     );
@@ -354,10 +344,9 @@ describe("WorkDecisionPage", () => {
     const user = userEvent.setup();
     renderDecision();
 
-    expect(
-      await screen.findByRole("list", { name: "Held changes" }),
-    ).toHaveTextContent("Held for Alice to settle.");
-    await user.click(screen.getByRole("button", { name: "No: Shed roof" }));
+    await user.click(
+      await screen.findByRole("button", { name: "No: Shed roof" }),
+    );
     await waitFor(() =>
       expect(sent).toEqual({
         changes: { status: "dropped" },

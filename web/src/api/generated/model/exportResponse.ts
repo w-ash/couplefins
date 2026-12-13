@@ -8,6 +8,7 @@ import type { ExportCapture } from './exportCapture.ts';
 import type { ExportChange } from './exportChange.ts';
 import type { ExportItem } from './exportItem.ts';
 import type { ExportParty } from './exportParty.ts';
+import type { ExportPhase } from './exportPhase.ts';
 import type { ExportPlace } from './exportPlace.ts';
 import type { ExportPriorityList } from './exportPriorityList.ts';
 
@@ -17,6 +18,7 @@ export interface ExportResponse {
   items: ExportItem[];
   parties: ExportParty[];
   places: ExportPlace[];
+  phases: ExportPhase[];
   priority_lists: ExportPriorityList[];
   captures: ExportCapture[];
   changes: ExportChange[];

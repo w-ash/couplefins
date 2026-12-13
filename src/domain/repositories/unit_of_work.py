@@ -33,6 +33,7 @@ from src.domain.repositories.tracker_repository import (
     ItemPlaceRepositoryProtocol,
     NoticeEventRepositoryProtocol,
     PartyRepositoryProtocol,
+    PhaseRepositoryProtocol,
     PlaceRepositoryProtocol,
     PriorityListRepositoryProtocol,
     TrackerChangeRepositoryProtocol,
@@ -373,6 +374,9 @@ class UnitOfWorkProtocol(Protocol):  # ruff: ignore[too-many-public-methods] (on
 
     @property
     def places(self) -> PlaceRepositoryProtocol: ...
+
+    @property
+    def phases(self) -> PhaseRepositoryProtocol: ...
 
     @property
     def priority_lists(self) -> PriorityListRepositoryProtocol: ...

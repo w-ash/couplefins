@@ -121,10 +121,6 @@ WRITES: dict[
         f"/parties/{r['party']}",
         {"changes": {"trade": "fencer"}},
     ),
-    ("POST", "/work/changes/{change_id}/settle"): lambda _: (
-        f"/changes/{uuid4()}/settle",
-        {"apply": True},
-    ),
     ("POST", "/work/changes/{change_id}/undo"): lambda _: (
         f"/changes/{uuid4()}/undo",
         {},
@@ -237,8 +233,8 @@ async def test_open_tracker_applies_every_write(
     bob = await login_as_bob(work.client)
 
     for (method, route), build in WRITES.items():
-        if route.startswith(("/work/changes/", "/work/captures/")):
-            continue  # these need an agent's change or a capture (test_agent_face, test_notices)
+        if route.startswith(("/work/changes/", "/work/captures/", "/work/review/")):
+            continue  # these need an agent's change or a capture (test_agent_face, test_notices, test_agent_rework)
         path, body = build(records)
         # Bob confirms the decision Alice chose, as its decider.
         auth = bob if route.endswith("/confirm") else None

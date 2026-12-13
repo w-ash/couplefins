@@ -4,15 +4,22 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 import json
-from operator import itemgetter
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 import pytest
 from structlog.testing import capture_logs
 
-from src.interface.api.app import create_app
+from src.application.runner import execute_use_case
+from src.application.use_cases._shared.tracker_writes import (
+    Actor,
+    CreateItemCommand,
+    WriteContext,
+)
+from src.application.use_cases.service_tokens import ServicePrincipal
+from src.application.use_cases.work.items import create_item
+from src.domain.entities.work import ItemType
 from tests.integration.api._tokens import (
     OWN_PASSWORD,
     Bearer,
@@ -123,7 +130,12 @@ async def test_smoke_lists_tools_by_scope() -> None:
             t["name"]
             for t in (await rpc(mcp_client, reader, "tools/list"))["result"]["tools"]
         }
-        assert read_tools == {"search_work", "get_work_item", "list_captures"}
+        assert read_tools == {
+            "search_work",
+            "get_work_item",
+            "list_captures",
+            "list_work_phases",
+        }
         all_tools = {
             t["name"]
             for t in (await rpc(mcp_client, writer, "tools/list"))["result"]["tools"]
@@ -218,6 +230,7 @@ async def test_handshake_era_clients_are_served() -> None:
             "search_work",
             "get_work_item",
             "list_captures",
+            "list_work_phases",
         }
 
 
@@ -517,22 +530,23 @@ class TestChangeRecordsAndTiers:
             assert (await _item(client, auth, task))["status"] == "open"
 
     @pytest.mark.parametrize(
-        ("changes", "outcome"),
+        "changes",
         [
-            ({"status": "done"}, "applied"),
-            ({"status": "on_hold"}, "applied"),
-            ({"lead_time_days": 5}, "applied"),
-            ({"title": "Level it"}, "held"),
-            ({"target": "2027-03-01"}, "held"),
-            ({"area_key": "yard"}, "held"),
-            ({"status": "dropped"}, "held"),
-            ({"shared_with": "viewers"}, "held"),
+            {"status": "done"},
+            {"status": "on_hold"},
+            {"lead_time_days": 5},
+            {"title": "Level it"},
+            {"target": "2027-03-01"},
+            {"area_key": "yard"},
+            {"status": "dropped"},
+            {"shared_with": "viewers"},
+            {"notes": "Use the long screws"},
         ],
     )
-    async def test_tier_of_each_field(self, changes: dict, outcome: str) -> None:
+    async def test_every_field_applies_at_once(self, changes: dict) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
-            await _project_with_task(client, auth, persons[0]["id"])
+            _, task = await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             ref = await _ref(client, writer, "Level the base")
             out = await call(
@@ -545,21 +559,22 @@ class TestChangeRecordsAndTiers:
                 source="mail 7",
                 dry_run=False,
             )
-            assert out["fields"][0]["outcome"] == outcome
+            assert [f["outcome"] for f in out["fields"]] == ["applied"]
+            [(field, value)] = changes.items()
+            assert (await _item(client, auth, task))[field] == value
 
     @pytest.mark.parametrize(
         "changes",
         [{"decided_by": "nobody"}, {"owner_person_id": "<alice>"}],
     )
-    async def test_a_change_no_one_could_settle_is_refused_not_held(
-        self, changes: dict
-    ) -> None:
-        """A decider on a task, or an owner on one, breaks a rule however it is
-        settled: it is refused at once, not left in the held list."""
+    async def test_a_change_that_breaks_a_rule_is_refused(self, changes: dict) -> None:
+        """A decider on a task, or an owner on one, breaks a rule: the call is refused
+        and nothing changes."""
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
-            await _project_with_task(client, auth, persons[0]["id"])
+            _, task = await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
+            before = await _history(client, auth, task)
             out = await call(
                 client, writer, "update_work_item",
                 item=await _ref(client, writer, "Level the base"),
@@ -568,39 +583,29 @@ class TestChangeRecordsAndTiers:
                 why="w", source="s", dry_run=False,
             )  # fmt: skip
             assert out.get("code") == "VALIDATION_ERROR", out
-            assert (await client.get("/api/v1/work/held", auth=auth)).json() == []
+            assert await _history(client, auth, task) == before
 
-    async def test_owner_change_is_held_and_notes_refused(self) -> None:
+    async def test_owner_change_on_the_others_project_applies_at_once(self) -> None:
+        """Bob's token changes the owner of Alice's project: it applies, and Alice
+        can undo it."""
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             project, _ = await _project_with_task(client, auth, persons[0]["id"])
-            writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            ref = await _ref(client, writer, "Shed")
-            held = await call(
+            bobs = await agent_token(client, auth, persons[1]["id"], write=True)
+            out = await call(
                 client,
-                writer,
+                bobs,
                 "update_work_item",
-                item=ref,
+                item=await _ref(client, bobs, "Shed"),
                 changes={"owner_person_id": persons[1]["id"]},
                 why="asked",
                 source="text",
                 dry_run=False,
             )
-            assert held["fields"][0]["outcome"] == "held"
-            assert (await _item(client, auth, project))["owner_person_id"] == persons[
-                0
-            ]["id"]
-            notes = await call(
-                client,
-                writer,
-                "update_work_item",
-                item=ref,
-                changes={"notes": "x"},
-                why="x",
-                source="x",
-                dry_run=False,
-            )
-            assert "notes" in notes["error"]
+            assert out["fields"][0]["outcome"] == "applied"
+            stored = await _item(client, auth, project)
+            assert stored["owner_person_id"] == persons[1]["id"]
+            assert (await client.get("/api/v1/work/held", auth=auth)).status_code == 404
 
     async def test_agent_cannot_record_a_decider_as_not_recorded(self) -> None:
         async with mcp_app() as client:
@@ -634,7 +639,7 @@ class TestChangeRecordsAndTiers:
                 )
                 assert "Only the import" in out["error"]
 
-    async def test_new_project_lands_proposed_and_task_applies(self) -> None:
+    async def test_new_items_land_open_and_a_project_is_owned(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             await _project_with_task(client, auth, persons[0]["id"])
@@ -649,35 +654,36 @@ class TestChangeRecordsAndTiers:
                 source="mail 3",
                 dry_run=False,
             )
-            assert project["status"] == "proposed"
+            assert project["status"] == "open"
+            made = await call(client, writer, "get_work_item", item=project["ref"])
+            assert made["owner"] == persons[0]["name"]
             parent = await _ref(client, writer, "Shed")
-            task = await call(
+            decision = await call(
                 client,
                 writer,
                 "add_work_item",
-                type="task",
-                title="Buy gravel",
+                type="decision",
+                title="Which gravel",
                 parent=parent,
+                fields={"owner_person_id": persons[1]["id"]},
                 why="list",
                 source="order 5",
                 dry_run=False,
             )
-            assert task["status"] == "open"
+            assert decision["status"] == "open"
+            made = await call(client, writer, "get_work_item", item=decision["ref"])
+            assert made["owner"] == persons[1]["name"]
 
     @pytest.mark.parametrize(
-        ("fields", "status"),
+        "fields",
         [
-            ({"lead_time_days": 3}, "open"),
-            ({"target": "2027-01-01"}, "proposed"),
-            ({"area_key": "yard", "shared_with": "viewers"}, "proposed"),
-            ({"lead_time_days": 3, "target": "2027-01-01"}, "proposed"),
+            {"lead_time_days": 3},
+            {"target": "2027-01-01"},
+            {"area_key": "yard", "shared_with": "viewers"},
+            {"notes": "From the order"},
         ],
     )
-    async def test_a_held_field_lands_the_new_item_proposed(
-        self, fields: dict, status: str
-    ) -> None:
-        """One rule for a field, whichever tool sets it: what update_work_item holds,
-        add_work_item lands Proposed with the item, for its owner's yes."""
+    async def test_a_new_item_with_any_field_lands_open(self, fields: dict) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             await _project_with_task(client, auth, persons[0]["id"])
@@ -694,111 +700,40 @@ class TestChangeRecordsAndTiers:
                 source="order 5",
                 dry_run=False,
             )
-            assert task["status"] == status, task
+            assert task["status"] == "open", task
             stored = await call(client, writer, "get_work_item", item=task["ref"])
-            assert stored["status"] == status
+            assert stored["status"] == "open"
 
-    async def test_an_owner_on_a_new_project_lands_it_proposed(self) -> None:
+    async def test_proposed_is_no_argument(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
+            await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             out = await call(
                 client,
                 writer,
                 "add_work_item",
-                type="project",
-                title="Gutters",
-                fields={"owner_person_id": persons[1]["id"]},
-                why="seen in mail",
-                source="mail 3",
-                dry_run=False,
-            )
-            assert out["status"] == "proposed", out
-
-    async def test_proposed_task_stays_out_of_open_counts(self) -> None:
-        async with mcp_app() as client:
-            persons, auth = await setup_and_login(client)
-            await _project_with_task(client, auth, persons[0]["id"])
-            writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            parent = await _ref(client, writer, "Shed")
-            dry = await call(
-                client,
-                writer,
-                "add_work_item",
                 type="task",
                 title="Maybe paint it",
-                parent=parent,
+                parent=await _ref(client, writer, "Shed"),
                 proposed=True,
                 why="a guess from a chat",
                 source="text 4",
             )
-            assert dry == {
-                "dry_run": True,
-                "would_create": "task",
-                "status": "proposed",
-            }
-            made = await call(
-                client,
-                writer,
-                "add_work_item",
-                type="task",
-                title="Maybe paint it",
-                parent=parent,
-                proposed=True,
-                why="a guess from a chat",
-                source="text 4",
-                agent_label="planner",
-                dry_run=False,
-            )
-            assert made["status"] == "proposed"
-            checks = (
-                await client.get("/api/ext/v1/tracker/checks", auth=writer)
-            ).json()
-            assert checks["counts"]["task"] == {"open": 1, "proposed": 1}
-            view = (await client.get("/api/v1/work", auth=auth)).json()
-            [proposal] = [
-                x for x in view["needs_you"] if x["title"] == "Maybe paint it"
-            ]
-            assert (proposal["badge"], proposal["can_mark_done"]) == ("Proposed", False)
-            item = await call(client, writer, "get_work_item", item=made["ref"])
-            assert item["status"] == "proposed"
-            assert "checker (self-declared: planner)" in {
-                h["by"] for h in item["history"]
-            }
+            assert out["code"] == "VALIDATION_ERROR"
+            assert "proposed" in out["error"]
 
-    async def test_held_change_survives_a_restart_and_settles(self) -> None:
+    async def test_the_settle_and_yes_to_all_routes_are_gone(self) -> None:
         async with mcp_app() as client:
-            persons, auth = await setup_and_login(client)
-            _, task = await _project_with_task(client, auth, persons[0]["id"])
-            writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            ref = await _ref(client, writer, "Level the base")
-            await call(
-                client,
-                writer,
-                "update_work_item",
-                item=ref,
-                changes={"title": "Level the pad"},
-                why="renamed in mail",
-                source="mail 9",
-                dry_run=False,
-            )
-            # A fresh app is a restart: the held change lives in the change log.
-            restarted = AsyncClient(
-                transport=ASGITransport(app=create_app()), base_url="http://test"
-            )
-            held = (await restarted.get("/api/v1/work/held", auth=auth)).json()
-            assert [h["new_value"] for h in held] == ["Level the pad"]
-            settled = await restarted.post(
-                f"/api/v1/work/changes/{held[0]['id']}/settle",
-                json={"apply": True},
-                auth=auth,
-            )
-            assert settled.status_code == 200, settled.text
-            assert settled.json()["settled_outcome"] == "applied"
-            assert settled.json()["settled_by_person_id"] == persons[0]["id"]
-            assert (await _item(restarted, auth, task))["title"] == "Level the pad"
-            assert (await restarted.get("/api/v1/work/held", auth=auth)).json() == []
-            await restarted.aclose()
+            _, auth = await setup_and_login(client)
+            for method, path in (
+                ("GET", "/api/v1/work/held"),
+                ("POST", f"/api/v1/work/changes/{uuid4()}/settle"),
+                ("GET", "/api/v1/work/review/agents"),
+                ("POST", "/api/v1/work/review/yes-to-all"),
+            ):
+                response = await client.request(method, path, json={}, auth=auth)
+                assert response.status_code in {404, 405}, (path, response.text)
 
 
 async def _web_item(
@@ -814,9 +749,9 @@ async def _web_item(
 
 
 class TestStatusMoves:
-    """An agent does what a doer does to open work; the rest is a person's, or Choose's."""
+    """An agent makes every move a person makes; a decision's choice is Choose's."""
 
-    async def test_an_agent_moves_only_open_work(self) -> None:
+    async def test_an_agent_makes_a_persons_moves_and_no_others(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             alice = persons[0]["id"]
@@ -862,30 +797,27 @@ class TestStatusMoves:
                     dry_run=False,
                 )  # fmt: skip
 
-            for title, status in (
-                ("Pick roof", "open"),
-                ("Old idea", "open"),
-                ("Maybe paint", "open"),
-                ("Pick paint", "done"),
-            ):
+            for title, status in (("Pick roof", "open"), ("Pick paint", "done")):
                 refused = await move(title, status)
                 assert "error" in refused, (title, refused)
-            assert (await move("Level the base", "on_hold"))["fields"][0][
-                "outcome"
-            ] == "applied"
-            assert (await move("Level the base", "dropped"))["fields"][0][
-                "outcome"
-            ] == "held"
+            for title, status in (
+                ("Old idea", "open"),
+                ("Maybe paint", "open"),
+                ("Level the base", "on_hold"),
+                ("Level the base", "dropped"),
+            ):
+                applied = await move(title, status)
+                assert applied["fields"][0]["outcome"] == "applied", (title, applied)
             tracker = (await client.get("/api/v1/work/tracker", auth=auth)).json()
             assert {i["title"]: i["status"] for i in tracker["items"]} == {
                 "Shed": "open",
-                "Level the base": "on_hold",
+                "Level the base": "dropped",
                 "Pick roof": "final",
                 "Metal": "decided",
                 "Shingle": "dropped",
                 "Pick paint": "open",
-                "Maybe paint": "proposed",
-                "Old idea": "dropped",
+                "Maybe paint": "open",
+                "Old idea": "open",
             }
 
     async def test_a_person_reopens_a_decision_only_with_reopen(self) -> None:
@@ -1078,7 +1010,7 @@ class TestDryRuns:
             assert dry == {
                 "dry_run": True,
                 "would_create": "project",
-                "status": "proposed",
+                "status": "open",
             }
             for tool, arguments in (
                 ("update_work_item", {"item": shed, "changes": {"title": "Barn"}}),
@@ -1092,17 +1024,17 @@ class TestDryRuns:
             after = await client.get("/api/v1/work/tracker", auth=auth)
             assert after.json()["items"] == before.json()["items"]
             assert await _history(client, auth, task) == history
-            assert (await client.get("/api/v1/work/held", auth=auth)).json() == []
 
 
 class TestStaleWrites:
-    async def test_agent_stale_write_is_held_while_a_persons_applies(self) -> None:
+    async def test_an_agents_stale_write_applies_as_a_persons_does(self) -> None:
+        """Both keep the value read beside the value replaced."""
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             _, task = await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             ref = await _ref(client, writer, "Level the base")
-            # Bob changes the status after the agent read it.
+            # A person changes the status after the agent read it.
             await client.patch(
                 f"/api/v1/work/items/{task}",
                 json={"changes": {"status": "on_hold"}, "why": "rain"},
@@ -1119,16 +1051,27 @@ class TestStaleWrites:
                 source="photo",
                 dry_run=False,
             )
-            assert stale["fields"][0]["outcome"] == "held"
-            assert "stale" in stale["fields"][0]["reason"]
-            assert (await _item(client, auth, task))["status"] == "on_hold"
-            # A person's write from an old read applies and keeps the value it replaced.
+            assert stale["fields"] == [
+                {
+                    "field": "status",
+                    "outcome": "applied",
+                    "old": "on_hold",
+                    "new": "done",
+                }
+            ]
+            assert (await _item(client, auth, task))["status"] == "done"
+            agents = next(
+                c
+                for c in await _history(client, auth, task)
+                if c["field"] == "status" and c["new_value"] == "done"
+            )
+            assert (agents["old_value"], agents["value_read"]) == ("on_hold", "open")
             person = await client.patch(
                 f"/api/v1/work/items/{task}",
                 json={
                     "changes": {"status": "open"},
-                    "expect": {"status": "open"},
-                    "why": "dry",
+                    "expect": {"status": "on_hold"},
+                    "why": "not dry yet",
                 },
                 auth=auth,
             )
@@ -1138,9 +1081,9 @@ class TestStaleWrites:
                 for c in await _history(client, auth, task)
                 if c["field"] == "status" and c["new_value"] == "open"
             )
-            assert (change["old_value"], change["value_read"]) == ("on_hold", "open")
+            assert (change["old_value"], change["value_read"]) == ("done", "on_hold")
 
-    async def test_stale_date_is_held(self) -> None:
+    async def test_a_stale_date_applies_and_keeps_the_date_read(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             _, task = await _project_with_task(client, auth, persons[0]["id"])
@@ -1155,22 +1098,14 @@ class TestStaleWrites:
                 value="2027-02-01",
                 expect="2027-01-01",
                 why="moved",
-                source="mail",
-                dry_run=False,
-            )
-            assert out["outcome"] == "held"
-            fresh = await call(
-                client,
-                writer,
-                "set_work_date",
-                item=ref,
-                kind="booked",
-                value="2027-02-01",
-                why="booked",
                 source="mail 4",
                 dry_run=False,
             )
-            assert fresh["outcome"] == "applied"
+            assert (out["outcome"], out["old"], out["new"]) == (
+                "applied",
+                None,
+                "2027-02-01",
+            )
             dates = (await _item(client, auth, task))["dates"]
             assert dates == [
                 {
@@ -1180,6 +1115,10 @@ class TestStaleWrites:
                     "confirmed_on": dates[0]["confirmed_on"],
                 }
             ]
+            booked = next(
+                c for c in await _history(client, auth, task) if c["field"] == "booked"
+            )
+            assert booked["value_read"] == "2027-01-01"
 
 
 class TestUndo:
@@ -1349,7 +1288,7 @@ class TestUndo:
             [drop] = [c for c in history if c["actor_kind"] == "person"]
             assert (drop["field"], drop["new_value"]) == ("status", "dropped")
             from src.application.runner import execute_use_case
-            from src.application.use_cases.work.held import undo_counts
+            from src.application.use_cases.work.undo import undo_counts
 
             assert await execute_use_case(undo_counts) == {"checker": 1}
 
@@ -1386,23 +1325,20 @@ class TestUndo:
     async def test_an_agents_proposal_is_a_proposal_not_an_agent_change(
         self,
     ) -> None:
-        """An item an agent made as Proposed waits under the reader's proposals only:
-        the review list and the first view's count leave it out, before and after
-        its owner says yes."""
+        """An item an agent made as Proposed before v1.19.0 waits under the reader's
+        proposals only: the review list and the first view's count leave it out,
+        before and after its owner says yes."""
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
-            await _project_with_task(client, auth, persons[0]["id"])
-            writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            out = await call(
-                client, writer, "add_work_item", type="task", title="Haul debris",
-                parent=await _ref(client, writer, "Shed"), proposed=True,
-                why="list", source="mail", dry_run=False,
-            )  # fmt: skip
-            assert out["status"] == "proposed"
+            project, _ = await _project_with_task(client, auth, persons[0]["id"])
+            made = await _legacy_proposal(
+                persons[0]["id"], "task", "Haul debris", project
+            )
             view = (await client.get("/api/v1/work", auth=auth)).json()
             [line] = [
                 line for line in view["needs_you"] if line["title"] == "Haul debris"
             ]
+            assert line["id"] == made
             assert line["can_answer"] is True
             assert view["agent_changes"] == 0
             assert (
@@ -1421,8 +1357,29 @@ class TestUndo:
                 "agent_changes"
             ] == 0
 
+    @pytest.mark.parametrize(("status", "owned"), [("open", True), ("dropped", False)])
+    async def test_an_agent_answers_a_proposal_at_once(
+        self, status: str, owned: bool
+    ) -> None:
+        """An agent opens or drops a Proposed project; one it opens with no owner is
+        owned by the person its token acts for."""
+        async with mcp_app() as client:
+            persons, auth = await setup_and_login(client)
+            made = await _legacy_proposal(persons[0]["id"], "project", "Gutters", None)
+            writer = await agent_token(client, auth, persons[1]["id"], write=True)
+            out = await call(
+                client, writer, "update_work_item",
+                item=await _ref(client, writer, "Gutters"),
+                changes={"status": status}, why="Bob said so", source="chat",
+                dry_run=False,
+            )  # fmt: skip
+            assert out["fields"][0]["outcome"] == "applied", out
+            stored = await _item(client, auth, made)
+            assert stored["status"] == status
+            assert stored["owner_person_id"] == (persons[1]["id"] if owned else None)
+
     async def test_an_agents_new_item_from_a_capture_undoes_as_one(self) -> None:
-        """An item an agent filed from a capture is a proposal, not an agent change;
+        """An item an agent filed from a capture lands open as one agent change;
         undoing its write drops the item and puts the capture back on its person's
         Captured list."""
         async with mcp_app() as client:
@@ -1436,12 +1393,11 @@ class TestUndo:
                 title="Paint the shed", parent=await _ref(client, writer, "Shed"),
                 why="From the notice", dry_run=False,
             )  # fmt: skip
-            assert (
-                await client.get("/api/v1/work/agent-changes", auth=auth)
-            ).json() == []
+            [write] = (await client.get("/api/v1/work/agent-changes", auth=auth)).json()
+            assert write["made"] is True
             tracker = (await client.get("/api/v1/work/tracker", auth=auth)).json()
             item = next(i for i in tracker["items"] if i["title"] == "Paint the shed")
-            assert item["status"] == "proposed"
+            assert item["status"] == "open"
             filing = next(
                 c
                 for c in await _history(client, auth, item["id"])
@@ -1476,7 +1432,7 @@ class TestUndo:
             assert {
                 (c["field"], c["new_value"])
                 for c in history
-                if c["actor_kind"] == "person"
+                if c["actor_kind"] == "person" and c["why"] == "No"
             } == {("status", "dropped"), ("capture", None)}
             assert {
                 c["id"]
@@ -1543,7 +1499,8 @@ async def _capture(
 async def _file_as_agent(
     client: AsyncClient, auth: CookieAuth, person: str, capture: str
 ) -> str:
-    """An agent files the capture as a new task, which lands Proposed; its id."""
+    """An agent files the capture as a new task, then a person makes it Proposed, as
+    an agent's filing landed before v1.19.0; its id."""
     writer = await agent_token(client, auth, person, write=True)
     await call(
         client, writer, "file_capture", capture=capture, type="task",
@@ -1555,8 +1512,38 @@ async def _file_as_agent(
         for i in (await client.get("/api/v1/work/tracker", auth=auth)).json()["items"]
         if i["title"] == "Paint the shed"
     )
-    assert item["status"] == "proposed"
+    assert item["status"] == "open"
+    proposed = await client.patch(
+        f"/api/v1/work/items/{item['id']}",
+        json={"changes": {"status": "proposed"}, "why": "As it landed before"},
+        auth=auth,
+    )
+    assert proposed.status_code == 200, proposed.text
     return item["id"]
+
+
+async def _legacy_proposal(
+    for_person: str, type_: ItemType, title: str, parent: str | None
+) -> str:
+    """An item an agent made Proposed, as agents' new items landed before v1.19.0."""
+    principal = ServicePrincipal(
+        name="checker",
+        role="agent-write",
+        for_person_id=UUID(for_person),
+        expires_at=datetime(2027, 6, 1, tzinfo=UTC),
+        expiring_soon=False,
+    )
+    item = await execute_use_case(
+        create_item,
+        CreateItemCommand(
+            type=type_,
+            title=title,
+            parent_id=UUID(parent) if parent else None,
+            ctx=WriteContext(Actor.agent(principal, None), why="w", source="s"),
+            status="proposed",
+        ),
+    )
+    return str(item.id)
 
 
 async def _filed_as(client: AsyncClient, auth: CookieAuth, capture: str) -> str | None:
@@ -1585,7 +1572,7 @@ class TestCaptures:
                 "code": "FORBIDDEN",
             }
 
-    async def test_files_into_a_new_item_proposed_out_of_counts(self) -> None:
+    async def test_files_into_a_new_item_open(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             alice = persons[0]["id"]
@@ -1607,19 +1594,19 @@ class TestCaptures:
                 "capture": capture,
                 "ref": None,
                 "new": True,
-                "status": "proposed",
+                "status": "open",
             }
             assert len((await call(client, writer, "list_captures"))["captures"]) == 1
             out = await call(client, writer, "file_capture", **args, dry_run=False)
-            assert (out["new"], out["status"]) == (True, "proposed")
+            assert (out["new"], out["status"]) == (True, "open")
             assert await call(client, writer, "list_captures") == {"captures": []}
             assert await _filed_as(client, auth, capture) == out["ref"]
             checks = (
                 await client.get("/api/ext/v1/tracker/checks", auth=writer)
             ).json()
-            assert checks["counts"]["task"] == {"open": 1, "proposed": 1}
+            assert checks["counts"]["task"] == {"open": 2}
             item = await call(client, writer, "get_work_item", item=out["ref"])
-            assert item["status"] == "proposed"
+            assert item["status"] == "open"
             captured = next(h for h in item["history"] if h["field"] == "capture")
             assert captured["new"] == "Paint the shed"
             assert captured["by"] == "checker (self-declared: sorter)"
@@ -1722,90 +1709,34 @@ class TestCaptures:
             assert "not both" in out["error"]
 
 
-class TestHeldOnTheOtherOwnersItem:
-    """Alice's agent changes a task under Bob's project: Alice settles what is held,
-    Bob sees it on his page and undoes what applied."""
+class TestOnTheOtherOwnersItem:
+    """Alice's agent changes a task under Bob's project: it applies at once, and Bob
+    sees it on his review page and undoes it."""
 
-    async def test_bobs_page_shows_the_held_change_and_who_settles_it(self) -> None:
+    async def test_alices_agent_changes_bobs_task_at_once(self) -> None:
         async with mcp_app() as client:
             persons, alice = await setup_and_login(client)
             alice_id, bob_id = persons[0]["id"], persons[1]["id"]
             bob = await login_as_bob(client)
-            project, task = await _project_with_task(client, alice, bob_id)
+            _, task = await _project_with_task(client, alice, bob_id)
             writer = await agent_token(client, alice, alice_id, write=True)
-            ref = await _ref(client, writer, "Level the base")
             await client.patch(
                 f"/api/v1/work/items/{task}",
                 json={"changes": {"status": "on_hold"}, "why": "rain"},
                 auth=bob,
             )
-            await call(
-                client, writer, "update_work_item", item=ref,
-                changes={"status": "done"}, expect={"status": "open"},
+            out = await call(
+                client, writer, "update_work_item",
+                item=await _ref(client, writer, "Level the base"),
+                changes={"status": "done", "title": "Level the pad"},
+                expect={"status": "open"},
                 why="photo of the base", source="photo", dry_run=False,
             )  # fmt: skip
-            [held] = (await _item(client, bob, task))["held"]
-            assert (held["for_person_id"], held["state"]) == (alice_id, "held")
-            assert (held["value_read"], held["current_value"], held["new_value"]) == (
-                "open",
-                "on_hold",
-                "done",
-            )
-            page = await client.get(f"/api/v1/work/projects/{project}", auth=bob)
-            assert [x["title"] for x in page.json()["waiting"]] == ["Level the base"]
-            assert (await client.get("/api/v1/work/held", auth=bob)).json() == []
-            refused = await client.post(
-                f"/api/v1/work/changes/{held['id']}/settle",
-                json={"apply": True},
-                auth=bob,
-            )
-            assert refused.status_code == 403
-
-    async def test_a_settlement_shows_in_the_items_record(self) -> None:
-        async with mcp_app() as client:
-            persons, alice = await setup_and_login(client)
-            alice_id = persons[0]["id"]
-            bob = await login_as_bob(client)
-            _, task = await _project_with_task(client, alice, persons[1]["id"])
-            writer = await agent_token(client, alice, alice_id, write=True)
-            ref = await _ref(client, writer, "Level the base")
-            for title in ("Level the pad", "Level the slab"):
-                await call(
-                    client, writer, "update_work_item", item=ref,
-                    changes={"title": title}, expect={"title": "Level the base"},
-                    why="renamed in mail", source="mail", dry_run=False,
-                )  # fmt: skip
-            pad, slab = sorted(
-                (await _item(client, bob, task))["held"], key=itemgetter("new_value")
-            )
-            for change, apply in ((pad, True), (slab, False)):
-                settled = await client.post(
-                    f"/api/v1/work/changes/{change['id']}/settle",
-                    json={"apply": apply},
-                    auth=alice,
-                )
-                assert settled.status_code == 200, settled.text
+            assert [f["outcome"] for f in out["fields"]] == ["applied", "applied"]
             item = await _item(client, bob, task)
-            assert (item["title"], item["held"]) == ("Level the pad", [])
-            history = await _history(client, bob, task)
-            by_id = {c["id"]: c for c in history}
-            assert [
-                (
-                    by_id[c["id"]]["settled_by_person_id"],
-                    by_id[c["id"]]["settled_outcome"],
-                )
-                for c in (pad, slab)
-            ] == [(alice_id, "applied"), (alice_id, "refused")]
-            applied = next(
-                c
-                for c in history
-                if c["field"] == "title" and c["state"] == "applied"
-                and c["new_value"] == "Level the pad"
-            )  # fmt: skip
-            assert (applied["person_id"], applied["why"]) == (
-                alice_id,
-                "Applied a held change",
-            )
+            assert (item["status"], item["title"]) == ("done", "Level the pad")
+            [change] = (await client.get("/api/v1/work/agent-changes", auth=bob)).json()
+            assert {c["field"] for c in change["changes"]} == {"status", "title"}
 
     async def test_bob_undoes_an_agent_change_on_his_item(self) -> None:
         async with mcp_app() as client:
@@ -1840,13 +1771,9 @@ class TestAnswers:
             alice_id, bob_id = persons[0]["id"], persons[1]["id"]
             bob = await login_as_bob(client)
             await _project_with_task(client, alice, alice_id)
-            writer = await agent_token(client, alice, alice_id, write=True)
             made = {}
             for title in ("Gutters", "Skylight"):
-                made[title] = await call(
-                    client, writer, "add_work_item", type="project", title=title,
-                    why="seen in mail", source="mail 3", dry_run=False,
-                )  # fmt: skip
+                made[title] = await _legacy_proposal(alice_id, "project", title, None)
             tracker = (await client.get("/api/v1/work/tracker", auth=bob)).json()
             ids = {i["title"]: i["id"] for i in tracker["items"]}
             view = (await client.get("/api/v1/work", auth=bob)).json()

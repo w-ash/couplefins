@@ -15,7 +15,6 @@ import {
 } from "@/components/work/Answer";
 import { ChooseForm, SettleForm } from "@/components/work/DecisionForms";
 import { DecisionTree } from "@/components/work/DecisionTree";
-import { HeldNotes } from "@/components/work/HeldNotes";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { MoreActions } from "@/components/work/MoreActions";
@@ -156,7 +155,6 @@ export function WorkDecisionPage() {
                   </div>
                 )}
                 <StaleNote text={decision.flag} />
-                <HeldNotes held={decision.held} names={index.names} />
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   {decision.status === "proposed" ? (
                     <AnswerButtons item={decision} onAnswered={setAnswered} />
@@ -406,7 +404,6 @@ function OptionCard({
           </ul>
         )}
       </Body>
-      <HeldNotes held={option.held} names={index.names} />
       {option.status === "proposed" && (
         <AnswerButtons item={option} onAnswered={onAnswered} />
       )}

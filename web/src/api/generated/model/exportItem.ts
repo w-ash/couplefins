@@ -47,6 +47,9 @@ export interface ExportItem {
   decided_by: string | null;
   outcome: string | null;
   merged_into: ItemRef | null;
+  phase: Named | null;
+  priority: string | null;
+  position: number | null;
   notes: string;
   created_at: string;
 }

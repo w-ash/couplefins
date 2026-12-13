@@ -64,6 +64,11 @@ _SharedWithValues = Literal["owners", "viewers"]
 type SharedWith = _SharedWithValues
 SHARED_WITH: tuple[SharedWith, ...] = get_args(_SharedWithValues)
 
+# How much a project matters within its phase: must, should, could, or won't do.
+_PriorityValues = Literal["must", "should", "could", "wont"]
+type Priority = _PriorityValues
+PRIORITIES: tuple[Priority, ...] = get_args(_PriorityValues)
+
 _DateKindValues = Literal["start", "finish", "booked", "started"]
 type DateKind = _DateKindValues
 DATE_KINDS: tuple[DateKind, ...] = get_args(_DateKindValues)
@@ -80,7 +85,9 @@ _ChannelValues = Literal["web", "chat", "mcp", "notice", "import"]
 type Channel = _ChannelValues
 CHANNELS: tuple[Channel, ...] = get_args(_ChannelValues)
 
-_ChangeStateValues = Literal["applied", "held", "settled", "undone"]
+# ``settled`` and ``withdrawn`` are history: changes once held for a person, settled by
+# them or withdrawn when agent changes began to apply at once.
+_ChangeStateValues = Literal["applied", "settled", "undone", "withdrawn"]
 type ChangeState = _ChangeStateValues
 CHANGE_STATES: tuple[ChangeState, ...] = get_args(_ChangeStateValues)
 
@@ -161,6 +168,10 @@ class WorkItem:
     fallback_option_id: UUID | None = None
     replaces_id: UUID | None = None
     merged_into_id: UUID | None = None
+    # A project's phase and its priority within it; a step's place among its siblings.
+    phase_id: UUID | None = None
+    priority: Priority | None = None
+    position: int | None = None
     created_at: datetime
 
     def __attrs_post_init__(self) -> None:
@@ -201,6 +212,7 @@ class WorkItem:
             raise ValueError("A merged item names the other item it was merged into")
         if self.lead_time_days is not None and self.lead_time_days < 0:
             raise ValueError("Lead time cannot be negative")
+        check_order(self)
 
     @property
     def is_closed(self) -> bool:
@@ -254,6 +266,19 @@ def check_parent(
         and status not in CLOSED_STATUSES
     ):
         raise ValueError("That parent was merged into another item")
+
+
+def check_order(item: WorkItem) -> None:
+    """Raise ValueError unless only a project has a phase and a priority, and only an
+    item under another has a position, never negative."""
+    if item.type != "project" and (
+        item.phase_id is not None or item.priority is not None
+    ):
+        raise ValueError("Only a project has a phase and a priority")
+    if item.parent_id is None and item.position is not None:
+        raise ValueError("Only an item under another has a position")
+    if item.position is not None and not 0 <= item.position <= POSITION_MAX:
+        raise ValueError(f"A position is 0 to {POSITION_MAX}")
 
 
 def check_not_inside_itself(
@@ -404,17 +429,44 @@ class Place:
             raise ValueError("A place cannot be part of itself")
 
 
+# The largest position the database holds (a 32-bit integer).
+POSITION_MAX: Final = 2**31 - 1
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class Phase:
+    """A stage of the household's work, in order by ``position``, with an optional
+    start and end date. Projects name the phase they belong to."""
+
+    id: UUID
+    name: str
+    position: int
+    starts_on: date | None = None
+    ends_on: date | None = None
+
+    def __attrs_post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("A phase needs a name")
+        if not 0 <= self.position <= POSITION_MAX:
+            raise ValueError(f"A position is 0 to {POSITION_MAX}")
+        if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
+            raise ValueError("A phase ends on or after the day it starts")
+
+
 def fold_name(name: str) -> str:
     """A name as names are matched: case and outer spaces ignored."""
     return name.strip().casefold()
 
 
-def names_of(record: Party | Place) -> set[str]:
-    """A party's or place's name and other names, folded."""
-    return {fold_name(n) for n in (record.name, *record.other_names)}
+def names_of(record: Party | Place | Phase) -> set[str]:
+    """A record's name and, for a party or place, its other names, folded."""
+    others = () if isinstance(record, Phase) else record.other_names
+    return {fold_name(n) for n in (record.name, *others)}
 
 
-def named_record[R: (Party, Place)](records: Iterable[R], key: str, what: str) -> R:
+def named_record[R: (Party, Place, Phase)](
+    records: Iterable[R], key: str, what: str
+) -> R:
     """The record whose id, name, or one of whose other names is ``key``.
 
     Raise NotFoundError when none fits, and ValidationError when several fit.

@@ -89,9 +89,10 @@ if TYPE_CHECKING:
     # --- Work tracker response fields: serialized by FastAPI ---
 
     from src.interface.api.routes.health import HealthResponse
-    from src.interface.api.schemas.work import WorkItemResponse
+    from src.interface.api.schemas.work import WorkItemResponse, YesToAllResponse
 
     HealthResponse.tracker_open
+    YesToAllResponse.said_yes  # serialized in POST /work/review/yes-to-all
     WorkItemResponse.blocker_ids
     WorkItemResponse.baseline_start
     WorkItemResponse.baseline_finish

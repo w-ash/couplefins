@@ -112,7 +112,6 @@ async def _seed(work: WorkApi) -> tuple[dict[str, str], Bearer]:
                 why="The latch quote names a spring",
                 source="email from Oak Fence Co",
             ),
-            proposed=True,
         ),
     )
     await _restamp(NEWS_DAY)
@@ -164,7 +163,7 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                         "heading": "New since Dec 9",
                         "lines": [
                             "Clear the brush · Marked done by Bob",
-                            "Add a gate spring · Proposed by checker",
+                            "Add a gate spring · Added by checker",
                         ],
                     },
                     {
@@ -174,7 +173,6 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                             "Fence quote · Fence · Waits on Oak Fence Co, asked Nov 2."
                             " No answer yet: ask again?",
                             "Paint the gate · Fence · Due Dec 15",
-                            "and 1 more",
                         ],
                     },
                     {
@@ -182,6 +180,7 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                         "lines": [
                             "1 to decide: Choose the gate latch",
                             "1 capture to file",
+                            "1 agent change on your items",
                         ],
                     },
                 ],
@@ -219,7 +218,6 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
         "Buy posts",
         "Fence quote",
         "Paint the gate",
-        "Add a gate spring",
     ]
 
 
@@ -239,12 +237,12 @@ async def test_a_shared_task_ticked_from_one_phone_list_leaves_both(
     gate = await work.ref(ids["Paint the gate"])
     work.client.cookies.clear()
     tick = await _tick(work, bearer, gate, work.bob_id)
-    assert tick.json() == {"ref": gate, "status": "done", "state": "applied"}
+    assert tick.json() == {"ref": gate, "status": "done"}
     for person in (work.alice_id, work.bob_id):
         notice = await _notice(work, bearer, person, "2026-12-10")
         assert gate not in [r["ref"] for r in notice["reminders"]]
     untick = await _tick(work, bearer, gate, work.bob_id, "undone")
-    assert untick.json() == {"ref": gate, "status": "open", "state": "applied"}
+    assert untick.json() == {"ref": gate, "status": "open"}
     bob = await _notice(work, bearer, work.bob_id, "2026-12-10")
     assert gate in [r["ref"] for r in bob["reminders"]]
 
@@ -264,21 +262,26 @@ async def test_tick_then_untick_as_the_person(work: WorkApi) -> None:
     bearer = await sync_token(work)
     work.client.cookies.clear()
     tick = await _tick(work, bearer, ref, work.alice_id)
-    assert tick.json() == {"ref": ref, "status": "done", "state": "applied"}
+    assert tick.json() == {"ref": ref, "status": "done"}
     history = await work.history(task)
     done = next(
         c for c in history if c["field"] == "status" and c["new_value"] == "done"
     )
     assert (done["person_id"], done["channel"]) == (work.alice_id, "notice")
     untick = await _tick(work, bearer, ref, work.alice_id, "undone")
-    assert untick.json() == {"ref": ref, "status": "open", "state": "applied"}
+    assert untick.json() == {"ref": ref, "status": "open"}
 
 
-async def test_untick_after_a_change_is_held(work: WorkApi) -> None:
+async def test_untick_after_a_change_reopens_a_done_item(work: WorkApi) -> None:
     project = await work.create("project", "Fence")
     task = await work.create("task", "Buy posts", project)
     ref = await work.ref(task)
     bearer = await sync_token(work)
+    await work.client.patch(
+        f"/api/v1/work/items/{task}",
+        json={"changes": {"status": "on_hold"}, "why": "waiting on wood"},
+        auth=work.auth,
+    )
     await _tick(work, bearer, ref, work.alice_id)
     await work.client.patch(
         f"/api/v1/work/items/{task}",
@@ -286,11 +289,30 @@ async def test_untick_after_a_change_is_held(work: WorkApi) -> None:
         auth=work.auth,
     )
     untick = await _tick(work, bearer, ref, work.alice_id, "undone")
-    assert untick.json()["state"] == "held"
-    held = await work.get("/held")
-    assert [(h["field"], h["old_value"], h["new_value"]) for h in held] == [
-        ("status", "done", "open")
-    ]
+    assert untick.json() == {"ref": ref, "status": "on_hold"}
+    reopened = next(
+        c
+        for c in await work.history(task)
+        if c["field"] == "status" and c["new_value"] == "on_hold"
+    )
+    assert reopened["reverses_change_id"] is not None
+
+
+async def test_untick_of_an_item_not_done_changes_nothing(work: WorkApi) -> None:
+    project = await work.create("project", "Fence")
+    task = await work.create("task", "Buy posts", project)
+    ref = await work.ref(task)
+    bearer = await sync_token(work)
+    await _tick(work, bearer, ref, work.alice_id)
+    await work.client.patch(
+        f"/api/v1/work/items/{task}",
+        json={"changes": {"status": "open"}, "why": "not finished"},
+        auth=work.auth,
+    )
+    before = await work.history(task)
+    untick = await _tick(work, bearer, ref, work.alice_id, "undone")
+    assert untick.json() == {"ref": ref, "status": "open"}
+    assert await work.history(task) == before
 
 
 async def test_tick_by_someone_who_neither_owns_nor_does_is_refused(

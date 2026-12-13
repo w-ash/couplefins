@@ -31,7 +31,7 @@ function entries(
 
 /**
  * A record's changes from the change log, newest first, each with who, why, and where
- * it stands: held for whom, undone, or applied or refused by its settler. `bare` drops
+ * it stands: undone, withdrawn, or applied or refused by its settler. `bare` drops
  * the card, for a row that opens in place.
  */
 export function HistoryList({

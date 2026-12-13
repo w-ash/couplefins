@@ -116,7 +116,7 @@ async def get_tracker_version() -> VersionResponse:
 @router.get("/tracker/export", dependencies=[Depends(require_scope("tracker:export"))])
 async def get_tracker_export() -> ExportResponse:
     """Every current record, each item with its dates, and the changes apart. It holds
-    both people's captures and every held change: an agent cannot read it."""
+    both people's captures and the whole change log: an agent cannot read it."""
     return ExportResponse.build(await execute_use_case(export_tracker))
 
 
@@ -196,7 +196,7 @@ async def untick_item(
     ref: str,
     body: TickRequest,
 ) -> TickResponse:
-    """An untick: reverses that person's own tick, or is held when the item moved since."""
+    """An untick: reopens a done item to its status before that person's tick."""
     return await _tick(ref, body, "undone")
 
 

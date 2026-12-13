@@ -9,20 +9,19 @@ from attrs import define
 from src.application.use_cases._shared.household_clock import household_time
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
-    ITEMS,
-    as_text,
-    field_value,
     require_item,
 )
 from src.domain.entities.work import (
     ItemDate,
     ItemPlace,
     Party,
+    Phase,
     Place,
     PriorityList,
     TrackerChange,
     WorkItem,
     WorkLink,
+    format_ref,
     parse_ref,
 )
 from src.domain.exceptions import NotFoundError
@@ -59,6 +58,8 @@ class TrackerRead:
     # Each item's first recorded start and finish: the fixed baseline a timeline shows
     # a moved date against.
     baselines: Mapping[UUID, Mapping[str, date]] = {}
+    # The phases in order, by position.
+    phases: tuple[Phase, ...] = ()
 
     @property
     def items(self) -> Mapping[UUID, WorkItem]:
@@ -79,6 +80,13 @@ async def read_tracker(
     item_places = await uow.work_item_places.list_active()
     places = {p.id: p for p in await uow.places.list_all()}
     changes = await uow.tracker_changes.list_all()
+    refs = {i.id: format_ref(i.ref) for i in items}
+    # An unmerged item keeps the mapping of its own ref, for a later merge; it is not
+    # one of its former IDs.
+    former_ids = {
+        item_id: [f for f in formers if f != refs.get(item_id)]
+        for item_id, formers in (await uow.former_ids.list_all()).items()
+    }
     place_areas: dict[UUID, list[str | None]] = {}
     for ip in item_places:
         place_areas.setdefault(ip.item_id, []).append(places[ip.place_id].area_key)
@@ -91,11 +99,12 @@ async def read_tracker(
         item_places=tuple(item_places),
         parties={p.id: p for p in parties},
         places=places,
-        former_ids=await uow.former_ids.list_all(),
+        former_ids={i: f for i, f in former_ids.items() if f},
         priority_lists=tuple(await uow.priority_lists.list_all()),
         areas=areas(tracker, place_areas),
         changes=tuple(changes),
         names={p.id: p.name for p in await uow.persons.get_all()},
+        phases=tuple(await uow.phases.list_all()),
         baselines=baselines(changes),
     )
 
@@ -108,34 +117,6 @@ def baselines(changes: Iterable[TrackerChange]) -> dict[UUID, dict[str, date]]:
             found.setdefault(c.record_id, {}).setdefault(
                 c.field, date.fromisoformat(c.new_value)
             )
-    return found
-
-
-@define(frozen=True, slots=True)
-class HeldChange:
-    """A change held on an item, with the value its field holds now."""
-
-    change: TrackerChange
-    current: str | None
-
-
-def held_by_item(read: TrackerRead) -> dict[UUID, list[HeldChange]]:
-    """Each item's held changes, newest first, each with its field's value now."""
-    found: dict[UUID, list[HeldChange]] = {}
-    for c in reversed(read.changes):
-        item = read.items.get(c.record_id)
-        if c.state != "held" or item is None:
-            continue
-        if c.record_table == ITEMS:
-            current = as_text(field_value(item, c.field))
-        elif c.record_table == DATES:
-            dates = read.tracker.dates.get(item.id, {})
-            current = as_text(
-                next((d.value for k, d in dates.items() if k == c.field), None)
-            )
-        else:
-            continue
-        found.setdefault(item.id, []).append(HeldChange(c, current))
     return found
 
 
@@ -153,6 +134,11 @@ async def find_item(uow: UnitOfWorkProtocol, key: str) -> WorkItem:
         return await require_item(uow, UUID(key))
     except ValueError:
         raise NotFoundError(f"No item {key}") from None
+
+
+async def list_phases(uow: UnitOfWorkProtocol) -> list[Phase]:
+    """Every phase in order: by position, then name."""
+    return await uow.phases.list_all()
 
 
 async def record_history(

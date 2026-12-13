@@ -7,7 +7,6 @@ import type {
   CostLinesResponse,
   FirstViewLine,
   FirstViewResponse,
-  HeldChangeResponse,
   ProjectPageResponse,
   TrackerResponse,
   WorkItemResponse,
@@ -160,7 +159,6 @@ export function makeFirstView(
     ],
     none_recorded: "None recorded: firm dues.",
     imported: null,
-    held: 1,
     agent_changes: 2,
     captures: [],
     others_captures: null,
@@ -213,7 +211,6 @@ export function makeItem(
     dates: [],
     blocker_ids: [],
     place_ids: [],
-    held: [],
     created_at: "2026-12-01T00:00:00Z",
     ...overrides,
   };
@@ -346,31 +343,6 @@ export function makeChange(
     settled_by_person_id: null,
     settled_at: null,
     settled_outcome: null,
-    ...overrides,
-  };
-}
-
-/** A change an agent asked for that waits on Alice, with the field's value now. */
-export function makeHeld(
-  overrides: Partial<HeldChangeResponse> = {},
-): HeldChangeResponse {
-  return {
-    ...makeChange({
-      id: "60000000-0000-0000-0000-000000000009",
-      actor_kind: "agent",
-      person_id: null,
-      for_person_id: ALICE_ID,
-      token_name: "checker",
-      channel: "mcp",
-      field: "title",
-      old_value: "Pour the pad",
-      value_read: "Pour the pad",
-      new_value: "Level the pad",
-      why: "Renamed in the builder's mail",
-      source: "builder's mail",
-      state: "held",
-    }),
-    current_value: "Pour the pad",
     ...overrides,
   };
 }
@@ -522,7 +494,6 @@ export function serveWork({
   firstView = makeFirstView(),
   tracker = makeTracker(),
   history = [] as ChangeResponse[],
-  held = [] as ChangeResponse[],
   agent = [] as AgentChangeResponse[],
   areas = NO_AREAS,
   costs = NO_COSTS,
@@ -536,7 +507,6 @@ export function serveWork({
     http.get("/api/v1/work/records/:id/history", () =>
       HttpResponse.json(history),
     ),
-    http.get("/api/v1/work/held", () => HttpResponse.json(held)),
     http.get("/api/v1/work/agent-changes", () => HttpResponse.json(agent)),
     http.get("/api/v1/work/areas", () => HttpResponse.json(areas)),
     http.get("/api/v1/work/items/:id/cost-lines", () =>

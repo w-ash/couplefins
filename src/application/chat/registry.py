@@ -679,6 +679,12 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "create_place",
             "update_place",
             "move_item",
+            "apply_move",
+            "plan_move",
+            "plan_merge",
+            "unmerge",
+            "create_phase",
+            "update_phase",
             "merge_items",
             "choose_options",
             "confirm_decision",
@@ -690,16 +696,14 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     ),
     **dict.fromkeys(
         (
-            "settle_change",
             "undo_change",
-            "held_for",
             "agent_changes_for",
             "open_captures",
             "file_capture",
             "dismiss_capture",
         ),
-        "A person settles or undoes an agent's change, and files or dismisses a"
-        " capture, on the Work page, where both values show side by side; agents"
+        "A person undoes an agent's change, and files or dismisses a capture, on"
+        " the Work page, where both values show side by side; agents"
         " read and file captures on the MCP endpoint.",
     ),
     **dict.fromkeys(
@@ -750,9 +754,17 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "agent_set_party",
             "agent_set_place",
             "agent_place_item",
+            "agent_set_phase",
+            "agent_move_item",
+            "agent_order_item",
+            "agent_apply_batch",
+            "agent_merge_item",
+            "agent_choose",
         ),
-        "Agents' tiered writes, on the remote MCP endpoint only.",
+        "Agents' writes, on the remote MCP endpoint only.",
     ),
+    "list_phases": "The phases in order, for agents on the remote MCP endpoint;"
+    " chat reads each project's phase on search_work and get_work_item.",
     "undo_counts": "The CLI's count of undone agent changes per token.",
     "undo_done": "The Undo beside a Done just marked on the Work page; chat changes"
     " a status with update_item.",

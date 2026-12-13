@@ -6,9 +6,11 @@ import pytest
 
 from src.domain.entities.work import (
     Party,
+    Phase,
     Place,
     PriorityList,
     TrackerChange,
+    WorkItem,
     WorkLink,
     ancestors,
     by_write,
@@ -378,3 +380,63 @@ class TestNamedRecord:
             ValidationError, match="2 records are named cookhouse: give the place's id"
         ):
             named_record([self.kitchen, twin], "cookhouse", "place")
+
+
+class TestOrder:
+    """Only a project has a phase and a priority; only an item under another has a
+    position."""
+
+    project = WorkItem(
+        id=uuid4(),
+        ref=1,
+        type="project",
+        title="Fence",
+        parent_id=None,
+        status="proposed",
+        created_at=datetime.now(UTC),
+    )
+
+    def test_a_project_takes_a_phase_and_priority(self) -> None:
+        assert (
+            evolve(self.project, phase_id=uuid4(), priority="must").priority == "must"
+        )
+
+    @pytest.mark.parametrize(
+        ("changes", "message"),
+        [
+            ({"position": 1}, "Only an item under another has a position"),
+            (
+                {"type": "task", "parent_id": uuid4(), "priority": "could"},
+                "Only a project has a phase",
+            ),
+            (
+                {"type": "task", "parent_id": uuid4(), "phase_id": uuid4()},
+                "Only a project has a phase",
+            ),
+            ({"type": "task", "parent_id": uuid4(), "position": -1}, "0 to"),
+        ],
+    )
+    def test_a_field_that_does_not_fit_is_refused(
+        self, changes: dict[str, object], message: str
+    ) -> None:
+        with pytest.raises(ValueError, match=message):
+            evolve(self.project, **changes)
+
+    def test_a_phase_needs_a_name_and_a_place_in_the_order(self) -> None:
+        with pytest.raises(ValueError, match="needs a name"):
+            Phase(id=uuid4(), name=" ", position=0)
+        with pytest.raises(ValueError, match="0 to"):
+            Phase(id=uuid4(), name="Phase A", position=2**31)
+
+    def test_a_phase_ends_on_or_after_it_starts(self) -> None:
+        day = date(2027, 3, 1)
+        assert Phase(id=uuid4(), name="A", position=0, starts_on=day, ends_on=day)
+        assert Phase(id=uuid4(), name="A", position=0, ends_on=day)
+        with pytest.raises(ValueError, match="ends on or after"):
+            Phase(
+                id=uuid4(),
+                name="A",
+                position=0,
+                starts_on=day,
+                ends_on=date(2027, 2, 28),
+            )

@@ -22,7 +22,6 @@ import {
 import { DateForm } from "@/components/work/DateForm";
 import type { Doable } from "@/components/work/DoneButton";
 import { FirstViewSection, useFold } from "@/components/work/FirstViewSection";
-import { HeldNotes } from "@/components/work/HeldNotes";
 import { HistoryList } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { LinksForm } from "@/components/work/LinksForm";
@@ -162,7 +161,6 @@ export function WorkProjectPage() {
                   {project.notes}
                 </p>
               )}
-              <HeldNotes held={project.held} names={index.names} />
               {project.status === "proposed" && (
                 <AnswerButtons item={project} onAnswered={setAnswered} />
               )}
@@ -311,7 +309,7 @@ function Settled({
 }
 
 /**
- * One item of the project: its line, the changes held on it, and for a task a title
+ * One item of the project: its line, and for a task a title
  * that opens its facts, its row actions, and its history in place.
  */
 function Row({ line, rows }: { line: FirstViewLine; rows: RowContext }) {
@@ -344,7 +342,6 @@ function Row({ line, rows }: { line: FirstViewLine; rows: RowContext }) {
         ) : undefined
       }
     >
-      {item && <HeldNotes held={item.held} names={rows.index.names} />}
       {task && isOpen && item && (
         <div
           id={detailsId}

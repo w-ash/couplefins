@@ -22,7 +22,6 @@ from src.domain.entities.work import (
     NOT_RECORDED,
     UNFINISHED_STATUSES,
     ActorKind,
-    ChangeState,
     Channel,
     DateKind,
     ItemDate,
@@ -48,7 +47,7 @@ from src.domain.exceptions import (
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.work_graph import loop_in
-from src.domain.work_tiers import status_refusal, status_tier
+from src.domain.work_tiers import may_move, status_refusal
 
 ITEMS: Final = "work_items"
 LINKS: Final = "work_links"
@@ -56,6 +55,7 @@ DATES: Final = "work_item_dates"
 ITEM_PLACES: Final = "work_item_places"
 PARTIES: Final = "parties"
 PLACES: Final = "places"
+PHASES: Final = "work_phases"
 PRIORITY_LISTS: Final = "priority_lists"
 CAPTURES: Final = "work_captures"
 CAPTURE_NOT_YOURS: Final = "This capture is another person's"
@@ -83,6 +83,9 @@ UPDATABLE: Final = frozenset({
     "outcome",
     "fallback_option_id",
     "replaces_id",
+    "phase_id",
+    "priority",
+    "position",
 })
 
 
@@ -186,25 +189,15 @@ class ChangeRecorder:
         new: object,
         *,
         value_read: str | None = None,
-        state: ChangeState = "applied",
         reverses: UUID | None = None,
         at: datetime | None = None,
         why: str | None = None,
         source: str | None = None,
         force: bool = False,
-        for_person: UUID | None = None,
     ) -> TrackerChange | None:
-        """Record one field's change; nothing when the value is unchanged, unless forced.
-
-        ``for_person`` holds the change for that person instead of the actor's.
-        """
+        """Record one field's change; nothing when the value is unchanged, unless forced."""
         old_text, new_text = as_text(old), as_text(new)
-        if (
-            old_text == new_text
-            and state == "applied"
-            and reverses is None
-            and not force
-        ):
+        if old_text == new_text and reverses is None and not force:
             return None
         actor = self.ctx.actor
         change = TrackerChange(
@@ -212,7 +205,7 @@ class ChangeRecorder:
             at=at or self.ctx.at,
             actor_kind=actor.kind,
             person_id=actor.person_id,
-            for_person_id=for_person or actor.for_person_id,
+            for_person_id=actor.for_person_id,
             token_name=actor.token_name,
             role=actor.role,
             channel=actor.channel,
@@ -224,7 +217,7 @@ class ChangeRecorder:
             new_value=new_text,
             why=why or self.ctx.why,
             source=source if source is not None else self.ctx.source,
-            state=state,
+            state="applied",
             reverses_change_id=reverses,
             agent_label=actor.agent_label,
         )
@@ -330,7 +323,7 @@ async def insert_item(
     """Save a new item with a new ref, under every rule, and record a change per field
     set. The caller saves the changes and commits."""
     check_updatable(command.fields)
-    check_status_move(command.ctx.actor, command.type, None, command.status)
+    check_status_move(command.type, None, command.status)
     await check_item_parent(uow, command.type, command.parent_id, command.status)
     pick: Pick | None = "one" if command.type == "decision" else None
     named = {
@@ -427,8 +420,10 @@ async def _check_done(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
 
 
 async def require_references(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
-    """Raise ValidationError unless the item's fallback is one of its own options and
-    its decider is a person of the household (``check_decider``)."""
+    """Raise ValidationError unless the item's fallback is one of its own options, its
+    decider is a person of the household (``check_decider``), and its phase exists."""
+    if item.phase_id is not None and await uow.phases.get_by_id(item.phase_id) is None:
+        raise ValidationError("No such phase")
     if item.fallback_option_id is not None:
         option = await uow.work_items.get_by_id(item.fallback_option_id)
         as_validation_error(check_fallback, item, option)
@@ -437,13 +432,10 @@ async def require_references(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
         as_validation_error(check_decider, item, [p.id for p in persons])
 
 
-def check_status_move(
-    actor: Actor, item_type: ItemType, old: ItemStatus | None, new: object
-) -> None:
-    """Raise ValidationError unless the writer may make this status move at once
-    (``STATUS_MOVES``): an agent by an agent's tier, anyone else by a person's."""
-    writer = "agent" if actor.kind == "agent" else "person"
-    if status_tier(writer, item_type, old, new) != "apply":
+def check_status_move(item_type: ItemType, old: ItemStatus | None, new: object) -> None:
+    """Raise ValidationError unless a plain write may make this status move
+    (``STATUS_MOVES``), the same for every writer."""
+    if not may_move(item_type, old, new):
         raise ValidationError(status_refusal(item_type, old, new))
 
 
@@ -473,8 +465,10 @@ async def apply_item_changes(
     """
     check_updatable(changes)
     if "status" in changes:
-        check_status_move(recorder.ctx.actor, item.type, item.status, changes["status"])
+        check_status_move(item.type, item.status, changes["status"])
     updated = patched(item, changes)
+    if updated.status != item.status:
+        await check_item_parent(uow, updated.type, updated.parent_id, updated.status)
     if updated.status == "done" and item.status != "done":
         await _check_done(uow, updated)
     await require_references(uow, updated)

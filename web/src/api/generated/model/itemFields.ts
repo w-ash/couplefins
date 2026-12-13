@@ -6,6 +6,7 @@
  */
 import type { ItemStatus } from './itemStatus.ts';
 import type { Pick } from './pick.ts';
+import type { Priority } from './priority.ts';
 import type { SharedWith } from './sharedWith.ts';
 
 /**
@@ -31,4 +32,7 @@ export interface ItemFields {
   decided_by?: string | null;
   outcome?: string | null;
   fallback_option_id?: string | null;
+  phase_id?: string | null;
+  priority?: Priority | null;
+  position?: number | null;
 }

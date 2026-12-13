@@ -21,7 +21,7 @@ ITEM_KEYS = [
     "firm_due", "firm_due_set_by", "miss_cost", "lead_time_days", "start", "finish",
     "booked", "started", "starts_after", "forecast", "health", "undated", "decide_by",
     "area", "area_key", "shared_with", "pick", "decided_by", "outcome", "merged_into",
-    "notes", "created_at",
+    "phase", "priority", "position", "notes", "created_at",
 ]  # fmt: skip
 CHANGE_KEYS = [
     "id", "at", "actor_kind", "person_id", "for_person_id", "token_name", "role",
@@ -142,11 +142,11 @@ async def test_version_moves_on_edit_and_check_runs_no_query(
     assert [i["title"] for i in export["items"]] == ["Front porch"]
 
 
-async def test_version_names_the_exports_newest_change_after_settle_and_undo(
+async def test_version_names_the_exports_newest_change_after_an_undo(
     work: WorkApi,
 ) -> None:
-    """Settling or undoing saves an old change again; the version still names the
-    newest change, as the export does."""
+    """Undoing saves an old change again; the version still names the newest change,
+    as the export does."""
     project = await work.create("project", "Porch")
     task = await work.create("task", "Sand the deck", project)
     bearer = await sync_token(work)
@@ -157,12 +157,8 @@ async def test_version_names_the_exports_newest_change_after_settle_and_undo(
         export = await _export(work.client, bearer)
         assert version.json()["version"] == export["version"]
 
-    await execute_use_case(agent_update_item, ctx, UUID(task), {"title": "Sand it"})
-    [held] = await work.get("/held")
-    settled = await work.post(f"/changes/{held['id']}/settle", {"apply": True})
-    assert settled.status_code == 200, settled.text
-    await same()
     await execute_use_case(agent_update_item, ctx, UUID(task), {"lead_time_days": 2})
+    await same()
     [applied] = await work.get("/agent-changes")
     undone = await work.post(f"/changes/{applied['id']}/undo", {})
     assert undone.status_code == 200, undone.text

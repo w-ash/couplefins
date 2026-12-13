@@ -7,7 +7,7 @@ import type {
   UpdateItemRequest,
 } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
-import { ALICE_ID, BOB_ID } from "@/test/persons";
+import { ALICE_ID } from "@/test/persons";
 import { server } from "@/test/server";
 import {
   renderRoute,
@@ -20,11 +20,9 @@ import {
   IDS,
   makeChange,
   makeCostLine,
-  makeHeld,
   makeLine,
   makeProjectPage,
   makeRoofCosts,
-  makeTracker,
   refusal,
   serveWork,
   trackerDown,
@@ -178,39 +176,6 @@ describe("WorkProjectPage", () => {
       scroll.mockRestore();
     },
   );
-
-  it("shows the other owner a change held on her item, and who settles it", async () => {
-    const tracker = makeTracker();
-    tracker.items = tracker.items.map((i) =>
-      i.id === IDS.pad ? { ...i, held: [makeHeld()] } : i,
-    );
-    serveWork({ tracker });
-    useIdentityStore.setState({ currentPersonId: BOB_ID });
-    const { unmount } = renderProject();
-
-    const held = await screen.findByRole("list", { name: "Held changes" });
-    expect(held).toHaveTextContent(
-      "checker asks for Title: Pour the pad → Level the pad",
-    );
-    expect(held).toHaveTextContent("Held for Alice to settle.");
-    expect(within(held).queryByRole("button", { name: "Apply" })).toBeNull();
-    unmount();
-
-    let settled: unknown;
-    server.use(
-      http.post("/api/v1/work/changes/:id/settle", async ({ request }) => {
-        settled = await request.json();
-        return HttpResponse.json(makeHeld({ state: "settled" }));
-      }),
-    );
-    useIdentityStore.setState({ currentPersonId: ALICE_ID });
-    renderProject();
-    const mine = await screen.findByRole("list", { name: "Held changes" });
-    await userEvent
-      .setup()
-      .click(within(mine).getByRole("button", { name: "Apply" }));
-    await waitFor(() => expect(settled).toEqual({ apply: true }));
-  });
 
   it("says yes or no to a proposal in one tap, with an Undo", async () => {
     const sent: UpdateItemRequest[] = [];

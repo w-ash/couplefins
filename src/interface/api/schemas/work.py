@@ -1,7 +1,7 @@
 """Schemas for ``/api/v1/work``: the Work pages. No ref appears in a response."""
 
 from datetime import date, datetime
-from typing import Literal, Self
+from typing import Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -19,15 +19,17 @@ from src.application.use_cases.work.first_view import (
     decider,
     settlements,
 )
-from src.application.use_cases.work.held import AgentWrite
 from src.application.use_cases.work.notices import NewItem
-from src.application.use_cases.work.reads import HeldChange, TrackerRead, held_by_item
+from src.application.use_cases.work.reads import TrackerRead
+from src.application.use_cases.work.undo import AgentWrite
 from src.domain.entities.work import (
+    POSITION_MAX,
     DateKind,
     ItemStatus,
     ItemType,
     PartyKind,
     Pick,
+    Priority,
     SettledOutcome,
     SharedWith,
     WorkItem,
@@ -118,8 +120,6 @@ class WorkItemResponse(BaseModel):
     dates: list[ItemDateResponse]
     blocker_ids: list[UUID]
     place_ids: list[UUID]
-    # Changes held on it, newest first, each with its field's value now.
-    held: list[HeldChangeResponse]
     created_at: datetime
 
     @classmethod
@@ -127,7 +127,6 @@ class WorkItemResponse(BaseModel):
         cls,
         read: TrackerRead,
         item: WorkItem,
-        held: list[HeldChange],
         settled: Settlement | None,
     ) -> WorkItemResponse:
         view = read.views[item.id]
@@ -175,7 +174,6 @@ class WorkItemResponse(BaseModel):
             ],
             blocker_ids=[x.blocker_id for x in read.links if x.item_id == item.id],
             place_ids=[p.place_id for p in read.item_places if p.item_id == item.id],
-            held=[HeldChangeResponse.of(h) for h in held],
             created_at=item.created_at,
         )
 
@@ -218,12 +216,11 @@ class TrackerResponse(BaseModel):
 
     @classmethod
     def from_read(cls, read: TrackerRead) -> TrackerResponse:
-        held = held_by_item(read)
         settled = settlements(read.changes)
         return cls(
             as_of=read.now,
             items=[
-                WorkItemResponse.build(read, i, held.get(i.id, []), settled.get(i.id))
+                WorkItemResponse.build(read, i, settled.get(i.id))
                 for i in read.items.values()
             ],
             links=[WorkLinkResponse.model_validate(x) for x in read.links],
@@ -236,19 +233,6 @@ class ChangeResponse(ChangeFields):
     settled_by_person_id: UUID | None
     settled_at: datetime | None
     settled_outcome: SettledOutcome | None
-
-
-class HeldChangeResponse(ChangeResponse):
-    """A held change with the value its field holds now: ``old_value`` is the value
-    when the agent wrote, ``value_read`` the one it read, ``for_person_id`` who
-    settles it."""
-
-    current_value: str | None
-
-    @classmethod
-    def of(cls, held: HeldChange) -> HeldChangeResponse:
-        change = ChangeResponse.model_validate(held.change).model_dump()
-        return cls.model_validate({**change, "current_value": held.current})
 
 
 # --- Writes: every one says why ------------------------------------------
@@ -280,6 +264,9 @@ class ItemFields(BaseModel):
     decided_by: str | None = None
     outcome: str | None = None
     fallback_option_id: UUID | None = None
+    phase_id: UUID | None = None
+    priority: Priority | None = None
+    position: int | None = Field(default=None, ge=0, le=POSITION_MAX)
 
 
 class CreateItemRequest(_Why):
@@ -361,10 +348,6 @@ class CreatePlaceRequest(_Why):
 
 class UpdatePlaceRequest(_Why):
     changes: PlaceFields
-
-
-class SettleRequest(BaseModel):
-    apply: bool
 
 
 class MovedResponse(Response):
@@ -598,7 +581,6 @@ class FirstViewResponse(BaseModel):
     finished: list[FinishedProject]
     none_recorded: str | None
     imported: str | None
-    held: int
     agent_changes: int
     captures: list[CaptureOut]
     others_captures: OthersCapturesOut | None
@@ -627,7 +609,6 @@ class FirstViewResponse(BaseModel):
             finished=[FinishedProject.from_domain(f) for f in view.finished],
             none_recorded=view.none_recorded,
             imported=view.imported,
-            held=view.held,
             agent_changes=view.agent_changes,
             captures=[CaptureOut.model_validate(c) for c in view.captures],
             others_captures=(
@@ -658,10 +639,11 @@ class WorkSummaryResponse(BaseModel):
 
 
 class UndoDoneResponse(BaseModel):
-    """``applied``: the status came back. ``held``: the item changed since, so the undo
-    waits for you on the review page with both values."""
+    """The item's status after the undo, and whether the undo reopened it (False when it
+    was no longer done)."""
 
-    state: Literal["applied", "held"]
+    status: ItemStatus
+    reopened: bool
 
 
 class ProjectPageResponse(BaseModel):

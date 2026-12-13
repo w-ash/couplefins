@@ -18,12 +18,14 @@ from src.domain.entities.work import (
     ITEM_TYPES,
     PARTY_KINDS,
     PICKS,
+    PRIORITIES,
     SETTLED_OUTCOMES,
     SHARED_WITH,
     DateKind,
     ItemDate,
     ItemPlace,
     Party,
+    Phase,
     Place,
     PriorityList,
     PriorityStep,
@@ -51,6 +53,7 @@ from src.infrastructure.persistence.models.work_models import (
     WorkItemModel,
     WorkItemPlaceModel,
     WorkLinkModel,
+    WorkPhaseModel,
 )
 from src.infrastructure.persistence.repositories.base import (
     NoDeleteRepository,
@@ -67,6 +70,8 @@ from src.infrastructure.persistence.repositories.base import (
 GRAPH_LOCK_KEY = 0x63667767
 PARTY_NAMES_LOCK_KEY = 0x63666E70
 PLACE_NAMES_LOCK_KEY = 0x63666E6C
+# An agent's phase writes ("cfnh"), as for parties and places.
+PHASE_NAMES_LOCK_KEY = 0x63666E68
 
 
 def _maybe[S: str](raw: str | None, allowed: tuple[S, ...], what: str) -> S | None:
@@ -159,6 +164,9 @@ class WorkItemRepository(_TrackerRepository[WorkItem, WorkItemModel]):
             fallback_option_id=optional_uuid(model.fallback_option_id),
             replaces_id=optional_uuid(model.replaces_id),
             merged_into_id=optional_uuid(model.merged_into_id),
+            phase_id=optional_uuid(model.phase_id),
+            priority=_maybe(model.priority, PRIORITIES, "priority"),
+            position=model.position,
             created_at=datetime.fromisoformat(model.created_at),
         )
 
@@ -190,6 +198,9 @@ class WorkItemRepository(_TrackerRepository[WorkItem, WorkItemModel]):
             fallback_option_id=optional_str(entity.fallback_option_id),
             replaces_id=optional_str(entity.replaces_id),
             merged_into_id=optional_str(entity.merged_into_id),
+            phase_id=optional_str(entity.phase_id),
+            priority=entity.priority,
+            position=entity.position,
             created_at=entity.created_at.isoformat(),
         )
 
@@ -423,6 +434,40 @@ class PlaceRepository(_TrackerRepository[Place, PlaceModel]):
 
     async def list_all(self) -> list[Place]:
         stmt = select(PlaceModel).order_by(func.lower(PlaceModel.name), PlaceModel.id)
+        return await self._many(stmt)
+
+
+class PhaseRepository(_TrackerRepository[Phase, WorkPhaseModel]):
+    _model_class = WorkPhaseModel
+
+    async def lock_names(self) -> None:
+        await self._lock(PHASE_NAMES_LOCK_KEY)
+
+    @staticmethod
+    def _to_domain(model: WorkPhaseModel) -> Phase:
+        return Phase(
+            id=UUID(model.id),
+            name=model.name,
+            position=model.position,
+            starts_on=optional_date(model.starts_on),
+            ends_on=optional_date(model.ends_on),
+        )
+
+    @staticmethod
+    def _to_model(entity: Phase) -> WorkPhaseModel:
+        return WorkPhaseModel(
+            id=str(entity.id),
+            name=entity.name,
+            position=entity.position,
+            starts_on=optional_iso(entity.starts_on),
+            ends_on=optional_iso(entity.ends_on),
+        )
+
+    async def list_all(self) -> list[Phase]:
+        """Every phase in order: by position, then name."""
+        stmt = select(WorkPhaseModel).order_by(
+            WorkPhaseModel.position, func.lower(WorkPhaseModel.name), WorkPhaseModel.id
+        )
         return await self._many(stmt)
 
 

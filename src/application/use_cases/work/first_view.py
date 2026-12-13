@@ -38,8 +38,8 @@ from uuid import UUID
 
 from attrs import define, evolve
 
-from src.application.use_cases.work.held import agent_changes_for, handling, held_for
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
+from src.application.use_cases.work.undo import agent_changes_for, handling
 from src.domain.entities.work import (
     BOTH,
     NOT_RECORDED,
@@ -177,7 +177,6 @@ class FirstView:
     finished: tuple[FinishedLine, ...]
     none_recorded: str | None
     imported: str | None
-    held: int
     agent_changes: int
     # The Captured section: the reader's open captures, the other person's, and the
     # captures one of them filed or dismissed for the other.
@@ -318,7 +317,8 @@ class Settlement:
 
 def settlements(changes: Sequence[TrackerChange]) -> dict[UUID, Settlement]:
     """Each record's settlement, from the change log (oldest first): the people whose
-    applied status changes to Decided or Final are its newest status changes."""
+    applied status changes to Decided or Final are its newest status changes; an
+    agent's names the person it acts for."""
     people: dict[UUID, list[UUID]] = {}
     at: dict[UUID, datetime] = {}
     ended: set[UUID] = set()
@@ -329,9 +329,16 @@ def settlements(changes: Sequence[TrackerChange]) -> dict[UUID, Settlement]:
             ended.add(c.record_id)
             continue
         found = people.setdefault(c.record_id, [])
-        if c.actor_kind == "person" and c.person_id is not None:
+        who = (
+            c.person_id
+            if c.actor_kind == "person"
+            else c.for_person_id
+            if c.actor_kind == "agent"
+            else None
+        )
+        if who is not None:
             at.setdefault(c.record_id, c.at)
-            found.extend([] if c.person_id in found else [c.person_id])
+            found.extend([] if who in found else [who])
     return {r: Settlement(tuple(p), at.get(r)) for r, p in people.items()}
 
 
@@ -440,9 +447,9 @@ class Words:
         self.today = read.now.date()
         self.settled = settlements(read.changes)
         self.last_status: dict[UUID, TrackerChange] = {}
-        # Only an applied change sets the current value. A held change waits; a settled
-        # one applied, if at all, as the settler's own change; an undone one has a
-        # newer change that reverses it.
+        # Only an applied change sets the current value. A settled or withdrawn one
+        # applied, if at all, as a change of its own; an undone one has a newer change
+        # that reverses it.
         for c in sorted(read.changes, key=lambda c: c.at):
             if c.field in {"status", "ref"} and c.state == "applied":
                 self.last_status[c.record_id] = c
@@ -880,7 +887,6 @@ async def first_view(
             ),
         ),
         imported=_imported(words),
-        held=len(await held_for(uow, person_id)),
         agent_changes=len(await agent_changes_for(uow, person_id)),
         captures=_open_of(captures, person_id),
         others_captures=_others_captures(words, captures),

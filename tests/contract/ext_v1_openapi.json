@@ -171,9 +171,9 @@
       "ChangeState": {
         "enum": [
           "applied",
-          "held",
           "settled",
-          "undone"
+          "undone",
+          "withdrawn"
         ],
         "type": "string"
       },
@@ -970,6 +970,16 @@
               }
             ]
           },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Named"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pick": {
             "anyOf": [
               {
@@ -987,6 +997,28 @@
             },
             "title": "Places",
             "type": "array"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
           },
           "ref": {
             "title": "Ref",
@@ -1115,6 +1147,9 @@
           "decided_by",
           "outcome",
           "merged_into",
+          "phase",
+          "priority",
+          "position",
           "notes",
           "created_at"
         ],
@@ -1217,6 +1252,57 @@
           "person_ids"
         ],
         "title": "ExportParty",
+        "type": "object"
+      },
+      "ExportPhase": {
+        "description": "A phase, in order by position, with its optional start and end dates.",
+        "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "starts_on",
+          "ends_on"
+        ],
+        "title": "ExportPhase",
         "type": "object"
       },
       "ExportPlace": {
@@ -1343,6 +1429,13 @@
             "title": "Parties",
             "type": "array"
           },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/ExportPhase"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
           "places": {
             "items": {
               "$ref": "#/components/schemas/ExportPlace"
@@ -1375,6 +1468,7 @@
           "items",
           "parties",
           "places",
+          "phases",
           "priority_lists",
           "captures",
           "changes"
@@ -3004,10 +3098,6 @@
             "title": "Ref",
             "type": "string"
           },
-          "state": {
-            "title": "State",
-            "type": "string"
-          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -3015,8 +3105,7 @@
         },
         "required": [
           "ref",
-          "status",
-          "state"
+          "status"
         ],
         "title": "TickResponse",
         "type": "object"
@@ -3350,7 +3439,7 @@
     },
     "/api/ext/v1/tracker/export": {
       "get": {
-        "description": "Every current record, each item with its dates, and the changes apart. It holds\nboth people's captures and every held change: an agent cannot read it.",
+        "description": "Every current record, each item with its dates, and the changes apart. It holds\nboth people's captures and the whole change log: an agent cannot read it.",
         "operationId": "get_tracker_export",
         "responses": {
           "200": {
@@ -3477,7 +3566,7 @@
     },
     "/api/ext/v1/tracker/items/{ref}/undone": {
       "post": {
-        "description": "An untick: reverses that person's own tick, or is held when the item moved since.",
+        "description": "An untick: reopens a done item to its status before that person's tick.",
         "operationId": "untick_item",
         "parameters": [
           {

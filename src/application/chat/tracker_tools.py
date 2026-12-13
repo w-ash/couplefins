@@ -154,6 +154,11 @@ def item_summary(
         "target": item.target.isoformat() if item.target else None,
         "firm_due": item.firm_due.isoformat() if item.firm_due else None,
         "former_ids": [UserData(f) for f in read.former_ids.get(item.id, [])],
+        "phase": next(
+            (UserData(p.name) for p in read.phases if p.id == item.phase_id), None
+        ),
+        "priority": item.priority,
+        "position": item.position,
     }
 
 

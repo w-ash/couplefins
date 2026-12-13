@@ -3,6 +3,7 @@ import { useUndoDone } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
+import { STATUS_LABELS } from "@/lib/work";
 import type { Doable } from "./DoneButton";
 
 /**
@@ -60,7 +61,7 @@ export function UndoNotice({
   );
 }
 
-/** The task just marked done, with an Undo: the status comes back unless it moved since. */
+/** The task just marked done, with an Undo that opens it again while it is done. */
 export function UndoDone({
   item,
   onClose,
@@ -69,18 +70,18 @@ export function UndoDone({
   onClose: () => void;
 }) {
   const undo = useUndoDone(useSaved("work"));
-  const state = undo.data?.state;
+  const undone = undo.data;
   return (
     <UndoNotice
       message={
-        state === "applied"
-          ? `${item.title} is open again.`
-          : state === "held"
-            ? `${item.title} changed since; your undo waits on the review page.`
-            : `Marked done: ${item.title}.`
+        !undone
+          ? `Marked done: ${item.title}.`
+          : undone.reopened
+            ? `${item.title} is ${STATUS_LABELS[undone.status].toLowerCase()} again.`
+            : `${item.title} changed since; it is ${STATUS_LABELS[undone.status].toLowerCase()}.`
       }
       undo={
-        state
+        undone
           ? undefined
           : {
               run: () => undo.mutate({ itemId: item.id }),

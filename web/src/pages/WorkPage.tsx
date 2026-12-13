@@ -24,7 +24,7 @@ import { ProjectProgress } from "@/components/work/ProjectProgress";
 import { UndoDone } from "@/components/work/UndoNotice";
 import { WorkLine } from "@/components/work/WorkLine";
 import { useWorkData } from "@/hooks/useWorkData";
-import { dotted, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { actionLinkClass } from "@/lib/input-styles";
 import { itemPath } from "@/lib/work";
 
@@ -142,14 +142,10 @@ export function WorkPage() {
   );
 }
 
-/** Held and agent changes waiting on the reader, linked to the review page. */
+/** Agent changes on the reader's items, linked to the review page. */
 function ReviewNotice({ view }: { view: FirstViewResponse }) {
-  if (view.held === 0 && view.agent_changes === 0) return null;
-  const summary = dotted(
-    view.held > 0 && `${plural("change", view.held)} held for you`,
-    view.agent_changes > 0 &&
-      `${plural("agent change", view.agent_changes)} on your items`,
-  );
+  if (view.agent_changes === 0) return null;
+  const summary = `${plural("agent change", view.agent_changes)} on your items`;
   return (
     <Link
       to="/work/review"
