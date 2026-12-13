@@ -10,6 +10,28 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.19.0] - 2026-12-12
+
+### Added
+
+- Phases: agents add phases in order, each with an optional start and end date, put projects in a phase with a priority, and order the steps under a project, through `list_work_phases`, `set_work_phase`, and `update_work_item`.
+- Agents move items (a new parent or type, the ref kept) with `move_work_item`, and apply phases, moves, merges, and order changes all or nothing with `apply_work_batch`.
+- Agents record a decision's choice with `choose_work_option`, for the person the token acts for; it lands final, and the decision's owner can undo it.
+- Agents set a party's trade, license, reach-by, referred-by, and household person, and a place's plan area.
+- The export lists the phases and each item's phase, priority, and position.
+
+### Changed
+
+- Every agent change applies at once, on any item, from either person's token, or is refused when it breaks a rule. Titles, owners, targets, areas, sharing, notes, drops, a decision's settings, moves, and merges no longer wait for a person. An agent's new item lands open, and a new project or decision with no owner is owned by the person the token acts for.
+- A change written from a stale read applies, as a person's does, and keeps the value read.
+- The owner of an item before an agent moved it or changed its owner can undo that change too.
+- An untick, or Undo after Done, reopens an item that is still done and changes nothing otherwise. The tick reply no longer has `state`.
+
+### Removed
+
+- Held agent changes, settling, and Yes to all, with their routes and the review page's held sections. Changes still held when this version is deployed are marked withdrawn, kept in the log and not applied.
+- The `proposed` argument of `add_work_item`.
+
 ## [1.18.0] - 2026-12-12
 
 ### Added
