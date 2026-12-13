@@ -10,6 +10,24 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.19.1] - 2026-12-12
+
+### Added
+
+- Tool replies link the pages of what they name: each item from `search_work` and `get_work_item` has its `url`, and each write answers `url` (the page of what changed) and `undo_url` (the review page).
+- An agent's change to an item's dates, blockers, or places, or to a party, place, or phase, undoes in one step on the review page. A date comes back with its source; a blocker or place ends or comes back; a record's fields get back the values replaced.
+
+### Changed
+
+- The tracker is always open, and Work always shows in the navigation.
+- Work behind a choice not made links to its decision's page.
+
+### Removed
+
+- The one-time tracker import (`POST /api/ext/v1/tracker/import`) and the cutover checks (`GET /api/ext/v1/tracker/checks`, the CLI's `tracker checks`).
+- The `importer` token role and the `import:write` scope; a migration revokes every importer token and drops the import's keys.
+- The `TRACKER__OPEN` setting, the 409 errors `TRACKER_CLOSED` and `TRACKER_OPEN`, and the health field `tracker_open`.
+
 ## [1.19.0] - 2026-12-12
 
 ### Added
