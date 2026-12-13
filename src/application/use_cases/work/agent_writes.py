@@ -39,8 +39,8 @@ from src.application.use_cases._shared.tracker_writes import (
 )
 from src.application.use_cases.work.items import (
     CLEARED_BY_MOVE,
+    apply_move,
     create_item,
-    move_item,
 )
 from src.application.use_cases.work.links import (
     SetDateCommand,
@@ -69,10 +69,17 @@ from src.domain.entities.work import (
     format_ref,
     named_record,
     names_of,
+    owner_of,
 )
 from src.domain.exceptions import DomainError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
-from src.domain.work_tiers import NEVER, agent_new_status, status_refusal, tier_of
+from src.domain.work_tiers import (
+    NEVER,
+    agent_new_status,
+    status_refusal,
+    status_tier,
+    tier_of,
+)
 
 
 @define(frozen=True, slots=True)
@@ -414,13 +421,37 @@ async def agent_move_item(
     uow: UnitOfWorkProtocol, ctx: WriteContext, command: AgentMoveCommand
 ) -> AgentMoveResult:
     """Move an item, keeping its ref; applies at once. What no longer fits is cleared
-    (``apply_move``)."""
+    (``apply_move``).
+
+    An agent's move keeps who owns the item: a step made a project or decision keeps
+    its owner, and a move that would change the owner is refused. Live work that
+    becomes a project, decision, or option lands Proposed, as an agent's new one does,
+    and waits for its owner's yes.
+    """
     _require_agent(ctx)
-    item = await find_item(uow, command.item)
+    recorder = ChangeRecorder.start(ctx)
+    item = await require_item_for_update(uow, (await find_item(uow, command.item)).id)
     parent = await find_item(uow, command.parent) if command.parent else None
-    moved = await move_item(
-        uow, ctx, item.id, command.type, parent.id if parent else None
+    items = {i.id: i for i in await uow.work_items.list_all()}
+    owner = owner_of(item, items)
+    also: dict[str, object] = {}
+    if command.type != item.type:
+        if command.type in {"project", "decision"} and item.owner_person_id is None:
+            also["owner_person_id"] = owner
+        if (
+            item.status in {"open", "on_hold"}
+            and status_tier("agent", command.type, None, "open") != "apply"
+        ):
+            also["status"] = "proposed"
+    moved = await apply_move(
+        uow, recorder, item, command.type, parent.id if parent else None, also=also
     )
+    if owner_of(moved, {**items, moved.id: moved}) != owner:
+        raise ValidationError(
+            "Moving it changes who owns it: its owner moves it on the Work page"
+        )
+    await recorder.save(uow)
+    await uow.commit()
     cleared = {
         name: as_text(field_value(item, name))
         for name in CLEARED_BY_MOVE

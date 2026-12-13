@@ -23,10 +23,16 @@ class World:
     (Level the base), and Gate, an empty project; Alice owns the projects."""
 
     def __init__(
-        self, client: AsyncClient, auth: CookieAuth, writer: Bearer, alice: str
+        self,
+        client: AsyncClient,
+        auth: CookieAuth,
+        writer: Bearer,
+        alice: str,
+        bob: str,
     ) -> None:
         self.client = client
         self.alice = alice
+        self.bob = bob
         self.auth = auth
         self.writer = writer
         self.refs: dict[str, str] = {}
@@ -64,7 +70,7 @@ async def _world(client: AsyncClient) -> World:
     persons, auth = await setup_and_login(client)
     alice = persons[0]["id"]
     writer = await agent_token(client, auth, alice, write=True)
-    world = World(client, auth, writer, alice)
+    world = World(client, auth, writer, alice, persons[1]["id"])
 
     async def make(title: str, kind: str, parent: str | None = None) -> None:
         body: dict[str, object] = {"type": kind, "title": title, "why": "plan"}
@@ -220,6 +226,7 @@ class TestMoves:
                 "dry_run": False,
                 "ref": w.refs["Set posts"],
                 "type": "task",
+                "status": "open",
                 "parent": w.refs["Shed"],
                 "was": {"type": "task", "parent": w.refs["Fence"]},
                 "cleared": {"position": "3"},
@@ -275,14 +282,150 @@ class TestMoves:
             read = await w.read("Gate")
             assert (read["phase"], read["priority"]) == ("Phase A", "could")
 
-    async def test_an_open_step_made_a_project_needs_an_owner(self) -> None:
+    async def test_an_open_step_made_a_project_keeps_its_owner_and_waits(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)
             out = await w.call(
                 "move_work_item", item=w.refs["Hang rails"], type="project", **SAID
             )
-            assert out["code"] == "VALIDATION_ERROR"
-            assert "needs an owner" in out["error"]
+            assert (out["type"], out["status"], out["parent"]) == (
+                "project",
+                "proposed",
+                None,
+            )
+            made = await w.item("Hang rails")
+            assert made["owner_person_id"] == w.alice
+            assert await w.undo_last("Hang rails") is True
+            back = await w.item("Hang rails")
+            assert (back["type"], back["status"], back["owner_person_id"]) == (
+                "task",
+                "open",
+                None,
+            )
+
+    async def test_open_work_made_an_option_waits_for_a_yes(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            decision = await w.call(
+                "add_work_item",
+                type="decision",
+                title="Which wood",
+                parent=w.refs["Fence"],
+                **SAID,
+            )
+            out = await w.call(
+                "move_work_item",
+                item=w.refs["Set posts"],
+                type="option",
+                parent=decision["ref"],
+                **SAID,
+            )
+            assert (out["type"], out["status"]) == ("option", "proposed")
+
+    async def test_a_done_item_never_becomes_a_decision(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.call(
+                "update_work_item",
+                item=w.refs["Set posts"],
+                changes={"status": "done"},
+                **SAID,
+            )
+            out = await w.call(
+                "move_work_item",
+                item=w.refs["Set posts"],
+                type="decision",
+                parent=w.refs["Fence"],
+                **SAID,
+            )
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert "never done" in out["error"]
+
+    async def test_a_move_that_changes_the_owner_is_refused(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            made = await client.post(
+                "/api/v1/work/items",
+                json={
+                    "type": "project",
+                    "title": "Porch",
+                    "why": "plan",
+                    "fields": {"owner_person_id": w.bob},
+                },
+                auth=w.auth,
+            )
+            porch = (await w.call("search_work", query="Porch"))["items"][0]["ref"]
+            assert made.status_code == 201, made.text
+            out = await w.call(
+                "move_work_item",
+                item=porch,
+                type="task",
+                parent=w.refs["Fence"],
+                **SAID,
+            )
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert "changes who owns it" in out["error"]
+            porch_now = await w.call("get_work_item", item=porch)
+            assert porch_now["type"] == "project"
+
+    async def test_undoing_an_older_move_keeps_a_newer_position(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.call(
+                "move_work_item",
+                item=w.refs["Hang rails"],
+                type="task",
+                parent=w.refs["Shed"],
+                **SAID,
+            )
+            await w.call(
+                "update_work_item",
+                item=w.refs["Hang rails"],
+                changes={"position": 4},
+                **SAID,
+            )
+            writes = (
+                await client.get("/api/v1/work/agent-changes", auth=w.auth)
+            ).json()
+            move = next(
+                x
+                for x in writes
+                if x["changes"][0]["record_id"] == w.ids["Hang rails"]
+                and any(c["field"] == "parent_id" for c in x["changes"])
+            )
+            undone = await client.post(
+                f"/api/v1/work/changes/{move['changes'][0]['id']}/undo", auth=w.auth
+            )
+            assert undone.json()["undone"] is True
+            assert (await w.item("Hang rails"))["parent_id"] == w.ids["Fence"]
+            assert (await w.read("Hang rails"))["position"] == 4
+
+    @pytest.mark.parametrize(
+        ("tool", "arguments", "path"),
+        [
+            ("update_work_item", {"item": "Set posts", "changes": {"position": 2**31}},
+             "changes.position"),
+            ("set_work_phase", {"name": "Phase A", "position": 2**31}, "position"),
+            ("apply_work_batch", {"changes": [{"kind": "update_work_item",
+              "item": "Set posts", "position": 2**31}]}, "changes.0"),
+        ],
+    )  # fmt: skip
+    async def test_a_position_past_the_largest_is_refused(
+        self, tool: str, arguments: dict[str, Any], path: str
+    ) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            if "item" in arguments:
+                arguments = {**arguments, "item": w.refs[arguments["item"]]}
+            if tool == "apply_work_batch":
+                arguments = {
+                    "changes": [
+                        {**arguments["changes"][0], "item": w.refs["Set posts"]}
+                    ]
+                }
+            out = await w.call(tool, **arguments, **SAID)
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert path in out["error"]
 
 
 class TestBatch:
@@ -342,7 +485,9 @@ class TestBatch:
             )  # fmt: skip
             assert [c["outcome"] for c in out["changes"]] == ["would apply"] * 2
             assert out["changes"][0]["phase"]["id"] is None
-            assert out["changes"][1]["fields"][0]["field"] == "phase_id"
+            assert out["changes"][1]["fields"] == [
+                {"field": "phase_id", "old": None, "new": None}
+            ]
             assert await w.phases() == []
             assert (await w.read("Fence"))["phase"] is None
 
@@ -355,7 +500,12 @@ class TestBatch:
                 "VALIDATION_ERROR",
             ),
             (
-                {"kind": "move_work_item", "item": "Hang rails", "type": "project"},
+                {
+                    "kind": "move_work_item",
+                    "item": "Hang rails",
+                    "type": "option",
+                    "parent": "Set posts",
+                },
                 "VALIDATION_ERROR",
             ),
             (
@@ -369,9 +519,10 @@ class TestBatch:
     ) -> None:
         async with mcp_app() as client:
             w = await _world(client)
-            if "item" in failing:
-                key = str(failing["item"])
-                failing = {**failing, "item": w.refs.get(key, key)}
+            failing = {
+                k: w.refs.get(str(v), v) if k in {"item", "parent"} else v
+                for k, v in failing.items()
+            }
             out = await w.call(
                 "apply_work_batch",
                 changes=[

@@ -254,7 +254,7 @@ async def _apply_undo(
             item,
             parse_literal(str(item_type), ITEM_TYPES, "type"),
             cast(UUID | None, values.pop("parent_id", item.parent_id)),
-            restore=values,
+            also=values,
             reverses=reverses,
         )
     elif values:

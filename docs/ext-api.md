@@ -354,23 +354,30 @@ and a priority`). Each applies at once through `update_work_item`.
   as the Work pages' move does; the ref stays. What no longer fits is cleared, each as a
   recorded change: an owner off anything but a project or decision, a position off an
   item that leaves its parent or becomes a project, and a phase and priority off
-  anything but a project. An open project or decision needs an owner, so making an open
-  step a project is refused (`An open project needs an owner`). Reply: `{"dry_run",
-  "ref", "type", "parent", "was": {"type", "parent"}, "cleared": {field: old value}}`.
+  anything but a project. An agent's move keeps who owns the item: a step made a project
+  or decision keeps its owner, and a move that would change the owner (a project Bob owns
+  moved under one Alice owns) is refused; its owner moves it on the Work pages. Open or
+  on-hold work made a project, decision, or option lands Proposed, as an agent's new one
+  does, and waits for its owner's yes. A done item never becomes a decision or option.
+  Reply: `{"dry_run", "ref", "type", "status", "parent", "was": {"type", "parent"},
+  "cleared": {field: old value}}`.
 - `apply_work_batch` takes `changes`, 1 to 500, each with a `kind`:
   `set_work_phase` (as that tool, without why and the rest), `move_work_item` (`item`,
   `type`, `parent`), or `update_work_item` with `item` and only `phase` (a phase's id or
   name; null takes the project out), `priority`, or `position`. Any other kind or field
-  is refused before anything runs, so a batch never holds a change that would be held.
+  is refused before anything runs, so no change in a batch is held (a move may land an
+  item Proposed, as above).
   The changes run in order in one transaction, so a later change can name a phase an
   earlier one added; every one applies at once, or the first refusal keeps nothing and
   names it by index (`changes.3: No item W-999`). Reply: `{"dry_run", "count",
   "changes": [...]}`, one result per change in order, each with `kind` and `outcome`
   (`applied`, or `would apply` on a dry run) and the reply of its tool: `added` and
-  `phase`; `ref` and `fields` (`[{field, old, new}]`); or `ref`, `type`, `parent`, `was`,
-  and `cleared`.
+  `phase`; `ref` and `fields` (`[{field, old, new}]`, `new` null on a dry run for a
+  phase the same dry run adds); or `ref`, `type`, `status`, `parent`, `was`, and
+  `cleared`. A position is 0 to 2147483647.
 - Undo: each item's part of a batch, and each move, undoes on its owner's review page
-  like any agent write; a move undoes by moving back, with what it cleared. A phase's
+  like any agent write; a move undoes by moving back, with what it cleared and its
+  status, and keeps a position set since. A phase's
   change is not undone there, as with parties and places. To take back a whole batch,
   send another batch with the old values, which the first batch's reply (or its dry run)
   gives.

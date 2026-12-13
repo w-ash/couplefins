@@ -23,6 +23,7 @@ from src.application.use_cases.work.held import AgentWrite
 from src.application.use_cases.work.notices import NewItem
 from src.application.use_cases.work.reads import HeldChange, TrackerRead, held_by_item
 from src.domain.entities.work import (
+    POSITION_MAX,
     DateKind,
     ItemStatus,
     ItemType,
@@ -283,7 +284,7 @@ class ItemFields(BaseModel):
     fallback_option_id: UUID | None = None
     phase_id: UUID | None = None
     priority: Priority | None = None
-    position: int | None = Field(default=None, ge=0)
+    position: int | None = Field(default=None, ge=0, le=POSITION_MAX)
 
 
 class CreateItemRequest(_Why):

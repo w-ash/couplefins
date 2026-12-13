@@ -191,7 +191,7 @@ async def move_item(
 ) -> WorkItem:
     """Promote, demote, or re-parent: a new type and parent. The ref never changes."""
     recorder = ChangeRecorder.start(ctx)
-    item = await require_item(uow, item_id)
+    item = await require_item_for_update(uow, item_id)
     saved = await apply_move(uow, recorder, item, item_type, parent_id, pick)
     await recorder.save(uow)
     await uow.commit()
@@ -212,17 +212,20 @@ async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these part
     parent_id: UUID | None,
     pick: Pick | None = None,
     *,
-    restore: Mapping[str, object] = MappingProxyType({}),
+    also: Mapping[str, object] = MappingProxyType({}),
     reverses: Mapping[str, UUID] = MappingProxyType({}),
 ) -> WorkItem:
     """Give the item a new type and parent, under every rule, and record each change.
 
     What no longer fits is cleared: an owner off anything but a project or decision, a
-    position off an item that leaves its parent, and a phase and priority off anything
-    but a project.
-    ``restore`` sets fields of ``_MOVED_FIELDS`` back as an undo does, and ``reverses``
-    names, by field, the change each undoes. The caller saves the changes and commits.
+    position off a project or an item that leaves its parent, and a phase and priority
+    off anything but a project. A done item never becomes a decision or option.
+    ``also`` sets other fields with the move: an undo's restored values, which keep a
+    position set since, or an agent's. ``reverses`` names, by field, the change each
+    undoes. The caller saves the changes and commits.
     """
+    if item_type in {"decision", "option"} and item.status == "done":
+        raise ValidationError("A decision or option is never done; reopen it first")
     await check_item_parent(uow, item_type, parent_id, item.status)
     kids = children(item.id, await uow.work_items.list_all())
     if item_type != "decision" and any(k.type == "option" for k in kids):
@@ -237,11 +240,11 @@ async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these part
     }
     if item_type not in {"project", "decision"}:
         changes["owner_person_id"] = None
-    if item_type == "project" or parent_id != item.parent_id:
+    if item_type == "project" or (parent_id != item.parent_id and not reverses):
         changes["position"] = None
     if item_type != "project":
         changes |= {"phase_id": None, "priority": None}
-    changes |= restore
+    changes |= also
     moved = patched(item, changes)
     await require_references(uow, moved)
     await check_no_loop(uow, changed=[moved])

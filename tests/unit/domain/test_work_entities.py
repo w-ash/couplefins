@@ -413,7 +413,7 @@ class TestOrder:
                 {"type": "task", "parent_id": uuid4(), "phase_id": uuid4()},
                 "Only a project has a phase",
             ),
-            ({"type": "task", "parent_id": uuid4(), "position": -1}, "negative"),
+            ({"type": "task", "parent_id": uuid4(), "position": -1}, "0 to"),
         ],
     )
     def test_a_field_that_does_not_fit_is_refused(
@@ -425,5 +425,5 @@ class TestOrder:
     def test_a_phase_needs_a_name_and_a_place_in_the_order(self) -> None:
         with pytest.raises(ValueError, match="needs a name"):
             Phase(id=uuid4(), name=" ", position=0)
-        with pytest.raises(ValueError, match="negative"):
-            Phase(id=uuid4(), name="Phase A", position=-1)
+        with pytest.raises(ValueError, match="0 to"):
+            Phase(id=uuid4(), name="Phase A", position=2**31)

@@ -275,8 +275,8 @@ def check_order(item: WorkItem) -> None:
         raise ValueError("Only a project has a phase and a priority")
     if item.parent_id is None and item.position is not None:
         raise ValueError("Only an item under another has a position")
-    if item.position is not None and item.position < 0:
-        raise ValueError("A position cannot be negative")
+    if item.position is not None and not 0 <= item.position <= POSITION_MAX:
+        raise ValueError(f"A position is 0 to {POSITION_MAX}")
 
 
 def check_not_inside_itself(
@@ -427,6 +427,9 @@ class Place:
             raise ValueError("A place cannot be part of itself")
 
 
+# The largest position the database holds (a 32-bit integer).
+POSITION_MAX: Final = 2**31 - 1
+
 # A phase's field is named ``date``, so its annotation names the type by this alias.
 type Day = date
 
@@ -444,8 +447,8 @@ class Phase:
     def __attrs_post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("A phase needs a name")
-        if self.position < 0:
-            raise ValueError("A position cannot be negative")
+        if not 0 <= self.position <= POSITION_MAX:
+            raise ValueError(f"A position is 0 to {POSITION_MAX}")
 
 
 def fold_name(name: str) -> str:

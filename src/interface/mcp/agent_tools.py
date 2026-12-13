@@ -57,6 +57,7 @@ from src.application.use_cases.work.notices import NewItem, file_capture
 from src.application.use_cases.work.reads import list_phases
 from src.domain.entities.work import (
     AGENT_LABEL_MAX,
+    POSITION_MAX,
     DateKind,
     Day,
     ItemType,
@@ -282,7 +283,10 @@ class _PhaseFields(_Args):
     )
     name: Name | None = None
     position: int | None = Field(
-        default=None, ge=0, description="Its place in the order of phases, from 0."
+        default=None,
+        ge=0,
+        le=POSITION_MAX,
+        description="Its place in the order of phases, from 0.",
     )
     date: Day | None = Field(default=None, description="YYYY-MM-DD, or null for none.")
 
@@ -326,6 +330,7 @@ class _OrderFields(_Args):
     position: int | None = Field(
         default=None,
         ge=0,
+        le=POSITION_MAX,
         description="A step's place among the items under its parent; null clears.",
     )
 
@@ -689,31 +694,24 @@ async def _file_capture(
     }
 
 
-def _phase(result: AgentRecordResult[Phase], dry_run: bool) -> dict[str, object]:
-    phase = result.record
+def _phase(phase: Phase, *, unsaved: bool = False) -> dict[str, object]:
+    """A phase as replies give it; ``unsaved`` (a dry run's new phase) has no id."""
     return {
-        "id": None if dry_run and result.added else str(phase.id),
-        "name": phase.name,
+        "id": None if unsaved else str(phase.id),
+        "name": UserData(phase.name),
         "position": phase.position,
         "date": phase.date.isoformat() if phase.date else None,
     }
 
 
+def _phase_result(result: AgentRecordResult[Phase], dry_run: bool) -> dict[str, object]:
+    return _phase(result.record, unsaved=dry_run and result.added)
+
+
 async def _list_phases(
     _args: NoArgs, _p: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
-    phases = await execute_use_case(list_phases)
-    return {
-        "phases": [
-            {
-                "id": str(p.id),
-                "name": UserData(p.name),
-                "position": p.position,
-                "date": p.date.isoformat() if p.date else None,
-            }
-            for p in phases
-        ]
-    }
+    return {"phases": [_phase(p) for p in await execute_use_case(list_phases)]}
 
 
 async def _set_phase(
@@ -723,7 +721,7 @@ async def _set_phase(
     return {
         "dry_run": args.dry_run,
         "added": result.added,
-        "phase": _phase(result, args.dry_run),
+        "phase": _phase_result(result, args.dry_run),
     }
 
 
@@ -731,6 +729,7 @@ def _moved(result: AgentMoveResult) -> dict[str, object]:
     return {
         "ref": format_ref(result.item.ref),
         "type": result.item.type,
+        "status": result.item.status,
         "parent": result.parent,
         "was": {"type": result.was_type, "parent": result.was_parent},
         "cleared": dict(result.cleared),
@@ -744,7 +743,7 @@ async def _move(
     return {"dry_run": args.dry_run, **_moved(moved)}
 
 
-def _step(result: BatchResult, dry_run: bool) -> dict[str, object]:
+def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, object]:
     outcome = _said("applied", dry_run)
     match result:
         case AgentRecordResult():
@@ -752,7 +751,7 @@ def _step(result: BatchResult, dry_run: bool) -> dict[str, object]:
                 "kind": "set_work_phase",
                 "outcome": outcome,
                 "added": result.added,
-                "phase": _phase(result, dry_run),
+                "phase": _phase_result(result, dry_run),
             }
         case AgentUpdateResult():
             return {
@@ -760,7 +759,11 @@ def _step(result: BatchResult, dry_run: bool) -> dict[str, object]:
                 "outcome": outcome,
                 "ref": format_ref(result.item.ref),
                 "fields": [
-                    {"field": f.field, "old": f.old, "new": f.new}
+                    {
+                        "field": f.field,
+                        "old": f.old,
+                        "new": None if f.new in unsaved else f.new,
+                    }
                     for f in result.fields
                 ],
             }
@@ -777,10 +780,16 @@ async def _batch(
         for c in args.changes
     ]
     results = await _run(args, agent_apply_batch, ctx, steps)
+    # A dry run's new phases are rolled back: their ids name nothing.
+    unsaved = {
+        str(r.record.id)
+        for r in results
+        if args.dry_run and isinstance(r, AgentRecordResult) and r.added
+    }
     return {
         "dry_run": args.dry_run,
         "count": len(results),
-        "changes": [_step(r, args.dry_run) for r in results],
+        "changes": [_step(r, args.dry_run, unsaved) for r in results],
     }
 
 
@@ -936,9 +945,13 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Move an item under another parent, or change its type (a project has no "
         "parent; every other item has one). The item keeps its ref. Applies at once. "
         "What no longer fits is cleared, each as a recorded change: an owner off a "
-        "task or option, a position off a project, a phase and priority off anything "
-        "but a project. An open project or decision needs an owner, so a step made a "
-        f"project while open is refused unless it has one. {_TITLES} {_WRITE}",
+        "task or option, a position off a project or an item that leaves its parent, "
+        "and a phase and priority off anything but a project. The move keeps who owns "
+        "the item: a step made a project or decision keeps its owner, and a move that "
+        "would change the owner is refused (its owner moves it). Open work made a "
+        "project, decision, or option lands Proposed, waiting for its owner's yes; "
+        "tell the person so. A done item never becomes a decision or option. "
+        f"{_TITLES} {_WRITE}",
         WRITE,
         MoveArgs,
         _move,
@@ -950,8 +963,9 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "(move_work_item), and an item's phase, priority, or position "
         "(update_work_item with only those fields). Every change applies at once, all "
         "or nothing in one transaction: if one is refused, none is kept, and the "
-        "error names it as changes.<index>. No other kind or field is taken, so a "
-        "batch never holds a change that would wait for a person. A dry run reports "
+        "error names it as changes.<index>. No other kind or field is taken, so no "
+        "change in a batch is held; a move that makes open work a project, decision, "
+        "or option lands it Proposed, as move_work_item does. A dry run reports "
         "each change's result. To take a batch back, send another with the old "
         "values (a dry run of the first shows them); each item's part also undoes "
         f"on its owner's review page. {_TITLES} {_WRITE}",
