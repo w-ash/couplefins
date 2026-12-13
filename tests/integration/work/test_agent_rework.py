@@ -308,3 +308,83 @@ class TestYesToAll:
             said = await _yes(client, w.auth)
             assert said.status_code == 422
             assert "nothing waiting" in said.text
+
+
+class TestReviewFixes:
+    """The second review's findings, each reproduced before its fix."""
+
+    async def test_yes_to_all_checks_a_held_moves_parent(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.add("Porch", "project", owner=w.bob)
+            await w.add("Deck", "project", owner=w.bob)
+            await w.add("Paint", "task", "Porch")
+            await w.call(
+                "move_work_item", item=w.refs["Paint"], type="task",
+                parent=w.refs["Fence"], **SAID,
+            )  # fmt: skip
+            bob = await login_as_bob(client)
+            moved = await client.post(
+                f"/api/v1/work/items/{w.ids['Paint']}/move",
+                json={"type": "task", "parent_id": w.ids["Deck"], "why": "Mine"},
+                auth=bob,
+            )
+            assert moved.status_code == 200, moved.text
+            said = await _yes(client, bob)
+            assert said.status_code == 422, said.text
+            assert "Paint: parent_id changed since" in said.text
+            assert (await w.item("Paint"))["parent_id"] == w.ids["Deck"]
+
+    async def test_yes_to_all_takes_its_own_earlier_steps(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            deck = await w.call("add_work_item", type="project", title="Deck", **SAID)
+            await w.call(
+                "update_work_item", item=deck["ref"],
+                changes={"title": "Back deck", "owner_person_id": w.alice}, **SAID,
+            )  # fmt: skip
+            for title in ("Fence A", "Fence B"):
+                await w.call(
+                    "update_work_item", item=w.refs["Fence"],
+                    changes={"title": title}, **SAID,
+                )  # fmt: skip
+            said = await _yes(client, w.auth)
+            assert said.json() == {"said_yes": 5}, said.text
+            assert (await w.item("Fence"))["title"] == "Fence B"
+            found = await w.call("get_work_item", item=deck["ref"])
+            assert (found["title"], found["status"]) == ("Back deck", "open")
+
+    async def test_unmerges_in_one_batch_give_every_former_id_back(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await _merge(
+                w, ("Hang rails", "Set posts"), ("Set posts", "Level the base")
+            )
+            assert await _undo_merge(w, "Set posts") is True
+            assert await _undo_merge(w, "Hang rails") is True
+            kept = await w.call("get_work_item", item=w.refs["Set posts"])
+            assert w.refs["Hang rails"] not in kept["former_ids"]
+            base = await w.call("get_work_item", item=w.refs["Level the base"])
+            assert base["former_ids"] == []
+
+    async def test_a_merged_item_is_not_merged_again(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await _merge(w, ("Hang rails", "Set posts"))
+            out = await _merge(w, ("Hang rails", "Level the base"))
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert "stays merged" in out["error"]
+
+    async def test_a_held_moves_reply_names_its_parent_now(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.add("Porch", "project", owner=w.bob)
+            out = await w.call(
+                "move_work_item", item=w.refs["Porch"], type="task",
+                parent=w.refs["Fence"], **SAID,
+            )  # fmt: skip
+            assert (out["outcome"], out["type"], out["parent"]) == (
+                "held",
+                "project",
+                None,
+            )

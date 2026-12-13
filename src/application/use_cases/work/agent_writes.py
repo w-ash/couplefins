@@ -490,8 +490,7 @@ async def agent_move_item(
             {"type": command.type, "parent_id": parent_id},
             held_for,
         )
-        parent_ref = await _ref_of(uow, parent_id)
-        return AgentMoveResult(item, item.type, was_parent, parent_ref, {}, "held")
+        return AgentMoveResult(item, item.type, was_parent, was_parent, {}, "held")
     moved = await apply_move(uow, recorder, item, command.type, parent_id, also=also)
     await recorder.save(uow)
     await uow.commit()
@@ -589,7 +588,8 @@ type BatchResult = (
 async def agent_apply_batch(
     uow: UnitOfWorkProtocol, ctx: WriteContext, steps: Sequence[BatchStep]
 ) -> list[BatchResult]:
-    """Apply phases, moves, and order fields in one transaction, all or nothing.
+    """Apply or hold phases, moves, merges, and order fields in one transaction, all
+    kept or none.
 
     Every step is one of the writes a batch may hold, and each applies at once. Raise
     the first step's error, naming the step by its index; nothing is kept.

@@ -856,7 +856,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given I choose "Yes to all", then a confirm gives the count before anything happens; when I confirm, every one of them takes effect together
 - Given one of them changed since the agent asked, or a rule now refuses it, then none takes effect and the page names the one that failed
 - Given a change held for Bob, then it is not in my "Yes to all"
-- Given I said yes to all, then each change still undoes on its own
+- Given I said yes to all, then each change is recorded as mine, with the agent's why and source
 
 ### Asking Questions (v1.5.x)
 

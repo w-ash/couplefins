@@ -336,7 +336,9 @@ async def undo_change(
             if only_filed is None
             else f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own"
         )
-    undone = list(write)
+    # The kept item's former-ID change stays applied: it undoes with the unmerge of
+    # the item merged into it, which finds it by that state.
+    undone = [c for c in write if c.field != "former_ids"]
     if any(c.field == "merged_into_id" for c in write):
         formers = await _merge_formers(uow, item, write)
         unmerged = (

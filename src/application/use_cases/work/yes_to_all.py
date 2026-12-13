@@ -103,11 +103,6 @@ async def _check_unchanged(uow: UnitOfWorkProtocol, change: TrackerChange) -> No
         raise ValidationError(f"{change.field} changed since the agent asked")
 
 
-async def _name(uow: UnitOfWorkProtocol, change: TrackerChange) -> str:
-    item = await uow.work_items.get_by_id(change.record_id)
-    return item.title if item else change.field
-
-
 async def yes_to_all(
     uow: UnitOfWorkProtocol, ctx: WriteContext, token_name: str
 ) -> int:
@@ -125,6 +120,15 @@ async def yes_to_all(
     )
     if waiting is None or not waiting.count:
         raise ValidationError(f"{token_name} has nothing waiting for you")
+    # Every held change is checked against the records as they are before any is
+    # settled, so one step's own earlier settles never read as changed since.
+    titles = {i.id: i.title for i in await uow.work_items.list_all()}
+    for change in waiting.held:
+        try:
+            await _check_unchanged(uow, change)
+        except DomainError as e:
+            name = titles.get(change.record_id, change.field)
+            raise type(e)(f"{name}: {e}") from e
     held = one_commit(uow)
     for item in waiting.proposals:
         try:
@@ -136,10 +140,10 @@ async def yes_to_all(
         if change.id in settled:
             continue
         try:
-            await _check_unchanged(held, change)
             done = await settle_change(held, ctx, change.id, apply=True)
         except DomainError as e:
-            raise type(e)(f"{await _name(held, change)}: {e}") from e
+            name = titles.get(change.record_id, change.field)
+            raise type(e)(f"{name}: {e}") from e
         settled |= {c.id for c in await _settled_with(held, done)}
     await uow.commit()
     return waiting.count

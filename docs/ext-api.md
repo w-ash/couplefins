@@ -218,7 +218,7 @@ when, put no amount in a title or field, and report each field's outcome.
 | `end_work_place` | `tracker:write` | `{item, place, why, source, agent_label, dry_run}`; ends the item at the place; applies at once (v1.18.0) |
 | `list_work_phases` | `tracker:read` | No input: the phases in order, `{phases: [{id, name, position, date}]}` (v1.19.0) |
 | `set_work_phase` | `tracker:write` | `{phase, name, position, date, why, source, agent_label, dry_run}`; adds a phase (no `phase`) or changes the one named; applies at once (v1.19.0) |
-| `move_work_item` | `tracker:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref kept; applies at once (v1.19.0) |
+| `move_work_item` | `tracker:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref kept; applies at once, or held for the item's owner (v1.19.0) |
 | `apply_work_batch` | `tracker:write` | `{changes, why, source, agent_label, dry_run}`; phases, moves, merges, and items' phase, priority, and position, all kept or none (v1.19.0) |
 
 A token sees only the tools its scopes allow: `agent-read` the four read tools,
@@ -377,7 +377,7 @@ and a priority`). Each applies at once through `update_work_item`.
   closed and the kept item open; the kept item takes the merged item's ref and former
   IDs as its own former IDs.
   The changes run in order in one transaction, so a later change can name a phase an
-  earlier one added; every one applies at once, or the first refusal keeps nothing and
+  earlier one added; every one is kept (applied or held), or the first refusal keeps nothing and
   names it by index (`changes.3: No item W-999`). Reply: `{"dry_run", "count",
   "changes": [...]}`, one result per change in order, each with `kind` and `outcome`
   (`applied`, or `would apply` on a dry run) and the reply of its tool: `added` and
@@ -388,7 +388,7 @@ and a priority`). Each applies at once through `update_work_item`.
 - Undo: each item's part of a batch, and each move, undoes on its owner's review page
   like any agent write; a move undoes by moving back, with what it cleared and its
   status, and keeps a position set since. A merge undoes from the merged item's entry
-  (the kept item's entry for it is not offered): the merged item goes back to the status
+  (an undo of the kept item's write leaves the merged IDs with it): the merged item goes back to the status
   it had, merged into nothing, and the former IDs the merge moved go back to it; the
   undo is refused when one of them moved again (the kept item merged on since). A
   phase's change is not undone there, as with parties and places. To take back a whole batch,
@@ -430,7 +430,8 @@ tools today):
   refused), in `update_work_item`, and in `add_work_item`'s `fields`, which lands the
   item Proposed. Held changes and Proposed items still settle one at a time on the
   review page, or all of one agent's at once with the page's "Yes to all", which
-  settles all or none.
+  settles all or none. A change settled either way becomes the person's own and is not
+  undone from the review page.
 - To load phases and put the work in order: `list_work_phases` and `search_work` to read
   what is there, then one `apply_work_batch` with the phases first, then the moves and
   merges, then each project's phase and priority and each step's position, as a dry run

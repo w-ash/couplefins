@@ -316,6 +316,8 @@ async def plan_merge(
 
     Raise ValidationError while anything under the absorbed item is still open.
     """
+    if absorbed.status == "merged":
+        raise ValidationError("A merged item stays merged")
     merged = patched(absorbed, {"status": "merged", "merged_into_id": survivor.id})
     if survivor.is_closed:
         raise ValidationError("Merge into an item that is still open")
@@ -341,10 +343,14 @@ async def unmerge(
     longer merged into the survivor, or one of those former IDs moved again. Every
     other write keeps a merged item merged.
     """
-    status = next(c for c in merge if c.field == "status")
+    status = next((c for c in merge if c.field == "status"), None)
     into = next(c for c in merge if c.field == "merged_into_id")
     survivor_id = UUID(into.new_value or "")
-    if absorbed.status != "merged" or absorbed.merged_into_id != survivor_id:
+    if (
+        status is None
+        or absorbed.status != "merged"
+        or absorbed.merged_into_id != survivor_id
+    ):
         return None
     moved_ids = (formers.new_value or "").split("\n") if formers else []
     found = await uow.former_ids.items_for(moved_ids)

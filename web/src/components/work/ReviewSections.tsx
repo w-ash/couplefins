@@ -333,7 +333,7 @@ function YesToAllButton({ agent }: { agent: AgentWaitingResponse }) {
         onConfirm={() => yes.mutate({ data: { token_name: agent.token_name } })}
       >
         {waitingWords(agent)} take effect together. If any one changed since or
-        is now refused, none does. Each can be undone on its own afterward.
+        is now refused, none does. Each is then recorded as your own change.
       </ConfirmDialog>
     </li>
   );
