@@ -129,6 +129,18 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
     ("ck_tracker_changes_actor_kind", "tracker_changes", _change(actor_kind="robot")),
     ("ck_tracker_changes_channel", "tracker_changes", _change(channel="fax")),
     ("ck_tracker_changes_state", "tracker_changes", _change(state="pending")),
+    ("ck_tracker_changes_state", "tracker_changes", _change(state="held")),
+    (
+        "ck_work_phases_span",
+        "work_phases",
+        {
+            "id": str(uuid4()),
+            "name": "Phase A",
+            "position": 0,
+            "starts_on": "2027-03-01",
+            "ends_on": "2027-02-28",
+        },
+    ),
     (
         "ck_work_item_dates_kind",
         "work_item_dates",

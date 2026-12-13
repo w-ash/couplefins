@@ -29,7 +29,6 @@ export interface FirstViewResponse {
   finished: FinishedProject[];
   none_recorded: string | null;
   imported: string | null;
-  held: number;
   agent_changes: number;
   captures: CaptureOut[];
   others_captures: OthersCapturesOut | null;

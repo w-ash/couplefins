@@ -49,8 +49,9 @@ no rotation. The roles, by who holds the token:
 | `agent-write` | An agent that writes, through the MCP endpoint, by tier | `tracker:read`, `tracker:write` |
 | `importer` | The private importer, short-lived, for rehearsals and the cutover | `import:write`, `tracker:read`, `tracker:export` |
 
-An `agent-read` or `agent-write` token acts for one person (`for_person_id`), who settles
-its held changes. Agents that share one token tell their changes apart by a
+An `agent-read` or `agent-write` token acts for one person (`for_person_id`): an
+agent's new project or decision is that person's unless it names another owner, and it
+files that person's captures. Agents that share one token tell their changes apart by a
 self-declared `agent_label` (The remote MCP endpoint, below). Any other role name,
 `reader`, `money-push`, and `agent:<name>` among them, is refused when a token is made.
 
@@ -207,22 +208,23 @@ when, put no amount in a title or field, and report each field's outcome.
 | `search_work` | `tracker:read` | `{query, type, state, open_only}`, all optional (`open_only` defaults true): items with their computed state, filtered by text in the title or notes, type, state |
 | `get_work_item` | `tracker:read` | `{item}`: one item in full, with dates, blockers, places, children, history |
 | `list_captures` | `tracker:read` | No input: the open captures of the person the token acts for: `{captures: [{id, text, captured_at}]}` |
-| `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, agent_label, dry_run}`; each field applied, held, or refused by tier |
-| `add_work_item` | `tracker:write` | `{type, title, parent, fields, proposed, why, source, agent_label, dry_run}`; a task applies, or lands Proposed with `proposed` or a held field in `fields`; a project, decision, or option lands Proposed |
-| `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; a stale date is held |
+| `update_work_item` | `tracker:write` | `{item, changes, expect, why, source, agent_label, dry_run}`; every field applies at once, or a rule broken refuses the call |
+| `add_work_item` | `tracker:write` | `{type, title, parent, fields, why, source, agent_label, dry_run}`; the item lands open |
+| `set_work_date` | `tracker:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; applies at once |
+| `choose_work_option` | `tracker:write` | `{decision, options, outcome, why, source, agent_label, dry_run}`; records a decision's choice as the token's person; applies at once (v1.19.0) |
 | `add_work_blocker` | `tracker:write` | `{item, blocker, why, source, agent_label, dry_run}` |
-| `file_capture` | `tracker:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands Proposed |
-| `set_work_party` | `tracker:write` | `{party, name, kind, other_names, member_of, why, source, agent_label, dry_run}`; adds a party (no `party`) or changes the one named; applies at once (v1.18.0) |
-| `set_work_place` | `tracker:write` | `{place, name, other_names, part_of, why, source, agent_label, dry_run}`; adds a place (no `place`) or changes the one named; applies at once (v1.18.0) |
+| `file_capture` | `tracker:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands open |
+| `set_work_party` | `tracker:write` | `{party, name, kind, other_names, member_of, trade, license, reach_by, referred_by, person_id, why, source, agent_label, dry_run}`; adds a party (no `party`) or changes the one named; applies at once (v1.18.0; the last five v1.19.0) |
+| `set_work_place` | `tracker:write` | `{place, name, other_names, part_of, area_key, why, source, agent_label, dry_run}`; adds a place (no `place`) or changes the one named; applies at once (v1.18.0; `area_key` v1.19.0) |
 | `add_work_place` | `tracker:write` | `{item, place, why, source, agent_label, dry_run}`; puts the item at the place; applies at once (v1.18.0) |
 | `end_work_place` | `tracker:write` | `{item, place, why, source, agent_label, dry_run}`; ends the item at the place; applies at once (v1.18.0) |
-| `list_work_phases` | `tracker:read` | No input: the phases in order, `{phases: [{id, name, position, date}]}` (v1.19.0) |
-| `set_work_phase` | `tracker:write` | `{phase, name, position, date, why, source, agent_label, dry_run}`; adds a phase (no `phase`) or changes the one named; applies at once (v1.19.0) |
-| `move_work_item` | `tracker:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref kept; applies at once, or held for the item's owner (v1.19.0) |
+| `list_work_phases` | `tracker:read` | No input: the phases in order, `{phases: [{id, name, position, starts_on, ends_on}]}` (v1.19.0) |
+| `set_work_phase` | `tracker:write` | `{phase, name, position, starts_on, ends_on, why, source, agent_label, dry_run}`; adds a phase (no `phase`) or changes the one named; applies at once (v1.19.0) |
+| `move_work_item` | `tracker:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref and status kept; applies at once (v1.19.0) |
 | `apply_work_batch` | `tracker:write` | `{changes, why, source, agent_label, dry_run}`; phases, moves, merges, and items' phase, priority, and position, all kept or none (v1.19.0) |
 
 A token sees only the tools its scopes allow: `agent-read` the four read tools,
-`agent-write` all sixteen. A write tool called with an `agent-read` token answers
+`agent-write` all seventeen. A write tool called with an `agent-read` token answers
 `FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`.
 
 Each tool's listed `inputSchema` is the one its arguments are checked against before
@@ -238,14 +240,7 @@ check the call runs (a field given twice, a missing parent, a loop, a bad label)
 keeps nothing; a ref it draws for a new item stays used. Every write needs `why`;
 every write but `file_capture` needs `source`; `item` is a ref (`W-12`) or a former ID.
 `add_work_item` refuses a field given both beside `fields` and in it (`title` beside
-`fields.title`; `fields.status` too).
-`proposed` (default false) is for a task whose source does not state it plainly: the
-task lands Proposed, out of open counts and the first view until an owner sets it open,
-like an agent's project, decision, or option. A task a source states plainly leaves it
-out and applies at once. A field has one tier whichever tool sets it: a field in
-`fields` that `update_work_item` would hold (an owner, title, target, area, sharing,
-notes, or a decision's settings) lands the whole new item Proposed, so it waits for its
-owner's yes with everything the agent gave it. `fields` and `changes`
+`fields.title`; `fields.status` too). `fields` and `changes`
 take these fields: `title`, `status`, `owner_person_id`, `doer_party_id`,
 `waiting_on_party_id`, `asked_on`, `expect_by`, `target`, `firm_due`,
 `firm_due_set_by_party_id`, `miss_cost`, `lead_time_days`, `area_key`, `shared_with`,
@@ -270,130 +265,141 @@ Replies are one JSON object in the result's text:
 - `get_work_item`: the search item's keys, with `notes`, `health`, `decide_by`, `dates`
   (`{kind: {value, source}}`), `blocked_by`, `under`, `places`, and `history` (the 20
   newest changes, each `{at, field, old, new, why, by}`).
-- `update_work_item`: `{"ref", "dry_run", "fields": [{"field", "outcome", "old", "new",
-  "reason"}]}`, where `outcome` is `applied`, `held`, `refused`, `would apply`, or
-  `would hold` (`refused` stays `refused` on a dry run).
+- `update_work_item`: `{"ref", "dry_run", "fields": [{"field", "outcome", "old",
+  "new"}]}`, where `outcome` is `applied`, or `would apply` on a dry run.
 - `add_work_item`: `{"dry_run": false, "ref", "status"}`; on a dry run
   `{"dry_run": true, "would_create", "status"}` with the type and the status it would
   land at.
-- `set_work_date`: `{"dry_run", "kind", "outcome", "old", "new"}`, `outcome` `applied` or
-  `held` (`would apply`, `would hold` on a dry run). A date moves at once unless `expect`
-  names a date other than the one now stored: then it is held.
+- `set_work_date`: `{"dry_run", "kind", "outcome", "old", "new"}`, `outcome` `applied`
+  (`would apply` on a dry run).
+- `choose_work_option`: `{"dry_run", "outcome", "ref", "status"}`, `status` the
+  decision's after the choice (`final`), `outcome` `applied` (`would
+  apply` on a dry run).
 - `add_work_blocker`: `{"dry_run": false, "linked": true}`, or `{"dry_run": true,
   "would_link": true}`; a link that exists answers `linked` and adds nothing.
 - `file_capture`: below.
-- `set_work_party`: `{"dry_run", "added", "party": {"id", "name", "kind", "other_names",
-  "member_of"}}`, `member_of` `{id, name}` or null; `set_work_place`: `{"dry_run",
-  "added", "place": {"id", "name", "other_names", "part_of"}}`. `added` is true when the
-  call adds the record; `id` is null on a dry run that adds one.
+- `set_work_party`: `{"dry_run", "added", "party": {"id", "name", "other_names", "kind",
+  "trade", "license", "person_id", "member_of", "reach_by", "referred_by"}}`, each of
+  the last three `{id, name}` or null; `set_work_place`: `{"dry_run", "added", "place":
+  {"id", "name", "other_names", "area_key", "part_of"}}`. `added` is true when the call
+  adds the record; `id` is null on a dry run that adds one.
 - `add_work_place`: `{"dry_run": false, "ref", "place": {"id", "name"}, "placed": true}`,
   or `"would_place": true` on a dry run; an item already at the place answers `placed` and
   adds nothing. `end_work_place`: the same with `"ended": true` or `"would_end": true`;
   an item not at the place answers `ended` and changes nothing.
 
-Parties and places (v1.18.0). `party`, `place`, `member_of`, and `part_of` name a record
-by its id, its name, or one of its other names, case and outer spaces ignored: a name that
-fits none answers `NOT_FOUND`, and one that fits several answers `VALIDATION_ERROR` with
-their ids. A party names a party and a place a place. With no `party` (or `place`), the
-call adds one and needs `name` (and a party's `kind`); with one, it changes the fields
-the call names and needs at least one. A name or other name is one line; outer spaces are trimmed and a blank one is refused.
-`other_names` replaces the list (`[]` clears it);
-`member_of` or `part_of` null takes the record out; `name`, `kind`, and `other_names`
-are never null. A name or other name another record of its kind already holds is refused
-with that record's id (`A party named Oak Fence Co exists (<id>): change that one`), so
-a check that runs twice adds one record. A place or a group inside itself is refused.
-Trade, license, reach-by, referred-by, a party's person, and a place's area are not
-fields here and are refused as unknown. Each changed field is recorded on the party or
-place with the agent, its label, the why, and the source; an item's place is recorded on
-the item (field `place`), as `get_work_item`'s history shows. These changes, like
-blockers, are not on the review page and are not undone there.
+Parties and places (v1.18.0). `party`, `place`, `member_of`, `reach_by`, `referred_by`,
+and `part_of` name a record by its id, its name, or one of its other names, case and
+outer spaces ignored: a name that fits none answers `NOT_FOUND`, and one that fits several
+answers `VALIDATION_ERROR` with their ids. A party names a party and a place a place.
+With no `party` (or `place`), the call adds one and needs `name` (and a party's `kind`);
+with one, it changes the fields the call names and needs at least one. A name or other
+name is one line; outer spaces are trimmed and a blank one is refused. `other_names`
+replaces the list (`[]` clears it); `member_of`, `reach_by`, `referred_by`, or
+`part_of` null clears it; `name`, `kind`, and `other_names` are never null. `trade`,
+`license`, and `area_key` are one line, trimmed, and blank or null clears them, as the
+Work page's forms do; `area_key` is a key of the outside plan model's areas and is not
+checked against them. `person_id` links the party to a person of the household (an id
+from `get_work_item`'s owner or the export), so a task the party does reaches that
+person's list; one that is no person answers `NOT_FOUND`, and one another party
+already is answers `VALIDATION_ERROR` with that party's id. A name or other name another
+record of its kind already holds is refused with that record's id (`A party named Oak
+Fence Co exists (<id>): change that one`), so a check that runs twice adds one record.
+A place or a group inside itself is refused. Each changed field is recorded on the party
+or place with the agent, its label, the why, and the source; an item's place is recorded
+on the item (field `place`), as `get_work_item`'s history shows. These changes, like
+blockers, are not on the review page and are not undone there: to take one back, an
+agent sets the old value again, which the change log keeps.
 
 `file_capture` files one open capture of the person the token acts for, in one write:
 onto an existing item (`item`, a ref or former ID), or as a new item (`type`, `title`,
-and `parent` but for a project); give one or the other. A new item lands Proposed. It
+and `parent` but for a project); give one or the other. A new item lands open; a new
+project or decision belongs to the capture's person. It
 takes no `source`: the capture is the source of every change it records, as "Captured
 on the daily notice, YYYY-MM-DD". It records the capture's words on the item (field
 `capture`, with the capture's id as `value_read`) and the item on the capture (field
 `filed_as`), and the capture leaves `list_captures` and the person's first view. It
 answers `{"dry_run", "capture", "ref", "new", "status"}`; on a dry run for a new item
 `ref` is null and `status` is the one it would land at. Filing onto an item changes none
-of its fields, so it applies at once; nothing is held. A capture already filed or
-dismissed, or another person's, is refused. Only a person dismisses a capture, on the
-Work page, where either person files or dismisses either person's captures; the agent
-tools are unchanged by that.
+of its fields. A capture already filed or dismissed, or another person's, is refused.
+Only a person dismisses a capture, on the Work page, where either person files or
+dismisses either person's captures; the agent tools are unchanged by that.
 
-Tiers. A change applies at once, is held for the person the token acts for, or is
-refused; a call of `update_work_item` answers each field's outcome.
+Every agent write applies at once (v1.19.0), on any item, whoever owns it, from either
+person's token, or is refused when it breaks a rule. Nothing waits for a person's yes.
+Each change is in the change log with the agent, its label, the why, and the source,
+and an agent's write to an item undoes in one step on the review page of the item's
+owner, or of its owner before the write when the write moved it or changed its owner.
 
-- At once: `doer_party_id`, `waiting_on_party_id`, `asked_on`, `expect_by`, `firm_due`
-  with its setter and `miss_cost`, `lead_time_days`, `phase_id`, `priority`, `position`,
-  dates, blockers, parties, places, an item's places, phases, moves, a batch, and the
-  status moves below.
-- Held: `owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `notes`
-  (v1.19.0; refused before), `pick`, `decided_by`, `outcome`, `fallback_option_id`,
-  `replaces_id`, any field whose `expect` no longer matches, `status` `dropped` from
-  open or on hold, and a move or merge held for the item's owner (below).
-- Refused: any status move not listed below. A refused field in a call
-  with other fields answers `refused` for it; a call whose every field is refused is an
-  error naming why. A change no one could settle, held parts included, refuses the whole
-  call, and so does `decided_by` `not_recorded` (only the import sets it).
+- A new item lands open. A new project or decision with no `owner_person_id` in
+  `fields` is owned by the person the token acts for.
+- `expect` is the value the agent read. A field or date whose value changed since
+  applies anyway, as a person's write does, and the change keeps the value read beside
+  the value it replaced.
+- Refused, and nothing kept: a status move the tracker never makes (below), a rule
+  broken (an owner on a task, a decider on a task, an open task with no project above
+  it, a loop, open work under a done item), and `decided_by` `not_recorded` (only the
+  import sets it).
+
+Choosing (v1.19.0). `choose_work_option` records a decision's choice, as the Work page's
+"Record a choice" does, for the person the token acts for, who asked for it: the options
+named in `options` (refs) are decided, the others and their open, on-hold, or Proposed
+work are dropped, and the decision lands `final` whatever its `decided_by` says, so no
+one is asked to confirm it. A pick-one decision takes one option; a decision with no options takes
+`outcome` in words. Refused: a decision not open or on hold (reopen it first on the
+Work page), an option not the decision's, no option for a decision that has some, two
+for a pick-one decision. The decision's owner undoes it on the review page, which
+reopens the decision as Reopen does.
 
 Phases and order (v1.19.0). A phase is a stage of the household's work: a name, a
-`position` (its place in the order, 0 or more), and an optional `date`. A project names
+`position` (its place in the order, 0 or more), and an optional `starts_on` and
+`ends_on` (an end before the start is refused). A project names
 its phase (`phase_id`) and its `priority` within it: `must`, `should`, `could`, or
 `wont`. An item under another has a `position`, its place among the items under the same
 parent (0 or more; ties are allowed). Only a project has a phase and a priority, and only
 an item under another has a position; any other is refused (`Only a project has a phase
 and a priority`). Each applies at once through `update_work_item`.
 
-- `set_work_phase` adds a phase with `name` and `position` (and `date`), or changes the
-  one `phase` names, by id or name as parties and places are named, setting only the
-  fields given (`date` null clears it). A name another phase holds is refused with its
-  id. A phase is never removed. Reply: `{"dry_run", "added", "phase": {"id", "name",
-  "position", "date"}}`, `id` null on a dry run that adds one.
+- `set_work_phase` adds a phase with `name` and `position` (and `starts_on`,
+  `ends_on`), or changes the one `phase` names, by id or name as parties and places are
+  named, setting only the fields given (`starts_on` or `ends_on` null clears it). A name
+  another phase holds is refused with its id. A phase is never removed. Reply:
+  `{"dry_run", "added", "phase": {"id", "name", "position", "starts_on", "ends_on"}}`,
+  `id` null on a dry run that adds one.
 - `move_work_item` gives an item a new `type` and `parent` (a ref; none for a project),
-  as the Work pages' move does; the ref stays. What no longer fits is cleared, each as a
-  recorded change: an owner off anything but a project or decision, a position off an
-  item that leaves its parent or becomes a project, and a phase and priority off
-  anything but a project. It applies at once, except when it changes who owns the item
-  and the token acts for someone other than the item's current owner: then it is held
-  for that owner (a project Bob owns, moved under one Alice owns by Alice's agent), who
-  settles the type and parent as one change. The token's person moves their own items at
-  once, under anyone's project; the new parent's owner is never asked. A step made a
-  project or decision keeps its owner. Open or on-hold work made a project, decision,
-  or option lands Proposed, as an agent's new one does, and waits for its owner's yes. A
-  done item never becomes a decision or option. Reply: `{"dry_run", "outcome", "ref",
-  "type", "status", "parent", "was": {"type", "parent"}, "cleared": {field: old
-  value}}`, `outcome` `applied` or `held` (`would apply`, `would hold` on a dry run);
-  when held, `type`, `status`, and `parent` are the item's as they are now.
+  as the Work pages' move does; the ref and the status stay. What no longer fits is
+  cleared, each as a recorded change: an owner off anything but a project or decision, a
+  position off an item that leaves its parent or becomes a project, and a phase and
+  priority off anything but a project. It applies at once, whoever owns the item or the
+  new parent. A step made a project or decision keeps its owner, else the token's person
+  owns it. A done item never becomes a decision or option. Reply: `{"dry_run",
+  "outcome", "ref", "type", "status", "parent", "was": {"type", "parent"}, "cleared":
+  {field: old value}}`, `outcome` `applied` (`would apply` on a dry run).
 - `apply_work_batch` takes `changes`, 1 to 500, each with a `kind`:
   `set_work_phase` (as that tool, without why and the rest), `move_work_item` (`item`,
   `type`, `parent`), `merge_work_item` (`item` closes Merged into `into`, which stays),
   or `update_work_item` with `item` and only `phase` (a phase's id or name; null takes
   the project out), `priority`, or `position`. Any other kind or field is refused before
-  anything runs. Each change applies at once, except a move or a merge of an item owned
-  by someone other than the token's person, which is held for that owner (a move may
-  also land an item Proposed, as above). A merge needs everything under the merged item
-  closed and the kept item open; the kept item takes the merged item's ref and former
-  IDs as its own former IDs.
+  anything runs. Each change applies at once. A merge needs everything under the merged
+  item closed and the kept item open; the kept item takes the merged item's ref and
+  former IDs as its own former IDs; a merged item is never merged again.
   The changes run in order in one transaction, so a later change can name a phase an
-  earlier one added; every one is kept (applied or held), or the first refusal keeps nothing and
-  names it by index (`changes.3: No item W-999`). Reply: `{"dry_run", "count",
-  "changes": [...]}`, one result per change in order, each with `kind` and `outcome`
-  (`applied`, or `would apply` on a dry run) and the reply of its tool: `added` and
-  `phase`; `ref` and `fields` (`[{field, old, new}]`, `new` null on a dry run for a
-  phase the same dry run adds); `ref`, `type`, `status`, `parent`, `was`, and
-  `cleared`; or `ref` and `into`. `outcome` is `applied` or `held` (`would apply`,
-  `would hold` on a dry run). A position is 0 to 2147483647.
+  earlier one added; every one is kept, or the first refusal keeps nothing and names it
+  by index (`changes.3: No item W-999`). Reply: `{"dry_run", "count", "changes":
+  [...]}`, one result per change in order, each with `kind` and `outcome` (`applied`,
+  or `would apply` on a dry run) and the reply of its tool: `added` and `phase`; `ref`
+  and `fields` (`[{field, old, new}]`, `new` null on a dry run for a phase the same dry
+  run adds); `ref`, `type`, `status`, `parent`, `was`, and `cleared`; or `ref` and
+  `into`. A position is 0 to 2147483647.
 - Undo: each item's part of a batch, and each move, undoes on its owner's review page
-  like any agent write; a move undoes by moving back, with what it cleared and its
-  status, and keeps a position set since. A merge undoes from the merged item's entry
-  (an undo of the kept item's write leaves the merged IDs with it): the merged item goes back to the status
+  like any agent write; a move undoes by moving back, with what it cleared, and keeps a
+  position set since. A merge undoes from the merged item's entry (an undo of the kept
+  item's write leaves the merged IDs with it): the merged item goes back to the status
   it had, merged into nothing, and the former IDs the merge moved go back to it; the
   undo is refused when one of them moved again (the kept item merged on since). A
-  phase's change is not undone there, as with parties and places. To take back a whole batch,
-  send another batch with the old values, which the first batch's reply (or its dry run)
-  gives.
+  phase's change is not undone there, as with parties and places. To take back a whole
+  batch, send another batch with the old values, which the first batch's reply (or its
+  dry run) gives.
 
 Before and after v1.18.0, for the authors of agents on this endpoint (none calls the new
 tools today):
@@ -413,40 +419,60 @@ tools today):
   with no other rules, such as a person's own Claude app. No input, reply, scope, or
   tier changed, so a client written against the shapes needs no change.
 
-Before and after v1.19.0, for the authors of agents on this endpoint (none calls the new
-tools today):
+Before and after v1.19.0, for the authors of agents on this endpoint, frigg and muninn
+among them:
 
-- Before: no phases. An agent could not order projects or steps, move an item, or change
-  its type; a move was the Work pages' only.
-- After: four new tools, above (`list_work_phases` reads; three write; the batch also
-  merges). `update_work_item`
-  and `add_work_item` take three new fields, `phase_id`, `priority`, and `position`,
-  each applied at once. `search_work` and `get_work_item` answer three new keys, `phase`,
-  `priority`, and `position`, and the export adds the same three to each item and a
-  `phases` list. Every other input, reply, scope, and tier is unchanged. An `agent-read`
-  token lists four tools instead of three and an `agent-write` token sixteen instead of
-  twelve; a client that checks the list for an exact set adds the new ones.
-- Also in v1.19.0: an agent's `notes` change is held for the token's person (it was
-  refused), in `update_work_item`, and in `add_work_item`'s `fields`, which lands the
-  item Proposed. Held changes and Proposed items still settle one at a time on the
-  review page, or all of one agent's at once with the page's "Yes to all", which
-  settles all or none. A change settled either way becomes the person's own and is not
-  undone from the review page.
+- Before: an agent's change applied at once, was held for the person the token acts
+  for, or was refused, by a tier per field and status move. Held changes, and the
+  Proposed items an agent made, waited for that person on the review page. No phases;
+  an agent could not order work, move an item, or change its type.
+- After, nothing is held, and every agent write applies at once or is refused for a
+  broken rule (above). In detail:
+  - `update_work_item`: title, owner, target, area, sharing, notes, a decision's
+    settings, `status` `dropped`, and a stale `expect` now apply. An agent makes every
+    status move a person makes: it reopens done or dropped work, answers a Proposed item
+    (`open` or `dropped`), and starts a new item on hold. Each field's reply has no
+    `reason` key, and `outcome` is only `applied` or `would apply`: `held`, `would
+    hold`, and `refused` are gone (a refusal is an error for the whole call).
+  - `add_work_item`: the `proposed` argument is gone and refused as unknown; every new
+    item lands open, and a new project or decision is owned by the owner given, else
+    the token's person.
+  - `set_work_date`: a stale date applies; `outcome` is never `held`.
+  - `file_capture`: a new item lands open.
+  - `set_work_party` takes `trade`, `license`, `reach_by`, `referred_by`, and
+    `person_id`; `set_work_place` takes `area_key`. Their replies add those fields.
+  - Five new tools: `list_work_phases`, `set_work_phase`, `move_work_item`,
+    `apply_work_batch` (which also merges), and `choose_work_option`, which records a
+    decision's choice (refused to agents before). `update_work_item` and
+    `add_work_item` take `phase_id`, `priority`, and `position`. `search_work` and
+    `get_work_item` answer `phase`, `priority`, and `position`, and the export adds the
+    same three to each item and a `phases` list. An `agent-read` token lists four tools
+    instead of three and an `agent-write` token seventeen instead of twelve; a client
+    that checks the list for an exact set adds the new ones. Moves and merges apply at
+    once, on any item, whoever owns it: nothing is held for the item's owner.
+  - The review page's held list, settle, and Yes to all are gone, with their routes
+    (`GET /api/v1/work/held`, `POST /api/v1/work/changes/{id}/settle`, `GET
+    /api/v1/work/review/agents`, `POST /api/v1/work/review/yes-to-all`). The first
+    view's `held` count, each Work item's `held` list, and the daily notice's "N changes
+    held for you" line are gone. The change log's state `held` is gone: the migration
+    marks every change still held `withdrawn`, kept and not applied.
+  - The tick and untick reply (`POST .../done`, `/undone`) is `{"ref", "status"}`:
+    `state` is gone. An untick reopens an item that is still done, to its status before
+    that person's tick, and changes nothing otherwise. The Work page's undo of a Done
+    answers `{"status"}` the same way.
 - To load phases and put the work in order: `list_work_phases` and `search_work` to read
   what is there, then one `apply_work_batch` with the phases first, then the moves and
   merges, then each project's phase and priority and each step's position, as a dry run
-  first. Report each change's outcome: a held one waits for the item's owner.
+  first.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
-`src/domain/work_tiers.py`). An agent's moves: `open` and `on_hold` to each other, and
-either to `done` (never a decision or option), apply; either to `dropped` is held. A
-new task lands open (or Proposed, as above); a new project, decision, or option lands
-Proposed. Every other move is refused: to `proposed`, out of `proposed` (the owner's
-yes or no), out of `done`, `dropped`, or `merged`, to or from `decided` or `final` (an
-agent never chooses; a person reopens a decision with Reopen), to `merged`, and `done`
-on a decision or option. A person moves among `proposed`, `open`, `on_hold`, `done`, and
-`dropped`, and a new item starts `proposed`, `open`, or `on_hold`; a person's move out of
-`decided` or `final` answers 422 "Reopen the decision to change its status".
+`src/domain/work_tiers.py`). A plain write moves an item among `proposed`, `open`,
+`on_hold`, `done`, and `dropped`, and a new item starts `proposed`, `open`, or `on_hold`
+(an agent's new item starts `open`). Every other plain move is refused for everyone:
+`done` on a decision or option, to or from `decided` or `final` (a choice is recorded
+with Choose, or `choose_work_option`; a person reopens a decision with Reopen, and
+"Reopen the decision to change its status" answers any other move out of them), to
+`merged` (a merge is `merge_work_item`), and out of `merged`.
 
 ## The read-only copy (v1.17.4)
 
@@ -459,7 +485,7 @@ the export only when it differs.
 
 ### `GET /api/ext/v1/tracker/export` (scope `tracker:export`)
 
-The export holds both people's captures and every held change, so only the `sync` and
+The export holds both people's captures and the whole change log, so only the `sync` and
 `importer` roles, which act for no one person, hold its scope. An agent reads items
 through the MCP tools and `open-items`.
 
@@ -720,22 +746,22 @@ Both scopes are the `sync` role's.
     "sections": [
       {"heading": "New since Dec 12",
        "lines": ["Paint the gate · Added by writer-t (self-declared: checker)",
-                 "Naive thing · Proposed by writer-t (self-declared: checker)",
+                 "Naive thing · Dropped by writer-t (self-declared: checker)",
                  "Buy flashing · Put on hold by writer-t (self-declared: checker)",
                  "and 3 more"]},
       {"heading": "Needs you",
-       "lines": ["Buy nails · Replace the roof · Say yes or no",
-                 "Buy tar · Replace the roof · Say yes or no",
+       "lines": ["Buy nails · Replace the roof · Due Dec 15",
+                 "Buy tar · Replace the roof · Due Dec 16",
                  "Fence · Say yes or no",
                  "and 2 more"]},
       {"heading": "On the Work page",
        "lines": ["4 to decide: Gate latch, Stain colour, Post height, and 1 more",
-                 "4 changes held for you", "8 agent changes on your items"]}],
+                 "8 agent changes on your items"]}],
     "reminders": [{"ref": "W-14", "text": "Paint the gate"}]},
    {"person_id": "<bob>", "name": "Bob",
     "sections": [
       {"heading": "New since Dec 12",
-       "lines": ["Fence · Proposed by writer-t (self-declared: checker)"]},
+       "lines": ["Fence · Proposed by Alice"]},
       {"heading": "Needs you", "lines": ["Fence · Say yes or no"]},
       {"heading": "On the Work page", "lines": ["1 agent change on your items"]}],
     "reminders": []}]}
@@ -764,7 +790,7 @@ words.
   it comes after, its ask ("Waits on <party>, asked <date>"), and its flag, else "Late".
 - `On the Work page`: counts, each left out at zero: decisions they can make now, with
   the first three by title ("4 to decide: Gate latch, Stain colour, Post height, and 1
-  more"), captures to file, changes held for them, agent changes on their items.
+  more"), captures to file, agent changes on their items.
 - `Tokens expiring`: "<name>: rotate it on the Settings page".
 
 A section shows three lines, then "and n more". A title longer than one line on a phone
@@ -790,20 +816,20 @@ What the sync job changes:
 
 ### `POST /api/ext/v1/tracker/items/{ref}/done` and `/undone` (scope `notices:reply`)
 
-Body `{"person_id", "event_id", "at"}`, all required. Reply `{"ref", "status", "state"}`
-with `status` the item's status after the call and `state` `applied` or `held`:
+Body `{"person_id", "event_id", "at"}`, all required. Reply `{"ref", "status"}` with
+`status` the item's status after the call (v1.19.0; before, the reply also had `state`):
 
 ```json
-{"ref": "W-3", "status": "done", "state": "applied"}
+{"ref": "W-3", "status": "done"}
 ```
 
 Idempotent on `event_id`: a retried send gets the same reply and lands once; an
 `event_id` already used by another kind of event (a capture, a tick, an untick) is
 refused with 422. A tick marks a task or project done, never a decision (422): a decision
-settles on the Work page. A tick marks the item done as that person with channel
-`notice`; an untick reverses that person's own tick when nothing changed the item since,
-else it is held for that person with both values (so an untick of an item that person
-never ticked answers `held`, with the status unchanged). A person who neither owns nor
+settles with a choice, on the Work page or through `choose_work_option`. A tick marks the item done as that person with channel
+`notice`; an untick reopens an item that is still done, to the status it had before
+that person's tick (else before its newest Done), and changes nothing when the item is
+not done. A person who neither owns nor
 does the item gets 403; an unknown ref 404; a rule refusal (open work under it) 422.
 Changes are stamped when they land; `at` (the phone's time) is kept with the event.
 

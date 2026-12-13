@@ -8,6 +8,10 @@ imported decided or final decision whose decider the old record does not name: i
 settles nothing and asks no one to decide, and once reopened either person decides. Reopening returns the options to
 pending; their unstarted work goes back to waiting on the choice, and started work stays
 as it is and is flagged.
+
+An agent chooses for the person its token acts for, who asked for the choice: it lands
+Final whatever the decider rule, so no one is asked to confirm it, and the decision's
+owner can undo it.
 """
 
 from collections.abc import Sequence
@@ -55,9 +59,11 @@ async def _set(
 
 
 def _person(ctx: WriteContext) -> UUID:
-    if ctx.actor.kind != "person" or ctx.actor.person_id is None:
-        raise ValidationError("Only a person chooses an option")
-    return ctx.actor.person_id
+    """The person who chooses or confirms: the writer, or the person an agent acts for."""
+    person = ctx.actor.person_id or ctx.actor.for_person_id
+    if person is None:
+        raise ValidationError("A person, or an agent for one, chooses an option")
+    return person
 
 
 async def choose_options(
@@ -95,7 +101,7 @@ async def choose_options(
         for work in descendants(option.id, items):
             if work.status in {"open", "on_hold", "proposed"}:
                 await _set(uow, recorder, work, "dropped")
-    status = landing_status(decision, chooser)
+    status = "final" if ctx.actor.kind == "agent" else landing_status(decision, chooser)
     updated = evolve(
         decision,
         status=status,
@@ -123,7 +129,7 @@ async def confirm_decision(
         (c for c in history if c.field == "status" and c.new_value == "decided"),
         None,
     )
-    if chose is not None and chose.person_id == confirmer:
+    if chose is not None and (chose.person_id or chose.for_person_id) == confirmer:
         raise ValidationError("The other person confirms a decision you chose")
     saved = await _set(uow, recorder, decision, "final")
     await recorder.save(uow)

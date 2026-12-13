@@ -5,8 +5,8 @@ every call is checked against it before anything runs, so a missing, unknown, or
 mistyped argument is refused with the field's path, as the ext routes refuse a body.
 Reads reuse chat's tracker reads. Every write takes ``why``, ``source``, ``expect`` (the
 values the agent read), ``dry_run`` (default true), and an optional self-declared
-``agent_label``, and applies, holds, or refuses each change by tier
-(``src/domain/work_tiers.py``). A dry run is the write rolled back. Filing a capture
+``agent_label``. Each applies at once, on any item, or is refused when it breaks a
+rule; nothing waits for a person. A dry run is the write rolled back. Filing a capture
 takes no ``source``: the capture is the source. A token sees only the tools its scopes
 allow.
 """
@@ -31,6 +31,7 @@ from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work.agent_writes import (
     ORDER_FIELDS,
+    AgentChooseCommand,
     AgentCreateCommand,
     AgentDateCommand,
     AgentMergeCommand,
@@ -44,6 +45,7 @@ from src.application.use_cases.work.agent_writes import (
     BatchResult,
     BatchStep,
     agent_apply_batch,
+    agent_choose,
     agent_create_item,
     agent_move_item,
     agent_place_item,
@@ -61,7 +63,6 @@ from src.domain.entities.work import (
     AGENT_LABEL_MAX,
     POSITION_MAX,
     DateKind,
-    Day,
     ItemType,
     Party,
     PartyKind,
@@ -82,6 +83,14 @@ WRITE: Final = "tracker:write"
 type Name = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    Field(pattern=r"^[^\r\n]*$"),
+]
+
+# A party's trade or license, or a place's area key: one line, trimmed; blank clears it,
+# as the Work page's forms do.
+type Line = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=200),
     Field(pattern=r"^[^\r\n]*$"),
 ]
 
@@ -106,7 +115,7 @@ class _Said(_Args):
     why: str = Field(min_length=1, description="Why the change is made.")
     dry_run: bool = Field(
         default=True,
-        description="Default true: report what would apply, be held, or be refused.",
+        description="Default true: report what would apply or be refused, and keep nothing.",
     )
     agent_label: str | None = Field(
         default=None,
@@ -176,14 +185,6 @@ class CreateArgs(_Write):
     fields: AgentFields = Field(
         default_factory=AgentFields, description="Other fields, as update_work_item."
     )
-    proposed: bool = Field(
-        default=False,
-        description=(
-            "Default false: a task applies at once. True when the source does not "
-            "state the task plainly: it lands Proposed, out of open counts until an "
-            "owner says yes."
-        ),
-    )
 
 
 class DateArgs(_Write):
@@ -191,6 +192,23 @@ class DateArgs(_Write):
     kind: DateKind
     value: date | None = Field(description="YYYY-MM-DD or null.")
     expect: date | None = Field(default=None, description="The date you read.")
+
+
+class ChooseArgs(_Write):
+    decision: Ref
+    options: list[Ref] = Field(
+        default_factory=list,
+        description=(
+            "The chosen options' refs: one for a pick-one decision, one or more for "
+            "pick-any; none for a decision with no options, which needs outcome."
+        ),
+    )
+    outcome: str | None = Field(
+        default=None, description="What was decided, in words; optional with options."
+    )
+
+    def command(self) -> AgentChooseCommand:
+        return AgentChooseCommand(self.decision, self.options, self.outcome)
 
 
 class BlockerArgs(_Write):
@@ -204,15 +222,14 @@ class _RecordArgs(_Write):
         default=None, description="Its other names, all of them: the list is replaced."
     )
 
-    def changes(self, parent: str) -> dict[str, object]:
-        """The fields the call names, ``parent`` as ``part_of``."""
-        sent = self.model_dump(
-            include={"name", "other_names", "kind", parent}, exclude_unset=True
-        )
+    def changes(self) -> dict[str, object]:
+        """The record's fields the call names; a blank line clears its field."""
+        sent = self.model_dump(include=set(_RECORD_FIELDS), exclude_unset=True)
         if "other_names" in sent:
             sent["other_names"] = tuple(sent["other_names"] or ())
-        if parent in sent:
-            sent["part_of"] = sent.pop(parent)
+        for f in _LINES:
+            if f in sent:
+                sent[f] = sent[f] or None
         return sent
 
 
@@ -224,6 +241,23 @@ class PartyArgs(_RecordArgs):
     kind: PartyKind | None = None
     member_of: RecordKey | None = Field(
         default=None, description="The group it is a member of; null for none."
+    )
+    trade: Line | None = Field(default=None, description="Its trade; null for none.")
+    license: Line | None = Field(
+        default=None, description="Its license number; null for none."
+    )
+    reach_by: RecordKey | None = Field(
+        default=None, description="The party to reach it through; null for none."
+    )
+    referred_by: RecordKey | None = Field(
+        default=None, description="The party that referred it; null for none."
+    )
+    person_id: UUID | None = Field(
+        default=None,
+        description=(
+            "The household person this party is, so a task it does reaches their "
+            "list; null for none."
+        ),
     )
 
     @model_validator(mode="after")
@@ -239,6 +273,10 @@ class PlaceArgs(_RecordArgs):
     part_of: RecordKey | None = Field(
         default=None, description="The place it is part of; null for none."
     )
+    area_key: Line | None = Field(
+        default=None,
+        description="The key of the plan area its work counts toward; null for none.",
+    )
 
     @model_validator(mode="after")
     def _adds_or_changes(self) -> Self:
@@ -246,12 +284,17 @@ class PlaceArgs(_RecordArgs):
         return self
 
 
+_LINES: Final = frozenset({"trade", "license", "area_key"})
 _RECORD_FIELDS: Final = frozenset({
     "name",
     "other_names",
     "kind",
     "member_of",
+    "reach_by",
+    "referred_by",
+    "person_id",
     "part_of",
+    *_LINES,
 })
 
 
@@ -275,6 +318,9 @@ class ItemPlaceArgs(_Write):
     place: RecordKey
 
 
+_PHASE_FIELDS: Final = frozenset({"name", "position", "starts_on", "ends_on"})
+
+
 class _PhaseFields(_Args):
     phase: RecordKey | None = Field(
         default=None,
@@ -290,11 +336,16 @@ class _PhaseFields(_Args):
         le=POSITION_MAX,
         description="Its place in the order of phases, from 0.",
     )
-    date: Day | None = Field(default=None, description="YYYY-MM-DD, or null for none.")
+    starts_on: date | None = Field(
+        default=None, description="The day it starts, YYYY-MM-DD; null for none."
+    )
+    ends_on: date | None = Field(
+        default=None, description="The day it ends, YYYY-MM-DD; null for none."
+    )
 
     @model_validator(mode="after")
     def _adds_or_changes(self) -> Self:
-        sent = self.model_fields_set & {"name", "position", "date"}
+        sent = self.model_fields_set & _PHASE_FIELDS
         if self.phase is None and (self.name is None or self.position is None):
             raise ValueError("A new phase needs name and position")
         if self.phase is not None and not sent:
@@ -305,7 +356,7 @@ class _PhaseFields(_Args):
         return self
 
     def command(self, ctx: WriteContext) -> AgentRecordCommand:
-        sent = self.model_dump(include={"name", "position", "date"}, exclude_unset=True)
+        sent = self.model_dump(include=set(_PHASE_FIELDS), exclude_unset=True)
         return AgentRecordCommand(ctx, self.phase, sent)
 
 
@@ -432,9 +483,6 @@ _DUE_AND_TARGET: Final = (
     "A firm due is a date an outside party set, with who set it and what a miss "
     "costs; a target is the owners' own date, and a missed target is never late."
 )
-_HELD: Final = (
-    "held, which waits for the person this token acts for to settle it on the Work page"
-)
 
 
 type Run = Callable[
@@ -495,12 +543,9 @@ async def _run[**P, R](
     return await runner(use_case, *a, **k)
 
 
-_WOULD: Final = {"applied": "would apply", "held": "would hold"}
-
-
-def _said(outcome: str, dry_run: bool) -> str:
-    """An outcome as a dry run reports it: what would apply or be held."""
-    return _WOULD.get(outcome, outcome) if dry_run else outcome
+def _outcome(dry_run: bool) -> str:
+    """A write's outcome: applied, or on a dry run what would apply."""
+    return "would apply" if dry_run else "applied"
 
 
 async def _item_id(key: str) -> UUID:
@@ -540,10 +585,9 @@ async def _update(
         "fields": [
             {
                 "field": f.field,
-                "outcome": _said(f.outcome, args.dry_run),
+                "outcome": _outcome(args.dry_run),
                 "old": f.old,
                 "new": f.new,
-                "reason": f.reason,
             }
             for f in result.fields
         ],
@@ -559,7 +603,6 @@ async def _create(
         parent_id=await _parent_id(args.parent),
         fields=args.fields.model_dump(exclude_unset=True),
         ctx=_ctx(args, principal),
-        proposed=args.proposed,
     )
     item = await _run(args, agent_create_item, command)
     if args.dry_run:
@@ -581,9 +624,21 @@ async def _date(
     return {
         "dry_run": args.dry_run,
         "kind": args.kind,
-        "outcome": _said(result.outcome, args.dry_run),
+        "outcome": _outcome(args.dry_run),
         "old": result.old,
         "new": result.new,
+    }
+
+
+async def _choose(
+    args: ChooseArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    decision = await _run(args, agent_choose, _ctx(args, principal), args.command())
+    return {
+        "dry_run": args.dry_run,
+        "outcome": _outcome(args.dry_run),
+        "ref": format_ref(decision.ref),
+        "status": decision.status,
     }
 
 
@@ -599,46 +654,52 @@ async def _blocker(
 
 
 def _record(
-    result: AgentRecordResult[Party] | AgentRecordResult[Place],
-    parent: str,
-    dry_run: bool,
+    result: AgentRecordResult[Party] | AgentRecordResult[Place], dry_run: bool
 ) -> dict[str, object]:
     record = result.record
-    up = result.part_of
+    own: dict[str, object] = (
+        {
+            "kind": record.kind,
+            "trade": record.trade,
+            "license": record.license,
+            "person_id": str(record.person_id) if record.person_id else None,
+        }
+        if isinstance(record, Party)
+        else {"area_key": record.area_key}
+    )
     return {
         "id": None if dry_run and result.added else str(record.id),
         "name": record.name,
-        **({"kind": record.kind} if isinstance(record, Party) else {}),
         "other_names": list(record.other_names),
-        parent: {"id": str(up.id), "name": up.name} if up else None,
+        **own,
+        **{
+            name: {"id": str(r.id), "name": r.name} if r else None
+            for name, r in result.linked.items()
+        },
     }
 
 
 async def _set_party(
     args: PartyArgs, principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
-    command = AgentRecordCommand(
-        _ctx(args, principal), args.party, args.changes("member_of")
-    )
+    command = AgentRecordCommand(_ctx(args, principal), args.party, args.changes())
     result = await _run(args, agent_set_party, command)
     return {
         "dry_run": args.dry_run,
         "added": result.added,
-        "party": _record(result, "member_of", args.dry_run),
+        "party": _record(result, args.dry_run),
     }
 
 
 async def _set_place(
     args: PlaceArgs, principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
-    command = AgentRecordCommand(
-        _ctx(args, principal), args.place, args.changes("part_of")
-    )
+    command = AgentRecordCommand(_ctx(args, principal), args.place, args.changes())
     result = await _run(args, agent_set_place, command)
     return {
         "dry_run": args.dry_run,
         "added": result.added,
-        "place": _record(result, "part_of", args.dry_run),
+        "place": _record(result, args.dry_run),
     }
 
 
@@ -714,7 +775,8 @@ def _phase(phase: Phase, *, unsaved: bool = False) -> dict[str, object]:
         "id": None if unsaved else str(phase.id),
         "name": UserData(phase.name),
         "position": phase.position,
-        "date": phase.date.isoformat() if phase.date else None,
+        "starts_on": phase.starts_on.isoformat() if phase.starts_on else None,
+        "ends_on": phase.ends_on.isoformat() if phase.ends_on else None,
     }
 
 
@@ -741,7 +803,7 @@ async def _set_phase(
 
 def _moved(result: AgentMoveResult, dry_run: bool) -> dict[str, object]:
     return {
-        "outcome": _said(result.outcome, dry_run),
+        "outcome": _outcome(dry_run),
         "ref": format_ref(result.item.ref),
         "type": result.item.type,
         "status": result.item.status,
@@ -759,7 +821,7 @@ async def _move(
 
 
 def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, object]:
-    outcome = _said("applied", dry_run)
+    outcome = _outcome(dry_run)
     match result:
         case AgentRecordResult():
             return {
@@ -787,7 +849,7 @@ def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, ob
         case AgentMergeResult():
             return {
                 "kind": "merge_work_item",
-                "outcome": _said(result.outcome, dry_run),
+                "outcome": outcome,
                 "ref": format_ref(result.item.ref),
                 "into": result.into,
             }
@@ -843,13 +905,15 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     ),
     _tool(
         "update_work_item",
-        "Change an item's fields. Status on open work (open, on_hold, done), the doer, "
-        "waits, a firm due, lead time, a project's phase_id (list_work_phases) and "
-        "priority, and a step's position among its siblings apply at once; owner, title, target, area, "
-        "sharing, drop, and decision settings are held for the person this token acts "
-        "for, notes included (a notes rewrite waits for that person's yes). Pass expect with the values you "
-        "read: a stale field is held. Dates use set_work_date. Report each field's "
-        f"outcome to the person: applied; {_HELD}; or refused, with its reason. "
+        "Change an item's fields: status, title, owner, doer, waits, dates of the "
+        "item's own (asked_on, expect_by, target, firm_due), lead time, area, sharing, "
+        "notes, a decision's settings, a project's phase_id (list_work_phases) and "
+        "priority, and a step's position among its siblings. Every change applies at "
+        "once, on any item, whoever owns it; its owner can undo it on the Work page. "
+        "A status move the tracker never makes (a decision to done, out of merged, to "
+        "or from decided or final) refuses the call, and nothing is kept. Pass expect "
+        "with the values you read: the change log keeps them beside the value "
+        "replaced. Dates use set_work_date. Report each field's outcome to the person. "
         f"{_DUE_AND_TARGET} {_NO_FIGURES} {_SAY_FIRST} {_SOURCE} {_REFUSED}",
         WRITE,
         UpdateArgs,
@@ -858,12 +922,10 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     ),
     _tool(
         "add_work_item",
-        "Add an item. A task applies at once under its parent; a project, decision, or "
-        "option lands Proposed until an owner says yes. Set proposed for a task the "
-        "source does not state plainly: it lands Proposed too, as does any item with a "
-        "field in fields that update_work_item holds, notes included. Tell the person "
-        "the status it "
-        f"lands at. {_DUE_AND_TARGET} {_NO_FIGURES} {_WRITE}",
+        "Add an item: it lands open at once. A project or decision with no "
+        "owner_person_id in fields is owned by the person this token acts for. Tell "
+        "the person what you added. "
+        f"{_DUE_AND_TARGET} {_NO_FIGURES} {_WRITE}",
         WRITE,
         CreateArgs,
         _create,
@@ -872,11 +934,25 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "set_work_date",
         "Set, move, or clear one of an item's dates (start, finish, booked, started), "
-        "with the source that states it. A move needs a why. Report the outcome to the "
-        f"person: applied, or {_HELD}. {_WRITE}",
+        "with the source that states it. Applies at once; pass expect with the date "
+        f"you read, which the change log keeps. {_WRITE}",
         WRITE,
         DateArgs,
         _date,
+        writes=True,
+    ),
+    _tool(
+        "choose_work_option",
+        "Record a decision's choice, when a person asks you to: the chosen options are "
+        "decided, the others and their unstarted work are dropped, and the decision "
+        "lands Final, whatever its decider rule: the person who asked is the source. "
+        "A decision with no "
+        "options takes outcome in words. Applies at once; the decision's owner can "
+        "undo it on the Work page, which reopens the decision. Tell the person the "
+        f"status it landed at. {_TITLES} {_WRITE}",
+        WRITE,
+        ChooseArgs,
+        _choose,
         writes=True,
     ),
     _tool(
@@ -891,7 +967,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "file_capture",
         "File one open capture of the person this token acts for, in one write: onto "
         "an existing item (item), or as a new item (type, title, and parent but for a "
-        "project), which lands Proposed until an owner says yes. The capture is the "
+        "project), which lands open. The capture is the "
         "source: its words go on the item's history and it is marked filed with the "
         "item. A capture already filed or dismissed, or another person's, is refused. "
         f"{_NO_FIGURES} {_SAY_FIRST} {_REFUSED}",
@@ -903,7 +979,9 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "set_work_party",
         "Add a party (a person, firm, agency, group, or agent) a source names, or change "
-        "one: its name, other names, kind, or the group it is a member of. Leave out "
+        "one: its name, other names, kind, the group it is a member of, trade, "
+        "license, the party to reach it through (reach_by), the party that referred "
+        "it (referred_by), or the household person it is (person_id). Leave out "
         "party to add one with a name and kind; give party (its id, name, or other "
         "name) to change the fields you name. Applies at once. A name another party "
         "already holds is refused with that party's id: change that one instead. The "
@@ -916,8 +994,9 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     ),
     _tool(
         "set_work_place",
-        "Add a place a source names, or change one: its name, other names, or the "
-        "place it is part of. Leave out place to add one with a name; give place (its "
+        "Add a place a source names, or change one: its name, other names, the place "
+        "it is part of, or the plan area its work counts toward (area_key). Leave out "
+        "place to add one with a name; give place (its "
         "id, name, or other name) to change the fields you name. Applies at once. A "
         f"name another place already holds is refused with that place's id. {_WRITE}",
         WRITE,
@@ -946,15 +1025,16 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "list_work_phases",
         "The phases of the household's work in order (by position), each with its id "
-        "and optional date. A project names its phase in search_work and get_work_item.",
+        "and optional start and end dates (starts_on, ends_on). A project names its "
+        "phase in search_work and get_work_item.",
         READ,
         NoArgs,
         _list_phases,
     ),
     _tool(
         "set_work_phase",
-        "Add a phase, or change one: its name, its position in the order, or its "
-        "date. Leave out phase to add one with a name and position; give phase (its "
+        "Add a phase, or change one: its name, its position in the order, or the "
+        "days it starts and ends (an end before the start is refused). Leave out phase to add one with a name and position; give phase (its "
         "id or name) to change the fields you name. Applies at once. A name another "
         "phase already holds is refused with that phase's id. A phase is never "
         f"removed. {_WRITE}",
@@ -966,16 +1046,13 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "move_work_item",
         "Move an item under another parent, or change its type (a project has no "
-        "parent; every other item has one). The item keeps its ref. Applies at once, "
-        "except when it changes who owns the item and the item's owner is not the "
-        "person this token acts for: then it is held for that owner (outcome held). "
-        "What no longer fits is cleared, each as a recorded change: an owner off a "
-        "task or option, a position off a project or an item that leaves its parent, "
-        "and a phase and priority off anything but a project. A step made a project "
-        "or decision keeps its owner. Open work made a "
-        "project, decision, or option lands Proposed, waiting for its owner's yes; "
-        "tell the person so. A done item never becomes a decision or option. "
-        f"{_TITLES} {_WRITE}",
+        "parent; every other item has one). The item keeps its ref and status. "
+        "Applies at once, on any item, whoever owns it. What no longer fits is "
+        "cleared, each as a recorded change: an owner off a task or option, a "
+        "position off a project or an item that leaves its parent, and a phase and "
+        "priority off anything but a project. A step made a project or decision keeps "
+        "its owner, else the person this token acts for owns it. A done item never "
+        f"becomes a decision or option. {_TITLES} {_WRITE}",
         WRITE,
         MoveArgs,
         _move,
@@ -988,14 +1065,11 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "which stays), and an item's phase, priority, or position (update_work_item "
         "with only those fields). All or nothing in one transaction: if one is "
         "refused, none is kept, and the error names it as changes.<index>. No other "
-        "kind or field is taken. Each change applies at once, except a move or merge "
-        "of an item owned by someone other than the person this token acts for, "
-        "which changes who owns it: that is held for the item's owner. A move that "
-        "makes open work a project, decision, or option lands it Proposed, as "
-        "move_work_item does. Report each change's outcome. A dry run reports "
-        "each change's result. To take a batch back, send another with the old "
-        "values (a dry run of the first shows them); each item's part also undoes "
-        f"on its owner's review page. {_TITLES} {_WRITE}",
+        "kind or field is taken. Each change applies at once, as move_work_item and "
+        "update_work_item do. A dry run reports each change's result. To take a batch "
+        "back, send another with the old values (a dry run of the first shows them); "
+        "each item's part also undoes on its owner's review page. "
+        f"{_TITLES} {_WRITE}",
         WRITE,
         BatchArgs,
         _batch,

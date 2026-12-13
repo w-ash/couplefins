@@ -752,11 +752,11 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given a flagged line, then it names the date that passed and the next step ("Finish date Nov 27 passed. Still on? New date?"), in the same words as the project page and the daily notice; a started date never raises it
 - Given open items (not settled history: no decided or final decision, no chosen option) whose statuses came from the import and were not changed since, then the page says so in one line ("40 statuses come from the import of Dec 11, not yet checked") instead of on each line; a line names who set its status only when that was the other person or an agent ("checker · photo · Dec 9")
 - Given a section with nothing in it, then it is not shown and one closing line names it ("None recorded: waits on others, firm dues.")
-- Given one of my open tasks on the first view, when I tap Done, then it is done at once and the page offers Undo; given nothing changed it since, when I tap Undo, then its status comes back; otherwise the undo is held for me with both values
+- Given one of my open tasks on the first view, when I tap Done, then it is done at once and the page offers Undo; when I tap Undo while it is still done, then the status it had before comes back, even when something else changed it since (v1.19.0; before, such an undo was held for me with both values)
 - Given no priority list, then one line says so with "Write one"; given a list, then the line names its writer and date with "Write a new list"
 - Given any Work page, then no item ref appears on it
-- Given changes held for me or agent changes on my items, then the page counts them and links to the review page
-- Given a capture from my daily notice (v1.17.8), when I file it as a new task under a project or onto an existing item, then it leaves Captured and the item's history shows its words; an agent acting for me may file it too, and its new item lands Proposed
+- Given agent changes on my items, then the page counts them and links to the review page (v1.19.0: nothing is held, so there is no held count)
+- Given a capture from my daily notice (v1.17.8), when I file it as a new task under a project or onto an existing item, then it leaves Captured and the item's history shows its words; an agent acting for me may file it too, and its new item lands open (v1.19.0; Proposed before)
 - Given Bob has open captures (v1.17.8), then my Captured section folds them behind one line ("2 of Bob's to file") that opens to the list, each marked "Bob's"; when I file or dismiss one as I do my own, then the record names me as the writer and "Captured by Bob on the daily notice" with its date as the source
 - Given I filed or dismissed one of Bob's captures in the last 7 days (v1.17.8), then both our Captured sections show it with what was done ("Alice filed it onto Buy posts") and Undo; when either of us taps Undo, then the capture goes back to Bob's Captured list in one write, and a task the filing made is dropped
 - Given an agent acting for me (v1.17.8), then it reads and files only my captures; Bob's are refused to it
@@ -801,20 +801,24 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-7** (v1.17.5): As a partner, I want to settle changes held for me and undo agents' changes on my items, so that agents never change what matters without me.
 
-- Given `/work/review`, then Held for you lists each change an agent asked for, with the record, the change, the agent, its source, the date, and its why
-- Given a held change that was stale when the agent wrote it, then it shows both values: what the agent read and what the field holds now
-- Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
+*Superseded in part (v1.19.0): agent writes apply at once and nothing is held, so the settling criteria below are history. The undo criteria stand.*
+
+- (Superseded v1.19.0) Given `/work/review`, then Held for you lists each change an agent asked for, with the record, the change, the agent, its source, the date, and its why
+- (Superseded v1.19.0) Given a held change that was stale when the agent wrote it, then it shows both values: what the agent read and what the field holds now
+- (Superseded v1.19.0) Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
 - Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved; an item it added as Proposed is a proposal, not an agent change: it shows once, under Proposed for you, and no count takes it as an agent change
 - Given an agent change on my items, when I undo it and the agent's values are still there, then the values it replaced come back
 - Given an open item an agent added, when I undo it under Agent changes, then it is dropped as a No drops it, with the change recorded
-- Given a Proposed item an agent added from one of my captures, when I (or Bob) answer No under Proposed for you, then it is dropped and the capture goes back to my Captured list in the same write, with both recorded; when I answer Yes, then the capture stays filed
+- Given a Proposed item an agent added from one of my captures before v1.19.0, when I (or Bob) answer No under Proposed for you, then it is dropped and the capture goes back to my Captured list in the same write, with both recorded; when I answer Yes, then the capture stays filed
 - Given an agent filed one of my captures onto an existing item, when I undo that filing, then the capture goes back to my Captured list
 - Given someone changed a field the agent set since (a Yes or No on an item it added among them), then the page shows both values, the agent's and the current one, and no Undo; an undo sent anyway writes nothing
 - Given an agent change on an item Bob owns, when I try to undo it, then it is refused: the item's owner undoes it (either of us, when no one owns the item)
+- Given an agent's write moved an item I owned, or changed its owner, so that it is now Bob's, then the write is on my review page too, and I can undo it (v1.19.0)
 - Given an agent set fields that go together in one write (a wait and the date asked; a firm due, who set it, and what a miss costs), when I undo it, then all of them come back as one change
-- Given a Proposed item for me (an agent's new project, decision, option, or proposed task, or a filed capture), then Yes and No show where it does: Needs you, its project page, its decision page, and Proposed for you on `/work/review`; one tap opens it (an unowned project or decision becomes mine) or drops it, and the page offers Undo, which makes it Proposed again
-- Given my agent's change held on an item Bob owns, then that item's page shows it to Bob: what it asks against the value now, what the agent read when that differs, and that it is held for Alice; Alice applies or refuses it there or on `/work/review`, and Bob cannot
-- Given a held change was settled, then the item's history shows it applied or refused, by whom
+- Given a Proposed item for me (one a person proposed, or one an agent made before v1.19.0), then Yes and No show where it does: Needs you, its project page, its decision page, and Proposed for you on `/work/review`; one tap opens it (an unowned project or decision becomes mine) or drops it, and the page offers Undo, which makes it Proposed again
+- (Superseded v1.19.0) Given my agent's change held on an item Bob owns, then that item's page shows it to Bob: what it asks against the value now, what the agent read when that differs, and that it is held for Alice; Alice applies or refuses it there or on `/work/review`, and Bob cannot
+- (Superseded v1.19.0) Given a held change was settled, then the item's history shows it applied or refused, by whom
+- Given a change held before v1.19.0, then its history shows it withdrawn and not applied (v1.19.0)
 - Given my agent's change applied to an item Bob owns, then it is on Bob's review page, and his one-step undo restores the value it replaced
 
 **US-WORK-8** (v1.17.5): As a partner, I want the Work pages to refresh when anyone changes the tracker, so that we never work from a stale page.
@@ -836,27 +840,42 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given the agent changes a party's or place's name, other names, kind, or what it is part of, then only those fields change, at once; a place or group inside itself is refused
 - Given the agent puts an item at a place, or ends it there, then the item's places show it at once and its history records the change
 - Given an `agent-read` token, or the tracker closed, then each of these is refused and nothing changes
+- Given a source states a party's trade, license, who to reach it through, who referred it, or that it is one of us, or a place's plan area, when the agent sets it, then it applies at once and its change record names the agent, the source, and the why (v1.19.0)
 
 **US-WORK-11** (v1.19.0): As a partner, I want my agent to put our projects in phases with a priority and the steps under each in order, so that each project's list reads in the order we will do it.
 
-- Given an agent acting for me, when it adds a phase with a name and a place in the order, then the phases read back in that order, each with its date when it has one
+- Given an agent acting for me, when it adds a phase with a name and a place in the order, then the phases read back in that order, each with its start and end dates when it has them; an end before the start is refused
 - Given a project, when the agent puts it in a phase with a priority (must, should, could, or won't), then the project's phase and priority show on its record at once; given a step, then a phase or priority on it is refused
 - Given the steps under a project, when the agent gives each a position, then each keeps it; given a project, then a position on it is refused
 - Given an item, when the agent moves it under another project or changes its type, then it keeps its ref, and what no longer fits (its position, or a phase and priority, or an owner) is cleared and recorded
 - Given a batch of phases, moves, and order fields, when one change is refused, then none is kept and the agent is told which; given a dry run, then each change's result is reported and nothing is kept
 - Given an agent's move or order change on my item, when I undo it on the review page, then the item goes back where it was, with what the move cleared
-- Given an agent acting for me moves or merges an item Bob owns, then it is held for Bob, who applies or refuses it; given it moves my own item under Bob's project, then it applies at once and Bob is asked nothing
+- (Superseded: rewritten below before release) Given an agent acting for me moves or merges an item Bob owns, then it is held for Bob, who applies or refuses it; given it moves my own item under Bob's project, then it applies at once and Bob is asked nothing
+- Given an agent acting for me moves or merges any item, mine or Bob's, then it applies at once, and the item's owner before the move can undo it on the review page
 - Given an agent's merge of my item, when I undo it on the review page, then the item is back as it was, with its former IDs, unless the item it merged into has merged on since
-- Given an agent rewrites an item's notes, then the rewrite waits for my yes
+- (Superseded: rewritten below before release) Given an agent rewrites an item's notes, then the rewrite waits for my yes
+- Given an agent rewrites an item's notes, then the rewrite applies at once, and the item's owner can undo it
 - Given an `agent-read` token, or the tracker closed, then each of these writes is refused and nothing changes
 
 **US-WORK-12** (v1.19.0): As a partner, I want to say yes to everything one agent has waiting for me in one step, so that I approve a large rework after one review instead of one tap per change.
+
+*Superseded before release (v1.19.0): agent writes apply at once and nothing waits for a yes, so there is nothing to say yes to. Yes to all was removed with the held changes; US-WORK-13 states what replaces it.*
 
 - Given an agent has Proposed items and held changes waiting for me, then the review page shows, for that agent, how many of each, and "Yes to all" with the total
 - Given I choose "Yes to all", then a confirm gives the count before anything happens; when I confirm, every one of them takes effect together
 - Given one of them changed since the agent asked, or a rule now refuses it, then none takes effect and the page names the one that failed
 - Given a change held for Bob, then it is not in my "Yes to all"
 - Given I said yes to all, then each change is recorded as mine, with the agent's why and source
+
+**US-WORK-13** (v1.19.0): As a partner, I want what I ask my agent to change to be changed at once, on any item either of us owns, so that neither of us spends time approving it a second time.
+
+- Given an agent acting for me sets a field, a date, a status, an owner, notes, a move, or a merge, on my item or Bob's, then it applies at once, and the reply says it applied
+- Given the change breaks a rule (a decision marked done, an owner on a task, a loop, a merged item changed back), then it is refused with its reason, and nothing changes
+- Given the agent read an older value than the one stored, then the change still applies, and its record keeps the value the agent read beside the value it replaced
+- Given an agent adds a project or decision and names no owner, then it lands open and is mine
+- Given an agent change applied, then it is on the review page of the item's owner (and of its owner before, when the change moved it or changed its owner), with an Undo
+- Given a Proposed item left from before, then the agent may open it or drop it at once
+- Given I ask the agent to record a decision's choice, then the chosen options are decided and the rest dropped at once, and the decision lands Final, even one we both decide, so Bob is asked nothing; the decision's owner can undo it, which reopens the decision
 
 ### Asking Questions (v1.5.x)
 

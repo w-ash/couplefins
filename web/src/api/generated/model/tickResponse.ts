@@ -8,5 +8,4 @@
 export interface TickResponse {
   ref: string;
   status: string;
-  state: string;
 }

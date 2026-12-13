@@ -449,7 +449,8 @@ class PhaseRepository(_TrackerRepository[Phase, WorkPhaseModel]):
             id=UUID(model.id),
             name=model.name,
             position=model.position,
-            date=optional_date(model.date),
+            starts_on=optional_date(model.starts_on),
+            ends_on=optional_date(model.ends_on),
         )
 
     @staticmethod
@@ -458,7 +459,8 @@ class PhaseRepository(_TrackerRepository[Phase, WorkPhaseModel]):
             id=str(entity.id),
             name=entity.name,
             position=entity.position,
-            date=optional_iso(entity.date),
+            starts_on=optional_iso(entity.starts_on),
+            ends_on=optional_iso(entity.ends_on),
         )
 
     async def list_all(self) -> list[Phase]:

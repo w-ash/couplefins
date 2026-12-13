@@ -135,11 +135,11 @@ describe("the decider in the change log", () => {
 });
 
 describe("changeState", () => {
-  it("says who a held change waits on, and who settled one and how", () => {
+  it("says a change was withdrawn, and who settled one and how", () => {
     expect(changeState(makeChange(), names)).toBeNull();
-    expect(
-      changeState(makeChange({ state: "held", for_person_id: "p1" }), names),
-    ).toBe("Held for Alice");
+    expect(changeState(makeChange({ state: "withdrawn" }), names)).toBe(
+      "Withdrawn, not applied",
+    );
     expect(
       changeState(
         makeChange({

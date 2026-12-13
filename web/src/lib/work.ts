@@ -331,20 +331,20 @@ export function changeAuthor(
 }
 
 /**
- * Where a change stands, when it did not simply apply: held for whom, undone, or
- * settled by whom and how. Null for an applied change.
+ * Where a change stands, when it did not simply apply: undone, withdrawn, or settled
+ * by whom and how. Null for an applied change.
  */
 export function changeState(
   change: Pick<
     ChangeResponse,
-    "state" | "for_person_id" | "settled_by_person_id" | "settled_outcome"
+    "state" | "settled_by_person_id" | "settled_outcome"
   >,
   names: Map<string, string>,
 ): string | null {
   const name = (id: string | null) => (id && names.get(id)) || "either of us";
   switch (change.state) {
-    case "held":
-      return `Held for ${name(change.for_person_id)}`;
+    case "withdrawn":
+      return "Withdrawn, not applied";
     case "undone":
       return "Undone";
     case "settled":

@@ -83,13 +83,13 @@ async def test_a_new_decision_a_person_files_is_theirs() -> None:
     assert (item.status, item.owner_person_id) == ("open", ALICE.id)
 
 
-async def test_an_agent_files_a_new_item_proposed() -> None:
+async def test_an_agent_files_a_new_item_open_and_owned() -> None:
     capture = make_capture()
     uow = _uow(capture)
     item = await file_capture(
         uow, make_agent_context(), capture.id, NewItem("project", "Gate")
     )
-    assert (item.status, item.owner_person_id) == ("proposed", None)
+    assert (item.status, item.owner_person_id) == ("open", capture.person_id)
 
 
 async def test_an_agent_files_onto_an_item_and_changes_no_field() -> None:

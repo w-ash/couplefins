@@ -29,6 +29,7 @@ from src.application.use_cases._shared.tracker_writes import (
 )
 from src.domain.entities.person import Person
 from src.domain.entities.work import (
+    CLOSED_STATUSES,
     ITEM_STATUSES,
     OPEN_STATUSES,
     ItemType,
@@ -65,16 +66,17 @@ async def update_item(
 
     The item's row is locked for the write. A person's write applies even when the
     value they read has since changed; the change keeps the value it replaced and the
-    value they read (``expect``). A person who says yes to a Proposed project or
-    decision with no owner owns it. A person's No to a Proposed item an agent filed
-    from a capture puts the capture back on its person's Captured list.
+    value they read (``expect``). An agent's write applies the same way. Whoever opens
+    a Proposed project or decision with no owner owns it: a person, or the person an
+    agent acts for. A No to a Proposed item an agent filed from a capture puts the
+    capture back on its person's Captured list.
     """
     recorder = ChangeRecorder.start(ctx)
     item = await require_item_for_update(uow, item_id)
     saved = await apply_item_changes(
         uow, recorder, item, _owned_on_yes(ctx, item, changes), expect
     )
-    if ctx.actor.kind == "person" and _is_no(item, changes):
+    if _is_no(item, changes):
         await _no_reopens_capture(uow, recorder, item)
     await recorder.save(uow)
     await uow.commit()
@@ -123,8 +125,18 @@ def reopen_capture(
     capture: WorkCapture,
 ) -> WorkCapture:
     """The capture filed onto the item, open again and no longer filed, with both
-    changes recorded as the reversal of the filing. The caller saves it."""
+    changes recorded as the reversal of the filing, when the writer may act on the
+    capture. The caller saves it."""
     check_capture_actor(recorder.ctx.actor, capture)
+    return _reopened(recorder, item, filing, capture)
+
+
+def _reopened(
+    recorder: ChangeRecorder,
+    item: WorkItem,
+    filing: TrackerChange,
+    capture: WorkCapture,
+) -> WorkCapture:
     recorder.record(ITEMS, item.id, "capture", capture.text, None, reverses=filing.id)
     recorder.record(
         CAPTURES,
@@ -151,6 +163,7 @@ async def _no_reopens_capture(
             c
             for c in await uow.tracker_changes.list_for_records([item.id])
             if c.field == "capture"
+            and c.new_value is not None
             and c.record_table == ITEMS
             and c.actor_kind == "agent"
             and c.state == "applied"
@@ -164,22 +177,25 @@ async def _no_reopens_capture(
     )
     if capture.filed_item_id != item.id:
         return
-    await uow.captures.save(reopen_capture(recorder, item, filing, capture))
+    # A No by anyone, either person's agent included, reopens it: the capture goes
+    # back with the item it was filed as.
+    await uow.captures.save(_reopened(recorder, item, filing, capture))
 
 
 def _owned_on_yes(
     ctx: WriteContext, item: WorkItem, changes: Mapping[str, object]
 ) -> Mapping[str, object]:
-    """The changes, with the person as owner when they open an unowned Proposed project
-    or decision."""
+    """The changes, with the writer's person as owner when they open an unowned
+    Proposed project or decision."""
     opens = item.status == "proposed" and changes.get("status") in OPEN_STATUSES
+    person = ctx.actor.person_id or ctx.actor.for_person_id
     if (
         opens
-        and ctx.actor.person_id is not None
+        and person is not None
         and item.type in {"project", "decision"}
         and changes.get("owner_person_id", item.owner_person_id) is None
     ):
-        return {**changes, "owner_person_id": ctx.actor.person_id}
+        return {**changes, "owner_person_id": person}
     return changes
 
 
@@ -358,6 +374,13 @@ async def unmerge(
         return None
     was = parse_literal(status.old_value or "", ITEM_STATUSES, "status")
     restored = patched(absorbed, {"status": was, "merged_into_id": None})
+    parent = (
+        await uow.work_items.get_by_id(absorbed.parent_id)
+        if absorbed.parent_id
+        else None
+    )
+    if parent is not None and parent.status == "merged" and was not in CLOSED_STATUSES:
+        return None  # its parent was merged since: it cannot open under it
     for former in moved_ids:
         await uow.former_ids.move(former, absorbed.id)
     saved = await uow.work_items.save(restored)

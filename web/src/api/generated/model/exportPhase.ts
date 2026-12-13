@@ -6,11 +6,12 @@
  */
 
 /**
- * A phase, in order by position, with its optional date.
+ * A phase, in order by position, with its optional start and end dates.
  */
 export interface ExportPhase {
   id: string;
   name: string;
   position: number;
-  date: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
 }

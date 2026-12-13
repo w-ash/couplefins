@@ -33,6 +33,8 @@ def test_field_writes_keep_figures_out_and_dates_apart(name: str) -> None:
     assert "a missed target is never late" in text
 
 
-@pytest.mark.parametrize("name", ["update_work_item", "set_work_date"])
-def test_held_outcomes_name_who_settles(name: str) -> None:
-    assert "settle it on the Work page" in TOOLS[name].description
+@pytest.mark.parametrize("name", list(WRITES))
+def test_no_write_says_it_waits_for_a_person(name: str) -> None:
+    text = TOOLS[name].description
+    assert "held" not in text
+    assert "Proposed" not in text

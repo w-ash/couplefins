@@ -10,7 +10,7 @@ export type ChangeState = typeof ChangeState[keyof typeof ChangeState];
 
 export const ChangeState = {
   applied: 'applied',
-  held: 'held',
   settled: 'settled',
   undone: 'undone',
+  withdrawn: 'withdrawn',
 } as const;

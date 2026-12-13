@@ -392,11 +392,11 @@ for (const vp of VIEWPORTS) {
       await noRef(page);
     });
 
-    test("held changes settle and agent changes undo", async () => {
+    test("agent changes apply at once and undo", async () => {
       test.setTimeout(60_000);
       const padTitle = data.t("Pour the pad");
       const ref = await agentRef(padTitle);
-      // A title change is held for Alice; a status change applies at once.
+      // A title change and a status change both apply at once.
       await tool("update_work_item", {
         item: ref,
         changes: { title: data.t("Level the pad") },
@@ -411,47 +411,26 @@ for (const vp of VIEWPORTS) {
         source: "weather text",
         dry_run: false,
       });
-      // A write from a stale read is held with both values.
-      await tool("update_work_item", {
-        item: ref,
-        changes: { status: "done" },
-        expect: { status: "open" },
-        why: data.t("Photo of the pad"),
-        source: "photo",
-        dry_run: false,
-      });
 
       await page.goto("/work");
-      await page.getByRole("link", { name: /held for you/ }).click();
+      await page
+        .getByRole("link", { name: /agent changes? on your items/ })
+        .click();
       await expect(page).toHaveURL(/\/work\/review$/);
-      const held = section(page, "Held for you");
-      await expect(held).toContainText(
+      await expect(page.getByText("Held for you")).toHaveCount(0);
+      const agent = section(page, "Agent changes on your items");
+      const renamed = agent
+        .getByRole("listitem")
+        .filter({ hasText: data.t("Renamed in the builder's mail") });
+      await expect(renamed).toContainText(
         `Title: ${padTitle} → ${data.t("Level the pad")}`,
       );
-      await expect(held).toContainText("checker");
-      await expect(held).toContainText("builder's mail");
-      const stale = held
-        .getByRole("listitem")
-        .filter({ hasText: data.t("Photo of the pad") });
-      await expect(stale).toContainText(
-        "The agent read Open; it is now On hold.",
-      );
+      await expect(renamed).toContainText("checker");
+      await expect(renamed).toContainText("builder's mail");
       await shoot(page, "review", vp.name);
       await noRef(page);
 
-      await held
-        .getByRole("listitem")
-        .filter({ hasText: data.t("Renamed in the builder's mail") })
-        .getByRole("button", { name: "Apply" })
-        .click();
-      await expect(held).not.toContainText(
-        data.t("Renamed in the builder's mail"),
-      );
-      await stale.getByRole("button", { name: "Refuse" }).click();
-      await expect(held).toContainText("Nothing is held for you.");
-
       // Undo puts back the value the agent replaced.
-      const agent = section(page, "Agent changes on your items");
       const paused = agent
         .getByRole("listitem")
         .filter({ hasText: data.t("Rain all week") });
@@ -477,7 +456,7 @@ for (const vp of VIEWPORTS) {
       await expect(lead).toContainText("The agent set 3; it is now 9.");
       await expect(lead.getByRole("button", { name: "Undo" })).toHaveCount(0);
 
-      // The settled change is in the item's history with the settler.
+      // The agent's title change is in the item's history, applied.
       await page.goto(`/work/projects/${data.shed}`);
       await expect(page.locator("main")).toContainText(data.t("Level the pad"));
       const tracker = await (
@@ -485,15 +464,15 @@ for (const vp of VIEWPORTS) {
       ).json();
       const pad = tracker.items.find((i: { id: string }) => i.id === data.pad);
       expect(pad.title).toBe(data.t("Level the pad"));
+      expect(pad.status).toBe("open");
       const history = await (
         await people.alice.get(`/api/v1/work/records/${data.pad}/history`)
       ).json();
-      const settled = history.find(
-        (c: { field: string; new_value: string; state: string }) =>
-          c.field === "title" && c.state === "settled",
+      const renamedChange = history.find(
+        (c: { field: string; actor_kind: string }) =>
+          c.field === "title" && c.actor_kind === "agent",
       );
-      expect(settled.settled_by_person_id).toBe(people.aliceId);
-      expect(settled.settled_outcome).toBe("applied");
+      expect(renamedChange.state).toBe("applied");
     });
 
     test("Bob's change and an agent's change reach Alice's open page", async ({

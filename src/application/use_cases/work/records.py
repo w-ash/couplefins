@@ -27,6 +27,26 @@ from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
+async def _check_person(uow: UnitOfWorkProtocol, party: Party) -> None:
+    """Raise NotFoundError when the party's person is not a person of the household,
+    and ValidationError when another party already is that person."""
+    if party.person_id is None:
+        return
+    await require_by_id(uow.persons.get_by_id, party.person_id, "Person")
+    holder = next(
+        (
+            p
+            for p in await uow.parties.list_all()
+            if p.person_id == party.person_id and p.id != party.id
+        ),
+        None,
+    )
+    if holder is not None:
+        raise ValidationError(
+            f"{holder.name} ({holder.id}) is already that person: change that one"
+        )
+
+
 async def create_party(
     uow: UnitOfWorkProtocol,
     ctx: WriteContext,
@@ -38,6 +58,7 @@ async def create_party(
     recorder = ChangeRecorder.start(ctx)
     named = {"id": uuid4(), "name": name.strip(), "kind": kind}
     party = built(Party, **with_fields(named, fields))  # pyright: ignore[reportArgumentType]
+    await _check_person(uow, party)
     saved = await uow.parties.save(party)
     recorder.record_entity(PARTIES, None, saved, saved.id)
     await recorder.save(uow)
@@ -65,6 +86,7 @@ async def update_party(
         {**parents, updated.id: updated.member_of_id},
         "party",
     )
+    await _check_person(uow, updated)
     saved = await uow.parties.save(updated)
     recorder.record_entity(PARTIES, party, saved, saved.id)
     await recorder.save(uow)
@@ -141,7 +163,7 @@ async def update_phase(
     phase_id: UUID,
     changes: Mapping[str, object],
 ) -> Phase:
-    """Change a phase's name, position, or date; record a change per field changed."""
+    """Change a phase's name, position, start, or end; record a change per field changed."""
     recorder = ChangeRecorder.start(ctx)
     if "id" in changes:
         raise ValidationError("A phase's id never changes")

@@ -118,12 +118,13 @@ class ExportItem(BaseModel):
 
 
 class ExportPhase(Response):
-    """A phase, in order by position, with its optional date."""
+    """A phase, in order by position, with its optional start and end dates."""
 
     id: UUID
     name: str
     position: int
-    date: date | None
+    starts_on: date | None
+    ends_on: date | None
 
 
 class ExportParty(BaseModel):
@@ -439,7 +440,6 @@ class TickRequest(BaseModel):
 class TickResponse(Response):
     ref: str
     status: str
-    state: str
 
 
 class CaptureRequest(BaseModel):

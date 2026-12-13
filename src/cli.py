@@ -36,7 +36,7 @@ from src.application.use_cases.work.checks import (
     compare_with_manifest,
     run_checks,
 )
-from src.application.use_cases.work.held import undo_counts
+from src.application.use_cases.work.undo import undo_counts
 from src.domain.entities.person import Person
 from src.domain.exceptions import DomainError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol

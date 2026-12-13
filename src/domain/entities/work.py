@@ -85,7 +85,9 @@ _ChannelValues = Literal["web", "chat", "mcp", "notice", "import"]
 type Channel = _ChannelValues
 CHANNELS: tuple[Channel, ...] = get_args(_ChannelValues)
 
-_ChangeStateValues = Literal["applied", "held", "settled", "undone"]
+# ``settled`` and ``withdrawn`` are history: changes once held for a person, settled by
+# them or withdrawn when agent changes began to apply at once.
+_ChangeStateValues = Literal["applied", "settled", "undone", "withdrawn"]
 type ChangeState = _ChangeStateValues
 CHANGE_STATES: tuple[ChangeState, ...] = get_args(_ChangeStateValues)
 
@@ -430,25 +432,25 @@ class Place:
 # The largest position the database holds (a 32-bit integer).
 POSITION_MAX: Final = 2**31 - 1
 
-# A phase's field is named ``date``, so its annotation names the type by this alias.
-type Day = date
-
 
 @define(frozen=True, slots=True, kw_only=True)
 class Phase:
     """A stage of the household's work, in order by ``position``, with an optional
-    date. Projects name the phase they belong to."""
+    start and end date. Projects name the phase they belong to."""
 
     id: UUID
     name: str
     position: int
-    date: Day | None = None
+    starts_on: date | None = None
+    ends_on: date | None = None
 
     def __attrs_post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("A phase needs a name")
         if not 0 <= self.position <= POSITION_MAX:
             raise ValueError(f"A position is 0 to {POSITION_MAX}")
+        if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
+            raise ValueError("A phase ends on or after the day it starts")
 
 
 def fold_name(name: str) -> str:

@@ -1,15 +1,10 @@
-"""Held changes and undo: the human gate for agent writes.
+"""Undo: the one step that takes back an agent's write, or a person's filing.
 
-A held change waits in the change log (state ``held``) until the person its token acts
-for settles it: applied, it takes effect as that person's change; refused, nothing
-changes. Either way it moves to ``settled``, with who settled it, when, and how. A
-deploy or restart loses nothing, since the change log is the store.
-
-An agent's applied changes reach a person as writes (``by_write``): what one agent
-write did to one item is one change, to review and to undo. A write that made its item
-as Proposed reaches the person as a proposal instead (``proposes``). The item's owner
-(either person when no one owns it) undoes a write in one step: an item the agent made drops, as
-an owner's No drops a Proposed one; any other write gets back the values it replaced;
+An agent's changes apply at once and reach a person as writes (``by_write``): what one
+agent write did to one item is one change, to review and to undo. A write that made its
+item as Proposed (before agents' items landed open) reaches the person as a proposal
+instead (``proposes``). The item's owner (either person when no one owns it) undoes a
+write in one step: an item the agent made drops, as an owner's No drops a Proposed one; any other write gets back the values it replaced;
 a capture it filed goes back to its person's Captured list, as it does on that
 person's No to a Proposed item (``reopen_capture``). When anything the write set
 changed since, Undo writes nothing, and the review shows both values instead of Undo.
@@ -33,7 +28,6 @@ from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     CAPTURE_NOT_YOURS,
     CAPTURES,
-    DATES,
     ITEMS,
     ChangeRecorder,
     WriteContext,
@@ -43,25 +37,24 @@ from src.application.use_cases._shared.tracker_writes import (
     require_item_for_update,
     require_open,
 )
+from src.application.use_cases.work.decisions import reopen_decision
 from src.application.use_cases.work.items import (
     apply_move,
     capture_context,
-    merge_items,
-    move_item,
     reopen_capture,
     reviews,
     unmerge,
 )
-from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import (
-    DATE_KINDS,
     ITEM_TYPES,
     TrackerChange,
     WorkCapture,
     WorkItem,
     by_write,
+    descendants,
     format_ref,
     makes_record,
+    owner_of,
     proposes,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
@@ -94,108 +87,6 @@ async def _change(uow: UnitOfWorkProtocol, change_id: UUID) -> TrackerChange:
     return await require_by_id(uow.tracker_changes.get_by_id, change_id, "Change")
 
 
-def _settler(ctx: WriteContext, change: TrackerChange) -> UUID:
-    person = ctx.actor.person_id
-    if ctx.actor.kind != "person" or person is None:
-        raise ForbiddenError("A person settles a held change")
-    if change.for_person_id is not None and change.for_person_id != person:
-        raise ForbiddenError("This change is held for the other person")
-    return person
-
-
-async def _apply_value(
-    uow: UnitOfWorkProtocol,
-    ctx: WriteContext,
-    change: TrackerChange,
-    group: tuple[TrackerChange, ...],
-) -> None:
-    """Apply a held change's value as the settling person, through the usual rules."""
-    item_id, field, text = change.record_id, change.field, change.new_value
-    if change.record_table == DATES:
-        await set_date(
-            uow,
-            SetDateCommand(
-                item_id=item_id,
-                kind=parse_literal(field, DATE_KINDS, "date kind"),
-                value=date.fromisoformat(text) if text else None,
-                source=change.source or "",
-                ctx=ctx,
-            ),
-        )
-        return
-    value = parse_field(field, text)
-    if field in _MOVE_FIELDS:
-        item = await uow.work_items.get_by_id(item_id)
-        assert item is not None  # ruff: ignore[assert] (held changes name existing items)
-        moved = {c.field: c.new_value for c in group}
-        await move_item(
-            uow,
-            ctx,
-            item_id,
-            parse_literal(moved.get("type") or item.type, ITEM_TYPES, "type"),
-            cast(UUID | None, parse_field("parent_id", moved["parent_id"]))
-            if "parent_id" in moved
-            else item.parent_id,
-        )
-        return
-    if field == "merged_into_id":
-        await merge_items(uow, ctx, item_id, cast(UUID, value))
-        return
-    recorder = ChangeRecorder.start(ctx)
-    item = await require_item_for_update(uow, item_id)
-    await apply_item_changes(uow, recorder, item, {field: value}, {})
-    await recorder.save(uow)
-    await uow.commit()
-
-
-async def settle_change(
-    uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID, apply: bool
-) -> TrackerChange:
-    """Apply or refuse a held change, as the person it is held for."""
-    require_open(ctx)
-    change = await _change(uow, change_id)
-    if change.state != "held":
-        raise ValidationError("Only a held change is settled")
-    person = _settler(ctx, change)
-    group = await _held_with(uow, change)
-    if apply:
-        await _apply_value(uow, ctx, change, group)
-    settled = [
-        evolve(
-            c,
-            state="settled",
-            settled_by_person_id=person,
-            settled_at=ctx.at,
-            settled_outcome="applied" if apply else "refused",
-        )
-        for c in group
-    ]
-    for c in settled:
-        await uow.tracker_changes.save(c)
-    await uow.commit()
-    return next(c for c in settled if c.id == change.id)
-
-
-# A held move: its type and parent are held together and settle as one.
-_MOVE_FIELDS: Final = frozenset({"type", "parent_id"})
-
-
-async def _held_with(
-    uow: UnitOfWorkProtocol, change: TrackerChange
-) -> tuple[TrackerChange, ...]:
-    """The held change, with the other half of a held move made in the same write."""
-    if change.field not in _MOVE_FIELDS:
-        return (change,)
-    return tuple(
-        c
-        for c in await uow.tracker_changes.list_for_records([change.record_id])
-        if c.state == "held"
-        and c.field in _MOVE_FIELDS
-        and (c.at, c.actor_kind, c.token_name)
-        == (change.at, change.actor_kind, change.token_name)
-    )
-
-
 @define(frozen=True, slots=True)
 class Moved:
     """A field an agent's write set that holds another value now."""
@@ -222,11 +113,13 @@ class AgentWrite:
 @define(frozen=True, slots=True)
 class _Undo:
     """What undoing a write writes: each field's change with the value that comes
-    back, and the capture the write filed. Nothing is written when ``moved`` is set."""
+    back, the capture the write filed, and the capture a No reopened, to file again.
+    Nothing is written when ``moved`` is set."""
 
     restore: Mapping[str, tuple[TrackerChange, object]]
     filed: tuple[TrackerChange, WorkCapture] | None
     moved: tuple[Moved, ...]
+    refile: tuple[TrackerChange, WorkCapture] | None = None
 
 
 def _restore(
@@ -258,7 +151,10 @@ async def _undo_of(
         for f, (c, _) in restore.items()
         if (now := as_text(field_value(item, f))) != c.new_value
     ]
-    filing = next((c for c in write if c.field == "capture"), None)
+    # The change that filed a capture onto the item; a No's reopening of one sets none.
+    filing = next(
+        (c for c in write if c.field == "capture" and c.new_value is not None), None
+    )
     filed = None
     if filing is not None:
         if filing.value_read is None:
@@ -269,7 +165,35 @@ async def _undo_of(
         filed = (filing, capture)
         if capture.filed_item_id != item.id:
             moved.append(Moved("capture", filing.new_value, None))
-    return _Undo(restore, filed, tuple(moved))
+    return _Undo(restore, filed, tuple(moved), await _reopened_by(uow, write, moved))
+
+
+async def _reopened_by(
+    uow: UnitOfWorkProtocol, write: tuple[TrackerChange, ...], moved: list[Moved]
+) -> tuple[TrackerChange, WorkCapture] | None:
+    """The capture a No in the write reopened, with that change, to file again on
+    undo; a capture filed or dismissed since counts as moved."""
+    reopen = next(
+        (
+            c
+            for c in write
+            if c.field == "capture"
+            and c.new_value is None
+            and c.reverses_change_id is not None
+        ),
+        None,
+    )
+    if reopen is None or reopen.reverses_change_id is None:
+        return None
+    filing = await _change(uow, reopen.reverses_change_id)
+    if filing.value_read is None:
+        return None
+    capture = await require_by_id(
+        uow.captures.get_by_id, UUID(filing.value_read), "Capture"
+    )
+    if not capture.is_open:
+        moved.append(Moved("capture", None, "filed or dismissed since"))
+    return reopen, capture
 
 
 async def _apply_undo(
@@ -296,7 +220,109 @@ async def _apply_undo(
     if undo.filed is not None:
         filing, capture = undo.filed
         await uow.captures.save(reopen_capture(recorder, item, filing, capture))
+    if undo.refile is not None:
+        reopen, capture = undo.refile
+        recorder.record(
+            ITEMS,
+            item.id,
+            "capture",
+            None,
+            capture.text,
+            value_read=str(capture.id),
+            reverses=reopen.id,
+        )
+        recorder.record(
+            CAPTURES, capture.id, "filed_as", None, format_ref(item.ref),
+            reverses=reopen.id,
+        )  # fmt: skip
+        await uow.captures.save(evolve(capture, filed_item_id=item.id))
     return True
+
+
+def reviews_write(
+    person_id: UUID | None,
+    write: tuple[TrackerChange, ...],
+    item: WorkItem,
+    items: Mapping[UUID, WorkItem],
+) -> bool:
+    """Whether the person reviews an agent's write to the item: its owner now does, and
+    so does its owner before the write, when the write moved an item that was there or
+    changed its owner; either person does where there was no owner."""
+    if reviews(person_id, item, items):
+        return True
+    return not makes_record(write) and _owner_before(write, item, items) in {
+        person_id,
+        None,
+    }
+
+
+def _owner_before(
+    write: tuple[TrackerChange, ...], item: WorkItem, items: Mapping[UUID, WorkItem]
+) -> UUID | None:
+    """The item's owner before the write: its own owner then, else the owner of the
+    parent it had then (none for an item with no parent)."""
+    old = {c.field: c.old_value for c in write}  # newest first: the oldest stays
+    if "owner_person_id" not in old and "parent_id" not in old:
+        return owner_of(item, items)
+    own = old.get("owner_person_id", as_text(item.owner_person_id))
+    if own:
+        return UUID(own)
+    parent_id = old.get("parent_id", as_text(item.parent_id))
+    parent = items.get(UUID(parent_id)) if parent_id else None
+    return owner_of(parent, items) if parent else None
+
+
+async def _undo_choice(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    write_at: TrackerChange,
+    decision: WorkItem,
+    items: Mapping[UUID, WorkItem],
+) -> bool:
+    """Undo an agent's choice by reopening its decision, and mark every change the
+    choice made (on the decision, its options, and their work) undone. False, and
+    nothing written, when the decision's status changed since the choice."""
+    key = (write_at.at, write_at.token_name)
+    newest_status = next(
+        (
+            c
+            for c in await uow.tracker_changes.list_for_records([decision.id])
+            if c.field == "status" and c.state == "applied"
+        ),
+        None,
+    )
+    if newest_status is None or (newest_status.at, newest_status.token_name) != key:
+        return False
+    await reopen_decision(uow, ctx, decision.id)
+    touched = [decision.id, *(d.id for d in descendants(decision.id, items.values()))]
+    for c in await uow.tracker_changes.list_for_records(touched):
+        if c.state == "applied" and (c.at, c.token_name) == key:
+            await uow.tracker_changes.save(evolve(c, state="undone"))
+    await uow.commit()
+    return True
+
+
+async def _chosen_in(
+    uow: UnitOfWorkProtocol,
+    write: tuple[TrackerChange, ...],
+    item: WorkItem,
+    items: Mapping[UUID, WorkItem],
+) -> WorkItem | None:
+    """The decision whose choice the write is part of (on the decision or one of its
+    options), else None. A choice undoes by reopening its decision."""
+    parent = items.get(item.parent_id) if item.parent_id else None
+    decision = item if item.type == "decision" else parent
+    if decision is None or decision.type != "decision":
+        return None
+    first = write[0]
+    chose = any(
+        c.field == "status"
+        and c.new_value in {"decided", "final"}
+        and c.state == "applied"
+        and (c.at, c.token_name) == (first.at, first.token_name)
+        for c in await uow.tracker_changes.list_for_records([decision.id])
+    )
+    return decision if chose else None
 
 
 def _applied_on_items(changes: list[TrackerChange]) -> list[TrackerChange]:
@@ -307,8 +333,9 @@ async def undo_change(
     uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID
 ) -> bool:
     """Undo the write that made the change, as one change: False, and nothing written,
-    when anything it set changed since. An agent's write: only the item's owner undoes
-    it; the capture's person may also undo a write that only filed her capture. A
+    when anything it set changed since. An agent's write: the item's owner undoes it,
+    or its owner before the write (``reviews_write``); the capture's person may also
+    undo a write that only filed their capture. A
     person's filing or dismissal of a capture (the change on the capture): as
     ``check_capture_actor`` allows."""
     require_open(ctx)
@@ -328,7 +355,7 @@ async def undo_change(
     undo = await _undo_of(uow, write, item)
     person = ctx.actor.person_id
     only_filed = undo.filed[1] if undo.filed and not undo.restore else None
-    if not reviews(person, item, items) and (
+    if not reviews_write(person, write, item, items) and (
         only_filed is None or only_filed.person_id != person
     ):
         raise ForbiddenError(
@@ -336,6 +363,9 @@ async def undo_change(
             if only_filed is None
             else f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own"
         )
+    decision = await _chosen_in(uow, write, item, items)
+    if decision is not None:
+        return await _undo_choice(uow, ctx, write[0], decision, items)
     # The kept item's former-ID change stays applied: it undoes with the unmerge of
     # the item merged into it, which finds it by that state.
     undone = [c for c in write if c.field != "former_ids"]
@@ -451,15 +481,6 @@ def handling(changes: Iterable[TrackerChange]) -> TrackerChange | None:
     )
 
 
-async def held_for(uow: UnitOfWorkProtocol, person_id: UUID) -> list[TrackerChange]:
-    """Changes held for this person, newest first."""
-    return [
-        c
-        for c in await uow.tracker_changes.list_by_state("held")
-        if c.for_person_id in {person_id, None}
-    ]
-
-
 async def agent_changes_for(
     uow: UnitOfWorkProtocol, person_id: UUID
 ) -> list[AgentWrite]:
@@ -470,7 +491,7 @@ async def agent_changes_for(
     changes = [
         c
         for c in _applied_on_items(await uow.tracker_changes.list_by_actor("agent"))
-        if c.record_id in items and reviews(person_id, items[c.record_id], items)
+        if c.record_id in items
     ]
     return [
         AgentWrite(
@@ -479,7 +500,9 @@ async def agent_changes_for(
             (await _undo_of(uow, write, items[write[0].record_id])).moved,
         )
         for write in by_write(changes)
-        if not proposes(write) and any(c.field != "former_ids" for c in write)
+        if not proposes(write)
+        and any(c.field != "former_ids" for c in write)
+        and reviews_write(person_id, write, items[write[0].record_id], items)
     ]
 
 

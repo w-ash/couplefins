@@ -48,7 +48,8 @@ class WorkPhaseModel(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
-    date: Mapped[str | None] = mapped_column(String)
+    starts_on: Mapped[str | None] = mapped_column(String)
+    ends_on: Mapped[str | None] = mapped_column(String)
 
 
 class WorkItemModel(Base):

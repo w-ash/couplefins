@@ -4,12 +4,13 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { UndoDoneResponseState } from './undoDoneResponseState.ts';
+import type { ItemStatus } from './itemStatus.ts';
 
 /**
- * ``applied``: the status came back. ``held``: the item changed since, so the undo
- * waits for you on the review page with both values.
+ * The item's status after the undo, and whether the undo reopened it (False when it
+ * was no longer done).
  */
 export interface UndoDoneResponse {
-  state: UndoDoneResponseState;
+  status: ItemStatus;
+  reopened: boolean;
 }

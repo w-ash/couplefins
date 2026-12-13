@@ -20,13 +20,12 @@ from src.application.use_cases.money.snapshots import (
 )
 from src.application.use_cases.work import (
     decisions,
-    held,
     items,
     links,
     notices,
     priority_lists,
     records,
-    yes_to_all,
+    undo,
 )
 from src.application.use_cases.work.first_view import first_view, project_page
 from src.application.use_cases.work.links import SetDateCommand
@@ -45,7 +44,6 @@ from src.interface.api.schemas.money import (
 from src.interface.api.schemas.work import (
     AddLinkRequest,
     AgentChangeResponse,
-    AgentWaitingResponse,
     ChangeResponse,
     ChooseRequest,
     CreateItemRequest,
@@ -64,7 +62,6 @@ from src.interface.api.schemas.work import (
     PriorityListResponse,
     ProjectPageResponse,
     SetDateRequest,
-    SettleRequest,
     TrackerResponse,
     UndoDoneResponse,
     UndoResponse,
@@ -72,8 +69,6 @@ from src.interface.api.schemas.work import (
     UpdatePartyRequest,
     UpdatePlaceRequest,
     WorkSummaryResponse,
-    YesToAllRequest,
-    YesToAllResponse,
 )
 
 router = APIRouter(tags=["work"])
@@ -184,12 +179,11 @@ async def update_item(
 
 @router.post("/work/items/{item_id}/undo-done")
 async def undo_done(item_id: UUID, user: CurrentUser) -> UndoDoneResponse:
-    """Undo your own Done from this page. The status comes back unless the item
-    changed since; then the undo is held for you with both values."""
+    """Undo your own Done from this page: a done item reopens to the status it had
+    before; any other item stays as it is."""
     ctx = _ctx(user, "Undid a Done on the Work page")
-    return UndoDoneResponse(
-        state=await run_and_broadcast(notices.undo_done, ctx, item_id)
-    )
+    item, reopened = await run_and_broadcast(notices.undo_done, ctx, item_id)
+    return UndoDoneResponse(status=item.status, reopened=reopened)
 
 
 @router.post("/work/items/{item_id}/move")
@@ -330,43 +324,10 @@ async def update_place(
     return PlaceResponse.model_validate(place)
 
 
-@router.get("/work/held")
-async def get_held(user: CurrentUser) -> list[ChangeResponse]:
-    """Agent changes held for this person, newest first."""
-    changes = await execute_use_case(held.held_for, user.id)
-    return [ChangeResponse.model_validate(c) for c in changes]
-
-
-@router.post("/work/changes/{change_id}/settle")
-async def settle_change(
-    change_id: UUID, body: SettleRequest, user: CurrentUser
-) -> ChangeResponse:
-    why = "Applied a held change" if body.apply else "Refused a held change"
-    settled = await run_and_broadcast(
-        held.settle_change, _ctx(user, why), change_id, body.apply
-    )
-    return ChangeResponse.model_validate(settled)
-
-
-@router.get("/work/review/agents")
-async def get_waiting_by_agent(user: CurrentUser) -> list[AgentWaitingResponse]:
-    """Per agent, how many Proposed items and held changes wait for this person."""
-    waiting = await execute_use_case(yes_to_all.waiting_for, user.id)
-    return [AgentWaitingResponse.of(w) for w in waiting if w.count]
-
-
-@router.post("/work/review/yes-to-all")
-async def say_yes_to_all(body: YesToAllRequest, user: CurrentUser) -> YesToAllResponse:
-    """Say yes to everything one agent has waiting for this person, all or nothing."""
-    ctx = _ctx(user, f"Said yes to all from {body.token_name}")
-    said = await run_and_broadcast(yes_to_all.yes_to_all, ctx, body.token_name)
-    return YesToAllResponse(said_yes=said)
-
-
 @router.get("/work/agent-changes")
 async def get_agent_changes(user: CurrentUser) -> list[AgentChangeResponse]:
     """Agent writes applied to items this person owns, newest first, each one change."""
-    writes = await execute_use_case(held.agent_changes_for, user.id)
+    writes = await execute_use_case(undo.agent_changes_for, user.id)
     return [AgentChangeResponse.of(w) for w in writes]
 
 
@@ -376,7 +337,7 @@ async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
     agent's write, or a person's filing or dismissal of a capture."""
     ctx = _ctx(user, "Undid a change")
     return UndoResponse(
-        undone=await run_and_broadcast(held.undo_change, ctx, change_id)
+        undone=await run_and_broadcast(undo.undo_change, ctx, change_id)
     )
 
 

@@ -184,6 +184,64 @@ class TestParties:
             assert missing["code"] == "NOT_FOUND"
 
 
+class TestRecordFields:
+    async def test_sets_a_partys_trade_license_links_and_person_at_once(self) -> None:
+        async with mcp_app() as client:
+            auth, writer, _ = await _setup(client)
+            alice = (await client.get("/api/v1/persons/", auth=auth)).json()[0]["id"]
+            await call(client, writer, "set_work_party", name="Oak Fence Co",
+                       kind="firm", **SAID)  # fmt: skip
+            await call(client, writer, "set_work_party", name="Dana", kind="person",
+                       **SAID)  # fmt: skip
+            out = await call(
+                client, writer, "set_work_party", party="oak fence co",
+                trade="  Fencing ", license="L-1", reach_by="Dana",
+                referred_by="Dana", **SAID,
+            )  # fmt: skip
+            party = out["party"]
+            assert (party["trade"], party["license"]) == ("Fencing", "L-1")
+            assert party["reach_by"]["name"] == party["referred_by"]["name"] == "Dana"
+            me = await call(client, writer, "set_work_party", party="Dana",
+                            person_id=alice, **SAID)  # fmt: skip
+            assert me["party"]["person_id"] == alice
+            cleared = await call(client, writer, "set_work_party", party="Oak Fence Co",
+                                 trade="", reach_by=None, **SAID)  # fmt: skip
+            assert cleared["party"]["trade"] is None
+            assert cleared["party"]["reach_by"] is None
+            stored = {p["name"]: p for p in (await _tracker(client, auth))["parties"]}
+            assert stored["Oak Fence Co"]["license"] == "L-1"
+            assert stored["Dana"]["person_id"] == alice
+            history = (
+                await client.get(
+                    f"/api/v1/work/records/{party['id']}/history", auth=auth
+                )
+            ).json()
+            fields = {c["field"]: c for c in history}
+            assert fields["trade"]["source"] == "email 42"
+            assert fields["referred_by_id"]["why"] == "Named in the quote"
+
+    async def test_a_party_names_only_a_household_person(self) -> None:
+        async with mcp_app() as client:
+            _, writer, _ = await _setup(client)
+            out = await call(
+                client, writer, "set_work_party", name="Oak", kind="firm",
+                person_id="00000000-0000-0000-0000-000000000009", **SAID,
+            )  # fmt: skip
+            assert out["code"] == "NOT_FOUND"
+
+    async def test_sets_a_places_area_at_once(self) -> None:
+        async with mcp_app() as client:
+            auth, writer, _ = await _setup(client)
+            added = await call(client, writer, "set_work_place", name="Yard",
+                               area_key=" yard ", **SAID)  # fmt: skip
+            assert added["place"]["area_key"] == "yard"
+            cleared = await call(client, writer, "set_work_place", place="Yard",
+                                 area_key="", **SAID)  # fmt: skip
+            assert cleared["place"]["area_key"] is None
+            stored = (await _tracker(client, auth))["places"]
+            assert stored[0]["area_key"] is None
+
+
 class TestPlaces:
     async def test_adds_and_changes_a_place(self) -> None:
         async with mcp_app() as client:
@@ -223,6 +281,7 @@ class TestPlaces:
                     "id": None,
                     "name": "Attic",
                     "other_names": [],
+                    "area_key": None,
                     "part_of": None,
                 },
             }
@@ -235,8 +294,13 @@ class TestPlaces:
             ("set_work_place", {}, "needs name"),
             ("set_work_place", {"place": "Attic"}, "at least one field"),
             ("set_work_place", {"place": "Attic", "name": None}, "cannot be null"),
-            ("set_work_place", {"name": "Attic", "area_key": "a"}, "area_key"),
-            ("set_work_party", {"name": "X", "kind": "firm", "trade": "t"}, "trade"),
+            ("set_work_place", {"name": "Attic", "area_key": "a\nb"}, "area_key"),
+            ("set_work_party", {"name": "X", "kind": "firm", "trade": "t\nu"}, "trade"),
+            (
+                "set_work_party",
+                {"name": "X", "kind": "firm", "person_id": "x"},
+                "person_id",
+            ),
             ("set_work_party", {"name": "X", "kind": "boss"}, "kind"),
             ("set_work_place", {"name": "   "}, "name"),
             ("set_work_place", {"name": "A\nB"}, "name"),

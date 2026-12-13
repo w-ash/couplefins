@@ -105,21 +105,44 @@ class TestPhases:
             w = await _world(client)
             b = await w.call("set_work_phase", name="Phase B", position=2, **SAID)
             a = await w.call(
-                "set_work_phase", name="Phase A", position=1, date="2027-03-01", **SAID
+                "set_work_phase",
+                name="Phase A",
+                position=1,
+                starts_on="2027-03-01",
+                ends_on="2027-05-31",
+                **SAID,
             )
             assert a["added"] is True
-            assert a["phase"]["date"] == "2027-03-01"
+            assert (a["phase"]["starts_on"], a["phase"]["ends_on"]) == (
+                "2027-03-01",
+                "2027-05-31",
+            )
             assert [p["name"] for p in await w.phases()] == ["Phase A", "Phase B"]
             moved = await w.call(
-                "set_work_phase", phase="phase b", position=0, date=None, **SAID
+                "set_work_phase",
+                phase="phase b",
+                position=0,
+                ends_on="2027-02-28",
+                **SAID,
             )
             assert moved["added"] is False
             assert moved["phase"] == {
                 "id": b["phase"]["id"],
                 "name": "Phase B",
                 "position": 0,
-                "date": None,
+                "starts_on": None,
+                "ends_on": "2027-02-28",
             }
+            cleared = await w.call(
+                "set_work_phase", phase="Phase A", starts_on=None, **SAID
+            )
+            assert cleared["phase"]["starts_on"] is None
+            assert cleared["phase"]["ends_on"] == "2027-05-31"
+            backwards = await w.call(
+                "set_work_phase", phase="Phase A", starts_on="2027-06-01", **SAID
+            )
+            assert backwards["code"] == "VALIDATION_ERROR"
+            assert "ends on or after" in backwards["error"]
             assert [p["name"] for p in await w.phases()] == ["Phase B", "Phase A"]
             again = await w.call("set_work_phase", name="PHASE A", position=5, **SAID)
             assert again["code"] == "VALIDATION_ERROR"
@@ -284,7 +307,9 @@ class TestMoves:
             read = await w.read("Gate")
             assert (read["phase"], read["priority"]) == ("Phase A", "could")
 
-    async def test_an_open_step_made_a_project_keeps_its_owner_and_waits(self) -> None:
+    async def test_an_open_step_made_a_project_keeps_its_owner_and_status(
+        self,
+    ) -> None:
         async with mcp_app() as client:
             w = await _world(client)
             out = await w.call(
@@ -292,7 +317,7 @@ class TestMoves:
             )
             assert (out["type"], out["status"], out["parent"]) == (
                 "project",
-                "proposed",
+                "open",
                 None,
             )
             made = await w.item("Hang rails")
@@ -305,7 +330,7 @@ class TestMoves:
                 None,
             )
 
-    async def test_open_work_made_an_option_waits_for_a_yes(self) -> None:
+    async def test_open_work_made_an_option_stays_open(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)
             decision = await w.call(
@@ -322,7 +347,7 @@ class TestMoves:
                 parent=decision["ref"],
                 **SAID,
             )
-            assert (out["type"], out["status"]) == ("option", "proposed")
+            assert (out["type"], out["status"]) == ("option", "open")
 
     async def test_a_done_item_never_becomes_a_decision(self) -> None:
         async with mcp_app() as client:
@@ -582,7 +607,7 @@ class TestReads:
                 "apply_work_batch",
                 changes=[
                     {"kind": "set_work_phase", "name": "Phase A", "position": 1,
-                     "date": "2027-03-01"},
+                     "starts_on": "2027-03-01", "ends_on": "2027-04-30"},
                     {"kind": "update_work_item", "item": w.refs["Fence"],
                      "phase": "Phase A", "priority": "should"},
                     {"kind": "update_work_item", "item": w.refs["Set posts"],
@@ -593,10 +618,13 @@ class TestReads:
             _, sync = await create_token(client, w.auth, name="sync", role="sync")
             export = (await client.get("/api/ext/v1/tracker/export", auth=sync)).json()
             phase = export["phases"][0]
-            assert {k: phase[k] for k in ("name", "position", "date")} == {
+            assert {
+                k: phase[k] for k in ("name", "position", "starts_on", "ends_on")
+            } == {
                 "name": "Phase A",
                 "position": 1,
-                "date": "2027-03-01",
+                "starts_on": "2027-03-01",
+                "ends_on": "2027-04-30",
             }
             items = {i["title"]: i for i in export["items"]}
             assert items["Fence"]["phase"] == {"id": phase["id"], "name": "Phase A"}

@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from src.application.use_cases._shared.tracker_writes import WriteContext
-from src.application.use_cases.work.held import undo_change
+from src.application.use_cases.work.undo import undo_change
 from src.config.settings import get_settings
 from src.domain.entities.work import TrackerChange, WorkCapture
 from src.domain.exceptions import ForbiddenError, TrackerClosedError

@@ -121,10 +121,6 @@ WRITES: dict[
         f"/parties/{r['party']}",
         {"changes": {"trade": "fencer"}},
     ),
-    ("POST", "/work/changes/{change_id}/settle"): lambda _: (
-        f"/changes/{uuid4()}/settle",
-        {"apply": True},
-    ),
     ("POST", "/work/changes/{change_id}/undo"): lambda _: (
         f"/changes/{uuid4()}/undo",
         {},
@@ -141,10 +137,6 @@ WRITES: dict[
     ("PATCH", "/work/places/{place_id}"): lambda r: (
         f"/places/{r['place']}",
         {"changes": {"area_key": "garden"}},
-    ),
-    ("POST", "/work/review/yes-to-all"): lambda _: (
-        "/review/yes-to-all",
-        {"token_name": "checker"},
     ),
 }
 

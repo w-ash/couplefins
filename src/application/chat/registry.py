@@ -696,18 +696,14 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     ),
     **dict.fromkeys(
         (
-            "settle_change",
-            "waiting_for",
-            "yes_to_all",
             "undo_change",
-            "held_for",
             "agent_changes_for",
             "open_captures",
             "file_capture",
             "dismiss_capture",
         ),
-        "A person settles or undoes an agent's change, and files or dismisses a"
-        " capture, on the Work page, where both values show side by side; agents"
+        "A person undoes an agent's change, and files or dismisses a capture, on"
+        " the Work page, where both values show side by side; agents"
         " read and file captures on the MCP endpoint.",
     ),
     **dict.fromkeys(
@@ -763,8 +759,9 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "agent_order_item",
             "agent_apply_batch",
             "agent_merge_item",
+            "agent_choose",
         ),
-        "Agents' tiered writes, on the remote MCP endpoint only.",
+        "Agents' writes, on the remote MCP endpoint only.",
     ),
     "list_phases": "The phases in order, for agents on the remote MCP endpoint;"
     " chat reads each project's phase on search_work and get_work_item.",

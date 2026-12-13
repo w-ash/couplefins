@@ -427,3 +427,16 @@ class TestOrder:
             Phase(id=uuid4(), name=" ", position=0)
         with pytest.raises(ValueError, match="0 to"):
             Phase(id=uuid4(), name="Phase A", position=2**31)
+
+    def test_a_phase_ends_on_or_after_it_starts(self) -> None:
+        day = date(2027, 3, 1)
+        assert Phase(id=uuid4(), name="A", position=0, starts_on=day, ends_on=day)
+        assert Phase(id=uuid4(), name="A", position=0, ends_on=day)
+        with pytest.raises(ValueError, match="ends on or after"):
+            Phase(
+                id=uuid4(),
+                name="A",
+                position=0,
+                starts_on=day,
+                ends_on=date(2027, 2, 28),
+            )

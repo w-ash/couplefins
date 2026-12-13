@@ -9,9 +9,6 @@ from attrs import define
 from src.application.use_cases._shared.household_clock import household_time
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
-    ITEMS,
-    as_text,
-    field_value,
     require_item,
 )
 from src.domain.entities.work import (
@@ -24,6 +21,7 @@ from src.domain.entities.work import (
     TrackerChange,
     WorkItem,
     WorkLink,
+    format_ref,
     parse_ref,
 )
 from src.domain.exceptions import NotFoundError
@@ -82,6 +80,13 @@ async def read_tracker(
     item_places = await uow.work_item_places.list_active()
     places = {p.id: p for p in await uow.places.list_all()}
     changes = await uow.tracker_changes.list_all()
+    refs = {i.id: format_ref(i.ref) for i in items}
+    # An unmerged item keeps the mapping of its own ref, for a later merge; it is not
+    # one of its former IDs.
+    former_ids = {
+        item_id: [f for f in formers if f != refs.get(item_id)]
+        for item_id, formers in (await uow.former_ids.list_all()).items()
+    }
     place_areas: dict[UUID, list[str | None]] = {}
     for ip in item_places:
         place_areas.setdefault(ip.item_id, []).append(places[ip.place_id].area_key)
@@ -94,7 +99,7 @@ async def read_tracker(
         item_places=tuple(item_places),
         parties={p.id: p for p in parties},
         places=places,
-        former_ids=await uow.former_ids.list_all(),
+        former_ids={i: f for i, f in former_ids.items() if f},
         priority_lists=tuple(await uow.priority_lists.list_all()),
         areas=areas(tracker, place_areas),
         changes=tuple(changes),
@@ -112,34 +117,6 @@ def baselines(changes: Iterable[TrackerChange]) -> dict[UUID, dict[str, date]]:
             found.setdefault(c.record_id, {}).setdefault(
                 c.field, date.fromisoformat(c.new_value)
             )
-    return found
-
-
-@define(frozen=True, slots=True)
-class HeldChange:
-    """A change held on an item, with the value its field holds now."""
-
-    change: TrackerChange
-    current: str | None
-
-
-def held_by_item(read: TrackerRead) -> dict[UUID, list[HeldChange]]:
-    """Each item's held changes, newest first, each with its field's value now."""
-    found: dict[UUID, list[HeldChange]] = {}
-    for c in reversed(read.changes):
-        item = read.items.get(c.record_id)
-        if c.state != "held" or item is None:
-            continue
-        if c.record_table == ITEMS:
-            current = as_text(field_value(item, c.field))
-        elif c.record_table == DATES:
-            dates = read.tracker.dates.get(item.id, {})
-            current = as_text(
-                next((d.value for k, d in dates.items() if k == c.field), None)
-            )
-        else:
-            continue
-        found.setdefault(item.id, []).append(HeldChange(c, current))
     return found
 
 

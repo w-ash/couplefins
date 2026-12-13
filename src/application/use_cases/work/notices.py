@@ -13,9 +13,9 @@ What comes back, each recorded as that person with channel ``notice`` and kept b
 event id so a retried send lands once with the same reply:
 
 - a tick marks an item done;
-- an untick reverses that person's own tick when nothing changed the item since, and
-  otherwise is held for that person with both values shown (an Undo after Done on the
-  Work page runs the same rule);
+- an untick reopens an item that is still done, to the status it had before that
+  person's tick, and changes nothing otherwise (an Undo after Done on the Work page
+  runs the same rule);
 - a capture records a thought in plain words, which waits on that person's first view
   until it is filed (onto an item, or as a new one) or dismissed with a reason. Either
   person files or dismisses it; an agent files only the captures of the person it acts
@@ -220,7 +220,6 @@ async def _notice(
             len(view.captures),
             count_of(len(view.captures), "capture", "captures") + " to file",
         ),
-        (view.held, count_of(view.held, "change", "changes") + " held for you"),
         (
             view.agent_changes,
             count_of(view.agent_changes, "agent change", "agent changes")
@@ -273,18 +272,14 @@ type TickKind = Literal["done", "undone"]
 class TickReply:
     ref: str
     status: str
-    state: Literal["applied", "held"]
 
     def to_json(self) -> str:
-        return json.dumps({"ref": self.ref, "status": self.status, "state": self.state})
+        return json.dumps({"ref": self.ref, "status": self.status})
 
     @classmethod
     def from_json(cls, text: str) -> TickReply:
         data = cast(dict[str, str], json.loads(text))
-        state: Literal["applied", "held"] = (
-            "held" if data["state"] == "held" else "applied"
-        )
-        return cls(ref=data["ref"], status=data["status"], state=state)
+        return cls(ref=data["ref"], status=data["status"])
 
 
 async def _replayed(uow: UnitOfWorkProtocol, event_id: str, kind: str) -> str | None:
@@ -338,72 +333,64 @@ async def _tick(uow: UnitOfWorkProtocol, person_id: UUID, item: WorkItem) -> Tic
     recorder = ChangeRecorder.start(_ctx(person_id, TICKED))
     saved = await apply_item_changes(uow, recorder, item, {"status": "done"}, {})
     await recorder.save(uow)
-    return TickReply(format_ref(saved.ref), saved.status, "applied")
+    return TickReply(format_ref(saved.ref), saved.status)
 
 
 async def _untick(
     uow: UnitOfWorkProtocol, person_id: UUID, item: WorkItem
 ) -> TickReply:
-    saved, state = await _undo_own_done(uow, _ctx(person_id, UNTICKED), item)
-    return TickReply(format_ref(saved.ref), saved.status, state)
+    saved, _ = await _undo_own_done(uow, _ctx(person_id, UNTICKED), item)
+    return TickReply(format_ref(saved.ref), saved.status)
 
 
 async def _undo_own_done(
     uow: UnitOfWorkProtocol, ctx: WriteContext, item: WorkItem
-) -> tuple[WorkItem, Literal["applied", "held"]]:
-    """Reverse the writer's own Done, made on the same channel, when nothing changed
-    the item since; otherwise hold the reversal for them with both values."""
-    person_id = ctx.actor.person_id
-    history = await uow.tracker_changes.list_for_records([item.id])
-    last = history[0] if history else None
+) -> tuple[WorkItem, bool]:
+    """Reopen an item that is still done, to the status it had before the writer's own
+    Done on the same channel (else before its newest Done); change nothing when it is
+    not done. The writer's own Done, when found, is recorded as reversed. Return the
+    item and whether it reopened."""
+    require_open(ctx)
+    if item.status != "done":
+        return item, False
+    dones = [
+        c
+        for c in await uow.tracker_changes.list_for_records([item.id])
+        if c.field == "status" and c.new_value == "done" and c.state == "applied"
+    ]
     own_done = next(
         (
             c
-            for c in history
-            if c.field == "status"
-            and c.new_value == "done"
-            and c.channel == ctx.actor.channel
-            and c.person_id == person_id
-            and c.state == "applied"
+            for c in dones
+            if c.channel == ctx.actor.channel and c.person_id == ctx.actor.person_id
         ),
         None,
     )
+    before = own_done or next(iter(dones), None)
     recorder = ChangeRecorder.start(ctx)
-    if (
-        own_done is not None
-        and last is not None
-        and last.id == own_done.id
-        and item.status == "done"
-    ):
-        restore = own_done.old_value or "open"
-        saved = await apply_item_changes(
-            uow, recorder, item, {"status": restore}, {}, {"status": own_done.id}
-        )
-        await recorder.save(uow)
-        await uow.tracker_changes.save(evolve(own_done, state="undone"))
-        return saved, "applied"
-    recorder.record(
-        ITEMS,
-        item.id,
-        "status",
-        item.status,
-        own_done.old_value if own_done else "open",
-        value_read="done",
-        state="held",
-        for_person=person_id,
+    saved = await apply_item_changes(
+        uow,
+        recorder,
+        item,
+        {"status": (before.old_value if before else None) or "open"},
+        {},
+        {"status": own_done.id} if own_done else {},
     )
     await recorder.save(uow)
-    return item, "held"
+    if own_done is not None:
+        await uow.tracker_changes.save(evolve(own_done, state="undone"))
+    return saved, True
 
 
 async def undo_done(
     uow: UnitOfWorkProtocol, ctx: WriteContext, item_id: UUID
-) -> Literal["applied", "held"]:
-    """Undo a person's own Done from the Work page, as an untick undoes a tick."""
+) -> tuple[WorkItem, bool]:
+    """Undo a person's own Done from the Work page, as an untick undoes a tick: the
+    item, and whether it reopened."""
     item = await require_item_for_update(uow, item_id)
-    _, state = await _undo_own_done(uow, ctx, item)
+    undone = await _undo_own_done(uow, ctx, item)
     await uow.commit()
-    return state
+    return undone
 
 
 async def capture(
@@ -460,12 +447,6 @@ class Filing:
     ctx: WriteContext
 
 
-def filed_status(ctx: WriteContext) -> ItemStatus:
-    """A new item from a capture is open when a person files it, Proposed when an
-    agent does."""
-    return "open" if ctx.actor.kind == "person" else "proposed"
-
-
 async def _open_capture(
     uow: UnitOfWorkProtocol, ctx: WriteContext, capture_id: UUID
 ) -> tuple[WorkCapture, WriteContext]:
@@ -490,7 +471,7 @@ async def _check_filing(
     found, ctx = await _open_capture(uow, ctx, capture_id)
     if isinstance(onto, NewItem):
         await check_item_parent(uow, onto.type, onto.parent_id)
-        return Filing(found, onto, filed_status(ctx), ctx)
+        return Filing(found, onto, "open", ctx)
     item = await require_item_for_update(uow, onto)
     if item.status == "merged":
         raise ValidationError(
@@ -508,15 +489,15 @@ async def file_capture(
     """File a capture in one write, onto an existing item or as a new one.
 
     The capture is the source of every change the filing records: its words on the
-    item (with its id as the value read), and the item on the capture. A new project or
-    decision a person files belongs to the capture's person.
+    item (with its id as the value read), and the item on the capture. A new item lands
+    open; a new project or decision belongs to the capture's person.
     """
     filing = await _check_filing(uow, ctx, capture_id, onto)
     found, ctx = filing.capture, filing.ctx
     recorder = ChangeRecorder.start(ctx)
     match filing.target:
         case NewItem() as new:
-            owned = new.type in {"project", "decision"} and filing.status == "open"
+            owned = new.type in {"project", "decision"}
             item = await insert_item(
                 uow,
                 recorder,
