@@ -261,10 +261,6 @@ class TestAgentRoles:
             assert (
                 await client.get("/api/v1/settings/accounts", auth=reader)
             ).status_code == 401
-            imported = await client.post(
-                "/api/ext/v1/tracker/import", json={}, auth=reader
-            )
-            assert imported.status_code == 403
 
     @pytest.mark.parametrize("role", ["agent-read", "agent-write"])
     async def test_agent_token_needs_a_person(self, role: str) -> None:
@@ -362,11 +358,10 @@ class TestEndpoint:
             response = await client.post("/mcp", json={}, auth=bearer)
             assert response.status_code == 401
 
-    @pytest.mark.parametrize("role", ["importer", "sync"])
-    async def test_non_agent_token_is_refused(self, role: str) -> None:
+    async def test_sync_token_is_refused(self) -> None:
         async with mcp_app() as client:
             _, auth = await setup_and_login(client)
-            _, bearer = await create_token(client, auth, name="job", role=role)
+            _, bearer = await create_token(client, auth, name="job", role="sync")
             client.cookies.clear()
             assert (await client.post("/mcp", json={}, auth=bearer)).status_code == 401
 
@@ -637,7 +632,7 @@ class TestChangeRecordsAndTiers:
                     source="s",
                     dry_run=False,
                 )
-                assert "Only the import" in out["error"]
+                assert "imported in v1.17" in out["error"]
 
     async def test_new_items_land_open_and_a_project_is_owned(self) -> None:
         async with mcp_app() as client:
@@ -1601,10 +1596,6 @@ class TestCaptures:
             assert (out["new"], out["status"]) == (True, "open")
             assert await call(client, writer, "list_captures") == {"captures": []}
             assert await _filed_as(client, auth, capture) == out["ref"]
-            checks = (
-                await client.get("/api/ext/v1/tracker/checks", auth=writer)
-            ).json()
-            assert checks["counts"]["task"] == {"open": 2}
             item = await call(client, writer, "get_work_item", item=out["ref"])
             assert item["status"] == "open"
             captured = next(h for h in item["history"] if h["field"] == "capture")
@@ -1634,7 +1625,10 @@ class TestCaptures:
                 "ref": ref,
                 "new": False,
                 "status": "open",
+                "url": out["url"],
+                "undo_url": "/work/review",
             }
+            assert out["url"].startswith("/work/projects/")
             [change] = [
                 c for c in await _history(client, auth, task) if c["field"] == "capture"
             ]

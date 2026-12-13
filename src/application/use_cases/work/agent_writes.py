@@ -32,7 +32,6 @@ from src.application.use_cases._shared.tracker_writes import (
     field_value,
     require_item,
     require_item_for_update,
-    require_open,
 )
 from src.application.use_cases.work.decisions import choose_options
 from src.application.use_cases.work.items import (
@@ -94,8 +93,7 @@ class AgentUpdateResult:
 
 
 def _require_agent(ctx: WriteContext) -> None:
-    """Refuse a closed tracker first, then a writer that is not an agent for a person."""
-    require_open(ctx)
+    """Refuse a writer that is not an agent for a person."""
     if ctx.actor.kind != "agent" or ctx.actor.for_person_id is None:
         raise ValidationError(
             "An agent write needs an agent token that acts for a person"

@@ -47,7 +47,7 @@ class TestFormat:
 
 
 class TestRoles:
-    def test_four_roles_with_fixed_scopes(self) -> None:
+    def test_three_roles_with_fixed_scopes(self) -> None:
         assert {name: spec.scopes for name, spec in ROLES.items()} == {
             "sync": (
                 "tracker:read",
@@ -59,7 +59,6 @@ class TestRoles:
             ),
             "agent-read": ("tracker:read",),
             "agent-write": ("tracker:read", "tracker:write"),
-            "importer": ("import:write", "tracker:read", "tracker:export"),
         }
 
     def test_only_agent_roles_act_for_a_person(self) -> None:
@@ -73,7 +72,7 @@ class TestRoles:
         assert not is_agent_role("agent:checker")
 
     @pytest.mark.parametrize(
-        "role", ["reader", "money-push", "agent", "agent:checker", "nobody"]
+        "role", ["reader", "money-push", "agent", "agent:checker", "importer", "nobody"]
     )
     def test_retired_and_unknown_roles_are_refused(self, role: str) -> None:
         with pytest.raises(ValidationError, match="Unknown role"):

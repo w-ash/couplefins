@@ -20,8 +20,6 @@ from src.domain.exceptions import (
     PeriodFinalizedError,
     RateLimitExceededError,
     ToolExecutionError,
-    TrackerClosedError,
-    TrackerOpenError,
     ValidationError,
 )
 
@@ -39,8 +37,6 @@ _DOMAIN_ERROR_MAP: dict[type[DomainError], tuple[int, str]] = {
     ChatUnavailableError: (503, "CHAT_UNAVAILABLE"),
     ToolExecutionError: (500, "TOOL_EXECUTION_ERROR"),
     MaxRoundsExceededError: (400, "MAX_ROUNDS_EXCEEDED"),
-    TrackerClosedError: (409, "TRACKER_CLOSED"),
-    TrackerOpenError: (409, "TRACKER_OPEN"),
     LoopError: (422, "LOOP"),
 }
 

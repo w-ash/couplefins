@@ -27,6 +27,11 @@ from src.application.chat.tracker_tools import (
 )
 from src.application.chat.user_data import UserData
 from src.application.runner import UseCase, dry_run_use_case, execute_use_case
+from src.application.use_cases._shared.app_links import (
+    RECORDS_PATH,
+    REVIEW_PATH,
+    app_url,
+)
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work.agent_writes import (
@@ -58,7 +63,7 @@ from src.application.use_cases.work.agent_writes import (
 from src.application.use_cases.work.first_view import open_captures
 from src.application.use_cases.work.links import add_link
 from src.application.use_cases.work.notices import NewItem, file_capture
-from src.application.use_cases.work.reads import list_phases
+from src.application.use_cases.work.reads import item_link, list_phases
 from src.domain.entities.work import (
     AGENT_LABEL_MAX,
     POSITION_MAX,
@@ -477,7 +482,16 @@ _SOURCE: Final = (
 _REFUSED: Final = (
     "A refusal is final: tell the person its reason, and do not try another way."
 )
-_WRITE: Final = f"{_SAY_FIRST} {_SOURCE} {_REFUSED}"
+_LINK: Final = (
+    "Each item's url is its page in couplefins: give the person the link when they ask "
+    "for an item or where to see it."
+)
+_UNDO_LINK: Final = (
+    "The reply gives url, the page of what changed (none for a phase or a batch), and "
+    "undo_url, the review page that lists the change, with an Undo unless it added a "
+    "party, place, or phase: give the person the link they need."
+)
+_WRITE: Final = f"{_SAY_FIRST} {_SOURCE} {_REFUSED} {_UNDO_LINK}"
 _NO_FIGURES: Final = "Put no amount in a title or field: the tracker keeps no figures."
 _DUE_AND_TARGET: Final = (
     "A firm due is a date an outside party set, with who set it and what a miss "
@@ -543,6 +557,20 @@ async def _run[**P, R](
     return await runner(use_case, *a, **k)
 
 
+async def _links(
+    dry_run: bool, item_id: UUID | None = None, path: str | None = None
+) -> dict[str, object]:
+    """A write's links: ``url``, the page of the item (or ``path``) it changed, and
+    ``undo_url``, the review page where its Undo is. None on a dry run."""
+    if dry_run:
+        return {}
+    page = await execute_use_case(item_link, item_id) if item_id else path
+    return {
+        **({"url": app_url(page)} if page else {}),
+        "undo_url": app_url(REVIEW_PATH),
+    }
+
+
 def _outcome(dry_run: bool) -> str:
     """A write's outcome: applied, or on a dry run what would apply."""
     return "would apply" if dry_run else "applied"
@@ -591,6 +619,7 @@ async def _update(
             }
             for f in result.fields
         ],
+        **await _links(args.dry_run, result.item.id),
     }
 
 
@@ -607,7 +636,12 @@ async def _create(
     item = await _run(args, agent_create_item, command)
     if args.dry_run:
         return {"dry_run": True, "would_create": args.type, "status": item.status}
-    return {"dry_run": False, "ref": format_ref(item.ref), "status": item.status}
+    return {
+        "dry_run": False,
+        "ref": format_ref(item.ref),
+        "status": item.status,
+        **await _links(False, item.id),
+    }
 
 
 async def _date(
@@ -627,6 +661,7 @@ async def _date(
         "outcome": _outcome(args.dry_run),
         "old": result.old,
         "new": result.new,
+        **await _links(args.dry_run, command.item_id),
     }
 
 
@@ -639,6 +674,7 @@ async def _choose(
         "outcome": _outcome(args.dry_run),
         "ref": format_ref(decision.ref),
         "status": decision.status,
+        **await _links(args.dry_run, decision.id),
     }
 
 
@@ -650,7 +686,7 @@ async def _blocker(
     await _run(args, add_link, ctx, item_id, await _item_id(args.blocker))
     if args.dry_run:
         return {"dry_run": True, "would_link": True}
-    return {"dry_run": False, "linked": True}
+    return {"dry_run": False, "linked": True, **await _links(False, item_id)}
 
 
 def _record(
@@ -688,6 +724,7 @@ async def _set_party(
         "dry_run": args.dry_run,
         "added": result.added,
         "party": _record(result, args.dry_run),
+        **await _links(args.dry_run, path=RECORDS_PATH),
     }
 
 
@@ -700,6 +737,7 @@ async def _set_place(
         "dry_run": args.dry_run,
         "added": result.added,
         "place": _record(result, args.dry_run),
+        **await _links(args.dry_run, path=RECORDS_PATH),
     }
 
 
@@ -725,6 +763,7 @@ def _item_place(
             "ref": format_ref(item.ref),
             "place": {"id": str(place.id), "name": place.name},
             said: True,
+            **await _links(args.dry_run, item.id),
         }
 
     return handle
@@ -766,6 +805,7 @@ async def _file_capture(
         "ref": None if args.dry_run and not args.item else format_ref(target.ref),
         "new": not args.item,
         "status": target.status,
+        **await _links(args.dry_run, target.id),
     }
 
 
@@ -798,6 +838,7 @@ async def _set_phase(
         "dry_run": args.dry_run,
         "added": result.added,
         "phase": _phase_result(result, args.dry_run),
+        **await _links(args.dry_run),
     }
 
 
@@ -817,7 +858,11 @@ async def _move(
     args: MoveArgs, principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
     moved = await _run(args, agent_move_item, _ctx(args, principal), args.command())
-    return {"dry_run": args.dry_run, **_moved(moved, args.dry_run)}
+    return {
+        "dry_run": args.dry_run,
+        **_moved(moved, args.dry_run),
+        **await _links(args.dry_run, moved.item.id),
+    }
 
 
 def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, object]:
@@ -874,6 +919,7 @@ async def _batch(
         "dry_run": args.dry_run,
         "count": len(results),
         "changes": [_step(r, args.dry_run, unsaved) for r in results],
+        **await _links(args.dry_run),
     }
 
 
@@ -882,7 +928,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "search_work",
         "List work tracker items (projects, tasks, decisions, options) with their "
         "computed state. Filter by text, type, state, or open only. Each item names "
-        f"its ref (W-12), which other work tools take. {_TITLES}",
+        f"its ref (W-12), which other work tools take. {_TITLES} {_LINK}",
         READ,
         SearchArgs,
         _read_search,
@@ -890,7 +936,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "get_work_item",
         "One work item in full: fields, computed state and flags, dates with their "
-        f"sources, blockers, places, items under it, and its change history. {_TITLES}",
+        "sources, blockers, places, items under it, and its change history. "
+        f"{_TITLES} {_LINK}",
         READ,
         ItemArgs,
         _read_item,
@@ -914,7 +961,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "or from decided or final) refuses the call, and nothing is kept. Pass expect "
         "with the values you read: the change log keeps them beside the value "
         "replaced. Dates use set_work_date. Report each field's outcome to the person. "
-        f"{_DUE_AND_TARGET} {_NO_FIGURES} {_SAY_FIRST} {_SOURCE} {_REFUSED}",
+        f"{_DUE_AND_TARGET} {_NO_FIGURES} {_SAY_FIRST} {_SOURCE} {_REFUSED} "
+        f"{_UNDO_LINK}",
         WRITE,
         UpdateArgs,
         _update,
@@ -970,7 +1018,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "project), which lands open. The capture is the "
         "source: its words go on the item's history and it is marked filed with the "
         "item. A capture already filed or dismissed, or another person's, is refused. "
-        f"{_NO_FIGURES} {_SAY_FIRST} {_REFUSED}",
+        f"{_NO_FIGURES} {_SAY_FIRST} {_REFUSED} {_UNDO_LINK}",
         WRITE,
         FileCaptureArgs,
         _file_capture,

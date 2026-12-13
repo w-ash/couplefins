@@ -255,6 +255,8 @@ class TestMoves:
                 "parent": w.refs["Shed"],
                 "was": {"type": "task", "parent": w.refs["Fence"]},
                 "cleared": {"position": "3"},
+                "url": f"/work/projects/{w.ids['Shed']}#item-{w.ids['Set posts']}",
+                "undo_url": "/work/review",
             }
             assert (await w.item("Set posts"))["parent_id"] == w.ids["Shed"]
             assert await w.undo_last("Set posts") is True
@@ -661,21 +663,6 @@ async def test_agent_read_reads_phases_but_writes_nothing(tool: str) -> None:
             "error": f"This token lacks the tracker:write scope for {tool}",
             "code": "FORBIDDEN",
         }
-
-
-@pytest.mark.parametrize("tool", sorted(WRITES))
-async def test_a_closed_tracker_refuses(
-    tool: str, set_tracker_open: Callable[[bool], None]
-) -> None:
-    async with mcp_app() as client:
-        w = await _world(client)
-        before = await w.item("Fence"), await w.item("Set posts")
-        set_tracker_open(False)
-        out = await w.call(tool, **WRITES[tool](w), **SAID)
-        assert out.get("code") == "TRACKER_CLOSED", out
-        set_tracker_open(True)
-        assert (await w.item("Fence"), await w.item("Set posts")) == before
-        assert await w.phases() == []
 
 
 async def test_undo_restores_a_field_a_batch_changed_twice() -> None:

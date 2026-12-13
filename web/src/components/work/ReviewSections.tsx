@@ -107,7 +107,7 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
     <ReviewCard
       id="work-agent-changes"
       title="Agent changes on your items"
-      description="Applied at once. Undo takes one back; an item an agent added is dropped."
+      description="Applied at once, on your items and on parties, places, and phases. Undo takes one back; an item an agent added is dropped."
       empty="No agent has changed your items."
       query={query}
       label="Loading agent changes..."
@@ -137,7 +137,7 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
                     </p>
                   ))}
                 </Banner>
-              ) : (
+              ) : write.undoable ? (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -146,6 +146,11 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
                 >
                   Undo
                 </Button>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Added; a record is never removed. Change it on the records
+                  page.
+                </p>
               )}
             </li>
           ))}

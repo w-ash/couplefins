@@ -365,6 +365,8 @@ class AgentChangeResponse(BaseModel):
 
     id: UUID
     made: bool
+    # False for a party, place, or phase the agent added: nothing is deleted.
+    undoable: bool
     changes: list[ChangeResponse]
     moved: list[MovedResponse]
 
@@ -373,6 +375,7 @@ class AgentChangeResponse(BaseModel):
         return cls(
             id=write.changes[0].id,
             made=write.made,
+            undoable=write.undoable,
             changes=[ChangeResponse.model_validate(c) for c in write.changes],
             moved=[MovedResponse.model_validate(m) for m in write.moved],
         )

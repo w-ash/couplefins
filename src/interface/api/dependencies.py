@@ -132,6 +132,8 @@ def require_scope(scope: str) -> ScopeCheck:
 
     async def check(request: Request, response: Response) -> ServicePrincipal:
         principal = await get_service_principal(request, response)
+        if not principal.scopes:
+            raise ForbiddenError("This token's role is retired")
         if scope != SELF_SCOPE and scope not in principal.scopes:
             raise ForbiddenError(f"This token lacks the {scope} scope")
         return principal

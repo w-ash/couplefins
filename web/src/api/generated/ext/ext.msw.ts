@@ -17,10 +17,7 @@ import type {
 import type {
   CaptureRequest,
   CaptureResponse,
-  ChecksResponse,
   ExportResponse,
-  ImportBatchRequest,
-  ImportResponse,
   NoticesResponse,
   OpenItemsResponse,
   ReadBalancesResponse,
@@ -42,18 +39,16 @@ import {
   getGetOpenItemsResponseMock,
   getGetOwnTokenResponseMock,
   getGetSettlementsResponseMock,
-  getGetTrackerChecksResponseMock,
   getGetTrackerExportResponseMock,
   getGetTrackerNoticesResponseMock,
   getGetTrackerVersionResponseMock,
   getGetTransactionsResponseMock,
-  getImportTrackerBatchResponseMock,
   getPutMoneySnapshotsResponseMock,
   getTickItemResponseMock,
   getUntickItemResponseMock
 } from './ext.faker.ts';
 
-export { getGetOwnTokenResponseMock, getImportTrackerBatchResponseMock, getGetTrackerChecksResponseMock, getGetTrackerVersionResponseMock, getGetTrackerExportResponseMock, getGetMetaResponseMock, getGetTransactionsResponseMock, getGetSettlementsResponseMock, getGetBalancesResponseMock, getPutMoneySnapshotsResponseMock, getGetTrackerNoticesResponseMock, getTickItemResponseMock, getUntickItemResponseMock, getCaptureResponseMock, getGetOpenItemsResponseMock } from './ext.faker.ts';
+export { getGetOwnTokenResponseMock, getGetTrackerVersionResponseMock, getGetTrackerExportResponseMock, getGetMetaResponseMock, getGetTransactionsResponseMock, getGetSettlementsResponseMock, getGetBalancesResponseMock, getPutMoneySnapshotsResponseMock, getGetTrackerNoticesResponseMock, getTickItemResponseMock, getUntickItemResponseMock, getCaptureResponseMock, getGetOpenItemsResponseMock } from './ext.faker.ts';
 
 
 export const getGetOwnTokenMockHandler = (overrideResponse?: TokenSelfResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TokenSelfResponse> | TokenSelfResponse), options?: RequestHandlerOptions) => {
@@ -63,30 +58,6 @@ export const getGetOwnTokenMockHandler = (overrideResponse?: TokenSelfResponse |
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGetOwnTokenResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getImportTrackerBatchMockHandler = (overrideResponse?: ImportResponse | ((info: Parameters<HttpResponseResolver<PathParams, ImportBatchRequest>>[0]) => Promise<ImportResponse> | ImportResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, ImportBatchRequest>('*/api/ext/v1/tracker/import', async (info: Parameters<HttpResponseResolver<PathParams, ImportBatchRequest>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getImportTrackerBatchResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getGetTrackerChecksMockHandler = (overrideResponse?: ChecksResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ChecksResponse> | ChecksResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/tracker/checks', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetTrackerChecksResponseMock(),
       { status: 200
       })
   }, options)
@@ -237,8 +208,6 @@ export const getGetOpenItemsMockHandler = (overrideResponse?: OpenItemsResponse 
 }
 export const getExtMock = () => [
   getGetOwnTokenMockHandler(),
-  getImportTrackerBatchMockHandler(),
-  getGetTrackerChecksMockHandler(),
   getGetTrackerVersionMockHandler(),
   getGetTrackerExportMockHandler(),
   getGetMetaMockHandler(),

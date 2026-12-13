@@ -19,6 +19,7 @@ item the filing made drops.
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from datetime import date
+from itertools import starmap
 from typing import Final, cast
 from uuid import UUID
 
@@ -35,7 +36,6 @@ from src.application.use_cases._shared.tracker_writes import (
     as_text,
     field_value,
     require_item_for_update,
-    require_open,
 )
 from src.application.use_cases.work.decisions import reopen_decision
 from src.application.use_cases.work.items import (
@@ -44,6 +44,13 @@ from src.application.use_cases.work.items import (
     reopen_capture,
     reviews,
     unmerge,
+)
+from src.application.use_cases.work.undo_records import (
+    ON_ITEM,
+    RECORDS,
+    adds_record,
+    moved_since,
+    undo_write,
 )
 from src.domain.entities.work import (
     ITEM_TYPES,
@@ -108,6 +115,8 @@ class AgentWrite:
     changes: tuple[TrackerChange, ...]
     made: bool
     moved: tuple[Moved, ...]
+    # False for a party, place, or phase the agent added: nothing is deleted.
+    undoable: bool = True
 
 
 @define(frozen=True, slots=True)
@@ -338,7 +347,6 @@ async def undo_change(
     undo a write that only filed their capture. A
     person's filing or dismissal of a capture (the change on the capture): as
     ``check_capture_actor`` allows."""
-    require_open(ctx)
     if ctx.actor.kind != "person":
         raise ForbiddenError("A person undoes a change")
     change = await _change(uow, change_id)
@@ -347,8 +355,10 @@ async def undo_change(
     recorder = ChangeRecorder.start(ctx)
     if change.actor_kind != "agent" or change.state != "applied":
         raise ValidationError("Only an agent's applied change can be undone")
+    if change.record_table in ON_ITEM | RECORDS:
+        return await _undo_other(uow, ctx, change)
     if change.record_table != ITEMS:
-        raise ValidationError("Only a change to an item's field can be undone here")
+        raise ValidationError("This change cannot be undone here")
     item = await require_item_for_update(uow, change.record_id)
     items = {i.id: i for i in await uow.work_items.list_all()}
     write = await _write_of(uow, item, change)
@@ -484,26 +494,66 @@ def handling(changes: Iterable[TrackerChange]) -> TrackerChange | None:
 async def agent_changes_for(
     uow: UnitOfWorkProtocol, person_id: UUID
 ) -> list[AgentWrite]:
-    """Agent writes applied to items this person reviews, newest first, each one
-    change (``by_write``) with its fields in the item's order. A write that made its
-    item as Proposed is a proposal, not an agent change (``proposes``)."""
+    """Agent writes this person reviews, newest first, each one change
+    (``by_write``): writes to the items they review (an item's fields in the item's
+    order, its dates, blockers, and places), and writes to parties, places, and phases,
+    which either person reviews. A write that made its item as Proposed is a proposal,
+    not an agent change (``proposes``)."""
     items = {i.id: i for i in await uow.work_items.list_all()}
-    changes = [
+    agents = [
         c
-        for c in _applied_on_items(await uow.tracker_changes.list_by_actor("agent"))
-        if c.record_id in items
+        for c in await uow.tracker_changes.list_by_actor("agent")
+        if c.state == "applied"
     ]
-    return [
-        AgentWrite(
-            tuple(sorted(write, key=lambda c: _FIELD_ORDER.index(c.field))),
-            makes_record(write),
-            (await _undo_of(uow, write, items[write[0].record_id])).moved,
+    found: list[AgentWrite] = []
+    for write in by_write(agents):
+        table, record_id = write[0].record_table, write[0].record_id
+        if table == ITEMS and record_id in items:
+            item = items[record_id]
+            if (
+                not proposes(write)
+                and any(c.field != "former_ids" for c in write)
+                and reviews_write(person_id, write, item, items)
+            ):
+                found.append(
+                    AgentWrite(
+                        tuple(sorted(write, key=lambda c: _FIELD_ORDER.index(c.field))),
+                        makes_record(write),
+                        (await _undo_of(uow, write, item)).moved,
+                    )
+                )
+        elif (
+            table in ON_ITEM
+            and record_id in items
+            and reviews(person_id, items[record_id], items)
+        ) or table in RECORDS:
+            moved = tuple(starmap(Moved, await moved_since(uow, write)))
+            made = adds_record(write)
+            found.append(AgentWrite(write, made, moved, undoable=not made))
+    return found
+
+
+async def _undo_other(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, change: TrackerChange
+) -> bool:
+    """Undo an agent's write to an item's dates, blockers, or places, or to a party,
+    place, or phase (``undo_records``), for the item's reviewer, or either person."""
+    write = next(
+        w
+        for w in by_write(
+            c
+            for c in await uow.tracker_changes.list_for_records([change.record_id])
+            if c.state == "applied" and c.record_table == change.record_table
         )
-        for write in by_write(changes)
-        if not proposes(write)
-        and any(c.field != "former_ids" for c in write)
-        and reviews_write(person_id, write, items[write[0].record_id], items)
-    ]
+        if (w[0].at, w[0].actor_kind, w[0].token_name)
+        == (change.at, change.actor_kind, change.token_name)
+    )
+    if change.record_table in ON_ITEM:
+        item = await require_item_for_update(uow, change.record_id)
+        items = {i.id: i for i in await uow.work_items.list_all()}
+        if not reviews(ctx.actor.person_id, item, items):
+            raise ForbiddenError("The item's owner undoes an agent's change on it")
+    return await undo_write(uow, ctx, write)
 
 
 async def undo_counts(uow: UnitOfWorkProtocol) -> dict[str, int]:

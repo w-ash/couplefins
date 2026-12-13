@@ -407,25 +407,6 @@ async def test_agent_read_is_refused(tool: str) -> None:
         }
 
 
-@pytest.mark.parametrize("tool", sorted(TOOLS))
-async def test_a_closed_tracker_refuses(
-    tool: str, set_tracker_open: Callable[[bool], None]
-) -> None:
-    async with mcp_app() as client:
-        auth, writer, ref = await _setup(client)
-        if tool == "end_work_place":
-            await call(client, writer, "set_work_place", name="Garden", **SAID)
-            await call(
-                client, writer, "add_work_place", item=ref, place="Garden", **SAID
-            )
-        before = await _tracker(client, auth)
-        set_tracker_open(False)
-        out = await call(client, writer, tool, **TOOLS[tool](ref), **SAID)
-        assert out["code"] == "TRACKER_CLOSED", out
-        set_tracker_open(True)
-        assert await _tracker(client, auth) == before
-
-
 async def test_names_are_trimmed() -> None:
     async with mcp_app() as client:
         _, writer, _ = await _setup(client)

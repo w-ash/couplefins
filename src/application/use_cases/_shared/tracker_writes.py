@@ -1,8 +1,7 @@
 """The one write path of the work tracker.
 
-Every tracker write goes through here: it checks the tracker is open (only the import
-writes while it is closed), records one change per changed field with who, why, source,
-and the value read (rule 8), and, for writes that change the graph, takes the advisory
+Every tracker write goes through here: it records one change per changed field with
+who, why, source, and the value read (rule 8), and, for writes that change the graph, takes the advisory
 lock and runs the loop check (rule 1).
 """
 
@@ -17,7 +16,6 @@ from attrs import asdict, define, evolve, field
 from src.application.use_cases._shared.command_validators import as_validation_error
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases.service_tokens import ServicePrincipal
-from src.config.settings import get_settings
 from src.domain.entities.work import (
     NOT_RECORDED,
     UNFINISHED_STATUSES,
@@ -41,8 +39,6 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import (
     LoopError,
-    TrackerClosedError,
-    TrackerOpenError,
     ValidationError,
 )
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -91,7 +87,8 @@ UPDATABLE: Final = frozenset({
 
 @define(frozen=True, slots=True)
 class Actor:
-    """Who writes: a person, an agent acting for a person, the import, or the system.
+    """Who writes: a person, an agent acting for a person, or the system. The change
+    log also holds the changes of the import of v1.17 (actor kind ``import``).
 
     ``agent_label`` is the label an agent sends with its write: self-declared, so it
     tells apart agents that share a token but is not proof of who wrote.
@@ -108,10 +105,6 @@ class Actor:
     @classmethod
     def person(cls, person_id: UUID, channel: Channel = "web") -> Actor:
         return cls(kind="person", channel=channel, person_id=person_id)
-
-    @classmethod
-    def importer(cls, token_name: str | None, role: str | None) -> Actor:
-        return cls(kind="import", channel="import", token_name=token_name, role=role)
 
     @classmethod
     def agent(cls, principal: ServicePrincipal, label: str | None) -> Actor:
@@ -140,21 +133,6 @@ class WriteContext:
             raise ValidationError("An agent's change names its source")
 
 
-def require_open(ctx: WriteContext) -> None:
-    """Refuse the import while the tracker is open, and every other write while it is
-    closed: the import runs only in a closed window, and people and agents write only
-    outside one."""
-    is_open = get_settings().tracker.open
-    if ctx.actor.kind == "import" and is_open:
-        raise TrackerOpenError(
-            "The work tracker is open: an import runs only while it is closed"
-        )
-    if ctx.actor.kind != "import" and not is_open:
-        raise TrackerClosedError(
-            "The work tracker is closed for the moment. Try again shortly."
-        )
-
-
 def as_text(value: object) -> str | None:
     """A field value as the change log stores it."""
     match value:
@@ -177,7 +155,6 @@ class ChangeRecorder:
 
     @classmethod
     def start(cls, ctx: WriteContext) -> ChangeRecorder:
-        require_open(ctx)
         return cls(ctx=ctx, changes=[])
 
     def record(  # ruff: ignore[too-many-arguments] (one change has these parts)
@@ -441,13 +418,13 @@ def check_status_move(item_type: ItemType, old: ItemStatus | None, new: object) 
 
 def check_updatable(fields: Mapping[str, object]) -> None:
     """Raise ValidationError for a field a plain write may not set, and for a decider
-    set to not recorded, which only the import sets."""
+    set to not recorded, which only the import of v1.17 set."""
     bad = set(fields) - UPDATABLE
     if bad:
         raise ValidationError(f"Cannot change {', '.join(sorted(bad))} here")
     if fields.get("decided_by") == NOT_RECORDED:
         raise ValidationError(
-            "Only the import records a decision's decider as not recorded"
+            "A decider is recorded as not recorded only on decisions imported in v1.17"
         )
 
 

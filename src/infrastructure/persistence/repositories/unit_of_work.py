@@ -59,7 +59,6 @@ from src.infrastructure.persistence.repositories.tracker_repository import (
     PlaceRepository,
     PriorityListRepository,
     TrackerChangeRepository,
-    TrackerImportRepository,
     WorkItemRepository,
     WorkLinkRepository,
 )
@@ -111,7 +110,6 @@ class UnitOfWork:
         self.phases = PhaseRepository(session)
         self.priority_lists = PriorityListRepository(session)
         self.tracker_changes = TrackerChangeRepository(session)
-        self.tracker_imports = TrackerImportRepository(session)
 
     async def __aenter__(self) -> Self:
         return self

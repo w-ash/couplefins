@@ -139,9 +139,8 @@ async def test_the_other_person_acts_on_it_named_as_the_writer(
         (Actor.person(BOB.id), True),
         (make_agent_context().actor, True),
         (make_agent_context(for_person=BOB).actor, False),
-        (Actor.importer("import", "importer"), False),
     ],
-    ids=["capturer", "other-person", "agent-for-capturer", "agent-for-other", "import"],
+    ids=["capturer", "other-person", "agent-for-capturer", "agent-for-other"],
 )
 def test_who_may_act_on_a_capture(actor: Actor, allowed: bool) -> None:
     if allowed:

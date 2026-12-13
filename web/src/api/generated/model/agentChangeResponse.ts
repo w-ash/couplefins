@@ -15,6 +15,7 @@ import type { MovedResponse } from './movedResponse.ts';
 export interface AgentChangeResponse {
   id: string;
   made: boolean;
+  undoable: boolean;
   changes: ChangeResponse[];
   moved: MovedResponse[];
 }

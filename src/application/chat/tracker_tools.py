@@ -15,6 +15,7 @@ from src.application.chat.protocols import ToolContext
 from src.application.chat.tools import tool_schema
 from src.application.chat.user_data import UserData, mark, wrap, wrap_for_model
 from src.application.runner import execute_use_case
+from src.application.use_cases._shared.app_links import app_url
 from src.application.use_cases._shared.tracker_writes import (
     Actor,
     CreateItemCommand,
@@ -34,6 +35,7 @@ from src.domain.entities.work import (
     ItemType,
     WorkItem,
     format_ref,
+    item_path,
 )
 from src.domain.exceptions import ToolExecutionError
 
@@ -159,6 +161,7 @@ def item_summary(
         ),
         "priority": item.priority,
         "position": item.position,
+        "url": app_url(item_path(item, read.items)),
     }
 
 

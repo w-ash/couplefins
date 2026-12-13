@@ -393,7 +393,8 @@ async def test_bad_year_gets_422(ledger: Ledger) -> None:
 
 
 class TestScopes:
-    @pytest.mark.parametrize("role", list(ROLES))
+    # The sync role holds the scopes of every ext route, so it has none to be refused.
+    @pytest.mark.parametrize("role", [r for r in ROLES if r != "sync"])
     async def test_each_role_gets_403_on_every_route_outside_its_scopes(
         self, ledger: Ledger, role: str
     ) -> None:

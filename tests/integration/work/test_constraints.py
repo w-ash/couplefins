@@ -161,16 +161,6 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
         "priority_list_steps",
         {"id": str(uuid4()), "list_id": str(uuid4()), "position": 1, "text": " "},
     ),
-    (
-        "ck_tracker_import_keys_kind",
-        "tracker_import_keys",
-        {
-            "kind": "budgets",
-            "key": "B1",
-            "record_id": PROJECT_ID,
-            "imported_at": AT,
-        },
-    ),
 ]
 
 

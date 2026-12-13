@@ -52,7 +52,7 @@ The couple sits down to:
 
 ## Information Architecture
 
-Nine top-level pages in the sidebar (Work only while the tracker is open), ordered by workflow, plus a chat assistant panel:
+Nine top-level pages in the sidebar, ordered by workflow, plus a chat assistant panel:
 
 | Page | Purpose | Ships in |
 |---|---|---|
@@ -62,7 +62,7 @@ Nine top-level pages in the sidebar (Work only while the tracker is open), order
 | **Budget** | Category group budgets, monthly + YTD views, progress indicators, spending charts | v0.4.0 |
 | **Insights** | Where the money went (Sankey / donut / bars with drill-down), spending over time (stacked months + group table with YoY), what moved this month; every figure links to its transactions (v1.13.2). Household / My Spending scope toggle (v1.12.0) | v0.7.0 |
 | **House** | The co-owned home: what each owner has put in, shares now and over time, loans, upcoming obligations, set-aside buckets, recent joint-account activity. Example figures until the data behind each section is built (v1.15.2–v1.15.7) | v1.15.1 |
-| **Work** | Shared household work: the first view (priorities, decisions due, what is mine, what waits, firm dues), project and decision pages, forms, and the review of agent changes. In the navigation only while the tracker is open | v1.17.5 |
+| **Work** | Shared household work: the first view (priorities, decisions due, what is mine, what waits, firm dues), project and decision pages, forms, and the review of agent changes. Always in the navigation (v1.19.1; before, only while the tracker was open) | v1.17.5 |
 | **Upload** | CSV import: preview, confirm, re-upload. Drag-and-drop in v0.8.x | v0.1.1 |
 | **Settings** | Person config, category-to-group mappings, adjustment accounts, theme | v0.1.3 |
 | **Ask** *(panel)* | Chat assistant — natural language queries about spending, budgets, settlements. Right-edge panel on desktop, full-screen page on mobile. Optional (requires API key). | v1.5.0 |
@@ -740,7 +740,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-1** (v1.17.5): As a partner, I want a Work page with the first view, so that I see on one screen what needs me, what to decide, and where each project stands, and finish small things there.
 
-- Given the tracker is open, then Work appears in the sidebar and in the phone's More sheet, and Home leads with a Work entry, linked to `/work`, that counts what needs me and shows the line that leads Needs you ("Nothing needs you" when none does); given it is closed, then Work is absent from all three (closed: component test)
+- Given the app, then Work appears in the sidebar and in the phone's More sheet, and Home leads with a Work entry, linked to `/work`, that counts what needs me and shows the line that leads Needs you ("Nothing needs you" when none does) (v1.19.1: always; the closed state is gone)
 - Given I open `/work`, then it leads with Needs you: the tasks that need me now, then Proposed items for me to say yes or no to; five lines show, and "Show N more" opens the rest. A task needs me when I own it (or its project, when it has no owner of its own) or its doer stands for me, and a date of it passed or its start, finish, or firm due is within 14 days (or its firm due is within its lead time); a wait due to be chased (past its expect-by, or two weeks after it was asked with no expect-by) needs whoever asked, else the owner
 - Given ready or underway work with no date near, then it is not in Needs you and shows under its project; the Home count, the daily notice's Needs you, and its phone list read the same rule, so they agree
 - Given an item in Needs you or To decide, then it is in no later section (Waiting on others, Firm dues): each item shows once
@@ -839,7 +839,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given the agent names a party or place by name, then it reaches the one record with that name or other name; given two share it, then it is refused and asked for the id
 - Given the agent changes a party's or place's name, other names, kind, or what it is part of, then only those fields change, at once; a place or group inside itself is refused
 - Given the agent puts an item at a place, or ends it there, then the item's places show it at once and its history records the change
-- Given an `agent-read` token, or the tracker closed, then each of these is refused and nothing changes
+- Given an `agent-read` token, then each of these is refused and nothing changes (v1.19.1: the tracker is always open)
 - Given a source states a party's trade, license, who to reach it through, who referred it, or that it is one of us, or a place's plan area, when the agent sets it, then it applies at once and its change record names the agent, the source, and the why (v1.19.0)
 
 **US-WORK-11** (v1.19.0): As a partner, I want my agent to put our projects in phases with a priority and the steps under each in order, so that each project's list reads in the order we will do it.
@@ -855,7 +855,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given an agent's merge of my item, when I undo it on the review page, then the item is back as it was, with its former IDs, unless the item it merged into has merged on since
 - (Superseded: rewritten below before release) Given an agent rewrites an item's notes, then the rewrite waits for my yes
 - Given an agent rewrites an item's notes, then the rewrite applies at once, and the item's owner can undo it
-- Given an `agent-read` token, or the tracker closed, then each of these writes is refused and nothing changes
+- Given an `agent-read` token, then each of these writes is refused and nothing changes (v1.19.1: the tracker is always open)
 
 **US-WORK-12** (v1.19.0): As a partner, I want to say yes to everything one agent has waiting for me in one step, so that I approve a large rework after one review instead of one tap per change.
 
@@ -876,6 +876,14 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given an agent change applied, then it is on the review page of the item's owner (and of its owner before, when the change moved it or changed its owner), with an Undo
 - Given a Proposed item left from before, then the agent may open it or drop it at once
 - Given I ask the agent to record a decision's choice, then the chosen options are decided and the rest dropped at once, and the decision lands Final, even one we both decide, so Bob is asked nothing; the decision's owner can undo it, which reopens the decision
+
+**US-WORK-14** (v1.19.1): As a partner, I want links to the pages of what my agent names or changes, and an Undo for every change it makes, so that I can see and take back anything at once.
+
+- Given I ask my agent for an item or where to see it, then it gives the item's full link in couplefins: a project or decision opens its page, an option its decision's, a task its row on its project's page
+- Given my agent changes something, then its reply links the page of what changed and the review page where I can undo it
+- Given my agent set or moved a date, added a blocker, or put an item at a place, on an item I review, when I tap Undo on the review page, then the date comes back with its source, the blocker or the place ends, in one step
+- Given my agent changed a party's, place's, or phase's fields, when either of us taps Undo, then they get back the values the change replaced; given the agent added one, then it shows with no Undo, since nothing is deleted
+- Given something the agent set changed since, then the review page shows both values and no Undo
 
 ### Asking Questions (v1.5.x)
 

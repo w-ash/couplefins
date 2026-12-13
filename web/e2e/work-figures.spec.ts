@@ -2,8 +2,8 @@
  * Plan figures on the Work pages end to end, at phone width and laptop width: a snapshot
  * pushed with the sync job's token shows in the area view and on a decision's options.
  *
- * Needs a fresh database with the tracker open (`TRACKER__OPEN=true`), the API, and Vite,
- * as `work.spec.ts` describes; run with E2E_BASE_URL and E2E_API_URL set.
+ * Needs a fresh database, the API, and Vite, as `work.spec.ts` describes; run with
+ * E2E_BASE_URL and E2E_API_URL set.
  * Set E2E_SHOTS to a folder to also save screenshots of each page, light and dark.
  *
  * Each width seeds its own items and pushes its own snapshot, named with the width; the

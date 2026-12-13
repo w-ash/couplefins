@@ -37,7 +37,6 @@ from src.domain.repositories.tracker_repository import (
     PlaceRepositoryProtocol,
     PriorityListRepositoryProtocol,
     TrackerChangeRepositoryProtocol,
-    TrackerImportRepositoryProtocol,
     WorkItemRepositoryProtocol,
     WorkLinkRepositoryProtocol,
 )
@@ -383,9 +382,6 @@ class UnitOfWorkProtocol(Protocol):  # ruff: ignore[too-many-public-methods] (on
 
     @property
     def tracker_changes(self) -> TrackerChangeRepositoryProtocol: ...
-
-    @property
-    def tracker_imports(self) -> TrackerImportRepositoryProtocol: ...
 
     async def __aenter__(self) -> Self: ...
 

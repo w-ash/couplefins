@@ -2,7 +2,7 @@
  * The Work views (map, timeline, areas, places, decision tree) end to end, at phone width
  * and laptop width, against a running app.
  *
- * Needs, on a database with the tracker open (`TRACKER__OPEN=true`):
+ * Needs:
  *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 \
  *                AUTH__LOGIN_ATTEMPTS_PER_ADDRESS=1000 \
  *                AUTH__LOGIN_ATTEMPTS_PER_NAME_EVERYWHERE=1000 uv run uvicorn src.interface.api.app:app --port 8061

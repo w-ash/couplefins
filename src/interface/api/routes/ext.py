@@ -11,7 +11,6 @@ from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.household_clock import household_date
-from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.money.snapshots import (
     PushSnapshotsCommand,
     push_snapshots,
@@ -25,11 +24,8 @@ from src.application.use_cases.read_api import (
 )
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work import notices
-from src.application.use_cases.work.checks import run_checks
 from src.application.use_cases.work.export import export_tracker, newest_change_id
-from src.application.use_cases.work.import_batch import IMPORTED, import_batch
 from src.application.use_cases.work.notices import TickKind
-from src.infrastructure.events.event_bus import event_bus
 from src.infrastructure.events.tracker_version import tracker_version
 from src.interface.api.dependencies import (
     SELF_SCOPE,
@@ -56,11 +52,6 @@ from src.interface.api.schemas.tracker_export import (
     TickResponse,
     VersionResponse,
 )
-from src.interface.api.schemas.tracker_ext import (
-    ChecksResponse,
-    ImportBatchRequest,
-    ImportResponse,
-)
 from src.interface.api.schemas.types import Year
 
 router = APIRouter(
@@ -81,28 +72,6 @@ async def get_own_token(
 ) -> TokenSelfResponse:
     """The calling token's name, role, scopes, and expiry, so a job can check itself."""
     return TokenSelfResponse.model_validate(principal)
-
-
-@router.post("/tracker/import")
-async def import_tracker_batch(
-    body: ImportBatchRequest,
-    principal: Annotated[ServicePrincipal, Depends(require_scope("import:write"))],
-) -> ImportResponse:
-    """Apply one import batch whole or not at all; the same batch again adds nothing."""
-    ctx = WriteContext(
-        actor=Actor.importer(principal.name, principal.role), why=IMPORTED
-    )
-    result = await execute_use_case(import_batch, ctx, body.to_domain())
-    if any(result.added.values()):
-        event_bus.broadcast("work")
-    return ImportResponse.model_validate(result)
-
-
-@router.get("/tracker/checks", dependencies=[Depends(TRACKER_READ)])
-async def get_tracker_checks() -> ChecksResponse:
-    """Counts, every link, loops, open work not under a project or unowned, former IDs."""
-    checks = await execute_use_case(run_checks)
-    return ChecksResponse.from_domain(checks)
 
 
 @router.get("/tracker/version", dependencies=[Depends(TRACKER_READ)])

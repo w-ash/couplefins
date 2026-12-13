@@ -62,9 +62,6 @@ async def test_sync_token_reads_version_and_export_and_nothing_else(
     assert (
         await work.client.get("/api/ext/v1/tracker/export", auth=bearer)
     ).status_code == 200
-    assert (
-        await work.client.post("/api/ext/v1/tracker/import", json={}, auth=bearer)
-    ).status_code == 403
     for path, methods, _ in effective_routes(create_app()):
         public = path.startswith(("/api/v1/auth", "/api/v1/health", "/api/v1/persons"))
         if (

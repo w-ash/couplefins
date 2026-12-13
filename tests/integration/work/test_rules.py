@@ -2,14 +2,7 @@
 and what a choice or a blocking project means for the work that follows."""
 
 from tests.integration.conftest import login_as_bob
-from tests.integration.work._work import (
-    WHY,
-    WorkApi,
-    error_code,
-    importer_token,
-    read_checks,
-    send_import,
-)
+from tests.integration.work._work import WHY, WorkApi, error_code, sync_token
 
 
 async def test_option_must_sit_under_a_decision(work: WorkApi) -> None:
@@ -57,36 +50,6 @@ async def test_decided_decision_names_its_choice(work: WorkApi) -> None:
     assert worded.status_code == 200, worded.text
     decided = (await work.items())[in_words]
     assert (decided["status"], decided["outcome"]) == ("final", "Bob builds it")
-
-
-async def test_imported_decided_decision_without_a_choice_is_refused(
-    work: WorkApi,
-) -> None:
-    bearer = await importer_token(work)
-    response = await send_import(
-        work.client,
-        bearer,
-        {
-            "items": [
-                {
-                    "key": "J1",
-                    "type": "project",
-                    "title": "Fence",
-                    "status": "proposed",
-                },
-                {
-                    "key": "D1",
-                    "type": "decision",
-                    "title": "Which wood",
-                    "status": "decided",
-                    "parent": "J1",
-                    "owner_person_id": work.alice_id,
-                },
-            ]
-        },
-    )
-    assert response.status_code == 422, response.text
-    assert "names its choice" in response.json()["error"]["message"]
 
 
 async def test_choosing_turns_on_chosen_work_and_drops_the_rest(
@@ -185,6 +148,14 @@ async def test_reopening_returns_unstarted_work_and_flags_started_work(
     assert items[spread]["flag"] == unchosen
 
 
+async def _former_ids(work: WorkApi) -> dict[str, list[str]]:
+    """Each item's former IDs, by title, from the sync export."""
+    bearer = await sync_token(work)
+    response = await work.client.get("/api/ext/v1/tracker/export", auth=bearer)
+    assert response.status_code == 200, response.text
+    return {i["title"]: i["former_ids"] for i in response.json()["items"]}
+
+
 async def test_merging_moves_the_absorbed_ref_into_the_survivors_former_ids(
     work: WorkApi,
 ) -> None:
@@ -192,7 +163,6 @@ async def test_merging_moves_the_absorbed_ref_into_the_survivors_former_ids(
     absorbed = await work.create("task", "Paint shed", project)
     survivor = await work.create("task", "Paint shed and fence", project)
     absorbed_ref = await work.ref(absorbed)
-    survivor_ref = await work.ref(survivor)
 
     response = await work.post(f"/items/{absorbed}/merge", {"into_id": survivor})
 
@@ -200,55 +170,25 @@ async def test_merging_moves_the_absorbed_ref_into_the_survivors_former_ids(
     items = await work.items()
     assert items[absorbed]["status"] == "merged"
     assert items[absorbed]["merged_into_id"] == survivor
-    bearer = await importer_token(work)
-    checks = await read_checks(work.client, bearer)
-    assert checks["former_ids"] == {absorbed_ref: survivor_ref}
+    assert (await _former_ids(work))["Paint shed and fence"] == [absorbed_ref]
 
 
 async def test_merging_moves_the_absorbed_former_ids_too(work: WorkApi) -> None:
-    bearer = await importer_token(work)
-    imported = await send_import(
-        work.client,
-        bearer,
-        {
-            "items": [
-                {
-                    "key": "J1",
-                    "type": "project",
-                    "title": "Shed",
-                    "status": "open",
-                    "owner_person_id": work.alice_id,
-                },
-                {
-                    "key": "T1",
-                    "type": "task",
-                    "title": "Paint shed",
-                    "status": "open",
-                    "parent": "J1",
-                    "former_ids": ["OLD-7"],
-                },
-                {
-                    "key": "T2",
-                    "type": "task",
-                    "title": "Paint shed and fence",
-                    "status": "open",
-                    "parent": "J1",
-                },
-            ]
-        },
-    )
-    assert imported.status_code == 200, imported.text
-    refs = imported.json()["refs"]
-    by_title = {i["title"]: i["id"] for i in (await work.items()).values()}
+    project = await work.create("project", "Shed")
+    first = await work.create("task", "Paint shed", project)
+    second = await work.create("task", "Paint shed and fence", project)
+    last = await work.create("task", "Paint everything", project)
+    first_ref = await work.ref(first)
+    second_ref = await work.ref(second)
+    merged = await work.post(f"/items/{first}/merge", {"into_id": second})
+    assert merged.status_code == 200, merged.text
 
-    response = await work.post(
-        f"/items/{by_title['Paint shed']}/merge",
-        {"into_id": by_title["Paint shed and fence"]},
-    )
+    response = await work.post(f"/items/{second}/merge", {"into_id": last})
 
     assert response.status_code == 200, response.text
-    checks = await read_checks(work.client, bearer)
-    assert checks["former_ids"] == {"OLD-7": refs["T2"], refs["T1"]: refs["T2"]}
+    formers = await _former_ids(work)
+    assert formers["Paint everything"] == sorted([first_ref, second_ref])
+    assert formers["Paint shed and fence"] == []
 
 
 async def test_pick_any_lasting_and_stopgap_both_chosen(work: WorkApi) -> None:
@@ -294,8 +234,8 @@ async def test_task_blocked_by_a_project_starts_after_its_forecast_finish(
 
 
 async def test_a_decider_is_a_person_both_or_none(work: WorkApi) -> None:
-    """A decider by name, or on a task, is refused on every path; an open decision
-    with an unknown decider would show on neither person's first view."""
+    """A decider by name, or on a task, is refused; an open decision with an unknown
+    decider would show on neither person's first view."""
     project = await work.create("project", "Fence")
     for type_, decider in (("decision", "Alice"), ("task", work.alice_id)):
         response = await work.post(
@@ -323,19 +263,3 @@ async def test_a_decider_is_a_person_both_or_none(work: WorkApi) -> None:
             auth=work.auth,
         )
         assert response.status_code == (422 if decider == "nobody" else 200), decider
-    bearer = await importer_token(work)
-    imported = await send_import(
-        work.client,
-        bearer,
-        {
-            "items": [
-                {"key": "J1", "type": "project", "title": "Deck", "status": "open",
-                 "owner_person_id": work.alice_id},
-                {"key": "D1", "type": "decision", "title": "Boards", "status": "decided",
-                 "parent": "J1", "owner_person_id": work.alice_id, "outcome": "cedar",
-                 "decided_by": "Alice"},
-            ]
-        },
-    )  # fmt: skip
-    assert imported.status_code == 422, imported.text
-    assert "decider" in imported.json()["error"]["message"]

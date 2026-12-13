@@ -193,15 +193,6 @@ class PriorityListStepItemModel(Base):
     item_id: Mapped[str] = mapped_column(String, _fk("work_items"), primary_key=True)
 
 
-class TrackerImportKeyModel(Base):
-    __tablename__ = "tracker_import_keys"
-
-    kind: Mapped[str] = mapped_column(String, primary_key=True)
-    key: Mapped[str] = mapped_column(String, primary_key=True)
-    record_id: Mapped[str] = mapped_column(String, nullable=False)
-    imported_at: Mapped[str] = mapped_column(String, nullable=False)
-
-
 class WorkCaptureModel(Base):
     __tablename__ = "work_captures"
 

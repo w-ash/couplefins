@@ -46,7 +46,6 @@ from src.infrastructure.persistence.models.work_models import (
     PriorityListStepItemModel,
     PriorityListStepModel,
     TrackerChangeModel,
-    TrackerImportKeyModel,
     WorkCaptureModel,
     WorkItemDateModel,
     WorkItemFormerIdModel,
@@ -316,6 +315,13 @@ class ItemPlaceRepository(_TrackerRepository[ItemPlace, WorkItemPlaceModel]):
             place_id=str(entity.place_id),
             ended_change_id=optional_str(entity.ended_change_id),
         )
+
+    async def ended_by(self, change_id: UUID) -> ItemPlace | None:
+        stmt = select(WorkItemPlaceModel).where(
+            WorkItemPlaceModel.ended_change_id == str(change_id)
+        )
+        found = await self._many(stmt)
+        return found[0] if found else None
 
     async def list_active(self) -> list[ItemPlace]:
         stmt = select(WorkItemPlaceModel).where(
@@ -670,39 +676,6 @@ class TrackerChangeRepository(_TrackerRepository[TrackerChange, TrackerChangeMod
         ).group_by(TrackerChangeModel.record_id)
         rows = (await self._session.execute(stmt)).all()
         return {UUID(r[0]): datetime.fromisoformat(r[1]) for r in rows}
-
-
-class TrackerImportRepository:
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
-
-    async def find(self, kind: str, keys: list[str]) -> dict[str, UUID]:
-        if not keys:
-            return {}
-        stmt = select(TrackerImportKeyModel).where(
-            TrackerImportKeyModel.kind == kind, TrackerImportKeyModel.key.in_(keys)
-        )
-        return {
-            m.key: UUID(m.record_id)
-            for m in (await self._session.execute(stmt)).scalars()
-        }
-
-    async def add_batch(
-        self, rows: Sequence[tuple[str, str, UUID]], at: datetime
-    ) -> None:
-        await _insert_all(
-            self._session,
-            TrackerImportKeyModel,
-            [
-                TrackerImportKeyModel(
-                    kind=kind,
-                    key=key,
-                    record_id=str(record_id),
-                    imported_at=at.isoformat(),
-                )
-                for kind, key, record_id in rows
-            ],
-        )
 
 
 class CaptureRepository(NoDeleteRepository[WorkCapture, WorkCaptureModel]):

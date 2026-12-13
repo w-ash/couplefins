@@ -2,13 +2,7 @@
 
 import pytest
 
-from tests.integration.work._work import (
-    WHY,
-    WorkApi,
-    error_code,
-    importer_token,
-    send_import,
-)
+from tests.integration.work._work import WHY, WorkApi, error_code
 
 
 async def test_newest_priority_list_comes_first_and_older_stays_readable(
@@ -100,46 +94,6 @@ async def test_party_appears_once_however_many_items_name_it(work: WorkApi) -> N
     items = {i["id"]: i for i in read["items"]}
     assert items[posts]["doer_party_id"] == items[rails]["doer_party_id"] == party
     assert items[quote]["waiting_on_party_id"] == party
-
-
-async def test_imported_party_named_by_many_items_is_one_record(work: WorkApi) -> None:
-    bearer = await importer_token(work)
-    response = await send_import(
-        work.client,
-        bearer,
-        {
-            "parties": [{"key": "P1", "name": "Alice's Plumber", "kind": "person"}],
-            "items": [
-                {
-                    "key": "J1",
-                    "type": "project",
-                    "title": "Bathroom",
-                    "status": "open",
-                    "owner_person_id": work.alice_id,
-                },
-                *(
-                    {
-                        "key": f"T{n}",
-                        "type": "task",
-                        "title": f"Fit part {n}",
-                        "status": "open",
-                        "parent": "J1",
-                        "doer": "P1",
-                    }
-                    for n in range(3)
-                ),
-            ],
-        },
-    )
-    assert response.status_code == 200, response.text
-    assert response.json()["added"]["parties"] == 1
-
-    read = await work.tracker()
-
-    assert len(read["parties"]) == 1
-    party = read["parties"][0]["id"]
-    tasks = [i for i in read["items"] if i["type"] == "task"]
-    assert [t["doer_party_id"] for t in tasks] == [party] * 3
 
 
 async def test_place_area_is_readable_on_its_items(work: WorkApi) -> None:
