@@ -216,9 +216,13 @@ when, put no amount in a title or field, and report each field's outcome.
 | `set_work_place` | `tracker:write` | `{place, name, other_names, part_of, why, source, agent_label, dry_run}`; adds a place (no `place`) or changes the one named; applies at once (v1.18.0) |
 | `add_work_place` | `tracker:write` | `{item, place, why, source, agent_label, dry_run}`; puts the item at the place; applies at once (v1.18.0) |
 | `end_work_place` | `tracker:write` | `{item, place, why, source, agent_label, dry_run}`; ends the item at the place; applies at once (v1.18.0) |
+| `list_work_phases` | `tracker:read` | No input: the phases in order, `{phases: [{id, name, position, date}]}` (v1.19.0) |
+| `set_work_phase` | `tracker:write` | `{phase, name, position, date, why, source, agent_label, dry_run}`; adds a phase (no `phase`) or changes the one named; applies at once (v1.19.0) |
+| `move_work_item` | `tracker:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref kept; applies at once (v1.19.0) |
+| `apply_work_batch` | `tracker:write` | `{changes, why, source, agent_label, dry_run}`; phases, moves, and items' phase, priority, and position, all at once or none (v1.19.0) |
 
-A token sees only the tools its scopes allow: `agent-read` the three read tools,
-`agent-write` all twelve. A write tool called with an `agent-read` token answers
+A token sees only the tools its scopes allow: `agent-read` the four read tools,
+`agent-write` all sixteen. A write tool called with an `agent-read` token answers
 `FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`.
 
 Each tool's listed `inputSchema` is the one its arguments are checked against before
@@ -245,8 +249,9 @@ yes with everything the agent gave it; `notes` refuses the call. `fields` and `c
 take these fields: `title`, `status`, `owner_person_id`, `doer_party_id`,
 `waiting_on_party_id`, `asked_on`, `expect_by`, `target`, `firm_due`,
 `firm_due_set_by_party_id`, `miss_cost`, `lead_time_days`, `area_key`, `shared_with`,
-`notes`, `pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`. A type, a
-parent, or a merge is not a field here, and any other name is refused as unknown.
+`notes`, `pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, `phase_id`,
+`priority`, `position`. A type or a parent moves with `move_work_item`; a merge is not a
+field here, and any other name is refused as unknown.
 
 `agent_label` is optional: a short name the agent gives itself, 1 to 40 letters, digits,
 spaces, dots, dashes, or underscores, starting with a letter or digit (trimmed; empty
@@ -259,8 +264,9 @@ token's name is the only identity the app vouches for.
 Replies are one JSON object in the result's text:
 
 - `search_work`: `{"count", "items": [{"ref", "type", "title", "status", "state",
-  "flags", "parent", "owner", "target", "firm_due", "former_ids"}], "truncated"}`; at
-  most 60 items, `truncated` true when there are more.
+  "flags", "parent", "owner", "target", "firm_due", "former_ids", "phase", "priority",
+  "position"}], "truncated"}`; at most 60 items, `truncated` true when there are more.
+  `phase` is the project's phase by name, or null.
 - `get_work_item`: the search item's keys, with `notes`, `health`, `decide_by`, `dates`
   (`{kind: {value, source}}`), `blocked_by`, `under`, `places`, and `history` (the 20
   newest changes, each `{at, field, old, new, why, by}`).
@@ -320,8 +326,9 @@ Tiers. A change applies at once, is held for the person the token acts for, or i
 refused; a call of `update_work_item` answers each field's outcome.
 
 - At once: `doer_party_id`, `waiting_on_party_id`, `asked_on`, `expect_by`, `firm_due`
-  with its setter and `miss_cost`, `lead_time_days`, dates, blockers, parties, places,
-  an item's places, and the status moves below.
+  with its setter and `miss_cost`, `lead_time_days`, `phase_id`, `priority`, `position`,
+  dates, blockers, parties, places, an item's places, phases, moves, a batch, and the
+  status moves below.
 - Held: `owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `pick`,
   `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, any field whose `expect`
   no longer matches, and `status` `dropped` from open or on hold.
@@ -329,6 +336,44 @@ refused; a call of `update_work_item` answers each field's outcome.
   with other fields answers `refused` for it; a call whose every field is refused is an
   error naming why. A change no one could settle, held parts included, refuses the whole
   call, and so does `decided_by` `not_recorded` (only the import sets it).
+
+Phases and order (v1.19.0). A phase is a stage of the household's work: a name, a
+`position` (its place in the order, 0 or more), and an optional `date`. A project names
+its phase (`phase_id`) and its `priority` within it: `must`, `should`, `could`, or
+`wont`. An item under another has a `position`, its place among the items under the same
+parent (0 or more; ties are allowed). Only a project has a phase and a priority, and only
+an item under another has a position; any other is refused (`Only a project has a phase
+and a priority`). Each applies at once through `update_work_item`.
+
+- `set_work_phase` adds a phase with `name` and `position` (and `date`), or changes the
+  one `phase` names, by id or name as parties and places are named, setting only the
+  fields given (`date` null clears it). A name another phase holds is refused with its
+  id. A phase is never removed. Reply: `{"dry_run", "added", "phase": {"id", "name",
+  "position", "date"}}`, `id` null on a dry run that adds one.
+- `move_work_item` gives an item a new `type` and `parent` (a ref; none for a project),
+  as the Work pages' move does; the ref stays. What no longer fits is cleared, each as a
+  recorded change: an owner off anything but a project or decision, a position off an
+  item that leaves its parent or becomes a project, and a phase and priority off
+  anything but a project. An open project or decision needs an owner, so making an open
+  step a project is refused (`An open project needs an owner`). Reply: `{"dry_run",
+  "ref", "type", "parent", "was": {"type", "parent"}, "cleared": {field: old value}}`.
+- `apply_work_batch` takes `changes`, 1 to 500, each with a `kind`:
+  `set_work_phase` (as that tool, without why and the rest), `move_work_item` (`item`,
+  `type`, `parent`), or `update_work_item` with `item` and only `phase` (a phase's id or
+  name; null takes the project out), `priority`, or `position`. Any other kind or field
+  is refused before anything runs, so a batch never holds a change that would be held.
+  The changes run in order in one transaction, so a later change can name a phase an
+  earlier one added; every one applies at once, or the first refusal keeps nothing and
+  names it by index (`changes.3: No item W-999`). Reply: `{"dry_run", "count",
+  "changes": [...]}`, one result per change in order, each with `kind` and `outcome`
+  (`applied`, or `would apply` on a dry run) and the reply of its tool: `added` and
+  `phase`; `ref` and `fields` (`[{field, old, new}]`); or `ref`, `type`, `parent`, `was`,
+  and `cleared`.
+- Undo: each item's part of a batch, and each move, undoes on its owner's review page
+  like any agent write; a move undoes by moving back, with what it cleared. A phase's
+  change is not undone there, as with parties and places. To take back a whole batch,
+  send another batch with the old values, which the first batch's reply (or its dry run)
+  gives.
 
 Before and after v1.18.0, for the authors of agents on this endpoint (none calls the new
 tools today):
@@ -347,6 +392,22 @@ tools today):
 - Every tool's description changed: each now carries the conventions above for an agent
   with no other rules, such as a person's own Claude app. No input, reply, scope, or
   tier changed, so a client written against the shapes needs no change.
+
+Before and after v1.19.0, for the authors of agents on this endpoint (none calls the new
+tools today):
+
+- Before: no phases. An agent could not order projects or steps, move an item, or change
+  its type; a move was the Work pages' only.
+- After: four new tools, above (`list_work_phases` reads; three write). `update_work_item`
+  and `add_work_item` take three new fields, `phase_id`, `priority`, and `position`,
+  each applied at once. `search_work` and `get_work_item` answer three new keys, `phase`,
+  `priority`, and `position`, and the export adds the same three to each item and a
+  `phases` list. Every other input, reply, scope, and tier is unchanged. An `agent-read`
+  token lists four tools instead of three and an `agent-write` token sixteen instead of
+  twelve; a client that checks the list for an exact set adds the new ones.
+- To load phases and put the work in order: `list_work_phases` and `search_work` to read
+  what is there, then one `apply_work_batch` with the phases first, then the moves, then
+  each project's phase and priority and each step's position, as a dry run first.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/work_tiers.py`). An agent's moves: `open` and `on_hold` to each other, and
@@ -376,11 +437,12 @@ through the MCP tools and `open-items`.
 
 ```json
 {"version": "...", "exported_at": "...",
- "items": [...], "parties": [...], "places": [...], "priority_lists": [...],
+ "items": [...], "parties": [...], "places": [...], "phases": [...],
+ "priority_lists": [...],
  "captures": [...], "changes": [...]}
 ```
 
-Items are sorted by ref, the rest by id. Every key is always present, `null` when unset.
+Items are sorted by ref, phases by position then name, the rest by id. Every key is always present, `null` when unset.
 An item record, in this key order:
 
 `ref` (`W-n`), `former_ids`, `title`, `type`, `status` (stored form: `on_hold`, not "On
@@ -391,7 +453,8 @@ or decision), `parent` (`{ref, name}`), `blocked_by` (`[{ref, name}]`), `places`
 `miss_cost`, `lead_time_days`, `start`, `finish`, `booked`, `started` (each `{value,
 source, confirmed_on}`), `starts_after`, `forecast`, `health`, `undated`, `decide_by`,
 `area` (inherited), `area_key` (its own), `shared_with`, `pick`, `decided_by`, `outcome`,
-`merged_into` (`{ref, name}`), `notes`, `created_at`.
+`merged_into` (`{ref, name}`), `phase` (`{id, name}`, a project's), `priority`,
+`position`, `notes`, `created_at`.
 
 The OpenAPI document types these as plain strings; the values are:
 
@@ -410,6 +473,7 @@ The OpenAPI document types these as plain strings; the values are:
 - `flags`, each self-clearing: `firm_due_passed`, `no_news`, `not_confirmed`,
   `waiting_overdue`, `started_unchosen`. `health` (projects): `on_track`, `at_risk`, `late`, `not_known`,
   else null.
+- `priority`: `must`, `should`, `could`, or `wont`.
 - `shared_with`: `owners` or `viewers`; `pick`: `one` or `any`; a party's `kind`:
   `person`, `firm`, `agency`, `group`, `agent`, `other`.
 
@@ -419,7 +483,8 @@ of both); a firm names none.
 
 A party: `id`, `name`, `kind`, `other_names`, `member_of`, `reach_by`, `referred_by`
 (each `{id, name}`), `trade`, `license`, `person_ids`. A place: `id`, `name`,
-`other_names`, `part_of` (`{id, name}`), `area_key`. A priority list: `id`, `writer`
+`other_names`, `part_of` (`{id, name}`), `area_key`. A phase: `id`, `name`, `position`,
+`date`. A priority list: `id`, `writer`
 (`{person_id, name}`), `written_at`, `steps` (`[{position, text, items: [{ref, name}]}]`).
 A capture: `id`, `person_id`, `text`, `captured_at`, `filed_as` (the item's ref once
 filed), `dismissed_reason`.

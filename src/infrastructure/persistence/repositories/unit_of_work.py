@@ -55,6 +55,7 @@ from src.infrastructure.persistence.repositories.tracker_repository import (
     ItemPlaceRepository,
     NoticeEventRepository,
     PartyRepository,
+    PhaseRepository,
     PlaceRepository,
     PriorityListRepository,
     TrackerChangeRepository,
@@ -107,6 +108,7 @@ class UnitOfWork:
         self.former_ids = FormerIdRepository(session)
         self.parties = PartyRepository(session)
         self.places = PlaceRepository(session)
+        self.phases = PhaseRepository(session)
         self.priority_lists = PriorityListRepository(session)
         self.tracker_changes = TrackerChangeRepository(session)
         self.tracker_imports = TrackerImportRepository(session)

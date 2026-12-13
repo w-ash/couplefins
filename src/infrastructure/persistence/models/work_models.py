@@ -42,6 +42,15 @@ class PlaceModel(Base):
     area_key: Mapped[str | None] = mapped_column(String)
 
 
+class WorkPhaseModel(Base):
+    __tablename__ = "work_phases"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    date: Mapped[str | None] = mapped_column(String)
+
+
 class WorkItemModel(Base):
     __tablename__ = "work_items"
 
@@ -78,6 +87,9 @@ class WorkItemModel(Base):
     )
     replaces_id: Mapped[str | None] = mapped_column(String, _self_fk("work_items"))
     merged_into_id: Mapped[str | None] = mapped_column(String, _self_fk("work_items"))
+    phase_id: Mapped[str | None] = mapped_column(String, _fk("work_phases"))
+    priority: Mapped[str | None] = mapped_column(String)
+    position: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[str] = mapped_column(String, nullable=False)
 
 

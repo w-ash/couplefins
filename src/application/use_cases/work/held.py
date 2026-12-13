@@ -44,6 +44,7 @@ from src.application.use_cases._shared.tracker_writes import (
     require_open,
 )
 from src.application.use_cases.work.items import (
+    apply_move,
     capture_context,
     merge_items,
     move_item,
@@ -66,7 +67,7 @@ from src.domain.literals import parse_literal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 _DATE_FIELDS: Final = frozenset({"asked_on", "expect_by", "target", "firm_due"})
-_INT_FIELDS: Final = frozenset({"lead_time_days"})
+_INT_FIELDS: Final = frozenset({"lead_time_days", "position"})
 # An item's fields in the order the item declares them, then its capture.
 _FIELD_ORDER: Final = (*fields_dict(WorkItem), "capture")
 
@@ -201,11 +202,14 @@ def _restore(
     if makes_record(write):
         made = next(c for c in write if c.field == "status")
         return {"status": (made, "dropped")}
-    return {
-        c.field: (c, parse_field(c.field, c.old_value))
-        for c in write
-        if c.field != "capture"
-    }
+    # Newest first: a field the write changed twice keeps its newest change, to check
+    # against the item, and gets back the value its oldest change replaced.
+    restore: dict[str, tuple[TrackerChange, object]] = {}
+    for c in write:
+        if c.field != "capture":
+            newest = restore[c.field][0] if c.field in restore else c
+            restore[c.field] = (newest, parse_field(c.field, c.old_value))
+    return restore
 
 
 async def _undo_of(
@@ -240,15 +244,21 @@ async def _apply_undo(
     """Write the planned undo: False, and nothing written, when anything moved since."""
     if undo.moved:
         return False
-    if undo.restore:
-        await apply_item_changes(
+    values = {f: value for f, (_, value) in undo.restore.items()}
+    reverses = {f: c.id for f, (c, _) in undo.restore.items()}
+    if values.keys() & {"type", "parent_id"}:
+        item_type = values.pop("type", item.type)
+        await apply_move(
             uow,
             recorder,
             item,
-            {f: value for f, (_, value) in undo.restore.items()},
-            {},
-            {f: c.id for f, (c, _) in undo.restore.items()},
+            parse_literal(str(item_type), ITEM_TYPES, "type"),
+            cast(UUID | None, values.pop("parent_id", item.parent_id)),
+            restore=values,
+            reverses=reverses,
         )
+    elif values:
+        await apply_item_changes(uow, recorder, item, values, {}, reverses)
     if undo.filed is not None:
         filing, capture = undo.filed
         await uow.captures.save(reopen_capture(recorder, item, filing, capture))

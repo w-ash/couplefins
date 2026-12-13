@@ -10,6 +10,7 @@ from src.domain.entities.work import (
     ItemDate,
     ItemPlace,
     Party,
+    Phase,
     Place,
     PriorityList,
     TrackerChange,
@@ -86,6 +87,15 @@ class PlaceRepositoryProtocol(Protocol):
     async def list_all(self) -> list[Place]: ...
     async def save(self, entity: Place) -> Place: ...
     async def add_batch(self, entities: Sequence[Place]) -> None: ...
+
+
+class PhaseRepositoryProtocol(Protocol):
+    async def get_by_id(self, id: UUID) -> Phase | None: ...
+    # Every phase in order: by position, then name.
+    async def list_all(self) -> list[Phase]: ...
+    async def save(self, entity: Phase) -> Phase: ...
+    # Hold the agents' name check until the transaction ends.
+    async def lock_names(self) -> None: ...
 
 
 class PriorityListRepositoryProtocol(Protocol):

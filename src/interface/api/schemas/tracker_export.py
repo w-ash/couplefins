@@ -109,8 +109,21 @@ class ExportItem(BaseModel):
     decided_by: str | None
     outcome: str | None
     merged_into: ItemRef | None
+    # A project's phase and priority; a step's place among its siblings.
+    phase: Named | None
+    priority: str | None
+    position: int | None
     notes: str
     created_at: datetime
+
+
+class ExportPhase(Response):
+    """A phase, in order by position, with its optional date."""
+
+    id: UUID
+    name: str
+    position: int
+    date: date | None
 
 
 class ExportParty(BaseModel):
@@ -195,6 +208,7 @@ class ExportResponse(BaseModel):
     items: list[ExportItem]
     parties: list[ExportParty]
     places: list[ExportPlace]
+    phases: list[ExportPhase]
     priority_lists: list[ExportPriorityList]
     captures: list[ExportCapture]
     changes: list[ExportChange]
@@ -210,6 +224,7 @@ class _Builder:
         self.read: TrackerRead = export.read
         self.persons: dict[UUID, Person] = {p.id: p for p in export.persons}
         self.place_names = {p.id: p.name for p in self.read.places.values()}
+        self.phase_names = {p.id: p.name for p in self.read.phases}
 
     def item_ref(self, item_id: UUID | None) -> ItemRef | None:
         item = self.read.items.get(item_id) if item_id else None
@@ -284,6 +299,9 @@ class _Builder:
             decided_by=item.decided_by,
             outcome=item.outcome,
             merged_into=self.item_ref(item.merged_into_id),
+            phase=_named(item.phase_id, self.phase_names),
+            priority=item.priority,
+            position=item.position,
             notes=item.notes,
             created_at=item.created_at,
         )
@@ -322,6 +340,7 @@ class _Builder:
                 )
                 for p in sorted(read.places.values(), key=lambda p: str(p.id))
             ],
+            phases=[ExportPhase.model_validate(p) for p in read.phases],
             priority_lists=[
                 ExportPriorityList(
                     id=lst.id,

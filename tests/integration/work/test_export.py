@@ -21,7 +21,7 @@ ITEM_KEYS = [
     "firm_due", "firm_due_set_by", "miss_cost", "lead_time_days", "start", "finish",
     "booked", "started", "starts_after", "forecast", "health", "undated", "decide_by",
     "area", "area_key", "shared_with", "pick", "decided_by", "outcome", "merged_into",
-    "notes", "created_at",
+    "phase", "priority", "position", "notes", "created_at",
 ]  # fmt: skip
 CHANGE_KEYS = [
     "id", "at", "actor_kind", "person_id", "for_person_id", "token_name", "role",

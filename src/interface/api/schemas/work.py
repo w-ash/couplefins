@@ -28,6 +28,7 @@ from src.domain.entities.work import (
     ItemType,
     PartyKind,
     Pick,
+    Priority,
     SettledOutcome,
     SharedWith,
     WorkItem,
@@ -280,6 +281,9 @@ class ItemFields(BaseModel):
     decided_by: str | None = None
     outcome: str | None = None
     fallback_option_id: UUID | None = None
+    phase_id: UUID | None = None
+    priority: Priority | None = None
+    position: int | None = Field(default=None, ge=0)
 
 
 class CreateItemRequest(_Why):

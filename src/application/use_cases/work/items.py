@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import Final
 from uuid import UUID
 
 from attrs import evolve
@@ -24,6 +25,7 @@ from src.application.use_cases._shared.tracker_writes import (
     patched,
     require_item,
     require_item_for_update,
+    require_references,
 )
 from src.domain.entities.person import Person
 from src.domain.entities.work import (
@@ -190,6 +192,37 @@ async def move_item(
     """Promote, demote, or re-parent: a new type and parent. The ref never changes."""
     recorder = ChangeRecorder.start(ctx)
     item = await require_item(uow, item_id)
+    saved = await apply_move(uow, recorder, item, item_type, parent_id, pick)
+    await recorder.save(uow)
+    await uow.commit()
+    return saved
+
+
+# What a move clears when it no longer fits the item's new type or parent.
+CLEARED_BY_MOVE: Final = ("owner_person_id", "position", "phase_id", "priority")
+# What a move may change, in the order its changes are recorded.
+_MOVED_FIELDS: Final = ("type", "parent_id", "pick", *CLEARED_BY_MOVE)
+
+
+async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these parts)
+    uow: UnitOfWorkProtocol,
+    recorder: ChangeRecorder,
+    item: WorkItem,
+    item_type: ItemType,
+    parent_id: UUID | None,
+    pick: Pick | None = None,
+    *,
+    restore: Mapping[str, object] = MappingProxyType({}),
+    reverses: Mapping[str, UUID] = MappingProxyType({}),
+) -> WorkItem:
+    """Give the item a new type and parent, under every rule, and record each change.
+
+    What no longer fits is cleared: an owner off anything but a project or decision, a
+    position off an item that leaves its parent, and a phase and priority off anything
+    but a project.
+    ``restore`` sets fields of ``_MOVED_FIELDS`` back as an undo does, and ``reverses``
+    names, by field, the change each undoes. The caller saves the changes and commits.
+    """
     await check_item_parent(uow, item_type, parent_id, item.status)
     kids = children(item.id, await uow.work_items.list_all())
     if item_type != "decision" and any(k.type == "option" for k in kids):
@@ -204,15 +237,24 @@ async def move_item(
     }
     if item_type not in {"project", "decision"}:
         changes["owner_person_id"] = None
+    if item_type == "project" or parent_id != item.parent_id:
+        changes["position"] = None
+    if item_type != "project":
+        changes |= {"phase_id": None, "priority": None}
+    changes |= restore
     moved = patched(item, changes)
+    await require_references(uow, moved)
     await check_no_loop(uow, changed=[moved])
     saved = await uow.work_items.save(moved)
-    for name in ("type", "parent_id", "pick", "owner_person_id"):
+    for name in dict.fromkeys((*_MOVED_FIELDS, *changes)):
         recorder.record(
-            ITEMS, item.id, name, field_value(item, name), field_value(saved, name)
+            ITEMS,
+            item.id,
+            name,
+            field_value(item, name),
+            field_value(saved, name),
+            reverses=reverses.get(name),
         )
-    await recorder.save(uow)
-    await uow.commit()
     return saved
 
 

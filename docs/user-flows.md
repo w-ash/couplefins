@@ -837,6 +837,16 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given the agent puts an item at a place, or ends it there, then the item's places show it at once and its history records the change
 - Given an `agent-read` token, or the tracker closed, then each of these is refused and nothing changes
 
+**US-WORK-11** (v1.19.0): As a partner, I want my agent to put our projects in phases with a priority and the steps under each in order, so that each project's list reads in the order we will do it.
+
+- Given an agent acting for me, when it adds a phase with a name and a place in the order, then the phases read back in that order, each with its date when it has one
+- Given a project, when the agent puts it in a phase with a priority (must, should, could, or won't), then the project's phase and priority show on its record at once; given a step, then a phase or priority on it is refused
+- Given the steps under a project, when the agent gives each a position, then each keeps it; given a project, then a position on it is refused
+- Given an item, when the agent moves it under another project or changes its type, then it keeps its ref, and what no longer fits (its position, or a phase and priority, or an owner) is cleared and recorded
+- Given a batch of phases, moves, and order fields, when one change is refused, then none is kept and the agent is told which; given a dry run, then each change's result is reported and nothing is kept
+- Given an agent's move or order change on my item, when I undo it on the review page, then the item goes back where it was, with what the move cleared
+- Given an `agent-read` token, or the tracker closed, then each of these writes is refused and nothing changes
+
 ### Asking Questions (v1.5.x)
 
 A natural language assistant for quick answers without page-hopping. Optional — the app works identically without it.

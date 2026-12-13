@@ -1,0 +1,550 @@
+"""v1.19.0: phases, a project's phase and priority, a step's position, moves, and the
+batch that applies them all at once or not at all."""
+
+from collections.abc import Callable
+from typing import Any
+
+from httpx import AsyncClient
+import pytest
+
+from tests.integration.api._tokens import Bearer, create_token
+from tests.integration.conftest import CookieAuth, setup_and_login
+from tests.integration.work.test_agent_face import agent_token, call, mcp_app
+
+SAID = {
+    "why": "Putting the work in order",
+    "source": "Alice, in chat, 12 December 2026",
+    "dry_run": False,
+}
+
+
+class World:
+    """Alice's writer token, and items by title: Fence (Set posts, Hang rails), Shed
+    (Level the base), and Gate, an empty project; Alice owns the projects."""
+
+    def __init__(
+        self, client: AsyncClient, auth: CookieAuth, writer: Bearer, alice: str
+    ) -> None:
+        self.client = client
+        self.alice = alice
+        self.auth = auth
+        self.writer = writer
+        self.refs: dict[str, str] = {}
+        self.ids: dict[str, str] = {}
+
+    async def call(self, tool: str, **arguments: object) -> dict[str, Any]:
+        return await call(self.client, self.writer, tool, **arguments)
+
+    async def item(self, title: str) -> dict[str, Any]:
+        tracker = (await self.client.get("/api/v1/work/tracker", auth=self.auth)).json()
+        return next(i for i in tracker["items"] if i["id"] == self.ids[title])
+
+    async def read(self, title: str) -> dict[str, Any]:
+        return await self.call("get_work_item", item=self.refs[title])
+
+    async def phases(self) -> list[dict[str, Any]]:
+        return (await self.call("list_work_phases"))["phases"]
+
+    async def undo_last(self, title: str) -> bool:
+        """Undo, as Alice on the review page, the newest agent write to the item."""
+        writes = (
+            await self.client.get("/api/v1/work/agent-changes", auth=self.auth)
+        ).json()
+        write = next(
+            w for w in writes if w["changes"][0]["record_id"] == self.ids[title]
+        )
+        response = await self.client.post(
+            f"/api/v1/work/changes/{write['changes'][0]['id']}/undo", auth=self.auth
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["undone"]
+
+
+async def _world(client: AsyncClient) -> World:
+    persons, auth = await setup_and_login(client)
+    alice = persons[0]["id"]
+    writer = await agent_token(client, auth, alice, write=True)
+    world = World(client, auth, writer, alice)
+
+    async def make(title: str, kind: str, parent: str | None = None) -> None:
+        body: dict[str, object] = {"type": kind, "title": title, "why": "plan"}
+        if parent:
+            body["parent_id"] = world.ids[parent]
+        else:
+            body["fields"] = {"owner_person_id": alice}
+        made = await client.post("/api/v1/work/items", json=body, auth=auth)
+        assert made.status_code == 201, made.text
+        world.ids[title] = made.json()
+        found = await world.call("search_work", query=title)
+        world.refs[title] = next(
+            i["ref"] for i in found["items"] if i["title"] == title
+        )
+
+    for title, kind, parent in [
+        ("Fence", "project", None),
+        ("Set posts", "task", "Fence"),
+        ("Hang rails", "task", "Fence"),
+        ("Shed", "project", None),
+        ("Level the base", "task", "Shed"),
+        ("Gate", "project", None),
+    ]:
+        await make(title, kind, parent)
+    return world
+
+
+class TestPhases:
+    async def test_adds_lists_and_changes_phases(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            b = await w.call("set_work_phase", name="Phase B", position=2, **SAID)
+            a = await w.call(
+                "set_work_phase", name="Phase A", position=1, date="2027-03-01", **SAID
+            )
+            assert a["added"] is True
+            assert a["phase"]["date"] == "2027-03-01"
+            assert [p["name"] for p in await w.phases()] == ["Phase A", "Phase B"]
+            moved = await w.call(
+                "set_work_phase", phase="phase b", position=0, date=None, **SAID
+            )
+            assert moved["added"] is False
+            assert moved["phase"] == {
+                "id": b["phase"]["id"],
+                "name": "Phase B",
+                "position": 0,
+                "date": None,
+            }
+            assert [p["name"] for p in await w.phases()] == ["Phase B", "Phase A"]
+            again = await w.call("set_work_phase", name="PHASE A", position=5, **SAID)
+            assert again["code"] == "VALIDATION_ERROR"
+            assert a["phase"]["id"] in again["error"]
+
+    async def test_a_dry_run_keeps_nothing(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            dry = await w.call(
+                "set_work_phase",
+                name="Phase A",
+                position=1,
+                **{**SAID, "dry_run": True},
+            )
+            assert dry["phase"]["id"] is None
+            assert await w.phases() == []
+
+    @pytest.mark.parametrize(
+        ("arguments", "message"),
+        [
+            ({"name": "Phase A"}, "needs name and position"),
+            ({"phase": "Phase A"}, "at least one field"),
+            ({"name": "Phase A", "position": -1}, "position"),
+            ({"name": "Phase A", "position": 1, "other_names": []}, "other_names"),
+        ],
+    )
+    async def test_a_bad_argument_is_refused(
+        self, arguments: dict[str, object], message: str
+    ) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.call("set_work_phase", **arguments, **SAID)
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert message in out["error"]
+
+
+class TestOrderFields:
+    async def test_phase_priority_and_position_apply_at_once(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            phase = (
+                await w.call("set_work_phase", name="Phase A", position=1, **SAID)
+            )["phase"]
+            out = await w.call(
+                "update_work_item",
+                item=w.refs["Fence"],
+                changes={"phase_id": phase["id"], "priority": "must"},
+                **SAID,
+            )
+            assert {f["outcome"] for f in out["fields"]} == {"applied"}
+            step = await w.call(
+                "update_work_item",
+                item=w.refs["Set posts"],
+                changes={"position": 2},
+                **SAID,
+            )
+            assert step["fields"][0]["outcome"] == "applied"
+            fence = await w.read("Fence")
+            assert (fence["phase"], fence["priority"], fence["position"]) == (
+                "Phase A",
+                "must",
+                None,
+            )
+            assert (await w.read("Set posts"))["position"] == 2
+
+    @pytest.mark.parametrize(
+        ("title", "changes", "message"),
+        [
+            ("Set posts", {"priority": "must"}, "Only a project has a phase"),
+            ("Fence", {"position": 1}, "Only an item under another has a position"),
+            ("Set posts", {"position": -1}, "changes.position"),
+            ("Fence", {"priority": "maybe"}, "changes.priority"),
+        ],
+    )
+    async def test_a_field_on_the_wrong_item_is_refused(
+        self, title: str, changes: dict[str, object], message: str
+    ) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.call(
+                "update_work_item", item=w.refs[title], changes=changes, **SAID
+            )
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert message in out["error"]
+
+
+class TestMoves:
+    async def test_a_step_moves_to_another_project_and_undoes(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.call(
+                "update_work_item",
+                item=w.refs["Set posts"],
+                changes={"position": 3},
+                **SAID,
+            )
+            moved = await w.call(
+                "move_work_item",
+                item=w.refs["Set posts"],
+                type="task",
+                parent=w.refs["Shed"],
+                **SAID,
+            )
+            assert moved == {
+                "dry_run": False,
+                "ref": w.refs["Set posts"],
+                "type": "task",
+                "parent": w.refs["Shed"],
+                "was": {"type": "task", "parent": w.refs["Fence"]},
+                "cleared": {"position": "3"},
+            }
+            assert (await w.item("Set posts"))["parent_id"] == w.ids["Shed"]
+            assert await w.undo_last("Set posts") is True
+            assert (await w.item("Set posts"))["parent_id"] == w.ids["Fence"]
+            assert (await w.read("Set posts"))["position"] == 3
+
+    async def test_a_project_becomes_a_step_and_undoes(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            phase = (
+                await w.call("set_work_phase", name="Phase A", position=1, **SAID)
+            )["phase"]
+            await w.call(
+                "update_work_item",
+                item=w.refs["Gate"],
+                changes={"phase_id": phase["id"], "priority": "could"},
+                **SAID,
+            )
+            gate = await w.item("Gate")
+            moved = await w.call(
+                "move_work_item",
+                item=w.refs["Gate"],
+                type="task",
+                parent=w.refs["Fence"],
+                **SAID,
+            )
+            assert moved["was"] == {"type": "project", "parent": None}
+            assert moved["cleared"] == {
+                "owner_person_id": gate["owner_person_id"],
+                "phase_id": phase["id"],
+                "priority": "could",
+            }
+            step = await w.item("Gate")
+            assert (step["type"], step["owner_person_id"]) == ("task", None)
+            assert (await w.read("Gate"))["priority"] is None
+            history = (
+                await client.get(
+                    f"/api/v1/work/records/{w.ids['Gate']}/history", auth=w.auth
+                )
+            ).json()
+            cleared = {c["field"] for c in history if c["new_value"] is None}
+            assert {"owner_person_id", "phase_id", "priority"} <= cleared
+            assert await w.undo_last("Gate") is True
+            back = await w.item("Gate")
+            assert (back["type"], back["parent_id"], back["owner_person_id"]) == (
+                "project",
+                None,
+                gate["owner_person_id"],
+            )
+            read = await w.read("Gate")
+            assert (read["phase"], read["priority"]) == ("Phase A", "could")
+
+    async def test_an_open_step_made_a_project_needs_an_owner(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.call(
+                "move_work_item", item=w.refs["Hang rails"], type="project", **SAID
+            )
+            assert out["code"] == "VALIDATION_ERROR"
+            assert "needs an owner" in out["error"]
+
+
+class TestBatch:
+    async def test_applies_every_change_at_once(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.call(
+                "apply_work_batch",
+                changes=[
+                    {"kind": "set_work_phase", "name": "Phase A", "position": 1},
+                    {
+                        "kind": "update_work_item",
+                        "item": w.refs["Fence"],
+                        "phase": "phase a",
+                        "priority": "must",
+                    },
+                    {"kind": "update_work_item", "item": w.refs["Hang rails"],
+                     "position": 0},
+                    {"kind": "move_work_item", "item": w.refs["Level the base"],
+                     "type": "task", "parent": w.refs["Fence"]},
+                ],
+                agent_label="ordering",
+                **SAID,
+            )  # fmt: skip
+            assert out["count"] == 4
+            assert [c["kind"] for c in out["changes"]] == [
+                "set_work_phase",
+                "update_work_item",
+                "update_work_item",
+                "move_work_item",
+            ]
+            assert {c["outcome"] for c in out["changes"]} == {"applied"}
+            fence = await w.read("Fence")
+            assert (fence["phase"], fence["priority"]) == ("Phase A", "must")
+            assert (await w.read("Hang rails"))["position"] == 0
+            assert (await w.item("Level the base"))["parent_id"] == w.ids["Fence"]
+            history = (
+                await client.get(
+                    f"/api/v1/work/records/{w.ids['Fence']}/history", auth=w.auth
+                )
+            ).json()
+            assert {(c["agent_label"], c["source"]) for c in history[:2]} == {
+                ("ordering", SAID["source"])
+            }
+
+    async def test_a_dry_run_reports_each_change_and_keeps_nothing(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.call(
+                "apply_work_batch",
+                changes=[
+                    {"kind": "set_work_phase", "name": "Phase A", "position": 1},
+                    {"kind": "update_work_item", "item": w.refs["Fence"],
+                     "phase": "Phase A"},
+                ],
+                **{**SAID, "dry_run": True},
+            )  # fmt: skip
+            assert [c["outcome"] for c in out["changes"]] == ["would apply"] * 2
+            assert out["changes"][0]["phase"]["id"] is None
+            assert out["changes"][1]["fields"][0]["field"] == "phase_id"
+            assert await w.phases() == []
+            assert (await w.read("Fence"))["phase"] is None
+
+    @pytest.mark.parametrize(
+        ("failing", "code"),
+        [
+            ({"kind": "update_work_item", "item": "W-999", "position": 1}, "NOT_FOUND"),
+            (
+                {"kind": "update_work_item", "item": "Set posts", "priority": "must"},
+                "VALIDATION_ERROR",
+            ),
+            (
+                {"kind": "move_work_item", "item": "Hang rails", "type": "project"},
+                "VALIDATION_ERROR",
+            ),
+            (
+                {"kind": "set_work_phase", "name": "Phase A", "position": 9},
+                "VALIDATION_ERROR",
+            ),
+        ],
+    )
+    async def test_one_refusal_keeps_nothing(
+        self, failing: dict[str, object], code: str
+    ) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            if "item" in failing:
+                key = str(failing["item"])
+                failing = {**failing, "item": w.refs.get(key, key)}
+            out = await w.call(
+                "apply_work_batch",
+                changes=[
+                    {"kind": "set_work_phase", "name": "Phase A", "position": 1},
+                    {"kind": "update_work_item", "item": w.refs["Fence"],
+                     "priority": "must"},
+                    {"kind": "move_work_item", "item": w.refs["Level the base"],
+                     "type": "task", "parent": w.refs["Fence"]},
+                    failing,
+                ],
+                **SAID,
+            )  # fmt: skip
+            assert out.get("code") == code, out
+            assert out["error"].startswith("changes.3: ")
+            assert await w.phases() == []
+            assert (await w.read("Fence"))["priority"] is None
+            assert (await w.item("Level the base"))["parent_id"] == w.ids["Shed"]
+
+    @pytest.mark.parametrize(
+        ("change", "message"),
+        [
+            ({"kind": "set_work_date", "item": "W-1", "kind_": "start"}, "kind"),
+            ({"kind": "add_work_blocker", "item": "W-1", "blocker": "W-2"}, "kind"),
+            ({"kind": "update_work_item", "item": "W-1", "title": "New"}, "title"),
+            ({"kind": "update_work_item", "item": "W-1", "status": "done"}, "status"),
+            ({"kind": "update_work_item", "item": "W-1", "owner_person_id": None},
+             "owner_person_id"),
+            ({"kind": "update_work_item", "item": "W-1"}, "phase, priority, or position"),
+            ({"kind": "move_work_item", "item": "W-1"}, "type"),
+        ],
+    )  # fmt: skip
+    async def test_only_its_own_kinds_and_fields_are_taken(
+        self, change: dict[str, object], message: str
+    ) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            before = await w.item("Fence")
+            out = await w.call(
+                "apply_work_batch",
+                changes=[
+                    {"kind": "update_work_item", "item": w.refs["Fence"],
+                     "priority": "must"},
+                    change,
+                ],
+                **SAID,
+            )  # fmt: skip
+            assert out.get("code") == "VALIDATION_ERROR", out
+            assert message in out["error"]
+            assert await w.item("Fence") == before
+
+    async def test_an_empty_batch_is_refused(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.call("apply_work_batch", changes=[], **SAID)
+            assert out.get("code") == "VALIDATION_ERROR", out
+
+    async def test_each_items_part_undoes_on_the_review_page(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.call(
+                "apply_work_batch",
+                changes=[
+                    {"kind": "update_work_item", "item": w.refs["Fence"],
+                     "priority": "must"},
+                    {"kind": "move_work_item", "item": w.refs["Level the base"],
+                     "type": "task", "parent": w.refs["Fence"]},
+                ],
+                **SAID,
+            )  # fmt: skip
+            assert await w.undo_last("Level the base") is True
+            assert (await w.item("Level the base"))["parent_id"] == w.ids["Shed"]
+            assert (await w.read("Fence"))["priority"] == "must"
+            assert await w.undo_last("Fence") is True
+            assert (await w.read("Fence"))["priority"] is None
+
+
+class TestReads:
+    async def test_the_export_shows_phases_and_order_fields(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.call(
+                "apply_work_batch",
+                changes=[
+                    {"kind": "set_work_phase", "name": "Phase A", "position": 1,
+                     "date": "2027-03-01"},
+                    {"kind": "update_work_item", "item": w.refs["Fence"],
+                     "phase": "Phase A", "priority": "should"},
+                    {"kind": "update_work_item", "item": w.refs["Set posts"],
+                     "position": 1},
+                ],
+                **SAID,
+            )  # fmt: skip
+            _, sync = await create_token(client, w.auth, name="sync", role="sync")
+            export = (await client.get("/api/ext/v1/tracker/export", auth=sync)).json()
+            phase = export["phases"][0]
+            assert {k: phase[k] for k in ("name", "position", "date")} == {
+                "name": "Phase A",
+                "position": 1,
+                "date": "2027-03-01",
+            }
+            items = {i["title"]: i for i in export["items"]}
+            assert items["Fence"]["phase"] == {"id": phase["id"], "name": "Phase A"}
+            assert items["Fence"]["priority"] == "should"
+            assert items["Set posts"]["position"] == 1
+            assert items["Shed"]["phase"] is None
+            found = await w.call("search_work", query="Fence")
+            assert found["items"][0]["phase"] == "Phase A"
+
+
+WRITES: dict[str, Callable[[World], dict[str, object]]] = {
+    "set_work_phase": lambda _: {"name": "Phase A", "position": 1},
+    "move_work_item": lambda w: {
+        "item": w.refs["Set posts"],
+        "type": "task",
+        "parent": w.refs["Shed"],
+    },
+    "apply_work_batch": lambda w: {
+        "changes": [
+            {"kind": "update_work_item", "item": w.refs["Fence"], "priority": "must"}
+        ]
+    },
+}
+
+
+@pytest.mark.parametrize("tool", sorted(WRITES))
+async def test_agent_read_reads_phases_but_writes_nothing(tool: str) -> None:
+    async with mcp_app() as client:
+        w = await _world(client)
+        reader = await agent_token(client, w.auth, w.alice, write=False, name="reader")
+        assert (await call(client, reader, "list_work_phases")) == {"phases": []}
+        out = await call(client, reader, tool, **WRITES[tool](w), **SAID)
+        assert out == {
+            "error": f"This token lacks the tracker:write scope for {tool}",
+            "code": "FORBIDDEN",
+        }
+
+
+@pytest.mark.parametrize("tool", sorted(WRITES))
+async def test_a_closed_tracker_refuses(
+    tool: str, set_tracker_open: Callable[[bool], None]
+) -> None:
+    async with mcp_app() as client:
+        w = await _world(client)
+        before = await w.item("Fence"), await w.item("Set posts")
+        set_tracker_open(False)
+        out = await w.call(tool, **WRITES[tool](w), **SAID)
+        assert out.get("code") == "TRACKER_CLOSED", out
+        set_tracker_open(True)
+        assert (await w.item("Fence"), await w.item("Set posts")) == before
+        assert await w.phases() == []
+
+
+async def test_undo_restores_a_field_a_batch_changed_twice() -> None:
+    """A batch that sets a step's position, then moves it, which clears the position:
+    the undo gives back the position from before the batch."""
+    async with mcp_app() as client:
+        w = await _world(client)
+        await w.call(
+            "update_work_item",
+            item=w.refs["Set posts"],
+            changes={"position": 3},
+            **SAID,
+        )
+        await w.call(
+            "apply_work_batch",
+            changes=[
+                {"kind": "update_work_item", "item": w.refs["Set posts"], "position": 5},
+                {"kind": "move_work_item", "item": w.refs["Set posts"], "type": "task",
+                 "parent": w.refs["Shed"]},
+            ],
+            **SAID,
+        )  # fmt: skip
+        assert (await w.read("Set posts"))["position"] is None
+        assert await w.undo_last("Set posts") is True
+        assert (await w.item("Set posts"))["parent_id"] == w.ids["Fence"]
+        assert (await w.read("Set posts"))["position"] == 3

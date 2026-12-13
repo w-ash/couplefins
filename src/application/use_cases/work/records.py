@@ -1,4 +1,4 @@
-"""Parties and places: one record each, whatever items name them."""
+"""Parties, places, and phases: one record each, whatever items name them."""
 
 from collections.abc import Mapping
 from types import MappingProxyType
@@ -8,6 +8,7 @@ from src.application.use_cases._shared.command_validators import as_validation_e
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.tracker_writes import (
     PARTIES,
+    PHASES,
     PLACES,
     ChangeRecorder,
     WriteContext,
@@ -15,7 +16,13 @@ from src.application.use_cases._shared.tracker_writes import (
     patched,
     with_fields,
 )
-from src.domain.entities.work import Party, PartyKind, Place, check_not_inside_itself
+from src.domain.entities.work import (
+    Party,
+    PartyKind,
+    Phase,
+    Place,
+    check_not_inside_itself,
+)
 from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -105,6 +112,42 @@ async def update_place(
     )
     saved = await uow.places.save(updated)
     recorder.record_entity(PLACES, place, saved, saved.id)
+    await recorder.save(uow)
+    await uow.commit()
+    return saved
+
+
+async def create_phase(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    name: str,
+    position: int,
+    fields: Mapping[str, object] = MappingProxyType({}),
+) -> Phase:
+    """Add a phase at a position; record a change per field set."""
+    recorder = ChangeRecorder.start(ctx)
+    named = {"id": uuid4(), "name": name.strip(), "position": position}
+    phase = built(Phase, **with_fields(named, fields))  # pyright: ignore[reportArgumentType]
+    saved = await uow.phases.save(phase)
+    recorder.record_entity(PHASES, None, saved, saved.id)
+    await recorder.save(uow)
+    await uow.commit()
+    return saved
+
+
+async def update_phase(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    phase_id: UUID,
+    changes: Mapping[str, object],
+) -> Phase:
+    """Change a phase's name, position, or date; record a change per field changed."""
+    recorder = ChangeRecorder.start(ctx)
+    if "id" in changes:
+        raise ValidationError("A phase's id never changes")
+    phase = await require_by_id(uow.phases.get_by_id, phase_id, "Phase")
+    saved = await uow.phases.save(patched(phase, changes))
+    recorder.record_entity(PHASES, phase, saved, saved.id)
     await recorder.save(uow)
     await uow.commit()
     return saved

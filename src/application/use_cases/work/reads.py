@@ -18,6 +18,7 @@ from src.domain.entities.work import (
     ItemDate,
     ItemPlace,
     Party,
+    Phase,
     Place,
     PriorityList,
     TrackerChange,
@@ -59,6 +60,8 @@ class TrackerRead:
     # Each item's first recorded start and finish: the fixed baseline a timeline shows
     # a moved date against.
     baselines: Mapping[UUID, Mapping[str, date]] = {}
+    # The phases in order, by position.
+    phases: tuple[Phase, ...] = ()
 
     @property
     def items(self) -> Mapping[UUID, WorkItem]:
@@ -96,6 +99,7 @@ async def read_tracker(
         areas=areas(tracker, place_areas),
         changes=tuple(changes),
         names={p.id: p.name for p in await uow.persons.get_all()},
+        phases=tuple(await uow.phases.list_all()),
         baselines=baselines(changes),
     )
 
@@ -153,6 +157,11 @@ async def find_item(uow: UnitOfWorkProtocol, key: str) -> WorkItem:
         return await require_item(uow, UUID(key))
     except ValueError:
         raise NotFoundError(f"No item {key}") from None
+
+
+async def list_phases(uow: UnitOfWorkProtocol) -> list[Phase]:
+    """Every phase in order: by position, then name."""
+    return await uow.phases.list_all()
 
 
 async def record_history(

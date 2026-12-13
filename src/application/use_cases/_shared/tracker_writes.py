@@ -56,6 +56,7 @@ DATES: Final = "work_item_dates"
 ITEM_PLACES: Final = "work_item_places"
 PARTIES: Final = "parties"
 PLACES: Final = "places"
+PHASES: Final = "work_phases"
 PRIORITY_LISTS: Final = "priority_lists"
 CAPTURES: Final = "work_captures"
 CAPTURE_NOT_YOURS: Final = "This capture is another person's"
@@ -83,6 +84,9 @@ UPDATABLE: Final = frozenset({
     "outcome",
     "fallback_option_id",
     "replaces_id",
+    "phase_id",
+    "priority",
+    "position",
 })
 
 
@@ -427,8 +431,10 @@ async def _check_done(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
 
 
 async def require_references(uow: UnitOfWorkProtocol, item: WorkItem) -> None:
-    """Raise ValidationError unless the item's fallback is one of its own options and
-    its decider is a person of the household (``check_decider``)."""
+    """Raise ValidationError unless the item's fallback is one of its own options, its
+    decider is a person of the household (``check_decider``), and its phase exists."""
+    if item.phase_id is not None and await uow.phases.get_by_id(item.phase_id) is None:
+        raise ValidationError("No such phase")
     if item.fallback_option_id is not None:
         option = await uow.work_items.get_by_id(item.fallback_option_id)
         as_validation_error(check_fallback, item, option)

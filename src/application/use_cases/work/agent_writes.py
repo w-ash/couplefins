@@ -13,13 +13,13 @@ Every agent write carries why and source. A dry run is the same call rolled back
 (``dry_run_use_case``), so it runs every check the write runs.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date
 from types import MappingProxyType
-from typing import Literal, cast
+from typing import Final, Literal, cast
 from uuid import UUID
 
-from attrs import define
+from attrs import define, evolve
 
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
@@ -32,21 +32,29 @@ from src.application.use_cases._shared.tracker_writes import (
     check_updatable,
     field_value,
     patched,
+    require_item,
     require_item_for_update,
     require_open,
     require_references,
 )
-from src.application.use_cases.work.items import create_item
+from src.application.use_cases.work.items import (
+    CLEARED_BY_MOVE,
+    create_item,
+    move_item,
+)
 from src.application.use_cases.work.links import (
     SetDateCommand,
     add_item_place,
     end_item_place,
     set_date,
 )
+from src.application.use_cases.work.reads import find_item
 from src.application.use_cases.work.records import (
     create_party,
+    create_phase,
     create_place,
     update_party,
+    update_phase,
     update_place,
 )
 from src.domain.entities.work import (
@@ -54,13 +62,15 @@ from src.domain.entities.work import (
     ItemType,
     Party,
     PartyKind,
+    Phase,
     Place,
     WorkItem,
     fold_name,
+    format_ref,
     named_record,
     names_of,
 )
-from src.domain.exceptions import ValidationError
+from src.domain.exceptions import DomainError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.work_tiers import NEVER, agent_new_status, status_refusal, tier_of
 
@@ -256,14 +266,14 @@ class AgentRecordCommand:
 
 
 @define(frozen=True, slots=True)
-class AgentRecordResult[R: (Party, Place)]:
+class AgentRecordResult[R: (Party, Place, Phase)]:
     record: R
     part_of: R | None
     added: bool
 
 
-def _resolved[R: (Party, Place)](
-    records: list[R], command: AgentRecordCommand, what: str, parent_field: str
+def _resolved[R: (Party, Place, Phase)](
+    records: list[R], command: AgentRecordCommand, what: str, parent_field: str = ""
 ) -> tuple[R | None, dict[str, object]]:
     """The record to change (None to add) and the changes with ``part_of`` as an id.
 
@@ -297,7 +307,9 @@ def _resolved[R: (Party, Place)](
     return target, changes
 
 
-def _parent[R: (Party, Place)](records: list[R], parent_id: UUID | None) -> R | None:
+def _parent[R: (Party, Place, Phase)](
+    records: list[R], parent_id: UUID | None
+) -> R | None:
     return next((r for r in records if r.id == parent_id), None)
 
 
@@ -350,3 +362,161 @@ async def agent_place_item(
     write = end_item_place if end else add_item_place
     await write(uow, ctx, item_id, found.id)
     return found
+
+
+async def agent_set_phase(
+    uow: UnitOfWorkProtocol, command: AgentRecordCommand
+) -> AgentRecordResult[Phase]:
+    """Add a phase, or change the one named (``changes``: name, position, date);
+    applies at once."""
+    _require_agent(command.ctx)
+    await uow.phases.lock_names()
+    phases = await uow.phases.list_all()
+    target, changes = _resolved(phases, command, "phase")
+    if target is None:
+        name, position = changes.pop("name", None), changes.pop("position", None)
+        if name is None or position is None:
+            raise ValidationError("A new phase needs a name and a position")
+        saved = await create_phase(
+            uow, command.ctx, str(name), cast(int, position), changes
+        )
+    else:
+        saved = await update_phase(uow, command.ctx, target.id, changes)
+    return AgentRecordResult(saved, None, target is None)
+
+
+@define(frozen=True, slots=True)
+class AgentMoveCommand:
+    """Move an item to another parent (None for a project), or change its type."""
+
+    item: str
+    type: ItemType
+    parent: str | None
+
+
+@define(frozen=True, slots=True)
+class AgentMoveResult:
+    """A moved item, the type and parent ref it had, and each field the move cleared
+    with the value it held."""
+
+    item: WorkItem
+    was_type: ItemType
+    was_parent: str | None
+    parent: str | None
+    cleared: Mapping[str, str | None]
+
+
+async def _ref_of(uow: UnitOfWorkProtocol, item_id: UUID | None) -> str | None:
+    return format_ref((await require_item(uow, item_id)).ref) if item_id else None
+
+
+async def agent_move_item(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, command: AgentMoveCommand
+) -> AgentMoveResult:
+    """Move an item, keeping its ref; applies at once. What no longer fits is cleared
+    (``apply_move``)."""
+    _require_agent(ctx)
+    item = await find_item(uow, command.item)
+    parent = await find_item(uow, command.parent) if command.parent else None
+    moved = await move_item(
+        uow, ctx, item.id, command.type, parent.id if parent else None
+    )
+    cleared = {
+        name: as_text(field_value(item, name))
+        for name in CLEARED_BY_MOVE
+        if field_value(item, name) is not None and field_value(moved, name) is None
+    }
+    return AgentMoveResult(
+        moved,
+        item.type,
+        await _ref_of(uow, item.parent_id),
+        await _ref_of(uow, moved.parent_id),
+        cleared,
+    )
+
+
+# The fields a batch orders by: a project's phase and priority, a step's position.
+ORDER_FIELDS: Final = frozenset({"phase", "priority", "position"})
+
+
+@define(frozen=True, slots=True)
+class AgentOrderCommand:
+    """Set an item's phase (named by id or name), priority, or position."""
+
+    item: str
+    changes: Mapping[str, object]
+
+
+async def agent_order_item(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, command: AgentOrderCommand
+) -> AgentUpdateResult:
+    """Set the order fields of an item; applies at once, or refuses the whole write."""
+    bad = set(command.changes) - ORDER_FIELDS
+    if bad:
+        raise ValidationError(f"A batch sets only {', '.join(sorted(ORDER_FIELDS))}")
+    item = await find_item(uow, command.item)
+    changes = dict(command.changes)
+    if "phase" in changes:
+        key = changes.pop("phase")
+        changes["phase_id"] = (
+            named_record(await uow.phases.list_all(), str(key), "phase").id
+            if key
+            else None
+        )
+    result = await agent_update_item(uow, ctx, item.id, changes)
+    held = [f.field for f in result.fields if f.outcome != "applied"]
+    if held:
+        raise ValidationError(f"Not applied at once: {', '.join(held)}")
+    return result
+
+
+type BatchStep = AgentRecordCommand | AgentMoveCommand | AgentOrderCommand
+type BatchResult = AgentRecordResult[Phase] | AgentMoveResult | AgentUpdateResult
+
+
+class _OneCommit:
+    """The unit of work with each step's commit held back, so a batch commits once
+    or not at all."""
+
+    def __init__(self, uow: UnitOfWorkProtocol) -> None:
+        self._uow = uow
+
+    def __getattr__(self, name: str) -> object:
+        return cast(object, getattr(self._uow, name))
+
+    async def commit(self) -> None:
+        """Commit nothing: the batch commits at its end."""
+
+
+async def agent_apply_batch(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, steps: Sequence[BatchStep]
+) -> list[BatchResult]:
+    """Apply phases, moves, and order fields in one transaction, all or nothing.
+
+    Every step is one of the writes a batch may hold, and each applies at once. Raise
+    the first step's error, naming the step by its index; nothing is kept.
+    """
+    _require_agent(ctx)
+    if not steps:
+        raise ValidationError("A batch holds at least one change")
+    held = cast(UnitOfWorkProtocol, _OneCommit(uow))
+    results: list[BatchResult] = []
+    for i, step in enumerate(steps):
+        try:
+            results.append(await _apply_step(held, ctx, step))
+        except DomainError as e:
+            raise type(e)(f"changes.{i}: {e}") from e
+    await uow.commit()
+    return results
+
+
+async def _apply_step(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, step: BatchStep
+) -> BatchResult:
+    match step:
+        case AgentRecordCommand():
+            return await agent_set_phase(uow, evolve(step, ctx=ctx))
+        case AgentMoveCommand():
+            return await agent_move_item(uow, ctx, step)
+        case AgentOrderCommand():
+            return await agent_order_item(uow, ctx, step)

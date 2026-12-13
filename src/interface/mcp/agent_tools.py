@@ -13,7 +13,7 @@ allow.
 
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import date
-from typing import Annotated, Final, Self
+from typing import Annotated, Final, Literal, Self
 from uuid import UUID
 
 from attrs import define
@@ -30,27 +30,41 @@ from src.application.runner import UseCase, dry_run_use_case, execute_use_case
 from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.application.use_cases.work.agent_writes import (
+    ORDER_FIELDS,
     AgentCreateCommand,
     AgentDateCommand,
+    AgentMoveCommand,
+    AgentMoveResult,
+    AgentOrderCommand,
     AgentRecordCommand,
     AgentRecordResult,
+    AgentUpdateResult,
+    BatchResult,
+    BatchStep,
+    agent_apply_batch,
     agent_create_item,
+    agent_move_item,
     agent_place_item,
     agent_set_date,
     agent_set_party,
+    agent_set_phase,
     agent_set_place,
     agent_update_item,
 )
 from src.application.use_cases.work.first_view import open_captures
 from src.application.use_cases.work.links import add_link
 from src.application.use_cases.work.notices import NewItem, file_capture
+from src.application.use_cases.work.reads import list_phases
 from src.domain.entities.work import (
     AGENT_LABEL_MAX,
     DateKind,
+    Day,
     ItemType,
     Party,
     PartyKind,
+    Phase,
     Place,
+    Priority,
     check_agent_label,
     format_ref,
 )
@@ -256,6 +270,108 @@ def _check_record_args(
 class ItemPlaceArgs(_Write):
     item: Ref
     place: RecordKey
+
+
+class _PhaseFields(_Args):
+    phase: RecordKey | None = Field(
+        default=None,
+        description=(
+            "The phase to change, by id or name; leave it out to add one (name and "
+            "position)."
+        ),
+    )
+    name: Name | None = None
+    position: int | None = Field(
+        default=None, ge=0, description="Its place in the order of phases, from 0."
+    )
+    date: Day | None = Field(default=None, description="YYYY-MM-DD, or null for none.")
+
+    @model_validator(mode="after")
+    def _adds_or_changes(self) -> Self:
+        sent = self.model_fields_set & {"name", "position", "date"}
+        if self.phase is None and (self.name is None or self.position is None):
+            raise ValueError("A new phase needs name and position")
+        if self.phase is not None and not sent:
+            raise ValueError("Name at least one field to change")
+        for f in ("name", "position"):
+            if f in sent and getattr(self, f) is None:
+                raise ValueError(f"{f} cannot be null")
+        return self
+
+    def command(self, ctx: WriteContext) -> AgentRecordCommand:
+        sent = self.model_dump(include={"name", "position", "date"}, exclude_unset=True)
+        return AgentRecordCommand(ctx, self.phase, sent)
+
+
+class _MoveFields(_Args):
+    item: Ref
+    type: ItemType = Field(description="Its type after the move.")
+    parent: Ref | None = Field(
+        default=None, description="The new parent's ref; none to make it a project."
+    )
+
+    def command(self) -> AgentMoveCommand:
+        return AgentMoveCommand(self.item, self.type, self.parent)
+
+
+class _OrderFields(_Args):
+    item: Ref
+    phase: RecordKey | None = Field(
+        default=None,
+        description="A project's phase, by id or name; null takes it out of its phase.",
+    )
+    priority: Priority | None = Field(
+        default=None, description="A project's priority within its phase; null clears."
+    )
+    position: int | None = Field(
+        default=None,
+        ge=0,
+        description="A step's place among the items under its parent; null clears.",
+    )
+
+    @model_validator(mode="after")
+    def _names_a_field(self) -> Self:
+        if not self.model_fields_set & ORDER_FIELDS:
+            raise ValueError("Name phase, priority, or position")
+        return self
+
+    def command(self) -> AgentOrderCommand:
+        changes = self.model_dump(include=set(ORDER_FIELDS), exclude_unset=True)
+        return AgentOrderCommand(self.item, changes)
+
+
+class PhaseArgs(_Write, _PhaseFields):
+    pass
+
+
+class MoveArgs(_Write, _MoveFields):
+    pass
+
+
+class PhaseStep(_PhaseFields):
+    kind: Literal["set_work_phase"]
+
+
+class MoveStep(_MoveFields):
+    kind: Literal["move_work_item"]
+
+
+class OrderStep(_OrderFields):
+    kind: Literal["update_work_item"]
+
+
+class BatchArgs(_Write):
+    changes: list[
+        Annotated[PhaseStep | MoveStep | OrderStep, Field(discriminator="kind")]
+    ] = Field(
+        min_length=1,
+        max_length=500,
+        description=(
+            "The changes, in order. kind is set_work_phase (as that tool), "
+            "move_work_item (as that tool), or update_work_item with item and only "
+            "phase (by id or name), priority, or position."
+        ),
+    )
 
 
 class FileCaptureArgs(_Said):
@@ -573,6 +689,101 @@ async def _file_capture(
     }
 
 
+def _phase(result: AgentRecordResult[Phase], dry_run: bool) -> dict[str, object]:
+    phase = result.record
+    return {
+        "id": None if dry_run and result.added else str(phase.id),
+        "name": phase.name,
+        "position": phase.position,
+        "date": phase.date.isoformat() if phase.date else None,
+    }
+
+
+async def _list_phases(
+    _args: NoArgs, _p: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    phases = await execute_use_case(list_phases)
+    return {
+        "phases": [
+            {
+                "id": str(p.id),
+                "name": UserData(p.name),
+                "position": p.position,
+                "date": p.date.isoformat() if p.date else None,
+            }
+            for p in phases
+        ]
+    }
+
+
+async def _set_phase(
+    args: PhaseArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    result = await _run(args, agent_set_phase, args.command(_ctx(args, principal)))
+    return {
+        "dry_run": args.dry_run,
+        "added": result.added,
+        "phase": _phase(result, args.dry_run),
+    }
+
+
+def _moved(result: AgentMoveResult) -> dict[str, object]:
+    return {
+        "ref": format_ref(result.item.ref),
+        "type": result.item.type,
+        "parent": result.parent,
+        "was": {"type": result.was_type, "parent": result.was_parent},
+        "cleared": dict(result.cleared),
+    }
+
+
+async def _move(
+    args: MoveArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    moved = await _run(args, agent_move_item, _ctx(args, principal), args.command())
+    return {"dry_run": args.dry_run, **_moved(moved)}
+
+
+def _step(result: BatchResult, dry_run: bool) -> dict[str, object]:
+    outcome = _said("applied", dry_run)
+    match result:
+        case AgentRecordResult():
+            return {
+                "kind": "set_work_phase",
+                "outcome": outcome,
+                "added": result.added,
+                "phase": _phase(result, dry_run),
+            }
+        case AgentUpdateResult():
+            return {
+                "kind": "update_work_item",
+                "outcome": outcome,
+                "ref": format_ref(result.item.ref),
+                "fields": [
+                    {"field": f.field, "old": f.old, "new": f.new}
+                    for f in result.fields
+                ],
+            }
+        case AgentMoveResult():
+            return {"kind": "move_work_item", "outcome": outcome, **_moved(result)}
+
+
+async def _batch(
+    args: BatchArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    ctx = _ctx(args, principal)
+    steps: list[BatchStep] = [
+        c.command(ctx) if isinstance(c, PhaseStep) else c.command()
+        for c in args.changes
+    ]
+    results = await _run(args, agent_apply_batch, ctx, steps)
+    return {
+        "dry_run": args.dry_run,
+        "count": len(results),
+        "changes": [_step(r, args.dry_run) for r in results],
+    }
+
+
 AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "search_work",
@@ -602,7 +813,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "update_work_item",
         "Change an item's fields. Status on open work (open, on_hold, done), the doer, "
-        "waits, a firm due, and lead time apply at once; owner, title, target, area, "
+        "waits, a firm due, lead time, a project's phase_id (list_work_phases) and "
+        "priority, and a step's position among its siblings apply at once; owner, title, target, area, "
         "sharing, drop, and decision settings are held for the person this token acts "
         "for; notes are never changed by an agent. Pass expect with the values you "
         "read: a stale field is held. Dates use set_work_date. Report each field's "
@@ -697,6 +909,55 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         ItemPlaceArgs,
         _item_place(end=True),
+        writes=True,
+    ),
+    _tool(
+        "list_work_phases",
+        "The phases of the household's work in order (by position), each with its id "
+        "and optional date. A project names its phase in search_work and get_work_item.",
+        READ,
+        NoArgs,
+        _list_phases,
+    ),
+    _tool(
+        "set_work_phase",
+        "Add a phase, or change one: its name, its position in the order, or its "
+        "date. Leave out phase to add one with a name and position; give phase (its "
+        "id or name) to change the fields you name. Applies at once. A name another "
+        "phase already holds is refused with that phase's id. A phase is never "
+        f"removed. {_WRITE}",
+        WRITE,
+        PhaseArgs,
+        _set_phase,
+        writes=True,
+    ),
+    _tool(
+        "move_work_item",
+        "Move an item under another parent, or change its type (a project has no "
+        "parent; every other item has one). The item keeps its ref. Applies at once. "
+        "What no longer fits is cleared, each as a recorded change: an owner off a "
+        "task or option, a position off a project, a phase and priority off anything "
+        "but a project. An open project or decision needs an owner, so a step made a "
+        f"project while open is refused unless it has one. {_TITLES} {_WRITE}",
+        WRITE,
+        MoveArgs,
+        _move,
+        writes=True,
+    ),
+    _tool(
+        "apply_work_batch",
+        "Put projects and steps in order in one write: phases (set_work_phase), moves "
+        "(move_work_item), and an item's phase, priority, or position "
+        "(update_work_item with only those fields). Every change applies at once, all "
+        "or nothing in one transaction: if one is refused, none is kept, and the "
+        "error names it as changes.<index>. No other kind or field is taken, so a "
+        "batch never holds a change that would wait for a person. A dry run reports "
+        "each change's result. To take a batch back, send another with the old "
+        "values (a dry run of the first shows them); each item's part also undoes "
+        f"on its owner's review page. {_TITLES} {_WRITE}",
+        WRITE,
+        BatchArgs,
+        _batch,
         writes=True,
     ),
 )

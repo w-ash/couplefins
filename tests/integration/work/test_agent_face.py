@@ -123,7 +123,12 @@ async def test_smoke_lists_tools_by_scope() -> None:
             t["name"]
             for t in (await rpc(mcp_client, reader, "tools/list"))["result"]["tools"]
         }
-        assert read_tools == {"search_work", "get_work_item", "list_captures"}
+        assert read_tools == {
+            "search_work",
+            "get_work_item",
+            "list_captures",
+            "list_work_phases",
+        }
         all_tools = {
             t["name"]
             for t in (await rpc(mcp_client, writer, "tools/list"))["result"]["tools"]
@@ -218,6 +223,7 @@ async def test_handshake_era_clients_are_served() -> None:
             "search_work",
             "get_work_item",
             "list_captures",
+            "list_work_phases",
         }
 
 

@@ -32,6 +32,9 @@ AT_ONCE: Final = frozenset({
     "firm_due_set_by_party_id",
     "miss_cost",
     "lead_time_days",
+    "phase_id",
+    "priority",
+    "position",
 })
 NEVER: Final = frozenset({"notes"})
 
