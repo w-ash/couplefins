@@ -22,6 +22,7 @@ from src.application.use_cases.work.first_view import (
 from src.application.use_cases.work.held import AgentWrite
 from src.application.use_cases.work.notices import NewItem
 from src.application.use_cases.work.reads import HeldChange, TrackerRead, held_by_item
+from src.application.use_cases.work.yes_to_all import AgentWaiting
 from src.domain.entities.work import (
     POSITION_MAX,
     DateKind,
@@ -690,3 +691,30 @@ class ProjectPageResponse(BaseModel):
             settled=[FirstViewLine.from_domain(x) for x in page.settled],
             settled_heading=page.settled_heading,
         )
+
+
+class AgentWaitingResponse(BaseModel):
+    """What one agent (its token's name) has waiting for the reader: ``count``, the
+    Proposed items and held changes that Yes to all settles."""
+
+    token_name: str
+    proposals: int
+    held: int
+    count: int
+
+    @classmethod
+    def of(cls, waiting: AgentWaiting) -> AgentWaitingResponse:
+        return cls(
+            token_name=waiting.token_name,
+            proposals=len(waiting.proposals),
+            held=len(waiting.held),
+            count=waiting.count,
+        )
+
+
+class YesToAllRequest(BaseModel):
+    token_name: str = Field(min_length=1)
+
+
+class YesToAllResponse(BaseModel):
+    said_yes: int

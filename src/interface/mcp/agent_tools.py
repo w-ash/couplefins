@@ -33,6 +33,8 @@ from src.application.use_cases.work.agent_writes import (
     ORDER_FIELDS,
     AgentCreateCommand,
     AgentDateCommand,
+    AgentMergeCommand,
+    AgentMergeResult,
     AgentMoveCommand,
     AgentMoveResult,
     AgentOrderCommand,
@@ -361,20 +363,32 @@ class MoveStep(_MoveFields):
     kind: Literal["move_work_item"]
 
 
+class MergeStep(_Args):
+    kind: Literal["merge_work_item"]
+    item: Ref = Field(description="The item that closes Merged.")
+    into: Ref = Field(description="The item it merges into, which stays.")
+
+    def command(self) -> AgentMergeCommand:
+        return AgentMergeCommand(self.item, self.into)
+
+
 class OrderStep(_OrderFields):
     kind: Literal["update_work_item"]
 
 
 class BatchArgs(_Write):
     changes: list[
-        Annotated[PhaseStep | MoveStep | OrderStep, Field(discriminator="kind")]
+        Annotated[
+            PhaseStep | MoveStep | OrderStep | MergeStep, Field(discriminator="kind")
+        ]
     ] = Field(
         min_length=1,
         max_length=500,
         description=(
             "The changes, in order. kind is set_work_phase (as that tool), "
-            "move_work_item (as that tool), or update_work_item with item and only "
-            "phase (by id or name), priority, or position."
+            "move_work_item (as that tool), merge_work_item (item and into), or "
+            "update_work_item with item and only phase (by id or name), priority, or "
+            "position."
         ),
     )
 
@@ -725,8 +739,9 @@ async def _set_phase(
     }
 
 
-def _moved(result: AgentMoveResult) -> dict[str, object]:
+def _moved(result: AgentMoveResult, dry_run: bool) -> dict[str, object]:
     return {
+        "outcome": _said(result.outcome, dry_run),
         "ref": format_ref(result.item.ref),
         "type": result.item.type,
         "status": result.item.status,
@@ -740,7 +755,7 @@ async def _move(
     args: MoveArgs, principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
     moved = await _run(args, agent_move_item, _ctx(args, principal), args.command())
-    return {"dry_run": args.dry_run, **_moved(moved)}
+    return {"dry_run": args.dry_run, **_moved(moved, args.dry_run)}
 
 
 def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, object]:
@@ -768,7 +783,14 @@ def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, ob
                 ],
             }
         case AgentMoveResult():
-            return {"kind": "move_work_item", "outcome": outcome, **_moved(result)}
+            return {"kind": "move_work_item", **_moved(result, dry_run)}
+        case AgentMergeResult():
+            return {
+                "kind": "merge_work_item",
+                "outcome": _said(result.outcome, dry_run),
+                "ref": format_ref(result.item.ref),
+                "into": result.into,
+            }
 
 
 async def _batch(
@@ -825,7 +847,7 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "waits, a firm due, lead time, a project's phase_id (list_work_phases) and "
         "priority, and a step's position among its siblings apply at once; owner, title, target, area, "
         "sharing, drop, and decision settings are held for the person this token acts "
-        "for; notes are never changed by an agent. Pass expect with the values you "
+        "for, notes included (a notes rewrite waits for that person's yes). Pass expect with the values you "
         "read: a stale field is held. Dates use set_work_date. Report each field's "
         f"outcome to the person: applied; {_HELD}; or refused, with its reason. "
         f"{_DUE_AND_TARGET} {_NO_FIGURES} {_SAY_FIRST} {_SOURCE} {_REFUSED}",
@@ -839,7 +861,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Add an item. A task applies at once under its parent; a project, decision, or "
         "option lands Proposed until an owner says yes. Set proposed for a task the "
         "source does not state plainly: it lands Proposed too, as does any item with a "
-        "field in fields that update_work_item holds. Tell the person the status it "
+        "field in fields that update_work_item holds, notes included. Tell the person "
+        "the status it "
         f"lands at. {_DUE_AND_TARGET} {_NO_FIGURES} {_WRITE}",
         WRITE,
         CreateArgs,
@@ -943,12 +966,13 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "move_work_item",
         "Move an item under another parent, or change its type (a project has no "
-        "parent; every other item has one). The item keeps its ref. Applies at once. "
+        "parent; every other item has one). The item keeps its ref. Applies at once, "
+        "except when it changes who owns the item and the item's owner is not the "
+        "person this token acts for: then it is held for that owner (outcome held). "
         "What no longer fits is cleared, each as a recorded change: an owner off a "
         "task or option, a position off a project or an item that leaves its parent, "
-        "and a phase and priority off anything but a project. The move keeps who owns "
-        "the item: a step made a project or decision keeps its owner, and a move that "
-        "would change the owner is refused (its owner moves it). Open work made a "
+        "and a phase and priority off anything but a project. A step made a project "
+        "or decision keeps its owner. Open work made a "
         "project, decision, or option lands Proposed, waiting for its owner's yes; "
         "tell the person so. A done item never becomes a decision or option. "
         f"{_TITLES} {_WRITE}",
@@ -960,12 +984,15 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
         "apply_work_batch",
         "Put projects and steps in order in one write: phases (set_work_phase), moves "
-        "(move_work_item), and an item's phase, priority, or position "
-        "(update_work_item with only those fields). Every change applies at once, all "
-        "or nothing in one transaction: if one is refused, none is kept, and the "
-        "error names it as changes.<index>. No other kind or field is taken, so no "
-        "change in a batch is held; a move that makes open work a project, decision, "
-        "or option lands it Proposed, as move_work_item does. A dry run reports "
+        "(move_work_item), merges (merge_work_item: item closes Merged into into, "
+        "which stays), and an item's phase, priority, or position (update_work_item "
+        "with only those fields). All or nothing in one transaction: if one is "
+        "refused, none is kept, and the error names it as changes.<index>. No other "
+        "kind or field is taken. Each change applies at once, except a move or merge "
+        "of an item owned by someone other than the person this token acts for, "
+        "which changes who owns it: that is held for the item's owner. A move that "
+        "makes open work a project, decision, or option lands it Proposed, as "
+        "move_work_item does. Report each change's outcome. A dry run reports "
         "each change's result. To take a batch back, send another with the old "
         "values (a dry run of the first shows them); each item's part also undoes "
         f"on its owner's review page. {_TITLES} {_WRITE}",

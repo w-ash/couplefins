@@ -4,8 +4,8 @@ docs/backlog/v1.17.x.md, written once.
 A change applies at once, is held for the person an agent's token acts for, or is
 refused. A person's change applies or is refused; only an agent's is held.
 
-- Fields: an agent sets ``AT_ONCE`` fields at once, never sets ``NEVER`` fields, and
-  every other field is held.
+- Fields: an agent sets ``AT_ONCE`` fields at once, and every other field, a person's
+  notes included, is held.
 - Status: ``STATUS_MOVES`` names each move a plain write may make, from a status (None
   for a new item) to another, with its tier for a person and for an agent. A move not
   named is refused for both: a decision's choice moves with Choose and Reopen, a merge
@@ -36,7 +36,6 @@ AT_ONCE: Final = frozenset({
     "priority",
     "position",
 })
-NEVER: Final = frozenset({"notes"})
 
 _LIVE: Final[tuple[ItemStatus, ...]] = ("open", "on_hold")
 _CHOSEN: Final[tuple[ItemType, ...]] = ("decision", "option")
@@ -126,8 +125,6 @@ def status_refusal(item_type: ItemType, old: ItemStatus | None, new: object) -> 
 
 def field_tier(field: str) -> Tier:
     """An agent's tier for a field other than status."""
-    if field in NEVER:
-        return "refuse"
     return "apply" if field in AT_ONCE else "hold"
 
 

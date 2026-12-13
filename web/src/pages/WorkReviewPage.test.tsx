@@ -264,4 +264,71 @@ describe("WorkReviewPage", () => {
       ]),
     );
   });
+
+  it("says yes to all from one agent after a confirm that gives the count", async () => {
+    let said: unknown = null;
+    serveWork({
+      waiting: [{ token_name: "checker", proposals: 2, held: 3, count: 5 }],
+    });
+    server.use(
+      http.post("/api/v1/work/review/yes-to-all", async ({ request }) => {
+        said = await request.json();
+        return HttpResponse.json({ said_yes: 5 });
+      }),
+    );
+    renderWithProviders(<WorkReviewPage />);
+    const section = await card("Yes to all");
+    expect(section).toHaveTextContent(
+      "checker: 2 proposed items and 3 held changes",
+    );
+    await userEvent.click(
+      within(section).getByRole("button", { name: "Yes to all (5)" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Say yes to all 5 from checker?",
+    });
+    expect(said).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Yes to all 5" }),
+    );
+    await waitFor(() => expect(said).toEqual({ token_name: "checker" }));
+  });
+
+  it("names the one that failed, and says yes to none", async () => {
+    serveWork({
+      waiting: [{ token_name: "checker", proposals: 0, held: 1, count: 1 }],
+    });
+    server.use(
+      http.post("/api/v1/work/review/yes-to-all", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Shed: title changed since the agent asked",
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderWithProviders(<WorkReviewPage />);
+    const section = await card("Yes to all");
+    await userEvent.click(
+      within(section).getByRole("button", { name: "Yes to all (1)" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Yes to all 1" }),
+    );
+    expect(
+      await within(dialog).findByText(/title changed since the agent asked/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no Yes to all when no agent has anything waiting", async () => {
+    serveWork();
+    renderWithProviders(<WorkReviewPage />);
+    await card("Held for you");
+    expect(screen.queryByRole("region", { name: "Yes to all" })).toBeNull();
+  });
 });

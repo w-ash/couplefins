@@ -219,7 +219,7 @@ when, put no amount in a title or field, and report each field's outcome.
 | `list_work_phases` | `tracker:read` | No input: the phases in order, `{phases: [{id, name, position, date}]}` (v1.19.0) |
 | `set_work_phase` | `tracker:write` | `{phase, name, position, date, why, source, agent_label, dry_run}`; adds a phase (no `phase`) or changes the one named; applies at once (v1.19.0) |
 | `move_work_item` | `tracker:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref kept; applies at once (v1.19.0) |
-| `apply_work_batch` | `tracker:write` | `{changes, why, source, agent_label, dry_run}`; phases, moves, and items' phase, priority, and position, all at once or none (v1.19.0) |
+| `apply_work_batch` | `tracker:write` | `{changes, why, source, agent_label, dry_run}`; phases, moves, merges, and items' phase, priority, and position, all kept or none (v1.19.0) |
 
 A token sees only the tools its scopes allow: `agent-read` the four read tools,
 `agent-write` all sixteen. A write tool called with an `agent-read` token answers
@@ -243,9 +243,9 @@ every write but `file_capture` needs `source`; `item` is a ref (`W-12`) or a for
 task lands Proposed, out of open counts and the first view until an owner sets it open,
 like an agent's project, decision, or option. A task a source states plainly leaves it
 out and applies at once. A field has one tier whichever tool sets it: a field in
-`fields` that `update_work_item` would hold (an owner, title, target, area, sharing, or
-a decision's settings) lands the whole new item Proposed, so it waits for its owner's
-yes with everything the agent gave it; `notes` refuses the call. `fields` and `changes`
+`fields` that `update_work_item` would hold (an owner, title, target, area, sharing,
+notes, or a decision's settings) lands the whole new item Proposed, so it waits for its
+owner's yes with everything the agent gave it. `fields` and `changes`
 take these fields: `title`, `status`, `owner_person_id`, `doer_party_id`,
 `waiting_on_party_id`, `asked_on`, `expect_by`, `target`, `firm_due`,
 `firm_due_set_by_party_id`, `miss_cost`, `lead_time_days`, `area_key`, `shared_with`,
@@ -329,10 +329,11 @@ refused; a call of `update_work_item` answers each field's outcome.
   with its setter and `miss_cost`, `lead_time_days`, `phase_id`, `priority`, `position`,
   dates, blockers, parties, places, an item's places, phases, moves, a batch, and the
   status moves below.
-- Held: `owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `pick`,
-  `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, any field whose `expect`
-  no longer matches, and `status` `dropped` from open or on hold.
-- Refused: `notes`, and any status move not listed below. A refused field in a call
+- Held: `owner_person_id`, `title`, `target`, `area_key`, `shared_with`, `notes`
+  (v1.19.0; refused before), `pick`, `decided_by`, `outcome`, `fallback_option_id`,
+  `replaces_id`, any field whose `expect` no longer matches, `status` `dropped` from
+  open or on hold, and a move or merge held for the item's owner (below).
+- Refused: any status move not listed below. A refused field in a call
   with other fields answers `refused` for it; a call whose every field is refused is an
   error naming why. A change no one could settle, held parts included, refuses the whole
   call, and so does `decided_by` `not_recorded` (only the import sets it).
@@ -354,31 +355,43 @@ and a priority`). Each applies at once through `update_work_item`.
   as the Work pages' move does; the ref stays. What no longer fits is cleared, each as a
   recorded change: an owner off anything but a project or decision, a position off an
   item that leaves its parent or becomes a project, and a phase and priority off
-  anything but a project. An agent's move keeps who owns the item: a step made a project
-  or decision keeps its owner, and a move that would change the owner (a project Bob owns
-  moved under one Alice owns) is refused; its owner moves it on the Work pages. Open or
-  on-hold work made a project, decision, or option lands Proposed, as an agent's new one
-  does, and waits for its owner's yes. A done item never becomes a decision or option.
-  Reply: `{"dry_run", "ref", "type", "status", "parent", "was": {"type", "parent"},
-  "cleared": {field: old value}}`.
+  anything but a project. It applies at once, except when it changes who owns the item
+  and the token acts for someone other than the item's current owner: then it is held
+  for that owner (a project Bob owns, moved under one Alice owns by Alice's agent), who
+  settles the type and parent as one change. The token's person moves their own items at
+  once, under anyone's project; the new parent's owner is never asked. A step made a
+  project or decision keeps its owner. Open or on-hold work made a project, decision,
+  or option lands Proposed, as an agent's new one does, and waits for its owner's yes. A
+  done item never becomes a decision or option. Reply: `{"dry_run", "outcome", "ref",
+  "type", "status", "parent", "was": {"type", "parent"}, "cleared": {field: old
+  value}}`, `outcome` `applied` or `held` (`would apply`, `would hold` on a dry run);
+  when held, `type`, `status`, and `parent` are the item's as they are now.
 - `apply_work_batch` takes `changes`, 1 to 500, each with a `kind`:
   `set_work_phase` (as that tool, without why and the rest), `move_work_item` (`item`,
-  `type`, `parent`), or `update_work_item` with `item` and only `phase` (a phase's id or
-  name; null takes the project out), `priority`, or `position`. Any other kind or field
-  is refused before anything runs, so no change in a batch is held (a move may land an
-  item Proposed, as above).
+  `type`, `parent`), `merge_work_item` (`item` closes Merged into `into`, which stays),
+  or `update_work_item` with `item` and only `phase` (a phase's id or name; null takes
+  the project out), `priority`, or `position`. Any other kind or field is refused before
+  anything runs. Each change applies at once, except a move or a merge of an item owned
+  by someone other than the token's person, which is held for that owner (a move may
+  also land an item Proposed, as above). A merge needs everything under the merged item
+  closed and the kept item open; the kept item takes the merged item's ref and former
+  IDs as its own former IDs.
   The changes run in order in one transaction, so a later change can name a phase an
   earlier one added; every one applies at once, or the first refusal keeps nothing and
   names it by index (`changes.3: No item W-999`). Reply: `{"dry_run", "count",
   "changes": [...]}`, one result per change in order, each with `kind` and `outcome`
   (`applied`, or `would apply` on a dry run) and the reply of its tool: `added` and
   `phase`; `ref` and `fields` (`[{field, old, new}]`, `new` null on a dry run for a
-  phase the same dry run adds); or `ref`, `type`, `status`, `parent`, `was`, and
-  `cleared`. A position is 0 to 2147483647.
+  phase the same dry run adds); `ref`, `type`, `status`, `parent`, `was`, and
+  `cleared`; or `ref` and `into`. `outcome` is `applied` or `held` (`would apply`,
+  `would hold` on a dry run). A position is 0 to 2147483647.
 - Undo: each item's part of a batch, and each move, undoes on its owner's review page
   like any agent write; a move undoes by moving back, with what it cleared and its
-  status, and keeps a position set since. A phase's
-  change is not undone there, as with parties and places. To take back a whole batch,
+  status, and keeps a position set since. A merge undoes from the merged item's entry
+  (the kept item's entry for it is not offered): the merged item goes back to the status
+  it had, merged into nothing, and the former IDs the merge moved go back to it; the
+  undo is refused when one of them moved again (the kept item merged on since). A
+  phase's change is not undone there, as with parties and places. To take back a whole batch,
   send another batch with the old values, which the first batch's reply (or its dry run)
   gives.
 
@@ -405,16 +418,23 @@ tools today):
 
 - Before: no phases. An agent could not order projects or steps, move an item, or change
   its type; a move was the Work pages' only.
-- After: four new tools, above (`list_work_phases` reads; three write). `update_work_item`
+- After: four new tools, above (`list_work_phases` reads; three write; the batch also
+  merges). `update_work_item`
   and `add_work_item` take three new fields, `phase_id`, `priority`, and `position`,
   each applied at once. `search_work` and `get_work_item` answer three new keys, `phase`,
   `priority`, and `position`, and the export adds the same three to each item and a
   `phases` list. Every other input, reply, scope, and tier is unchanged. An `agent-read`
   token lists four tools instead of three and an `agent-write` token sixteen instead of
   twelve; a client that checks the list for an exact set adds the new ones.
+- Also in v1.19.0: an agent's `notes` change is held for the token's person (it was
+  refused), in `update_work_item`, and in `add_work_item`'s `fields`, which lands the
+  item Proposed. Held changes and Proposed items still settle one at a time on the
+  review page, or all of one agent's at once with the page's "Yes to all", which
+  settles all or none.
 - To load phases and put the work in order: `list_work_phases` and `search_work` to read
-  what is there, then one `apply_work_batch` with the phases first, then the moves, then
-  each project's phase and priority and each step's position, as a dry run first.
+  what is there, then one `apply_work_batch` with the phases first, then the moves and
+  merges, then each project's phase and priority and each step's position, as a dry run
+  first. Report each change's outcome: a held one waits for the item's owner.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/work_tiers.py`). An agent's moves: `open` and `on_hold` to each other, and

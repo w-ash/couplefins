@@ -845,7 +845,18 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given an item, when the agent moves it under another project or changes its type, then it keeps its ref, and what no longer fits (its position, or a phase and priority, or an owner) is cleared and recorded
 - Given a batch of phases, moves, and order fields, when one change is refused, then none is kept and the agent is told which; given a dry run, then each change's result is reported and nothing is kept
 - Given an agent's move or order change on my item, when I undo it on the review page, then the item goes back where it was, with what the move cleared
+- Given an agent acting for me moves or merges an item Bob owns, then it is held for Bob, who applies or refuses it; given it moves my own item under Bob's project, then it applies at once and Bob is asked nothing
+- Given an agent's merge of my item, when I undo it on the review page, then the item is back as it was, with its former IDs, unless the item it merged into has merged on since
+- Given an agent rewrites an item's notes, then the rewrite waits for my yes
 - Given an `agent-read` token, or the tracker closed, then each of these writes is refused and nothing changes
+
+**US-WORK-12** (v1.19.0): As a partner, I want to say yes to everything one agent has waiting for me in one step, so that I approve a large rework after one review instead of one tap per change.
+
+- Given an agent has Proposed items and held changes waiting for me, then the review page shows, for that agent, how many of each, and "Yes to all" with the total
+- Given I choose "Yes to all", then a confirm gives the count before anything happens; when I confirm, every one of them takes effect together
+- Given one of them changed since the agent asked, or a rule now refuses it, then none takes effect and the page names the one that failed
+- Given a change held for Bob, then it is not in my "Yes to all"
+- Given I said yes to all, then each change still undoes on its own
 
 ### Asking Questions (v1.5.x)
 

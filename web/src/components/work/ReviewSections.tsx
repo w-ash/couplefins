@@ -1,21 +1,25 @@
 import { type ReactNode, useState } from "react";
 import type {
   AgentChangeResponse,
+  AgentWaitingResponse,
   ChangeResponse,
 } from "@/api/generated/model";
 import {
   useGetAgentChanges,
   useGetFirstView,
   useGetHeld,
+  useGetWaitingByAgent,
+  useSayYesToAll,
   useSettleChange,
   useUndoChange,
 } from "@/api/generated/work/work";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
+import { ConfirmDialog } from "@/components/Dialog";
 import { FormError } from "@/components/form";
 import { Loaded, type QueryState } from "@/components/Page";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
-import { dotted, formatDateTime } from "@/lib/format";
+import { dotted, formatDateTime, plural } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
 import { changeAuthor, changeWords, valueText } from "@/lib/work";
 import { type Answered, AnsweredNotice } from "./Answer";
@@ -292,6 +296,65 @@ export function Proposals() {
           );
         }}
       </Loaded>
+    </Section>
+  );
+}
+
+/** What one agent has waiting, in words: "3 proposed items and 40 held changes". */
+function waitingWords(agent: AgentWaitingResponse): string {
+  return [
+    agent.proposals > 0 && plural("proposed item", agent.proposals),
+    agent.held > 0 && plural("held change", agent.held),
+  ]
+    .filter(Boolean)
+    .join(" and ");
+}
+
+/** Yes to all from one agent, after a confirm that gives the count; all or nothing. */
+function YesToAllButton({ agent }: { agent: AgentWaitingResponse }) {
+  const [open, setOpen] = useState(false);
+  const yes = useSayYesToAll(useSaved("work", () => setOpen(false)));
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+      <p className="text-sm text-foreground">
+        <span className="font-medium">{agent.token_name}</span>:{" "}
+        {waitingWords(agent)}
+      </p>
+      <Button size="sm" onClick={() => setOpen(true)}>
+        Yes to all ({agent.count})
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`Say yes to all ${agent.count} from ${agent.token_name}?`}
+        confirmLabel={`Yes to all ${agent.count}`}
+        mutation={yes}
+        errorFallback="Could not say yes to all"
+        onConfirm={() => yes.mutate({ data: { token_name: agent.token_name } })}
+      >
+        {waitingWords(agent)} take effect together. If any one changed since or
+        is now refused, none does. Each can be undone on its own afterward.
+      </ConfirmDialog>
+    </li>
+  );
+}
+
+/** One "Yes to all" per agent with anything waiting for the reader. */
+export function YesToAll() {
+  const query = useGetWaitingByAgent();
+  const agents = query.data ?? [];
+  if (agents.length === 0) return null;
+  return (
+    <Section
+      id="work-yes-to-all"
+      title="Yes to all"
+      description="Everything one agent has waiting for you, in one step."
+    >
+      <SectionList>
+        {agents.map((agent) => (
+          <YesToAllButton key={agent.token_name} agent={agent} />
+        ))}
+      </SectionList>
     </Section>
   );
 }

@@ -21,6 +21,7 @@ from uuid import UUID
 
 from attrs import define, evolve
 
+from src.application.use_cases._shared.one_commit import one_commit
 from src.application.use_cases._shared.tracker_writes import (
     DATES,
     ITEMS,
@@ -41,6 +42,9 @@ from src.application.use_cases.work.items import (
     CLEARED_BY_MOVE,
     apply_move,
     create_item,
+    merge_items,
+    plan_merge,
+    plan_move,
 )
 from src.application.use_cases.work.links import (
     SetDateCommand,
@@ -74,7 +78,6 @@ from src.domain.entities.work import (
 from src.domain.exceptions import DomainError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.work_tiers import (
-    NEVER,
     agent_new_status,
     status_refusal,
     status_tier,
@@ -129,11 +132,7 @@ async def agent_update_item(
         tier = tier_of(item.type, item.status, name, value)
         read = expect.get(name, current)
         if tier == "refuse":
-            reason = (
-                "a person's notes"
-                if name in NEVER
-                else status_refusal(item.type, item.status, value)
-            )
+            reason = status_refusal(item.type, item.status, value)
             outcomes.append(FieldOutcome(name, "refused", current, new, reason))
             continue
         if read != current:
@@ -183,14 +182,8 @@ class AgentCreateCommand:
 async def agent_create_item(
     uow: UnitOfWorkProtocol, command: AgentCreateCommand
 ) -> WorkItem:
-    """Create an item open, or Proposed when any part of it is held; a field an agent
-    never sets refuses the whole create."""
+    """Create an item open, or Proposed when any part of it is held."""
     _require_agent(command.ctx)
-    refused = set(command.fields) & NEVER
-    if refused:
-        raise ValidationError(
-            f"An agent does not set {', '.join(sorted(refused))} on a new item"
-        )
     check_updatable(command.fields)
     return await create_item(
         uow,
@@ -403,53 +396,103 @@ class AgentMoveCommand:
 
 @define(frozen=True, slots=True)
 class AgentMoveResult:
-    """A moved item, the type and parent ref it had, and each field the move cleared
-    with the value it held."""
+    """A moved item (as it is now), the type and parent ref it had, each field the
+    move cleared with the value it held, and whether the move applied or is held."""
 
     item: WorkItem
     was_type: ItemType
     was_parent: str | None
     parent: str | None
     cleared: Mapping[str, str | None]
+    outcome: Literal["applied", "held"] = "applied"
 
 
 async def _ref_of(uow: UnitOfWorkProtocol, item_id: UUID | None) -> str | None:
     return format_ref((await require_item(uow, item_id)).ref) if item_id else None
 
 
+def _held_for(ctx: WriteContext, owner: UUID | None) -> UUID | None:
+    """The owner an agent's write to an item waits for: the item's current owner, when
+    the token acts for someone else; None when it applies at once."""
+    return owner if owner is not None and owner != ctx.actor.for_person_id else None
+
+
+def _move_extras(
+    item: WorkItem, item_type: ItemType, owner: UUID | None
+) -> dict[str, object]:
+    """What an agent's move sets beside the type and parent: the owner a step made a
+    project or decision keeps, and Proposed for live work that becomes a kind of item
+    an agent's new one would be Proposed as."""
+    also: dict[str, object] = {}
+    if item_type != item.type:
+        if item_type in {"project", "decision"} and item.owner_person_id is None:
+            also["owner_person_id"] = owner
+        if (
+            item.status in {"open", "on_hold"}
+            and status_tier("agent", item_type, None, "open") != "apply"
+        ):
+            also["status"] = "proposed"
+    return also
+
+
+async def _hold(
+    uow: UnitOfWorkProtocol,
+    recorder: ChangeRecorder,
+    item: WorkItem,
+    changes: Mapping[str, object],
+    held_for: UUID,
+) -> None:
+    """Record each change held for ``held_for``, with the value it replaces as read."""
+    for name, new in changes.items():
+        now = field_value(item, name)
+        recorder.record(
+            ITEMS,
+            item.id,
+            name,
+            now,
+            new,
+            value_read=as_text(now),
+            state="held",
+            for_person=held_for,
+        )
+    await recorder.save(uow)
+    await uow.commit()
+
+
 async def agent_move_item(
     uow: UnitOfWorkProtocol, ctx: WriteContext, command: AgentMoveCommand
 ) -> AgentMoveResult:
-    """Move an item, keeping its ref; applies at once. What no longer fits is cleared
-    (``apply_move``).
+    """Move an item, keeping its ref. What no longer fits is cleared (``apply_move``).
 
-    An agent's move keeps who owns the item: a step made a project or decision keeps
-    its owner, and a move that would change the owner is refused. Live work that
-    becomes a project, decision, or option lands Proposed, as an agent's new one does,
-    and waits for its owner's yes.
+    It applies at once, unless it changes who owns the item and the token acts for
+    someone other than its current owner: then it is held for that owner, who settles
+    it. The new parent's owner is never asked. A step made a project or decision keeps
+    its owner. Live work that becomes a project, decision, or option lands Proposed,
+    as an agent's new one does, and waits for its owner's yes.
     """
     _require_agent(ctx)
     recorder = ChangeRecorder.start(ctx)
     item = await require_item_for_update(uow, (await find_item(uow, command.item)).id)
     parent = await find_item(uow, command.parent) if command.parent else None
+    parent_id = parent.id if parent else None
     items = {i.id: i for i in await uow.work_items.list_all()}
     owner = owner_of(item, items)
-    also: dict[str, object] = {}
-    if command.type != item.type:
-        if command.type in {"project", "decision"} and item.owner_person_id is None:
-            also["owner_person_id"] = owner
-        if (
-            item.status in {"open", "on_hold"}
-            and status_tier("agent", command.type, None, "open") != "apply"
-        ):
-            also["status"] = "proposed"
-    moved = await apply_move(
-        uow, recorder, item, command.type, parent.id if parent else None, also=also
-    )
-    if owner_of(moved, {**items, moved.id: moved}) != owner:
-        raise ValidationError(
-            "Moving it changes who owns it: its owner moves it on the Work page"
+    also = _move_extras(item, command.type, owner)
+    planned, _ = await plan_move(uow, item, command.type, parent_id, also=also)
+    moves_owner = owner_of(planned, {**items, planned.id: planned}) != owner
+    was_parent = await _ref_of(uow, item.parent_id)
+    held_for = _held_for(ctx, owner) if moves_owner else None
+    if held_for is not None:
+        await _hold(
+            uow,
+            recorder,
+            item,
+            {"type": command.type, "parent_id": parent_id},
+            held_for,
         )
+        parent_ref = await _ref_of(uow, parent_id)
+        return AgentMoveResult(item, item.type, was_parent, parent_ref, {}, "held")
+    moved = await apply_move(uow, recorder, item, command.type, parent_id, also=also)
     await recorder.save(uow)
     await uow.commit()
     cleared = {
@@ -458,12 +501,46 @@ async def agent_move_item(
         if field_value(item, name) is not None and field_value(moved, name) is None
     }
     return AgentMoveResult(
-        moved,
-        item.type,
-        await _ref_of(uow, item.parent_id),
-        await _ref_of(uow, moved.parent_id),
-        cleared,
+        moved, item.type, was_parent, await _ref_of(uow, moved.parent_id), cleared
     )
+
+
+@define(frozen=True, slots=True)
+class AgentMergeCommand:
+    """Merge ``item`` into ``into``: ``into`` stays, ``item`` closes Merged."""
+
+    item: str
+    into: str
+
+
+@define(frozen=True, slots=True)
+class AgentMergeResult:
+    item: WorkItem
+    into: str
+    outcome: Literal["applied", "held"]
+
+
+async def agent_merge_item(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, command: AgentMergeCommand
+) -> AgentMergeResult:
+    """Merge one item into another (``merge_items``). It applies at once, unless the
+    merged item belongs to someone other than the person the token acts for: then it
+    is held for that owner. Its undo is ``unmerge``."""
+    _require_agent(ctx)
+    absorbed = await require_item_for_update(
+        uow, (await find_item(uow, command.item)).id
+    )
+    survivor = await find_item(uow, command.into)
+    items = {i.id: i for i in await uow.work_items.list_all()}
+    into = format_ref(survivor.ref)
+    held_for = _held_for(ctx, owner_of(absorbed, items))
+    if held_for is None:
+        merged = await merge_items(uow, ctx, absorbed.id, survivor.id)
+        return AgentMergeResult(merged, into, "applied")
+    await plan_merge(uow, absorbed, survivor)
+    recorder = ChangeRecorder.start(ctx)
+    await _hold(uow, recorder, absorbed, {"merged_into_id": survivor.id}, held_for)
+    return AgentMergeResult(absorbed, into, "held")
 
 
 # The fields a batch orders by: a project's phase and priority, a step's position.
@@ -501,22 +578,12 @@ async def agent_order_item(
     return result
 
 
-type BatchStep = AgentRecordCommand | AgentMoveCommand | AgentOrderCommand
-type BatchResult = AgentRecordResult[Phase] | AgentMoveResult | AgentUpdateResult
-
-
-class _OneCommit:
-    """The unit of work with each step's commit held back, so a batch commits once
-    or not at all."""
-
-    def __init__(self, uow: UnitOfWorkProtocol) -> None:
-        self._uow = uow
-
-    def __getattr__(self, name: str) -> object:
-        return cast(object, getattr(self._uow, name))
-
-    async def commit(self) -> None:
-        """Commit nothing: the batch commits at its end."""
+type BatchStep = (
+    AgentRecordCommand | AgentMoveCommand | AgentOrderCommand | AgentMergeCommand
+)
+type BatchResult = (
+    AgentRecordResult[Phase] | AgentMoveResult | AgentUpdateResult | AgentMergeResult
+)
 
 
 async def agent_apply_batch(
@@ -530,7 +597,7 @@ async def agent_apply_batch(
     _require_agent(ctx)
     if not steps:
         raise ValidationError("A batch holds at least one change")
-    held = cast(UnitOfWorkProtocol, _OneCommit(uow))
+    held = one_commit(uow)
     results: list[BatchResult] = []
     for i, step in enumerate(steps):
         try:
@@ -551,3 +618,5 @@ async def _apply_step(
             return await agent_move_item(uow, ctx, step)
         case AgentOrderCommand():
             return await agent_order_item(uow, ctx, step)
+        case AgentMergeCommand():
+            return await agent_merge_item(uow, ctx, step)

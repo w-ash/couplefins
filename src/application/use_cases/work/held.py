@@ -50,6 +50,7 @@ from src.application.use_cases.work.items import (
     move_item,
     reopen_capture,
     reviews,
+    unmerge,
 )
 from src.application.use_cases.work.links import SetDateCommand, set_date
 from src.domain.entities.work import (
@@ -59,6 +60,7 @@ from src.domain.entities.work import (
     WorkCapture,
     WorkItem,
     by_write,
+    format_ref,
     makes_record,
     proposes,
 )
@@ -69,7 +71,10 @@ from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 _DATE_FIELDS: Final = frozenset({"asked_on", "expect_by", "target", "firm_due"})
 _INT_FIELDS: Final = frozenset({"lead_time_days", "position"})
 # An item's fields in the order the item declares them, then its capture.
-_FIELD_ORDER: Final = (*fields_dict(WorkItem), "capture")
+_FIELD_ORDER: Final = (*fields_dict(WorkItem), "capture", "former_ids")
+# Changes an undo of the write does not set back: a filing reopens its capture, and
+# former IDs move back only with the unmerge of the item merged in.
+_NOT_RESTORED: Final = frozenset({"capture", "former_ids"})
 
 
 def parse_field(field: str, text: str | None) -> object:
@@ -99,7 +104,10 @@ def _settler(ctx: WriteContext, change: TrackerChange) -> UUID:
 
 
 async def _apply_value(
-    uow: UnitOfWorkProtocol, ctx: WriteContext, change: TrackerChange
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    change: TrackerChange,
+    group: tuple[TrackerChange, ...],
 ) -> None:
     """Apply a held change's value as the settling person, through the usual rules."""
     item_id, field, text = change.record_id, change.field, change.new_value
@@ -116,17 +124,18 @@ async def _apply_value(
         )
         return
     value = parse_field(field, text)
-    if field in {"type", "parent_id"}:
+    if field in _MOVE_FIELDS:
         item = await uow.work_items.get_by_id(item_id)
         assert item is not None  # ruff: ignore[assert] (held changes name existing items)
+        moved = {c.field: c.new_value for c in group}
         await move_item(
             uow,
             ctx,
             item_id,
-            parse_literal(text or "", ITEM_TYPES, "type")
-            if field == "type"
-            else item.type,
-            cast(UUID | None, value) if field == "parent_id" else item.parent_id,
+            parse_literal(moved.get("type") or item.type, ITEM_TYPES, "type"),
+            cast(UUID | None, parse_field("parent_id", moved["parent_id"]))
+            if "parent_id" in moved
+            else item.parent_id,
         )
         return
     if field == "merged_into_id":
@@ -148,18 +157,43 @@ async def settle_change(
     if change.state != "held":
         raise ValidationError("Only a held change is settled")
     person = _settler(ctx, change)
+    group = await _held_with(uow, change)
     if apply:
-        await _apply_value(uow, ctx, change)
-    settled = evolve(
-        change,
-        state="settled",
-        settled_by_person_id=person,
-        settled_at=ctx.at,
-        settled_outcome="applied" if apply else "refused",
-    )
-    await uow.tracker_changes.save(settled)
+        await _apply_value(uow, ctx, change, group)
+    settled = [
+        evolve(
+            c,
+            state="settled",
+            settled_by_person_id=person,
+            settled_at=ctx.at,
+            settled_outcome="applied" if apply else "refused",
+        )
+        for c in group
+    ]
+    for c in settled:
+        await uow.tracker_changes.save(c)
     await uow.commit()
-    return settled
+    return next(c for c in settled if c.id == change.id)
+
+
+# A held move: its type and parent are held together and settle as one.
+_MOVE_FIELDS: Final = frozenset({"type", "parent_id"})
+
+
+async def _held_with(
+    uow: UnitOfWorkProtocol, change: TrackerChange
+) -> tuple[TrackerChange, ...]:
+    """The held change, with the other half of a held move made in the same write."""
+    if change.field not in _MOVE_FIELDS:
+        return (change,)
+    return tuple(
+        c
+        for c in await uow.tracker_changes.list_for_records([change.record_id])
+        if c.state == "held"
+        and c.field in _MOVE_FIELDS
+        and (c.at, c.actor_kind, c.token_name)
+        == (change.at, change.actor_kind, change.token_name)
+    )
 
 
 @define(frozen=True, slots=True)
@@ -206,7 +240,7 @@ def _restore(
     # against the item, and gets back the value its oldest change replaced.
     restore: dict[str, tuple[TrackerChange, object]] = {}
     for c in write:
-        if c.field != "capture":
+        if c.field not in _NOT_RESTORED:
             newest = restore[c.field][0] if c.field in restore else c
             restore[c.field] = (newest, parse_field(c.field, c.old_value))
     return restore
@@ -302,13 +336,54 @@ async def undo_change(
             if only_filed is None
             else f"{CAPTURE_NOT_YOURS}, filed onto an item you do not own"
         )
-    if not await _apply_undo(uow, recorder, item, undo):
+    undone = list(write)
+    if any(c.field == "merged_into_id" for c in write):
+        formers = await _merge_formers(uow, item, write)
+        unmerged = (
+            None if undo.moved else await unmerge(uow, recorder, item, write, formers)
+        )
+        if unmerged is None:
+            return False
+        rest = _Undo(
+            {f: r for f, r in undo.restore.items() if f not in _MERGE_FIELDS},
+            None,
+            (),
+        )
+        await _apply_undo(uow, recorder, unmerged, rest)
+        undone += [formers] if formers else []
+    elif not await _apply_undo(uow, recorder, item, undo):
         return False
     await recorder.save(uow)
-    for c in write:
+    for c in undone:
         await uow.tracker_changes.save(evolve(c, state="undone"))
     await uow.commit()
     return True
+
+
+# The fields a merge sets on the item it absorbs; ``unmerge`` undoes them.
+_MERGE_FIELDS: Final = frozenset({"status", "merged_into_id"})
+
+
+async def _merge_formers(
+    uow: UnitOfWorkProtocol, absorbed: WorkItem, merge: tuple[TrackerChange, ...]
+) -> TrackerChange | None:
+    """The survivor's change that took the absorbed item's former IDs in the merge."""
+    into = next(c for c in merge if c.field == "merged_into_id")
+    ref = format_ref(absorbed.ref)
+    return next(
+        (
+            c
+            for c in await uow.tracker_changes.list_for_records([
+                UUID(into.new_value or "")
+            ])
+            if c.field == "former_ids"
+            and c.state == "applied"
+            and (c.at, c.actor_kind, c.token_name)
+            == (into.at, into.actor_kind, into.token_name)
+            and (c.new_value or "").split("\n")[0] == ref
+        ),
+        None,
+    )
 
 
 async def _write_of(
@@ -402,7 +477,7 @@ async def agent_changes_for(
             (await _undo_of(uow, write, items[write[0].record_id])).moved,
         )
         for write in by_write(changes)
-        if not proposes(write)
+        if not proposes(write) and any(c.field != "former_ids" for c in write)
     ]
 
 

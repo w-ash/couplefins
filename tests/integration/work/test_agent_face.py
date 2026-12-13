@@ -576,7 +576,7 @@ class TestChangeRecordsAndTiers:
             assert out.get("code") == "VALIDATION_ERROR", out
             assert (await client.get("/api/v1/work/held", auth=auth)).json() == []
 
-    async def test_owner_change_is_held_and_notes_refused(self) -> None:
+    async def test_owner_change_and_notes_are_held(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             project, _ = await _project_with_task(client, auth, persons[0]["id"])
@@ -601,12 +601,27 @@ class TestChangeRecordsAndTiers:
                 writer,
                 "update_work_item",
                 item=ref,
-                changes={"notes": "x"},
+                changes={"notes": "Use the long screws"},
                 why="x",
                 source="x",
                 dry_run=False,
             )
-            assert "notes" in notes["error"]
+            assert notes["fields"][0]["outcome"] == "held"
+            assert not (await _item(client, auth, project))["notes"]
+            held_notes = next(
+                c
+                for c in (await client.get("/api/v1/work/held", auth=auth)).json()
+                if c["field"] == "notes"
+            )
+            settled = await client.post(
+                f"/api/v1/work/changes/{held_notes['id']}/settle",
+                json={"apply": True},
+                auth=auth,
+            )
+            assert settled.status_code == 200, settled.text
+            assert (await _item(client, auth, project))[
+                "notes"
+            ] == "Use the long screws"
 
     async def test_agent_cannot_record_a_decider_as_not_recorded(self) -> None:
         async with mcp_app() as client:

@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw";
 import type {
   AgentChangeResponse,
+  AgentWaitingResponse,
   AreaViewResponse,
   ChangeResponse,
   CostLineOut,
@@ -524,6 +525,7 @@ export function serveWork({
   history = [] as ChangeResponse[],
   held = [] as ChangeResponse[],
   agent = [] as AgentChangeResponse[],
+  waiting = [] as AgentWaitingResponse[],
   areas = NO_AREAS,
   costs = NO_COSTS,
   projectPage = makeProjectPage(),
@@ -538,6 +540,7 @@ export function serveWork({
     ),
     http.get("/api/v1/work/held", () => HttpResponse.json(held)),
     http.get("/api/v1/work/agent-changes", () => HttpResponse.json(agent)),
+    http.get("/api/v1/work/review/agents", () => HttpResponse.json(waiting)),
     http.get("/api/v1/work/areas", () => HttpResponse.json(areas)),
     http.get("/api/v1/work/items/:id/cost-lines", () =>
       HttpResponse.json(costs),

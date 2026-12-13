@@ -680,6 +680,9 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "update_place",
             "move_item",
             "apply_move",
+            "plan_move",
+            "plan_merge",
+            "unmerge",
             "create_phase",
             "update_phase",
             "merge_items",
@@ -694,6 +697,8 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     **dict.fromkeys(
         (
             "settle_change",
+            "waiting_for",
+            "yes_to_all",
             "undo_change",
             "held_for",
             "agent_changes_for",
@@ -757,6 +762,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "agent_move_item",
             "agent_order_item",
             "agent_apply_batch",
+            "agent_merge_item",
         ),
         "Agents' tiered writes, on the remote MCP endpoint only.",
     ),

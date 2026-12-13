@@ -4,6 +4,7 @@ import {
   AgentChanges,
   HeldChanges,
   Proposals,
+  YesToAll,
 } from "@/components/work/ReviewSections";
 import { useWorkData } from "@/hooks/useWorkData";
 import { WORK_BACK } from "@/lib/work";
@@ -19,6 +20,7 @@ export function WorkReviewPage() {
       back={WORK_BACK}
     >
       <div className="space-y-4 sm:space-y-6">
+        <YesToAll />
         <Proposals />
         <HeldChanges names={index.names} />
         <AgentChanges names={index.names} />

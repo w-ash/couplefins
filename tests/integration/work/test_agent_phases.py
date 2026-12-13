@@ -51,6 +51,22 @@ class World:
     async def phases(self) -> list[dict[str, Any]]:
         return (await self.call("list_work_phases"))["phases"]
 
+    async def add(
+        self, title: str, kind: str, parent: str | None = None, owner: str | None = None
+    ) -> None:
+        """Add an item as Alice; a project or decision is owned by ``owner``, else
+        Alice."""
+        body: dict[str, object] = {"type": kind, "title": title, "why": "plan"}
+        if parent:
+            body["parent_id"] = self.ids[parent]
+        if kind in {"project", "decision"}:
+            body["fields"] = {"owner_person_id": owner or self.alice}
+        made = await self.client.post("/api/v1/work/items", json=body, auth=self.auth)
+        assert made.status_code == 201, made.text
+        self.ids[title] = made.json()
+        found = await self.call("search_work", query=title)
+        self.refs[title] = next(i["ref"] for i in found["items"] if i["title"] == title)
+
     async def undo_last(self, title: str) -> bool:
         """Undo, as Alice on the review page, the newest agent write to the item."""
         writes = (
@@ -71,21 +87,6 @@ async def _world(client: AsyncClient) -> World:
     alice = persons[0]["id"]
     writer = await agent_token(client, auth, alice, write=True)
     world = World(client, auth, writer, alice, persons[1]["id"])
-
-    async def make(title: str, kind: str, parent: str | None = None) -> None:
-        body: dict[str, object] = {"type": kind, "title": title, "why": "plan"}
-        if parent:
-            body["parent_id"] = world.ids[parent]
-        else:
-            body["fields"] = {"owner_person_id": alice}
-        made = await client.post("/api/v1/work/items", json=body, auth=auth)
-        assert made.status_code == 201, made.text
-        world.ids[title] = made.json()
-        found = await world.call("search_work", query=title)
-        world.refs[title] = next(
-            i["ref"] for i in found["items"] if i["title"] == title
-        )
-
     for title, kind, parent in [
         ("Fence", "project", None),
         ("Set posts", "task", "Fence"),
@@ -94,7 +95,7 @@ async def _world(client: AsyncClient) -> World:
         ("Level the base", "task", "Shed"),
         ("Gate", "project", None),
     ]:
-        await make(title, kind, parent)
+        await world.add(title, kind, parent)
     return world
 
 
@@ -224,6 +225,7 @@ class TestMoves:
             )
             assert moved == {
                 "dry_run": False,
+                "outcome": "applied",
                 "ref": w.refs["Set posts"],
                 "type": "task",
                 "status": "open",
@@ -340,33 +342,6 @@ class TestMoves:
             )
             assert out.get("code") == "VALIDATION_ERROR", out
             assert "never done" in out["error"]
-
-    async def test_a_move_that_changes_the_owner_is_refused(self) -> None:
-        async with mcp_app() as client:
-            w = await _world(client)
-            made = await client.post(
-                "/api/v1/work/items",
-                json={
-                    "type": "project",
-                    "title": "Porch",
-                    "why": "plan",
-                    "fields": {"owner_person_id": w.bob},
-                },
-                auth=w.auth,
-            )
-            porch = (await w.call("search_work", query="Porch"))["items"][0]["ref"]
-            assert made.status_code == 201, made.text
-            out = await w.call(
-                "move_work_item",
-                item=porch,
-                type="task",
-                parent=w.refs["Fence"],
-                **SAID,
-            )
-            assert out.get("code") == "VALIDATION_ERROR", out
-            assert "changes who owns it" in out["error"]
-            porch_now = await w.call("get_work_item", item=porch)
-            assert porch_now["type"] == "project"
 
     async def test_undoing_an_older_move_keeps_a_newer_position(self) -> None:
         async with mcp_app() as client:

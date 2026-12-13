@@ -1,6 +1,6 @@
 """Create, change, move, and merge work items, each through the one write path."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Final
 from uuid import UUID
@@ -29,6 +29,7 @@ from src.application.use_cases._shared.tracker_writes import (
 )
 from src.domain.entities.person import Person
 from src.domain.entities.work import (
+    ITEM_STATUSES,
     OPEN_STATUSES,
     ItemType,
     Pick,
@@ -40,6 +41,7 @@ from src.domain.entities.work import (
     owner_of,
 )
 from src.domain.exceptions import ForbiddenError, ValidationError
+from src.domain.literals import parse_literal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -224,6 +226,34 @@ async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these part
     position set since, or an agent's. ``reverses`` names, by field, the change each
     undoes. The caller saves the changes and commits.
     """
+    moved, changes = await plan_move(
+        uow, item, item_type, parent_id, pick, also=also, reverses=reverses
+    )
+    saved = await uow.work_items.save(moved)
+    for name in dict.fromkeys((*_MOVED_FIELDS, *changes)):
+        recorder.record(
+            ITEMS,
+            item.id,
+            name,
+            field_value(item, name),
+            field_value(saved, name),
+            reverses=reverses.get(name),
+        )
+    return saved
+
+
+async def plan_move(  # ruff: ignore[too-many-arguments] (a move has these parts)
+    uow: UnitOfWorkProtocol,
+    item: WorkItem,
+    item_type: ItemType,
+    parent_id: UUID | None,
+    pick: Pick | None = None,
+    *,
+    also: Mapping[str, object] = MappingProxyType({}),
+    reverses: Mapping[str, UUID] = MappingProxyType({}),
+) -> tuple[WorkItem, dict[str, object]]:
+    """The item as ``apply_move`` would save it, and the changes, under every rule;
+    nothing is saved."""
     if item_type in {"decision", "option"} and item.status == "done":
         raise ValidationError("A decision or option is never done; reopen it first")
     await check_item_parent(uow, item_type, parent_id, item.status)
@@ -248,17 +278,7 @@ async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these part
     moved = patched(item, changes)
     await require_references(uow, moved)
     await check_no_loop(uow, changed=[moved])
-    saved = await uow.work_items.save(moved)
-    for name in dict.fromkeys((*_MOVED_FIELDS, *changes)):
-        recorder.record(
-            ITEMS,
-            item.id,
-            name,
-            field_value(item, name),
-            field_value(saved, name),
-            reverses=reverses.get(name),
-        )
-    return saved
+    return moved, changes
 
 
 async def merge_items(
@@ -269,22 +289,17 @@ async def merge_items(
     Raise ValidationError while anything under the absorbed item is still open.
     """
     recorder = ChangeRecorder.start(ctx)
-    absorbed = await require_item(uow, absorbed_id)
+    absorbed = await require_item_for_update(uow, absorbed_id)
     survivor = await require_item(uow, survivor_id)
-    merged = patched(absorbed, {"status": "merged", "merged_into_id": survivor.id})
-    if survivor.is_closed:
-        raise ValidationError("Merge into an item that is still open")
-    kids = children(absorbed.id, await uow.work_items.list_all())
-    if any(not k.is_closed for k in kids):
-        raise ValidationError("Move or close the items under it before merging")
-    await check_no_loop(uow, changed=[merged])
+    merged = await plan_merge(uow, absorbed, survivor)
     formers = (await uow.former_ids.list_all()).get(absorbed.id, [])
-    ref = format_ref(absorbed.ref)
-    if await uow.former_ids.item_for(ref) is None:
-        await uow.former_ids.add_batch([(ref, survivor.id)])
-    for former in formers:
-        await uow.former_ids.move(former, survivor.id)
-    moved_ids = [ref, *formers]
+    # Its ref first; after an unmerge, its ref's mapping is among its former IDs.
+    moved_ids = list(dict.fromkeys([format_ref(absorbed.ref), *formers]))
+    for former in moved_ids:
+        if await uow.former_ids.item_for(former) is None:
+            await uow.former_ids.add_batch([(former, survivor.id)])
+        else:
+            await uow.former_ids.move(former, survivor.id)
     await uow.work_items.save(merged)
     recorder.record(ITEMS, absorbed.id, "status", absorbed.status, "merged")
     recorder.record(ITEMS, absorbed.id, "merged_into_id", None, survivor.id)
@@ -292,3 +307,65 @@ async def merge_items(
     await recorder.save(uow)
     await uow.commit()
     return merged
+
+
+async def plan_merge(
+    uow: UnitOfWorkProtocol, absorbed: WorkItem, survivor: WorkItem
+) -> WorkItem:
+    """The absorbed item as a merge would leave it, under every rule; nothing is saved.
+
+    Raise ValidationError while anything under the absorbed item is still open.
+    """
+    merged = patched(absorbed, {"status": "merged", "merged_into_id": survivor.id})
+    if survivor.is_closed:
+        raise ValidationError("Merge into an item that is still open")
+    kids = children(absorbed.id, await uow.work_items.list_all())
+    if any(not k.is_closed for k in kids):
+        raise ValidationError("Move or close the items under it before merging")
+    await check_no_loop(uow, changed=[merged])
+    return merged
+
+
+async def unmerge(
+    uow: UnitOfWorkProtocol,
+    recorder: ChangeRecorder,
+    absorbed: WorkItem,
+    merge: Sequence[TrackerChange],
+    formers: TrackerChange | None,
+) -> WorkItem | None:
+    """Undo a merge, for undo only: the absorbed item back at the status it had, merged
+    into nothing, with the former IDs the merge moved (``formers``, the survivor's
+    change) back on it, each change recorded as the merge's reversal.
+
+    None, and nothing written, when anything moved since: the absorbed item is no
+    longer merged into the survivor, or one of those former IDs moved again. Every
+    other write keeps a merged item merged.
+    """
+    status = next(c for c in merge if c.field == "status")
+    into = next(c for c in merge if c.field == "merged_into_id")
+    survivor_id = UUID(into.new_value or "")
+    if absorbed.status != "merged" or absorbed.merged_into_id != survivor_id:
+        return None
+    moved_ids = (formers.new_value or "").split("\n") if formers else []
+    found = await uow.former_ids.items_for(moved_ids)
+    if any(found.get(f) != survivor_id for f in moved_ids):
+        return None
+    was = parse_literal(status.old_value or "", ITEM_STATUSES, "status")
+    restored = patched(absorbed, {"status": was, "merged_into_id": None})
+    for former in moved_ids:
+        await uow.former_ids.move(former, absorbed.id)
+    saved = await uow.work_items.save(restored)
+    recorder.record(ITEMS, absorbed.id, "status", "merged", was, reverses=status.id)
+    recorder.record(
+        ITEMS, absorbed.id, "merged_into_id", survivor_id, None, reverses=into.id
+    )
+    if formers is not None:
+        recorder.record(
+            ITEMS,
+            survivor_id,
+            "former_ids",
+            tuple(moved_ids),
+            None,
+            reverses=formers.id,
+        )
+    return saved

@@ -26,6 +26,7 @@ from src.application.use_cases.work import (
     notices,
     priority_lists,
     records,
+    yes_to_all,
 )
 from src.application.use_cases.work.first_view import first_view, project_page
 from src.application.use_cases.work.links import SetDateCommand
@@ -44,6 +45,7 @@ from src.interface.api.schemas.money import (
 from src.interface.api.schemas.work import (
     AddLinkRequest,
     AgentChangeResponse,
+    AgentWaitingResponse,
     ChangeResponse,
     ChooseRequest,
     CreateItemRequest,
@@ -70,6 +72,8 @@ from src.interface.api.schemas.work import (
     UpdatePartyRequest,
     UpdatePlaceRequest,
     WorkSummaryResponse,
+    YesToAllRequest,
+    YesToAllResponse,
 )
 
 router = APIRouter(tags=["work"])
@@ -342,6 +346,21 @@ async def settle_change(
         held.settle_change, _ctx(user, why), change_id, body.apply
     )
     return ChangeResponse.model_validate(settled)
+
+
+@router.get("/work/review/agents")
+async def get_waiting_by_agent(user: CurrentUser) -> list[AgentWaitingResponse]:
+    """Per agent, how many Proposed items and held changes wait for this person."""
+    waiting = await execute_use_case(yes_to_all.waiting_for, user.id)
+    return [AgentWaitingResponse.of(w) for w in waiting if w.count]
+
+
+@router.post("/work/review/yes-to-all")
+async def say_yes_to_all(body: YesToAllRequest, user: CurrentUser) -> YesToAllResponse:
+    """Say yes to everything one agent has waiting for this person, all or nothing."""
+    ctx = _ctx(user, f"Said yes to all from {body.token_name}")
+    said = await run_and_broadcast(yes_to_all.yes_to_all, ctx, body.token_name)
+    return YesToAllResponse(said_yes=said)
 
 
 @router.get("/work/agent-changes")
