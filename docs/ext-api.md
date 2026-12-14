@@ -664,9 +664,9 @@ Both scopes are the `sync` role's.
    {"person_id": "<alice>", "name": "Alice",
     "sections": [
       {"heading": "New since Dec 12",
-       "lines": ["Paint the gate · Added by writer-t (self-declared: checker)",
+       "lines": ["Sort the tracker into phases · 40 changes by planner",
+                 "Paint the gate · Added by writer-t (self-declared: checker)",
                  "Naive thing · Dropped by writer-t (self-declared: checker)",
-                 "Buy flashing · Put on hold by writer-t (self-declared: checker)",
                  "and 3 more"]},
       {"heading": "Needs you",
        "lines": ["Buy nails · Replace the roof · Due Dec 15",
@@ -675,7 +675,7 @@ Both scopes are the `sync` role's.
                  "and 2 more"]},
       {"heading": "On the Work page",
        "lines": ["4 to decide: Gate latch, Stain colour, Post height, and 1 more",
-                 "8 agent changes on your items"]}],
+                 "Agent changes on your items: Sort the tracker into phases · 40 changes by planner; and 8 more"]}],
     "reminders": [{"ref": "W-14", "text": "Paint the gate"}]},
    {"person_id": "<bob>", "name": "Bob",
     "sections": [
@@ -697,7 +697,8 @@ words.
   the day before `date`, newest first, each as "<title> · <what> by <who>" (Added,
   Proposed, Marked done, Dropped, Put on hold, Set open, Decided, Confirmed, Merged, or
   Changed). <who> is a person's name, or an agent's token name, followed by "(self-declared:
-  <label>)" when the agent sent an `agent_label`. A quiet day has no such section.
+  <label>)" when the agent sent an `agent_label`. A big agent run is one line in place
+  of its items' lines (below). A quiet day has no such section.
 - `Needs you`: the first view's Needs you, which the Work page's Home count also reads:
   the tasks that need the person now, then Proposed items for them to say yes or no to.
   A task needs its owner (its project's owner when it has none of its own) and the
@@ -709,8 +710,23 @@ words.
   it comes after, its ask ("Waits on <party>, asked <date>"), and its flag, else "Late".
 - `On the Work page`: counts, each left out at zero: decisions they can make now, with
   the first three by title ("4 to decide: Gate latch, Stain colour, Post height, and 1
-  more"), captures to file, agent changes on their items.
+  more"), captures to file, agent changes on their items ("8 agent changes on your
+  items"; when a big run is among them, "Agent changes on your items: <run line>; and
+  <n> more", naming the newest three big runs, with each run past those and each other
+  change counting as one in <n>). The first view (`GET /api/v1/work`) serves
+  the same line as `agent_line`.
 - `Tokens expiring`: "<name>: rotate it on the Settings page".
+
+An agent run is one token's writes with no more than 10 minutes between one and the
+next (`RUN_GAP` in `src/domain/work_runs.py`); one `apply_work_batch` is always one run,
+since all its changes carry one time. A run with at least 10 of the writes a line
+covers (`FOLD_AT`; a write is one record's changes made together) is big: it reads "<why>
+· <n> changes by <token>" when one `why` covers the run, else "<token> made <n>
+changes". A person's changes are never in a run, and a smaller run keeps a line per
+item. The two lines count different writes, so one run's numbers can differ: `New since`
+counts the run's writes of the day before on the person's items; the count line counts
+the run's writes the person reviews, of any day (proposals left out; parties, places,
+and phases in).
 
 A section shows three lines, then "and n more". A title longer than one line on a phone
 is cut at a word with "…". Dates are month names ("Dec 15"; the year only when it is not
@@ -732,6 +748,15 @@ What the sync job changes:
 - Build each person's phone list from their `reminders`, keyed by `ref`, instead of its
   own rule (a doer who is a person); take due date, notes, and link from the export by
   ref as before. No reminder has a null ref.
+
+Before and after v1.19.2, for the sync job (frigg) and any other reader of the notice:
+the reply's shape is unchanged; only line text changes. A big agent run, which before
+was one line per item ("…and 200 more"), is now one line in `New since <day>`, and the
+count "240 agent changes on your items" becomes "Agent changes on your items: <run
+line>; and <n> more" when a big run is among them. A client that matched the count line
+by its number and words matches "agent change" in it, ignoring case, instead. The first view
+gains `agent_line`, the same line, beside `agent_changes`, which still counts every
+write.
 
 ### `POST /api/ext/v1/tracker/items/{ref}/done` and `/undone` (scope `notices:reply`)
 

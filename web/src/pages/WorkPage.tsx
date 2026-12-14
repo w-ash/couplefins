@@ -24,7 +24,6 @@ import { ProjectProgress } from "@/components/work/ProjectProgress";
 import { UndoDone } from "@/components/work/UndoNotice";
 import { WorkLine } from "@/components/work/WorkLine";
 import { useWorkData } from "@/hooks/useWorkData";
-import { plural } from "@/lib/format";
 import { actionLinkClass } from "@/lib/input-styles";
 import { itemPath } from "@/lib/work";
 
@@ -144,8 +143,7 @@ export function WorkPage() {
 
 /** Agent changes on the reader's items, linked to the review page. */
 function ReviewNotice({ view }: { view: FirstViewResponse }) {
-  if (view.agent_changes === 0) return null;
-  const summary = `${plural("agent change", view.agent_changes)} on your items`;
+  if (!view.agent_line) return null;
   return (
     <Link
       to="/work/review"
@@ -153,7 +151,7 @@ function ReviewNotice({ view }: { view: FirstViewResponse }) {
     >
       <span className="flex items-center gap-2">
         <Inbox className="size-4 shrink-0" aria-hidden />
-        {summary}
+        {view.agent_line}
       </span>
       <span className="font-medium underline">Review</span>
     </Link>

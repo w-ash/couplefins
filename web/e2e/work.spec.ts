@@ -414,7 +414,7 @@ for (const vp of VIEWPORTS) {
 
       await page.goto("/work");
       await page
-        .getByRole("link", { name: /agent changes? on your items/ })
+        .getByRole("link", { name: /agent changes? on your items/i })
         .click();
       await expect(page).toHaveURL(/\/work\/review$/);
       await expect(page.getByText("Held for you")).toHaveCount(0);

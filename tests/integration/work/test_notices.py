@@ -250,7 +250,9 @@ async def test_a_shared_task_ticked_from_one_phone_list_leaves_both(
 async def test_notice_names_a_token_near_expiry(work: WorkApi) -> None:
     await create_token_at(days_ago(80), name="old-sync", role="sync")
     bearer = await sync_token(work)
-    alice = await _notice(work, bearer, work.alice_id)
+    # As of today: the warning window runs from the token's real creation time.
+    today = datetime.now(UTC).date().isoformat()
+    alice = await _notice(work, bearer, work.alice_id, today)
     tokens = next(s for s in alice["sections"] if s["heading"] == "Tokens expiring")
     assert tokens["lines"] == ["old-sync: rotate it on the Settings page"]
 
@@ -567,3 +569,46 @@ async def test_work_due_today_is_not_late_in_the_evening(
     assert [(line["title"], line["late"]) for line in needs_you] == [
         ("Buy posts", False)
     ]
+
+
+async def test_a_big_agent_run_is_one_line_on_the_notice(work: WorkApi) -> None:
+    """v1.19.2: an agent's twelve writes in one run fold into one line, by the run's
+    reason; the checker's one write and Bob's change keep their own lines."""
+    _, bearer = await _seed(work)
+    shed = await work.create("project", "Shed")
+    planner = ServicePrincipal(
+        name="planner",
+        role="agent-write",
+        for_person_id=UUID(work.alice_id),
+        expires_at=NEWS_DAY + timedelta(days=30),
+        expiring_soon=False,
+    )
+    ctx = WriteContext(
+        actor=Actor.agent(planner, None),
+        why="Lay out the shed work",
+        source="the shed plan",
+    )
+    for n in range(12):
+        await execute_use_case(
+            agent_create_item,
+            AgentCreateCommand(
+                type="task", title=f"Shed step {n}", parent_id=UUID(shed), ctx=ctx
+            ),
+        )
+    await _restamp(NEWS_DAY)
+    alice = await _notice(work, bearer, work.alice_id)
+    assert alice["sections"][0] == {
+        "heading": "New since Dec 9",
+        "lines": [
+            "Lay out the shed work · 12 changes by planner",
+            "Clear the brush · Marked done by Bob",
+            "Add a gate spring · Added by checker",
+        ],
+    }
+    assert alice["sections"][2]["lines"][-1] == (
+        "Agent changes on your items: Lay out the shed work · 12 changes by planner;"
+        " and 1 more"
+    )
+    view = await work.get("")
+    assert view["agent_changes"] == 13
+    assert view["agent_line"] == alice["sections"][2]["lines"][-1]

@@ -30,6 +30,7 @@ export interface FirstViewResponse {
   none_recorded: string | null;
   imported: string | null;
   agent_changes: number;
+  agent_line: string | null;
   captures: CaptureOut[];
   others_captures: OthersCapturesOut | null;
   handled_captures: HandledCaptureOut[];

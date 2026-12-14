@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 import uuid
@@ -34,7 +34,7 @@ from src.domain.entities.settlement_transaction_link import SettlementTransactio
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.transaction_edit import TransactionEdit
 from src.domain.entities.upload import Upload
-from src.domain.entities.work import WorkCapture, WorkItem
+from src.domain.entities.work import TrackerChange, WorkCapture, WorkItem
 from src.domain.house import (
     ObligationFigures,
     OwnerAmount,
@@ -572,6 +572,41 @@ def make_capture(**changes: Any) -> WorkCapture:
         ),
         **changes,
     )
+
+
+AGENT_NIGHT = datetime(2026, 12, 12, 23, tzinfo=UTC)
+
+
+def make_agent_change(**changes: Any) -> TrackerChange:
+    """One write by the agent token "planner" to a new item at ``AGENT_NIGHT``, one
+    field of it; `changes` replace any field."""
+    return attrs.evolve(
+        TrackerChange(
+            id=uuid.uuid4(),
+            at=AGENT_NIGHT,
+            actor_kind="agent",
+            person_id=None,
+            for_person_id=None,
+            token_name="planner",
+            role="agent-write",
+            channel="mcp",
+            record_table="work_items",
+            record_id=uuid.uuid4(),
+            field="phase_id",
+            value_read=None,
+            old_value=None,
+            new_value="p1",
+            why="Sort the tracker into phases",
+            source="plan",
+            state="applied",
+        ),
+        **changes,
+    )
+
+
+def make_agent_changes(n: int, gap: timedelta, **changes: Any) -> list[TrackerChange]:
+    """``n`` agent writes ``gap`` apart from ``AGENT_NIGHT``, each to its own item."""
+    return [make_agent_change(at=AGENT_NIGHT + i * gap, **changes) for i in range(n)]
 
 
 def make_agent_context(

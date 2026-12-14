@@ -4,7 +4,8 @@ The app composes one notice per person a day, as of the start of that day in the
 household's time zone, from the person's first view: what others changed on their work the day before, then what
 needs them (the first view's Needs you), then counts of what waits on the Work page
 (decisions to make now, named up to three, captures to file, changes to review), and any
-service token near its expiry. A section shows three lines and counts the rest. Lines
+service token near its expiry. A section shows three lines and counts the rest. An
+agent run of many writes is one line, by the run's reason (``work_runs``). Lines
 use the first view's words: month names, what an item waits on, and its flags. Each
 notice also gives the person's phone list: the tasks on Needs you they can mark done, by
 ref, and nothing else. An outside sender delivers both.
@@ -50,12 +51,15 @@ from src.application.use_cases._shared.tracker_writes import (
 )
 from src.application.use_cases.service_tokens import list_tokens
 from src.application.use_cases.work.first_view import (
+    NOTICE_LINES,
     FirstView,
     Line,
     count_of,
     dotted,
     first_view,
     needed_by,
+    one_line,
+    run_line,
 )
 from src.application.use_cases.work.items import capture_context
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
@@ -65,6 +69,7 @@ from src.domain.entities.work import (
     TrackerChange,
     WorkCapture,
     WorkItem,
+    by_write,
     format_ref,
     owner_of,
     parse_ref,
@@ -72,6 +77,7 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.work_runs import agent_runs, folded_runs
 from src.domain.work_status import day_text
 
 TICKED: Final = "Ticked on the daily notice"
@@ -80,10 +86,6 @@ UNTICKED: Final = "Unticked on the daily notice"
 
 # --- The notice -----------------------------------------------------------
 
-# Lines a section shows before it counts the rest.
-NOTICE_LINES: Final = 3
-# The longest title a line shows whole; a longer one is cut at a word.
-ONE_LINE: Final = 60
 # A status change by someone else, in words.
 _STATUS_WORDS: Final[Mapping[str, str]] = {
     "open": "Set open",
@@ -120,13 +122,6 @@ class Notice:
     reminders: tuple[Reminder, ...]
 
 
-def one_line(title: str) -> str:
-    """The title, cut at a word to fit one line on a phone."""
-    if len(title) <= ONE_LINE:
-        return title
-    return title[:ONE_LINE].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
-
-
 def _shortened(lines: Sequence[str]) -> tuple[str, ...]:
     """The first lines, then how many more there are."""
     more = len(lines) - NOTICE_LINES
@@ -159,7 +154,8 @@ def _news(
     read: TrackerRead, view: FirstView, names: Mapping[UUID, str], reader: UUID
 ) -> list[str]:
     """The reader's items that the other person or an agent changed in the day before
-    the read, the newest first, each with what changed and who changed it."""
+    the read, the newest first, each with what changed and who changed it. An agent
+    run that folds (``folded_runs``) is one line in place of its items' lines."""
     since = read.now - timedelta(days=1)
     on_view = {
         line.item.id
@@ -169,12 +165,22 @@ def _news(
     for c in read.changes:
         if since <= c.at < read.now and _by_another(c, reader):
             found.setdefault(c.record_id, []).append(c)
-    said = [
-        _what_changed(item, changes, names)
+    shown = {
+        item: changes
         for item_id, changes in found.items()
         if (item := read.items.get(item_id)) is not None
         and (item_id in on_view or reader in needed_by(read, item))
-    ]
+    }
+    runs = folded_runs(
+        by_write(c for changes in shown.values() for c in changes),
+        agent_runs(read.changes),
+    )
+    folded = {i for r in runs for i in r.change_ids}
+    said = [(r.at, run_line(r)) for r in runs]
+    for item, changes in shown.items():
+        left = [c for c in changes if c.id not in folded]
+        if left:
+            said.append(_what_changed(item, left, names))
     return [text for _, text in sorted(said, key=itemgetter(0), reverse=True)]
 
 
@@ -219,11 +225,7 @@ async def _notice(
             len(view.captures),
             count_of(len(view.captures), "capture", "captures") + " to file",
         ),
-        (
-            view.agent_changes,
-            count_of(view.agent_changes, "agent change", "agent changes")
-            + " on your items",
-        ),
+        (view.agent_changes, view.agent_line or ""),
     )
     today = read.now.date()
     sections = (

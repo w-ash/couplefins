@@ -54,12 +54,18 @@ from src.domain.entities.work import (
 )
 from src.domain.exceptions import NotFoundError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.work_runs import AgentRun, RunKey, agent_runs, folded_runs
 from src.domain.work_status import (
     day_text,
     tasks_waiting_on,
     unresolved_blockers,
 )
 
+# Lines a notice section shows, and folded agent runs a line names, before it counts
+# the rest.
+NOTICE_LINES: Final = 3
+# The longest title a notice line shows whole; a longer one is cut at a word.
+ONE_LINE: Final = 60
 # How far ahead a task's date needs its people now.
 NEEDS_YOU_WITHIN: Final = timedelta(days=14)
 _SETTLED: Final = frozenset({"decided", "final"})
@@ -178,6 +184,8 @@ class FirstView:
     none_recorded: str | None
     imported: str | None
     agent_changes: int
+    # The agent changes to review in words (``agent_line``); None when there are none.
+    agent_line: str | None
     # The Captured section: the reader's open captures, the other person's, and the
     # captures one of them filed or dismissed for the other.
     captures: tuple[WorkCapture, ...]
@@ -193,6 +201,42 @@ def dotted(*parts: str | None) -> str:
 def count_of(n: int, one: str, many: str) -> str:
     """The count with its words, "1 task" or "2 tasks"."""
     return f"{n} {one if n == 1 else many}"
+
+
+def one_line(title: str) -> str:
+    """The title, cut at a word to fit one line on a phone."""
+    if len(title) <= ONE_LINE:
+        return title
+    return title[:ONE_LINE].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
+
+
+def run_line(run: AgentRun) -> str:
+    """A folded agent run in words: its reason, and how many changes by which token;
+    without one reason, the token and how many changes it made."""
+    who = run.key.token_name or "An agent"
+    changes = count_of(len(run.writes), "change", "changes")
+    if run.why:
+        return dotted(one_line(run.why), f"{changes} by {who}")
+    return f"{who} made {changes}"
+
+
+def agent_line(
+    writes: Sequence[Sequence[TrackerChange]], runs: dict[UUID, RunKey]
+) -> str | None:
+    """The reader's agent changes to review, in one line: how many, or, when a run
+    folds, the newest folded runs by their lines and a count of the rest, in which a
+    run counts as one. None when there are none."""
+    if not writes:
+        return None
+    folded = folded_runs(writes, runs)
+    if not folded:
+        return count_of(len(writes), "agent change", "agent changes") + " on your items"
+    rest = len(writes) - sum(len(r.writes) for r in folded)
+    rest += max(len(folded) - NOTICE_LINES, 0)
+    named = "; ".join(run_line(r) for r in folded[:NOTICE_LINES])
+    return f"Agent changes on your items: {named}" + (
+        f"; and {rest} more" if rest else ""
+    )
 
 
 def needed_by(read: TrackerRead, item: WorkItem) -> list[UUID]:
@@ -829,7 +873,6 @@ async def first_view(
 ) -> FirstView:
     """The first view for one person; ``read`` is a tracker read the caller holds."""
     read = read or await read_tracker(uow)
-    names = read.names
     words = Words(read, person_id)
     captures = await uow.captures.list_all()
     lists = sorted(read.priority_lists, key=lambda lst: lst.written_at, reverse=True)
@@ -847,6 +890,7 @@ async def first_view(
     )
     shown |= {line.item.id for line in waiting}
     due = firm_dues(read)
+    reviewed = await agent_changes_for(uow, person_id)
     dues = _lines(
         words,
         [i for i in due if i.id not in shown],
@@ -869,7 +913,7 @@ async def first_view(
         ),
         priority_list=newest,
         priority_note=(
-            f"Projects follow {names.get(newest.writer_person_id, 'a')}'s priority "
+            f"Projects follow {read.names.get(newest.writer_person_id, 'a')}'s priority "
             f"list of {words.day(newest.written_at)}."
             if newest
             else "No priority list orders the projects yet."
@@ -887,7 +931,8 @@ async def first_view(
             ),
         ),
         imported=_imported(words),
-        agent_changes=len(await agent_changes_for(uow, person_id)),
+        agent_changes=len(reviewed),
+        agent_line=agent_line([w.changes for w in reviewed], agent_runs(read.changes)),
         captures=_open_of(captures, person_id),
         others_captures=_others_captures(words, captures),
         handled_captures=_handled_captures(words, captures),

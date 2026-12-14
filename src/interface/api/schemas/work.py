@@ -585,6 +585,8 @@ class FirstViewResponse(BaseModel):
     none_recorded: str | None
     imported: str | None
     agent_changes: int
+    # The agent changes to review in words; a big agent run is named by its line.
+    agent_line: str | None
     captures: list[CaptureOut]
     others_captures: OthersCapturesOut | None
     handled_captures: list[HandledCaptureOut]
@@ -613,6 +615,7 @@ class FirstViewResponse(BaseModel):
             none_recorded=view.none_recorded,
             imported=view.imported,
             agent_changes=view.agent_changes,
+            agent_line=view.agent_line,
             captures=[CaptureOut.model_validate(c) for c in view.captures],
             others_captures=(
                 OthersCapturesOut.from_domain(view.others_captures)

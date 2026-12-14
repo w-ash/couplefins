@@ -251,6 +251,18 @@ describe("WorkPage", () => {
     expect(link).toHaveAttribute("href", "/work/review");
   });
 
+  it("shows the agent changes in the server's words", async () => {
+    const line =
+      "Agent changes on your items: Sort the tracker into phases · 40 changes by planner; and 2 more";
+    serveWork({
+      firstView: makeFirstView({ agent_changes: 42, agent_line: line }),
+    });
+    renderWithProviders(<WorkPage />);
+
+    const link = await screen.findByRole("link", { name: new RegExp(line) });
+    expect(link).toHaveAttribute("href", "/work/review");
+  });
+
   it("folds empty sections into one line, and offers a first list", async () => {
     serveWork({
       firstView: makeFirstView({
@@ -265,6 +277,7 @@ describe("WorkPage", () => {
           "None recorded: work for you, decisions for you, waits on others, firm dues.",
         imported: "3 statuses come from the import of Dec 11, not yet checked.",
         agent_changes: 0,
+        agent_line: null,
       }),
     });
     renderWithProviders(<WorkPage />);

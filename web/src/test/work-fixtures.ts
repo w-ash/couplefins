@@ -160,6 +160,7 @@ export function makeFirstView(
     none_recorded: "None recorded: firm dues.",
     imported: null,
     agent_changes: 2,
+    agent_line: "2 agent changes on your items",
     captures: [],
     others_captures: null,
     handled_captures: [],
