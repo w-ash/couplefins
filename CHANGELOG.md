@@ -10,6 +10,17 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.19.2] - 2026-12-13
+
+### Added
+
+- The first view's `agent_line`: the count of agent changes in words, which the Work page shows.
+
+### Changed
+
+- A big agent run (ten or more writes on your items in one run: one token, no gap over ten minutes; a batch is always one run) is one line on the daily notice's New since, by the run's `why`, else "<token> made <n> changes"; smaller runs and people's changes keep a line per item.
+- The count of agent changes on the notice and the Work page names the newest three big runs by their lines and counts the rest.
+
 ## [1.19.1] - 2026-12-12
 
 ### Added
