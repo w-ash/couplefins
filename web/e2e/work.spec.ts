@@ -530,20 +530,18 @@ for (const vp of VIEWPORTS) {
       await expect(row.getByText(/which calls itself “helper”/)).toHaveCount(1);
       await shoot(page, "project-closed-task", vp.name);
 
-      // On a laptop the menu's choice goes away with its popover, so focus comes back
-      // to More when the form closes.
-      if (vp.name === "laptop") {
-        const more = page.getByRole("button", {
-          name: `More for ${data.t("Build the shed")}`,
-        });
-        await more.click();
-        await page.getByRole("button", { name: "Change the project" }).click();
-        await page
-          .getByRole("dialog")
-          .getByRole("button", { name: "Cancel" })
-          .click();
-        await expect(more).toBeFocused();
-      }
+      // The menu's choice goes away with its popover or sheet, so focus comes back to
+      // More when the form closes.
+      const more = page.getByRole("button", {
+        name: `More for ${data.t("Build the shed")}`,
+      });
+      await more.click();
+      await page.getByRole("button", { name: "Change the project" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Cancel" })
+        .click();
+      await expect(more).toBeFocused();
       await noRef(page);
     });
 

@@ -1,6 +1,13 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { IconButton } from "@/components/IconButton";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -50,12 +57,19 @@ export function ResponsivePopover({
     onClose?.();
   }, [onClose]);
 
-  // A choice takes its own button away, so focus goes back to the trigger: a dialog the
-  // choice opens returns it there.
+  // A choice takes its own button away, so focus goes back to the trigger once the
+  // popover or sheet is gone, and before a dialog the choice opens: that dialog then
+  // returns focus there.
+  const refocus = useRef(false);
   const closeToTrigger = useCallback(() => {
+    refocus.current = true;
     close();
-    triggerRef.current?.focus();
   }, [close]);
+  useLayoutEffect(() => {
+    if (open || !refocus.current) return;
+    refocus.current = false;
+    triggerRef.current?.focus();
+  }, [open]);
 
   useClickOutside(ref, open && !isMobile, close);
 

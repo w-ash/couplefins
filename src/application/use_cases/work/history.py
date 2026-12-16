@@ -239,8 +239,14 @@ class LogWords:
             return _status_moved(old, new)
         if field == "title" and old:
             return f"Renamed from “{old}” to “{new}”"
-        if field == "notes" and old:
-            return "Notes changed" if new else "Notes removed"
+        if field == "notes":
+            return (
+                "Notes added"
+                if not old
+                else "Notes changed"
+                if new
+                else "Notes removed"
+            )
         return self._set_or_cleared(field, old, new) + self._beside(field, write)
 
     def _set_or_cleared(self, field: str, old: str | None, new: str | None) -> str:
@@ -366,6 +372,8 @@ def _said(words: LogWords, write: Sequence[TrackerChange]) -> tuple[str, ...]:
     notes = by_field.get("notes")
     if notes and notes.old_value:
         said.append(f"{notes.old_value} → {notes.new_value or 'none'}")
+    elif notes and notes.new_value:
+        said.append(notes.new_value)
     if said and any(c.reverses_change_id for c in write):
         said.append("Undid an earlier change")
     return tuple(said)

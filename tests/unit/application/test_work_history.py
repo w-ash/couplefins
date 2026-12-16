@@ -209,7 +209,9 @@ def test_an_undo_says_so() -> None:
     )
 
 
-def test_removed_notes_keep_their_words() -> None:
+def test_notes_show_their_words_under_a_short_headline() -> None:
+    long = "Thin slab.\n\nAsk twice."
+    assert _said(_change("notes", None, long)) == [("Notes added", long)]
     assert _said(_change("notes", "Thin slab", None)) == [
         ("Notes removed", "Thin slab → none")
     ]
