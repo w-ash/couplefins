@@ -12,7 +12,7 @@ from src.domain.entities.person import Person
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from tests.fixtures.fake_llm_client import make_tool_context
 from tests.integration.api._tokens import Bearer, create_token
-from tests.integration.conftest import Couple
+from tests.integration.conftest import CookieAuth, Couple
 
 WHY = "Testing the tracker"
 
@@ -94,12 +94,20 @@ class WorkApi:
         return {i["id"]: i for i in (await self.tracker())["items"]}
 
     async def history(self, record_id: str) -> list[dict[str, Any]]:
-        return await self.get(f"/records/{record_id}/history")
+        return await read_history(self.client, self.auth, record_id)
 
     async def ref(self, item_id: str) -> str:
         """An item's ref, from the change that gave it one (pages never show it)."""
         found = [c for c in await self.history(item_id) if c["field"] == "ref"]
         return found[0]["new_value"]
+
+
+async def read_history(
+    client: AsyncClient, auth: CookieAuth, record_id: str
+) -> list[dict[str, Any]]:
+    """A record's field changes, newest first, from the entries of its history."""
+    response = await client.get(f"/api/v1/work/records/{record_id}/history", auth=auth)
+    return [c for e in response.json()["entries"] for c in e["changes"]]
 
 
 def error_code(response: Response) -> str:

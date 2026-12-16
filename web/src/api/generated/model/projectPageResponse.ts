@@ -4,8 +4,8 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { FirstViewLine } from './firstViewLine.ts';
 import type { FirstViewProject } from './firstViewProject.ts';
+import type { ProjectRowResponse } from './projectRowResponse.ts';
 
 /**
  * A project for its reader (``first_view.project_page``'s rule): its line, its
@@ -14,8 +14,8 @@ import type { FirstViewProject } from './firstViewProject.ts';
 export interface ProjectPageResponse {
   project: FirstViewProject;
   facts: string;
-  next: FirstViewLine[];
-  waiting: FirstViewLine[];
-  settled: FirstViewLine[];
+  next: ProjectRowResponse[];
+  waiting: ProjectRowResponse[];
+  settled: ProjectRowResponse[];
   settled_heading: string;
 }

@@ -1,8 +1,6 @@
-import { type ReactNode, useEffect, useRef } from "react";
 import { Link } from "react-router";
 import type { FirstViewLine } from "@/api/generated/model";
 import { ToneBadge } from "@/components/ToneBadge";
-import { cn } from "@/lib/cn";
 import { textLinkClass } from "@/lib/input-styles";
 import { itemPath } from "@/lib/work";
 import { AnswerButtons, type Answered } from "./Answer";
@@ -13,48 +11,25 @@ import { StaleNote } from "./StaleNote";
 /**
  * One line as the server words it: the item, a state its section does not say (coral
  * only for Late), what it comes after, its ask, its flags, who set its status, Done when the
- * reader may mark it done, and Yes and No on a proposal. `title` replaces the linked
- * title; `children` follow the line.
+ * reader may mark it done, and Yes and No on a proposal.
  */
 export function WorkLine({
   line,
   onDone,
   onAnswered,
-  title,
-  id,
-  lit = false,
-  children,
 }: {
   line: FirstViewLine;
   onDone?: (item: Doable) => void;
   onAnswered?: (answered: Answered) => void;
-  title?: ReactNode;
-  id?: string;
-  /** Highlighted and scrolled into view, as a row opened from a link. */
-  lit?: boolean;
-  children?: ReactNode;
 }) {
   const after = line.after && itemPath(line.after);
-  const ref = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (lit) ref.current?.scrollIntoView({ block: "center" });
-  }, [lit]);
   return (
-    <li
-      ref={ref}
-      id={id}
-      className={cn(
-        "space-y-2 py-2.5 transition-colors duration-300",
-        lit && "rounded-sm bg-primary-muted ring-8 ring-primary-muted",
-      )}
-    >
+    <li className="space-y-2 py-2.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
-          {title ?? (
-            <ItemTitle path={itemPath(line)} className="font-medium">
-              {line.title}
-            </ItemTitle>
-          )}
+          <ItemTitle path={itemPath(line)} className="font-medium">
+            {line.title}
+          </ItemTitle>
           {line.meta && (
             <p className="text-sm text-muted-foreground">{line.meta}</p>
           )}
@@ -89,7 +64,6 @@ export function WorkLine({
       {line.can_answer && onAnswered && (
         <AnswerButtons item={line} onAnswered={onAnswered} />
       )}
-      {children}
     </li>
   );
 }

@@ -7,7 +7,10 @@ import type {
   CostLinesResponse,
   FirstViewLine,
   FirstViewResponse,
+  HistoryEntryResponse,
+  HistoryResponse,
   ProjectPageResponse,
+  ProjectRowResponse,
   TrackerResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
@@ -348,6 +351,31 @@ export function makeChange(
   };
 }
 
+/** An entry of a record's history: Alice put it on hold, unless told otherwise. */
+export function makeEntry(
+  overrides: Partial<HistoryEntryResponse> = {},
+): HistoryEntryResponse {
+  return {
+    at: "2026-12-09T10:00:00Z",
+    day: "Dec 9",
+    headline: "Put on hold",
+    details: [],
+    why: "Rain all week",
+    by: "Alice",
+    state: null,
+    changes: [makeChange()],
+    ...overrides,
+  };
+}
+
+/** A row of a project page: `line` as `makeLine` takes it, with no facts or reason. */
+export function makeRow(
+  line: Partial<FirstViewLine> = {},
+  adds: Partial<Omit<ProjectRowResponse, "line">> = {},
+): ProjectRowResponse {
+  return { line: makeLine(line), facts: [], reason: null, ...adds };
+}
+
 /** The shed's project page: its line, then Pour the pad and Shed roof next, one task done. */
 export function makeProjectPage(
   overrides: Partial<ProjectPageResponse> = {},
@@ -365,17 +393,25 @@ export function makeProjectPage(
     },
     facts: "Owner Alice · Target Mar 1",
     next: [
-      makeLine({
-        meta: "Due Dec 20",
-        waits: "After: Shed roof",
-        after: {
-          id: IDS.roof,
-          type: "decision",
-          title: "Shed roof",
-          project_id: IDS.shed,
+      makeRow(
+        {
+          meta: "Due Dec 20",
+          waits: "After: Shed roof",
+          after: {
+            id: IDS.roof,
+            type: "decision",
+            title: "Shed roof",
+            project_id: IDS.shed,
+          },
         },
-      }),
-      makeLine({
+        {
+          facts: [
+            { label: "Where", value: "Back yard" },
+            { label: "Finish", value: "Dec 20 (the plan)" },
+          ],
+        },
+      ),
+      makeRow({
         id: IDS.roof,
         type: "decision",
         title: "Shed roof",
@@ -385,12 +421,11 @@ export function makeProjectPage(
     ],
     waiting: [],
     settled: [
-      makeLine({
+      makeRow({
         id: "10000000-0000-0000-0000-000000000010",
         title: "Clear the site",
         status: "done",
-        meta: "",
-        badge: "Done",
+        meta: "Done Dec 9",
         can_mark_done: false,
       }),
     ],
@@ -494,7 +529,8 @@ const NO_AREAS: AreaViewResponse = { as_of: null, areas: [] };
 export function serveWork({
   firstView = makeFirstView(),
   tracker = makeTracker(),
-  history = [] as ChangeResponse[],
+  history = [] as HistoryEntryResponse[],
+  agentsNote = null as string | null,
   agent = [] as AgentChangeResponse[],
   areas = NO_AREAS,
   costs = NO_COSTS,
@@ -506,7 +542,10 @@ export function serveWork({
     http.get("/api/v1/work/tracker", () => HttpResponse.json(tracker)),
     http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)),
     http.get("/api/v1/work/records/:id/history", () =>
-      HttpResponse.json(history),
+      HttpResponse.json<HistoryResponse>({
+        entries: history,
+        agents_note: agentsNote,
+      }),
     ),
     http.get("/api/v1/work/agent-changes", () => HttpResponse.json(agent)),
     http.get("/api/v1/work/areas", () => HttpResponse.json(areas)),

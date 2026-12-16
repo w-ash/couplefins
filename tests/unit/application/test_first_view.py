@@ -234,8 +234,8 @@ async def test_a_decided_decision_is_listed_on_its_projects_page() -> None:
     items, done = _settled_history()
     read = await read_tracker(_uow(items, _imported_all(items)), NOW)
     page = project_page(read, ALICE.id, done.id)
-    assert [(x.item.title, x.badge, x.meta) for x in page.settled] == [
-        (f"Choice {n}", "Decided", "Oak") for n in range(21)
+    assert [(x.line.item.title, x.line.meta) for x in page.settled] == [
+        (f"Choice {n}", "Oak · Decided") for n in range(21)
     ]
     assert (page.next, page.waiting) == ((), ())
 
@@ -429,38 +429,114 @@ def _fence() -> AsyncMock:
 async def test_a_project_page_groups_next_waiting_and_settled() -> None:
     read = await read_tracker(_fence(), NOW)
     page = project_page(read, ALICE.id, PROJECT.id)
-    assert [x.item.title for x in page.next] == [
+    assert [x.line.item.title for x in page.next] == [
         "Pour the footing",
         "Post height",
         "Maybe stain it",
         "Buy posts",
     ]
-    assert page.next[1].meta == "Decide by Dec 20 · 1 task waits on it"
-    assert (page.next[2].can_answer, page.next[2].badge) == (True, "Proposed")
-    assert all(x.can_mark_done for x in (page.next[0], page.next[3]))
-    assert [x.item.title for x in page.waiting] == [
+    assert page.next[1].line.meta == "Decide by Dec 20 · 1 task waits on it"
+    assert (page.next[2].line.can_answer, page.next[2].line.badge) == (True, "Proposed")
+    assert all(x.line.can_mark_done for x in (page.next[0], page.next[3]))
+    assert [x.line.item.title for x in page.waiting] == [
         "Gate side",
         "Paint the rails",
         "Set the posts",
     ]
-    assert page.waiting[0].waits == "Waits on Bob to confirm"
-    assert page.waiting[2].waits == "After: Buy posts"
-    assert {(x.item.title, x.badge, x.meta) for x in page.settled} == {
-        ("Rail style", "Final", "Flat"),
-        ("Measure the run", "Done", ""),
+    assert page.waiting[0].line.waits == "Waits on Bob to confirm"
+    assert page.waiting[2].line.waits == "After: Buy posts"
+    assert {(x.line.item.title, x.line.meta) for x in page.settled} == {
+        ("Rail style", "Flat · Decided"),
+        ("Measure the run", "Done"),
     }
     assert page.settled_heading == "Decided and done"
     assert page.facts == "Owner Alice"
     assert page.project.progress == "1 of 5 tasks done"
     with pytest.raises(NotFoundError):
-        project_page(read, ALICE.id, page.next[0].item.id)
+        project_page(read, ALICE.id, page.next[0].line.item.id)
 
 
 async def test_a_proposal_from_any_owner_is_answerable_on_its_page() -> None:
     proposal = _task("Maybe stain it", status="proposed")
     read = await read_tracker(_uow([PROJECT, proposal]), NOW)
-    [line] = project_page(read, BOB.id, PROJECT.id).next
-    assert (line.can_answer, line.meta) == (True, "Say yes or no")
+    [row] = project_page(read, BOB.id, PROJECT.id).next
+    assert (row.line.can_answer, row.line.meta) == (True, "Say yes or no")
+
+
+async def test_a_closed_task_is_one_line_with_why_it_closed() -> None:
+    """A dropped task still waiting on a party and an item says only that it was
+    dropped, when, and why. Its history names the agent that dropped it."""
+    posts = _task("Buy posts")
+    visit = _task(
+        "Answer about the visit",
+        status="dropped",
+        waiting_on_party_id=OAK.id,
+        asked_on=date(2026, 12, 8),
+    )
+    link = WorkLink(
+        id=uuid4(), item_id=visit.id, blocker_id=posts.id,
+        added_change_id=None, ended_change_id=None,
+    )  # fmt: skip
+    drop = evolve(
+        _agent("applied"), record_id=visit.id, new_value="dropped", why="Not needed"
+    )
+    uow = _uow([PROJECT, posts, visit], [drop], links=[link], parties=[OAK])
+    [row] = project_page(await read_tracker(uow, NOW), ALICE.id, PROJECT.id).settled
+    line = row.line
+    assert (line.meta, row.reason, row.facts) == ("Dropped Dec 9", "Not needed", ())
+    assert [line.waits, line.asked, line.badge, line.status_note] == [None] * 4
+
+
+@pytest.mark.parametrize(
+    ("change", "meta"),
+    [
+        ({"why": "Marked done on the Work page"}, "Done Dec 9"),
+        ({"actor_kind": "import", "person_id": None}, "Done"),
+    ],
+)
+async def test_a_close_shows_no_filled_in_reason_and_no_import_day(
+    change: dict[str, object], meta: str
+) -> None:
+    task = _task("Clear the site", status="done")
+    closed = _change(LATER, "status", "done", "applied", record_id=task.id, **change)
+    read = await read_tracker(_uow([PROJECT, task], [closed]), NOW)
+    [row] = project_page(read, ALICE.id, PROJECT.id).settled
+    assert (row.line.meta, row.reason) == (meta, None)
+
+
+async def test_an_open_tasks_facts_add_to_its_line() -> None:
+    first, second = _task("Buy posts"), _task("Mark the line")
+    pad = _task(
+        "Set the posts",
+        doer_party_id=OAK.id,
+        waiting_on_party_id=OAK.id,
+        asked_on=date(2026, 12, 8),
+    )
+    links = [
+        WorkLink(
+            id=uuid4(), item_id=pad.id, blocker_id=b.id,
+            added_change_id=None, ended_change_id=None,
+        )
+        for b in (first, second)
+    ]  # fmt: skip
+    uow = _uow(
+        [PROJECT, first, second, pad],
+        [evolve(_agent("applied"), record_id=pad.id, new_value="open")],
+        [_date(pad, "finish", date(2026, 12, 20))],
+        links,
+        parties=[OAK],
+    )
+    page = project_page(await read_tracker(uow, NOW), ALICE.id, PROJECT.id)
+    [row] = [x for x in page.waiting if x.line.item.id == pad.id]
+    assert row.line.meta == "Due Dec 20"
+    assert row.line.waits == "After: Buy posts"
+    assert row.line.asked == "Waits on Oak Fence Co, asked Dec 8"
+    assert row.line.status_note is None
+    assert row.facts == (
+        ("Who", "Oak Fence Co"),
+        ("Also after", "Mark the line"),
+        ("Finish", "Dec 20 (mail)"),
+    )
 
 
 # --- The needs rule ---------------------------------------------------------

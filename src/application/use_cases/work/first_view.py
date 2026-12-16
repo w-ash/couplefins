@@ -30,7 +30,7 @@ A project page (``project_page``) uses the same lines: the project's own line an
 work as Next, Waiting, and settled.
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from operator import itemgetter
 from typing import Final
@@ -38,12 +38,14 @@ from uuid import UUID
 
 from attrs import define, evolve
 
+from src.application.use_cases.work.history import day_of, dotted, given_reason
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.application.use_cases.work.undo import agent_changes_for, handling
 from src.domain.entities.work import (
     BOTH,
     NOT_RECORDED,
     UNFINISHED_STATUSES,
+    DateKind,
     PriorityList,
     TrackerChange,
     WorkCapture,
@@ -191,11 +193,6 @@ class FirstView:
     captures: tuple[WorkCapture, ...]
     others_captures: OthersCaptures | None
     handled_captures: tuple[HandledCapture, ...]
-
-
-def dotted(*parts: str | None) -> str:
-    """The parts that are set, joined by middle dots."""
-    return " · ".join(p for p in parts if p)
 
 
 def count_of(n: int, one: str, many: str) -> str:
@@ -504,9 +501,7 @@ class Words:
 
     def day(self, value: date) -> str:
         """A day in words; a time by the day it falls on in the read's time zone."""
-        if isinstance(value, datetime):
-            value = value.astimezone(self.read.now.tzinfo).date()
-        return day_text(value, self.today)
+        return day_of(value, self.read.now)
 
     def project_of(self, item: WorkItem) -> WorkItem | None:
         chain = [item, *ancestors(item, self.read.items)]
@@ -940,23 +935,43 @@ async def first_view(
 
 
 @define(frozen=True, slots=True)
+class ProjectRow:
+    """One item on its project's page: its line, and what an opened task adds to it.
+
+    ``facts`` are labels and values that add to the line; ``reason`` is why a closed
+    task closed, when someone gave a reason. The line carries no status note: the
+    item's history says who set its status.
+    """
+
+    line: Line
+    facts: tuple[tuple[str, str], ...] = ()
+    reason: str | None = None
+
+
+@define(frozen=True, slots=True)
 class ProjectPage:
     """One project for one reader: its line, owner and target in words, and the work
     under it as Next, Waiting, and settled (``settled_heading`` names that group)."""
 
     project: ProjectLine
     facts: str
-    next: tuple[Line, ...]
-    waiting: tuple[Line, ...]
-    settled: tuple[Line, ...]
+    next: tuple[ProjectRow, ...]
+    waiting: tuple[ProjectRow, ...]
+    settled: tuple[ProjectRow, ...]
     settled_heading: str
 
 
-_SETTLED_BADGES: Final = {
+_CLOSED_WORDS: Final = {
     "done": "Done",
     "dropped": "Dropped",
     "decided": "Decided",
-    "final": "Final",
+    "final": "Decided",
+}
+_DATE_LABELS: Final[Mapping[DateKind, str]] = {
+    "start": "Start",
+    "finish": "Finish",
+    "booked": "Booked",
+    "started": "Started",
 }
 
 
@@ -966,6 +981,85 @@ def _behind_a_choice(read: TrackerRead, item: WorkItem) -> bool:
     return not read.views[item.id].flags and any(
         a.type == "option" and a.status != "decided"
         for a in ancestors(item, read.items)
+    )
+
+
+def _facts(words: Words, item: WorkItem) -> tuple[tuple[str, str], ...]:
+    """An open task's facts beyond its line, each with a label. A date the line names
+    comes again only with its source, or with who set it and what a miss costs."""
+    read = words.read
+    blockers = [
+        read.items[b].title
+        for b in unresolved_blockers(read.tracker, item)
+        if b in read.items
+    ]
+    places = [
+        read.places[p.place_id].name for p in read.item_places if p.item_id == item.id
+    ]
+    dates = read.tracker.dates.get(item.id, {})
+    starts_after = read.views[item.id].starts_after
+    found = (
+        ("Who", party_name(read, item.doer_party_id)),
+        # The line names the first one.
+        ("Also after", ", ".join(blockers[1:])),
+        (
+            "Expected",
+            words.day(item.expect_by)
+            if item.expect_by and "waiting_overdue" not in read.views[item.id].flags
+            else None,
+        ),
+        ("Where", ", ".join(places)),
+        *(
+            (label, f"{words.day(d.value)} ({d.source})")
+            for kind, label in _DATE_LABELS.items()
+            if (d := dates.get(kind)) is not None and d.value
+        ),
+        ("Target", words.day(item.target) if item.target else None),
+        (
+            "Firm due",
+            f"{words.day(item.firm_due)}, set by "
+            f"{party_name(read, item.firm_due_set_by_party_id)}; "
+            f"a miss costs {item.miss_cost}"
+            if item.firm_due
+            else None,
+        ),
+        (
+            "Can start",
+            f"After {words.day(starts_after)}"
+            if starts_after and starts_after >= words.today
+            else None,
+        ),
+    )
+    return tuple((label, value) for label, value in found if value)
+
+
+def _open_row(words: Words, line: Line) -> ProjectRow:
+    return ProjectRow(
+        evolve(line, status_note=None),
+        _facts(words, line.item) if line.item.type == "task" else (),
+    )
+
+
+def _closed_row(words: Words, item: WorkItem) -> ProjectRow:
+    """A settled item as its title and one line: what was chosen, then how and when it
+    closed. The import does not know when, so its items carry no day."""
+    change = words.last_status.get(item.id)
+    if change is not None and (
+        change.actor_kind == "import" or change.new_value != item.status
+    ):
+        change = None
+    closed = _CLOSED_WORDS[item.status]
+    return ProjectRow(
+        Line(
+            item=item,
+            project=words.project_of(item),
+            meta=dotted(
+                _chose(words, item) if item.type == "decision" else None,
+                f"{closed} {words.day(change.at)}" if change else closed,
+            ),
+            flag=words.read.views[item.id].note,
+        ),
+        reason=given_reason(change.why) if change else None,
     )
 
 
@@ -1032,7 +1126,7 @@ def project_page(read: TrackerRead, reader: UUID, project_id: UUID) -> ProjectPa
             continue
         if item.status == "proposed":
             places.append((True, *_proposal(words, item)))
-        elif item.status in _SETTLED_BADGES and (
+        elif item.status in _CLOSED_WORDS and (
             item.status != "decided" or item.decided_by == NOT_RECORDED
         ):
             settled.append(item)
@@ -1052,15 +1146,8 @@ def project_page(read: TrackerRead, reader: UUID, project_id: UUID) -> ProjectPa
             f"Owner {read.names.get(owner, 'not known')}" if owner else None,
             f"Target {words.day(project.target)}" if project.target else None,
         ),
-        next=tuple(line for ahead, _, line in places if ahead),
-        waiting=tuple(line for ahead, _, line in places if not ahead),
-        settled=tuple(
-            words.line(
-                i,
-                _chose(words, i) if i.type == "decision" else None,
-                badge=_SETTLED_BADGES[i.status],
-            )
-            for i in settled
-        ),
+        next=tuple(_open_row(words, line) for ahead, _, line in places if ahead),
+        waiting=tuple(_open_row(words, line) for ahead, _, line in places if not ahead),
+        settled=tuple(_closed_row(words, i) for i in settled),
         settled_heading=_settled_heading(settled),
     )

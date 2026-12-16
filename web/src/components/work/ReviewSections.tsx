@@ -1,8 +1,5 @@
 import { type ReactNode, useState } from "react";
-import type {
-  AgentChangeResponse,
-  ChangeResponse,
-} from "@/api/generated/model";
+import type { AgentChangeResponse } from "@/api/generated/model";
 import {
   useGetAgentChanges,
   useGetFirstView,
@@ -15,32 +12,26 @@ import { Loaded, type QueryState } from "@/components/Page";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { dotted, formatDateTime } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
-import { changeAuthor, changeWords, valueText } from "@/lib/work";
 import { type Answered, AnsweredNotice } from "./Answer";
 import { WorkLine } from "./WorkLine";
 
-/** One agent change: the record, what changed in words, its source, when, and why. */
+/** One agent write: the record, what changed in words, its source, when, and why. */
 function ChangeSummary({
-  change,
-  words,
+  write,
   names,
 }: {
-  change: ChangeResponse;
-  words: string | null;
+  write: AgentChangeResponse;
   names: Map<string, string>;
 }) {
+  const change = write.changes[0];
   return (
     <div className="space-y-0.5">
       <p className="font-medium text-foreground">
         {names.get(change.record_id) ?? "A record"}
       </p>
-      {words && <p className="text-sm text-foreground">{words}</p>}
+      {write.words && <p className="text-sm text-foreground">{write.words}</p>}
       <p className="text-xs text-muted-foreground">
-        {dotted(
-          changeAuthor(change, names),
-          change.source,
-          formatDateTime(change.at),
-        )}
+        {dotted(write.author, change.source, formatDateTime(change.at))}
       </p>
       <p className="text-xs text-muted-foreground">{change.why}</p>
     </div>
@@ -80,23 +71,6 @@ function ReviewCard<T>({
 }
 
 /**
- * One agent write in words: "Added with" the fields an added item was made with (its
- * title is the line's name), or the fields the write changed.
- */
-function writeWords(
-  write: AgentChangeResponse,
-  names: Map<string, string>,
-): string {
-  const fields = write.changes
-    .filter((c) => !(write.made && c.field === "title"))
-    .map((c) => changeWords(c, names))
-    .filter((words) => words !== null);
-  const words = dotted(...fields);
-  if (!write.made) return words;
-  return words ? `Added with ${words}` : "Added";
-}
-
-/**
  * Agent writes on the reader's items, each one change: Undo while nothing it set has
  * changed since, else both values.
  */
@@ -116,24 +90,13 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
         <>
           {writes.map((write) => (
             <li key={write.id} className="space-y-2 py-3">
-              <ChangeSummary
-                change={write.changes[0]}
-                words={writeWords(write, names)}
-                names={names}
-              />
+              <ChangeSummary write={write} names={names} />
               {write.moved.length > 0 ? (
                 <Banner tone="warning" role="status" title="Changed since">
                   {write.moved.map((m) => (
                     <p key={m.field}>
-                      The agent set{" "}
-                      <strong>
-                        {valueText(m.field, m.agent_value, names)}
-                      </strong>
-                      ; it is now{" "}
-                      <strong>
-                        {valueText(m.field, m.current_value, names)}
-                      </strong>
-                      .
+                      The agent set <strong>{m.agent_value}</strong>; it is now{" "}
+                      <strong>{m.current_value}</strong>.
                     </p>
                   ))}
                 </Banner>

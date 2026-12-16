@@ -28,9 +28,13 @@ from src.application.use_cases.work import (
     undo,
 )
 from src.application.use_cases.work.first_view import first_view, project_page
+from src.application.use_cases.work.history import (
+    agent_changes_in_words,
+    history_in_words,
+)
 from src.application.use_cases.work.links import SetDateCommand
 from src.application.use_cases.work.priority_lists import StepInput
-from src.application.use_cases.work.reads import read_tracker, record_history
+from src.application.use_cases.work.reads import read_tracker
 from src.domain.entities.person import Person
 from src.domain.entities.work import DateKind
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -44,7 +48,6 @@ from src.interface.api.schemas.money import (
 from src.interface.api.schemas.work import (
     AddLinkRequest,
     AgentChangeResponse,
-    ChangeResponse,
     ChooseRequest,
     CreateItemRequest,
     CreatePartyRequest,
@@ -53,6 +56,7 @@ from src.interface.api.schemas.work import (
     DismissCaptureRequest,
     FileCaptureRequest,
     FirstViewResponse,
+    HistoryResponse,
     ItemDateResponse,
     ItemPlaceRequest,
     MergeItemRequest,
@@ -148,9 +152,10 @@ async def get_tracker(_user: CurrentUser) -> TrackerResponse:
 
 
 @router.get("/work/records/{record_id}/history")
-async def get_history(record_id: UUID, _user: CurrentUser) -> list[ChangeResponse]:
-    changes = await execute_use_case(record_history, record_id)
-    return [ChangeResponse.model_validate(c) for c in changes]
+async def get_history(record_id: UUID, _user: CurrentUser) -> HistoryResponse:
+    """A record's changes in words, newest first."""
+    history = await execute_use_case(history_in_words, record_id)
+    return HistoryResponse.from_domain(history)
 
 
 @router.post("/work/items", status_code=201)
@@ -327,7 +332,7 @@ async def update_place(
 @router.get("/work/agent-changes")
 async def get_agent_changes(user: CurrentUser) -> list[AgentChangeResponse]:
     """Agent writes applied to items this person owns, newest first, each one change."""
-    writes = await execute_use_case(undo.agent_changes_for, user.id)
+    writes = await execute_use_case(agent_changes_in_words, user.id)
     return [AgentChangeResponse.of(w) for w in writes]
 
 

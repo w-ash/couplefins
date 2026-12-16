@@ -9,6 +9,7 @@ import pytest
 
 from tests.integration.api._tokens import Bearer, create_token
 from tests.integration.conftest import CookieAuth, setup_and_login
+from tests.integration.work._work import read_history
 from tests.integration.work.test_agent_face import agent_token, call, mcp_app
 
 SAID = {
@@ -292,11 +293,7 @@ class TestMoves:
             step = await w.item("Gate")
             assert (step["type"], step["owner_person_id"]) == ("task", None)
             assert (await w.read("Gate"))["priority"] is None
-            history = (
-                await client.get(
-                    f"/api/v1/work/records/{w.ids['Gate']}/history", auth=w.auth
-                )
-            ).json()
+            history = await read_history(client, w.auth, w.ids["Gate"])
             cleared = {c["field"] for c in history if c["new_value"] is None}
             assert {"owner_person_id", "phase_id", "priority"} <= cleared
             assert await w.undo_last("Gate") is True
@@ -464,11 +461,7 @@ class TestBatch:
             assert (fence["phase"], fence["priority"]) == ("Phase A", "must")
             assert (await w.read("Hang rails"))["position"] == 0
             assert (await w.item("Level the base"))["parent_id"] == w.ids["Fence"]
-            history = (
-                await client.get(
-                    f"/api/v1/work/records/{w.ids['Fence']}/history", auth=w.auth
-                )
-            ).json()
+            history = await read_history(client, w.auth, w.ids["Fence"])
             assert {(c["agent_label"], c["source"]) for c in history[:2]} == {
                 ("ordering", SAID["source"])
             }

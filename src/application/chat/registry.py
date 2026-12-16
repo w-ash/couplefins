@@ -698,6 +698,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
         (
             "undo_change",
             "agent_changes_for",
+            "agent_changes_in_words",
             "open_captures",
             "file_capture",
             "dismiss_capture",
@@ -709,6 +710,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     **dict.fromkeys(
         (
             "first_view",
+            "history_in_words",
             "list_priority_lists",
             "area_view",
             "area_trends",

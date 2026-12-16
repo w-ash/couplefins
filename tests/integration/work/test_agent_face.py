@@ -33,6 +33,7 @@ from tests.integration.conftest import (
     login_as_bob,
     setup_and_login,
 )
+from tests.integration.work._work import read_history
 
 MODERN = "2026-07-28"
 NOW = datetime.now(UTC).isoformat()
@@ -182,12 +183,6 @@ async def _ref(client: AsyncClient, auth: Bearer, title: str) -> str:
     return next(i["ref"] for i in found["items"] if i["title"] == title)
 
 
-async def _history(client: AsyncClient, auth: CookieAuth, record_id: str) -> list[dict]:
-    return (
-        await client.get(f"/api/v1/work/records/{record_id}/history", auth=auth)
-    ).json()
-
-
 async def _item(client: AsyncClient, auth: CookieAuth, item_id: str) -> dict:
     tracker = (await client.get("/api/v1/work/tracker", auth=auth)).json()
     return next(i for i in tracker["items"] if i["id"] == item_id)
@@ -305,7 +300,7 @@ class TestAgentRoles:
                 "error": f"This token lacks the tracker:write scope for {tool}",
                 "code": "FORBIDDEN",
             }
-            history = await _history(client, auth, task)
+            history = await read_history(client, auth, task)
             assert [c for c in history if c["actor_kind"] == "agent"] == []
 
 
@@ -410,7 +405,7 @@ class TestChangeRecordsAndTiers:
             assert out["fields"][0]["outcome"] == "applied"
             [change] = [
                 c
-                for c in await _history(client, auth, task)
+                for c in await read_history(client, auth, task)
                 if c["field"] == "status" and c["actor_kind"] == "agent"
             ]
             assert change["actor_kind"] == "agent"
@@ -441,7 +436,7 @@ class TestChangeRecordsAndTiers:
                 assert out["fields"][0]["outcome"] == "applied", out
             labels = [
                 (c["new_value"], c["agent_label"])
-                for c in await _history(client, auth, task)
+                for c in await read_history(client, auth, task)
                 if c["actor_kind"] == "agent"
             ]
             assert sorted(labels) == [("on_hold", "morning-check"), ("open", None)]
@@ -483,7 +478,7 @@ class TestChangeRecordsAndTiers:
                 agent_label=label,
             )
             assert "agent_label" in out["error"]
-            history = await _history(client, auth, task)
+            history = await read_history(client, auth, task)
             assert [c for c in history if c["actor_kind"] == "agent"] == []
 
     async def test_write_without_source_is_refused(self) -> None:
@@ -510,7 +505,7 @@ class TestChangeRecordsAndTiers:
             _, task = await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             ref = await _ref(client, writer, "Level the base")
-            before = len(await _history(client, auth, task))
+            before = len(await read_history(client, auth, task))
             out = await call(
                 client,
                 writer,
@@ -521,7 +516,7 @@ class TestChangeRecordsAndTiers:
                 source="photo",
             )
             assert out["fields"][0]["outcome"] == "would apply"
-            assert len(await _history(client, auth, task)) == before
+            assert len(await read_history(client, auth, task)) == before
             assert (await _item(client, auth, task))["status"] == "open"
 
     @pytest.mark.parametrize(
@@ -569,7 +564,7 @@ class TestChangeRecordsAndTiers:
             persons, auth = await setup_and_login(client)
             _, task = await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            before = await _history(client, auth, task)
+            before = await read_history(client, auth, task)
             out = await call(
                 client, writer, "update_work_item",
                 item=await _ref(client, writer, "Level the base"),
@@ -578,7 +573,7 @@ class TestChangeRecordsAndTiers:
                 why="w", source="s", dry_run=False,
             )  # fmt: skip
             assert out.get("code") == "VALIDATION_ERROR", out
-            assert await _history(client, auth, task) == before
+            assert await read_history(client, auth, task) == before
 
     async def test_owner_change_on_the_others_project_applies_at_once(self) -> None:
         """Bob's token changes the owner of Alice's project: it applies, and Alice
@@ -997,7 +992,7 @@ class TestDryRuns:
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             shed = await _ref(client, writer, "Shed")
             before = await client.get("/api/v1/work/tracker", auth=auth)
-            history = await _history(client, auth, task)
+            history = await read_history(client, auth, task)
             dry = await call(
                 client, writer, "add_work_item", type="project", title="Gutters",
                 fields={"target": "2027-01-01"}, why="w", source="s",
@@ -1018,7 +1013,7 @@ class TestDryRuns:
                 assert out["dry_run"] is True, out
             after = await client.get("/api/v1/work/tracker", auth=auth)
             assert after.json()["items"] == before.json()["items"]
-            assert await _history(client, auth, task) == history
+            assert await read_history(client, auth, task) == history
 
 
 class TestStaleWrites:
@@ -1057,7 +1052,7 @@ class TestStaleWrites:
             assert (await _item(client, auth, task))["status"] == "done"
             agents = next(
                 c
-                for c in await _history(client, auth, task)
+                for c in await read_history(client, auth, task)
                 if c["field"] == "status" and c["new_value"] == "done"
             )
             assert (agents["old_value"], agents["value_read"]) == ("on_hold", "open")
@@ -1073,7 +1068,7 @@ class TestStaleWrites:
             assert person.status_code == 200
             change = next(
                 c
-                for c in await _history(client, auth, task)
+                for c in await read_history(client, auth, task)
                 if c["field"] == "status" and c["new_value"] == "open"
             )
             assert (change["old_value"], change["value_read"]) == ("done", "on_hold")
@@ -1111,7 +1106,9 @@ class TestStaleWrites:
                 }
             ]
             booked = next(
-                c for c in await _history(client, auth, task) if c["field"] == "booked"
+                c
+                for c in await read_history(client, auth, task)
+                if c["field"] == "booked"
             )
             assert booked["value_read"] == "2027-01-01"
 
@@ -1276,7 +1273,7 @@ class TestUndo:
             assert (
                 await client.get("/api/v1/work/agent-changes", auth=auth)
             ).json() == []
-            history = await _history(client, auth, item["id"])
+            history = await read_history(client, auth, item["id"])
             assert {c["state"] for c in history if c["actor_kind"] == "agent"} == {
                 "undone"
             }
@@ -1309,7 +1306,7 @@ class TestUndo:
             assert done.status_code == 200, done.text
             [moved] = (await client.get("/api/v1/work/agent-changes", auth=auth)).json()
             assert moved["moved"] == [
-                {"field": "status", "agent_value": "open", "current_value": "done"}
+                {"field": "status", "agent_value": "Open", "current_value": "Done"}
             ]
             kept = await client.post(
                 f"/api/v1/work/changes/{made['id']}/undo", auth=auth
@@ -1395,7 +1392,7 @@ class TestUndo:
             assert item["status"] == "open"
             filing = next(
                 c
-                for c in await _history(client, auth, item["id"])
+                for c in await read_history(client, auth, item["id"])
                 if c["field"] == "capture"
             )
             undone = await client.post(
@@ -1423,7 +1420,7 @@ class TestUndo:
             assert await _filed_as(client, auth, capture) is None
             view = (await client.get("/api/v1/work", auth=auth)).json()
             assert [c["text"] for c in view["captures"]] == ["Paint the shed"]
-            history = await _history(client, auth, item)
+            history = await read_history(client, auth, item)
             assert {
                 (c["field"], c["new_value"])
                 for c in history
@@ -1431,7 +1428,7 @@ class TestUndo:
             } == {("status", "dropped"), ("capture", None)}
             assert {
                 c["id"]
-                for c in await _history(client, auth, capture)
+                for c in await read_history(client, auth, capture)
                 if c["field"] == "filed_as" and c["new_value"] is None
             }
 
@@ -1630,7 +1627,9 @@ class TestCaptures:
             }
             assert out["url"].startswith("/work/projects/")
             [change] = [
-                c for c in await _history(client, auth, task) if c["field"] == "capture"
+                c
+                for c in await read_history(client, auth, task)
+                if c["field"] == "capture"
             ]
             assert (change["actor_kind"], change["token_name"], change["role"]) == (
                 "agent",
@@ -1684,7 +1683,7 @@ class TestCaptures:
             )
             assert "another person's" in out["error"]
             assert await _filed_as(client, auth, capture) is None
-            history = await _history(client, auth, task)
+            history = await read_history(client, auth, task)
             assert [c for c in history if c["actor_kind"] == "agent"] == []
 
     @pytest.mark.parametrize(

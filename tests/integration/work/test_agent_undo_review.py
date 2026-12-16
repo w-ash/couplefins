@@ -1,6 +1,7 @@
 """v1.19.1: the undo review's findings for an agent's non-item changes, each reproduced
 before its fix."""
 
+from tests.integration.work._work import read_history
 from tests.integration.work.test_agent_face import mcp_app
 from tests.integration.work.test_agent_phases import SAID, _world
 from tests.integration.work.test_agent_undo_records import (
@@ -120,9 +121,7 @@ async def test_an_undo_names_the_change_it_reverses() -> None:
         write = await _write(w, "trade")
         assert await _undo(w, write) is True
         party_id = write["changes"][0]["record_id"]
-        history = (
-            await client.get(f"/api/v1/work/records/{party_id}/history", auth=w.auth)
-        ).json()
+        history = await read_history(client, w.auth, party_id)
         undone = next(
             c for c in history if c["field"] == "trade" and c["new_value"] == "Fencing"
             and c["actor_kind"] == "person"

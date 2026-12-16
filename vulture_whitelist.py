@@ -144,7 +144,11 @@ if TYPE_CHECKING:
         PreviewTransaction,
         UploadCsvResult,
     )
-    from src.application.use_cases.work.undo import Moved
+    from src.application.use_cases.work.history import (
+        History,
+        HistoryEntry,
+        MovedWords,
+    )
     from src.domain.insights import GroupComparison, SpendingFlowCell
     from src.domain.ledger import LedgerMonth
 
@@ -156,8 +160,10 @@ if TYPE_CHECKING:
     PreviewCsvResult.removed_transactions
     UploadCsvResult.new_count
     UploadCsvResult.removed_count
-    Moved.agent_value
-    Moved.current_value
+    MovedWords.agent_value
+    MovedWords.current_value
+    HistoryEntry.headline
+    History.agents_note
     GroupComparison.current_month_amount
     GroupComparison.trailing_average
     SpendingFlowCell.source_kind

@@ -42,12 +42,20 @@ export function ResponsivePopover({
   const [open, setOpen] = useState(false);
   const isMobile = useIsMobile();
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
 
   const close = useCallback(() => {
     setOpen(false);
     onClose?.();
   }, [onClose]);
+
+  // A choice takes its own button away, so focus goes back to the trigger: a dialog the
+  // choice opens returns it there.
+  const closeToTrigger = useCallback(() => {
+    close();
+    triggerRef.current?.focus();
+  }, [close]);
 
   useClickOutside(ref, open && !isMobile, close);
 
@@ -63,6 +71,7 @@ export function ResponsivePopover({
   return (
     <div ref={ref} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-label={triggerLabel}
         aria-haspopup="dialog"
@@ -86,7 +95,7 @@ export function ResponsivePopover({
             popoverClassName,
           )}
         >
-          {children(close)}
+          {children(closeToTrigger)}
         </div>
       )}
 
@@ -99,7 +108,7 @@ export function ResponsivePopover({
                 <IconButton label="Close" icon={X} onClick={close} />
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
-                {children(close)}
+                {children(closeToTrigger)}
               </div>
             </div>
           ) : (
@@ -110,7 +119,7 @@ export function ResponsivePopover({
                 </p>
               )}
               <div className="max-h-[60vh] overflow-y-auto">
-                {children(close)}
+                {children(closeToTrigger)}
               </div>
             </>
           )}

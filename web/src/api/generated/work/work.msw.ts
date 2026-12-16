@@ -19,7 +19,6 @@ import type {
   AgentChangeResponse,
   AreaTrendResponse,
   AreaViewResponse,
-  ChangeResponse,
   ChooseRequest,
   CostLinesResponse,
   CreateItemRequest,
@@ -29,6 +28,7 @@ import type {
   DismissCaptureRequest,
   FileCaptureRequest,
   FirstViewResponse,
+  HistoryResponse,
   ItemDateResponse,
   ItemPlaceRequest,
   MergeItemRequest,
@@ -155,7 +155,7 @@ export const getGetTrackerMockHandler = (overrideResponse?: TrackerResponse | ((
   }, options)
 }
 
-export const getGetHistoryMockHandler = (overrideResponse?: ChangeResponse[] | ((info: Parameters<HttpResponseResolver<{ recordId: string }>>[0]) => Promise<ChangeResponse[]> | ChangeResponse[]), options?: RequestHandlerOptions) => {
+export const getGetHistoryMockHandler = (overrideResponse?: HistoryResponse | ((info: Parameters<HttpResponseResolver<{ recordId: string }>>[0]) => Promise<HistoryResponse> | HistoryResponse), options?: RequestHandlerOptions) => {
   return http.get<{ recordId: string }>('*/api/v1/work/records/:recordId/history', async (info: Parameters<HttpResponseResolver<{ recordId: string }>>[0]) => {
 
 

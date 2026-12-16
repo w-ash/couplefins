@@ -39,17 +39,20 @@ function FigureCells({ figures }: { figures: Figures }) {
 
 /**
  * An item's cost lines from the newest snapshot: a decision's per option, a project's
- * per item under it. A line whose item is Dropped stays, marked.
+ * per item under it. A line whose item is Dropped stays, marked. With no lines it says
+ * `empty`, or shows nothing when that is left out.
  */
 export function CostLines({
   itemId,
   empty,
 }: {
   itemId: string;
-  empty: string;
+  empty?: string;
 }) {
   const { data: view } = useGetCostLines(itemId);
   if (!view) return null;
+  const none = !view.as_of || view.groups.length === 0;
+  if (none && !empty) return null;
   return (
     <Section
       id="work-costs"
@@ -57,7 +60,7 @@ export function CostLines({
       meta={view.as_of && <AsOf asOf={view.as_of} />}
       className="space-y-4"
     >
-      {!view.as_of || view.groups.length === 0 ? (
+      {none ? (
         <SectionEmpty>{view.as_of ? empty : NO_SNAPSHOT}</SectionEmpty>
       ) : (
         view.groups.map((group) => (

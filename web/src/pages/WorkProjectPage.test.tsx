@@ -18,11 +18,13 @@ import {
 } from "@/test/test-utils";
 import {
   IDS,
-  makeChange,
   makeCostLine,
-  makeLine,
+  makeEntry,
+  makeItem,
   makeProjectPage,
   makeRoofCosts,
+  makeRow,
+  makeTracker,
   refusal,
   serveWork,
   trackerDown,
@@ -50,7 +52,7 @@ describe("WorkProjectPage", () => {
     serveWork({
       projectPage: makeProjectPage({
         waiting: [
-          makeLine({
+          makeRow({
             id: IDS.quote,
             title: "Fence quote",
             meta: "",
@@ -59,15 +61,7 @@ describe("WorkProjectPage", () => {
           }),
         ],
       }),
-      history: [
-        makeChange({
-          record_id: IDS.shed,
-          field: "title",
-          old_value: null,
-          new_value: "Build the shed",
-          why: "Started the shed",
-        }),
-      ],
+      history: [makeEntry({ headline: "Added", why: "Started the shed" })],
     });
     const user = userEvent.setup();
     const { container } = renderProject();
@@ -98,14 +92,35 @@ describe("WorkProjectPage", () => {
     ).toBeNull();
 
     const history = screen.getByRole("region", { name: "History" });
-    await waitFor(() =>
-      expect(history).toHaveTextContent("Title: Build the shed"),
+    expect(history).not.toHaveTextContent("Started the shed");
+    await user.click(
+      within(history).getByRole("button", { name: "What changed, and why" }),
     );
+    await waitFor(() => expect(history).toHaveTextContent("Started the shed"));
+    // A project with no cost lines has no Costs card.
+    expect(screen.queryByRole("region", { name: "Costs" })).toBeNull();
     expect(container.textContent).not.toMatch(/\bW-\d+/);
   });
 
   it("opens a task in place to its facts with sources, its actions, and its history", async () => {
-    serveWork({ history: [makeChange({ why: "Rain all week" })] });
+    let reads = 0;
+    serveWork();
+    server.use(
+      http.get("/api/v1/work/records/:id/history", () => {
+        reads += 1;
+        return HttpResponse.json({
+          entries: [
+            makeEntry({
+              headline: "Dropped",
+              details: ["Target removed"],
+              by: "Alice's agent · from an email",
+              state: "Undone",
+            }),
+          ],
+          agents_note: "Agent changes came through “writer”.",
+        });
+      }),
+    );
     const user = userEvent.setup();
     renderProject();
 
@@ -113,15 +128,92 @@ describe("WorkProjectPage", () => {
     const pad = screen.getByRole("button", { name: "Pour the pad" });
     expect(pad).toHaveAttribute("aria-expanded", "true");
     const row = pad.closest("li") as HTMLElement;
-    expect(row).toHaveTextContent("Blocked by Shed roof");
-    expect(row).toHaveTextContent("At Back yard");
-    expect(row).toHaveTextContent("Finish Dec 20 (the plan)");
+    expect(within(row).getByText("Where")).toBeInTheDocument();
+    expect(within(row).getByText("Back yard")).toBeInTheDocument();
+    expect(within(row).getByText("Dec 20 (the plan)")).toBeInTheDocument();
+    // Its line says what it comes after, once.
+    expect(within(row).getAllByText(/Shed roof/)).toHaveLength(1);
     for (const action of ["Change", "Dates", "Blockers and places"]) {
       expect(
         within(row).getByRole("button", { name: `${action}: Pour the pad` }),
       ).toBeInTheDocument();
     }
+    // The history loads when it is asked for.
+    expect(reads).toBe(0);
+    await user.click(within(row).getByRole("button", { name: "History" }));
     await waitFor(() => expect(row).toHaveTextContent("Rain all week"));
+    expect(row).toHaveTextContent("Dropped Undone");
+    expect(row).toHaveTextContent("Target removed");
+    expect(row).toHaveTextContent("Alice's agent · from an email");
+    expect(row).toHaveTextContent("Agent changes came through “writer”.");
+    await user.click(within(row).getByRole("button", { name: "History" }));
+    expect(row).not.toHaveTextContent("Rain all week");
+  });
+
+  it("opens a task the tracker does not have yet, with no actions", async () => {
+    const row = makeRow(
+      { id: IDS.quote, title: "Fence quote" },
+      { facts: [{ label: "Who", value: "Oak Fence Co" }] },
+    );
+    serveWork({ projectPage: makeProjectPage({ next: [row] }) });
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Fence quote" }),
+    );
+    expect(screen.getByText("Oak Fence Co")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Change: Fence quote" }),
+    ).toBeNull();
+  });
+
+  it("opens a closed task to why it closed, with Change alone", async () => {
+    const tracker = makeTracker();
+    tracker.items.push(
+      makeItem({
+        id: IDS.quote,
+        title: "Answer about the visit",
+        status: "dropped",
+      }),
+    );
+    serveWork({
+      tracker,
+      projectPage: makeProjectPage({
+        settled: [
+          makeRow(
+            {
+              id: IDS.quote,
+              title: "Answer about the visit",
+              status: "dropped",
+              meta: "Dropped Dec 9",
+              can_mark_done: false,
+            },
+            { reason: "Alice asked to remove it." },
+          ),
+        ],
+      }),
+    });
+    const user = userEvent.setup();
+    renderProject();
+
+    await user.click(await screen.findByRole("button", { name: "Show 1" }));
+    const title = screen.getByRole("button", {
+      name: "Answer about the visit",
+    });
+    const row = title.closest("li") as HTMLElement;
+    expect(row.textContent).toBe("Answer about the visitDropped Dec 9");
+    await user.click(title);
+    expect(row).toHaveTextContent("Alice asked to remove it.");
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    ).toEqual([
+      "Answer about the visit",
+      "Change: Answer about the visit",
+      "History",
+    ]);
   });
 
   it("opens at the linked task's row and highlights it", async () => {
@@ -134,7 +226,7 @@ describe("WorkProjectPage", () => {
       .getByRole("button", { name: "Pour the pad" })
       .closest("li") as HTMLElement;
     await waitFor(() => expect(scroll.mock.contexts).toContain(pad));
-    expect(pad).toHaveClass("bg-primary-muted");
+    expect(pad).toHaveClass("border-l-primary");
     expect(
       within(pad).getByRole("button", { name: "Pour the pad" }),
     ).toHaveAttribute("aria-expanded", "true");
@@ -149,27 +241,31 @@ describe("WorkProjectPage", () => {
     async (_, section, fold) => {
       const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
       const chores = Array.from({ length: 5 }, (_, i) =>
-        makeLine({
+        makeRow({
           id: `40000000-0000-0000-0000-00000000000${i}`,
           title: `Chore ${i}`,
         }),
       );
-      const target = makeLine({ id: IDS.fence, title: "Paint the fence" });
+      const target = makeRow({ id: IDS.fence, title: "Paint the fence" });
       serveWork({
         projectPage: makeProjectPage(
           section === "Next"
             ? { next: [...chores, target] }
-            : { settled: [{ ...target, status: "done", badge: "Done" }] },
+            : {
+                settled: [
+                  { ...target, line: { ...target.line, status: "done" } },
+                ],
+              },
         ),
       });
       renderProject(`#item-${IDS.fence}`);
 
       const region = await screen.findByRole("region", { name: section });
-      const row = (await within(region).findByText("Paint the fence")).closest(
-        "li",
-      ) as HTMLElement;
+      const row = (
+        await within(region).findByRole("button", { name: "Paint the fence" })
+      ).closest("li") as HTMLElement;
       await waitFor(() => expect(scroll.mock.contexts).toContain(row));
-      expect(row).toHaveClass("bg-primary-muted");
+      expect(row).toHaveClass("border-l-primary");
       expect(
         within(region).queryByRole("button", { name: fold }),
       ).not.toBeInTheDocument();
@@ -182,7 +278,7 @@ describe("WorkProjectPage", () => {
     serveWork({
       projectPage: makeProjectPage({
         next: [
-          makeLine({
+          makeRow({
             id: IDS.quote,
             title: "Stain the shed",
             status: "proposed",
@@ -425,6 +521,9 @@ describe("WorkProjectPage", () => {
     expect(within(dialog).getByLabelText("Doer")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
+    await user.click(
+      screen.getByRole("button", { name: "More for Build the shed" }),
+    );
     await user.click(
       screen.getByRole("button", { name: "Change the project" }),
     );

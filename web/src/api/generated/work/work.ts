@@ -28,7 +28,6 @@ import type {
   AgentChangeResponse,
   AreaTrendResponse,
   AreaViewResponse,
-  ChangeResponse,
   ChooseRequest,
   CostLinesResponse,
   CreateItemRequest,
@@ -39,6 +38,7 @@ import type {
   FileCaptureRequest,
   FirstViewResponse,
   HTTPValidationError,
+  HistoryResponse,
   ItemDateResponse,
   ItemPlaceRequest,
   MergeItemRequest,
@@ -749,11 +749,12 @@ export const getGetHistoryUrl = (recordId: string,) => {
 }
 
 /**
+ * A record's changes in words, newest first.
  * @summary Get History
  */
-export const getHistory = async (recordId: string, options?: Parameters<typeof customFetch>[1]): Promise<ChangeResponse[]> => {
+export const getHistory = async (recordId: string, options?: Parameters<typeof customFetch>[1]): Promise<HistoryResponse> => {
 
-  return customFetch<ChangeResponse[]>(getGetHistoryUrl(recordId),
+  return customFetch<HistoryResponse>(getGetHistoryUrl(recordId),
   {
     ...options,
     method: 'GET'
@@ -795,7 +796,10 @@ export type GetHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getHis
 export type GetHistoryQueryError = HTTPValidationError
 
 
-/** @summary Get History */
+/**
+ * A record's changes in words, newest first.
+ * @summary Get History
+ */
 export function useGetHistory<TData = Awaited<ReturnType<typeof getHistory>>, TError = HTTPValidationError>(
  recordId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHistory>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -806,7 +810,10 @@ export function useGetHistory<TData = Awaited<ReturnType<typeof getHistory>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get History */
+/**
+ * A record's changes in words, newest first.
+ * @summary Get History
+ */
 export function useGetHistory<TData = Awaited<ReturnType<typeof getHistory>>, TError = HTTPValidationError>(
  recordId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHistory>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -817,12 +824,18 @@ export function useGetHistory<TData = Awaited<ReturnType<typeof getHistory>>, TE
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get History */
+/**
+ * A record's changes in words, newest first.
+ * @summary Get History
+ */
 export function useGetHistory<TData = Awaited<ReturnType<typeof getHistory>>, TError = HTTPValidationError>(
  recordId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get History */
+/**
+ * A record's changes in words, newest first.
+ * @summary Get History
+ */
 export function useGetHistory<TData = Awaited<ReturnType<typeof getHistory>>, TError = HTTPValidationError>(
  recordId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient

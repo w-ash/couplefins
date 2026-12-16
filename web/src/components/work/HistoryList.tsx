@@ -1,95 +1,111 @@
-import type { ChangeResponse } from "@/api/generated/model";
+import { useId, useState } from "react";
+import type { HistoryEntryResponse } from "@/api/generated/model";
 import { useGetHistory } from "@/api/generated/work/work";
+import { DisclosureButton } from "@/components/ExpandChevron";
 import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { formatDateTime } from "@/lib/format";
-import { changeAuthor, changeState, changeWords } from "@/lib/work";
-
-interface Entry {
-  key: string;
-  first: ChangeResponse;
-  lines: string[];
-}
-
-/** Changes written together (same time, author, why, and standing) read as one entry. */
-function entries(
-  changes: ChangeResponse[],
-  names: Map<string, string>,
-): Entry[] {
-  const out: Entry[] = [];
-  for (const c of changes) {
-    const words = changeWords(c, names);
-    if (!words) continue;
-    const key = `${c.at}|${changeAuthor(c, names)}|${c.why}|${changeState(c, names)}`;
-    const last = out.at(-1);
-    if (last?.key === key) last.lines.push(words);
-    else out.push({ key, first: c, lines: [words] });
-  }
-  return out;
-}
 
 /**
- * A record's changes from the change log, newest first, each with who, why, and where
- * it stands: undone, withdrawn, or applied or refused by its settler. `bare` drops
- * the card, for a row that opens in place.
+ * A record's history behind a tap, newest first, in the server's words; it loads when
+ * it opens. `label` names the button that shows and hides it.
  */
 export function HistoryList({
   recordId,
-  names,
-  bare = false,
+  label,
 }: {
   recordId: string;
-  names: Map<string, string>;
-  bare?: boolean;
+  label: string;
 }) {
-  const query = useGetHistory(recordId);
-  const body = (
-    <Loaded query={query} label="Loading changes..." inline>
-      {(changes) => {
-        const list = entries(changes, names);
-        return list.length === 0 ? (
-          <SectionEmpty>No changes yet.</SectionEmpty>
-        ) : (
-          <SectionList ordered>
-            {list.map(({ key, first, lines }) => {
-              const state = changeState(first, names);
-              return (
-                <li key={key} className="space-y-1 py-2.5 text-sm">
-                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      {changeAuthor(first, names)}
-                    </span>
-                    {first.source && <span>{first.source}</span>}
-                    <time dateTime={first.at}>{formatDateTime(first.at)}</time>
-                    {state && <Pill>{state}</Pill>}
-                  </p>
-                  <p className="text-foreground">{first.why}</p>
-                  <ul className="text-muted-foreground">
-                    {lines.map((line, i) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: lines of one entry never reorder
-                      <li key={i}>{line}</li>
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
-          </SectionList>
-        );
-      }}
-    </Loaded>
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  return (
+    <>
+      <DisclosureButton
+        expanded={open}
+        onToggle={() => setOpen(!open)}
+        controls={open ? listId : undefined}
+      >
+        {label}
+      </DisclosureButton>
+      {open && (
+        <div id={listId}>
+          <Changes recordId={recordId} />
+        </div>
+      )}
+    </>
   );
-  if (bare) {
-    return (
-      <div className="space-y-1">
-        <h3 className="text-sm font-medium text-foreground">History</h3>
-        {body}
-      </div>
-    );
-  }
+}
+
+/** A page's own record's history, in a card at its foot. */
+export function HistorySection({ recordId }: { recordId: string }) {
   return (
     <Section id="work-history" title="History">
-      {body}
+      <HistoryList recordId={recordId} label="What changed, and why" />
     </Section>
+  );
+}
+
+function Changes({ recordId }: { recordId: string }) {
+  const query = useGetHistory(recordId);
+  return (
+    <Loaded query={query} label="Loading changes..." inline>
+      {({ entries, agents_note }) =>
+        entries.length === 0 ? (
+          <SectionEmpty>No changes yet.</SectionEmpty>
+        ) : (
+          <>
+            <SectionList ordered>
+              {entries.map((entry) => (
+                <Entry key={entry.changes[0].id} entry={entry} />
+              ))}
+            </SectionList>
+            {agents_note && (
+              <p className="pt-2 text-xs text-muted-foreground">
+                {agents_note}
+              </p>
+            )}
+          </>
+        )
+      }
+    </Loaded>
+  );
+}
+
+/** One write: what happened and when, why, then who made it. */
+function Entry({ entry }: { entry: HistoryEntryResponse }) {
+  return (
+    <li className="space-y-1 py-3 text-sm">
+      <div className="flex items-baseline justify-between gap-4">
+        <p className="min-w-0 font-medium text-foreground">
+          {entry.headline}
+          {entry.state && (
+            <>
+              {" "}
+              <Pill>{entry.state}</Pill>
+            </>
+          )}
+        </p>
+        <time
+          dateTime={entry.at}
+          title={formatDateTime(entry.at)}
+          className="shrink-0 text-xs text-muted-foreground"
+        >
+          {entry.day}
+        </time>
+      </div>
+      {entry.details.length > 0 && (
+        <ul className="text-muted-foreground">
+          {entry.details.map((detail) => (
+            <li key={detail} className="whitespace-pre-line">
+              {detail}
+            </li>
+          ))}
+        </ul>
+      )}
+      {entry.why && <p className="text-foreground">{entry.why}</p>}
+      <p className="text-xs text-muted-foreground">{entry.by}</p>
+    </li>
   );
 }

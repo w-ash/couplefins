@@ -15,13 +15,14 @@ from src.application.use_cases.work.first_view import (
     ProjectGroup,
     ProjectLine,
     ProjectPage,
+    ProjectRow,
     Settlement,
     decider,
     settlements,
 )
+from src.application.use_cases.work.history import History, ReviewedWrite
 from src.application.use_cases.work.notices import NewItem
 from src.application.use_cases.work.reads import TrackerRead
-from src.application.use_cases.work.undo import AgentWrite
 from src.domain.entities.work import (
     POSITION_MAX,
     DateKind,
@@ -235,6 +236,31 @@ class ChangeResponse(ChangeFields):
     settled_outcome: SettledOutcome | None
 
 
+class HistoryEntryResponse(Response):
+    """One write in words (``history.HistoryEntry``), with the field changes behind
+    them."""
+
+    at: datetime
+    day: str
+    headline: str
+    details: list[str]
+    why: str | None
+    by: str
+    state: str | None
+    changes: list[ChangeResponse]
+
+
+class HistoryResponse(Response):
+    """A record's history, newest first."""
+
+    entries: list[HistoryEntryResponse]
+    agents_note: str | None
+
+    @classmethod
+    def from_domain(cls, history: History) -> HistoryResponse:
+        return cls.model_validate(history)
+
+
 # --- Writes: every one says why ------------------------------------------
 
 
@@ -351,33 +377,39 @@ class UpdatePlaceRequest(_Why):
 
 
 class MovedResponse(Response):
-    """A field an agent set that holds another value now."""
+    """A field an agent set that holds another value now, in words."""
 
     field: str
-    agent_value: str | None
-    current_value: str | None
+    agent_value: str
+    current_value: str
 
 
 class AgentChangeResponse(BaseModel):
     """One agent write to an item, which its reviewer sees as one change: ``changes``
-    are its field changes (undo names the first), ``made`` says it made the item, and
-    ``moved`` names what changed since. Undo is offered only when nothing moved."""
+    are its field changes (undo names the first) and ``words`` and ``author`` word them,
+    ``made`` says it made the item, and ``moved`` names what changed since. Undo is
+    offered only when nothing moved."""
 
     id: UUID
     made: bool
     # False for a party, place, or phase the agent added: nothing is deleted.
     undoable: bool
+    words: str
+    author: str
     changes: list[ChangeResponse]
     moved: list[MovedResponse]
 
     @classmethod
-    def of(cls, write: AgentWrite) -> AgentChangeResponse:
+    def of(cls, reviewed: ReviewedWrite) -> AgentChangeResponse:
+        write = reviewed.write
         return cls(
             id=write.changes[0].id,
             made=write.made,
             undoable=write.undoable,
+            words=reviewed.words,
+            author=reviewed.author,
             changes=[ChangeResponse.model_validate(c) for c in write.changes],
-            moved=[MovedResponse.model_validate(m) for m in write.moved],
+            moved=[MovedResponse.model_validate(m) for m in reviewed.moved],
         )
 
 
@@ -652,15 +684,36 @@ class UndoDoneResponse(BaseModel):
     reopened: bool
 
 
+class FactResponse(BaseModel):
+    label: str
+    value: str
+
+
+class ProjectRowResponse(BaseModel):
+    """An item on its project's page: see ``first_view.ProjectRow``."""
+
+    line: FirstViewLine
+    facts: list[FactResponse]
+    reason: str | None
+
+    @classmethod
+    def of(cls, row: ProjectRow) -> ProjectRowResponse:
+        return cls(
+            line=FirstViewLine.from_domain(row.line),
+            facts=[FactResponse(label=k, value=v) for k, v in row.facts],
+            reason=row.reason,
+        )
+
+
 class ProjectPageResponse(BaseModel):
     """A project for its reader (``first_view.project_page``'s rule): its line, its
     owner and target, and its work as Next, Waiting, and settled."""
 
     project: FirstViewProject
     facts: str
-    next: list[FirstViewLine]
-    waiting: list[FirstViewLine]
-    settled: list[FirstViewLine]
+    next: list[ProjectRowResponse]
+    waiting: list[ProjectRowResponse]
+    settled: list[ProjectRowResponse]
     settled_heading: str
 
     @classmethod
@@ -668,8 +721,8 @@ class ProjectPageResponse(BaseModel):
         return cls(
             project=FirstViewProject.from_domain(page.project),
             facts=page.facts,
-            next=[FirstViewLine.from_domain(x) for x in page.next],
-            waiting=[FirstViewLine.from_domain(x) for x in page.waiting],
-            settled=[FirstViewLine.from_domain(x) for x in page.settled],
+            next=[ProjectRowResponse.of(x) for x in page.next],
+            waiting=[ProjectRowResponse.of(x) for x in page.waiting],
+            settled=[ProjectRowResponse.of(x) for x in page.settled],
             settled_heading=page.settled_heading,
         )

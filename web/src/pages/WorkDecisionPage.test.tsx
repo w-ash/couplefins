@@ -13,7 +13,7 @@ import {
 } from "@/test/test-utils";
 import {
   IDS,
-  makeChange,
+  makeEntry,
   makeRoofCosts,
   makeTracker,
   serveWork,
@@ -136,13 +136,7 @@ describe("WorkDecisionPage", () => {
 
     serveWork({
       tracker: chosenTracker(),
-      history: [
-        makeChange({
-          record_id: IDS.roof,
-          old_value: "open",
-          new_value: "final",
-        }),
-      ],
+      history: [makeEntry({ headline: "Decided" })],
     });
     renderDecision();
     expect(await screen.findByText(/Decided by Alice/)).toBeInTheDocument();
@@ -163,16 +157,7 @@ describe("WorkDecisionPage", () => {
     const tracker = settledBy(chosenTracker(), null, "Decider not recorded");
     serveWork({
       tracker,
-      history: [
-        makeChange({
-          record_id: IDS.roof,
-          actor_kind: "import",
-          person_id: null,
-          channel: "import",
-          old_value: null,
-          new_value: "final",
-        }),
-      ],
+      history: [makeEntry({ headline: "Decided", by: "The import" })],
     });
     renderDecision();
     // One wording, with no import date beside it, and no rule in the header.
@@ -191,14 +176,7 @@ describe("WorkDecisionPage", () => {
         chosen = (await request.json()) as ChooseRequest;
         serveWork({
           tracker: chosenTracker(),
-          history: [
-            makeChange({
-              record_id: IDS.roof,
-              old_value: "open",
-              new_value: "final",
-              why: "Lasts longer",
-            }),
-          ],
+          history: [makeEntry({ headline: "Decided", why: "Lasts longer" })],
         });
         return HttpResponse.json(IDS.roof);
       }),
@@ -235,8 +213,11 @@ describe("WorkDecisionPage", () => {
       screen.getByRole("list", { name: "Work for Shingle roof" }),
     ).toHaveTextContent("Dropped");
     const history = screen.getByRole("region", { name: "History" });
-    expect(history).toHaveTextContent("Lasts longer");
-    expect(history).toHaveTextContent("Status: Open → Final");
+    await user.click(
+      within(history).getByRole("button", { name: "What changed, and why" }),
+    );
+    await waitFor(() => expect(history).toHaveTextContent("Lasts longer"));
+    expect(history).toHaveTextContent("Decided");
   });
 
   it("confirms the other's choice as the one action, and keeps Reopen in More", async () => {
@@ -246,12 +227,7 @@ describe("WorkDecisionPage", () => {
       "Decided by Bob · Dec 9",
       "decided",
     );
-    const bobChose = makeChange({
-      record_id: IDS.roof,
-      person_id: BOB_ID,
-      old_value: "open",
-      new_value: "decided",
-    });
+    const bobChose = makeEntry({ headline: "Decided", by: "Bob" });
     serveWork({ tracker, history: [bobChose] });
     const calls: string[] = [];
     server.use(
@@ -305,13 +281,7 @@ describe("WorkDecisionPage", () => {
     );
     serveWork({
       tracker,
-      history: [
-        makeChange({
-          record_id: IDS.roof,
-          old_value: "open",
-          new_value: "decided",
-        }),
-      ],
+      history: [makeEntry({ headline: "Decided" })],
     });
     renderDecision();
 

@@ -23,6 +23,7 @@ import {
 } from "@playwright/test";
 import {
   daysFromNow,
+  escapeRegExp,
   login,
   PASSWORD,
   personId,
@@ -337,9 +338,12 @@ for (const vp of VIEWPORTS) {
       ).toContainText("Dropped");
 
       const history = section(page, "History");
+      await history
+        .getByRole("button", { name: "What changed, and why" })
+        .click();
       await expect(history).toContainText("Alice");
       await expect(history).toContainText(data.t("Lasts longer"));
-      await expect(history).toContainText("Status: Open → Final");
+      await expect(history).toContainText("Decided");
       await noRef(page);
     });
 
@@ -468,11 +472,79 @@ for (const vp of VIEWPORTS) {
       const history = await (
         await people.alice.get(`/api/v1/work/records/${data.pad}/history`)
       ).json();
-      const renamedChange = history.find(
-        (c: { field: string; actor_kind: string }) =>
-          c.field === "title" && c.actor_kind === "agent",
-      );
+      const renamedChange = history.entries
+        .flatMap((e: { changes: unknown[] }) => e.changes)
+        .find(
+          (c: { field: string; actor_kind: string }) =>
+            c.field === "title" && c.actor_kind === "agent",
+        );
       expect(renamedChange.state).toBe("applied");
+    });
+
+    test("a dropped task is one line, with its reason and history behind taps", async () => {
+      const title = data.t("Answer about the visit");
+      const id = await post(people.alice, "/work/items", {
+        type: "task",
+        title,
+        parent_id: data.shed,
+        why: "The builder asked",
+      });
+      const ref = await agentRef(title);
+      const said = {
+        item: ref,
+        source: "builder's mail",
+        agent_label: "helper",
+        dry_run: false,
+      };
+      await tool("add_work_blocker", {
+        ...said,
+        blocker: await agentRef(data.t("Buy the screws")),
+        why: "The screws come first",
+      });
+      await tool("update_work_item", {
+        ...said,
+        changes: { status: "dropped" },
+        why: "Alice asked to remove it",
+      });
+
+      await page.goto(`/work/projects/${data.shed}`);
+      const done = page.locator("section", {
+        has: page.locator("#work-settled"),
+      });
+      await done.getByRole("button", { name: /^Show \d+$/ }).click();
+      const row = page.locator(`#item-${id}`);
+      await expect(row).toHaveText(
+        new RegExp(`^${escapeRegExp(title)}Dropped \\w+ \\d+$`),
+      );
+      await row.getByRole("button", { name: title, exact: true }).click();
+      await expect(row).toContainText("Alice asked to remove it");
+      await expect(row).not.toContainText("checker");
+      await expect(
+        row.getByRole("button", { name: `Dates: ${title}` }),
+      ).toHaveCount(0);
+      await row.getByRole("button", { name: "History" }).click();
+      await expect(row).toContainText("Alice's agent · from builder's mail");
+      await expect(row).toContainText(
+        `Now comes after ${data.t("Buy the screws")}`,
+      );
+      await expect(row.getByText(/which calls itself “helper”/)).toHaveCount(1);
+      await shoot(page, "project-closed-task", vp.name);
+
+      // On a laptop the menu's choice goes away with its popover, so focus comes back
+      // to More when the form closes.
+      if (vp.name === "laptop") {
+        const more = page.getByRole("button", {
+          name: `More for ${data.t("Build the shed")}`,
+        });
+        await more.click();
+        await page.getByRole("button", { name: "Change the project" }).click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Cancel" })
+          .click();
+        await expect(more).toBeFocused();
+      }
+      await noRef(page);
     });
 
     test("Bob's change and an agent's change reach Alice's open page", async ({
@@ -558,9 +630,7 @@ for (const vp of VIEWPORTS) {
       await links.getByRole("button", { name: "Add" }).nth(1).click();
       await expect(links).toContainText(data.t("Front porch"));
       await links.getByRole("button", { name: "Done" }).click();
-      await expect(page.locator("main")).toContainText(
-        `At ${data.t("Front porch")}`,
-      );
+      await expect(page.locator("main")).toContainText(data.t("Front porch"));
     });
   });
 }

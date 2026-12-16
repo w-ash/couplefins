@@ -81,7 +81,7 @@ class TestDates:
             await _person_date(w, w.ids["Set posts"], "booked", "2027-03-01")
             write = await _write(w, "booked")
             moved = {m["field"]: m["current_value"] for m in write["moved"]}
-            assert moved["booked"] == "2027-03-01"
+            assert moved["booked"] == "Mar 1, 2027"
             assert await _undo(w, write) is False
             assert (await _dates(w, "Set posts"))["booked"]["value"] == "2027-03-01"
 

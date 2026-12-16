@@ -32,7 +32,6 @@ const paused = makeChange({
   new_value: "3",
   why: "Supplier lead time",
   source: "quote",
-  agent_label: "lead-times",
 });
 
 function card(name: string) {
@@ -57,14 +56,9 @@ describe("WorkReviewPage", () => {
           id: "70000000-0000-0000-0000-000000000010",
           made: true,
           undoable: true,
-          changes: [
-            made("ref", "W-9", 0),
-            made("title", "Pour the pad", 1),
-            made("type", "task", 2),
-            made("status", "proposed", 3),
-            made("notes", "", 4),
-            made("lead_time_days", "3", 5),
-          ],
+          words: "Added with Type: Task · Lead time (days): 3",
+          author: "checker",
+          changes: [made("ref", "W-9", 0), made("title", "Pour the pad", 1)],
           moved: [],
         },
       ],
@@ -83,7 +77,7 @@ describe("WorkReviewPage", () => {
     const rows = await within(agent).findAllByRole("listitem");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent(
-      "Added with Type: Task · Status: Proposed · Lead time (days): 3",
+      "Added with Type: Task · Lead time (days): 3",
     );
     await user.click(within(rows[0]).getByRole("button", { name: "Undo" }));
     await waitFor(() =>
@@ -98,6 +92,8 @@ describe("WorkReviewPage", () => {
           id: paused.id,
           made: false,
           undoable: true,
+          words: "Lead time (days): 3",
+          author: "checker (self-declared: lead-times)",
           changes: [paused],
           moved: [
             { field: "lead_time_days", agent_value: "3", current_value: "9" },
@@ -127,6 +123,8 @@ describe("WorkReviewPage", () => {
           id: "70000000-0000-0000-0000-000000000020",
           made: true,
           undoable: false,
+          words: "Added with Kind: Firm",
+          author: "checker",
           changes: [
             makeChange({
               ...agentChange,

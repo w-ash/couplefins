@@ -6,10 +6,10 @@
  */
 
 /**
- * A field an agent set that holds another value now.
+ * A field an agent set that holds another value now, in words.
  */
 export interface MovedResponse {
   field: string;
-  agent_value: string | null;
-  current_value: string | null;
+  agent_value: string;
+  current_value: string;
 }

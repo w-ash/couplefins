@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import type {
-  ChangeResponse,
   DateKind,
   ItemStatus,
   ItemType,
@@ -9,7 +8,6 @@ import type {
   TrackerResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
-import { dotted, formatDate } from "@/lib/format";
 
 /** The link back to the Work page, above each page it opens. */
 export const WORK_BACK = { to: "/work", label: "Work" };
@@ -17,7 +15,7 @@ export const WORK_BACK = { to: "/work", label: "Work" };
 /** Statuses that end an item. */
 const CLOSED = new Set<ItemStatus>(["done", "dropped", "merged"]);
 
-export function isClosed(item: WorkItemResponse): boolean {
+export function isClosed(item: { status: ItemStatus }): boolean {
   return CLOSED.has(item.status);
 }
 
@@ -84,7 +82,7 @@ export const PICK_LABELS: Record<PickKind, string> = {
 /** `decided_by` of an imported decided or final decision whose decider the old record does not name. Only the import sets it. */
 export const NOT_RECORDED = "not_recorded";
 
-/** `decided_by` values other than one person, as the item form and history name them. */
+/** `decided_by` values other than one person, as the item form names them. */
 export const DECIDER_LABELS = {
   either: "Either of us",
   both: "Both of us",
@@ -176,182 +174,6 @@ export function useTrackerIndex(
       .sort((a, b) => a.title.localeCompare(b.title));
     return { items, children, descendants, names, projects };
   }, [tracker, persons]);
-}
-
-/** A dated fact for the page, or null when the date is unset. */
-export function dated(label: string, value: string | null, source?: string) {
-  if (!value) return null;
-  return `${label} ${formatDate(value)}${source ? ` (${source})` : ""}`;
-}
-
-/** Everything known about an item, in short phrases. */
-export function itemFacts(item: WorkItemResponse, index: TrackerIndex): string {
-  const name = (id: string | null) => (id ? index.names.get(id) : undefined);
-  return dotted(
-    item.doer_party_id && `Done by ${name(item.doer_party_id)}`,
-    item.ask,
-    dated("Expected", item.expect_by),
-    item.blocker_ids.length > 0 &&
-      `Blocked by ${item.blocker_ids.map((b) => name(b) ?? "an item").join(", ")}`,
-    item.place_ids.length > 0 &&
-      `At ${item.place_ids.map((p) => name(p) ?? "a place").join(", ")}`,
-    ...item.dates.map((d) =>
-      dated(DATE_KIND_LABELS[d.kind], d.value, d.source),
-    ),
-    dated("Target", item.target),
-    item.firm_due &&
-      `Firm due ${formatDate(item.firm_due)}, set by ${name(
-        item.firm_due_set_by_party_id,
-      )}; a miss costs ${item.miss_cost}`,
-    dated("Starts after", item.starts_after),
-  );
-}
-
-// -- The change log, in words --
-
-/** Fields the change log keeps that a page never shows: refs, and refs moved by a merge. */
-const HIDDEN_FIELDS = new Set(["ref", "former_ids"]);
-
-const FIELD_LABELS: Record<string, string> = {
-  title: "Title",
-  status: "Status",
-  type: "Type",
-  parent_id: "Under",
-  owner_person_id: "Owner",
-  doer_party_id: "Doer",
-  waiting_on_party_id: "Waiting on",
-  asked_on: "Asked on",
-  expect_by: "Expected by",
-  target: "Target",
-  firm_due: "Firm due",
-  firm_due_set_by_party_id: "Firm due set by",
-  miss_cost: "A miss costs",
-  lead_time_days: "Lead time (days)",
-  area_key: "Area",
-  shared_with: "Shared with",
-  notes: "Notes",
-  pick: "Pick",
-  decided_by: "Who decides",
-  outcome: "Outcome",
-  fallback_option_id: "Fallback",
-  merged_into_id: "Merged into",
-  replaces_id: "Replaces",
-  blocked_by: "Blocker",
-  place: "Place",
-  name: "Name",
-  kind: "Kind",
-  other_names: "Other names",
-  member_of_id: "Member of",
-  reach_by_id: "Reach through",
-  trade: "Trade",
-  license: "License",
-  referred_by_id: "Referred by",
-  person_id: "Person",
-  part_of_id: "Part of",
-};
-
-function fieldLabel(field: string): string {
-  if (FIELD_LABELS[field]) return FIELD_LABELS[field];
-  const [kind, rest] = field.split(/_(.*)/);
-  if (kind in DATE_KIND_LABELS) {
-    const label = DATE_KIND_LABELS[kind as DateKind];
-    if (!rest) return `${label} date`;
-    if (rest === "source") return `${label} date source`;
-    if (rest === "confirmed_on") return `${label} date confirmed`;
-  }
-  const words = field.replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** A stored value in words: names for ids, labels for statuses, dates as dates. */
-export function valueText(
-  field: string,
-  value: string | null,
-  names: Map<string, string>,
-): string {
-  if (field === "decided_by") {
-    if (!value) return DECIDER_LABELS.either.toLowerCase();
-    if (value === "both" || value === NOT_RECORDED) {
-      return DECIDER_LABELS[value].toLowerCase();
-    }
-  }
-  if (value === null || value === "") return "none";
-  if (field === "pick") return PICK_LABELS[value as PickKind].toLowerCase();
-  if (field === "status" && value in STATUS_LABELS) {
-    return STATUS_LABELS[value as ItemStatus];
-  }
-  if (field === "type" && value in TYPE_LABELS) {
-    return TYPE_LABELS[value as ItemType];
-  }
-  if (names.has(value)) return names.get(value) as string;
-  if (ISO_DATE.test(value)) return formatDate(value);
-  return value;
-}
-
-/**
- * One change in words: "Title: Old → New", or "Blocker added" for a link, whose values
- * are refs. Null for a field pages never show.
- */
-export function changeWords(
-  change: Pick<ChangeResponse, "field" | "old_value" | "new_value">,
-  names: Map<string, string>,
-): string | null {
-  if (HIDDEN_FIELDS.has(change.field)) return null;
-  // A new record lists every field; the empty ones say nothing.
-  if (change.old_value === null && !change.new_value) return null;
-  if (change.field === "blocked_by") {
-    return change.new_value === null ? "Blocker removed" : "Blocker added";
-  }
-  const label = fieldLabel(change.field);
-  const to = valueText(change.field, change.new_value, names);
-  if (change.old_value === null) return `${label}: ${to}`;
-  const from = valueText(change.field, change.old_value, names);
-  return `${label}: ${from} → ${to}`;
-}
-
-/**
- * Who made a change: a person's name, else an agent's token name with the label the
- * agent declared for itself (not proof of who wrote), else the actor kind.
- */
-export function changeAuthor(
-  change: Pick<
-    ChangeResponse,
-    "person_id" | "token_name" | "agent_label" | "actor_kind"
-  >,
-  names: Map<string, string>,
-): string {
-  const person = change.person_id ? names.get(change.person_id) : undefined;
-  if (person) return person;
-  if (change.token_name && change.agent_label) {
-    return `${change.token_name} (self-declared: ${change.agent_label})`;
-  }
-  return change.token_name ?? change.actor_kind;
-}
-
-/**
- * Where a change stands, when it did not simply apply: undone, withdrawn, or settled
- * by whom and how. Null for an applied change.
- */
-export function changeState(
-  change: Pick<
-    ChangeResponse,
-    "state" | "settled_by_person_id" | "settled_outcome"
-  >,
-  names: Map<string, string>,
-): string | null {
-  const name = (id: string | null) => (id && names.get(id)) || "either of us";
-  switch (change.state) {
-    case "withdrawn":
-      return "Withdrawn, not applied";
-    case "undone":
-      return "Undone";
-    case "settled":
-      return `${change.settled_outcome === "refused" ? "Refused" : "Applied"} by ${name(change.settled_by_person_id)}`;
-    default:
-      return null;
-  }
 }
 
 /** The id of an item's row on its project page, and the hash that opens the page there. */

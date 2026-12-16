@@ -20,6 +20,7 @@ from src.application.use_cases.work.agent_writes import (
 from src.domain.exceptions import ValidationError
 from tests.integration.api._tokens import Bearer
 from tests.integration.conftest import CookieAuth, setup_and_login
+from tests.integration.work._work import read_history
 from tests.integration.work.test_agent_face import agent_token, call, mcp_app
 
 SAID = {"why": "Named in the quote", "source": "email 42", "dry_run": False}
@@ -62,12 +63,6 @@ async def _tracker(client: AsyncClient, auth: CookieAuth) -> dict[str, Any]:
     return read
 
 
-async def _history(client: AsyncClient, auth: CookieAuth, record_id: str) -> list:
-    return (
-        await client.get(f"/api/v1/work/records/{record_id}/history", auth=auth)
-    ).json()
-
-
 class TestParties:
     async def test_adds_a_party_at_once_with_its_change_record(self) -> None:
         async with mcp_app() as client:
@@ -90,7 +85,7 @@ class TestParties:
             }
             stored = {p["id"]: p for p in (await _tracker(client, auth))["parties"]}
             assert stored[party["id"]]["kind"] == "firm"
-            history = await _history(client, auth, party["id"])
+            history = await read_history(client, auth, party["id"])
             assert {c["field"] for c in history} >= {"name", "kind", "member_of_id"}
             assert {
                 (c["actor_kind"], c["source"], c["why"], c["agent_label"])
@@ -112,7 +107,7 @@ class TestParties:
             assert changed["added"] is False
             assert changed["party"]["id"] == party_id
             assert changed["party"]["other_names"] == ["Oak Fencing"]
-            history = await _history(client, auth, party_id)
+            history = await read_history(client, auth, party_id)
             renamed = [c for c in history if c["old_value"] is not None]
             assert [(c["field"], c["new_value"]) for c in renamed] == [
                 ("name", "Oak Fence Company")
@@ -211,11 +206,7 @@ class TestRecordFields:
             stored = {p["name"]: p for p in (await _tracker(client, auth))["parties"]}
             assert stored["Oak Fence Co"]["license"] == "L-1"
             assert stored["Dana"]["person_id"] == alice
-            history = (
-                await client.get(
-                    f"/api/v1/work/records/{party['id']}/history", auth=auth
-                )
-            ).json()
+            history = await read_history(client, auth, party["id"])
             fields = {c["field"]: c for c in history}
             assert fields["trade"]["source"] == "email 42"
             assert fields["referred_by_id"]["why"] == "Named in the quote"
@@ -366,7 +357,7 @@ class TestItemPlaces:
             )
             logged = [
                 c
-                for c in await _history(client, auth, task_id)
+                for c in await read_history(client, auth, task_id)
                 if c["field"] == "place"
             ]
             assert {(c["actor_kind"], c["source"]) for c in logged} == {

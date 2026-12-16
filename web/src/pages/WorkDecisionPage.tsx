@@ -15,7 +15,7 @@ import {
 } from "@/components/work/Answer";
 import { ChooseForm, SettleForm } from "@/components/work/DecisionForms";
 import { DecisionTree } from "@/components/work/DecisionTree";
-import { HistoryList } from "@/components/work/HistoryList";
+import { HistorySection } from "@/components/work/HistoryList";
 import { ItemForm } from "@/components/work/ItemForm";
 import { MoreActions } from "@/components/work/MoreActions";
 import { CostLines } from "@/components/work/PlanFigures";
@@ -252,7 +252,7 @@ export function WorkDecisionPage() {
                 />
               )}
 
-              <HistoryList recordId={decision.id} names={index.names} />
+              <HistorySection recordId={decision.id} />
             </div>
           );
         }}

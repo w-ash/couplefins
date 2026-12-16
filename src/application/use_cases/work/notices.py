@@ -55,12 +55,12 @@ from src.application.use_cases.work.first_view import (
     FirstView,
     Line,
     count_of,
-    dotted,
     first_view,
     needed_by,
     one_line,
     run_line,
 )
+from src.application.use_cases.work.history import STATUS_WORDS, dotted
 from src.application.use_cases.work.items import capture_context
 from src.application.use_cases.work.reads import TrackerRead, read_tracker
 from src.domain.entities.work import (
@@ -85,18 +85,6 @@ UNTICKED: Final = "Unticked on the daily notice"
 
 
 # --- The notice -----------------------------------------------------------
-
-# A status change by someone else, in words.
-_STATUS_WORDS: Final[Mapping[str, str]] = {
-    "open": "Set open",
-    "on_hold": "Put on hold",
-    "done": "Marked done",
-    "dropped": "Dropped",
-    "decided": "Decided",
-    "final": "Confirmed",
-    "merged": "Merged",
-    "proposed": "Proposed",
-}
 
 
 @define(frozen=True, slots=True)
@@ -205,7 +193,7 @@ def _what_changed(
     elif change.old_value is None:
         words = "Proposed" if change.new_value == "proposed" else "Added"
     else:
-        words = _STATUS_WORDS.get(change.new_value or "", "Changed")
+        words = STATUS_WORDS.get(change.new_value or "", "Changed")
     who = change.author(names.get(change.person_id) if change.person_id else None)
     return change.at, dotted(one_line(item.title), f"{words} by {who}")
 

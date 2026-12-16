@@ -9,13 +9,16 @@ import type { MovedResponse } from './movedResponse.ts';
 
 /**
  * One agent write to an item, which its reviewer sees as one change: ``changes``
- * are its field changes (undo names the first), ``made`` says it made the item, and
- * ``moved`` names what changed since. Undo is offered only when nothing moved.
+ * are its field changes (undo names the first) and ``words`` and ``author`` word them,
+ * ``made`` says it made the item, and ``moved`` names what changed since. Undo is
+ * offered only when nothing moved.
  */
 export interface AgentChangeResponse {
   id: string;
   made: boolean;
   undoable: boolean;
+  words: string;
+  author: string;
   changes: ChangeResponse[];
   moved: MovedResponse[];
 }
