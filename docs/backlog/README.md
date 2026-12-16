@@ -220,6 +220,7 @@ pnpm --prefix web check && pnpm --prefix web test
 | v1.19.0 | Phases and order, and every agent write applies at once — phases with start and end dates, a project's phase and priority, a step's position, moves, merges, choices, and a batch through the agent tools; held changes and Yes to all removed; no page change but the review page ([spec](v1.19.x.md)) | Completed (2026-12-12) | L |
 | v1.19.1 | Clean breaks, page links, and an Undo for every agent change — the import, the cutover checks, the importer role, and the closed-tracker switch removed; links in the tool replies; undo for agents' date, blocker, place, party, and phase changes ([spec](v1.19.x.md)) | Completed (2026-12-12) | M |
 | v1.19.2 | An agent run reads as one line — a big agent run on the daily notice and the first view is one line by its why, and the count of agent changes names it ([spec](v1.19.x.md)) | Completed (2026-12-13) | S |
+| v1.19.3 | A calm project page — closed work is one line, each fact shows once, and history reads in plain words behind a tap, worded by the server ([spec](v1.19.x.md)) | Completed (2026-12-15) | M |
 
 ## Infrastructure Readiness
 

@@ -770,9 +770,13 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 - Given `/work/projects/:id`, then it leads with the project's line as the first view words it (status, forecast or "Not known" with its reason, and a bar of tasks done once one is), then its owner and target
 - Given the work under it, then it shows in groups: Next (proposals, open decisions, and tasks to move now, in the first view's order), Waiting (blocked, waiting on a party, on hold, or waiting on the other's confirmation), and what is settled, folded behind one line with its count; options and work behind a pending choice show on their decision's page
-- Given a row, then it keeps the line's words, its title, and Done on an open task; a task's title opens it in place to its blockers, places, and dates with their sources, its actions (Change, Dates, Blockers and places), and its history
+- Given an open row, then it shows its title, Done on an open task, and one line: its dates, what it comes after, and its ask; a task's title opens it in place to the facts that add to the line (who, where, dates with their sources), its notes, its actions (Change, Dates, Blockers and places), and its history (v1.19.3)
+- Given a settled row, then it is its title and one line, "Dropped Dec 14" or "Cedar · Decided Dec 9", with no wait, blocker, or state pill, and no day when only the import settled it; a settled task opens to the reason someone gave, its notes, Change, and its history (v1.19.3)
+- Given any row of the page, then it does not name the agent that changed it: the history does (v1.19.3)
 - Given a decision in the list, then it links to its decision page
-- Given the page, then it shows the project's history from the change log, newest first, with who made each change and why
+- Given the page, or an opened task, then its history waits behind a tap; it lists what each write did in plain words ("Dropped", "Now waits on Oak Fence Co, asked Dec 1"), newest first, with why, who ("Alice's agent" for an agent acting for her), and the source; a new item reads "Added" with no list of its fields (v1.19.3)
+- Given agent changes in a history, then one note at its foot names their tokens and what each agent calls itself; a source the entry above names, and a reason the app filled in, are left out; an undone or withdrawn change says so (v1.19.3)
+- Given a project with no cost lines, then the page has no Costs card (v1.19.3)
 
 **US-WORK-4** (v1.17.5): As a partner, I want a page for each decision, so that I can see the options and record a choice.
 

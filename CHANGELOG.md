@@ -10,6 +10,19 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.19.3] - 2026-12-15
+
+### Changed
+
+- The project page shows each item as its title and one line. An opened task adds only what the line leaves out, and settled work is one line ("Dropped Dec 14") that opens to why it closed, Change, and its history.
+- A record's history, on the project and decision pages, waits behind a tap and reads in plain words, one entry per write; agents' tokens are named once, at its foot.
+- `GET /api/v1/work/records/{id}/history` returns those entries, each with its field changes, in place of a flat list of changes. The agent endpoints do not change.
+- "Add a decision" and "Change the project" are in the project page's More menu, and a project with no cost lines has no Costs card.
+
+### Fixed
+
+- A row opened from a link keeps readable contrast.
+
 ## [1.19.2] - 2026-12-13
 
 ### Added
