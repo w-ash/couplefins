@@ -214,11 +214,13 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
         ],
     }
     page = await work.get("")
-    assert [line["title"] for line in page["needs_you"]] == [
+    # The page is as of now, not the notice's day, so which dates have passed, and with
+    # them the order, moves with the calendar.
+    assert {line["title"] for line in page["needs_you"]} == {
         "Buy posts",
         "Fence quote",
         "Paint the gate",
-    ]
+    }
 
 
 async def test_a_quiet_day_says_nothing_new(work: WorkApi) -> None:
