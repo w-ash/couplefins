@@ -10,6 +10,23 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.0] - 2026-12-18
+
+### Changed
+
+- **Breaking for agents and the sync job.** The ext API moves to `/api/ext/v1/home/*`, `/notices/*`, and `/money/*`, with the scopes `home:read`, `home:write`, `home:export`, `notices:read`, `notices:reply`, `money:read`, and `money:write`. The MCP server is `couplefins-home`, and its tools drop "work" (`search_items`, `get_item`, `update_item`, `add_item`, `set_item_date`, `choose_option`, `add_blocker`, `set_party`, `set_place`, `add_item_place`, `end_item_place`, `list_phases`, `set_phase`, `move_item`, `apply_batch`). Every read tool is marked read-only. `docs/ext-api.md` lists each change under "Before and after v1.20.0".
+- The export's `changes[].record_table` is `record_kind`, with the values `item`, `blocker`, `item_date`, `item_place`, `party`, `place`, `phase`, and `capture`.
+- The menu has two tiers, Money and Home, with a switch at the top. Home's pages are at `/home`, and the daily notice says "On the Home page".
+- The House page is Ownership, in Money, with Plan by area and House setup.
+- Settings holds your account and tokens. Category groups are on Budget; accounts and settlement merchants are on Upload.
+- One noun per concept in the tables and the code: items, item blockers, item dates, item places, phases, captures, and changes (migration 0032).
+- Projects on the Home overview follow their phase, then their priority.
+
+### Removed
+
+- Written priority lists, their routes, and the export's `priority_lists` (migration 0031).
+- The Map, Timeline, and Areas pages, and `/account`. Old `/work`, `/house`, and `/account` links land on the Dashboard.
+
 ## [1.19.3] - 2026-12-15
 
 ### Changed
