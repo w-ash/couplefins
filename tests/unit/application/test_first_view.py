@@ -14,7 +14,6 @@ from src.application.use_cases.home.first_view import (
     first_view,
     needs,
     project_page,
-    settlements,
 )
 from src.application.use_cases.home.reads import read_home
 from src.domain.entities.home import (
@@ -717,9 +716,8 @@ async def test_the_decider_in_words() -> None:
              [by_alice, import_settled]),
         NOW,
     )  # fmt: skip
-    settled = settlements(read.changes)
     words = {
-        i.title: decider(read, i, settled.get(i.id))
+        i.title: decider(read, i, read.settled.get(i.id))
         for i in read.items.values()
         if i.type == "decision"
     }
@@ -788,3 +786,12 @@ async def test_a_filing_or_dismissal_for_the_other_shows_to_both() -> None:
         "Alice's · You dismissed it: Done already · Dec 10",
         "Alice's · You filed it onto Tile the backsplash · Dec 9",
     ]
+
+
+async def test_the_first_view_and_a_project_page_read_no_whole_log() -> None:
+    items, done = _settled_history()
+    uow = _uow(items, [*_imported_all(items), BASE, _agent("applied")])
+    read = await read_home(uow, NOW)
+    await first_view(uow, ALICE.id, read)
+    project_page(read, ALICE.id, done.id)
+    uow.changes.list_all.assert_not_called()

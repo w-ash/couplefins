@@ -25,7 +25,7 @@ async def export_home(uow: UnitOfWorkProtocol) -> HomeExport:
     return HomeExport(
         version=version,
         read=read,
-        changes=read.changes,
+        changes=tuple(await uow.changes.list_all()),
         persons=tuple(await list_persons(uow)),
         captures=tuple(captures),
     )

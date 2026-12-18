@@ -32,12 +32,12 @@ today's date, so it stays true with no one keeping it.
   the date that passed and the next step; pages and notices show that wording.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
-from attrs import define, evolve
+from attrs import Factory, define, evolve, field
 
 from src.domain.entities.home import (
     UNFINISHED_STATUSES,
@@ -47,8 +47,8 @@ from src.domain.entities.home import (
     ItemDate,
     Party,
     ancestors,
-    children,
-    descendants,
+    by_parent,
+    outline,
     survivor,
 )
 
@@ -100,22 +100,64 @@ def ask_text(party: str, asked_on: date, today: date) -> str:
     return f"Waits on {party}, asked {day_text(asked_on, today)}"
 
 
+def _positions(
+    blockers: Iterable[Blocker], key: Callable[[Blocker], UUID]
+) -> dict[UUID, list[int]]:
+    """Each blocker's position in ``blockers``, by ``key``."""
+    found: dict[UUID, list[int]] = {}
+    for n, b in enumerate(blockers):
+        found.setdefault(key(b), []).append(n)
+    return found
+
+
+def _children_of(home: Home) -> dict[UUID | None, list[Item]]:
+    return by_parent(home.items.values())
+
+
+def _blockers_on(home: Home) -> dict[UUID, list[int]]:
+    return _positions(home.blockers, lambda b: b.item_id)
+
+
+def _blocks_of(home: Home) -> dict[UUID, list[int]]:
+    return _positions(home.blockers, lambda b: b.blocker_id)
+
+
+def _index[T](build: Callable[[Home], T]) -> T:
+    """A field built once from the home's other fields."""
+    return field(
+        init=False, repr=False, eq=False, default=Factory(build, takes_self=True)
+    )
+
+
 @define(frozen=True, slots=True)
 class Home:
     """What the computations read: items by id, active blockers, dates, last change times,
-    and each party's name."""
+    and each party's name. The items under each parent and the blockers by item are
+    indexed once, when the home is built."""
 
     items: Mapping[UUID, Item]
     blockers: tuple[Blocker, ...]
     dates: Mapping[UUID, Mapping[DateKind, ItemDate]]
     last_changed: Mapping[UUID, datetime]
     party_names: Mapping[UUID, str]
+    _under: Mapping[UUID | None, list[Item]] = _index(_children_of)
+    _on_item: Mapping[UUID, list[int]] = _index(_blockers_on)
+    _by_blocker: Mapping[UUID, list[int]] = _index(_blocks_of)
 
     def children(self, item_id: UUID) -> list[Item]:
-        return children(item_id, self.items.values())
+        return list(self._under.get(item_id, ()))
 
     def descendants(self, item_id: UUID) -> list[Item]:
-        return descendants(item_id, self.items.values())
+        return outline(item_id, self._under)
+
+    def blockers_on(self, item_ids: Iterable[UUID]) -> list[Blocker]:
+        """The blockers on any of the items, in ``blockers`` order."""
+        found = sorted(n for i in set(item_ids) for n in self._on_item.get(i, ()))
+        return [self.blockers[n] for n in found]
+
+    def blocked_by(self, blocker_id: UUID) -> list[Blocker]:
+        """The blockers by which the item blocks others, in ``blockers`` order."""
+        return [self.blockers[n] for n in self._by_blocker.get(blocker_id, ())]
 
     def date_of(self, item_id: UUID, kind: DateKind) -> date | None:
         found = self.dates.get(item_id, {}).get(kind)
@@ -151,13 +193,11 @@ def _resolved(home: Home, blocker_id: UUID) -> bool:
 
 def unresolved_blockers(home: Home, item: Item) -> list[UUID]:
     """Blockers on the item or on anything above it that still block."""
-    chain = {item.id, *(a.id for a in ancestors(item, home.items))}
+    chain = [item.id, *(a.id for a in ancestors(item, home.items))]
     return [
         blocker.blocker_id
-        for blocker in home.blockers
-        if blocker.is_active
-        and blocker.item_id in chain
-        and not _resolved(home, blocker.blocker_id)
+        for blocker in home.blockers_on(chain)
+        if blocker.is_active and not _resolved(home, blocker.blocker_id)
     ]
 
 
@@ -294,10 +334,8 @@ def decide_by(home: Home, decision: Item) -> date | None:
     candidates = [d for d in (decision.target, decision.firm_due) if d is not None]
     blocked = [
         home.items[blocker.item_id]
-        for blocker in home.blockers
-        if blocker.is_active
-        and blocker.blocker_id == decision.id
-        and blocker.item_id in home.items
+        for blocker in home.blocked_by(decision.id)
+        if blocker.is_active and blocker.item_id in home.items
     ]
     turned_on = [
         d for option in home.children(decision.id) for d in home.descendants(option.id)
@@ -312,7 +350,7 @@ def decide_by(home: Home, decision: Item) -> date | None:
 def tasks_waiting_on(home: Home, item_id: UUID) -> int:
     """How many unfinished tasks wait on the item: those under it, and those it blocks
     with everything under them."""
-    blocked = {b.item_id for b in home.blockers if b.blocker_id == item_id}
+    blocked = {b.item_id for b in home.blocked_by(item_id)}
     waiting = blocked | {
         i.id for root in (item_id, *blocked) for i in home.descendants(root)
     }

@@ -1,9 +1,13 @@
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
+from datetime import datetime
+from typing import cast
 from unittest.mock import AsyncMock
+from uuid import UUID
 
 from src.application.use_cases.auth import Passwords
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import CategoryGroup
+from src.domain.entities.home import Change
 from src.domain.entities.person import Person
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_portion import SettlementPortion
@@ -73,7 +77,43 @@ def make_mock_uow(
     uow.co_owned_assets.get_current.return_value = None
     uow.loans = _mock_loans()
     uow.obligations = _mock_obligations()
+    _mock_change_log(uow.changes)
     return uow
+
+
+def _mock_change_log(changes: AsyncMock) -> None:
+    """The change log's narrow reads, run as the SQL runs them over the log a test sets
+    as ``changes.list_all.return_value`` (empty until set): in time order, then the
+    order given."""
+    changes.list_all.return_value = []
+
+    def log() -> list[Change]:
+        found = cast(object, changes.list_all.return_value)
+        if not isinstance(found, Sequence):
+            raise TypeError(f"The mock change log is a {type(found).__name__}")
+        return sorted(cast(Sequence[Change], found), key=lambda c: c.at)
+
+    def newest_applied(fields: Collection[str]) -> list[Change]:
+        newest = {
+            (c.record_id, c.field): c
+            for c in log()
+            if c.field in fields and c.state == "applied"
+        }
+        return [c for c in log() if newest.get((c.record_id, c.field)) is c]
+
+    def list_applied(record_ids: list[UUID], field: str) -> list[Change]:
+        return [
+            c
+            for c in log()
+            if c.record_id in record_ids and c.field == field and c.state == "applied"
+        ]
+
+    def list_since(at: datetime, record_kind: str | None = None) -> list[Change]:
+        return [c for c in log() if c.at >= at and record_kind in {None, c.record_kind}]
+
+    changes.newest_applied.side_effect = newest_applied
+    changes.list_applied.side_effect = list_applied
+    changes.list_since.side_effect = list_since
 
 
 def _mock_loans() -> AsyncMock:

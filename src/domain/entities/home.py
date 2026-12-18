@@ -11,7 +11,7 @@ The home records store no money figures (rule 9). ``area_key`` names an area of 
 plan model.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 import re
 from typing import Final, Literal, get_args
@@ -347,15 +347,25 @@ def children(parent_id: UUID, items: Iterable[Item]) -> list[Item]:
     return [i for i in items if i.parent_id == parent_id]
 
 
-def descendants(root_id: UUID, items: Iterable[Item]) -> list[Item]:
-    """Every item under ``root_id`` as an outline: each child, in ``items`` order, then
-    everything under that child."""
+def by_parent(items: Iterable[Item]) -> dict[UUID | None, list[Item]]:
+    """The items directly under each parent, in ``items`` order."""
     under: dict[UUID | None, list[Item]] = {}
     for i in items:
         under.setdefault(i.parent_id, []).append(i)
+    return under
+
+
+def descendants(root_id: UUID, items: Iterable[Item]) -> list[Item]:
+    """Every item under ``root_id`` as an outline: each child, in ``items`` order, then
+    everything under that child."""
+    return outline(root_id, by_parent(items))
+
+
+def outline(root_id: UUID, under: Mapping[UUID | None, Sequence[Item]]) -> list[Item]:
+    """``descendants`` from the items under each parent (``by_parent``)."""
 
     def walk(parent_id: UUID) -> list[Item]:
-        return [x for kid in under.get(parent_id, []) for x in (kid, *walk(kid.id))]
+        return [x for kid in under.get(parent_id, ()) for x in (kid, *walk(kid.id))]
 
     return walk(root_id)
 

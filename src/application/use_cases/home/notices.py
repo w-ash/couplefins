@@ -76,7 +76,7 @@ from src.domain.entities.home import (
     people_of,
 )
 from src.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
-from src.domain.home_runs import agent_runs, folded_runs
+from src.domain.home_runs import RunKey, agent_runs, folded_runs
 from src.domain.home_status import day_text
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -138,20 +138,26 @@ def _to_decide(view: FirstView) -> str:
     return f"{len(titles)} to decide: {named}"
 
 
-def _news(
-    read: HomeRead, view: FirstView, names: Mapping[UUID, str], reader: UUID
-) -> list[str]:
+@define(frozen=True, slots=True)
+class _Log:
+    """What the notices read from the change log: every change since a day before the
+    notice (oldest first), and each agent change's run (``agent_runs``)."""
+
+    recent: Sequence[Change]
+    runs: Mapping[UUID, RunKey]
+
+
+def _news(read: HomeRead, view: FirstView, log: _Log, reader: UUID) -> list[str]:
     """The reader's items that the other person or an agent changed in the day before
     the read, the newest first, each with what changed and who changed it. An agent
     run that folds (``folded_runs``) is one line in place of its items' lines."""
-    since = read.now - timedelta(days=1)
     on_view = {
         line.item.id
         for line in (*view.needs_you, *view.to_decide, *view.ours_to_decide)
     }
     found: dict[UUID, list[Change]] = {}
-    for c in read.changes:
-        if since <= c.at < read.now and _by_another(c, reader):
+    for c in log.recent:
+        if c.at < read.now and _by_another(c, reader):
             found.setdefault(c.record_id, []).append(c)
     shown = {
         item: changes
@@ -160,15 +166,14 @@ def _news(
         and (item_id in on_view or reader in needed_by(read, item))
     }
     runs = folded_runs(
-        by_write(c for changes in shown.values() for c in changes),
-        agent_runs(read.changes),
+        by_write(c for changes in shown.values() for c in changes), log.runs
     )
     folded = {i for r in runs for i in r.change_ids}
     said = [(r.at, run_line(r)) for r in runs]
     for item, changes in shown.items():
         left = [c for c in changes if c.id not in folded]
         if left:
-            said.append(_what_changed(item, left, names))
+            said.append(_what_changed(item, left, read.names))
     return [text for _, text in sorted(said, key=itemgetter(0), reverse=True)]
 
 
@@ -201,7 +206,7 @@ def _what_changed(
 async def _notice(
     uow: UnitOfWorkProtocol,
     read: HomeRead,
-    names: Mapping[UUID, str],
+    log: _Log,
     person_id: UUID,
     tokens: Sequence[str],
 ) -> Notice:
@@ -219,7 +224,7 @@ async def _notice(
     sections = (
         NoticeSection(
             f"New since {day_text(today - timedelta(days=1), today)}",
-            _shortened(_news(read, view, names, person_id)),
+            _shortened(_news(read, view, log, person_id)),
         ),
         NoticeSection(
             "Needs you", _shortened([_needs_you(line) for line in view.needs_you])
@@ -236,7 +241,10 @@ async def _notice(
         if line.can_mark_done
     )
     return Notice(
-        person_id, names[person_id], tuple(s for s in sections if s.lines), reminders
+        person_id,
+        read.names[person_id],
+        tuple(s for s in sections if s.lines),
+        reminders,
     )
 
 
@@ -244,10 +252,14 @@ async def compose_notices(uow: UnitOfWorkProtocol, day: date) -> list[Notice]:
     """One notice per person, as of the start of ``day`` in the household's time zone."""
     now = day_start(day)
     read = await read_home(uow, now)
-    names = {p.id: p.name for p in await uow.persons.get_all()}
+    log = _Log(
+        await uow.changes.list_since(now - timedelta(days=1)),
+        agent_runs(await uow.changes.list_by_actor("agent")),
+    )
+    names = read.names
     warnings = [t.name for t in await list_tokens(uow) if t.expiring_soon(now)]
     return [
-        await _notice(uow, read, names, person_id, warnings)
+        await _notice(uow, read, log, person_id, warnings)
         for person_id in sorted(names, key=lambda p: names[p])
     ]
 

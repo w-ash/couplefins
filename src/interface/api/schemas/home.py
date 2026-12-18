@@ -15,13 +15,11 @@ from src.application.use_cases.home.first_view import (
     ProjectLine,
     ProjectPage,
     ProjectRow,
-    Settlement,
     decider,
-    settlements,
 )
 from src.application.use_cases.home.history import History, ReviewedWrite
 from src.application.use_cases.home.notices import NewItem
-from src.application.use_cases.home.reads import HomeRead
+from src.application.use_cases.home.reads import HomeRead, Settlement
 from src.domain.entities.home import (
     POSITION_MAX,
     DateKind,
@@ -188,11 +186,10 @@ class HomeResponse(BaseModel):
 
     @classmethod
     def from_read(cls, read: HomeRead) -> HomeResponse:
-        settled = settlements(read.changes)
         return cls(
             as_of=read.now,
             items=[
-                ItemResponse.build(read, i, settled.get(i.id))
+                ItemResponse.build(read, i, read.settled.get(i.id))
                 for i in read.items.values()
             ],
             blockers=[BlockerResponse.model_validate(x) for x in read.blockers],
