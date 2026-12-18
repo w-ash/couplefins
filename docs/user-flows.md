@@ -938,7 +938,8 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 **US-HOME-3** (v1.20.1): As a partner, I want every Home page to open fast, so that the tool keeps up with me.
 
 - Given the seeded benchmark of 600 items and 20,000 changes, then each Home read takes under 150 ms
-- Given any Home page, then it makes one read for what it shows
+- Given any Home page, then it makes one read for what it shows (v1.20.2: the pages built on the v1.20.1 reads; today's pages keep the whole read, now fast, until they are replaced)
+- Given I change a task, or the other partner or an agent changes one, then the page stays where I am: no reload, no jump to the top, the row I was looking at stays in place, and Undo shows at the bottom (v1.20.1)
 - Given a live change from another tab, the other partner, or an agent, then each open page updates in place within about a second, with no reload, and every figure on it is current: it rereads what it shows, since each read is fast (v1.20.1; the maintainer chose every number right over the least data)
 - Given a burst of changes, such as an agent run of forty writes, then an open page refreshes once or twice, not once per change
 
