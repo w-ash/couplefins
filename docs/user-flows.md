@@ -939,7 +939,8 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 
 - Given the seeded benchmark of 600 items and 20,000 changes, then each Home read takes under 150 ms
 - Given any Home page, then it makes one read for what it shows
-- Given a live change from another tab or an agent, then a page refetches only the reads that change touches
+- Given a live change from another tab, the other partner, or an agent, then each open page updates in place within about a second, with no reload, and every figure on it is current: it rereads what it shows, since each read is fast (v1.20.1; the maintainer chose every number right over the least data)
+- Given a burst of changes, such as an agent run of forty writes, then an open page refreshes once or twice, not once per change
 
 **US-HOME-4** (v1.20.2): As a partner, I want a task to look like a task, so that I see what needs doing without opening it.
 
