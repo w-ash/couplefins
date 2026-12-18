@@ -8,7 +8,6 @@ from src.domain.entities.work import (
     Party,
     Phase,
     Place,
-    PriorityList,
     TrackerChange,
     WorkItem,
     WorkLink,
@@ -200,11 +199,6 @@ def test_link_cannot_block_itself() -> None:
             added_change_id=None,
             ended_change_id=None,
         )
-
-
-def test_priority_list_needs_steps() -> None:
-    with pytest.raises(ValueError, match="at least one step"):
-        PriorityList(id=uuid4(), writer_person_id=uuid4(), written_at=NOW, steps=())
 
 
 @pytest.mark.parametrize(

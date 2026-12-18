@@ -412,7 +412,6 @@ MCP tools and `open-items`.
 ```json
 {"version": "...", "exported_at": "...",
  "items": [...], "parties": [...], "places": [...], "phases": [...],
- "priority_lists": [...],
  "captures": [...], "changes": [...]}
 ```
 
@@ -458,8 +457,7 @@ of both); a firm names none.
 A party: `id`, `name`, `kind`, `other_names`, `member_of`, `reach_by`, `referred_by`
 (each `{id, name}`), `trade`, `license`, `person_ids`. A place: `id`, `name`,
 `other_names`, `part_of` (`{id, name}`), `area_key`. A phase: `id`, `name`, `position`,
-`date`. A priority list: `id`, `writer`
-(`{person_id, name}`), `written_at`, `steps` (`[{position, text, items: [{ref, name}]}]`).
+`date`.
 A capture: `id`, `person_id`, `text`, `captured_at`, `filed_as` (the item's ref once
 filed), `dismissed_reason`.
 A change: `id`, `at`, `actor_kind`, `person_id`, `for_person_id`, `token_name`, `role`,

@@ -53,11 +53,6 @@ const PAGES: [string, ComponentType][] = [
     "work/records",
     lazyPage(() => import("./pages/WorkRecordsPage"), "WorkRecordsPage"),
   ],
-  ["work/map", lazyPage(() => import("./pages/WorkMapPage"), "WorkMapPage")],
-  [
-    "work/timeline",
-    lazyPage(() => import("./pages/WorkTimelinePage"), "WorkTimelinePage"),
-  ],
   [
     "work/areas",
     lazyPage(() => import("./pages/WorkAreasPage"), "WorkAreasPage"),

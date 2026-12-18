@@ -23,7 +23,6 @@ from src.application.use_cases.work import (
     items,
     links,
     notices,
-    priority_lists,
     records,
     undo,
 )
@@ -33,7 +32,6 @@ from src.application.use_cases.work.history import (
     history_in_words,
 )
 from src.application.use_cases.work.links import SetDateCommand
-from src.application.use_cases.work.priority_lists import StepInput
 from src.application.use_cases.work.reads import read_tracker
 from src.domain.entities.person import Person
 from src.domain.entities.work import DateKind
@@ -52,7 +50,6 @@ from src.interface.api.schemas.work import (
     CreateItemRequest,
     CreatePartyRequest,
     CreatePlaceRequest,
-    CreatePriorityListRequest,
     DismissCaptureRequest,
     FileCaptureRequest,
     FirstViewResponse,
@@ -63,7 +60,6 @@ from src.interface.api.schemas.work import (
     MoveItemRequest,
     PartyResponse,
     PlaceResponse,
-    PriorityListResponse,
     ProjectPageResponse,
     SetDateRequest,
     TrackerResponse,
@@ -76,26 +72,6 @@ from src.interface.api.schemas.work import (
 )
 
 router = APIRouter(tags=["work"])
-
-
-@router.get("/work/priority-lists")
-async def get_priority_lists(_user: CurrentUser) -> list[PriorityListResponse]:
-    """Every priority list, newest first; the first is the one that orders the first view."""
-    lists = await execute_use_case(priority_lists.list_priority_lists)
-    return [PriorityListResponse.model_validate(lst) for lst in lists]
-
-
-@router.post("/work/priority-lists", status_code=201)
-async def create_priority_list(
-    body: CreatePriorityListRequest, user: CurrentUser
-) -> PriorityListResponse:
-    created = await run_and_broadcast(
-        priority_lists.create_priority_list,
-        _ctx(user, "Wrote a new priority list"),
-        user.id,
-        [StepInput(text=s.text, item_ids=tuple(s.item_ids)) for s in body.steps],
-    )
-    return PriorityListResponse.model_validate(created)
 
 
 def _ctx(user: Person, why: str) -> WriteContext:

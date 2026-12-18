@@ -16,18 +16,15 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { type Answered, AnsweredNotice } from "@/components/work/Answer";
 import { CaptureList } from "@/components/work/CaptureList";
 import type { Doable } from "@/components/work/DoneButton";
-import { FirstViewSection, Folded } from "@/components/work/FirstViewSection";
+import { FirstViewSection } from "@/components/work/FirstViewSection";
 import { ItemForm } from "@/components/work/ItemForm";
 import { ItemTitle } from "@/components/work/ItemTitle";
-import { PriorityListForm } from "@/components/work/PriorityListForm";
 import { ProjectProgress } from "@/components/work/ProjectProgress";
 import { UndoDone } from "@/components/work/UndoNotice";
 import { WorkLine } from "@/components/work/WorkLine";
 import { useWorkData } from "@/hooks/useWorkData";
 import { actionLinkClass } from "@/lib/input-styles";
 import { itemPath } from "@/lib/work";
-
-type OpenForm = "list" | "project" | null;
 
 /**
  * The first view, in the server's order: what needs the reader, what they decide, then
@@ -36,10 +33,10 @@ type OpenForm = "list" | "project" | null;
 export function WorkPage() {
   const query = useGetFirstView();
   const { index } = useWorkData();
-  const [form, setForm] = useState<OpenForm>(null);
+  const [adding, setAdding] = useState(false);
   const [done, setDone] = useState<Doable | null>(null);
   const [answered, setAnswered] = useState<Answered | null>(null);
-  const close = () => setForm(null);
+  const close = () => setAdding(false);
 
   return (
     <Page width="4xl" icon={<ListChecks className="size-6" />} title="Work">
@@ -77,10 +74,9 @@ export function WorkPage() {
                 />
               )}
             </FirstViewSection>
-            <PriorityLink view={view} onWrite={() => setForm("list")} />
             <CaptureList view={view} index={index} />
             <ToDecide view={view} />
-            <Projects view={view} onAdd={() => setForm("project")} />
+            <Projects view={view} onAdd={() => setAdding(true)} />
             <FirstViewSection
               id="work-waiting"
               title="Waiting on others"
@@ -105,7 +101,7 @@ export function WorkPage() {
               </p>
             )}
             <nav aria-label="More work" className="flex flex-wrap gap-2">
-              <Link to="/work/map" className={actionLinkClass}>
+              <Link to="/work/places" className={actionLinkClass}>
                 <Network className="size-4" />
                 Views
               </Link>
@@ -121,21 +117,8 @@ export function WorkPage() {
         )}
       </Loaded>
 
-      <Dialog
-        open={form !== null}
-        onClose={close}
-        title={form === "list" ? "Write a new priority list" : "Add a project"}
-      >
-        {form === "list" && query.data && (
-          <PriorityListForm
-            shown={query.data.priority_list?.steps ?? []}
-            projects={index.projects}
-            onDone={close}
-          />
-        )}
-        {form === "project" && (
-          <ItemForm item={null} type="project" onDone={close} />
-        )}
+      <Dialog open={adding} onClose={close} title="Add a project">
+        {adding && <ItemForm item={null} type="project" onDone={close} />}
       </Dialog>
     </Page>
   );
@@ -155,24 +138,6 @@ function ReviewNotice({ view }: { view: FirstViewResponse }) {
       </span>
       <span className="font-medium underline">Review</span>
     </Link>
-  );
-}
-
-/** Which priority list orders the projects, in the server's words, and a way to write anew. */
-function PriorityLink({
-  view,
-  onWrite,
-}: {
-  view: FirstViewResponse;
-  onWrite: () => void;
-}) {
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-      {view.priority_note}
-      <Button variant="quiet" tone="primary" onClick={onWrite}>
-        {view.priority_list ? "Write a new list" : "Write one"}
-      </Button>
-    </p>
   );
 }
 
@@ -221,7 +186,7 @@ function ToDecide({ view }: { view: FirstViewResponse }) {
 }
 
 /**
- * Each open project with its status, forecast, and tasks done; steps of the list first;
+ * Each open project with its status, forecast, and tasks done, in the server's order;
  * then one line that opens the Done projects.
  */
 function Projects({
@@ -231,14 +196,12 @@ function Projects({
   view: FirstViewResponse;
   onAdd: () => void;
 }) {
-  const empty = view.projects.every(
-    (g) => g.projects.length === 0 && !g.heading,
-  );
+  const empty = view.projects.length === 0;
   return (
     <FirstViewSection
       id="work-projects"
       title="Projects"
-      items={empty ? [] : view.projects}
+      items={view.projects}
       action={
         <Button
           variant="secondary"
@@ -258,20 +221,7 @@ function Projects({
         )
       }
     >
-      {(group) => (
-        <li key={group.heading ?? "projects"} className="py-2.5">
-          {group.heading && (
-            <p className="text-sm font-medium text-muted-foreground">
-              {group.heading}
-            </p>
-          )}
-          {group.projects.length > 0 && (
-            <Folded items={group.projects}>
-              {(project) => <ProjectRow key={project.id} project={project} />}
-            </Folded>
-          )}
-        </li>
-      )}
+      {(project) => <ProjectRow key={project.id} project={project} />}
     </FirstViewSection>
   );
 }

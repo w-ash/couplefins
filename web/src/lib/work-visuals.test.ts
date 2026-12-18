@@ -1,24 +1,18 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { WorkItemResponse } from "@/api/generated/model";
 import { useTrackerIndex } from "@/lib/work";
 import {
   decisionItems,
   graphOf,
   layoutGraph,
-  linksInWords,
   type MapEdge,
-  mapItems,
   placesOf,
-  timelineOf,
   trendChart,
   wrapTitle,
 } from "@/lib/work-visuals";
-import { makeItem } from "@/test/work-fixtures";
 import {
   makeAreaTrends,
   makeVisualTracker,
-  TODAY,
   V,
 } from "@/test/work-visual-fixtures";
 
@@ -32,10 +26,10 @@ function edge(edges: MapEdge[], from: string, to: string) {
   return edges.find((e) => e.from === from && e.to === to);
 }
 
-describe("the dependency map", () => {
+describe("the dependency graph", () => {
   it("draws a chain across projects with each link", () => {
     const { index } = indexOf();
-    const { edges } = graphOf(mapItems(index), index);
+    const { edges } = graphOf([...index.items.values()], index);
     expect(edge(edges, V.fence, V.pad)).toEqual({
       from: V.fence,
       to: V.pad,
@@ -48,7 +42,7 @@ describe("the dependency map", () => {
 
   it("marks a link to a Dropped or a Merged item broken, and no other", () => {
     const { index } = indexOf();
-    const { edges } = graphOf(mapItems(index), index);
+    const { edges } = graphOf([...index.items.values()], index);
     expect(edge(edges, V.oldPaint, V.paint)?.broken).toBe(true);
     expect(edge(edges, V.oldDoor, V.door)?.broken).toBe(true);
     expect(edges.filter((e) => e.broken).map((e) => [e.from, e.to])).toEqual([
@@ -57,33 +51,9 @@ describe("the dependency map", () => {
     ]);
   });
 
-  it("for one project, adds what its work waits on", () => {
-    const { index } = indexOf();
-    const ids = mapItems(index, V.fence).map((i) => i.id);
-    // The fence's own work, and the shed task its finish holds up.
-    expect(ids).toEqual(
-      expect.arrayContaining([V.fence, V.quote, V.pad, V.shed]),
-    );
-    expect(ids).not.toContain(V.paint);
-  });
-
-  it("in words, lists all open work with what waits on what, blockers first", () => {
-    const { index } = indexOf();
-    const rows = linksInWords(graphOf(mapItems(index), index), index, null);
-    const ids = rows.map((r) => r.item.id);
-    expect(ids).not.toContain(V.oldPaint);
-    expect(ids.indexOf(V.fence)).toBeLessThan(ids.indexOf(V.pad));
-    const fence = rows.find((r) => r.item.id === V.fence);
-    expect(fence?.holdsUp.map((l) => l.item.id)).toEqual([V.pad]);
-    const paint = rows.find((r) => r.item.id === V.paint);
-    expect(paint?.after).toEqual([
-      { item: expect.objectContaining({ id: V.oldPaint }), broken: true },
-    ]);
-  });
-
   it("lays blockers and parents out before what waits on them", () => {
     const { index } = indexOf();
-    const graph = graphOf(mapItems(index), index);
+    const graph = graphOf([...index.items.values()], index);
     const at = (layout: ReturnType<typeof layoutGraph>, id: string) =>
       layout.nodes.find((n) => n.item.id === id) ?? { x: Number.NaN, y: 0 };
     const across = layoutGraph(graph);
@@ -101,96 +71,6 @@ describe("the dependency map", () => {
     );
     expect(lines).toHaveLength(3);
     expect(lines[2].endsWith("…")).toBe(true);
-  });
-});
-
-/**
- * Settled history as the import leaves it: two open projects with open tasks, and a
- * done project holding 21 decided decisions, each with a chosen and a dropped option.
- */
-function settledHistory() {
-  const items: WorkItemResponse[] = [];
-  for (const name of ["fence", "shed"]) {
-    items.push(
-      makeItem({ id: name, type: "project", title: name, parent_id: null }),
-      makeItem({
-        id: `${name}-task`,
-        title: `Work on the ${name}`,
-        parent_id: name,
-      }),
-    );
-  }
-  items.push(
-    makeItem({
-      id: "old",
-      type: "project",
-      title: "Old kitchen",
-      parent_id: null,
-      status: "done",
-      state: "done",
-      resolved: true,
-    }),
-  );
-  for (let n = 0; n < 21; n += 1) {
-    items.push(
-      makeItem({
-        id: `choice-${n}`,
-        type: "decision",
-        title: `Choice ${n}`,
-        parent_id: "old",
-        status: "decided",
-        state: "decided",
-        resolved: true,
-      }),
-      makeItem({
-        id: `oak-${n}`,
-        type: "option",
-        title: "Oak",
-        parent_id: `choice-${n}`,
-        status: "decided",
-        state: "decided",
-        resolved: true,
-      }),
-      makeItem({
-        id: `pine-${n}`,
-        type: "option",
-        title: "Pine",
-        parent_id: `choice-${n}`,
-        status: "dropped",
-        state: "dropped",
-        resolved: true,
-      }),
-    );
-  }
-  const { result } = renderHook(() =>
-    useTrackerIndex({
-      as_of: TODAY,
-      items,
-      links: [],
-      parties: [],
-      places: [],
-    }),
-  );
-  return result.current;
-}
-
-describe("the map of settled history", () => {
-  it("holds only the open work, with no decided decision or chosen option", () => {
-    const index = settledHistory();
-    expect(mapItems(index).map((i) => i.id)).toEqual([
-      "fence",
-      "fence-task",
-      "shed",
-      "shed-task",
-    ]);
-  });
-
-  it("for the done project, holds the project alone", () => {
-    const index = settledHistory();
-    expect(mapItems(index, "old").map((i) => i.id)).toEqual(["old"]);
-    expect(
-      linksInWords(graphOf(mapItems(index, "old"), index), index, "old"),
-    ).toEqual([]);
   });
 });
 
@@ -215,37 +95,6 @@ describe("the decision tree", () => {
       kind: "parent",
       broken: false,
     });
-  });
-});
-
-describe("the timeline", () => {
-  const timeline = () => timelineOf(makeVisualTracker().items, TODAY);
-
-  it("runs six weeks from Monday", () => {
-    const t = timeline();
-    expect(t.start).toBe("2026-12-07");
-    expect(t.weeks).toHaveLength(6);
-    expect(t.weeks[5]).toBe("2027-01-11");
-    expect(t.today).toBe(3);
-  });
-
-  it("shows a moved date against its baseline", () => {
-    const pad = timeline().rows.find((r) => r.item.id === V.pad);
-    expect(pad?.moves).toEqual([
-      { kind: "finish", baseline: "2026-12-16", now: "2026-12-20", days: 4 },
-    ]);
-    expect(pad?.baseline).toEqual({ from: 7, to: 9 });
-    expect([pad?.from, pad?.to]).toEqual([7, 13]);
-  });
-
-  it("holds each milestone in the six weeks, and counts the rest", () => {
-    const t = timeline();
-    const milestones = t.rows.filter((r) => r.milestone).map((r) => r.item.id);
-    expect(milestones).toEqual([V.frame, V.inspect]);
-    expect(t.rows.map((r) => r.item.id)).not.toContain(V.later);
-    expect(t.outside).toBe(1);
-    // Open tasks with no date: the quote, paint, door, screws, and the beds.
-    expect(t.undated).toBe(5);
   });
 });
 

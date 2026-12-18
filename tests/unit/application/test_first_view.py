@@ -22,8 +22,7 @@ from src.domain.entities.work import (
     DateKind,
     ItemDate,
     Party,
-    PriorityList,
-    PriorityStep,
+    Phase,
     TrackerChange,
     WorkCapture,
     WorkItem,
@@ -119,13 +118,13 @@ def _uow(
     changes: Sequence[TrackerChange] = (),
     dates: Sequence[ItemDate] = (),
     links: Sequence[WorkLink] = (),
-    lists: Sequence[PriorityList] = (),
+    phases: Sequence[Phase] = (),
     parties: Sequence[Party] = (),
 ) -> AsyncMock:
     uow = make_mock_uow(persons=[ALICE, BOB])
     uow.work_items.list_all.return_value = list(items)
     uow.work_dates.list_all.return_value = list(dates)
-    uow.priority_lists.list_all.return_value = list(lists)
+    uow.phases.list_all.return_value = list(phases)
     uow.parties.list_all.return_value = list(parties)
     for repo in (uow.places, uow.captures):
         repo.list_all.return_value = []
@@ -340,57 +339,66 @@ async def test_to_decide_holds_only_what_the_reader_can_decide_now() -> None:
     assert [line.item.title for line in bob.to_decide] == ["Bob alone"]
 
 
-async def test_every_open_project_shows_underway_first_and_a_list_orders_them() -> None:
+async def test_every_open_project_shows_underway_first() -> None:
     quiet = make_work_item(
         id=uuid4(), type="project", title="A quiet project", parent_id=None,
         owner_person_id=BOB.id, created_at=MADE,
     )  # fmt: skip
     new = evolve(quiet, id=uuid4(), title="A new project")
     done = _task("Hang the cabinets", status="done")
-    items = [PROJECT, quiet, new, TASK, done]
-    view = await _view(_uow(items))
-    [rest] = view.projects
-    assert rest.heading is None
-    assert [p.project.title for p in rest.projects] == [
+    view = await _view(_uow([PROJECT, quiet, new, TASK, done]))
+    assert [p.project.title for p in view.projects] == [
         "Kitchen",
         "A new project",
         "A quiet project",
     ]
-    kitchen = rest.projects[0]
+    kitchen = view.projects[0]
     assert (kitchen.done, kitchen.total, kitchen.progress) == (
         1,
         2,
         "1 of 2 tasks done",
     )
     # No task done: status and forecast only, no bar.
-    assert [(p.done, p.total, p.progress) for p in rest.projects[1:]] == [
+    assert [(p.done, p.total, p.progress) for p in view.projects[1:]] == [
         (0, 0, None),
         (0, 0, None),
     ]
-    assert view.priority_note == "No priority list orders the projects yet."
     assert kitchen.meta == "Underway · Not known: 1 task has no date"
 
-    listed = PriorityList(
-        id=uuid4(),
-        writer_person_id=BOB.id,
-        written_at=LATER,
-        steps=(
-            PriorityStep(
-                id=uuid4(), position=1, text="Quiet first", item_ids=(quiet.id,)
-            ),
-            PriorityStep(id=uuid4(), position=2, text="Call the city"),
-        ),
-    )
-    view = await _view(_uow(items, lists=[listed]))
-    assert [
-        (g.heading, [p.project.title for p in g.projects]) for g in view.projects
-    ] == [
-        ("Quiet first", ["A quiet project"]),
-        ("Call the city", []),
-        ("Other projects", ["Kitchen", "A new project"]),
+
+async def test_phase_then_priority_order_the_projects_before_underway() -> None:
+    soon = Phase(id=uuid4(), name="Soon", position=0)
+    later = Phase(id=uuid4(), name="Later", position=1)
+
+    def _project(title: str, **kw: object) -> WorkItem:
+        return make_work_item(
+            id=uuid4(), type="project", title=title, parent_id=None,
+            owner_person_id=BOB.id, created_at=MADE, **kw,
+        )  # fmt: skip
+
+    items = [
+        PROJECT,
+        TASK,
+        _project("No phase"),
+        _project("Later must", phase_id=later.id, priority="must"),
+        _project("Soon, no priority", phase_id=soon.id),
+        _project("Soon wont", phase_id=soon.id, priority="wont"),
+        _project("Soon could", phase_id=soon.id, priority="could"),
+        _project("Soon must", phase_id=soon.id, priority="must"),
+        _project("Soon should", phase_id=soon.id, priority="should"),
     ]
-    assert view.priority_list == listed
-    assert view.priority_note == "Projects follow Bob's priority list of Dec 9."
+    view = await _view(_uow(items, phases=[soon, later]))
+    assert [p.project.title for p in view.projects] == [
+        "Soon must",
+        "Soon should",
+        "Soon could",
+        "Soon wont",
+        "Soon, no priority",
+        "Later must",
+        # No phase: underway first, then by title.
+        "Kitchen",
+        "No phase",
+    ]
 
 
 def _fence() -> AsyncMock:

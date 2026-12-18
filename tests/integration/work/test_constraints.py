@@ -156,11 +156,6 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
         "work_links",
         {"id": str(uuid4()), "item_id": PROJECT_ID, "blocker_id": PROJECT_ID},
     ),
-    (
-        "ck_priority_list_steps_text",
-        "priority_list_steps",
-        {"id": str(uuid4()), "list_id": str(uuid4()), "position": 1, "text": " "},
-    ),
 ]
 
 

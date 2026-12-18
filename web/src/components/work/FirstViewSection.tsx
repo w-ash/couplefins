@@ -17,7 +17,7 @@ export function useFold(reveal: boolean) {
  * The first few of `items`, and a button that opens the rest in place. The rest opens
  * by itself when it holds an item `reveal` names.
  */
-export function Folded<T>({
+function Folded<T>({
   items,
   reveal,
   children,

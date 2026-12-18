@@ -745,7 +745,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given ready or underway work with no date near, then it is not in Needs you and shows under its project; the Home count, the daily notice's Needs you, and its phone list read the same rule, so they agree
 - Given an item in Needs you or To decide, then it is in no later section (Waiting on others, Firm dues): each item shows once
 - Given Needs you, then To decide follows: open decisions I can make now, ordered by how many tasks wait on each; one I decide alone shows as a line, a shared one where Bob has chosen shows "Your move", other shared ones sit behind one "Ours to decide (n)" line, and ones that wait on other items are a count
-- Given To decide, then Projects follows: every open project with its status, its forecast (or "Not known" with its reason), and, once a task is done, a bar of its tasks done (a project with none done shows no bar, since closed work may not have been imported); my newest priority list (else the newest by anyone) orders them step by step and the rest follow, underway first, then by forecast; with no list, a new project still shows, and "Add a project" sits in this section
+- Given To decide, then Projects follows: every open project with its status, its forecast (or "Not known" with its reason), and, once a task is done, a bar of its tasks done (a project with none done shows no bar, since closed work may not have been imported); my newest priority list (else the newest by anyone) orders them step by step and the rest follow, underway first, then by forecast; with no list, a new project still shows, and "Add a project" sits in this section (v1.20.0: no written list; projects follow phase, then priority (must, should, could, won't), then underway first, then forecast, and a project with no phase or priority comes after those with one)
 - Given a line, then it names what it waits on ("After: Buy posts", linked to that item, and "Waits on Oak Fence Co, asked Dec 1", in the same words on every page, flag, and notice) and shows a state only where its section does not already say it (coral for Late only)
 - Given a task whose firm due passed, then it reads Late with a flag that names the date ("Firm due Dec 3 passed. Done, or what now?") even when it is on hold, blocked, or waiting, and its line still says what it waits on
 - Given Done projects, then one line under Projects, "Finished and agreed (n)", opens them, each with when it was closed (when known) and how many decisions and tasks it holds, linked to its page; with none, the line is absent
@@ -753,7 +753,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given open items (not settled history: no decided or final decision, no chosen option) whose statuses came from the import and were not changed since, then the page says so in one line ("40 statuses come from the import of Dec 11, not yet checked") instead of on each line; a line names who set its status only when that was the other person or an agent ("checker · photo · Dec 9")
 - Given a section with nothing in it, then it is not shown and one closing line names it ("None recorded: waits on others, firm dues.")
 - Given one of my open tasks on the first view, when I tap Done, then it is done at once and the page offers Undo; when I tap Undo while it is still done, then the status it had before comes back, even when something else changed it since (v1.19.0; before, such an undo was held for me with both values)
-- Given no priority list, then one line says so with "Write one"; given a list, then the line names its writer and date with "Write a new list"
+- Given no priority list, then one line says so with "Write one"; given a list, then the line names its writer and date with "Write a new list" (v1.20.0: priority lists are gone, and so is this line)
 - Given any Work page, then no item ref appears on it
 - Given agent changes on my items, then the page counts them and links to the review page (v1.19.0: nothing is held, so there is no held count)
 - Given a capture from my daily notice (v1.17.8), when I file it as a new task under a project or onto an existing item, then it leaves Captured and the item's history shows its words; an agent acting for me may file it too, and its new item lands open (v1.19.0; Proposed before)
@@ -762,6 +762,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given an agent acting for me (v1.17.8), then it reads and files only my captures; Bob's are refused to it
 
 **US-WORK-2** (v1.17.5): As a partner, I want to write a priority list in my own words, so that the first view follows what matters to me now.
+
+> **Superseded (v1.20.0)**: written priority lists are gone; a project's phase and priority order the projects (see US-WORK-11). Original criteria preserved below for history.
 
 - Given the first view, when I choose "Write a new list", then the form starts from the shown steps; each step is my own words and may name projects
 - Given I save a new list, then it replaces the shown one at once: its steps head the Projects section with the projects each names, and the line above names me and the date
@@ -832,6 +834,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given Alice has the Work page open, when an agent changes an item, then Alice's page shows the change, with the agent and its source, without a reload
 
 **US-WORK-9** (v1.17.9): As a partner on a phone, I want the map and the timeline to read at phone width, so that I can see what waits on what and what is coming without a laptop. Checked by `web/e2e/work-visuals.spec.ts`.
+
+> **Superseded (v1.20.0)**: the Map and Timeline pages are gone, with their routes. Original criteria preserved below for history.
 
 - Given I open `/work/map`, then it shows the first project in the first view's order; "Show" picks another project or all open work
 - Given a phone, then the map opens in words: each open item of the project with what it is after and what waits on it, each linked, a closed one named with its status and a broken link said in words; given a wider screen, then it opens as the drawing; either can switch with "In words" and "Drawing"

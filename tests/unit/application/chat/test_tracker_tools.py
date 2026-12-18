@@ -94,7 +94,6 @@ def tracker_uow(uow: AsyncMock) -> AsyncMock:
     uow.parties.list_all.return_value = []
     uow.former_ids.list_all.return_value = {task.id: [f"OLD-7 {_PAYLOAD}"]}
     uow.former_ids.item_for.return_value = None
-    uow.priority_lists.list_all.return_value = []
     uow.tracker_changes.list_all.return_value = [change]
     uow.tracker_changes.last_change_times.return_value = {}
     uow.tracker_changes.list_for_records.return_value = [change]
@@ -171,7 +170,7 @@ async def test_search_open_only_leaves_out_settled_decisions(uow: AsyncMock) -> 
     uow.work_items.list_all.return_value = [project, task, settled]
     for repo in (uow.work_links, uow.work_item_places):
         repo.list_active.return_value = []
-    for repo in (uow.work_dates, uow.places, uow.parties, uow.priority_lists):
+    for repo in (uow.work_dates, uow.places, uow.parties):
         repo.list_all.return_value = []
     uow.former_ids.list_all.return_value = {}
     uow.tracker_changes.list_all.return_value = []

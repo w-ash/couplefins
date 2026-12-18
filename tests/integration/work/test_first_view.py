@@ -1,6 +1,5 @@
 """v1.17.5: the first view, as one person reads it."""
 
-from tests.integration.conftest import login_as_bob
 from tests.integration.work._work import WorkApi
 
 
@@ -49,19 +48,15 @@ async def test_first_view_sections(work: WorkApi) -> None:
     assert due["meta"] == (
         "Roof · Due Jan 10, 2027, set by A roofer; a miss costs lose the slot"
     )
-    [group] = view["projects"]
-    assert [p["title"] for p in group["projects"]] == ["Roof"]
+    assert [p["title"] for p in view["projects"]] == ["Roof"]
     assert view["none_recorded"] is None
     assert ready
 
 
-async def test_a_new_project_shows_with_no_priority_list(work: WorkApi) -> None:
+async def test_a_new_project_shows_on_the_first_view(work: WorkApi) -> None:
     await work.create("project", "Paint the porch")
     view = await work.get("")
-    assert view["priority_list"] is None
-    [group] = view["projects"]
-    assert group["heading"] is None
-    [porch] = group["projects"]
+    [porch] = view["projects"]
     assert (porch["title"], porch["total"], porch["progress"]) == (
         "Paint the porch",
         0,
@@ -72,31 +67,10 @@ async def test_a_new_project_shows_with_no_priority_list(work: WorkApi) -> None:
     )
 
 
-async def test_the_readers_list_orders_the_projects(work: WorkApi) -> None:
-    roof = await work.create("project", "Roof")
+async def test_priority_orders_the_projects(work: WorkApi) -> None:
     await work.create("project", "Porch")
-    await work.post(
-        "/priority-lists", {"steps": [{"text": "Alice's step", "item_ids": [roof]}]}
-    )
-    bob = await login_as_bob(work.client)
-    view = (await work.client.get("/api/v1/work", auth=bob)).json()
-    assert [
-        (g["heading"], [p["title"] for p in g["projects"]]) for g in view["projects"]
-    ] == [
-        ("Alice's step", ["Roof"]),
-        ("Other projects", ["Porch"]),
-    ]
-    await work.client.post(
-        "/api/v1/work/priority-lists",
-        json={"steps": [{"text": "Bob's step"}]},
-        auth=bob,
-    )
-    view = (await work.client.get("/api/v1/work", auth=bob)).json()
-    assert [g["heading"] for g in view["projects"]] == ["Bob's step", "Other projects"]
-    assert [g["heading"] for g in (await work.get(""))["projects"]] == [
-        "Alice's step",
-        "Other projects",
-    ]
+    await work.create("project", "Roof", priority="must")
+    assert [p["title"] for p in (await work.get(""))["projects"]] == ["Roof", "Porch"]
 
 
 async def test_the_page_gets_every_line_of_a_long_section(work: WorkApi) -> None:

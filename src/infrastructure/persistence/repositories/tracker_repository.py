@@ -27,8 +27,6 @@ from src.domain.entities.work import (
     Party,
     Phase,
     Place,
-    PriorityList,
-    PriorityStep,
     TrackerChange,
     WorkCapture,
     WorkItem,
@@ -42,9 +40,6 @@ from src.infrastructure.persistence.models.work_models import (
     NoticeEventModel,
     PartyModel,
     PlaceModel,
-    PriorityListModel,
-    PriorityListStepItemModel,
-    PriorityListStepModel,
     TrackerChangeModel,
     WorkCaptureModel,
     WorkItemDateModel,
@@ -475,91 +470,6 @@ class PhaseRepository(_TrackerRepository[Phase, WorkPhaseModel]):
             WorkPhaseModel.position, func.lower(WorkPhaseModel.name), WorkPhaseModel.id
         )
         return await self._many(stmt)
-
-
-class PriorityListRepository:
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
-
-    async def list_all(self) -> list[PriorityList]:
-        lists = (
-            (
-                await self._session.execute(
-                    select(PriorityListModel).order_by(
-                        PriorityListModel.written_at.desc(), PriorityListModel.id
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-        steps = (
-            (
-                await self._session.execute(
-                    select(PriorityListStepModel).order_by(
-                        PriorityListStepModel.position
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-        links = (
-            (await self._session.execute(select(PriorityListStepItemModel)))
-            .scalars()
-            .all()
-        )
-        items_by_step: dict[str, list[UUID]] = {}
-        for link in links:
-            items_by_step.setdefault(link.step_id, []).append(UUID(link.item_id))
-        steps_by_list: dict[str, list[PriorityStep]] = {}
-        for s in steps:
-            steps_by_list.setdefault(s.list_id, []).append(
-                PriorityStep(
-                    id=UUID(s.id),
-                    position=s.position,
-                    text=s.text,
-                    item_ids=tuple(sorted(items_by_step.get(s.id, []), key=str)),
-                )
-            )
-        return [
-            PriorityList(
-                id=UUID(m.id),
-                writer_person_id=UUID(m.writer_person_id),
-                written_at=datetime.fromisoformat(m.written_at),
-                steps=tuple(steps_by_list.get(m.id, [])),
-            )
-            for m in lists
-        ]
-
-    async def add(self, entity: PriorityList) -> PriorityList:
-        self._session.add(
-            PriorityListModel(
-                id=str(entity.id),
-                writer_person_id=str(entity.writer_person_id),
-                written_at=entity.written_at.isoformat(),
-            )
-        )
-        await self._session.flush()
-        for step in entity.steps:
-            self._session.add(
-                PriorityListStepModel(
-                    id=str(step.id),
-                    list_id=str(entity.id),
-                    position=step.position,
-                    text=step.text,
-                )
-            )
-        await self._session.flush()
-        for step in entity.steps:
-            for item_id in step.item_ids:
-                self._session.add(
-                    PriorityListStepItemModel(
-                        step_id=str(step.id), item_id=str(item_id)
-                    )
-                )
-        await self._session.flush()
-        return entity
 
 
 class TrackerChangeRepository(_TrackerRepository[TrackerChange, TrackerChangeModel]):

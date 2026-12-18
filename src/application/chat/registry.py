@@ -689,7 +689,6 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "choose_options",
             "confirm_decision",
             "reopen_decision",
-            "create_priority_list",
         ),
         "The tracker's structural writes are made on the Work pages, beside the rules"
         " and the history. Chat changes an item's fields or adds one.",
@@ -711,7 +710,6 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
         (
             "first_view",
             "history_in_words",
-            "list_priority_lists",
             "area_view",
             "area_trends",
             "cost_lines_for",

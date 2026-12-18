@@ -197,12 +197,6 @@ async function seed(tag: string): Promise<Seeded> {
       miss_cost: "Apply again",
     },
   });
-  await post(alice, "/work/priority-lists", {
-    steps: [
-      { text: t("Get the shed going"), item_ids: [shed] },
-      { text: t("Chase the fence"), item_ids: [fence] },
-    ],
-  });
   return { shed, fence, pad, decision, t };
 }
 
@@ -247,7 +241,6 @@ for (const vp of VIEWPORTS) {
       await expect(needs).toContainText("No answer yet: ask again?");
       await expect(section(page, "To decide")).toContainText("Ours to decide");
       const projects = section(page, "Projects");
-      await expect(projects).toContainText(data.t("Get the shed going"));
       await expect(projects).toContainText(data.t("Build the shed"));
       // No task done yet: no bar, and no "0 of n".
       await expect(projects).not.toContainText(/\b0 of \d+ tasks? done/);
@@ -282,25 +275,6 @@ for (const vp of VIEWPORTS) {
             }),
         ).toBeVisible();
       }
-    });
-
-    test("a new priority list replaces the shown one", async () => {
-      await page.goto("/work");
-      await page.getByRole("button", { name: "Write a new list" }).click();
-      const dialog = page.getByRole("dialog");
-      await page.getByRole("button", { name: "Remove step 2" }).click();
-      await page
-        .getByLabel("Step 1", { exact: true })
-        .fill(data.t("Paint the porch"));
-      await shoot(page, "priority-form", vp.name);
-      await dialog.getByRole("button", { name: "Save the list" }).click();
-      const projects = section(page, "Projects");
-      await expect(projects).toContainText(data.t("Paint the porch"));
-      await expect(projects).not.toContainText(data.t("Get the shed going"));
-      await expect(
-        page.getByText(/^Projects follow Alice's priority list/),
-      ).toBeVisible();
-      await noRef(page);
     });
 
     test("choosing an option turns on its work and drops the others", async () => {

@@ -13,8 +13,9 @@ The rule, in order; the page shows it as served:
    confirmation ("Your move"). Shared open decisions (either or both decide) are one
    "Ours to decide" line that opens to the list; blocked decisions are a count.
 3. Projects. Every open project with its status, its forecast, and a bar of its tasks
-   done. The reader's newest priority list (else the newest by anyone) orders them, step
-   by step; the rest follow, underway first, then by forecast.
+   done, in order of phase, then priority (must, should, could, won't), then underway
+   first, then by forecast. A project with no phase or no priority comes after those
+   with one.
    A project with no done task shows no bar: closed work may not have been imported.
 4. Waiting on others, and firm dues, for both people.
 5. Finished and agreed: the Done projects, each with when it was closed (when a person
@@ -44,9 +45,9 @@ from src.application.use_cases.work.undo import agent_changes_for, handling
 from src.domain.entities.work import (
     BOTH,
     NOT_RECORDED,
+    PRIORITIES,
     UNFINISHED_STATUSES,
     DateKind,
-    PriorityList,
     TrackerChange,
     WorkCapture,
     WorkItem,
@@ -139,15 +140,6 @@ class FinishedLine:
 
 
 @define(frozen=True, slots=True)
-class ProjectGroup:
-    """One step of the priority list with its projects, then the other projects under
-    "Other projects" (no heading when there is no list)."""
-
-    heading: str | None
-    projects: tuple[ProjectLine, ...]
-
-
-@define(frozen=True, slots=True)
 class OthersCaptures:
     """The other person's open captures behind one line ("3 of Bob's to file");
     ``whose`` marks each of them ("Bob's")."""
@@ -176,10 +168,7 @@ class FirstView:
     ours_to_decide: tuple[Line, ...]
     # The decisions left out because they wait on other items, in words.
     blocked_decisions: str | None
-    priority_list: PriorityList | None
-    # Which list orders the projects, in words.
-    priority_note: str
-    projects: tuple[ProjectGroup, ...]
+    projects: tuple[ProjectLine, ...]
     waiting: tuple[Line, ...]
     firm_dues: tuple[Line, ...]
     finished: tuple[FinishedLine, ...]
@@ -749,37 +738,27 @@ def _project_line(words: Words, project: WorkItem) -> ProjectLine:
     )
 
 
-def _projects(words: Words, newest: PriorityList | None) -> tuple[ProjectGroup, ...]:
-    """Each step of the list with its open projects, then the other open projects."""
+def _projects(words: Words) -> tuple[ProjectLine, ...]:
+    """The open projects by phase, then priority, then underway first, then forecast."""
     read = words.read
-    open_projects = {
-        i.id: i
-        for i in read.items.values()
-        if i.type == "project" and i.status in UNFINISHED_STATUSES
-    }
-    groups: list[ProjectGroup] = []
-    listed: set[UUID] = set()
-    for step in newest.steps if newest else ():
-        named = [open_projects[i] for i in step.item_ids if i in open_projects]
-        listed.update(p.id for p in named)
-        groups.append(
-            ProjectGroup(step.text, tuple(_project_line(words, p) for p in named))
-        )
-    order = {"underway": 0, "not_started": 1}
-    rest = sorted(
-        (p for p in open_projects.values() if p.id not in listed),
+    phase_rank = {p.id: n for n, p in enumerate(read.phases)}
+    last = len(phase_rank)
+    state_rank = {"underway": 0, "not_started": 1}
+    projects = sorted(
+        (
+            i
+            for i in read.items.values()
+            if i.type == "project" and i.status in UNFINISHED_STATUSES
+        ),
         key=lambda p: (
-            order.get(read.views[p.id].state, 2),
+            phase_rank.get(p.phase_id, last) if p.phase_id else last,
+            PRIORITIES.index(p.priority) if p.priority else len(PRIORITIES),
+            state_rank.get(read.views[p.id].state, 2),
             read.views[p.id].forecast or date.max,
             p.title,
         ),
     )
-    if rest or not groups:
-        heading = "Other projects" if groups else None
-        groups.append(
-            ProjectGroup(heading, tuple(_project_line(words, p) for p in rest))
-        )
-    return tuple(groups)
+    return tuple(_project_line(words, p) for p in projects)
 
 
 def _imported(words: Words) -> str | None:
@@ -870,10 +849,6 @@ async def first_view(
     read = read or await read_tracker(uow)
     words = Words(read, person_id)
     captures = await uow.captures.list_all()
-    lists = sorted(read.priority_lists, key=lambda lst: lst.written_at, reverse=True)
-    newest = next(
-        (lst for lst in lists if lst.writer_person_id == person_id), None
-    ) or (lists[0] if lists else None)
     needs_you = _needs_you(words)
     mine, ours, blocked = _decisions(words)
     shown = {line.item.id for line in (*needs_you, *mine, *ours)}
@@ -906,14 +881,7 @@ async def first_view(
             if blocked
             else None
         ),
-        priority_list=newest,
-        priority_note=(
-            f"Projects follow {read.names.get(newest.writer_person_id, 'a')}'s priority "
-            f"list of {words.day(newest.written_at)}."
-            if newest
-            else "No priority list orders the projects yet."
-        ),
-        projects=_projects(words, newest),
+        projects=_projects(words),
         waiting=waiting,
         firm_dues=dues,
         finished=_finished(words),

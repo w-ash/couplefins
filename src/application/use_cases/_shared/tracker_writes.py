@@ -52,7 +52,6 @@ ITEM_PLACES: Final = "work_item_places"
 PARTIES: Final = "parties"
 PLACES: Final = "places"
 PHASES: Final = "work_phases"
-PRIORITY_LISTS: Final = "priority_lists"
 CAPTURES: Final = "work_captures"
 CAPTURE_NOT_YOURS: Final = "This capture is another person's"
 

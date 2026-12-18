@@ -2,7 +2,6 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type {
   CaptureOut,
-  CreatePriorityListRequest,
   DismissCaptureRequest,
   FileCaptureRequest,
 } from "@/api/generated/model";
@@ -16,14 +15,7 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import {
-  IDS,
-  makeFirstView,
-  makeItem,
-  makeLine,
-  makeTracker,
-  serveWork,
-} from "@/test/work-fixtures";
+import { IDS, makeFirstView, makeLine, serveWork } from "@/test/work-fixtures";
 import { WorkPage } from "./WorkPage";
 
 const CAPTURE: CaptureOut = {
@@ -83,7 +75,11 @@ describe("WorkPage", () => {
     expect(within(decide).getByText("Gate colour")).toBeInTheDocument();
 
     const projects = region("Projects");
-    expect(projects).toHaveTextContent("Get the shed going");
+    expect(
+      within(projects)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Build the shed", "Fix the fence"]);
     expect(projects).toHaveTextContent("1 of 4 tasks done");
     expect(projects).toHaveTextContent(
       "Not started · Not known: 1 task has no date",
@@ -94,15 +90,12 @@ describe("WorkPage", () => {
     expect(
       within(projects).getByRole("button", { name: "Add a project" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Projects follow Alice's priority list of Dec 9."),
-    ).toBeInTheDocument();
     expect(region("Waiting on others")).toHaveTextContent(
       "Waits on Oak Fence Co, asked Dec 1",
     );
     expect(screen.getByRole("link", { name: "Views" })).toHaveAttribute(
       "href",
-      "/work/map",
+      "/work/places",
     );
   });
 
@@ -263,7 +256,7 @@ describe("WorkPage", () => {
     expect(link).toHaveAttribute("href", "/work/review");
   });
 
-  it("folds empty sections into one line, and offers a first list", async () => {
+  it("folds empty sections into one line", async () => {
     serveWork({
       firstView: makeFirstView({
         needs_you: [],
@@ -271,8 +264,6 @@ describe("WorkPage", () => {
         ours_to_decide: [],
         blocked_decisions: null,
         waiting: [],
-        priority_list: null,
-        priority_note: "No priority list orders the projects yet.",
         none_recorded:
           "None recorded: work for you, decisions for you, waits on others, firm dues.",
         imported: "3 statuses come from the import of Dec 11, not yet checked.",
@@ -295,104 +286,7 @@ describe("WorkPage", () => {
     for (const name of ["Needs you", "To decide", "Waiting on others"]) {
       expect(region(name, false)).toBeNull();
     }
-    expect(
-      screen.getByRole("button", { name: "Write one" }),
-    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /held for you/ })).toBeNull();
-  });
-
-  it("writes a new priority list, which replaces the shown one", async () => {
-    let posted: CreatePriorityListRequest | undefined;
-    serveWork();
-    server.use(
-      http.post("/api/v1/work/priority-lists", async ({ request }) => {
-        posted = (await request.json()) as CreatePriorityListRequest;
-        serveWork({
-          firstView: makeFirstView({
-            projects: [{ heading: "Paint the porch", projects: [] }],
-          }),
-        });
-        return HttpResponse.json({}, { status: 201 });
-      }),
-    );
-    const user = userEvent.setup();
-    renderWithProviders(<WorkPage />);
-
-    await user.click(
-      await screen.findByRole("button", { name: "Write a new list" }),
-    );
-    const step = await screen.findByLabelText("Step 1");
-    expect(step).toHaveValue("Get the shed going");
-    await user.clear(step);
-    await user.type(step, "Paint the porch");
-    await user.click(
-      screen.getByRole("button", { name: "Remove Build the shed from step 1" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Save the list" }));
-
-    await waitFor(() =>
-      expect(posted).toEqual({
-        steps: [{ text: "Paint the porch", item_ids: [] }],
-      }),
-    );
-    await waitFor(() =>
-      expect(region("Projects")).toHaveTextContent("Paint the porch"),
-    );
-    expect(region("Projects")).not.toHaveTextContent("Get the shed going");
-  });
-
-  it("adds an open project to a step from one select, leaving closed ones out", async () => {
-    let posted: CreatePriorityListRequest | undefined;
-    const tracker = makeTracker();
-    tracker.items.push(
-      makeItem({
-        id: IDS.fence,
-        type: "project",
-        title: "Fix the fence",
-        parent_id: null,
-      }),
-      makeItem({
-        id: "10000000-0000-0000-0000-0000000000aa",
-        type: "project",
-        title: "Paint the porch",
-        parent_id: null,
-        status: "done",
-        state: "done",
-        resolved: true,
-      }),
-    );
-    serveWork({ tracker });
-    server.use(
-      http.post("/api/v1/work/priority-lists", async ({ request }) => {
-        posted = (await request.json()) as CreatePriorityListRequest;
-        return HttpResponse.json({}, { status: 201 });
-      }),
-    );
-    const user = userEvent.setup();
-    renderWithProviders(<WorkPage />);
-
-    await user.click(
-      await screen.findByRole("button", { name: "Write a new list" }),
-    );
-    const add = await screen.findByLabelText("Add a project to step 1");
-    const choices = within(add)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
-    expect(choices).toEqual(["Add a project", "Fix the fence"]);
-
-    await user.selectOptions(add, "Fix the fence");
-    expect(
-      screen.getByRole("button", { name: "Remove Fix the fence from step 1" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Add a project to step 1")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Save the list" }));
-    await waitFor(() =>
-      expect(posted).toEqual({
-        steps: [
-          { text: "Get the shed going", item_ids: [IDS.shed, IDS.fence] },
-        ],
-      }),
-    );
   });
 
   it("files a capture from the daily notice as a task under a project", async () => {

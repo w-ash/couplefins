@@ -149,6 +149,7 @@ if TYPE_CHECKING:
         HistoryEntry,
         MovedWords,
     )
+    from src.application.use_cases.work.notices import NoticeSection
     from src.domain.insights import GroupComparison, SpendingFlowCell
     from src.domain.ledger import LedgerMonth
 
@@ -164,6 +165,7 @@ if TYPE_CHECKING:
     MovedWords.current_value
     HistoryEntry.headline
     History.agents_note
+    NoticeSection.heading  # also NoticeSectionOut.heading, by name
     GroupComparison.current_month_amount
     GroupComparison.trailing_average
     SpendingFlowCell.source_kind

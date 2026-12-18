@@ -165,34 +165,6 @@ class WorkItemPlaceModel(Base):
     ended_change_id: Mapped[str | None] = mapped_column(String, _fk("tracker_changes"))
 
 
-class PriorityListModel(Base):
-    __tablename__ = "priority_lists"
-
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    writer_person_id: Mapped[str] = mapped_column(
-        String, _fk("persons"), nullable=False
-    )
-    written_at: Mapped[str] = mapped_column(String, nullable=False)
-
-
-class PriorityListStepModel(Base):
-    __tablename__ = "priority_list_steps"
-
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    list_id: Mapped[str] = mapped_column(String, _fk("priority_lists"), nullable=False)
-    position: Mapped[int] = mapped_column(Integer, nullable=False)
-    text: Mapped[str] = mapped_column(String, nullable=False)
-
-
-class PriorityListStepItemModel(Base):
-    __tablename__ = "priority_list_step_items"
-
-    step_id: Mapped[str] = mapped_column(
-        String, _fk("priority_list_steps"), primary_key=True
-    )
-    item_id: Mapped[str] = mapped_column(String, _fk("work_items"), primary_key=True)
-
-
 class WorkCaptureModel(Base):
     __tablename__ = "work_captures"
 

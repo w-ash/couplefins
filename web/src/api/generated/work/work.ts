@@ -33,7 +33,6 @@ import type {
   CreateItemRequest,
   CreatePartyRequest,
   CreatePlaceRequest,
-  CreatePriorityListRequest,
   DismissCaptureRequest,
   FileCaptureRequest,
   FirstViewResponse,
@@ -45,7 +44,6 @@ import type {
   MoveItemRequest,
   PartyResponse,
   PlaceResponse,
-  PriorityListResponse,
   ProjectPageResponse,
   SetDateRequest,
   TrackerResponse,
@@ -99,191 +97,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getGetPriorityListsUrl = () => {
-
-
-
-
-  return `/api/v1/work/priority-lists`
-}
-
-/**
- * Every priority list, newest first; the first is the one that orders the first view.
- * @summary Get Priority Lists
- */
-export const getPriorityLists = async ( options?: Parameters<typeof customFetch>[1]): Promise<PriorityListResponse[]> => {
-
-  return customFetch<PriorityListResponse[]>(getGetPriorityListsUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetPriorityListsQueryKey = () => {
-    return [
-    `/api/v1/work/priority-lists`
-    ] as const;
-    }
-
-
-export const getGetPriorityListsQueryOptions = <TData = Awaited<ReturnType<typeof getPriorityLists>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriorityLists>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetPriorityListsQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPriorityLists>>> = ({ signal }) => getPriorityLists({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPriorityLists>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetPriorityListsQueryResult = NonNullable<Awaited<ReturnType<typeof getPriorityLists>>>
-export type GetPriorityListsQueryError = unknown
-
-
-/**
- * Every priority list, newest first; the first is the one that orders the first view.
- * @summary Get Priority Lists
- */
-export function useGetPriorityLists<TData = Awaited<ReturnType<typeof getPriorityLists>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriorityLists>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getPriorityLists>>,
-          TError,
-          Awaited<ReturnType<typeof getPriorityLists>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Every priority list, newest first; the first is the one that orders the first view.
- * @summary Get Priority Lists
- */
-export function useGetPriorityLists<TData = Awaited<ReturnType<typeof getPriorityLists>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriorityLists>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getPriorityLists>>,
-          TError,
-          Awaited<ReturnType<typeof getPriorityLists>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Every priority list, newest first; the first is the one that orders the first view.
- * @summary Get Priority Lists
- */
-export function useGetPriorityLists<TData = Awaited<ReturnType<typeof getPriorityLists>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriorityLists>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Every priority list, newest first; the first is the one that orders the first view.
- * @summary Get Priority Lists
- */
-export function useGetPriorityLists<TData = Awaited<ReturnType<typeof getPriorityLists>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriorityLists>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetPriorityListsQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const getCreatePriorityListUrl = () => {
-
-
-
-
-  return `/api/v1/work/priority-lists`
-}
-
-/**
- * @summary Create Priority List
- */
-export const createPriorityList = async (createPriorityListRequest: CreatePriorityListRequest, options?: Parameters<typeof customFetch>[1]): Promise<PriorityListResponse> => {
-
-  return customFetch<PriorityListResponse>(getCreatePriorityListUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createPriorityListRequest)
-  }
-);}
-
-
-
-
-
-export const getCreatePriorityListMutationKey = () => ['createPriorityList'] as const;
-
-export const getCreatePriorityListMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPriorityList>>, TError,CreatePriorityListMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createPriorityList>>, TError,CreatePriorityListMutationVariables, TContext> => {
-
-const mutationKey = getCreatePriorityListMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPriorityList>>, CreatePriorityListMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  createPriorityList(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CreatePriorityListMutationResult = NonNullable<Awaited<ReturnType<typeof createPriorityList>>>
-    export type CreatePriorityListMutationBody = CreatePriorityListRequest
-    export type CreatePriorityListMutationError = HTTPValidationError
-    export type CreatePriorityListMutationVariables = {data: CreatePriorityListRequest}
-
-    /** @summary Create Priority List */
-export const useCreatePriorityList = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPriorityList>>, TError,CreatePriorityListMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createPriorityList>>,
-        TError,
-        CreatePriorityListMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCreatePriorityListMutationOptions(options), queryClient);
-    }
-    export const getGetFirstViewUrl = () => {
+export const getGetFirstViewUrl = () => {
 
 
 

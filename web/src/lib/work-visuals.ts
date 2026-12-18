@@ -1,24 +1,18 @@
 /**
- * The Work views (map, decision tree, timeline, places, area trends) as pure data:
+ * The Work views (decision tree, places, area trends) as pure data:
  * each function takes the tracker's own records and returns what a view draws.
  */
 
 import dagre from "@dagrejs/dagre";
 import type {
-  DateKind,
   PlaceResponse,
   TrendPointResponse,
   WorkItemResponse,
 } from "@/api/generated/model";
-import { localISODate } from "@/lib/format";
 import { itemPath, type TrackerIndex } from "@/lib/work";
 
 /** Statuses that make a link to the item a broken link. */
 const GONE = new Set(["dropped", "merged"]);
-
-export function dateOf(item: WorkItemResponse, kind: DateKind): string | null {
-  return item.dates.find((d) => d.kind === kind)?.value ?? null;
-}
 
 /** The project an item sits under, through its parents; null for a project or loose item. */
 export function projectIdOf(
@@ -90,113 +84,6 @@ export function graphOf(
     }
   }
   return { items, edges };
-}
-
-/**
- * The items the map shows. With no project: all open work (items not resolved). With a
- * project: the project and its open work. Each adds the items it waits on and the items
- * above every one, and a project adds the open items its work holds up.
- */
-export function mapItems(
-  index: TrackerIndex,
-  projectId?: string | null,
-): WorkItemResponse[] {
-  const all = [...index.items.values()];
-  const project = projectId ? index.items.get(projectId) : undefined;
-  const seeds = project
-    ? [
-        project,
-        ...index
-          .descendants(project.id)
-          .map((d) => d.item)
-          .filter((i) => !i.resolved),
-      ]
-    : all.filter((i) => !i.resolved);
-  const shown = new Map(seeds.map((i) => [i.id, i]));
-  const add = (id: string | null) => {
-    const item = id ? index.items.get(id) : undefined;
-    if (item) shown.set(item.id, item);
-  };
-  for (const item of seeds) item.blocker_ids.forEach(add);
-  if (project) {
-    const ids = new Set(seeds.map((i) => i.id));
-    for (const item of all) {
-      if (!item.resolved && item.blocker_ids.some((b) => ids.has(b))) {
-        add(item.id);
-      }
-    }
-  }
-  for (const item of [...shown.values()]) {
-    let parent = item.parent_id;
-    while (parent && !shown.has(parent)) {
-      add(parent);
-      parent = index.items.get(parent)?.parent_id ?? null;
-    }
-  }
-  return [...shown.values()].sort((a, b) =>
-    a.created_at.localeCompare(b.created_at),
-  );
-}
-
-export interface WordsLink {
-  item: WorkItemResponse;
-  broken: boolean;
-}
-
-export interface WordsRow {
-  item: WorkItemResponse;
-  /** What the item waits on. */
-  after: WordsLink[];
-  /** What waits on the item. */
-  holdsUp: WordsLink[];
-}
-
-/**
- * The map in words: each open item in scope (one project's work, or all open work) with
- * what it waits on and what waits on it. An item comes after the items it waits on, so
- * a chain reads down the list; otherwise the map's order holds.
- */
-export function linksInWords(
-  graph: MapGraph,
-  index: TrackerIndex,
-  projectId: string | null,
-): WordsRow[] {
-  const items = new Map(graph.items.map((i) => [i.id, i]));
-  const rows = new Map<string, WordsRow>();
-  for (const item of graph.items) {
-    const outside =
-      projectId &&
-      item.id !== projectId &&
-      projectIdOf(index, item) !== projectId;
-    if (item.resolved || outside) continue;
-    rows.set(item.id, { item, after: [], holdsUp: [] });
-  }
-  for (const edge of graph.edges) {
-    if (edge.kind !== "blocker") continue;
-    const from = items.get(edge.from);
-    const to = items.get(edge.to);
-    if (!from || !to) continue;
-    rows.get(to.id)?.after.push({ item: from, broken: edge.broken });
-    rows.get(from.id)?.holdsUp.push({ item: to, broken: edge.broken });
-  }
-  // The project itself is a row only for the links it has of its own.
-  const project = projectId ? rows.get(projectId) : undefined;
-  if (project && !project.after.length && !project.holdsUp.length) {
-    rows.delete(project.item.id);
-  }
-  const ordered: WordsRow[] = [];
-  const placed = new Set<string>();
-  const place = (row: WordsRow) => {
-    if (placed.has(row.item.id)) return;
-    placed.add(row.item.id);
-    for (const link of row.after) {
-      const before = rows.get(link.item.id);
-      if (before) place(before);
-    }
-    ordered.push(row);
-  };
-  rows.forEach(place);
-  return ordered;
 }
 
 /** One decision, its options, and each option's work, whatever their status. */
@@ -317,141 +204,6 @@ export function layoutGraph(
       ...edge,
       points: g.edge(edge.from, edge.to, edge.kind).points ?? [],
     })),
-  };
-}
-
-// -- The timeline: six weeks of dated work against the baseline --
-
-export const TIMELINE_DAYS = 42;
-const DAY_MS = 86_400_000;
-
-function dayNumber(iso: string): number {
-  const [y, m, d] = iso.split("-").map(Number);
-  return Date.UTC(y, m - 1, d) / DAY_MS;
-}
-
-function isoOfDay(day: number): string {
-  return new Date(day * DAY_MS).toISOString().slice(0, 10);
-}
-
-export interface DateMove {
-  kind: "start" | "finish";
-  baseline: string;
-  now: string;
-  /** Days later than the baseline; negative when earlier. */
-  days: number;
-}
-
-export interface TimelineRow {
-  item: WorkItemResponse;
-  /** Days from the window's first day; either may fall outside the window. */
-  from: number;
-  to: number;
-  /** A task with no length: start equals finish, or a finish and no start. */
-  milestone: boolean;
-  booked: number | null;
-  moves: DateMove[];
-  /** The baseline span, when a date moved. */
-  baseline: { from: number; to: number } | null;
-}
-
-export interface Timeline {
-  /** The Monday the window starts. */
-  start: string;
-  /** Each week's Monday. */
-  weeks: string[];
-  today: number;
-  rows: TimelineRow[];
-  /** Open tasks with no date at all: counted, not drawn. */
-  undated: number;
-  /** Open items dated only outside the window. */
-  outside: number;
-}
-
-/** The local date of a timestamp, as `YYYY-MM-DD`. */
-export function dayOf(timestamp: string): string {
-  return localISODate(new Date(timestamp));
-}
-
-/** Six weeks from the Monday of `today`'s week; projects first, then by date. */
-export function timelineOf(items: WorkItemResponse[], today: string): Timeline {
-  const todayNumber = dayNumber(today);
-  // Day 0 of the Unix epoch was a Thursday; Monday is 4 days on.
-  const first = todayNumber - ((todayNumber - 4 + 7) % 7);
-  const at = (iso: string) => dayNumber(iso) - first;
-  const inWindow = (from: number, to: number) =>
-    to >= 0 && from < TIMELINE_DAYS;
-  const rows: TimelineRow[] = [];
-  let undated = 0;
-  let outside = 0;
-  for (const item of items) {
-    if (GONE.has(item.status)) continue;
-    const start = dateOf(item, "start");
-    const finish = dateOf(item, "finish");
-    const begun = dateOf(item, "started") ?? start;
-    const booked = dateOf(item, "booked");
-    const span = [begun, finish, booked].filter((d): d is string => !!d);
-    if (span.length === 0) {
-      if (item.type === "task" && !item.resolved && item.state !== "inactive")
-        undated += 1;
-      continue;
-    }
-    const days = span.map(at);
-    const from = Math.min(...days);
-    const to = Math.max(...days);
-    const moves: DateMove[] = [];
-    for (const [kind, now, baseline] of [
-      ["start", start, item.baseline_start],
-      ["finish", finish, item.baseline_finish],
-    ] as const) {
-      if (now && baseline && now !== baseline) {
-        moves.push({
-          kind,
-          baseline,
-          now,
-          days: dayNumber(now) - dayNumber(baseline),
-        });
-      }
-    }
-    const baseline = moves.length
-      ? {
-          from: at(
-            item.baseline_start ?? begun ?? finish ?? (booked as string),
-          ),
-          to: at(item.baseline_finish ?? finish ?? begun ?? (booked as string)),
-        }
-      : null;
-    if (
-      !inWindow(from, to) &&
-      !(baseline && inWindow(baseline.from, baseline.to))
-    ) {
-      if (!item.resolved) outside += 1;
-      continue;
-    }
-    rows.push({
-      item,
-      from,
-      to,
-      milestone:
-        item.type === "task" && !!finish && (!start || start === finish),
-      booked: booked ? at(booked) : null,
-      moves,
-      baseline,
-    });
-  }
-  const isProject = (row: TimelineRow) => (row.item.type === "project" ? 0 : 1);
-  rows.sort(
-    (a, b) => isProject(a) - isProject(b) || a.from - b.from || a.to - b.to,
-  );
-  return {
-    start: isoOfDay(first),
-    weeks: Array.from({ length: TIMELINE_DAYS / 7 }, (_, w) =>
-      isoOfDay(first + w * 7),
-    ),
-    today: todayNumber - first,
-    rows,
-    undated,
-    outside,
   };
 }
 

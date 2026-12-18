@@ -7,10 +7,9 @@
 import type { CaptureOut } from './captureOut.ts';
 import type { FinishedProject } from './finishedProject.ts';
 import type { FirstViewLine } from './firstViewLine.ts';
-import type { FirstViewProjectGroup } from './firstViewProjectGroup.ts';
+import type { FirstViewProject } from './firstViewProject.ts';
 import type { HandledCaptureOut } from './handledCaptureOut.ts';
 import type { OthersCapturesOut } from './othersCapturesOut.ts';
-import type { PriorityListResponse } from './priorityListResponse.ts';
 
 /**
  * The first view, in the order the page shows it (``first_view``'s rule).
@@ -21,9 +20,7 @@ export interface FirstViewResponse {
   to_decide: FirstViewLine[];
   ours_to_decide: FirstViewLine[];
   blocked_decisions: string | null;
-  priority_list: PriorityListResponse | null;
-  priority_note: string;
-  projects: FirstViewProjectGroup[];
+  projects: FirstViewProject[];
   waiting: FirstViewLine[];
   firm_dues: FirstViewLine[];
   finished: FinishedProject[];

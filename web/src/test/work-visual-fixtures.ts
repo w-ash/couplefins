@@ -1,13 +1,8 @@
-import type {
-  AreaTrendResponse,
-  FirstViewResponse,
-  ItemDateResponse,
-  TrackerResponse,
-} from "@/api/generated/model";
+import type { AreaTrendResponse, TrackerResponse } from "@/api/generated/model";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
-import { makeFirstView, makeItem } from "@/test/work-fixtures";
+import { makeItem } from "@/test/work-fixtures";
 
-/** Invented work for the Work views: a chain across projects, dated work, a decision. */
+/** Invented work for the Work views: a chain across projects, places, a decision. */
 export const V = {
   shed: "70000000-0000-0000-0000-000000000001",
   pad: "70000000-0000-0000-0000-000000000002",
@@ -17,10 +12,6 @@ export const V = {
   oldPaint: "70000000-0000-0000-0000-000000000006",
   door: "70000000-0000-0000-0000-000000000007",
   oldDoor: "70000000-0000-0000-0000-000000000008",
-  frame: "70000000-0000-0000-0000-000000000009",
-  inspect: "70000000-0000-0000-0000-00000000000a",
-  later: "70000000-0000-0000-0000-00000000000b",
-  loose: "70000000-0000-0000-0000-00000000000c",
   beds: "70000000-0000-0000-0000-000000000010",
   raised: "70000000-0000-0000-0000-000000000011",
   spiral: "70000000-0000-0000-0000-000000000012",
@@ -32,20 +23,6 @@ export const V = {
   bench: "80000000-0000-0000-0000-000000000002",
   garage: "80000000-0000-0000-0000-000000000003",
 };
-
-/** Today in every fixture: a Thursday, so the six weeks run Dec 7 to Jan 17. */
-export const TODAY = "2026-12-10";
-
-function dates(
-  values: Partial<Record<ItemDateResponse["kind"], string>>,
-): ItemDateResponse[] {
-  return Object.entries(values).map(([kind, value]) => ({
-    kind: kind as ItemDateResponse["kind"],
-    value,
-    source: "the plan",
-    confirmed_on: null,
-  }));
-}
 
 let order = 0;
 function at(): string {
@@ -72,11 +49,9 @@ export function makeVisualTracker(): TrackerResponse {
       parent_id: null,
       state: "underway",
       owner_person_id: BOB_ID,
-      // Runs past both edges of the six weeks.
-      dates: dates({ start: "2026-11-20", finish: "2027-02-01" }),
       created_at: at(),
     }),
-    // A task waiting on another project's finish, with a date moved from its baseline.
+    // A task waiting on another project.
     makeItem({
       id: V.pad,
       title: "Pour the pad",
@@ -84,9 +59,6 @@ export function makeVisualTracker(): TrackerResponse {
       state: "blocked",
       blocker_ids: [V.fence],
       place_ids: [V.yard],
-      dates: dates({ start: "2026-12-14", finish: "2026-12-20" }),
-      baseline_start: "2026-12-14",
-      baseline_finish: "2026-12-16",
       created_at: at(),
     }),
     makeItem({
@@ -134,42 +106,6 @@ export function makeVisualTracker(): TrackerResponse {
       blocker_ids: [V.oldDoor],
       created_at: at(),
     }),
-    // Milestones: a finish with no start, and a start equal to its finish.
-    makeItem({
-      id: V.frame,
-      title: "Frame done",
-      parent_id: V.shed,
-      state: "ready",
-      dates: dates({ finish: "2026-12-22" }),
-      baseline_finish: "2026-12-22",
-      created_at: at(),
-    }),
-    makeItem({
-      id: V.inspect,
-      title: "Inspection",
-      parent_id: V.shed,
-      state: "ready",
-      dates: dates({ start: "2027-01-05", finish: "2027-01-05" }),
-      baseline_start: "2027-01-05",
-      baseline_finish: "2027-01-05",
-      created_at: at(),
-    }),
-    // A milestone after the six weeks, and a task with no dates.
-    makeItem({
-      id: V.later,
-      title: "Final walk-through",
-      parent_id: V.shed,
-      state: "ready",
-      dates: dates({ finish: "2027-02-20" }),
-      created_at: at(),
-    }),
-    makeItem({
-      id: V.loose,
-      title: "Sort the screws",
-      parent_id: V.shed,
-      state: "ready",
-      created_at: at(),
-    }),
     // A "pick any" decision: one option chosen, one pending, one dropped.
     makeItem({
       id: V.beds,
@@ -189,9 +125,8 @@ export function makeVisualTracker(): TrackerResponse {
       status: "decided",
       state: "decided",
       resolved: true,
-      // Settled: at no place's open work, and no open item outside the six weeks.
+      // Settled: at no place's open work.
       place_ids: [V.garage],
-      dates: dates({ finish: "2027-03-01" }),
       created_at: at(),
     }),
     makeItem({
@@ -237,7 +172,7 @@ export function makeVisualTracker(): TrackerResponse {
     }),
   ];
   return {
-    as_of: `${TODAY}T12:00:00Z`,
+    as_of: "2026-12-10T12:00:00Z",
     items,
     links: items.flatMap((i) =>
       i.blocker_ids.map((b, n) => ({
@@ -271,31 +206,6 @@ export function makeVisualTracker(): TrackerResponse {
       },
     ],
   };
-}
-
-/** The first view's projects for the visual tracker: the fence first, then the shed. */
-export function makeVisualFirstView(): FirstViewResponse {
-  const project = (id: string, title: string) => ({
-    id,
-    title,
-    meta: "Underway",
-    late: false,
-    done: 0,
-    total: 1,
-    progress: "0 of 1 task done",
-    flag: null,
-  });
-  return makeFirstView({
-    projects: [
-      {
-        heading: null,
-        projects: [
-          project(V.fence, "Fix the fence"),
-          project(V.shed, "Build the shed"),
-        ],
-      },
-    ],
-  });
 }
 
 /** Two areas: the yard drifting to 7% over budget, the kitchen under it. */

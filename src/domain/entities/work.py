@@ -1,5 +1,5 @@
-"""The work tracker's records: items, their dates and links, parties, places, priority
-lists, and the change log.
+"""The work tracker's records: items, their dates and links, parties, places, phases,
+and the change log.
 
 An item is one kind with a ``type``: a project (work toward one result), a task (work one
 party does; a milestone is a task with no length), a decision (a question, "pick one" or
@@ -505,34 +505,6 @@ class ItemPlace:
     item_id: UUID
     place_id: UUID
     ended_change_id: UUID | None = None
-
-
-@define(frozen=True, slots=True, kw_only=True)
-class PriorityStep:
-    """One step of a priority list in the writer's words, and the items it names."""
-
-    id: UUID
-    position: int
-    text: str
-    item_ids: tuple[UUID, ...] = ()
-
-    def __attrs_post_init__(self) -> None:
-        if not self.text.strip():
-            raise ValueError("A step needs words")
-
-
-@define(frozen=True, slots=True, kw_only=True)
-class PriorityList:
-    """A person's dated, ordered steps. Never edited: a new list replaces the shown one."""
-
-    id: UUID
-    writer_person_id: UUID
-    written_at: datetime
-    steps: tuple[PriorityStep, ...]
-
-    def __attrs_post_init__(self) -> None:
-        if not self.steps:
-            raise ValueError("A priority list needs at least one step")
 
 
 AGENT_LABEL_MAX: Final = 40

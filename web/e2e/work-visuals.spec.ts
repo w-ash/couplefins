@@ -1,5 +1,5 @@
 /**
- * The Work views (map, timeline, areas, places, decision tree) end to end, at phone width
+ * The Work views (areas, places, decision tree) end to end, at phone width
  * and laptop width, against a running app.
  *
  * Needs:
@@ -37,13 +37,6 @@ const WHY = { why: "Seeded for the test" };
 const RUN = Date.now().toString(36).slice(-3);
 
 let alice: APIRequestContext;
-
-async function setDate(id: string, kind: string, value: string, why: string) {
-  const res = await alice.put(`/api/v1/work/items/${id}/dates/${kind}`, {
-    data: { value, source: "the builder's plan", why },
-  });
-  expect(res.ok(), await res.text()).toBe(true);
-}
 
 test.beforeAll(async () => {
   const anon = await setupCouple();
@@ -96,7 +89,7 @@ interface Seeded {
   t: (title: string) => string;
 }
 
-/** A shed waiting on a fence, a moved date, milestones, a dropped blocker, and places. */
+/** A shed waiting on a fence, a dropped blocker, a decision, and places. */
 async function seed(width: string): Promise<Seeded> {
   // A rerun seeds new items; the run's mark keeps each title unique.
   const t = (title: string) => `${title} (${width} ${RUN})`;
@@ -120,30 +113,13 @@ async function seed(width: string): Promise<Seeded> {
     title: t("Fence quote"),
     parent_id: fence,
   });
-  await setDate(quote, "finish", daysFromNow(9), "The firm said next week");
   const pad = await item({
     type: "task",
     title: t("Pour the pad"),
     parent_id: shed,
   });
   // The first finish is the baseline; the second moves it.
-  await setDate(pad, "start", daysFromNow(4), "The plan");
-  await setDate(pad, "finish", daysFromNow(8), "The plan");
-  await setDate(pad, "finish", daysFromNow(15), "The concrete comes later");
   await post(alice, `/work/items/${pad}/links`, { ...WHY, blocker_id: fence });
-  const frame = await item({
-    type: "task",
-    title: t("Frame done"),
-    parent_id: shed,
-  });
-  await setDate(frame, "finish", daysFromNow(20), "The plan");
-  const inspect = await item({
-    type: "task",
-    title: t("Inspection"),
-    parent_id: shed,
-  });
-  await setDate(inspect, "start", daysFromNow(26), "The council's slot");
-  await setDate(inspect, "finish", daysFromNow(26), "The council's slot");
   const oldPaint = await item({
     type: "task",
     title: t("Order the old paint"),
@@ -212,71 +188,8 @@ for (const vp of VIEWPORTS) {
       await page.context().close();
     });
 
-    test("the first view links to the map, and the map words and draws the chain", async () => {
-      await page.goto("/work");
-      await page.getByRole("link", { name: "Views" }).click();
-      await expect(page).toHaveURL(/\/work\/map$/);
-      await page
-        .getByLabel("Show")
-        .selectOption({ label: data.t("Build the shed") });
-
-      await page.getByText("In words", { exact: true }).click();
-      const words = page.getByRole("list", { name: "Links in words" });
-      const row = (title: string) =>
-        words.getByRole("listitem").filter({
-          has: page.getByRole("link", {
-            name: new RegExp(`^${escapeRegExp(data.t(title))}$`),
-          }),
-        });
-      await expect(row("Pour the pad")).toContainText(
-        `After: ${data.t("Fix the fence")} (Project)`,
-      );
-      await expect(row("Paint the shed")).toContainText(
-        `After: ${data.t("Order the old paint")} (Dropped · broken link)`,
-      );
-      await shoot(page, "map-words", vp.name);
-
-      await page.getByText("Drawing", { exact: true }).click();
-      const map = page.getByRole("figure", { name: "Dependency map" });
-      await expect(map).toBeVisible();
-      await expect(
-        map.getByRole("link", {
-          name: new RegExp(`: ${escapeRegExp(data.t("Pour the pad"))},`),
-        }),
-      ).toBeAttached();
-      await expect(
-        map.locator('[data-edge][data-kind="blocker"]'),
-      ).not.toHaveCount(0);
-      await expect(map.locator('[data-edge][data-broken="true"]')).toHaveCount(
-        1,
-      );
-      await shoot(page, "map", vp.name);
-    });
-
-    test("the timeline shows the moved date and each milestone", async () => {
-      await page.getByRole("link", { name: "Timeline", exact: true }).click();
-      const list = page.getByRole("list", { name: "Dated work" });
-      const pad = list
-        .getByRole("listitem")
-        .filter({ hasText: data.t("Pour the pad") });
-      await expect(pad).toContainText("Finish moved from");
-      await expect(pad).toContainText("7 days later");
-      await expect(pad.locator('[data-mark="baseline"]')).toBeVisible();
-      for (const title of ["Frame done", "Inspection"]) {
-        const row = list
-          .getByRole("listitem")
-          .filter({ hasText: data.t(title) });
-        await expect(row).toContainText("Milestone");
-        await expect(row.locator('[data-mark="milestone"]')).toBeVisible();
-      }
-      await expect(
-        page.getByText(/open tasks? with no dates, not drawn/),
-      ).toBeVisible();
-      await shoot(page, "timeline", vp.name);
-    });
-
     test("the areas show each trend and its band", async () => {
-      await page.getByRole("link", { name: "Areas", exact: true }).click();
+      await page.goto("/work/areas");
       const yard = page.getByRole("region", { name: "Yard" });
       await expect(yard).toContainText("5–10% over");
       await expect(yard).toContainText("Forecast 7.0% over budget");

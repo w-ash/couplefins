@@ -10,7 +10,6 @@ import type { ExportItem } from './exportItem.ts';
 import type { ExportParty } from './exportParty.ts';
 import type { ExportPhase } from './exportPhase.ts';
 import type { ExportPlace } from './exportPlace.ts';
-import type { ExportPriorityList } from './exportPriorityList.ts';
 
 export interface ExportResponse {
   version: string | null;
@@ -19,7 +18,6 @@ export interface ExportResponse {
   parties: ExportParty[];
   places: ExportPlace[];
   phases: ExportPhase[];
-  priority_lists: ExportPriorityList[];
   captures: ExportCapture[];
   changes: ExportChange[];
 }

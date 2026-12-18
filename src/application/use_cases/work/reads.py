@@ -1,14 +1,13 @@
 """Reads of the tracker: every record with its computed state, and one record's history."""
 
-from collections.abc import Iterable, Mapping
-from datetime import date, datetime
+from collections.abc import Mapping
+from datetime import datetime
 from uuid import UUID
 
 from attrs import define
 
 from src.application.use_cases._shared.household_clock import household_time
 from src.application.use_cases._shared.tracker_writes import (
-    DATES,
     require_item,
 )
 from src.domain.entities.work import (
@@ -17,7 +16,6 @@ from src.domain.entities.work import (
     Party,
     Phase,
     Place,
-    PriorityList,
     TrackerChange,
     WorkItem,
     WorkLink,
@@ -49,16 +47,12 @@ class TrackerRead:
     parties: Mapping[UUID, Party]
     places: Mapping[UUID, Place]
     former_ids: Mapping[UUID, list[str]]
-    priority_lists: tuple[PriorityList, ...]
     # Each item's area: its own, its places', or its parent's.
     areas: Mapping[UUID, str | None]
     # The whole change log, oldest first.
     changes: tuple[TrackerChange, ...]
     # Each person's name.
     names: Mapping[UUID, str]
-    # Each item's first recorded start and finish: the fixed baseline a timeline shows
-    # a moved date against.
-    baselines: Mapping[UUID, Mapping[str, date]] = {}
     # The phases in order, by position.
     phases: tuple[Phase, ...] = ()
 
@@ -101,24 +95,11 @@ async def read_tracker(
         parties={p.id: p for p in parties},
         places=places,
         former_ids={i: f for i, f in former_ids.items() if f},
-        priority_lists=tuple(await uow.priority_lists.list_all()),
         areas=areas(tracker, place_areas),
         changes=tuple(changes),
         names={p.id: p.name for p in await uow.persons.get_all()},
         phases=tuple(await uow.phases.list_all()),
-        baselines=baselines(changes),
     )
-
-
-def baselines(changes: Iterable[TrackerChange]) -> dict[UUID, dict[str, date]]:
-    """The first value each item's start and finish were set to, from the change log."""
-    found: dict[UUID, dict[str, date]] = {}
-    for c in changes:
-        if c.record_table == DATES and c.field in {"start", "finish"} and c.new_value:
-            found.setdefault(c.record_id, {}).setdefault(
-                c.field, date.fromisoformat(c.new_value)
-            )
-    return found
 
 
 async def item_link(uow: UnitOfWorkProtocol, item_id: UUID) -> str:

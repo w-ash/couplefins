@@ -12,7 +12,6 @@ from src.application.use_cases.work.first_view import (
     HandledCapture,
     Line,
     OthersCaptures,
-    ProjectGroup,
     ProjectLine,
     ProjectPage,
     ProjectRow,
@@ -37,29 +36,6 @@ from src.domain.entities.work import (
 )
 from src.interface.api.schemas.tracker_export import ChangeFields
 from src.interface.api.schemas.types import Response
-
-
-class PriorityStepIn(BaseModel):
-    text: str = Field(min_length=1, max_length=500)
-    item_ids: list[UUID] = []
-
-
-class CreatePriorityListRequest(BaseModel):
-    steps: list[PriorityStepIn] = Field(min_length=1, max_length=30)
-
-
-class PriorityStepResponse(Response):
-    position: int
-    text: str
-    item_ids: list[UUID]
-
-
-class PriorityListResponse(Response):
-    id: UUID
-    writer_person_id: UUID
-    written_at: datetime
-    steps: list[PriorityStepResponse]
-
 
 # --- Reads ---------------------------------------------------------------
 
@@ -95,9 +71,6 @@ class WorkItemResponse(BaseModel):
     undated: int
     decide_by: date | None
     starts_after: date | None
-    # The first recorded start and finish, to show a moved date against.
-    baseline_start: date | None
-    baseline_finish: date | None
     owner_person_id: UUID | None
     doer_party_id: UUID | None
     waiting_on_party_id: UUID | None
@@ -148,8 +121,6 @@ class WorkItemResponse(BaseModel):
             undated=view.undated,
             decide_by=view.decide_by,
             starts_after=view.starts_after,
-            baseline_start=read.baselines.get(item.id, {}).get("start"),
-            baseline_finish=read.baselines.get(item.id, {}).get("finish"),
             owner_person_id=item.owner_person_id,
             doer_party_id=item.doer_party_id,
             waiting_on_party_id=item.waiting_on_party_id,
@@ -516,21 +487,6 @@ class FinishedProject(BaseModel):
         return cls(id=line.project.id, title=line.project.title, meta=line.meta)
 
 
-class FirstViewProjectGroup(BaseModel):
-    """One step of the priority list with its projects, then "Other projects"; no
-    heading when there is no list."""
-
-    heading: str | None
-    projects: list[FirstViewProject]
-
-    @classmethod
-    def from_domain(cls, group: ProjectGroup) -> FirstViewProjectGroup:
-        return cls(
-            heading=group.heading,
-            projects=[FirstViewProject.from_domain(p) for p in group.projects],
-        )
-
-
 class CaptureOut(Response):
     id: UUID
     text: str
@@ -607,9 +563,7 @@ class FirstViewResponse(BaseModel):
     to_decide: list[FirstViewLine]
     ours_to_decide: list[FirstViewLine]
     blocked_decisions: str | None
-    priority_list: PriorityListResponse | None
-    priority_note: str
-    projects: list[FirstViewProjectGroup]
+    projects: list[FirstViewProject]
     waiting: list[FirstViewLine]
     firm_dues: list[FirstViewLine]
     # Done projects, newest closed first.
@@ -634,13 +588,7 @@ class FirstViewResponse(BaseModel):
             to_decide=lines(view.to_decide),
             ours_to_decide=lines(view.ours_to_decide),
             blocked_decisions=view.blocked_decisions,
-            priority_list=(
-                PriorityListResponse.model_validate(view.priority_list)
-                if view.priority_list
-                else None
-            ),
-            priority_note=view.priority_note,
-            projects=[FirstViewProjectGroup.from_domain(g) for g in view.projects],
+            projects=[FirstViewProject.from_domain(p) for p in view.projects],
             waiting=lines(view.waiting),
             firm_dues=lines(view.firm_dues),
             finished=[FinishedProject.from_domain(f) for f in view.finished],

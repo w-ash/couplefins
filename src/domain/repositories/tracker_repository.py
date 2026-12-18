@@ -12,7 +12,6 @@ from src.domain.entities.work import (
     Party,
     Phase,
     Place,
-    PriorityList,
     TrackerChange,
     WorkCapture,
     WorkItem,
@@ -91,12 +90,6 @@ class PhaseRepositoryProtocol(Protocol):
     async def save(self, entity: Phase) -> Phase: ...
     # Hold the agents' name check until the transaction ends.
     async def lock_names(self) -> None: ...
-
-
-class PriorityListRepositoryProtocol(Protocol):
-    # Newest first.
-    async def list_all(self) -> list[PriorityList]: ...
-    async def add(self, entity: PriorityList) -> PriorityList: ...
 
 
 class TrackerChangeRepositoryProtocol(Protocol):

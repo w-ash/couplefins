@@ -195,18 +195,6 @@ async def test_trend_points_equal_the_dated_snapshots(work: WorkApi) -> None:
     assert yard[1]["band"] == "over"
 
 
-async def test_items_carry_their_first_dates_as_baseline(work: WorkApi) -> None:
-    project = await work.create("project", "Shed")
-    task = await work.create("task", "Pour the slab", project)
-    await work.set_date(task, "finish", "2027-01-10")
-    await work.set_date(task, "finish", "2027-01-24")
-    item = (await work.items())[task]
-    assert item["baseline_finish"] == "2027-01-10"
-    assert [d["value"] for d in item["dates"] if d["kind"] == "finish"] == [
-        "2027-01-24"
-    ]
-
-
 @pytest.mark.parametrize(
     "figure",
     ["1E+1000000", "Infinity", "NaN", "12.345", "1000000000000", "-1000000000000"],

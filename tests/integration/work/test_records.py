@@ -1,76 +1,8 @@
-"""Priority lists, parties, places, and the items they link to."""
+"""Parties, places, and the items they link to."""
 
 import pytest
 
 from tests.integration.work._work import WHY, WorkApi, error_code
-
-
-async def test_newest_priority_list_comes_first_and_older_stays_readable(
-    work: WorkApi,
-) -> None:
-    fence = await work.create("project", "Paint the fence")
-    first = await work.post("/priority-lists", {"steps": [{"text": "Shed first"}]})
-    assert first.status_code == 201, first.text
-    second = await work.post(
-        "/priority-lists",
-        {
-            "steps": [
-                {"text": "Fence first", "item_ids": [fence]},
-                {"text": "Then shed"},
-            ]
-        },
-    )
-    assert second.status_code == 201, second.text
-
-    lists = await work.get("/priority-lists")
-
-    assert [lst["id"] for lst in lists] == [second.json()["id"], first.json()["id"]]
-    assert [s["text"] for s in lists[0]["steps"]] == ["Fence first", "Then shed"]
-    assert lists[1]["steps"] == [{"position": 1, "text": "Shed first", "item_ids": []}]
-    assert lists[0]["writer_person_id"] == work.alice_id
-
-
-async def test_priority_list_with_no_steps_gets_422(work: WorkApi) -> None:
-    response = await work.post("/priority-lists", {"steps": []})
-    assert response.status_code == 422
-    assert await work.get("/priority-lists") == []
-
-
-async def test_priority_step_with_blank_words_gets_422(work: WorkApi) -> None:
-    response = await work.post("/priority-lists", {"steps": [{"text": "   "}]})
-    assert response.status_code == 422
-    assert error_code(response) == "VALIDATION_ERROR"
-
-
-async def test_step_links_items_without_changing_the_writers_words(
-    work: WorkApi,
-) -> None:
-    project = await work.create("project", "Garden")
-    beds = await work.create("task", "Dig the beds", project)
-    seeds = await work.create("task", "Order seeds", project)
-    words = "Beds before seeds — the frost date is close, don't wait on Bob's list!"
-
-    response = await work.post(
-        "/priority-lists", {"steps": [{"text": words, "item_ids": [beds, seeds]}]}
-    )
-
-    assert response.status_code == 201, response.text
-    (step,) = (await work.get("/priority-lists"))[0]["steps"]
-    assert step["text"] == words
-    assert set(step["item_ids"]) == {beds, seeds}
-
-
-async def test_priority_step_naming_an_unknown_item_gets_404(work: WorkApi) -> None:
-    response = await work.post(
-        "/priority-lists",
-        {
-            "steps": [
-                {"text": "Fence", "item_ids": ["00000000-0000-0000-0000-000000000001"]}
-            ]
-        },
-    )
-    assert response.status_code == 404
-    assert await work.get("/priority-lists") == []
 
 
 async def test_party_appears_once_however_many_items_name_it(work: WorkApi) -> None:

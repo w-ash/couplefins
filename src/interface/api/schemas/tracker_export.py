@@ -148,19 +148,6 @@ class ExportPlace(BaseModel):
     area_key: str | None
 
 
-class ExportStep(BaseModel):
-    position: int
-    text: str
-    items: list[ItemRef]
-
-
-class ExportPriorityList(BaseModel):
-    id: UUID
-    writer: PersonRef | None
-    written_at: datetime
-    steps: list[ExportStep]
-
-
 class ExportCapture(BaseModel):
     """A thought captured on a notice, until filed or dismissed."""
 
@@ -210,7 +197,6 @@ class ExportResponse(BaseModel):
     parties: list[ExportParty]
     places: list[ExportPlace]
     phases: list[ExportPhase]
-    priority_lists: list[ExportPriorityList]
     captures: list[ExportCapture]
     changes: list[ExportChange]
 
@@ -342,26 +328,6 @@ class _Builder:
                 for p in sorted(read.places.values(), key=lambda p: str(p.id))
             ],
             phases=[ExportPhase.model_validate(p) for p in read.phases],
-            priority_lists=[
-                ExportPriorityList(
-                    id=lst.id,
-                    writer=self.person(lst.writer_person_id),
-                    written_at=lst.written_at,
-                    steps=[
-                        ExportStep(
-                            position=s.position,
-                            text=s.text,
-                            items=[
-                                r
-                                for i in s.item_ids
-                                if (r := self.item_ref(i)) is not None
-                            ],
-                        )
-                        for s in lst.steps
-                    ],
-                )
-                for lst in sorted(read.priority_lists, key=lambda lst: str(lst.id))
-            ],
             captures=[
                 ExportCapture(
                     id=c.id,

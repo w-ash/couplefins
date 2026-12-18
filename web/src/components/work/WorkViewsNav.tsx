@@ -2,13 +2,11 @@ import { NavLink } from "react-router";
 import { cn } from "@/lib/cn";
 
 const WORK_VIEWS = [
-  { path: "/work/map", label: "Map" },
-  { path: "/work/timeline", label: "Timeline" },
   { path: "/work/areas", label: "Areas" },
   { path: "/work/places", label: "Places" },
 ] as const;
 
-/** The four Work views as tabs: each is its own page, so a link opens the one it names. */
+/** The Work views as tabs: each is its own page, so a link opens the one it names. */
 export function WorkViewsNav() {
   return (
     <nav aria-label="Work views" className="mb-4 sm:mb-6">

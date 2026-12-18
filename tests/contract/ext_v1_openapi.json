@@ -1278,45 +1278,6 @@
         "title": "ExportPlace",
         "type": "object"
       },
-      "ExportPriorityList": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "steps": {
-            "items": {
-              "$ref": "#/components/schemas/ExportStep"
-            },
-            "title": "Steps",
-            "type": "array"
-          },
-          "writer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "written_at": {
-            "format": "date-time",
-            "title": "Written At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "writer",
-          "written_at",
-          "steps"
-        ],
-        "title": "ExportPriorityList",
-        "type": "object"
-      },
       "ExportResponse": {
         "properties": {
           "captures": {
@@ -1366,13 +1327,6 @@
             "title": "Places",
             "type": "array"
           },
-          "priority_lists": {
-            "items": {
-              "$ref": "#/components/schemas/ExportPriorityList"
-            },
-            "title": "Priority Lists",
-            "type": "array"
-          },
           "version": {
             "anyOf": [
               {
@@ -1392,37 +1346,10 @@
           "parties",
           "places",
           "phases",
-          "priority_lists",
           "captures",
           "changes"
         ],
         "title": "ExportResponse",
-        "type": "object"
-      },
-      "ExportStep": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ItemRef"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "position": {
-            "title": "Position",
-            "type": "integer"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "position",
-          "text",
-          "items"
-        ],
-        "title": "ExportStep",
         "type": "object"
       },
       "GroupKind": {
