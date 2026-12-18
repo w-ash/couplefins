@@ -14,7 +14,7 @@ import { Loaded, Page } from "@/components/Page";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { useHomeData } from "@/hooks/useHomeData";
 import { dotted } from "@/lib/format";
-import { HOME_BACK, type HomeIndex, PARTY_KIND_GROUPS } from "@/lib/home";
+import { type HomeIndex, PARTY_KIND_GROUPS } from "@/lib/home";
 
 type Editing =
   | { kind: "party"; party: PartyResponse | null }
@@ -46,7 +46,6 @@ export function PartiesPage() {
       width="4xl"
       icon={<Users className="size-6" />}
       title="People and firms"
-      back={HOME_BACK}
     >
       <Loaded
         query={{ data: home, isLoading, error, refetch }}

@@ -757,8 +757,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 > **Superseded (v1.20.x)**: replaced by US-HOME-1 (two tiers and the menu), US-HOME-3 (fast pages), US-HOME-4 and US-HOME-5 (the table and the panel), and US-HOME-6 (Home opens on the phases). Original criteria preserved below for history.
 
-- Given the app, then Work appears in the sidebar and in the phone's More sheet, and Home leads with a Work entry, linked to `/work`, that counts what needs me and shows the line that leads Needs you ("Nothing needs you" when none does) (v1.19.1: always; the closed state is gone)
-- Given I open `/work`, then it leads with Needs you: the tasks that need me now, then Proposed items for me to say yes or no to; five lines show, and "Show N more" opens the rest. A task needs me when I own it (or its project, when it has no owner of its own) or its doer stands for me, and a date of it passed or its start, finish, or firm due is within 14 days (or its firm due is within its lead time); a wait due to be chased (past its expect-by, or two weeks after it was asked with no expect-by) needs whoever asked, else the owner
+- Given the app, then Work appears in the sidebar and in the phone's More sheet, and Home leads with a Work entry, linked to `/work`, that counts what needs me and shows the line that leads Needs you ("Nothing needs you" when none does) (v1.19.1: always; the closed state is gone) (v1.20.0: Work is the Home tier, chosen with the Money | Home switch; the Dashboard's Home entry links to `/home`)
+- Given I open `/work` (v1.20.0: `/work` is `/home`), then it leads with Needs you: the tasks that need me now, then Proposed items for me to say yes or no to; five lines show, and "Show N more" opens the rest. A task needs me when I own it (or its project, when it has no owner of its own) or its doer stands for me, and a date of it passed or its start, finish, or firm due is within 14 days (or its firm due is within its lead time); a wait due to be chased (past its expect-by, or two weeks after it was asked with no expect-by) needs whoever asked, else the owner
 - Given ready or underway work with no date near, then it is not in Needs you and shows under its project; the Home count, the daily notice's Needs you, and its phone list read the same rule, so they agree
 - Given an item in Needs you or To decide, then it is in no later section (Waiting on others, Firm dues): each item shows once
 - Given Needs you, then To decide follows: open decisions I can make now, ordered by how many tasks wait on each; one I decide alone shows as a line, a shared one where Bob has chosen shows "Your move", other shared ones sit behind one "Ours to decide (n)" line, and ones that wait on other items are a count
@@ -789,7 +789,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 > **Superseded (v1.20.x)**: replaced by US-HOME-4 and US-HOME-5 (a task as a table row, and the record in a panel or on its own page) and US-HOME-8 (editing in the cell). Original criteria preserved below for history.
 
-- Given `/work/projects/:id`, then it leads with the project's line as the first view words it (status, forecast or "Not known" with its reason, and a bar of tasks done once one is), then its owner and target
+- Given `/work/projects/:id`, then it leads with the project's line as the first view words it (status, forecast or "Not known" with its reason, and a bar of tasks done once one is), then its owner and target (v1.20.0: `/work/projects/:id` is `/home/projects/:id`)
 - Given the work under it, then it shows in groups: Next (proposals, open decisions, and tasks to move now, in the first view's order), Waiting (blocked, waiting on a party, on hold, or waiting on the other's confirmation), and what is settled, folded behind one line with its count; options and work behind a pending choice show on their decision's page
 - Given an open row, then it shows its title, Done on an open task, and one line: its dates, what it comes after, and its ask; a task's title opens it in place to the facts that add to the line (who, where, dates with their sources), its notes, its actions (Change, Dates, Blockers and places), and its history (v1.19.3)
 - Given a settled row, then it is its title and one line, "Dropped Dec 14" or "Cedar · Decided Dec 9", with no wait, blocker, or state pill, and no day when only the import settled it; a settled task opens to the reason someone gave, its notes, Change, and its history (v1.19.3)
@@ -821,7 +821,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 > **Superseded (v1.20.x)**: replaced by US-HOME-4 and US-HOME-5 (People and firms and Places as tables, with the record in a panel) and US-HOME-8 (editing in the cell). Original criteria preserved below for history.
 
-- Given `/work/records`, then it lists the parties grouped by kind (people, firms, agencies, groups, agents, other) and the places with what they are part of
+- Given `/work/records`, then it lists the parties grouped by kind (people, firms, agencies, groups, agents, other) and the places with what they are part of (v1.20.0: `/work/records` is `/home/records`, People and firms)
 - Given about a hundred parties, when I type part of a name, another name, or a trade into "Find a party", then only the parties that match show, still grouped; given none match, then the page says so
 - Given I add a place, then it appears in the list, and an item can be put at it
 - Given I change a party or a place, then only the fields I changed are saved (component test)

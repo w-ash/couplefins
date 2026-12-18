@@ -39,6 +39,13 @@ function card(name: string) {
 }
 
 describe("AgentChangesPage", () => {
+  it("is a menu page, with no link back to Home", async () => {
+    serveHome();
+    renderWithProviders(<AgentChangesPage />);
+    await screen.findByRole("heading", { level: 1, name: "Agent changes" });
+    expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
+  });
+
   it("shows an item an agent added as one change, and undoes it in one step", async () => {
     const made = (field: string, new_value: string, id: number) =>
       makeChange({

@@ -17,7 +17,7 @@ import { signedIn } from "@/lib/identity";
 
 const APPLE_MESSAGES: Partial<Record<AppleOutcome, string>> = {
   not_linked:
-    "That Apple ID isn't linked yet. Log in with your password, then link it on the Account page.",
+    "That Apple ID isn't linked yet. Log in with your password, then link it in Settings, under Security.",
   failed: "Apple sign-in didn't work. Try again.",
 };
 

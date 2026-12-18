@@ -1,6 +1,6 @@
 # Couplefins
 
-Shared finance reconciliation tool for couples. Each person uses their own Monarch Money account, tags shared expenses, and exports monthly CSVs. Couplefins replaces the spreadsheet for reconciling who owes whom and tracking shared budgets by category. It also holds the household's shared work (projects, tasks, decisions) on its Home pages, which stay closed until the tracker is switched on.
+Shared finance reconciliation tool for couples. Each person uses their own Monarch Money account, tags shared expenses, and exports monthly CSVs. Couplefins replaces the spreadsheet for reconciling who owes whom and tracking shared budgets by category. Its Home pages hold the household's projects, tasks, and decisions, with the people, firms, and places they involve, and a record of every change with an undo.
 
 ## The Problem
 

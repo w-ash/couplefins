@@ -16,7 +16,7 @@ import { SharesSection } from "@/components/house/SharesSection";
 import { UpcomingSection } from "@/components/house/UpcomingSection";
 import { Loaded, Page } from "@/components/Page";
 import { Section } from "@/components/Section";
-import { useScrollToHash } from "@/hooks/useScrollToHash";
+import { scrollToId, useScrollToHash } from "@/hooks/useScrollToHash";
 
 /** The co-owned home's ledger, the plan model's figures by area, and the home's setup. */
 export function OwnershipPage() {
@@ -48,7 +48,13 @@ export function OwnershipPage() {
                   >
                     <p>
                       The figures below are examples until the home is set up.{" "}
-                      <Link to="#setup" className="underline">
+                      {/* The hook scrolls only when the hash changes, so a tap
+                          with #setup already in the URL scrolls here. */}
+                      <Link
+                        to="#setup"
+                        onClick={() => scrollToId("setup")}
+                        className="underline"
+                      >
                         Set up the home below
                       </Link>
                     </p>

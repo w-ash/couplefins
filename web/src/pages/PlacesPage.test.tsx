@@ -5,6 +5,13 @@ import { renderRoute, screen, within } from "@/test/test-utils";
 import { PlacesPage } from "./PlacesPage";
 
 describe("PlacesPage", () => {
+  it("is a menu page, with no link back to Home", async () => {
+    serveHome({ home: makeVisualHome() });
+    renderRoute(<PlacesPage />, { path: "/home/places" });
+    await screen.findByRole("region", { name: "Back yard" });
+    expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
+  });
+
   it("shows each place's open items by state, and an empty place as clear", async () => {
     serveHome({ home: makeVisualHome() });
     renderRoute(<PlacesPage />, { path: "/home/places" });

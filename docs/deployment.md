@@ -42,8 +42,8 @@ fly secrets set CHAT__ANTHROPIC_API_KEY='sk-ant-...'
 ### Sign in with Apple (optional)
 
 Without these five secrets the login page offers passwords only. With them it
-also offers "Sign in with Apple", and each person can link their Apple ID on the
-Account page. An Apple ID that nobody has linked cannot log in.
+also offers "Sign in with Apple", and each person can link their Apple ID in
+Settings, under Security. An Apple ID that nobody has linked cannot log in.
 
 In the Apple Developer portal (Certificates, Identifiers & Profiles):
 
@@ -287,6 +287,23 @@ tool's permission by the tool's name, so each renamed tool starts from the defau
 4. Set the permissions by group: the read-only tools (`search_items`, `get_item`,
    `list_captures`, `list_phases`) Always allow, and the write tools Always ask. Then
    open each tool and check its setting.
+
+**Rolling back.** Migrations run at boot, so once 0032 has committed, a v1.19.3 image
+fails to start: its Alembic tree has no revision 0032 to upgrade from. Downgrade the
+database first, from a v1.20.0 checkout (v1.19.3 has no 0031 or 0032 to step back
+through), then redeploy v1.19.3 straight after. Run the two back to back: a v1.20.0
+machine that restarts in between upgrades the database again at boot. Use the app's URL
+form, `postgresql+asyncpg://` with the `-pooler` host, as in the secrets above; a bare
+`postgresql://` URL makes Alembic look for a driver the app doesn't install.
+
+```bash
+DATABASE__URL='postgresql+asyncpg://USER:PASS@ep-xxxx-pooler.us-west-2.aws.neon.tech/DB?sslmode=require' \
+  uv run alembic downgrade 0030
+git checkout v1.19.3 && fly deploy --ha=false
+```
+
+The downgrade reverses 0032 and brings back the priority-list tables empty. It loses
+only the priority-list change rows, which 0031 already removed.
 
 ## Configuration reference
 

@@ -53,7 +53,9 @@ describe("LoginPage with Sign in with Apple", () => {
     window.history.replaceState(null, "", "/?apple=not_linked");
     renderWithProviders(<LoginPage persons={persons} onSuccess={() => {}} />);
     expect(
-      await screen.findByText(/That Apple ID isn't linked yet/),
+      await screen.findByText(
+        "That Apple ID isn't linked yet. Log in with your password, then link it in Settings, under Security.",
+      ),
     ).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });

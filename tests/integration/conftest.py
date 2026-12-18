@@ -67,15 +67,16 @@ async def _truncate_all(engine: AsyncEngine) -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def _setup_test_schema() -> None:
-    # Drop before upgrading so stale state — e.g. tables without an
-    # alembic_version row — can't trip the migration with DuplicateTable.
+    # Recreate the public schema empty before upgrading, so a database left at
+    # any earlier revision, or with tables but no alembic_version row, migrates
+    # from nothing.
     os.environ["DATABASE__URL"] = _get_test_db_url()
     get_settings.cache_clear()
     sync_url = get_settings().database.sync_url
     engine = create_engine(sync_url)
     with engine.begin() as conn:
-        Base.metadata.drop_all(conn)
-        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+        conn.execute(text("DROP SCHEMA public CASCADE"))
+        conn.execute(text("CREATE SCHEMA public"))
     engine.dispose()
     run_migrations(sync_url)
 

@@ -5,7 +5,6 @@ import { Card } from "@/components/Card";
 import { PlacesGrid } from "@/components/home/PlacesGrid";
 import { Loaded, Page } from "@/components/Page";
 import { useHomeData } from "@/hooks/useHomeData";
-import { HOME_BACK } from "@/lib/home";
 import { placesOf } from "@/lib/home-visuals";
 import { actionLinkClass } from "@/lib/input-styles";
 import { HOME_ROOT } from "@/lib/navigation";
@@ -18,12 +17,7 @@ export function PlacesPage() {
     [home],
   );
   return (
-    <Page
-      width="5xl"
-      icon={<MapPinned className="size-6" />}
-      title="Places"
-      back={HOME_BACK}
-    >
+    <Page width="5xl" icon={<MapPinned className="size-6" />} title="Places">
       <Loaded
         query={{ data: cards, isLoading, error, refetch }}
         label="Loading the work..."

@@ -257,6 +257,26 @@ describe("OwnershipPage", () => {
     ).toHaveAttribute("id", "setup");
   });
 
+  it("scrolls to House setup on every tap of the link, not only the first", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    serveHouse(makeHouseResponse({ asset: null }));
+    const user = userEvent.setup();
+    renderWithProviders(<OwnershipPage />);
+    const link = await screen.findByRole("link", {
+      name: "Set up the home below",
+    });
+    const setup = screen
+      .getByRole("region", { name: "House setup" })
+      .querySelector("h2");
+
+    await user.click(link);
+    await waitFor(() => expect(scroll.mock.contexts).toContain(setup));
+    scroll.mockClear();
+    await user.click(link);
+    expect(scroll.mock.contexts).toContain(setup);
+    scroll.mockRestore();
+  });
+
   it("scrolls to House setup only once Plan by area has loaded above it", async () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     let release = () => {};

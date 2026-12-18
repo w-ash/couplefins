@@ -38,6 +38,13 @@ function party(
 import { PartiesPage } from "./PartiesPage";
 
 describe("PartiesPage", () => {
+  it("is a menu page, with no link back to Home", async () => {
+    serveHome();
+    renderWithProviders(<PartiesPage />);
+    await screen.findByRole("heading", { level: 1, name: "People and firms" });
+    expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
+  });
+
   it("groups the parties by kind, people first, and finds one by name, other name, or trade", async () => {
     const home = makeHome();
     home.parties = [
