@@ -751,7 +751,7 @@ The co-owned home on its own page. Every figure is computed in Python and served
 
 ### The Work Tracker (v1.17.5; Home from v1.20.0)
 
-Shared household work on its own pages: projects, the tasks under them, decisions with options, what blocks what, who does each job, where it happens, and what matters most right now. Both partners change it on the Work pages and agents change it through their own endpoint; every change records who, why, and from what source. **Proposed, pending the maintainer's confirmation**: each criterion is checked by `web/e2e/work.spec.ts` at phone width (390x844) and laptop width (1280x800), or by a component test where marked.
+Shared household work on its own pages: projects, the tasks under them, decisions with options, what blocks what, who does each job, where it happens, and what matters most right now. Both partners change it on the Work pages and agents change it through their own endpoint; every change records who, why, and from what source. **Proposed, pending the maintainer's confirmation**: each criterion is checked by `web/e2e/home.spec.ts` (v1.20.0; `work.spec.ts` before) at phone width (390x844) and laptop width (1280x800), or by a component test where marked.
 
 **US-WORK-1** (v1.17.5): As a partner, I want a Work page with the first view, so that I see on one screen what needs me, what to decide, and where each project stands, and finish small things there.
 

@@ -16,7 +16,9 @@ Four principles guide every decision:
 
 **Informative, not alarming.** Teal and coral replace green and red. Green/red triggers traffic-light associations (good/bad, go/stop) that turn every expense into a small judgment. Teal and coral communicate direction without the emotional weight. The settlement card states a fact ("Alice owes Bob $127.50"), not an alert.
 
-**Clarity over density.** Two users, once a month. The interface can afford generous whitespace and progressive disclosure. Who-owes-whom is the hero element. Category breakdowns expand on demand. Tables show essential columns, not every field the API returns.
+**Clarity over density (Money).** Two users, once a month. The Money pages can afford generous whitespace and progressive disclosure. Who-owes-whom is the hero element. Category breakdowns expand on demand. Tables show essential columns, not every field the API returns.
+
+**A full tool (Home).** Home is used daily. Its pages use the full width, are dense and table-first (aligned columns, group headings, a panel beside the list), and are designed for desktop first; the phone gets its own layout that never limits desktop. Bar: Asana, monday.com, Airtable. See `docs/ui-identity.md` "Home is a daily tool".
 
 **Two people, one signed in.** Each partner signs in; the sidebar shows who is signed in, and both partners' names and colors appear wherever figures split between them.
 
@@ -61,7 +63,7 @@ All tokens in `web/src/app.css` `:root` (light) and `.dark` (dark), mapped via `
 
 ## Page Layout
 
-Content floats centered, reinforcing the notebook metaphor. Generous whitespace signals "take your time."
+Money pages: content floats centered, reinforcing the notebook metaphor. Generous whitespace signals "take your time." Home pages: full width, no `max-w` (from v1.20.2).
 
 - Width: `Page`'s `width` prop (`3xl`/`4xl`/`5xl`). Full-screen sign-in flows: `AuthShell` (`max-w-md`)
 - Page skeleton: `Page` → `Loaded` (or `PageEmpty`) → `space-y-6` content
@@ -105,7 +107,7 @@ Plain language, factual, no celebration. "Import Complete" with a summary, not "
 
 ## Information Architecture
 
-9-page sidebar (`lib/navigation.ts`): Dashboard / Transactions / Settle Up / Budget / Insights / House / Work (only while the tracker is open) / Upload / Settings, plus the Ask chat panel. Ordered by workflow frequency. "History" is NOT a standalone page.
+Two tiers (`lib/navigation.ts`), switched by `TierSwitch` at the top of the sidebar and the phone's top bar. Money: Dashboard / Transactions / Settle Up / Budget / Insights / Ownership / Upload. Home: Overview / Agent changes / People and firms / Places (the table pages arrive in v1.20.2). Settings (Account and Tokens) sits at the sidebar's foot, and the Ask chat panel at the right edge. "History" is NOT a standalone page.
 
 ---
 

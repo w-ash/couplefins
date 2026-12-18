@@ -43,8 +43,9 @@ All components live in `web/src/components/`.
 
 | Component | Purpose |
 |---|---|
-| `Sidebar` | Left nav (w-56) with a `NavItem` per route in `lib/navigation.ts`, and `LoggedInUser` |
-| `BottomNav` / `MoreSheet` | Phone nav: the primary routes, then the rest in a sheet |
+| `Sidebar` | Left nav (w-56): `TierSwitch`, a `NavItem` per page of the current tier (`lib/navigation.ts`), Settings at the foot, and `LoggedInUser` |
+| `TierSwitch` | The Money \| Home switch; each half opens its tier's first page |
+| `BottomNav` / `MoreSheet` | Phone nav: the current tier's first four pages, then the rest, Settings and Ask in a sheet |
 | `NavItem` | Sidebar link for one `NavRoute`; active: `border-l-2 border-primary bg-accent font-medium` |
 | `AppLayout` (`layouts/`) | Shell: sidebar, skip link, `<main id="main-content">` outlet |
 | `AuthShell` | Full-screen frame before the app opens: theme toggle, mark (logo or `warning`), title, subtitle |
