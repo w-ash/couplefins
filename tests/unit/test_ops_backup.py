@@ -176,7 +176,9 @@ class TestCopyOffMachine:
 
 def test_no_database_host_user_or_name_in_scripts() -> None:
     text = "\n".join(
-        p.read_text() for p in (REPO / "scripts").rglob("*") if p.is_file()
+        p.read_text()
+        for p in (REPO / "scripts").rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
     )
     assert not re.search(r"ep-[a-z]+-[a-z]+-[a-z0-9]+", text), (
         "a Neon endpoint is named in scripts/"
