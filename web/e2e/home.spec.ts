@@ -257,7 +257,7 @@ for (const vp of VIEWPORTS) {
       const notice = page.getByRole("status").filter({ hasText: pad });
       await expect(notice).toContainText(`Marked done: ${pad}.`);
       await expect(needs).not.toContainText(pad);
-      await notice.getByRole("button", { name: "Undo" }).click();
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
       await expect(notice).toContainText(`${pad} is open again.`);
       await expect(needs).toContainText(pad);
 

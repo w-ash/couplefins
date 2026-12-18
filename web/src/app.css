@@ -295,8 +295,24 @@
   animation: step-enter 250ms ease-out forwards;
 }
 
+/* The undo toast rises in */
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.toast-enter {
+  animation: toast-enter 200ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .step-enter,
+  .toast-enter,
   .editor-enter {
     animation: none;
   }

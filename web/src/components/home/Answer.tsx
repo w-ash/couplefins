@@ -1,16 +1,9 @@
 import { Check, X } from "lucide-react";
-import { useUpdateItem } from "@/api/generated/home/home";
+import { updateItem, useUpdateItem } from "@/api/generated/home/home";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
-import { useInvalidate, useSaved } from "@/lib/query-keys";
-import { UndoNotice } from "./UndoNotice";
-
-/** A proposal answered: Yes opens it, No drops it. */
-export interface Answered {
-  id: string;
-  title: string;
-  yes: boolean;
-}
+import { useUndoToast } from "@/components/UndoToast";
+import { useInvalidate } from "@/lib/query-keys";
 
 const PROPOSED = { status: "proposed" } as const;
 
@@ -20,21 +13,33 @@ function answer(yes: boolean) {
 
 /**
  * Yes and No on a Proposed item, each one tap with the default why. Yes opens it (an
- * unowned project or decision becomes the answerer's); No drops it.
+ * unowned project or decision becomes the answerer's); No drops it. A toast says which,
+ * with an Undo that makes the item Proposed again.
  */
 export function AnswerButtons({
   item,
-  onAnswered,
 }: {
   item: { id: string; title: string };
-  onAnswered: (answered: Answered) => void;
 }) {
   const invalidate = useInvalidate("home");
+  const toast = useUndoToast();
   const update = useUpdateItem({
     mutation: {
       onSuccess: (_, { data }) => {
         invalidate();
-        onAnswered({ ...item, yes: data.changes.status === "open" });
+        const yes = data.changes.status === "open";
+        toast(
+          `${yes ? "Said yes to" : "Said no to"} ${item.title}.`,
+          async () => {
+            await updateItem(item.id, {
+              changes: PROPOSED,
+              expect: answer(yes),
+              why: "Undid an answer on the Home page",
+            });
+            invalidate();
+            return `${item.title} waits for an answer again.`;
+          },
+        );
       },
     },
   });
@@ -73,45 +78,5 @@ export function AnswerButtons({
       </div>
       <FormError error={update.error} fallback="Could not save the answer" />
     </div>
-  );
-}
-
-/** The answer just given, with an Undo that makes the item Proposed again. */
-export function AnsweredNotice({
-  answered,
-  onClose,
-}: {
-  answered: Answered;
-  onClose: () => void;
-}) {
-  const update = useUpdateItem(useSaved("home"));
-  const { title, yes } = answered;
-  return (
-    <UndoNotice
-      message={
-        update.isSuccess
-          ? `${title} waits for an answer again.`
-          : `${yes ? "Said yes to" : "Said no to"} ${title}.`
-      }
-      undo={
-        update.isSuccess
-          ? undefined
-          : {
-              run: () =>
-                update.mutate({
-                  itemId: answered.id,
-                  data: {
-                    changes: PROPOSED,
-                    expect: answer(yes),
-                    why: "Undid an answer on the Home page",
-                  },
-                }),
-              pending: update.isPending,
-              error: update.error,
-              fallback: "Could not undo the answer",
-            }
-      }
-      onClose={onClose}
-    />
   );
 }

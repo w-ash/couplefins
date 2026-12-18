@@ -5,11 +5,7 @@ import type { ItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
-import {
-  AnswerButtons,
-  type Answered,
-  AnsweredNotice,
-} from "@/components/home/Answer";
+import { AnswerButtons } from "@/components/home/Answer";
 import { ChooseForm, SettleForm } from "@/components/home/DecisionForms";
 import { DecisionTree } from "@/components/home/DecisionTree";
 import { HistorySection } from "@/components/home/HistoryList";
@@ -49,7 +45,6 @@ export function DecisionPage() {
   const me = useIdentityStore((s) => s.currentPersonId);
   const [editing, setEditing] = useState<Editing>(null);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [answered, setAnswered] = useState<Answered | null>(null);
   const close = () => setEditing(null);
   const outcome = useRef<HTMLDivElement>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -57,7 +52,7 @@ export function DecisionPage() {
   // outcome it settled.
   useEffect(() => {
     if (!confirmed || editing !== null) return;
-    outcome.current?.focus();
+    outcome.current?.focus({ preventScroll: true });
     setConfirmed(false);
   }, [confirmed, editing]);
   const item = index.items.get(id);
@@ -109,12 +104,6 @@ export function DecisionPage() {
             );
           return (
             <div className="space-y-4 sm:space-y-6">
-              {answered && (
-                <AnsweredNotice
-                  answered={answered}
-                  onClose={() => setAnswered(null)}
-                />
-              )}
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <StatePill state={decision.state} />
@@ -157,7 +146,7 @@ export function DecisionPage() {
                 <StaleNote text={decision.flag} />
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   {decision.status === "proposed" ? (
-                    <AnswerButtons item={decision} onAnswered={setAnswered} />
+                    <AnswerButtons item={decision} />
                   ) : choosing ? (
                     <Button
                       disabled={options.length > 0 && chosen.length === 0}
@@ -232,7 +221,6 @@ export function DecisionPage() {
                               }
                             : null
                         }
-                        onAnswered={setAnswered}
                       />
                     ))}
                   </ul>
@@ -349,13 +337,11 @@ function OptionCard({
   fallback,
   index,
   pick,
-  onAnswered,
 }: {
   option: ItemResponse;
   fallback: boolean;
   index: HomeIndex;
   pick: Pick | null;
-  onAnswered: (answered: Answered) => void;
 }) {
   const work = index.descendants(option.id);
   const Body = pick ? "label" : "div";
@@ -404,9 +390,7 @@ function OptionCard({
           </ul>
         )}
       </Body>
-      {option.status === "proposed" && (
-        <AnswerButtons item={option} onAnswered={onAnswered} />
-      )}
+      {option.status === "proposed" && <AnswerButtons item={option} />}
     </li>
   );
 }
