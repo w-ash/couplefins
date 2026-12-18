@@ -30,7 +30,7 @@ const ROUTES = [
   { path: "/ownership", name: "ownership" },
   { path: "/upload", name: "upload" },
   { path: "/settings", name: "settings" },
-  { path: "/work", name: "work" },
+  { path: "/home", name: "home" },
   { path: "/ask", name: "ask" },
 ];
 

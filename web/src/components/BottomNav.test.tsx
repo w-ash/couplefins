@@ -50,7 +50,7 @@ describe("BottomNav", () => {
 
   it("shows the Home tier's pages on a Home page, with only Settings under More", async () => {
     renderWithProviders(<BottomNav />, {
-      routerProps: { initialEntries: ["/work/review"] },
+      routerProps: { initialEntries: ["/home/review"] },
     });
     expect(tabs()).toEqual(["Overview", "Changes", "People", "Places"]);
     expect(screen.getByRole("link", { name: "Changes" })).toHaveAttribute(
@@ -61,6 +61,35 @@ describe("BottomNav", () => {
       "aria-current",
     );
     expect(await moreLinks()).toEqual(["Settings"]);
+  });
+
+  it.each([["/insights"], ["/upload"], ["/settings"]])(
+    "marks More as current on %s, which lives behind it",
+    (path) => {
+      renderWithProviders(<BottomNav />, {
+        routerProps: { initialEntries: [path] },
+      });
+      // More opens a sheet, so it is marked current, not "page".
+      expect(screen.getByRole("button", { name: "More" })).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
+      const nav = screen.getByRole("navigation", { name: "Mobile navigation" });
+      expect(
+        within(nav)
+          .getAllByRole("link")
+          .filter((link) => link.hasAttribute("aria-current")),
+      ).toEqual([]);
+    },
+  );
+
+  it("leaves More unmarked on a page with a tab", () => {
+    renderWithProviders(<BottomNav />, {
+      routerProps: { initialEntries: ["/home/places"] },
+    });
+    expect(screen.getByRole("button", { name: "More" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 
   it("marks the current page in the More sheet as the tabs do", async () => {

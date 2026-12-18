@@ -51,6 +51,7 @@ beforeAll(() => {
 afterEach(() => {
   server.resetHandlers();
   cleanup();
+  sessionStorage.clear();
 });
 afterAll(() => {
   server.close();

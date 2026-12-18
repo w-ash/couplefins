@@ -5,7 +5,10 @@ import { Banner } from "@/components/Banner";
 import { CoOwnedAssetEditor } from "@/components/CoOwnedAssetEditor";
 import { LoansSection } from "@/components/house/LoansSection";
 import { ManualCreditsSection } from "@/components/house/ManualCreditsSection";
-import { PlanByAreaSection } from "@/components/house/PlanByAreaSection";
+import {
+  PlanByAreaSection,
+  usePlanByArea,
+} from "@/components/house/PlanByAreaSection";
 import { PutInSection } from "@/components/house/PutInSection";
 import { RecentActivitySection } from "@/components/house/RecentActivitySection";
 import { SetAsideSection } from "@/components/house/SetAsideSection";
@@ -18,7 +21,9 @@ import { useScrollToHash } from "@/hooks/useScrollToHash";
 /** The co-owned home's ledger, the plan model's figures by area, and the home's setup. */
 export function OwnershipPage() {
   const query = useGetHouse({ query: { staleTime: 60_000 } });
-  useScrollToHash(!query.isLoading);
+  const plan = usePlanByArea();
+  // Both reads draw above House setup, so a link to #setup waits for both.
+  useScrollToHash(!query.isLoading && !plan.isLoading);
 
   return (
     <Page width="5xl" icon={<House className="size-6" />} title="Ownership">
@@ -100,7 +105,7 @@ export function OwnershipPage() {
             );
           }}
         </Loaded>
-        <PlanByAreaSection />
+        <PlanByAreaSection query={plan} />
         <Section
           id="setup"
           title="House setup"

@@ -17,7 +17,7 @@ export function TierSwitch() {
                 to={tier.routes[0].to}
                 aria-current={isCurrent ? "true" : undefined}
                 className={cn(
-                  "flex min-h-9 items-center justify-center rounded-md px-2 text-sm font-medium transition-colors duration-150",
+                  "flex min-h-11 md:min-h-9 items-center justify-center rounded-md px-2 text-sm font-medium transition-colors duration-150",
                   isCurrent
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",

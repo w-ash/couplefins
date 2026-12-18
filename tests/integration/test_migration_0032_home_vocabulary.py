@@ -64,13 +64,25 @@ def test_the_home_names_come_in_and_go_back() -> None:
             )
             assert kinds == {ids[old]: new for old, new in _KINDS.items()}
             # The ref and seq defaults follow their renamed sequences.
-            conn.execute(
+            ref = conn.execute(
                 text(
                     "INSERT INTO items (id, type, title, status, created_at) "
-                    "VALUES (:id, 'project', 'Shed', 'proposed', '2026-12-18')"
+                    "VALUES (:id, 'project', 'Shed', 'proposed', '2026-12-18') "
+                    "RETURNING ref"
                 ),
                 {"id": str(uuid4())},
-            )
+            ).scalar()
+            seq = conn.execute(
+                text(
+                    "INSERT INTO changes (id, at, actor_kind, channel, record_kind, "
+                    "record_id, field, why, state) VALUES (:id, '2026-12-18', "
+                    "'person', 'web', 'item', :record, 'title', 'Renamed', "
+                    "'applied') RETURNING seq"
+                ),
+                {"id": str(uuid4()), "record": str(uuid4())},
+            ).scalar()
+            assert ref is not None
+            assert seq is not None
             conn.rollback()
         command.downgrade(config, "0031")
         with engine.connect() as conn:

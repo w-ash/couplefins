@@ -29,7 +29,7 @@ export interface NavTier {
 }
 
 /** The root of every Home page. */
-export const HOME_ROOT = "/work";
+export const HOME_ROOT = "/home";
 
 export const MONEY: NavTier = {
   label: "Money",
@@ -100,12 +100,30 @@ function isUnder(pathname: string, to: string): boolean {
   return path === to || path.startsWith(`${to}/`);
 }
 
-/** The tier whose pages hold `pathname`. A page in neither tier shows Money. */
-export function tierOf(pathname: string): NavTier {
-  return (
-    TIERS.find((tier) => tier.routes.some((r) => isUnder(pathname, r.to))) ??
-    MONEY
-  );
+/** The tier whose pages hold `pathname`, or undefined for a page in neither (Settings, Ask). */
+export function tierOf(pathname: string): NavTier | undefined {
+  return TIERS.find((tier) => tier.routes.some((r) => isUnder(pathname, r.to)));
+}
+
+const TIER_KEY = "couplefins:tier";
+
+/** The tier of the last page shown in this tab that was in one; Money before any. */
+export function lastTier(): NavTier {
+  try {
+    const label = sessionStorage.getItem(TIER_KEY);
+    return TIERS.find((tier) => tier.label === label) ?? MONEY;
+  } catch {
+    return MONEY;
+  }
+}
+
+/** Keep `tier` as the one a page in neither tier shows. */
+export function rememberTier(tier: NavTier): void {
+  try {
+    sessionStorage.setItem(TIER_KEY, tier.label);
+  } catch {
+    // Storage unavailable: a page in neither tier shows Money.
+  }
 }
 
 /** The route in `routes` that holds `pathname`, the most specific when several do. */
