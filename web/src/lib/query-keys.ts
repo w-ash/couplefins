@@ -122,8 +122,8 @@ const HOME_PATHS = ["/api/v1/home", "/api/v1/ownership/"];
 
 /**
  * What a home write touched: its record kinds and record ids. Both empty when the
- * write had no change rows. The page builder maps these to its own queries; the
- * sync below does not narrow by them.
+ * write had no change rows. The sync below does not narrow by them: every home event
+ * refreshes all Home and Ownership reads.
  */
 export type HomeTouched = { kinds: string[]; ids: string[] };
 

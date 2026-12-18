@@ -10,11 +10,11 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
-## [1.20.1] - 2026-12-19
+## [1.20.1] - 2026-12-18
 
 ### Added
 
-- Reads for the new Home pages, worded and decided in Python: `GET /api/v1/home/outline`, `/home/{kind}` for tasks, projects, decisions, parties, places, captures, and review (views, search, filters, sort, groups, cursor paging), `/home/{kind}/{id}`, `/home/needs-you`, `/home/pickers`, and `/home/counts`. Each answers in under 80 ms at p95 with 600 items and 20,000 changes.
+- Reads for the new Home pages, worded and decided in Python: `GET /api/v1/home/outline`, `/home/{kind}` for tasks, projects, decisions, parties, places, captures, and review (views, search, filters, sort, groups, cursor paging), `/home/{kind}/{id}`, `/home/needs-you`, `/home/pickers`, and `/home/counts`. Each answers in under 150 ms with 600 items and 20,000 changes. The new pages arrive in 1.20.2; today's pages keep their reads.
 - `scripts/bench_home.py`, a benchmark of the Home reads.
 - The live Home event names the kinds and ids each write touched.
 
@@ -23,7 +23,7 @@ Versions before 1.14.0 predate this file. Their scope is recorded per series in
 - Home pages are faster: the reads no longer load the whole change log, and the rules index the tree once. A project page went from about 520 ms to about 50 ms, and the first view from about 840 ms to about 250 ms. The summary on the Dashboard no longer builds the first view.
 - A change shows where you are. Done, Undo, a date change, or a live change from the other partner no longer moves the page: the Undo is a toast at the bottom (Ctrl+Z or ⌘Z undoes while it shows), and an open page keeps its rows in place, with "Sort again" when the order changed.
 - An open page refreshes in place after any change, once for a burst of changes, and in full after the connection comes back.
-- The agent-changes count covers the last 7 days.
+- In the new counts and Needs you reads, agent changes are those of the last 7 days.
 
 ## [1.20.0] - 2026-12-18
 
