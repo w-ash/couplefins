@@ -9,8 +9,16 @@ import {
 import { cn } from "@/lib/cn";
 
 interface SegmentedControlProps<T extends string> {
-  options: Array<{ value: T; label: string; icon?: ReactNode }>;
+  options: Array<{
+    value: T;
+    label: string;
+    icon?: ReactNode;
+    /** A figure after the label, as a view's row count. */
+    count?: number | string;
+  }>;
   value: T;
+  /** The group's accessible name. */
+  label?: string;
   onChange: (value: T) => void;
   size?: "sm" | "default";
   shape?: "rounded" | "pill";
@@ -29,6 +37,7 @@ const sizeClasses = {
 export function SegmentedControl<T extends string>({
   options,
   value,
+  label,
   onChange,
   size = "default",
   shape = "rounded",
@@ -67,17 +76,18 @@ export function SegmentedControl<T extends string>({
     <div
       ref={containerRef}
       role="radiogroup"
+      aria-label={label}
       className={cn(
         "relative flex max-w-full overflow-x-auto bg-muted/50 p-0.5",
         shapeClass,
       )}
     >
-      {/* Sliding indicator */}
+      {/* Sliding indicator; in dark, card would sit flat on the track, so it takes input */}
       {indicator && (
         <div
           aria-hidden
           className={cn(
-            "absolute top-0.5 bottom-0.5 bg-card shadow-sm transition-[transform,width] duration-200 ease-out",
+            "absolute top-0.5 bottom-0.5 bg-card shadow-sm transition-[transform,width] duration-200 ease-out dark:bg-input",
             shapeClass,
           )}
           style={{
@@ -110,12 +120,27 @@ export function SegmentedControl<T extends string>({
               type="radio"
               name={groupName}
               value={option.value}
+              aria-label={
+                option.count === undefined
+                  ? undefined
+                  : `${option.label} ${option.count}`
+              }
               checked={isActive}
               onChange={() => onChange(option.value)}
               className="sr-only"
             />
             {option.icon}
             {option.label}
+            {option.count !== undefined && (
+              <span
+                className={cn(
+                  "text-xs font-medium tabular-nums text-muted-foreground",
+                  isActive && "dark:text-secondary-foreground",
+                )}
+              >
+                {option.count}
+              </span>
+            )}
           </label>
         );
       })}

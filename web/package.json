@@ -10,11 +10,12 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "biome check src/ e2e/ && tsc --noEmit && tsc --noEmit -p e2e && vite build",
+    "check": "biome check src/ e2e/ && tsc --noEmit && tsc --noEmit -p e2e && node e2e/check-dev-route.ts src && vite build && node e2e/check-dev-route.ts dist",
     "format": "biome check --write src/ e2e/",
     "pregenerate": "cd .. && uv run python scripts/export_openapi.py",
     "generate": "orval",
-    "screenshots": "E2E_SHOTS=screenshots playwright test e2e/screenshots.spec.ts"
+    "screenshots": "E2E_SHOTS=screenshots playwright test e2e/screenshots.spec.ts",
+    "shot": "node e2e/shot.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

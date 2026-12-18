@@ -136,18 +136,40 @@ export async function expectNoSideScroll(page: Page) {
   );
 }
 
+/** Each serious or critical axe violation on the page, as its rule and the nodes it hit. */
+export async function blockingViolations(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`,
+    );
+}
+
 /**
  * Fails, without stopping the test, on each serious or critical axe violation on the
  * page in the color scheme it shows.
  */
 export async function expectAccessible(page: Page, name: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const blocking = violations
-    .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map(
-      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`,
+  expect
+    .soft(await blockingViolations(page), `${name} accessibility`)
+    .toEqual([]);
+}
+
+/**
+ * Waits for the page's fonts, then fails unless Satoshi loaded. Satoshi comes from the
+ * Fontshare CDN, so without the network a shot would silently show a fallback font.
+ */
+export async function expectSatoshi(page: Page) {
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].some(
+      (face) =>
+        face.family.replaceAll('"', "") === "Satoshi" &&
+        face.status === "loaded",
     );
-  expect.soft(blocking, `${name} accessibility`).toEqual([]);
+  });
+  expect(loaded, "Satoshi loaded from the Fontshare CDN").toBe(true);
 }
 
 /**
