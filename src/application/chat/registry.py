@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final, Literal, cast
 
-from src.application.chat import tool_executor, tools, tracker_tools
+from src.application.chat import home_tools, tool_executor, tools
 from src.application.chat.pending_actions import PendingAction
 from src.application.chat.protocols import ToolContext
 from src.application.chat.subagent import run_subagent
@@ -45,9 +45,9 @@ class ToolSpec:
     use_cases: tuple[str, ...] = ()
     broadcast: str | None = None
     agentic: bool = False
-    # Tracker tools serve chat and the remote endpoint for agents, never the
+    # Home tools serve chat and the remote endpoint for agents, never the
     # stdio MCP server.
-    tracker: bool = False
+    home_tool: bool = False
     # Deferred tools stay out of the prompt until tool search surfaces them.
     # Deferred is the default so new tools stay cheap; only the hot tools
     # (observed traffic) and agentic capabilities load up front.
@@ -98,30 +98,30 @@ async def _handle_delegate_analysis(
 
 REGISTRY: tuple[ToolSpec, ...] = (
     ToolSpec(
-        tracker_tools.SEARCH_WORK_SCHEMA,
-        tracker_tools.handle_search_work,
-        ("read_tracker",),
-        tracker=True,
+        home_tools.SEARCH_WORK_SCHEMA,
+        home_tools.handle_search_work,
+        ("read_home",),
+        home_tool=True,
     ),
     ToolSpec(
-        tracker_tools.GET_WORK_ITEM_SCHEMA,
-        tracker_tools.handle_get_work_item,
-        ("find_item", "read_tracker", "record_history"),
-        tracker=True,
+        home_tools.GET_WORK_ITEM_SCHEMA,
+        home_tools.handle_get_work_item,
+        ("find_item", "read_home", "record_history"),
+        home_tool=True,
     ),
     ToolSpec(
-        tracker_tools.UPDATE_WORK_ITEM_SCHEMA,
-        tracker_tools.handle_update_work_item,
+        home_tools.UPDATE_WORK_ITEM_SCHEMA,
+        home_tools.handle_update_work_item,
         ("update_item",),
-        broadcast="work",
-        tracker=True,
+        broadcast="home",
+        home_tool=True,
     ),
     ToolSpec(
-        tracker_tools.ADD_WORK_ITEM_SCHEMA,
-        tracker_tools.handle_add_work_item,
+        home_tools.ADD_WORK_ITEM_SCHEMA,
+        home_tools.handle_add_work_item,
         ("create_item",),
-        broadcast="work",
-        tracker=True,
+        broadcast="home",
+        home_tool=True,
     ),
     ToolSpec(
         tools.GET_SETTLEMENT_BALANCE_SCHEMA,
@@ -669,8 +669,8 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     ),
     **dict.fromkeys(
         (
-            "add_link",
-            "end_link",
+            "add_blocker",
+            "end_blocker",
             "set_date",
             "add_item_place",
             "end_item_place",
@@ -690,7 +690,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "confirm_decision",
             "reopen_decision",
         ),
-        "The tracker's structural writes are made on the Work pages, beside the rules"
+        "The home records' structural writes are made on the Home pages, beside the rules"
         " and the history. Chat changes an item's fields or adds one.",
     ),
     **dict.fromkeys(
@@ -703,7 +703,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "dismiss_capture",
         ),
         "A person undoes an agent's change, and files or dismisses a capture, on"
-        " the Work page, where both values show side by side; agents"
+        " the Home page, where both values show side by side; agents"
         " read and file captures on the MCP endpoint.",
     ),
     **dict.fromkeys(
@@ -714,7 +714,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "area_trends",
             "cost_lines_for",
         ),
-        "Views of the Work pages; chat answers the same questions with search_work.",
+        "Views of the Home pages; chat answers the same questions with search_work.",
     ),
     **dict.fromkeys(
         ("preview_csv", "upload_csv", "export_adjustments"),
@@ -732,7 +732,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     **dict.fromkeys(
         (
             "authenticate_token",
-            "export_tracker",
+            "export_home",
             "newest_change_id",
             "push_snapshots",
             "compose_notices",
@@ -771,6 +771,6 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     "list_phases": "The phases in order, for agents on the remote MCP endpoint;"
     " chat reads each project's phase on search_work and get_work_item.",
     "undo_counts": "The CLI's count of undone agent changes per token.",
-    "undo_done": "The Undo beside a Done just marked on the Work page; chat changes"
+    "undo_done": "The Undo beside a Done just marked on the Home page; chat changes"
     " a status with update_item.",
 })

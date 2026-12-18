@@ -46,7 +46,7 @@ export type Entity =
   | "budgets"
   | "tokens"
   | "category_groups"
-  | "work";
+  | "home";
 
 const TRANSACTIONS = [
   getGetReconciliationQueryKey(),
@@ -64,8 +64,8 @@ const ACCOUNTS = [
   getGetDashboardQueryKey(),
 ];
 
-/** The queries each entity's change makes stale. Work queries match by path instead. */
-const KEYS: Record<Exclude<Entity, "work">, QueryKey[]> = {
+/** The queries each entity's change makes stale. Home queries match by path instead. */
+const KEYS: Record<Exclude<Entity, "home">, QueryKey[]> = {
   settlements: [
     getGetSettleUpDataQueryKey(),
     getGetDashboardQueryKey(),
@@ -115,28 +115,28 @@ const KEYS: Record<Exclude<Entity, "work">, QueryKey[]> = {
 };
 
 /**
- * Every query a tracker change makes stale starts with one of these paths: the Work
+ * Every query a home change makes stale starts with one of these paths: the Home
  * reads, record histories included, and the plan figures, which count open items.
  */
-const WORK_PATHS = ["/api/v1/work", "/api/v1/ownership/"];
+const HOME_PATHS = ["/api/v1/home", "/api/v1/ownership/"];
 
-function isWorkQuery(query: Query): boolean {
+function isHomeQuery(query: Query): boolean {
   const first = query.queryKey[0];
   return (
     typeof first === "string" &&
-    WORK_PATHS.some((path) => first.startsWith(path))
+    HOME_PATHS.some((path) => first.startsWith(path))
   );
 }
 
 function isEntity(name: string): name is Entity {
-  return name === "work" || Object.hasOwn(KEYS, name);
+  return name === "home" || Object.hasOwn(KEYS, name);
 }
 
 /** Mark stale every query a change to `entity` affects. Ignore an unknown name. */
 export function invalidateEntity(client: QueryClient, entity: string): void {
   if (!isEntity(entity)) return;
-  if (entity === "work") {
-    client.invalidateQueries({ predicate: isWorkQuery });
+  if (entity === "home") {
+    client.invalidateQueries({ predicate: isHomeQuery });
     return;
   }
   for (const queryKey of KEYS[entity]) client.invalidateQueries({ queryKey });

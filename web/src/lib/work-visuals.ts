@@ -5,9 +5,9 @@
 
 import dagre from "@dagrejs/dagre";
 import type {
+  ItemResponse,
   PlaceResponse,
   TrendPointResponse,
-  WorkItemResponse,
 } from "@/api/generated/model";
 import { itemPath, type TrackerIndex } from "@/lib/work";
 
@@ -17,7 +17,7 @@ const GONE = new Set(["dropped", "merged"]);
 /** The project an item sits under, through its parents; null for a project or loose item. */
 export function projectIdOf(
   index: TrackerIndex,
-  item: WorkItemResponse,
+  item: ItemResponse,
 ): string | null {
   let parent = item.parent_id ? index.items.get(item.parent_id) : undefined;
   while (parent && parent.type !== "project") {
@@ -29,7 +29,7 @@ export function projectIdOf(
 /** Where an item opens from a view: an option on its decision's page, the rest by `itemPath`. */
 export function openPath(
   index: TrackerIndex,
-  item: WorkItemResponse,
+  item: ItemResponse,
 ): string | null {
   if (item.type === "option" && item.parent_id) {
     return `/work/decisions/${item.parent_id}`;
@@ -50,15 +50,12 @@ export interface MapEdge {
 }
 
 export interface MapGraph {
-  items: WorkItemResponse[];
+  items: ItemResponse[];
   edges: MapEdge[];
 }
 
 /** The links among the given items. A link to an item not given is left out. */
-export function graphOf(
-  items: WorkItemResponse[],
-  index: TrackerIndex,
-): MapGraph {
+export function graphOf(items: ItemResponse[], index: TrackerIndex): MapGraph {
   const shown = new Set(items.map((i) => i.id));
   const edges: MapEdge[] = [];
   for (const item of items) {
@@ -90,7 +87,7 @@ export function graphOf(
 export function decisionItems(
   index: TrackerIndex,
   decisionId: string,
-): WorkItemResponse[] {
+): ItemResponse[] {
   const decision = index.items.get(decisionId);
   if (!decision) return [];
   return [decision, ...index.descendants(decision.id).map((d) => d.item)];
@@ -135,7 +132,7 @@ export function wrapTitle(
 }
 
 export interface PlacedNode {
-  item: WorkItemResponse;
+  item: ItemResponse;
   lines: string[];
   /** Center. */
   x: number;
@@ -227,13 +224,13 @@ export interface PlaceCard {
   place: PlaceResponse;
   partOf: string | null;
   /** Open items at the place, grouped by state; empty when the place is clear. */
-  groups: { state: string; items: WorkItemResponse[] }[];
+  groups: { state: string; items: ItemResponse[] }[];
 }
 
 /** Every place, each under the place it is part of, with its open items by state. */
 export function placesOf(
   places: PlaceResponse[],
-  items: WorkItemResponse[],
+  items: ItemResponse[],
 ): PlaceCard[] {
   const byId = new Map(places.map((p) => [p.id, p]));
   const sorted = [...places].sort((a, b) => a.name.localeCompare(b.name));

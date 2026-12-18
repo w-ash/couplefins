@@ -4,14 +4,14 @@ from datetime import timedelta
 
 from attrs import evolve
 
-from src.application.use_cases.work.first_view import (
+from src.application.use_cases.home.first_view import (
     ONE_LINE,
     agent_line,
     one_line,
     run_line,
 )
-from src.domain.entities.work import TrackerChange, by_write
-from src.domain.work_runs import FOLD_AT, AgentRun, agent_runs, folded_runs
+from src.domain.entities.home import Change, by_write
+from src.domain.home_runs import FOLD_AT, AgentRun, agent_runs, folded_runs
 from tests.fixtures.factories import (
     AGENT_NIGHT,
     make_agent_change,
@@ -19,7 +19,7 @@ from tests.fixtures.factories import (
 )
 
 
-def _folded(changes: list[TrackerChange]) -> list[AgentRun]:
+def _folded(changes: list[Change]) -> list[AgentRun]:
     return folded_runs(by_write(changes), agent_runs(changes))
 
 
@@ -40,7 +40,7 @@ def test_a_title_with_no_space_is_cut_at_the_limit() -> None:
 
 def test_a_runs_line_names_its_reason_and_count() -> None:
     [run] = _folded([make_agent_change() for _ in range(40)])
-    assert run_line(run) == "Sort the tracker into phases · 40 changes by planner"
+    assert run_line(run) == "Sort the projects into phases · 40 changes by planner"
 
 
 def test_a_run_with_mixed_reasons_is_named_by_its_token() -> None:
@@ -51,10 +51,10 @@ def test_a_run_with_mixed_reasons_is_named_by_its_token() -> None:
 
 
 def test_a_long_reason_is_cut_to_one_line() -> None:
-    why = "Sort the tracker into phases, merging the duplicates found in the old lists"
+    why = "Sort the projects into phases, merging the duplicates found in the old lists"
     [run] = _folded([make_agent_change(why=why) for _ in range(FOLD_AT)])
     assert run_line(run) == (
-        "Sort the tracker into phases, merging the duplicates found…"
+        "Sort the projects into phases, merging the duplicates found…"
         " · 10 changes by planner"
     )
 
@@ -76,7 +76,7 @@ class TestAgentLine:
         others = [evolve(c, at=c.at + timedelta(days=1)) for c in others]
         changes = run + others
         assert agent_line(by_write(changes), agent_runs(changes)) == (
-            "Agent changes on your items: Sort the tracker into phases · 30 changes"
+            "Agent changes on your items: Sort the projects into phases · 30 changes"
             " by planner; and 2 more"
         )
 

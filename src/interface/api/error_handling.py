@@ -92,28 +92,34 @@ async def _handle_request_validation(
     return _error_response(422, "VALIDATION_ERROR", "; ".join(problems))
 
 
-# Plain words for the work tracker's named constraints, so a refused row says why.
+# Plain words for the home records' named constraints, so a refused row says why.
 _CONSTRAINT_MESSAGES: dict[str, str] = {
-    "ck_work_items_parent": "A project has no parent, and every other item has one",
-    "ck_work_items_owner": "An open project or decision needs an owner",
-    "ck_work_items_owner_kind": "Only projects and decisions have an owner",
-    "ck_work_items_firm_due": "A firm due names who set it and what a miss costs",
-    "ck_work_items_waiting": "Waiting on someone needs the date they were asked",
-    "ck_work_items_fallback": "A decision with a firm due needs a fallback option",
-    "ck_work_items_pick": "A decision is pick one or pick any, and only a decision",
-    "ck_tracker_changes_why": "Every change says why",
-    "ck_tracker_changes_agent_source": "An agent's change names its source",
-    "uq_work_links_active": "That link already exists",
-    "work_item_former_ids_pkey": "That former ID is already in use",
+    "ck_items_parent": "A project has no parent, and every other item has one",
+    "ck_items_owner": "An open project or decision needs an owner",
+    "ck_items_owner_kind": "Only projects and decisions have an owner",
+    "ck_items_firm_due": "A firm due names who set it and what a miss costs",
+    "ck_items_waiting": "Waiting on someone needs the date they were asked",
+    "ck_items_fallback": "A decision with a firm due needs a fallback option",
+    "ck_items_pick": "A decision is pick one or pick any, and only a decision",
+    "ck_changes_why": "Every change says why",
+    "ck_changes_agent_source": "An agent's change names its source",
+    "uq_item_blockers_active": "That blocker already exists",
+    "item_former_ids_pkey": "That former ID is already in use",
 }
 
 
+def constraint_message(exc: IntegrityError) -> str | None:
+    """The plain words for the constraint the database refused the row by, matched by
+    exact name; None for any other constraint."""
+    driver = getattr(exc.orig, "driver_exception", None)
+    name: object = getattr(driver, "constraint_name", None)
+    return _CONSTRAINT_MESSAGES.get(name) if isinstance(name, str) else None
+
+
 async def _handle_integrity_error(_: Request, exc: IntegrityError) -> JSONResponse:
-    text = str(exc.orig)
-    for name, message in _CONSTRAINT_MESSAGES.items():
-        if name in text:
-            return _error_response(422, "CONSTRAINT", message)
-    logger.error("integrity_error", detail=text)
+    if (message := constraint_message(exc)) is not None:
+        return _error_response(422, "CONSTRAINT", message)
+    logger.error("integrity_error", detail=str(exc.orig))
     return _error_response(
         409, "CONFLICT", "That change conflicts with a stored record"
     )

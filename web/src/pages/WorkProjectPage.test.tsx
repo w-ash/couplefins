@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
-  AddLinkRequest,
+  AddBlockerRequest,
   CreateItemRequest,
   SetDateRequest,
   UpdateItemRequest,
@@ -106,7 +106,7 @@ describe("WorkProjectPage", () => {
     let reads = 0;
     serveWork();
     server.use(
-      http.get("/api/v1/work/records/:id/history", () => {
+      http.get("/api/v1/home/records/:id/history", () => {
         reads += 1;
         return HttpResponse.json({
           entries: [
@@ -291,7 +291,7 @@ describe("WorkProjectPage", () => {
       }),
     });
     server.use(
-      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
         sent.push((await request.json()) as UpdateItemRequest);
         return HttpResponse.json(IDS.quote);
       }),
@@ -327,7 +327,7 @@ describe("WorkProjectPage", () => {
     let sent: SetDateRequest | undefined;
     serveWork();
     server.use(
-      http.put("/api/v1/work/items/:id/dates/:kind", async ({ request }) => {
+      http.put("/api/v1/home/items/:id/dates/:kind", async ({ request }) => {
         sent = (await request.json()) as SetDateRequest;
         return HttpResponse.json({});
       }),
@@ -368,7 +368,7 @@ describe("WorkProjectPage", () => {
     let sent: UpdateItemRequest | undefined;
     serveWork();
     server.use(
-      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
         sent = (await request.json()) as UpdateItemRequest;
         return HttpResponse.json(IDS.pad);
       }),
@@ -405,7 +405,7 @@ describe("WorkProjectPage", () => {
     serveWork();
     let calls = 0;
     server.use(
-      http.patch("/api/v1/work/items/:id", () => {
+      http.patch("/api/v1/home/items/:id", () => {
         calls += 1;
         return calls === 1
           ? refusal(
@@ -446,11 +446,11 @@ describe("WorkProjectPage", () => {
   });
 
   it("asks the blocker's why before its Add, and sends it", async () => {
-    let sent: AddLinkRequest | undefined;
+    let sent: AddBlockerRequest | undefined;
     serveWork();
     server.use(
-      http.post("/api/v1/work/items/:id/links", async ({ request }) => {
-        sent = (await request.json()) as AddLinkRequest;
+      http.post("/api/v1/home/items/:id/blockers", async ({ request }) => {
+        sent = (await request.json()) as AddBlockerRequest;
         return HttpResponse.json("link-id", { status: 201 });
       }),
     );
@@ -483,7 +483,7 @@ describe("WorkProjectPage", () => {
     let sent: UpdateItemRequest | undefined;
     serveWork();
     server.use(
-      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
         sent = (await request.json()) as UpdateItemRequest;
         return HttpResponse.json(IDS.pad);
       }),
@@ -538,7 +538,7 @@ describe("WorkProjectPage", () => {
     let created: CreateItemRequest | undefined;
     serveWork();
     server.use(
-      http.post("/api/v1/work/items", async ({ request }) => {
+      http.post("/api/v1/home/items", async ({ request }) => {
         created = (await request.json()) as CreateItemRequest;
         return HttpResponse.json("new-id", { status: 201 });
       }),

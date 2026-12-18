@@ -49,5 +49,5 @@ async def require_asset(uow: UnitOfWorkProtocol) -> CoOwnedAsset:
     """The couple's asset. Raise ValidationError before the home is set up."""
     asset = await uow.co_owned_assets.get_current()
     if asset is None:
-        raise ValidationError("Set up the home in Settings → House first")
+        raise ValidationError("Set up the home on the Ownership page first")
     return asset

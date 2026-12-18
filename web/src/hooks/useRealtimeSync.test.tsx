@@ -13,12 +13,12 @@ vi.mock("@/lib/event-source", () => ({
 }));
 
 describe("useRealtimeSync", () => {
-  it("refetches every Work query, each record's history and the plan figures too, on a work event", () => {
+  it("refetches every Home query, each record's history and the plan figures too, on a home event", () => {
     const client = new QueryClient();
     const keys = [
-      ["/api/v1/work"],
-      ["/api/v1/work/tracker"],
-      ["/api/v1/work/records/abc/history"],
+      ["/api/v1/home"],
+      ["/api/v1/home/all"],
+      ["/api/v1/home/records/abc/history"],
       ["/api/v1/ownership/areas"],
       ["/api/v1/ownership/items/abc/cost-lines"],
       ["/api/v1/house"],
@@ -29,7 +29,7 @@ describe("useRealtimeSync", () => {
     );
     renderHook(() => useRealtimeSync(), { wrapper });
 
-    for (const handler of handlers) handler({ entity: "work" });
+    for (const handler of handlers) handler({ entity: "home" });
 
     const stale = keys.map((key) => client.getQueryState(key)?.isInvalidated);
     expect(stale).toEqual([true, true, true, true, true, false]);
@@ -42,7 +42,7 @@ describe("useRealtimeSync entity sets", () => {
     const keys = [
       ["/api/v1/category-groups"],
       ["/api/v1/dashboard"],
-      ["/api/v1/work/tracker"],
+      ["/api/v1/home/all"],
     ];
     for (const key of keys) client.setQueryData(key, { ok: true });
     const wrapper = ({ children }: { children: ReactNode }) => (

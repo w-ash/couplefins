@@ -1,12 +1,12 @@
 import { X } from "lucide-react";
 import { useState } from "react";
-import type { TrackerResponse, WorkItemResponse } from "@/api/generated/model";
 import {
+  useAddBlocker,
   useAddItemPlace,
-  useAddLink,
+  useEndBlocker,
   useEndItemPlace,
-  useEndLink,
-} from "@/api/generated/work/work";
+} from "@/api/generated/home/home";
+import type { HomeResponse, ItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { DialogActions } from "@/components/Dialog";
 import { FormError, NamedOptions, Select } from "@/components/form";
@@ -22,23 +22,23 @@ export function LinksForm({
   names,
   onDone,
 }: {
-  item: WorkItemResponse;
-  tracker: TrackerResponse;
+  item: ItemResponse;
+  tracker: HomeResponse;
   names: Map<string, string>;
   onDone: () => void;
 }) {
   const [blocker, setBlocker] = useState("");
   const [place, setPlace] = useState("");
   const [why, setWhy] = useState("");
-  const mutation = useSaved("work");
-  const addLink = useAddLink(mutation);
-  const endLink = useEndLink(mutation);
+  const mutation = useSaved("home");
+  const addLink = useAddBlocker(mutation);
+  const endLink = useEndBlocker(mutation);
   const addPlace = useAddItemPlace(mutation);
   const endPlace = useEndItemPlace(mutation);
   const failed = [addLink, endLink, addPlace, endPlace].find((m) => m.isError);
   const reason = (fallback: string) => whyOrDefault(why, fallback);
 
-  const links = tracker.links.filter((l) => l.item_id === item.id);
+  const links = tracker.blockers.filter((l) => l.item_id === item.id);
   const blockerChoices = tracker.items.filter(
     (i) => i.id !== item.id && !isClosed(i) && !item.blocker_ids.includes(i.id),
   );
@@ -61,7 +61,7 @@ export function LinksForm({
               label={names.get(l.blocker_id) ?? "An item"}
               onRemove={() =>
                 endLink.mutate({
-                  linkId: l.id,
+                  blockerId: l.id,
                   data: {
                     blocker_id: l.blocker_id,
                     why: reason("Ended the blocker"),

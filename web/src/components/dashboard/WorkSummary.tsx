@@ -1,13 +1,13 @@
 import { ChevronRight, ListChecks } from "lucide-react";
 import { Link } from "react-router";
-import { useGetWorkSummary } from "@/api/generated/work/work";
+import { useGetHomeSummary } from "@/api/generated/home/home";
 import { Card } from "@/components/Card";
 import { ToneBadge } from "@/components/ToneBadge";
 import { HOME_ROOT } from "@/lib/navigation";
 
 /** Work on Home: how much needs you, and the line that leads it. */
 export function WorkSummary() {
-  const { data } = useGetWorkSummary();
+  const { data } = useGetHomeSummary();
   if (!data) return null;
   const { needs_you: count, lead } = data;
   return (

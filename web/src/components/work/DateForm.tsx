@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { DateKind, WorkItemResponse } from "@/api/generated/model";
-import { useSetDate } from "@/api/generated/work/work";
+import { useSetDate } from "@/api/generated/home/home";
+import type { DateKind, ItemResponse } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import { FieldGroup, LabelOptions, Select, TextField } from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
@@ -12,7 +12,7 @@ export function DateForm({
   item,
   onDone,
 }: {
-  item: WorkItemResponse;
+  item: ItemResponse;
   onDone: () => void;
 }) {
   const [kind, setKind] = useState<DateKind>("finish");
@@ -20,7 +20,7 @@ export function DateForm({
   const [value, setValue] = useState(current?.value ?? "");
   const [source, setSource] = useState(current?.source ?? "");
   const [why, setWhy] = useState("");
-  const save = useSetDate(useSaved("work", onDone));
+  const save = useSetDate(useSaved("home", onDone));
   const canSave = source.trim() !== "" && why.trim() !== "";
 
   function pick(next: DateKind) {

@@ -172,7 +172,7 @@ describe("WorkDecisionPage", () => {
     let chosen: ChooseRequest | undefined;
     serveWork();
     server.use(
-      http.post("/api/v1/work/decisions/:id/choose", async ({ request }) => {
+      http.post("/api/v1/home/decisions/:id/choose", async ({ request }) => {
         chosen = (await request.json()) as ChooseRequest;
         serveWork({
           tracker: chosenTracker(),
@@ -231,7 +231,7 @@ describe("WorkDecisionPage", () => {
     serveWork({ tracker, history: [bobChose] });
     const calls: string[] = [];
     server.use(
-      http.post("/api/v1/work/decisions/:id/:action", ({ params }) => {
+      http.post("/api/v1/home/decisions/:id/:action", ({ params }) => {
         calls.push(String(params.action));
         return HttpResponse.json(IDS.roof);
       }),
@@ -306,7 +306,7 @@ describe("WorkDecisionPage", () => {
     useIdentityStore.setState({ currentPersonId: BOB_ID });
     let sent: unknown;
     server.use(
-      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
         sent = await request.json();
         return HttpResponse.json(IDS.roof);
       }),

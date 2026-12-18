@@ -65,7 +65,7 @@ PAYMENT_CSV = monarch_csv(
 )
 
 
-async def _home(client: AsyncClient, couple: Couple) -> CookieAuth:
+async def _set_up_house(client: AsyncClient, couple: Couple) -> CookieAuth:
     auth = couple.alice
     response = await client.put("/api/v1/house/asset", json=ASSET_BODY, auth=auth)
     assert response.status_code == 200, response.text
@@ -125,7 +125,7 @@ async def test_loans_and_obligations_need_the_home_first(
     )
 
     assert (loan.status_code, obligation.status_code) == (422, 422)
-    assert "Settings" in loan.json()["error"]["message"]
+    assert "Ownership" in loan.json()["error"]["message"]
     assert (await client.get("/api/v1/house/loans", auth=couple.alice)).json() == []
     assert (
         await client.get("/api/v1/house/obligations", auth=couple.alice)
@@ -137,7 +137,7 @@ async def test_a_recorded_loan_is_listed_and_real_on_the_house_page(
     couple: Couple,
 ) -> None:
     """US-HOUSE-8, -12: with the home set up, every section is real."""
-    auth = await _home(client, couple)
+    auth = await _set_up_house(client, couple)
 
     loan = await _post(client, "/loans", MORTGAGE, auth)
 
@@ -185,7 +185,7 @@ async def test_a_recorded_loan_is_listed_and_real_on_the_house_page(
 async def test_an_invalid_loan_is_rejected(
     client: AsyncClient, couple: Couple, change: dict[str, object]
 ) -> None:
-    auth = await _home(client, couple)
+    auth = await _set_up_house(client, couple)
     await _post(client, "/loans", MORTGAGE, auth)
 
     response = await client.post(
@@ -199,7 +199,7 @@ async def test_a_refinance_replaces_the_loan_and_keeps_its_history(
     client: AsyncClient,
     couple: Couple,
 ) -> None:
-    auth = await _home(client, couple)
+    auth = await _set_up_house(client, couple)
     bridge = await _post(client, "/loans", BRIDGE, auth)
 
     # The refinance pays the bridge loan off before its first due date.
@@ -335,7 +335,7 @@ async def test_a_loans_next_payments_are_generated_as_obligations(
     client: AsyncClient,
     couple: Couple,
 ) -> None:
-    auth = await _home(client, couple)
+    auth = await _set_up_house(client, couple)
     loan = await _post(client, "/loans", MORTGAGE, auth)
     path = f"/loans/{loan['id']}/payment-obligations"
 
@@ -364,7 +364,7 @@ async def test_an_obligation_is_entered_edited_and_deleted(
     client: AsyncClient,
     couple: Couple,
 ) -> None:
-    auth = await _home(client, couple)
+    auth = await _set_up_house(client, couple)
 
     tax = await _post(client, "/obligations", TAX, auth)
 
@@ -427,7 +427,7 @@ async def test_an_obligation_is_entered_edited_and_deleted(
 async def test_an_invalid_obligation_is_rejected(
     client: AsyncClient, couple: Couple, change: dict[str, object]
 ) -> None:
-    auth = await _home(client, couple)
+    auth = await _set_up_house(client, couple)
 
     response = await client.post(
         "/api/v1/house/obligations", json={**TAX, **change}, auth=auth

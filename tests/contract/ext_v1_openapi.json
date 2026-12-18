@@ -511,8 +511,8 @@
             "title": "Record Id",
             "type": "string"
           },
-          "record_table": {
-            "title": "Record Table",
+          "record_kind": {
+            "title": "Record Kind",
             "type": "string"
           },
           "ref": {
@@ -600,7 +600,7 @@
           "role",
           "agent_label",
           "channel",
-          "record_table",
+          "record_kind",
           "record_id",
           "field",
           "value_read",

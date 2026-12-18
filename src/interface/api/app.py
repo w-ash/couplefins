@@ -12,14 +12,14 @@ from structlog.stdlib import get_logger
 
 from src.application.runner import execute_use_case
 from src.application.use_cases.categories import seed_category_groups
+from src.application.use_cases.home.export import newest_change_id
 from src.application.use_cases.settlement_merchants import seed_settlement_merchants
-from src.application.use_cases.work.export import newest_change_id
 from src.config.constants import AppConfig
 from src.config.logging import setup_logging
 from src.config.settings import get_settings
 from src.domain.exceptions import NotFoundError
 from src.infrastructure.chat.anthropic_adapter import AnthropicAdapter
-from src.infrastructure.events.tracker_version import tracker_version
+from src.infrastructure.events.home_version import home_version
 from src.infrastructure.persistence.database.db_connection import (
     dispose_engine,
     init_db,
@@ -38,6 +38,7 @@ from src.interface.api.routes.dashboard import router as dashboard_router
 from src.interface.api.routes.events import router as events_router
 from src.interface.api.routes.ext import router as ext_router
 from src.interface.api.routes.health import router as health_router
+from src.interface.api.routes.home import router as home_router
 from src.interface.api.routes.house import router as house_router
 from src.interface.api.routes.insights import router as insights_router
 from src.interface.api.routes.ownership import router as ownership_router
@@ -48,7 +49,6 @@ from src.interface.api.routes.settlements import router as settlements_router
 from src.interface.api.routes.tokens import router as tokens_router
 from src.interface.api.routes.transactions import router as transactions_router
 from src.interface.api.routes.uploads import router as uploads_router
-from src.interface.api.routes.work import router as work_router
 from src.interface.api.schemas.ext import EXT_PREFIX
 from src.interface.api.security_headers import (
     SecurityHeadersMiddleware,
@@ -69,7 +69,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     await init_db()
     await execute_use_case(seed_category_groups)
     await execute_use_case(seed_settlement_merchants)
-    tracker_version.set(await execute_use_case(newest_change_id))
+    home_version.set(await execute_use_case(newest_change_id))
     settings = get_settings()
     set_llm_client(
         AnthropicAdapter(AsyncAnthropic(api_key=settings.chat.anthropic_api_key))
@@ -191,7 +191,7 @@ def create_app() -> FastAPI:
     app.include_router(events_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(chat_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(tokens_router, prefix=AppConfig.API_V1_PREFIX)
-    app.include_router(work_router, prefix=AppConfig.API_V1_PREFIX)
+    app.include_router(home_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(ext_router, prefix=EXT_PREFIX)
 
     # The agents' MCP endpoint: an ASGI app on one fixed path, before the catch-all.

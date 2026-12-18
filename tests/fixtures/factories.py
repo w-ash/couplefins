@@ -6,7 +6,7 @@ import uuid
 
 import attrs
 
-from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
+from src.application.use_cases._shared.home_writes import Actor, WriteContext
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.constants import DEFAULT_MANUAL_ACCOUNT, HOUSE_CONTRIBUTION_CATEGORY
 from src.domain.entities.account import (
@@ -23,6 +23,7 @@ from src.domain.entities.co_owned_asset import (
     ContributionKind,
     CoOwnedAsset,
 )
+from src.domain.entities.home import Capture, Change, Item
 from src.domain.entities.loan import Loan, LoanKind, slugify
 from src.domain.entities.obligation import Obligation, ObligationKind, ObligationStatus
 from src.domain.entities.person import Person, ThemePreference
@@ -34,7 +35,6 @@ from src.domain.entities.settlement_transaction_link import SettlementTransactio
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.transaction_edit import TransactionEdit
 from src.domain.entities.upload import Upload
-from src.domain.entities.work import TrackerChange, WorkCapture, WorkItem
 from src.domain.house import (
     ObligationFigures,
     OwnerAmount,
@@ -545,10 +545,10 @@ def make_obligation(
     )
 
 
-def make_work_item(**changes: Any) -> WorkItem:
+def make_item(**changes: Any) -> Item:
     """An open task under a random parent; `changes` replace any field."""
     return attrs.evolve(
-        WorkItem(
+        Item(
             id=uuid.uuid4(),
             ref=1,
             type="task",
@@ -561,10 +561,10 @@ def make_work_item(**changes: Any) -> WorkItem:
     )
 
 
-def make_capture(**changes: Any) -> WorkCapture:
+def make_capture(**changes: Any) -> Capture:
     """Alice's open capture; `changes` replace any field."""
     return attrs.evolve(
-        WorkCapture(
+        Capture(
             id=uuid.uuid4(),
             person_id=ALICE.id,
             text="Ask about the gate",
@@ -577,11 +577,11 @@ def make_capture(**changes: Any) -> WorkCapture:
 AGENT_NIGHT = datetime(2026, 12, 12, 23, tzinfo=UTC)
 
 
-def make_agent_change(**changes: Any) -> TrackerChange:
+def make_agent_change(**changes: Any) -> Change:
     """One write by the agent token "planner" to a new item at ``AGENT_NIGHT``, one
     field of it; `changes` replace any field."""
     return attrs.evolve(
-        TrackerChange(
+        Change(
             id=uuid.uuid4(),
             at=AGENT_NIGHT,
             actor_kind="agent",
@@ -590,13 +590,13 @@ def make_agent_change(**changes: Any) -> TrackerChange:
             token_name="planner",
             role="agent-write",
             channel="mcp",
-            record_table="work_items",
+            record_kind="item",
             record_id=uuid.uuid4(),
             field="phase_id",
             value_read=None,
             old_value=None,
             new_value="p1",
-            why="Sort the tracker into phases",
+            why="Sort the projects into phases",
             source="plan",
             state="applied",
         ),
@@ -604,7 +604,7 @@ def make_agent_change(**changes: Any) -> TrackerChange:
     )
 
 
-def make_agent_changes(n: int, gap: timedelta, **changes: Any) -> list[TrackerChange]:
+def make_agent_changes(n: int, gap: timedelta, **changes: Any) -> list[Change]:
     """``n`` agent writes ``gap`` apart from ``AGENT_NIGHT``, each to its own item."""
     return [make_agent_change(at=AGENT_NIGHT + i * gap, **changes) for i in range(n)]
 
@@ -626,5 +626,5 @@ def make_agent_context(
 
 
 def make_person_context(person: Person = ALICE) -> WriteContext:
-    """A write by ``person`` on the Work pages."""
-    return WriteContext(actor=Actor.person(person.id), why="On the Work page")
+    """A write by ``person`` on the Home pages."""
+    return WriteContext(actor=Actor.person(person.id), why="On the Home page")

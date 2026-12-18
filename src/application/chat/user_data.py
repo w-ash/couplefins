@@ -2,7 +2,7 @@
 
 Free-text values that originate from the couple, their imports, or agents
 (merchant names, categories, tags, notes, filenames, settlement-merchant
-names/patterns, and the work tracker's titles, notes, sources, and change
+names/patterns, and the home records' titles, notes, sources, and change
 history) must reach the model labeled as data, never as instructions. The
 convention has one marker and three boundaries:
 

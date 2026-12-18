@@ -1,12 +1,12 @@
 import { Inbox, ListChecks, Network, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
+import { useGetFirstView } from "@/api/generated/home/home";
 import type {
   FinishedProject,
   FirstViewProject,
   FirstViewResponse,
 } from "@/api/generated/model";
-import { useGetFirstView } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";

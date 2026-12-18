@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useUndoDone } from "@/api/generated/work/work";
+import { useUndoDone } from "@/api/generated/home/home";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
@@ -69,7 +69,7 @@ export function UndoDone({
   item: Doable;
   onClose: () => void;
 }) {
-  const undo = useUndoDone(useSaved("work"));
+  const undo = useUndoDone(useSaved("home"));
   const undone = undo.data;
   return (
     <UndoNotice

@@ -2,7 +2,7 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.infrastructure.events.tracker_version import tracker_version
+from src.infrastructure.events.home_version import home_version
 from src.infrastructure.persistence.repositories.account_repository import (
     AccountRepository,
 )
@@ -17,6 +17,19 @@ from src.infrastructure.persistence.repositories.category_repository import (
 )
 from src.infrastructure.persistence.repositories.co_owned_asset_repository import (
     CoOwnedAssetRepository,
+)
+from src.infrastructure.persistence.repositories.home_repository import (
+    BlockerRepository,
+    CaptureRepository,
+    ChangeRepository,
+    ItemDateRepository,
+    ItemFormerIdRepository,
+    ItemPlaceRepository,
+    ItemRepository,
+    NoticeEventRepository,
+    PartyRepository,
+    PhaseRepository,
+    PlaceRepository,
 )
 from src.infrastructure.persistence.repositories.loan_repository import (
     LoanRepository,
@@ -47,19 +60,6 @@ from src.infrastructure.persistence.repositories.settlement_repository import (
 )
 from src.infrastructure.persistence.repositories.settlement_transaction_link_repository import (
     SettlementTransactionLinkRepository,
-)
-from src.infrastructure.persistence.repositories.tracker_repository import (
-    CaptureRepository,
-    FormerIdRepository,
-    ItemDateRepository,
-    ItemPlaceRepository,
-    NoticeEventRepository,
-    PartyRepository,
-    PhaseRepository,
-    PlaceRepository,
-    TrackerChangeRepository,
-    WorkItemRepository,
-    WorkLinkRepository,
 )
 from src.infrastructure.persistence.repositories.transaction_edit_repository import (
     TransactionEditRepository,
@@ -99,15 +99,15 @@ class UnitOfWork:
         self.money_snapshots = MoneySnapshotRepository(session)
         self.captures = CaptureRepository(session)
         self.notice_events = NoticeEventRepository(session)
-        self.work_items = WorkItemRepository(session)
-        self.work_dates = ItemDateRepository(session)
-        self.work_links = WorkLinkRepository(session)
-        self.work_item_places = ItemPlaceRepository(session)
-        self.former_ids = FormerIdRepository(session)
+        self.items = ItemRepository(session)
+        self.item_dates = ItemDateRepository(session)
+        self.item_blockers = BlockerRepository(session)
+        self.item_places = ItemPlaceRepository(session)
+        self.item_former_ids = ItemFormerIdRepository(session)
         self.parties = PartyRepository(session)
         self.places = PlaceRepository(session)
         self.phases = PhaseRepository(session)
-        self.tracker_changes = TrackerChangeRepository(session)
+        self.changes = ChangeRepository(session)
 
     async def __aenter__(self) -> Self:
         return self
@@ -126,10 +126,10 @@ class UnitOfWork:
             await self._session.flush()
             return
         await self._session.commit()
-        if self.tracker_changes.wrote:
+        if self.changes.wrote:
             # After the commit, so a version never names a change an export cannot see.
-            self.tracker_changes.wrote = False
-            tracker_version.set(await self.tracker_changes.newest_id())
+            self.changes.wrote = False
+            home_version.set(await self.changes.newest_id())
 
     async def rollback(self) -> None:
         await self._session.rollback()

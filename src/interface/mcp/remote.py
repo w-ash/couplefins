@@ -2,8 +2,8 @@
 
 Each request carries an agent's service token in ``Authorization: Bearer cfns_...``;
 a session cookie never authenticates here, and a token is never read from the URL. The
-endpoint serves only the tracker tools the token's scopes allow, and every write runs
-the same rules as the Work pages, records the token behind it, and refreshes open pages
+endpoint serves only the home tools the token's scopes allow, and every write runs
+the same rules as the Home pages, records the token behind it, and refreshes open pages
 through the app's event bus. The server is stateless (one fresh transport per request),
 so it needs no session store and survives a deploy.
 
@@ -100,7 +100,7 @@ async def _call_tool(
         ctx = ToolContext(current_user=_acting(persons, principal), persons=persons)
         payload = await tool.run(arguments, principal, ctx)
         if tool.writes and not payload["dry_run"]:
-            event_bus.broadcast("work")
+            event_bus.broadcast("home")
         return payload
 
     return await call(params.name, run, token_name=principal.name)

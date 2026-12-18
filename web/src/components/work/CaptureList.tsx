@@ -1,15 +1,15 @@
 import { useId, useState } from "react";
-import type {
-  CaptureOut,
-  FirstViewResponse,
-  HandledCaptureOut,
-  WorkItemResponse,
-} from "@/api/generated/model";
 import {
   useDismissCapture,
   useFileCapture,
   useUndoChange,
-} from "@/api/generated/work/work";
+} from "@/api/generated/home/home";
+import type {
+  CaptureOut,
+  FirstViewResponse,
+  HandledCaptureOut,
+  ItemResponse,
+} from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Dialog, DialogForm } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
@@ -136,7 +136,7 @@ function CaptureRow({
 
 /** Captures one person filed or dismissed for the other; Undo opens one again. */
 function HandledList({ handled }: { handled: HandledCaptureOut[] }) {
-  const undo = useUndoChange(useSaved("work"));
+  const undo = useUndoChange(useSaved("home"));
   return (
     <SectionList className="mt-2 border-t border-border-muted">
       {handled.map((h) => (
@@ -189,8 +189,8 @@ function FileForm({
   const [onto, setOnto] = useState("");
   const [title, setTitle] = useState(capture.text.trim().slice(0, TITLE_MAX));
   const [projectId, setProjectId] = useState("");
-  const file = useFileCapture(useSaved("work", onDone));
-  const open = (items: WorkItemResponse[]) => items.filter((i) => !isClosed(i));
+  const file = useFileCapture(useSaved("home", onDone));
+  const open = (items: ItemResponse[]) => items.filter((i) => !isClosed(i));
   const targets = open([...index.items.values()])
     .filter((i) => i.type !== "option")
     .sort((a, b) => a.title.localeCompare(b.title));
@@ -238,7 +238,7 @@ function DismissForm({
   onDone: () => void;
 }) {
   const [reason, setReason] = useState("");
-  const dismiss = useDismissCapture(useSaved("work", onDone));
+  const dismiss = useDismissCapture(useSaved("home", onDone));
 
   return (
     <DialogForm

@@ -13,7 +13,7 @@ describe("UndoDone", () => {
     ],
   ])("words %o", async (body, words) => {
     server.use(
-      http.post("/api/v1/work/items/:id/undo-done", () =>
+      http.post("/api/v1/home/items/:id/undo-done", () =>
         HttpResponse.json(body),
       ),
     );
@@ -31,7 +31,7 @@ describe("UndoDone", () => {
 
   it("keeps Undo with an error when the undo fails", async () => {
     server.use(
-      http.post("/api/v1/work/items/:id/undo-done", () =>
+      http.post("/api/v1/home/items/:id/undo-done", () =>
         HttpResponse.json(
           { error: { code: "X", message: "nope" } },
           { status: 500 },

@@ -23,21 +23,21 @@ from src.domain.entities.settlement_transaction_link import SettlementTransactio
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.transaction_edit import TransactionEdit
 from src.domain.entities.upload import Upload, UploadWithCounts
-from src.domain.repositories.service_token_repository import (
-    ServiceTokenRepositoryProtocol,
-)
-from src.domain.repositories.tracker_repository import (
+from src.domain.repositories.home_repository import (
+    BlockerRepositoryProtocol,
     CaptureRepositoryProtocol,
-    FormerIdRepositoryProtocol,
+    ChangeRepositoryProtocol,
     ItemDateRepositoryProtocol,
+    ItemFormerIdRepositoryProtocol,
     ItemPlaceRepositoryProtocol,
+    ItemRepositoryProtocol,
     NoticeEventRepositoryProtocol,
     PartyRepositoryProtocol,
     PhaseRepositoryProtocol,
     PlaceRepositoryProtocol,
-    TrackerChangeRepositoryProtocol,
-    WorkItemRepositoryProtocol,
-    WorkLinkRepositoryProtocol,
+)
+from src.domain.repositories.service_token_repository import (
+    ServiceTokenRepositoryProtocol,
 )
 
 
@@ -353,19 +353,19 @@ class UnitOfWorkProtocol(Protocol):  # ruff: ignore[too-many-public-methods] (on
     def notice_events(self) -> NoticeEventRepositoryProtocol: ...
 
     @property
-    def work_items(self) -> WorkItemRepositoryProtocol: ...
+    def items(self) -> ItemRepositoryProtocol: ...
 
     @property
-    def work_dates(self) -> ItemDateRepositoryProtocol: ...
+    def item_dates(self) -> ItemDateRepositoryProtocol: ...
 
     @property
-    def work_links(self) -> WorkLinkRepositoryProtocol: ...
+    def item_blockers(self) -> BlockerRepositoryProtocol: ...
 
     @property
-    def work_item_places(self) -> ItemPlaceRepositoryProtocol: ...
+    def item_places(self) -> ItemPlaceRepositoryProtocol: ...
 
     @property
-    def former_ids(self) -> FormerIdRepositoryProtocol: ...
+    def item_former_ids(self) -> ItemFormerIdRepositoryProtocol: ...
 
     @property
     def parties(self) -> PartyRepositoryProtocol: ...
@@ -377,7 +377,7 @@ class UnitOfWorkProtocol(Protocol):  # ruff: ignore[too-many-public-methods] (on
     def phases(self) -> PhaseRepositoryProtocol: ...
 
     @property
-    def tracker_changes(self) -> TrackerChangeRepositoryProtocol: ...
+    def changes(self) -> ChangeRepositoryProtocol: ...
 
     async def __aenter__(self) -> Self: ...
 

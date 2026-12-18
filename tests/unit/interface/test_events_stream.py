@@ -11,10 +11,10 @@ async def test_broadcast_reaches_the_stream_as_an_object() -> None:
     stream = sse_events()
     first = asyncio.ensure_future(anext(aiter(stream)))
     await asyncio.sleep(0)
-    event_bus.broadcast("work")
+    event_bus.broadcast("home")
 
     event = await asyncio.wait_for(first, timeout=1)
     await stream.aclose()  # pyright: ignore[reportAttributeAccessIssue]
 
     assert event.raw_data is not None
-    assert json.loads(event.raw_data) == {"entity": "work"}
+    assert json.loads(event.raw_data) == {"entity": "home"}

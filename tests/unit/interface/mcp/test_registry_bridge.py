@@ -47,15 +47,15 @@ class TestAnnotations:
 
 
 class TestExposure:
-    def test_tracker_tools_stay_off_the_stdio_server(self) -> None:
-        tracker = {s.name for s in REGISTRY if s.tracker}
+    def test_home_tools_stay_off_the_stdio_server(self) -> None:
+        home_tool_names = {s.name for s in REGISTRY if s.home_tool}
         assert {
             "search_work",
             "get_work_item",
             "update_work_item",
             "add_work_item",
-        } <= tracker
-        assert not tracker & {s.name for s in exposed_specs()}
+        } <= home_tool_names
+        assert not home_tool_names & {s.name for s in exposed_specs()}
 
     def test_exposed_specs_excludes_agentic(self) -> None:
         names = {s.name for s in exposed_specs()}

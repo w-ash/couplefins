@@ -5,27 +5,27 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
-from src.application.use_cases.work.items import update_item
-from src.domain.entities.work import TrackerChange
+from src.application.use_cases.home.items import update_item
+from src.domain.entities.home import Change
 from tests.fixtures.factories import (
     ALICE,
     BOB,
     make_capture,
+    make_item,
     make_person_context,
-    make_work_item,
 )
 from tests.fixtures.mocks import make_mock_uow
 
-PROJECT = make_work_item(
+PROJECT = make_item(
     type="project", title="Fence", parent_id=None, owner_person_id=ALICE.id
 )
-TASK = make_work_item(ref=4, title="Buy posts", parent_id=PROJECT.id, status="proposed")
+TASK = make_item(ref=4, title="Buy posts", parent_id=PROJECT.id, status="proposed")
 CAPTURE = make_capture(text="Buy posts", filed_item_id=TASK.id)
 NO = {"status": "dropped"}
 
 
-def _filing(**over: object) -> TrackerChange:
-    return TrackerChange(
+def _filing(**over: object) -> Change:
+    return Change(
         id=uuid4(),
         at=datetime(2026, 12, 10, tzinfo=UTC),
         actor_kind="agent",
@@ -34,7 +34,7 @@ def _filing(**over: object) -> TrackerChange:
         token_name="checker",
         role="agent-write",
         channel="mcp",
-        record_table="work_items",
+        record_kind="item",
         record_id=TASK.id,
         field="capture",
         value_read=str(CAPTURE.id),
@@ -47,22 +47,18 @@ def _filing(**over: object) -> TrackerChange:
     )
 
 
-def _uow(*changes: TrackerChange) -> AsyncMock:
+def _uow(*changes: Change) -> AsyncMock:
     uow = make_mock_uow()
     uow.captures.get_by_id.return_value = CAPTURE
-    uow.tracker_changes.list_for_records.return_value = list(changes)
-    uow.work_items.get_for_update.return_value = TASK
-    uow.work_items.list_all.return_value = [PROJECT, TASK]
-    uow.work_items.save.side_effect = lambda item: item
+    uow.changes.list_for_records.return_value = list(changes)
+    uow.items.get_for_update.return_value = TASK
+    uow.items.list_all.return_value = [PROJECT, TASK]
+    uow.items.save.side_effect = lambda item: item
     return uow
 
 
-def _recorded(uow: AsyncMock) -> list[TrackerChange]:
-    return [
-        c
-        for call in uow.tracker_changes.add_batch.await_args_list
-        for c in call.args[0]
-    ]
+def _recorded(uow: AsyncMock) -> list[Change]:
+    return [c for call in uow.changes.add_batch.await_args_list for c in call.args[0]]
 
 
 async def test_no_reopens_the_capture_and_records_both_changes() -> None:

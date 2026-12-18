@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getGetWorkSummaryMockHandler } from "@/api/generated/work/work.msw";
+import { getGetHomeSummaryMockHandler } from "@/api/generated/home/home.msw";
 import { server } from "@/test/server";
 import { renderWithProviders, screen } from "@/test/test-utils";
 import { makeLine } from "@/test/work-fixtures";
@@ -8,7 +8,7 @@ import { WorkSummary } from "./WorkSummary";
 describe("WorkSummary", () => {
   it("counts what needs you and shows the line that leads, linked to Work", async () => {
     server.use(
-      getGetWorkSummaryMockHandler({
+      getGetHomeSummaryMockHandler({
         needs_you: 3,
         lead: makeLine({ late: true, badge: "Late" }),
       }),

@@ -5,49 +5,45 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from src.application.use_cases._shared.tracker_writes import Actor
-from src.application.use_cases.work.items import check_capture_actor
-from src.application.use_cases.work.notices import (
+from src.application.use_cases._shared.home_writes import Actor
+from src.application.use_cases.home.items import check_capture_actor
+from src.application.use_cases.home.notices import (
     NewItem,
     dismiss_capture,
     file_capture,
 )
+from src.domain.entities.home import Capture, Change
 from src.domain.entities.person import Person
-from src.domain.entities.work import TrackerChange, WorkCapture
 from src.domain.exceptions import ForbiddenError, ValidationError
 from tests.fixtures.factories import (
     ALICE,
     BOB,
     make_agent_context,
     make_capture,
+    make_item,
     make_person_context,
-    make_work_item,
 )
 from tests.fixtures.mocks import make_mock_uow
 
-PROJECT = make_work_item(
+PROJECT = make_item(
     type="project", title="Fence", parent_id=None, owner_person_id=ALICE.id
 )
-TASK = make_work_item(ref=4, title="Buy posts", parent_id=PROJECT.id)
+TASK = make_item(ref=4, title="Buy posts", parent_id=PROJECT.id)
 SOURCE = "Captured on the daily notice, 2026-12-09"
 
 
-def _uow(capture: WorkCapture) -> AsyncMock:
+def _uow(capture: Capture) -> AsyncMock:
     uow = make_mock_uow()
     uow.captures.get_by_id.return_value = capture
-    uow.work_items.get_by_id.return_value = PROJECT
-    uow.work_items.get_for_update.return_value = TASK
-    uow.work_items.next_refs.return_value = [9]
-    uow.work_items.save.side_effect = lambda item: item
+    uow.items.get_by_id.return_value = PROJECT
+    uow.items.get_for_update.return_value = TASK
+    uow.items.next_refs.return_value = [9]
+    uow.items.save.side_effect = lambda item: item
     return uow
 
 
-def _changes(uow: AsyncMock) -> list[TrackerChange]:
-    return [
-        c
-        for call in uow.tracker_changes.add_batch.await_args_list
-        for c in call.args[0]
-    ]
+def _changes(uow: AsyncMock) -> list[Change]:
+    return [c for call in uow.changes.add_batch.await_args_list for c in call.args[0]]
 
 
 async def test_a_person_files_a_capture_as_an_open_task() -> None:
@@ -60,7 +56,7 @@ async def test_a_person_files_a_capture_as_an_open_task() -> None:
         NewItem("task", "Ask about the gate", PROJECT.id),
     )
     assert (item.status, item.ref, item.parent_id) == ("open", 9, PROJECT.id)
-    filed: WorkCapture = uow.captures.save.call_args.args[0]
+    filed: Capture = uow.captures.save.call_args.args[0]
     assert filed.filed_item_id == item.id
     changes = _changes(uow)
     assert {c.source for c in changes} == {SOURCE}
@@ -99,7 +95,7 @@ async def test_an_agent_files_onto_an_item_and_changes_no_field() -> None:
         uow, make_agent_context(label="sorter"), capture.id, TASK.id
     )
     assert item == TASK
-    uow.work_items.save.assert_not_awaited()
+    uow.items.save.assert_not_awaited()
     assert uow.captures.save.call_args.args[0].filed_item_id == TASK.id
     changes = _changes(uow)
     assert {(c.record_id, c.field) for c in changes} == {
@@ -155,7 +151,7 @@ def test_who_may_act_on_a_capture(actor: Actor, allowed: bool) -> None:
     [make_capture(filed_item_id=TASK.id), make_capture(dismissed_reason="done")],
     ids=["filed", "dismissed"],
 )
-async def test_a_closed_capture_is_refused(capture: WorkCapture) -> None:
+async def test_a_closed_capture_is_refused(capture: Capture) -> None:
     uow = _uow(capture)
     with pytest.raises(ValidationError, match="already filed or dismissed"):
         await file_capture(uow, make_agent_context(), capture.id, TASK.id)
@@ -165,7 +161,7 @@ async def test_a_closed_capture_is_refused(capture: WorkCapture) -> None:
 async def test_a_merged_item_takes_no_capture() -> None:
     capture = make_capture()
     uow = _uow(capture)
-    uow.work_items.get_for_update.return_value = make_work_item(
+    uow.items.get_for_update.return_value = make_item(
         status="merged", merged_into_id=TASK.id
     )
     with pytest.raises(ValidationError, match="merged"):

@@ -1,6 +1,6 @@
 """The plan model's push, and the reads that show its figures beside the work.
 
-The push holds the plan model's figures, not tracker records. The area view reads only the snapshots and the tracker, never the
+The push holds the plan model's figures, not home records. The area view reads only the snapshots and the home records, never the
 owners' share accounts or the House page's figures. Sums are computed here and served precomputed.
 """
 
@@ -12,15 +12,15 @@ from uuid import UUID, uuid4
 from attrs import asdict, define
 
 from src.application.use_cases._shared.command_validators import build_validated
-from src.application.use_cases.work.reads import TrackerRead, read_tracker
+from src.application.use_cases.home.reads import HomeRead, read_home
 from src.domain.area_trends import Band, band
-from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
-from src.domain.entities.work import (
+from src.domain.entities.home import (
     UNFINISHED_STATUSES,
-    WorkItem,
+    Item,
     format_ref,
     parse_ref,
 )
+from src.domain.entities.money_snapshot import AreaSnapshot, CostLineSnapshot
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.money import ZERO
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -62,9 +62,9 @@ class PushResult:
 
 async def _resolver(uow: UnitOfWorkProtocol) -> dict[str, UUID]:
     """Every ref (``W-n``) and former ID, to the item it names."""
-    items = await uow.work_items.list_all()
+    items = await uow.items.list_all()
     found = {format_ref(i.ref): i.id for i in items}
-    for item_id, formers in (await uow.former_ids.list_all()).items():
+    for item_id, formers in (await uow.item_former_ids.list_all()).items():
         for f in formers:
             found[f] = item_id
     return found
@@ -132,7 +132,7 @@ class AreaView:
 
 async def area_view(uow: UnitOfWorkProtocol) -> AreaView:
     """Each area's figures from the newest snapshot, with its open work counted."""
-    read = await read_tracker(uow)
+    read = await read_home(uow)
     areas, _ = await uow.money_snapshots.newest()
     open_by_area: dict[str, int] = {}
     for item in read.items.values():
@@ -149,7 +149,7 @@ async def area_view(uow: UnitOfWorkProtocol) -> AreaView:
 class LineGroup:
     """An item's (or option's) cost lines and their sums."""
 
-    item: WorkItem
+    item: Item
     lines: tuple[CostLineSnapshot, ...]
     low: Decimal
     high: Decimal
@@ -184,14 +184,14 @@ def _sums(
     )
 
 
-def _group(item: WorkItem, lines: Sequence[CostLineSnapshot]) -> LineGroup:
+def _group(item: Item, lines: Sequence[CostLineSnapshot]) -> LineGroup:
     return LineGroup(item, tuple(lines), *_sums(lines))
 
 
 async def cost_lines_for(uow: UnitOfWorkProtocol, item_id: UUID) -> CostLinesView:
     """The newest snapshot's lines for an item: a decision's per option, a project's
     per item under it, any other item's own. A line whose item is Dropped stays."""
-    read: TrackerRead = await read_tracker(uow)
+    read: HomeRead = await read_home(uow)
     item = read.items.get(item_id)
     if item is None:
         raise NotFoundError(f"Item {item_id} not found")
@@ -203,9 +203,9 @@ async def cost_lines_for(uow: UnitOfWorkProtocol, item_id: UUID) -> CostLinesVie
         if target is not None:
             by_item.setdefault(target, []).append(line)
     if item.type == "decision":
-        members = read.tracker.children(item.id)
+        members = read.home.children(item.id)
     elif item.type == "project":
-        members = [item, *read.tracker.descendants(item.id)]
+        members = [item, *read.home.descendants(item.id)]
     else:
         members = [item]
     groups = tuple(_group(m, by_item[m.id]) for m in members if m.id in by_item)

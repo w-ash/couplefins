@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
+import { useUpdateItem } from "@/api/generated/home/home";
 import type { ItemStatus } from "@/api/generated/model";
-import { useUpdateItem } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
@@ -19,7 +19,7 @@ export function DoneButton({
   item: Doable;
   onDone?: (item: Doable) => void;
 }) {
-  const update = useUpdateItem(useSaved("work", () => onDone?.(item)));
+  const update = useUpdateItem(useSaved("home", () => onDone?.(item)));
   return (
     <span className="flex flex-col items-end gap-1">
       <Button

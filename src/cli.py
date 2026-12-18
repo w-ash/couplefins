@@ -21,6 +21,7 @@ from typing import cast
 
 from src.application.runner import PASSWORDS, execute_use_case
 from src.application.use_cases import auth
+from src.application.use_cases.home.undo import undo_counts
 from src.application.use_cases.service_tokens import (
     CreateTokenCommand,
     create_token,
@@ -28,7 +29,6 @@ from src.application.use_cases.service_tokens import (
     list_tokens,
     revoke_token,
 )
-from src.application.use_cases.work.undo import undo_counts
 from src.domain.entities.person import Person
 from src.domain.exceptions import DomainError, ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol

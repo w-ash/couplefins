@@ -5,25 +5,25 @@ from uuid import UUID
 
 import pytest
 
-from src.application.use_cases.work.agent_writes import (
+from src.application.use_cases.home.agent_writes import (
     AgentCreateCommand,
     agent_create_item,
 )
-from src.domain.entities.work import NOT_RECORDED, ItemType, WorkItem
+from src.domain.entities.home import NOT_RECORDED, Item, ItemType
 from src.domain.exceptions import ValidationError
-from tests.fixtures.factories import ALICE, BOB, make_agent_context, make_work_item
+from tests.fixtures.factories import ALICE, BOB, make_agent_context, make_item
 from tests.fixtures.mocks import make_mock_uow
 
-PROJECT = make_work_item(
+PROJECT = make_item(
     type="project", title="Shed", parent_id=None, owner_person_id=ALICE.id
 )
 
 
 def _uow() -> AsyncMock:
     uow = make_mock_uow()
-    uow.work_items.get_by_id.return_value = PROJECT
-    uow.work_items.next_refs.return_value = [7]
-    uow.work_items.save.side_effect = lambda item: item
+    uow.items.get_by_id.return_value = PROJECT
+    uow.items.next_refs.return_value = [7]
+    uow.items.save.side_effect = lambda item: item
     return uow
 
 
@@ -31,7 +31,7 @@ def _uow() -> AsyncMock:
 async def test_a_new_item_lands_open(item_type: ItemType) -> None:
     uow = _uow()
     if item_type == "option":
-        uow.work_items.get_by_id.return_value = make_work_item(
+        uow.items.get_by_id.return_value = make_item(
             type="decision", pick="one", status="open", owner_person_id=ALICE.id
         )
     result = await agent_create_item(
@@ -44,7 +44,7 @@ async def test_a_new_item_lands_open(item_type: ItemType) -> None:
         ),
     )
     assert result.status == "open"
-    saved: WorkItem = uow.work_items.save.call_args.args[0]
+    saved: Item = uow.items.save.call_args.args[0]
     assert saved.status == "open"
     uow.commit.assert_awaited_once()
 

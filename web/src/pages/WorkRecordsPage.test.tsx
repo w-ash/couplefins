@@ -90,7 +90,7 @@ describe("WorkRecordsPage", () => {
     let created: CreatePlaceRequest | undefined;
     serveWork();
     server.use(
-      http.post("/api/v1/work/places", async ({ request }) => {
+      http.post("/api/v1/home/places", async ({ request }) => {
         created = (await request.json()) as CreatePlaceRequest;
         return HttpResponse.json({}, { status: 201 });
       }),
@@ -123,7 +123,7 @@ describe("WorkRecordsPage", () => {
     let changed: UpdatePartyRequest | undefined;
     serveWork();
     server.use(
-      http.patch("/api/v1/work/parties/:id", async ({ request }) => {
+      http.patch("/api/v1/home/parties/:id", async ({ request }) => {
         changed = (await request.json()) as UpdatePartyRequest;
         return HttpResponse.json({});
       }),

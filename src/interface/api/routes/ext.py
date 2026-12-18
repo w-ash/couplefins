@@ -11,6 +11,9 @@ from fastapi import APIRouter, Depends, Query
 
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.household_clock import household_date
+from src.application.use_cases.home import notices
+from src.application.use_cases.home.export import export_home, newest_change_id
+from src.application.use_cases.home.notices import TickKind
 from src.application.use_cases.money.snapshots import (
     PushSnapshotsCommand,
     push_snapshots,
@@ -23,26 +26,15 @@ from src.application.use_cases.read_api import (
     read_transactions,
 )
 from src.application.use_cases.service_tokens import ServicePrincipal
-from src.application.use_cases.work import notices
-from src.application.use_cases.work.export import export_tracker, newest_change_id
-from src.application.use_cases.work.notices import TickKind
-from src.infrastructure.events.tracker_version import tracker_version
+from src.infrastructure.events.home_version import home_version
 from src.interface.api.dependencies import (
     SELF_SCOPE,
     refuse_undeclared_scope,
     require_scope,
 )
-from src.interface.api.routes.work import run_and_broadcast
+from src.interface.api.routes.home import run_and_broadcast
 from src.interface.api.schemas.ext import ErrorResponse, TokenSelfResponse
-from src.interface.api.schemas.money import SnapshotPushRequest, SnapshotPushResponse
-from src.interface.api.schemas.read_api import (
-    ReadBalancesResponse,
-    ReadMetaResponse,
-    ReadSettlementsResponse,
-    ReadTransactionsQuery,
-    ReadTransactionsResponse,
-)
-from src.interface.api.schemas.tracker_export import (
+from src.interface.api.schemas.home_export import (
     CaptureRequest,
     CaptureResponse,
     ExportResponse,
@@ -51,6 +43,14 @@ from src.interface.api.schemas.tracker_export import (
     TickRequest,
     TickResponse,
     VersionResponse,
+)
+from src.interface.api.schemas.money import SnapshotPushRequest, SnapshotPushResponse
+from src.interface.api.schemas.read_api import (
+    ReadBalancesResponse,
+    ReadMetaResponse,
+    ReadSettlementsResponse,
+    ReadTransactionsQuery,
+    ReadTransactionsResponse,
 )
 from src.interface.api.schemas.types import Year
 
@@ -77,16 +77,16 @@ async def get_own_token(
 @router.get("/tracker/version", dependencies=[Depends(TRACKER_READ)])
 async def get_tracker_version() -> VersionResponse:
     """The newest change's id, from memory: no database query once loaded."""
-    if not tracker_version.loaded:
-        tracker_version.set(await execute_use_case(newest_change_id))
-    return VersionResponse(version=tracker_version.value)
+    if not home_version.loaded:
+        home_version.set(await execute_use_case(newest_change_id))
+    return VersionResponse(version=home_version.value)
 
 
 @router.get("/tracker/export", dependencies=[Depends(require_scope("tracker:export"))])
 async def get_tracker_export() -> ExportResponse:
     """Every current record, each item with its dates, and the changes apart. It holds
     both people's captures and the whole change log: an agent cannot read it."""
-    return ExportResponse.build(await execute_use_case(export_tracker))
+    return ExportResponse.build(await execute_use_case(export_home))
 
 
 @router.get("/meta", dependencies=[Depends(FINANCE_READ)])
@@ -183,4 +183,4 @@ async def capture(
 @router.get("/tracker/open-items", dependencies=[Depends(TRACKER_READ)])
 async def get_open_items() -> OpenItemsResponse:
     """Open items with what would show progress, for the morning check."""
-    return OpenItemsResponse.build(await execute_use_case(export_tracker))
+    return OpenItemsResponse.build(await execute_use_case(export_home))

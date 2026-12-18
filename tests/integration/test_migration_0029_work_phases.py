@@ -11,8 +11,9 @@ from alembic import command
 from src.config.settings import get_settings
 from src.infrastructure.persistence.database.db_connection import alembic_config
 
+# At head, after 0032 renamed the tables.
 _ITEM = (
-    "INSERT INTO work_items (id, type, title, parent_id, status, created_at, "
+    "INSERT INTO items (id, type, title, parent_id, status, created_at, "
     "priority, position) VALUES (:id, :type, 'Item', :parent, 'proposed', "
     "'2026-12-12T00:00:00+00:00', :priority, :position)"
 )
@@ -37,7 +38,7 @@ def test_the_checks_refuse_order_fields_that_do_not_fit(
                 {"id": project, "type": "project", "parent": None,
                  "priority": None, "position": None},
             )  # fmt: skip
-        with pytest.raises(IntegrityError, match="ck_work_items"), engine.begin() as c:
+        with pytest.raises(IntegrityError, match="ck_items"), engine.begin() as c:
             c.execute(
                 text(_ITEM),
                 {"id": str(uuid4()), "type": kind,
@@ -46,16 +47,19 @@ def test_the_checks_refuse_order_fields_that_do_not_fit(
             )  # fmt: skip
     finally:
         with engine.begin() as conn:
-            conn.execute(text("TRUNCATE work_items CASCADE"))
+            conn.execute(text("TRUNCATE items CASCADE"))
         engine.dispose()
 
 
 _CHANGE = (
-    "INSERT INTO tracker_changes (id, at, actor_kind, channel, record_table, "
+    "INSERT INTO {table} (id, at, actor_kind, channel, {kind}, "
     "record_id, field, why, source, state, token_name, role) VALUES (:id, "
     "'2026-12-12T00:00:00+00:00', 'agent', 'mcp', 'work_items', :record, 'title', "
     "'Renamed in mail', 'mail 7', :state, 'checker', 'agent-write')"
 )
+# Before 0032, and at head.
+_OLD_CHANGE = _CHANGE.format(table="tracker_changes", kind="record_table")
+_HEAD_CHANGE = _CHANGE.format(table="changes", kind="record_kind")
 
 
 def test_held_changes_are_withdrawn_kept_and_not_applied() -> None:
@@ -68,19 +72,17 @@ def test_held_changes_are_withdrawn_kept_and_not_applied() -> None:
         with engine.begin() as conn:
             for change_id, state in ((held, "held"), (applied, "applied")):
                 conn.execute(
-                    text(_CHANGE),
+                    text(_OLD_CHANGE),
                     {"id": change_id, "record": str(uuid4()), "state": state},
                 )
         command.upgrade(config, "head")
         with engine.connect() as conn:
-            states = dict(
-                conn.execute(text("SELECT id, state FROM tracker_changes")).all()
-            )
+            states = dict(conn.execute(text("SELECT id, state FROM changes")).all())
         assert states == {held: "withdrawn", applied: "applied"}
-        refused = pytest.raises(IntegrityError, match="ck_tracker_changes_state")
+        refused = pytest.raises(IntegrityError, match="ck_changes_state")
         with refused, engine.begin() as conn:
             conn.execute(
-                text(_CHANGE),
+                text(_HEAD_CHANGE),
                 {"id": str(uuid4()), "record": str(uuid4()), "state": "held"},
             )
         command.downgrade(config, "0028")
@@ -92,5 +94,5 @@ def test_held_changes_are_withdrawn_kept_and_not_applied() -> None:
     finally:
         command.upgrade(config, "head")
         with engine.begin() as conn:
-            conn.execute(text("TRUNCATE tracker_changes CASCADE"))
+            conn.execute(text("TRUNCATE changes CASCADE"))
         engine.dispose()

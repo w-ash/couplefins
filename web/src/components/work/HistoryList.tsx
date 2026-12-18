@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
+import { useGetHistory } from "@/api/generated/home/home";
 import type { HistoryEntryResponse } from "@/api/generated/model";
-import { useGetHistory } from "@/api/generated/work/work";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";

@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from src.application.chat import tool_executor, tracker_tools
+from src.application.chat import home_tools, tool_executor
 from src.application.chat.pending_actions import pending_action_store
 from tests.fixtures.factories import ALICE, BOB
 from tests.fixtures.mocks import make_mock_uow, run_on
@@ -19,7 +19,7 @@ def uow() -> Iterator[AsyncMock]:
     uow = make_mock_uow(persons=[ALICE, BOB])
     with (
         patch.object(tool_executor, "execute_use_case", side_effect=run_on(uow)),
-        patch.object(tracker_tools, "execute_use_case", side_effect=run_on(uow)),
+        patch.object(home_tools, "execute_use_case", side_effect=run_on(uow)),
     ):
         yield uow
 

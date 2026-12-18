@@ -19,7 +19,7 @@ export interface ChangeResponse {
   role: string | null;
   agent_label: string | null;
   channel: Channel;
-  record_table: string;
+  record_kind: string;
   record_id: string;
   field: string;
   value_read: string | null;

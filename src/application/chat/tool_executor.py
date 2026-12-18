@@ -637,7 +637,7 @@ def _obligation_summary(obligation: ObligationFigures) -> dict[str, object]:
     }
 
 
-def _home_summary(asset: CoOwnedAsset | None) -> dict[str, object] | None:
+def _house_summary(asset: CoOwnedAsset | None) -> dict[str, object] | None:
     if asset is None:
         return None
     return {
@@ -656,7 +656,7 @@ async def handle_get_house_summary(
     summary: dict[str, object] = {
         "as_of": figures.as_of.isoformat(),
         "example_sections": sorted(house.example_sections),
-        "home": _home_summary(house.asset),
+        "house": _house_summary(house.asset),
     }
     if "shares" in real:
         summary["shares"] = _shares_summary(figures.shares, ctx.persons)

@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { useCreateItem, useUpdateItem } from "@/api/generated/home/home";
 import type {
   ItemFields,
+  ItemResponse,
   ItemStatus,
   ItemType,
-  WorkItemResponse,
 } from "@/api/generated/model";
-import { useCreateItem, useUpdateItem } from "@/api/generated/work/work";
 import { DialogForm } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import {
@@ -65,7 +65,7 @@ const MORE_FIELDS: readonly FormField[] = [
 type Draft = Record<FormField, string>;
 
 function draftOf(
-  item: WorkItemResponse | null,
+  item: ItemResponse | null,
   type: ItemType,
   readerId: string | null,
 ): Draft {
@@ -104,12 +104,12 @@ function sent(field: FormField, value: string): string | number | null {
 
 interface ItemFormProps {
   /** The item to change, or null to add one. */
-  item: WorkItemResponse | null;
+  item: ItemResponse | null;
   /** The new item's type and where it sits, when adding. */
   type?: ItemType;
   parentId?: string | null;
   /** A decision's own options, for its fallback. */
-  options?: WorkItemResponse[];
+  options?: ItemResponse[];
   onDone: () => void;
 }
 
@@ -132,7 +132,7 @@ export function ItemForm({
   const [more, setMore] = useState(() =>
     MORE_FIELDS.some((f) => original[f] !== ""),
   );
-  const saved = useSaved("work", onDone);
+  const saved = useSaved("home", onDone);
   const create = useCreateItem(saved);
   const update = useUpdateItem(saved);
   const mutation = item ? update : create;

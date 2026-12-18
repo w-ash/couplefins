@@ -2,21 +2,21 @@
 
 import pytest
 
-from src.application.use_cases.work.decisions import landing_status
-from src.application.use_cases.work.items import update_item
-from src.domain.entities.work import NOT_RECORDED, ItemStatus, WorkItem
+from src.application.use_cases.home.decisions import landing_status
+from src.application.use_cases.home.items import update_item
+from src.domain.entities.home import NOT_RECORDED, Item, ItemStatus
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import (
     ALICE,
     BOB,
+    make_item,
     make_person_context,
-    make_work_item,
 )
 from tests.fixtures.mocks import make_mock_uow
 
 
-def _decision(decided_by: str | None, status: ItemStatus = "open") -> WorkItem:
-    return make_work_item(
+def _decision(decided_by: str | None, status: ItemStatus = "open") -> Item:
+    return make_item(
         type="decision",
         pick="one",
         status=status,
@@ -42,10 +42,10 @@ def test_landing_status_when_alice_chooses(decided_by: str | None, lands: str) -
 async def test_a_person_cannot_record_a_decider_as_not_recorded() -> None:
     decision = _decision(None, status="decided")
     uow = make_mock_uow()
-    uow.work_items.get_for_update.return_value = decision
+    uow.items.get_for_update.return_value = decision
     with pytest.raises(ValidationError, match="imported in v1"):
         await update_item(
             uow, make_person_context(), decision.id, {"decided_by": NOT_RECORDED}
         )
-    uow.work_items.save.assert_not_awaited()
+    uow.items.save.assert_not_awaited()
     uow.commit.assert_not_awaited()

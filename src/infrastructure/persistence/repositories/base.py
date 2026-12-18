@@ -52,7 +52,7 @@ def optional_iso(value: date | None) -> str | None:
 
 class NoDeleteRepository[TEntity, TModel: Base]:
     """Reads and saves. Records whose history is permanent (service tokens, the
-    tracker) use this base, which has no delete."""
+    home records) use this base, which has no delete."""
 
     _model_class: type[TModel]
 

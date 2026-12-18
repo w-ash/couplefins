@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import type { WorkItemResponse } from "@/api/generated/model";
+import type { ItemResponse } from "@/api/generated/model";
 import { ChartLegend } from "@/components/charts";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { cn } from "@/lib/cn";
@@ -43,10 +43,7 @@ const KIND_WORDS: Record<EdgeKind, string> = {
 };
 
 /** One link in words: "Pour the pad waits on Fix the fence". */
-function edgeWords(
-  edge: MapEdge,
-  items: Map<string, WorkItemResponse>,
-): string {
+function edgeWords(edge: MapEdge, items: Map<string, ItemResponse>): string {
   const from = items.get(edge.from);
   const to = items.get(edge.to);
   const verb =

@@ -7,29 +7,29 @@ from uuid import uuid4
 
 import pytest
 
-from src.application.use_cases.work.undo import undo_change
-from src.domain.entities.work import TrackerChange, WorkCapture
+from src.application.use_cases.home.undo import undo_change
+from src.domain.entities.home import Capture, Change
 from src.domain.exceptions import ForbiddenError
 from tests.fixtures.factories import (
     ALICE,
     BOB,
     make_agent_context,
     make_capture,
+    make_item,
     make_person_context,
-    make_work_item,
 )
 from tests.fixtures.mocks import make_mock_uow
 
-PROJECT = make_work_item(
+PROJECT = make_item(
     type="project", title="Fence", parent_id=None, owner_person_id=ALICE.id
 )
-TASK = make_work_item(ref=4, title="Buy posts", parent_id=PROJECT.id)
+TASK = make_item(ref=4, title="Buy posts", parent_id=PROJECT.id)
 FIRST = make_capture(text="Same words", filed_item_id=TASK.id)
 SECOND = make_capture(text="Same words", filed_item_id=TASK.id)
 
 
-def _filing(capture: WorkCapture) -> TrackerChange:
-    return TrackerChange(
+def _filing(capture: Capture) -> Change:
+    return Change(
         id=uuid4(),
         at=datetime(2026, 12, 10, tzinfo=UTC),
         actor_kind="agent",
@@ -38,7 +38,7 @@ def _filing(capture: WorkCapture) -> TrackerChange:
         token_name="checker",
         role="agent-write",
         channel="mcp",
-        record_table="work_items",
+        record_kind="item",
         record_id=TASK.id,
         field="capture",
         value_read=str(capture.id),
@@ -50,15 +50,15 @@ def _filing(capture: WorkCapture) -> TrackerChange:
     )
 
 
-def _uow(change: TrackerChange) -> AsyncMock:
+def _uow(change: Change) -> AsyncMock:
     uow = make_mock_uow()
     captures = {c.id: c for c in (FIRST, SECOND)}
     uow.captures.get_by_id.side_effect = captures.get
     uow.captures.list_all.return_value = list(captures.values())
-    uow.tracker_changes.get_by_id.return_value = change
-    uow.tracker_changes.list_for_records.return_value = [change]
-    uow.work_items.get_for_update.return_value = TASK
-    uow.work_items.list_all.return_value = [PROJECT, TASK]
+    uow.changes.get_by_id.return_value = change
+    uow.changes.list_for_records.return_value = [change]
+    uow.items.get_for_update.return_value = TASK
+    uow.items.list_all.return_value = [PROJECT, TASK]
     return uow
 
 

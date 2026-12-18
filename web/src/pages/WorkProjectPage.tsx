@@ -1,12 +1,12 @@
 import { FolderKanban, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useParams } from "react-router";
+import { useGetProjectPage } from "@/api/generated/home/home";
 import type {
+  ItemResponse,
   ItemType,
   ProjectRowResponse,
-  WorkItemResponse,
 } from "@/api/generated/model";
-import { useGetProjectPage } from "@/api/generated/work/work";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
@@ -35,7 +35,7 @@ import { useWorkData } from "@/hooks/useWorkData";
 import { itemRowId, TYPE_LABELS, WORK_BACK } from "@/lib/work";
 
 type Editing =
-  | { kind: RowEdit; item: WorkItemResponse }
+  | { kind: RowEdit; item: ItemResponse }
   | { kind: "add"; type: ItemType; parentId: string }
   | null;
 

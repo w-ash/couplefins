@@ -39,7 +39,7 @@ def test_priority_lists_go_with_their_changes_and_come_back_empty() -> None:
                 )
         command.upgrade(config, "head")
         with engine.connect() as conn:
-            left = conn.execute(text("SELECT id FROM tracker_changes")).scalars().all()
+            left = conn.execute(text("SELECT id FROM changes")).scalars().all()
             assert left == [kept]
             assert _TABLES.isdisjoint(inspect(conn).get_table_names())
         command.downgrade(config, "0030")
@@ -49,5 +49,5 @@ def test_priority_lists_go_with_their_changes_and_come_back_empty() -> None:
     finally:
         command.upgrade(config, "head")
         with engine.begin() as conn:
-            conn.execute(text("TRUNCATE tracker_changes CASCADE"))
+            conn.execute(text("TRUNCATE changes CASCADE"))
         engine.dispose()

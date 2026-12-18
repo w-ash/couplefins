@@ -65,7 +65,7 @@ describe("WorkReviewPage", () => {
     });
     const undone: string[] = [];
     server.use(
-      http.post("/api/v1/work/changes/:id/undo", ({ params }) => {
+      http.post("/api/v1/home/changes/:id/undo", ({ params }) => {
         undone.push(params.id as string);
         return HttpResponse.json({ undone: true });
       }),
@@ -129,7 +129,7 @@ describe("WorkReviewPage", () => {
             makeChange({
               ...agentChange,
               id: "70000000-0000-0000-0000-000000000020",
-              record_table: "parties",
+              record_kind: "party",
               field: "name",
               old_value: null,
               new_value: "Oak Fence Co",
@@ -167,7 +167,7 @@ describe("WorkReviewPage", () => {
   it("says it is loading, not that no agent changed anything, until the list arrives", async () => {
     serveWork();
     server.use(
-      http.get("/api/v1/work/agent-changes", () => new Promise(() => {})),
+      http.get("/api/v1/home/agent-changes", () => new Promise(() => {})),
     );
     renderWithProviders(<WorkReviewPage />);
 
@@ -191,7 +191,7 @@ describe("WorkReviewPage", () => {
     });
     const sent: unknown[] = [];
     server.use(
-      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
         sent.push(await request.json());
         return HttpResponse.json(proposal.id);
       }),

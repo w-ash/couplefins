@@ -98,12 +98,14 @@ def mcp_annotations(spec: ToolSpec) -> ToolAnnotations:
     )
 
 
-# Reads and writes. Agentic tools belong to the chat's own loop, and tracker
+# Reads and writes. Agentic tools belong to the chat's own loop, and home
 # tools stay off this server: it acts as one named person, so an agent here
 # would be recorded as that person and its writes would miss the web app's
-# event bus. Agents reach the tracker through the app's own endpoint.
+# event bus. Agents reach the home records through the app's own endpoint.
 EXPOSED: Final = {
-    spec.name: spec for spec in REGISTRY if not spec.tracker and spec.kind != "agentic"
+    spec.name: spec
+    for spec in REGISTRY
+    if not spec.home_tool and spec.kind != "agentic"
 }
 # The registry is immutable for the process lifetime — build the wire-format
 # tool list once, not on every tools/list request.

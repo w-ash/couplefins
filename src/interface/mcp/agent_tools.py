@@ -1,9 +1,9 @@
-"""The tracker tools agents call on the remote MCP endpoint.
+"""The home tools agents call on the remote MCP endpoint.
 
 Each tool's arguments are a model: its listing's input schema comes from the model, and
 every call is checked against it before anything runs, so a missing, unknown, or
 mistyped argument is refused with the field's path, as the ext routes refuse a body.
-Reads reuse chat's tracker reads. Every write takes ``why``, ``source``, ``expect`` (the
+Reads reuse chat's home reads. Every write takes ``why``, ``source``, ``expect`` (the
 values the agent read), ``dry_run`` (default true), and an optional self-declared
 ``agent_label``. Each applies at once, on any item, or is refused when it breaks a
 rule; nothing waits for a person. A dry run is the write rolled back. Filing a capture
@@ -19,12 +19,12 @@ from uuid import UUID
 from attrs import define
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from src.application.chat.protocols import ToolContext
-from src.application.chat.tracker_tools import (
-    find_work_item,
+from src.application.chat.home_tools import (
     handle_get_work_item,
     handle_search_work,
+    lookup_item,
 )
+from src.application.chat.protocols import ToolContext
 from src.application.chat.user_data import UserData
 from src.application.runner import UseCase, dry_run_use_case, execute_use_case
 from src.application.use_cases._shared.app_links import (
@@ -32,9 +32,8 @@ from src.application.use_cases._shared.app_links import (
     REVIEW_PATH,
     app_url,
 )
-from src.application.use_cases._shared.tracker_writes import Actor, WriteContext
-from src.application.use_cases.service_tokens import ServicePrincipal
-from src.application.use_cases.work.agent_writes import (
+from src.application.use_cases._shared.home_writes import Actor, WriteContext
+from src.application.use_cases.home.agent_writes import (
     ORDER_FIELDS,
     AgentChooseCommand,
     AgentCreateCommand,
@@ -60,11 +59,12 @@ from src.application.use_cases.work.agent_writes import (
     agent_set_place,
     agent_update_item,
 )
-from src.application.use_cases.work.first_view import open_captures
-from src.application.use_cases.work.links import add_link
-from src.application.use_cases.work.notices import NewItem, file_capture
-from src.application.use_cases.work.reads import item_link, list_phases
-from src.domain.entities.work import (
+from src.application.use_cases.home.blockers import add_blocker
+from src.application.use_cases.home.first_view import open_captures
+from src.application.use_cases.home.notices import NewItem, file_capture
+from src.application.use_cases.home.reads import item_link, list_phases
+from src.application.use_cases.service_tokens import ServicePrincipal
+from src.domain.entities.home import (
     AGENT_LABEL_MAX,
     POSITION_MAX,
     DateKind,
@@ -78,7 +78,7 @@ from src.domain.entities.work import (
     format_ref,
 )
 from src.domain.exceptions import ToolExecutionError
-from src.interface.api.schemas.work import ItemFields
+from src.interface.api.schemas.home import ItemFields
 
 READ: Final = "tracker:read"
 WRITE: Final = "tracker:write"
@@ -92,7 +92,7 @@ type Name = Annotated[
 ]
 
 # A party's trade or license, or a place's area key: one line, trimmed; blank clears it,
-# as the Work page's forms do.
+# as the Home page's forms do.
 type Line = Annotated[
     str,
     StringConstraints(strip_whitespace=True, max_length=200),
@@ -577,7 +577,7 @@ def _outcome(dry_run: bool) -> str:
 
 
 async def _item_id(key: str) -> UUID:
-    return (await find_work_item(key)).id
+    return (await lookup_item(key)).id
 
 
 async def _parent_id(parent: str | None) -> UUID | None:
@@ -683,7 +683,7 @@ async def _blocker(
 ) -> dict[str, object]:
     ctx = _ctx(args, principal)
     item_id = await _item_id(args.item)
-    await _run(args, add_link, ctx, item_id, await _item_id(args.blocker))
+    await _run(args, add_blocker, ctx, item_id, await _item_id(args.blocker))
     if args.dry_run:
         return {"dry_run": True, "would_link": True}
     return {"dry_run": False, "linked": True, **await _links(False, item_id)}
@@ -749,7 +749,7 @@ def _item_place(
     async def handle(
         args: ItemPlaceArgs, principal: ServicePrincipal, _c: ToolContext
     ) -> dict[str, object]:
-        item = await find_work_item(args.item)
+        item = await lookup_item(args.item)
         place = await _run(
             args, agent_place_item, _ctx(args, principal), item.id, args.place, end=end
         )

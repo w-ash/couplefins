@@ -530,7 +530,7 @@ async def test_get_house_summary_reports_only_the_real_sections(stub: Stub) -> N
         "upcoming",
     ]
     assert {"recent_activity", "loans", "upcoming"}.isdisjoint(result)
-    assert result["home"] == {
+    assert result["house"] == {
         "name": "Home",
         "qualifying_kinds": ["closing", "repair"],
         "repair_threshold": 500.0,

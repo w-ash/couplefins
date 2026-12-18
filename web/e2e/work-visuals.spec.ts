@@ -97,7 +97,7 @@ async function seed(width: string): Promise<Seeded> {
     id: string;
   };
   const item = (data: Record<string, unknown>) =>
-    post(alice, "/work/items", { ...WHY, ...data });
+    post(alice, "/home/items", { ...WHY, ...data });
   const shed = await item({
     type: "project",
     title: t("Build the shed"),
@@ -119,7 +119,10 @@ async function seed(width: string): Promise<Seeded> {
     parent_id: shed,
   });
   // The first finish is the baseline; the second moves it.
-  await post(alice, `/work/items/${pad}/links`, { ...WHY, blocker_id: fence });
+  await post(alice, `/home/items/${pad}/blockers`, {
+    ...WHY,
+    blocker_id: fence,
+  });
   const oldPaint = await item({
     type: "task",
     title: t("Order the old paint"),
@@ -130,11 +133,11 @@ async function seed(width: string): Promise<Seeded> {
     title: t("Paint the shed"),
     parent_id: shed,
   });
-  await post(alice, `/work/items/${paint}/links`, {
+  await post(alice, `/home/items/${paint}/blockers`, {
     ...WHY,
     blocker_id: oldPaint,
   });
-  const dropped = await alice.patch(`/api/v1/work/items/${oldPaint}`, {
+  const dropped = await alice.patch(`/api/v1/home/items/${oldPaint}`, {
     data: { ...WHY, changes: { status: "dropped" } },
   });
   expect(dropped.ok(), await dropped.text()).toBe(true);
@@ -158,13 +161,13 @@ async function seed(width: string): Promise<Seeded> {
     await item({ type: "task", title: t(work), parent_id: id });
   }
 
-  const yard = await post<{ id: string }>(alice, "/work/places", {
+  const yard = await post<{ id: string }>(alice, "/home/places", {
     ...WHY,
     name: t("Back yard"),
   });
-  await post(alice, "/work/places", { ...WHY, name: t("Garage") });
+  await post(alice, "/home/places", { ...WHY, name: t("Garage") });
   for (const id of [pad, quote]) {
-    await post(alice, `/work/items/${id}/places`, {
+    await post(alice, `/home/items/${id}/places`, {
       ...WHY,
       place_id: yard.id,
     });

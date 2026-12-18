@@ -9,10 +9,10 @@ import type {
   FirstViewResponse,
   HistoryEntryResponse,
   HistoryResponse,
+  HomeResponse,
+  ItemResponse,
   ProjectPageResponse,
   ProjectRowResponse,
-  TrackerResponse,
-  WorkItemResponse,
 } from "@/api/generated/model";
 import { ALICE_ID, PERSONS } from "@/test/persons";
 import { server } from "@/test/server";
@@ -152,9 +152,7 @@ export function makeFirstView(
   };
 }
 
-export function makeItem(
-  overrides: Partial<WorkItemResponse> = {},
-): WorkItemResponse {
+export function makeItem(overrides: Partial<ItemResponse> = {}): ItemResponse {
   return {
     id: IDS.pad,
     type: "task",
@@ -200,7 +198,7 @@ export function makeItem(
 }
 
 /** A shed project with a task, and a roof decision with two options and their work. */
-export function makeTracker(): TrackerResponse {
+export function makeTracker(): HomeResponse {
   return {
     as_of: "2026-12-10T08:00:00Z",
     items: [
@@ -267,7 +265,7 @@ export function makeTracker(): TrackerResponse {
         state: "inactive",
       }),
     ],
-    links: [
+    blockers: [
       {
         id: "50000000-0000-0000-0000-000000000001",
         item_id: IDS.pad,
@@ -305,7 +303,7 @@ export function makeChange(
 ): ChangeResponse {
   return {
     id: "60000000-0000-0000-0000-000000000001",
-    record_table: "work_items",
+    record_kind: "item",
     record_id: IDS.pad,
     at: "2026-12-09T10:00:00Z",
     actor_kind: "person",
@@ -516,17 +514,17 @@ export function serveWork({
   projectPage = makeProjectPage(),
 } = {}) {
   server.use(
-    http.get("/api/v1/work/projects/:id", () => HttpResponse.json(projectPage)),
-    http.get("/api/v1/work", () => HttpResponse.json(firstView)),
-    http.get("/api/v1/work/tracker", () => HttpResponse.json(tracker)),
+    http.get("/api/v1/home/projects/:id", () => HttpResponse.json(projectPage)),
+    http.get("/api/v1/home", () => HttpResponse.json(firstView)),
+    http.get("/api/v1/home/all", () => HttpResponse.json(tracker)),
     http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)),
-    http.get("/api/v1/work/records/:id/history", () =>
+    http.get("/api/v1/home/records/:id/history", () =>
       HttpResponse.json<HistoryResponse>({
         entries: history,
         agents_note: agentsNote,
       }),
     ),
-    http.get("/api/v1/work/agent-changes", () => HttpResponse.json(agent)),
+    http.get("/api/v1/home/agent-changes", () => HttpResponse.json(agent)),
     http.get("/api/v1/ownership/areas", () => HttpResponse.json(areas)),
     http.get("/api/v1/ownership/items/:id/cost-lines", () =>
       HttpResponse.json(costs),
@@ -536,7 +534,7 @@ export function serveWork({
 
 /** The tracker read failing, as the API sends a server error. */
 export function trackerDown() {
-  return http.get("/api/v1/work/tracker", () =>
+  return http.get("/api/v1/home/all", () =>
     HttpResponse.json(
       { error: { code: "INTERNAL_ERROR", message: "The tracker is down." } },
       { status: 500 },

@@ -1,6 +1,6 @@
 """Remove priority lists: drop their three tables and their changes.
 
-Phase, priority, and position order the projects; a written list is gone. The change
+Phase, then priority, order the projects; a written list is gone. The change
 log rows whose ``record_table`` is ``priority_lists`` go with the tables, since no record
 is left for them to describe. A downgrade brings back the three tables as 0021 made them,
 empty; the deleted changes are not restored.

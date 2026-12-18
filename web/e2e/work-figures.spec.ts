@@ -76,7 +76,7 @@ interface Seeded {
 async function seed(tag: string): Promise<Seeded> {
   const t = (title: string) => `${title} (${tag})`;
   const item = (data: Record<string, unknown>) =>
-    post(alice, "/work/items", { why: "Seeded for the test", ...data });
+    post(alice, "/home/items", { why: "Seeded for the test", ...data });
   const deck = await item({
     type: "project",
     title: t("Build the deck"),
@@ -246,7 +246,7 @@ for (const vp of VIEWPORTS) {
       await shoot(page, "decision-costs", vp.name);
 
       // Choosing Cedar boards drops Composite boards; its line stays, marked.
-      await post(alice, `/work/decisions/${data.decision}/choose`, {
+      await post(alice, `/home/decisions/${data.decision}/choose`, {
         option_ids: [data.cedar],
         outcome: null,
         why: "Cheaper to start",

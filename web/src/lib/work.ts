@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import type {
   DateKind,
+  HomeResponse,
+  ItemResponse,
   ItemStatus,
   ItemType,
   PartyKind,
   Pick as PickKind,
-  TrackerResponse,
-  WorkItemResponse,
 } from "@/api/generated/model";
 
 /** The link back to the Work page, above each page it opens. */
@@ -126,22 +126,22 @@ export const ITEM_DATE_FIELDS = [
 // -- The tracker, indexed --
 
 export interface TrackerIndex {
-  items: Map<string, WorkItemResponse>;
-  children: (id: string) => WorkItemResponse[];
+  items: Map<string, ItemResponse>;
+  children: (id: string) => ItemResponse[];
   /** Every item under `id`, depth first, with its depth below `id`. */
-  descendants: (id: string) => { item: WorkItemResponse; depth: number }[];
+  descendants: (id: string) => { item: ItemResponse; depth: number }[];
   /** A display name for any id the tracker knows: an item, a party, or a place. */
   names: Map<string, string>;
-  projects: WorkItemResponse[];
+  projects: ItemResponse[];
 }
 
 export function useTrackerIndex(
-  tracker: TrackerResponse | undefined,
+  tracker: HomeResponse | undefined,
   persons: { id: string; name: string }[] = [],
 ): TrackerIndex {
   return useMemo(() => {
     const items = new Map((tracker?.items ?? []).map((i) => [i.id, i]));
-    const byParent = new Map<string, WorkItemResponse[]>();
+    const byParent = new Map<string, ItemResponse[]>();
     for (const item of items.values()) {
       if (!item.parent_id) continue;
       const kids = byParent.get(item.parent_id) ?? [];
@@ -153,7 +153,7 @@ export function useTrackerIndex(
     }
     const children = (id: string) => byParent.get(id) ?? [];
     const descendants = (id: string) => {
-      const out: { item: WorkItemResponse; depth: number }[] = [];
+      const out: { item: ItemResponse; depth: number }[] = [];
       const walk = (parent: string, depth: number) => {
         for (const kid of children(parent)) {
           out.push({ item: kid, depth });

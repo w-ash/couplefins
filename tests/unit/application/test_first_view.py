@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from attrs import evolve
 import pytest
 
-from src.application.use_cases.work.first_view import (
+from src.application.use_cases.home.first_view import (
     FirstView,
     decider,
     first_view,
@@ -16,38 +16,38 @@ from src.application.use_cases.work.first_view import (
     project_page,
     settlements,
 )
-from src.application.use_cases.work.reads import read_tracker
-from src.domain.entities.work import (
+from src.application.use_cases.home.reads import read_home
+from src.domain.entities.home import (
+    Blocker,
+    Capture,
+    Change,
     ChangeState,
     DateKind,
+    Item,
     ItemDate,
     Party,
     Phase,
-    TrackerChange,
-    WorkCapture,
-    WorkItem,
-    WorkLink,
 )
 from src.domain.exceptions import NotFoundError
-from tests.fixtures.factories import ALICE, BOB, make_capture, make_work_item
+from tests.fixtures.factories import ALICE, BOB, make_capture, make_item
 from tests.fixtures.mocks import make_mock_uow
 
 MADE = datetime(2026, 12, 1, tzinfo=UTC)
 LATER = datetime(2026, 12, 9, tzinfo=UTC)
 NOW = datetime(2026, 12, 10, 9, tzinfo=UTC)
-PROJECT = make_work_item(
+PROJECT = make_item(
     type="project",
     title="Kitchen",
     parent_id=None,
     owner_person_id=ALICE.id,
     created_at=MADE,
 )
-TASK = make_work_item(
+TASK = make_item(
     ref=2, title="Tile the backsplash", parent_id=PROJECT.id, created_at=MADE
 )
 
 
-BASE = TrackerChange(
+BASE = Change(
     id=uuid4(),
     at=MADE,
     actor_kind="person",
@@ -56,7 +56,7 @@ BASE = TrackerChange(
     token_name=None,
     role=None,
     channel="web",
-    record_table="work_items",
+    record_kind="item",
     record_id=TASK.id,
     field="ref",
     value_read=None,
@@ -70,13 +70,13 @@ BASE = TrackerChange(
 
 def _change(
     at: datetime, field: str, new: str, state: ChangeState, **kw: object
-) -> TrackerChange:
+) -> Change:
     return evolve(
         BASE, id=uuid4(), at=at, field=field, new_value=new, state=state, **kw
     )
 
 
-def _agent(state: ChangeState, **kw: object) -> TrackerChange:
+def _agent(state: ChangeState, **kw: object) -> Change:
     return _change(
         LATER, "status", "done", state,
         actor_kind="agent", person_id=None, for_person_id=ALICE.id,
@@ -84,14 +84,14 @@ def _agent(state: ChangeState, **kw: object) -> TrackerChange:
     )  # fmt: skip
 
 
-def _task(title: str, **kw: object) -> WorkItem:
+def _task(title: str, **kw: object) -> Item:
     fields = {"parent_id": PROJECT.id} | kw
-    return make_work_item(id=uuid4(), title=title, created_at=MADE, **fields)
+    return make_item(id=uuid4(), title=title, created_at=MADE, **fields)
 
 
-def _decision(title: str, **kw: object) -> WorkItem:
+def _decision(title: str, **kw: object) -> Item:
     fields = {"parent_id": PROJECT.id} | kw
-    return make_work_item(
+    return make_item(
         id=uuid4(),
         type="decision",
         title=title,
@@ -102,7 +102,7 @@ def _decision(title: str, **kw: object) -> WorkItem:
     )
 
 
-def _date(item: WorkItem, kind: DateKind, value: date) -> ItemDate:
+def _date(item: Item, kind: DateKind, value: date) -> ItemDate:
     return ItemDate(
         id=uuid4(),
         item_id=item.id,
@@ -114,42 +114,42 @@ def _date(item: WorkItem, kind: DateKind, value: date) -> ItemDate:
 
 
 def _uow(
-    items: Sequence[WorkItem],
-    changes: Sequence[TrackerChange] = (),
+    items: Sequence[Item],
+    changes: Sequence[Change] = (),
     dates: Sequence[ItemDate] = (),
-    links: Sequence[WorkLink] = (),
+    links: Sequence[Blocker] = (),
     phases: Sequence[Phase] = (),
     parties: Sequence[Party] = (),
 ) -> AsyncMock:
     uow = make_mock_uow(persons=[ALICE, BOB])
-    uow.work_items.list_all.return_value = list(items)
-    uow.work_dates.list_all.return_value = list(dates)
+    uow.items.list_all.return_value = list(items)
+    uow.item_dates.list_all.return_value = list(dates)
     uow.phases.list_all.return_value = list(phases)
     uow.parties.list_all.return_value = list(parties)
     for repo in (uow.places, uow.captures):
         repo.list_all.return_value = []
-    uow.work_links.list_active.return_value = list(links)
-    uow.work_item_places.list_active.return_value = []
-    uow.former_ids.list_all.return_value = {}
-    uow.tracker_changes.list_all.return_value = list(changes)
-    uow.tracker_changes.last_change_times.return_value = {i.id: NOW for i in items}
-    uow.tracker_changes.list_by_state.side_effect = lambda state: [
+    uow.item_blockers.list_active.return_value = list(links)
+    uow.item_places.list_active.return_value = []
+    uow.item_former_ids.list_all.return_value = {}
+    uow.changes.list_all.return_value = list(changes)
+    uow.changes.last_change_times.return_value = {i.id: NOW for i in items}
+    uow.changes.list_by_state.side_effect = lambda state: [
         c for c in changes if c.state == state
     ]
-    uow.tracker_changes.list_by_actor.side_effect = lambda kind: [
+    uow.changes.list_by_actor.side_effect = lambda kind: [
         c for c in changes if c.actor_kind == kind
     ]
     return uow
 
 
 async def _view(uow: AsyncMock, reader: UUID = ALICE.id) -> FirstView:
-    return await first_view(uow, reader, read=await read_tracker(uow, NOW))
+    return await first_view(uow, reader, read=await read_home(uow, NOW))
 
 
 SOON = date(2026, 12, 15)
 
 
-async def _status_note(changes: list[TrackerChange]) -> str | None:
+async def _status_note(changes: list[Change]) -> str | None:
     view = await _view(_uow([PROJECT, TASK], changes, [_date(TASK, "finish", SOON)]))
     [line] = view.needs_you
     assert line.item.id == TASK.id
@@ -172,7 +172,7 @@ async def test_an_applied_agent_change_is_credited() -> None:
     ids=["held", "refused"],
 )
 async def test_a_change_that_did_not_apply_is_not_credited(
-    agent: TrackerChange,
+    agent: Change,
 ) -> None:
     # The reader's own status needs no note.
     assert await _status_note([BASE, agent]) is None
@@ -185,10 +185,10 @@ async def test_a_status_from_the_import_is_one_page_line() -> None:
     assert view.imported == "1 status comes from the import of Dec 1, not yet checked."
 
 
-def _settled_history() -> tuple[list[WorkItem], WorkItem]:
+def _settled_history() -> tuple[list[Item], Item]:
     """Two open projects with open tasks, and a done project holding 21 decided
     decisions, each with a chosen option and a dropped one."""
-    items: list[WorkItem] = []
+    items: list[Item] = []
     for title in ("Fence", "Shed"):
         project = evolve(PROJECT, id=uuid4(), title=title)
         items += [project, _task("Buy posts", parent_id=project.id)]
@@ -205,7 +205,7 @@ def _settled_history() -> tuple[list[WorkItem], WorkItem]:
         items.append(decision)
         for title, status in (("Oak", "decided"), ("Pine", "dropped")):
             items.append(
-                make_work_item(
+                make_item(
                     id=uuid4(), type="option", title=title, parent_id=decision.id,
                     status=status, created_at=MADE,
                 )
@@ -213,7 +213,7 @@ def _settled_history() -> tuple[list[WorkItem], WorkItem]:
     return items, done
 
 
-def _imported_all(items: Sequence[WorkItem]) -> list[TrackerChange]:
+def _imported_all(items: Sequence[Item]) -> list[Change]:
     return [
         evolve(
             BASE, id=uuid4(), record_id=i.id, field="status", new_value=i.status,
@@ -231,7 +231,7 @@ async def test_the_import_line_counts_open_items_only() -> None:
 
 async def test_a_decided_decision_is_listed_on_its_projects_page() -> None:
     items, done = _settled_history()
-    read = await read_tracker(_uow(items, _imported_all(items)), NOW)
+    read = await read_home(_uow(items, _imported_all(items)), NOW)
     page = project_page(read, ALICE.id, done.id)
     assert [(x.line.item.title, x.line.meta) for x in page.settled] == [
         (f"Choice {n}", "Oak · Decided") for n in range(21)
@@ -265,7 +265,7 @@ async def test_needs_you_leads_with_late_then_flagged_then_soon_then_proposals()
         _date(later, "finish", date(2027, 2, 1)),
     ]
     links = [
-        WorkLink(id=uuid4(), item_id=w.id, blocker_id=busy.id, added_change_id=None,
+        Blocker(id=uuid4(), item_id=w.id, blocker_id=busy.id, added_change_id=None,
                  ended_change_id=None)
         for w in waits
     ]  # fmt: skip
@@ -294,7 +294,7 @@ async def test_needs_you_leads_with_late_then_flagged_then_soon_then_proposals()
 async def test_a_blocked_line_says_what_it_comes_after() -> None:
     first = _task("Buy posts")
     then = _task("Set the posts")
-    link = WorkLink(
+    link = Blocker(
         id=uuid4(), item_id=then.id, blocker_id=first.id,
         added_change_id=None, ended_change_id=None,
     )  # fmt: skip
@@ -312,12 +312,12 @@ async def test_to_decide_holds_only_what_the_reader_can_decide_now() -> None:
     gate = _task("Order the gate")
     blocked = _decision("Waits on the gate", decided_by=str(ALICE.id))
     chosen = _decision("Bob chose", decided_by="both", status="decided")
-    option = make_work_item(
+    option = make_item(
         id=uuid4(), type="option", title="Oak", parent_id=chosen.id,
         status="decided", created_at=MADE,
     )  # fmt: skip
     work = _task("Order the oak", parent_id=option.id)
-    link = WorkLink(
+    link = Blocker(
         id=uuid4(), item_id=blocked.id, blocker_id=gate.id,
         added_change_id=None, ended_change_id=None,
     )  # fmt: skip
@@ -340,7 +340,7 @@ async def test_to_decide_holds_only_what_the_reader_can_decide_now() -> None:
 
 
 async def test_every_open_project_shows_underway_first() -> None:
-    quiet = make_work_item(
+    quiet = make_item(
         id=uuid4(), type="project", title="A quiet project", parent_id=None,
         owner_person_id=BOB.id, created_at=MADE,
     )  # fmt: skip
@@ -370,8 +370,8 @@ async def test_phase_then_priority_order_the_projects_before_underway() -> None:
     soon = Phase(id=uuid4(), name="Soon", position=0)
     later = Phase(id=uuid4(), name="Later", position=1)
 
-    def _project(title: str, **kw: object) -> WorkItem:
-        return make_work_item(
+    def _project(title: str, **kw: object) -> Item:
+        return make_item(
             id=uuid4(), type="project", title=title, parent_id=None,
             owner_person_id=BOB.id, created_at=MADE, **kw,
         )  # fmt: skip
@@ -407,7 +407,7 @@ def _fence() -> AsyncMock:
     late = _task("Pour the footing")
     ask = _decision("Post height", target=date(2026, 12, 20))
     final = _decision("Rail style", status="final")
-    pending = make_work_item(
+    pending = make_item(
         id=uuid4(), type="option", title="Tall", parent_id=ask.id, created_at=MADE
     )
     mine = _decision("Gate side", decided_by="both", status="decided")
@@ -417,12 +417,12 @@ def _fence() -> AsyncMock:
         _task("Measure the run", status="done"),
         _task("Maybe stain it", status="proposed"),
         _task("Order tall posts", parent_id=pending.id),
-        make_work_item(
+        make_item(
             id=uuid4(), type="option", title="Flat", parent_id=final.id,
             status="decided", created_at=MADE,
         ),
     ]  # fmt: skip
-    link = WorkLink(
+    link = Blocker(
         id=uuid4(), item_id=then.id, blocker_id=first.id,
         added_change_id=None, ended_change_id=None,
     )  # fmt: skip
@@ -435,7 +435,7 @@ def _fence() -> AsyncMock:
 
 
 async def test_a_project_page_groups_next_waiting_and_settled() -> None:
-    read = await read_tracker(_fence(), NOW)
+    read = await read_home(_fence(), NOW)
     page = project_page(read, ALICE.id, PROJECT.id)
     assert [x.line.item.title for x in page.next] == [
         "Pour the footing",
@@ -466,7 +466,7 @@ async def test_a_project_page_groups_next_waiting_and_settled() -> None:
 
 async def test_a_proposal_from_any_owner_is_answerable_on_its_page() -> None:
     proposal = _task("Maybe stain it", status="proposed")
-    read = await read_tracker(_uow([PROJECT, proposal]), NOW)
+    read = await read_home(_uow([PROJECT, proposal]), NOW)
     [row] = project_page(read, BOB.id, PROJECT.id).next
     assert (row.line.can_answer, row.line.meta) == (True, "Say yes or no")
 
@@ -481,7 +481,7 @@ async def test_a_closed_task_is_one_line_with_why_it_closed() -> None:
         waiting_on_party_id=OAK.id,
         asked_on=date(2026, 12, 8),
     )
-    link = WorkLink(
+    link = Blocker(
         id=uuid4(), item_id=visit.id, blocker_id=posts.id,
         added_change_id=None, ended_change_id=None,
     )  # fmt: skip
@@ -489,7 +489,7 @@ async def test_a_closed_task_is_one_line_with_why_it_closed() -> None:
         _agent("applied"), record_id=visit.id, new_value="dropped", why="Not needed"
     )
     uow = _uow([PROJECT, posts, visit], [drop], links=[link], parties=[OAK])
-    [row] = project_page(await read_tracker(uow, NOW), ALICE.id, PROJECT.id).settled
+    [row] = project_page(await read_home(uow, NOW), ALICE.id, PROJECT.id).settled
     line = row.line
     assert (line.meta, row.reason, row.facts) == ("Dropped Dec 9", "Not needed", ())
     assert [line.waits, line.asked, line.badge, line.status_note] == [None] * 4
@@ -507,7 +507,7 @@ async def test_a_close_shows_no_filled_in_reason_and_no_import_day(
 ) -> None:
     task = _task("Clear the site", status="done")
     closed = _change(LATER, "status", "done", "applied", record_id=task.id, **change)
-    read = await read_tracker(_uow([PROJECT, task], [closed]), NOW)
+    read = await read_home(_uow([PROJECT, task], [closed]), NOW)
     [row] = project_page(read, ALICE.id, PROJECT.id).settled
     assert (row.line.meta, row.reason) == (meta, None)
 
@@ -521,7 +521,7 @@ async def test_an_open_tasks_facts_add_to_its_line() -> None:
         asked_on=date(2026, 12, 8),
     )
     links = [
-        WorkLink(
+        Blocker(
             id=uuid4(), item_id=pad.id, blocker_id=b.id,
             added_change_id=None, ended_change_id=None,
         )
@@ -534,7 +534,7 @@ async def test_an_open_tasks_facts_add_to_its_line() -> None:
         links,
         parties=[OAK],
     )
-    page = project_page(await read_tracker(uow, NOW), ALICE.id, PROJECT.id)
+    page = project_page(await read_home(uow, NOW), ALICE.id, PROJECT.id)
     [row] = [x for x in page.waiting if x.line.item.id == pad.id]
     assert row.line.meta == "Due Dec 20"
     assert row.line.waits == "After: Buy posts"
@@ -553,20 +553,20 @@ OAK = Party(id=uuid4(), name="Oak Fence Co", kind="firm")
 ALICE_P = Party(id=uuid4(), name="Alice", kind="person", person_id=ALICE.id)
 BOB_P = Party(id=uuid4(), name="Bob", kind="person", person_id=BOB.id)
 PARTIES = (OAK, ALICE_P, BOB_P)
-BOBS = make_work_item(
+BOBS = make_item(
     type="project", title="Garden", parent_id=None, owner_person_id=BOB.id,
     created_at=MADE,
 )  # fmt: skip
 
 
 async def _needs(
-    items: Sequence[WorkItem],
+    items: Sequence[Item],
     dates: Sequence[ItemDate] = (),
-    changes: Sequence[TrackerChange] = (),
+    changes: Sequence[Change] = (),
 ) -> dict[str, set[str]]:
     """Who each item needs now, by title; an item that needs no one is left out."""
     uow = _uow(items, changes, dates, parties=PARTIES)
-    read = await read_tracker(uow, NOW)
+    read = await read_home(uow, NOW)
     found = {
         i.title: {read.names[p] for p in needs(read, i)} for i in read.items.values()
     }
@@ -648,12 +648,12 @@ async def test_the_needs_rule_its_clauses_its_people_and_what_needs_no_one() -> 
 
 async def test_a_blocked_task_past_its_firm_due_is_late_for_both_people() -> None:
     first = _task("Get the permit", parent_id=BOBS.id)
-    insure = make_work_item(
+    insure = make_item(
         id=uuid4(), title="Renew the cover", parent_id=PROJECT.id, created_at=MADE,
         doer_party_id=BOB_P.id, firm_due=date(2026, 12, 3),
         firm_due_set_by_party_id=OAK.id, miss_cost="a lapse",
     )  # fmt: skip
-    link = WorkLink(
+    link = Blocker(
         id=uuid4(), item_id=insure.id, blocker_id=first.id,
         added_change_id=None, ended_change_id=None,
     )  # fmt: skip
@@ -712,7 +712,7 @@ async def test_the_decider_in_words() -> None:
         by_alice, id=uuid4(), record_id=imported.id, new_value="final",
         actor_kind="import", person_id=None,
     )  # fmt: skip
-    read = await read_tracker(
+    read = await read_home(
         _uow([PROJECT, open_, bobs, imported, chosen, both],
              [by_alice, import_settled]),
         NOW,
@@ -736,18 +736,14 @@ async def test_the_decider_in_words() -> None:
 # or dismissed for the other.
 
 
-def _handled(
-    capture: WorkCapture, by: UUID, at: datetime, field: str, new: str
-) -> TrackerChange:
+def _handled(capture: Capture, by: UUID, at: datetime, field: str, new: str) -> Change:
     return _change(
         at, field, new, "applied",
-        person_id=by, record_table="work_captures", record_id=capture.id,
+        person_id=by, record_kind="capture", record_id=capture.id,
     )  # fmt: skip
 
 
-def _captured(
-    captures: Sequence[WorkCapture], changes: Sequence[TrackerChange] = ()
-) -> AsyncMock:
+def _captured(captures: Sequence[Capture], changes: Sequence[Change] = ()) -> AsyncMock:
     uow = _uow([PROJECT, TASK], changes)
     uow.captures.list_all.return_value = list(captures)
     return uow

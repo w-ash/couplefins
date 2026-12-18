@@ -1,5 +1,5 @@
 import { Check, X } from "lucide-react";
-import { useUpdateItem } from "@/api/generated/work/work";
+import { useUpdateItem } from "@/api/generated/home/home";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
 import { useInvalidate, useSaved } from "@/lib/query-keys";
@@ -29,7 +29,7 @@ export function AnswerButtons({
   item: { id: string; title: string };
   onAnswered: (answered: Answered) => void;
 }) {
-  const invalidate = useInvalidate("work");
+  const invalidate = useInvalidate("home");
   const update = useUpdateItem({
     mutation: {
       onSuccess: (_, { data }) => {
@@ -84,7 +84,7 @@ export function AnsweredNotice({
   answered: Answered;
   onClose: () => void;
 }) {
-  const update = useUpdateItem(useSaved("work"));
+  const update = useUpdateItem(useSaved("home"));
   const { title, yes } = answered;
   return (
     <UndoNotice

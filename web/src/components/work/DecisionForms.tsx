@@ -1,10 +1,10 @@
 import { useState } from "react";
-import type { WorkItemResponse } from "@/api/generated/model";
 import {
   useChooseOptions,
   useConfirmDecision,
   useReopenDecision,
-} from "@/api/generated/work/work";
+} from "@/api/generated/home/home";
+import type { ItemResponse } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import { TextField } from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
@@ -20,14 +20,14 @@ export function ChooseForm({
   chosen,
   onDone,
 }: {
-  decision: WorkItemResponse;
-  options: WorkItemResponse[];
+  decision: ItemResponse;
+  options: ItemResponse[];
   chosen: string[];
   onDone: () => void;
 }) {
   const [outcome, setOutcome] = useState("");
   const [why, setWhy] = useState("");
-  const choose = useChooseOptions(useSaved("work", onDone));
+  const choose = useChooseOptions(useSaved("home", onDone));
   const picked = options.filter((o) => chosen.includes(o.id));
   const canSave =
     why.trim() !== "" &&
@@ -77,13 +77,13 @@ export function SettleForm({
   onSaved,
   onDone,
 }: {
-  decision: WorkItemResponse;
+  decision: ItemResponse;
   action: "confirm" | "reopen";
   onSaved?: () => void;
   onDone: () => void;
 }) {
   const [why, setWhy] = useState("");
-  const saved = useSaved("work", () => {
+  const saved = useSaved("home", () => {
     onSaved?.();
     onDone();
   });

@@ -1,10 +1,10 @@
 import { type ReactNode, useState } from "react";
-import type { AgentChangeResponse } from "@/api/generated/model";
 import {
   useGetAgentChanges,
   useGetFirstView,
   useUndoChange,
-} from "@/api/generated/work/work";
+} from "@/api/generated/home/home";
+import type { AgentChangeResponse } from "@/api/generated/model";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
@@ -76,7 +76,7 @@ function ReviewCard<T>({
  */
 export function AgentChanges({ names }: { names: Map<string, string> }) {
   const query = useGetAgentChanges();
-  const undo = useUndoChange(useSaved("work"));
+  const undo = useUndoChange(useSaved("home"));
   return (
     <ReviewCard
       id="work-agent-changes"

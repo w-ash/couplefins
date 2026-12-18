@@ -11,6 +11,6 @@ It runs in its own process, so a confirmed write cannot broadcast on the web
 app's in-memory event bus; the 5-second polling on together-session pages
 picks the change up.
 
-The remote endpoint (``remote.py``) serves the tracker tools to agents that
+The remote endpoint (``remote.py``) serves the home tools to agents that
 hold a service token.
 """

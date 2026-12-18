@@ -1,4 +1,4 @@
-import type { AreaTrendResponse, TrackerResponse } from "@/api/generated/model";
+import type { AreaTrendResponse, HomeResponse } from "@/api/generated/model";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { makeItem } from "@/test/work-fixtures";
 
@@ -30,7 +30,7 @@ function at(): string {
   return `2026-12-01T00:00:${String(order).padStart(2, "0")}Z`;
 }
 
-export function makeVisualTracker(): TrackerResponse {
+export function makeVisualTracker(): HomeResponse {
   order = 0;
   const items = [
     makeItem({
@@ -174,7 +174,7 @@ export function makeVisualTracker(): TrackerResponse {
   return {
     as_of: "2026-12-10T12:00:00Z",
     items,
-    links: items.flatMap((i) =>
+    blockers: items.flatMap((i) =>
       i.blocker_ids.map((b, n) => ({
         id: `${i.id}-${n}`,
         item_id: i.id,

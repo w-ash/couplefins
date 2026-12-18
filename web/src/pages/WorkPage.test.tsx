@@ -160,11 +160,11 @@ describe("WorkPage", () => {
     let undone = "";
     serveWork();
     server.use(
-      http.patch("/api/v1/work/items/:id", async ({ request }) => {
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
         patched = await request.json();
         return HttpResponse.json(IDS.pad);
       }),
-      http.post("/api/v1/work/items/:id/undo-done", ({ params }) => {
+      http.post("/api/v1/home/items/:id/undo-done", ({ params }) => {
         undone = params.id as string;
         return HttpResponse.json({ status: "open", reopened: true });
       }),
@@ -294,7 +294,7 @@ describe("WorkPage", () => {
     serveWork({ firstView: makeFirstView({ captures: [CAPTURE] }) });
     server.use(
       http.post(
-        "/api/v1/work/captures/:id/file",
+        "/api/v1/home/captures/:id/file",
         async ({ request, params }) => {
           expect(params.id).toBe(CAPTURE.id);
           filed = (await request.json()) as FileCaptureRequest;
@@ -341,7 +341,7 @@ describe("WorkPage", () => {
     let filed: FileCaptureRequest | undefined;
     serveWork({ firstView: makeFirstView({ captures: [CAPTURE] }) });
     server.use(
-      http.post("/api/v1/work/captures/:id/file", async ({ request }) => {
+      http.post("/api/v1/home/captures/:id/file", async ({ request }) => {
         filed = (await request.json()) as FileCaptureRequest;
         return HttpResponse.json(IDS.roof, { status: 201 });
       }),
@@ -368,7 +368,7 @@ describe("WorkPage", () => {
     let dismissed: DismissCaptureRequest | undefined;
     serveWork({ firstView: makeFirstView({ captures: [CAPTURE] }) });
     server.use(
-      http.post("/api/v1/work/captures/:id/dismiss", async ({ request }) => {
+      http.post("/api/v1/home/captures/:id/dismiss", async ({ request }) => {
         dismissed = (await request.json()) as DismissCaptureRequest;
         return HttpResponse.json(CAPTURE.id);
       }),
@@ -405,7 +405,7 @@ describe("WorkPage", () => {
       }),
     });
     server.use(
-      http.post("/api/v1/work/captures/:id/file", ({ params }) => {
+      http.post("/api/v1/home/captures/:id/file", ({ params }) => {
         filed = params.id as string;
         return HttpResponse.json(IDS.roof, { status: 201 });
       }),
@@ -448,7 +448,7 @@ describe("WorkPage", () => {
       }),
     });
     server.use(
-      http.post("/api/v1/work/changes/:id/undo", ({ params }) => {
+      http.post("/api/v1/home/changes/:id/undo", ({ params }) => {
         undone = params.id as string;
         return HttpResponse.json({ undone: false });
       }),

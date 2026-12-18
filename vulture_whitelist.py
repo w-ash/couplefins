@@ -86,18 +86,16 @@ if TYPE_CHECKING:
 
     TokenResponse.long_lived
 
-    # --- Work tracker response fields: serialized by FastAPI ---
+    # --- Home response fields: serialized by FastAPI ---
 
-    from src.interface.api.schemas.work import WorkItemResponse
+    from src.interface.api.schemas.home import ItemResponse
 
-    WorkItemResponse.blocker_ids
-    WorkItemResponse.place_ids
-    WorkItemResponse.baseline_start
-    WorkItemResponse.baseline_finish
+    ItemResponse.blocker_ids
+    ItemResponse.place_ids
 
-    # --- Tracker export fields: serialized by FastAPI for the read-only copy ---
+    # --- Home export fields: serialized by FastAPI for the read-only copy ---
 
-    from src.interface.api.schemas.tracker_export import (
+    from src.interface.api.schemas.home_export import (
         ExportCapture,
         ExportItem,
         ExportParty,
@@ -138,18 +136,18 @@ if TYPE_CHECKING:
     # (`Response.model_validate`); the response's same-named field is serialized ---
 
     from src.application.use_cases.dashboard import MonthHistoryEntry
+    from src.application.use_cases.home.history import (
+        History,
+        HistoryEntry,
+        MovedWords,
+    )
+    from src.application.use_cases.home.notices import NoticeSection
     from src.application.use_cases.read_api import PersonShare
     from src.application.use_cases.uploads import (
         PreviewCsvResult,
         PreviewTransaction,
         UploadCsvResult,
     )
-    from src.application.use_cases.work.history import (
-        History,
-        HistoryEntry,
-        MovedWords,
-    )
-    from src.application.use_cases.work.notices import NoticeSection
     from src.domain.insights import GroupComparison, SpendingFlowCell
     from src.domain.ledger import LedgerMonth
 

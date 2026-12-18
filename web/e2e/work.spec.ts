@@ -52,7 +52,7 @@ interface People {
 
 let people: People;
 
-/** One MCP tool call as the agent, as `tests/integration/work/test_agent_face.py` does. */
+/** One MCP tool call as the agent, as `tests/integration/home/test_agent_face.py` does. */
 async function tool(
   name: string,
   args: Record<string, unknown>,
@@ -126,13 +126,13 @@ async function seed(tag: string): Promise<Seeded> {
   const { alice, aliceId, bobId } = people;
   const t = (title: string) => `${title} (${tag})`;
   const item = (data: Record<string, unknown>) =>
-    post(alice, "/work/items", { why: "Seeded for the test", ...data });
-  const firm = await post<{ id: string }>(alice, "/work/parties", {
+    post(alice, "/home/items", { why: "Seeded for the test", ...data });
+  const firm = await post<{ id: string }>(alice, "/home/parties", {
     name: t("Oak Fence Co"),
     kind: "firm",
     why: "Seeded for the test",
   });
-  await post(alice, "/work/places", {
+  await post(alice, "/home/places", {
     name: t("Back yard"),
     why: "Seeded for the test",
   });
@@ -151,7 +151,7 @@ async function seed(tag: string): Promise<Seeded> {
     title: t("Pour the pad"),
     parent_id: shed,
   });
-  await alice.put(`/api/v1/work/items/${pad}/dates/finish`, {
+  await alice.put(`/api/v1/home/items/${pad}/dates/finish`, {
     data: {
       value: daysFromNow(10),
       source: "the plan",
@@ -424,7 +424,7 @@ for (const vp of VIEWPORTS) {
         source: "quote",
         dry_run: false,
       });
-      await people.alice.patch(`/api/v1/work/items/${data.pad}`, {
+      await people.alice.patch(`/api/v1/home/items/${data.pad}`, {
         data: { changes: { lead_time_days: 9 }, why: "Phoned the supplier" },
       });
       const lead = agent
@@ -436,14 +436,12 @@ for (const vp of VIEWPORTS) {
       // The agent's title change is in the item's history, applied.
       await page.goto(`/work/projects/${data.shed}`);
       await expect(page.locator("main")).toContainText(data.t("Level the pad"));
-      const tracker = await (
-        await people.alice.get("/api/v1/work/tracker")
-      ).json();
+      const tracker = await (await people.alice.get("/api/v1/home/all")).json();
       const pad = tracker.items.find((i: { id: string }) => i.id === data.pad);
       expect(pad.title).toBe(data.t("Level the pad"));
       expect(pad.status).toBe("open");
       const history = await (
-        await people.alice.get(`/api/v1/work/records/${data.pad}/history`)
+        await people.alice.get(`/api/v1/home/records/${data.pad}/history`)
       ).json();
       const renamedChange = history.entries
         .flatMap((e: { changes: unknown[] }) => e.changes)
@@ -456,7 +454,7 @@ for (const vp of VIEWPORTS) {
 
     test("a dropped task is one line, with its reason and history behind taps", async () => {
       const title = data.t("Answer about the visit");
-      const id = await post(people.alice, "/work/items", {
+      const id = await post(people.alice, "/home/items", {
         type: "task",
         title,
         parent_id: data.shed,

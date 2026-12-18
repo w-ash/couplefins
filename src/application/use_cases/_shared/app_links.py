@@ -5,9 +5,9 @@ from typing import Final
 from src.config.settings import get_settings
 
 # The review page, where a person undoes an agent's change.
-REVIEW_PATH: Final = "/work/review"
+REVIEW_PATH: Final = "/home/review"
 # The page that lists the parties and places.
-RECORDS_PATH: Final = "/work/records"
+RECORDS_PATH: Final = "/home/records"
 
 
 def app_url(path: str) -> str:

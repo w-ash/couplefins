@@ -2,8 +2,8 @@ import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { Link } from "react-router";
 import type {
   FirstViewLine,
+  ItemResponse,
   ProjectRowResponse,
-  WorkItemResponse,
 } from "@/api/generated/model";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { ToneBadge } from "@/components/ToneBadge";
@@ -45,14 +45,14 @@ export function ProjectRow({
 }: {
   row: ProjectRowResponse;
   /** The item from the tracker, which its forms edit; missing until the tracker has it. */
-  item: WorkItemResponse | undefined;
+  item: ItemResponse | undefined;
   /** In the settled section: a quieter row. */
   settled: boolean;
   open: boolean;
   /** Marked and scrolled into view, as a row opened from a link. */
   lit: boolean;
   onToggle: () => void;
-  onEdit: (kind: RowEdit, item: WorkItemResponse) => void;
+  onEdit: (kind: RowEdit, item: ItemResponse) => void;
   onDone: (item: Doable) => void;
   onAnswered: (answered: Answered) => void;
 }) {
@@ -188,8 +188,8 @@ function TaskDetails({
   onEdit,
 }: {
   row: ProjectRowResponse;
-  item: WorkItemResponse | undefined;
-  onEdit: (kind: RowEdit, item: WorkItemResponse) => void;
+  item: ItemResponse | undefined;
+  onEdit: (kind: RowEdit, item: ItemResponse) => void;
 }) {
   return (
     <>

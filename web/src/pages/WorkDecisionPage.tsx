@@ -1,7 +1,7 @@
 import { Signpost } from "lucide-react";
 import { type Ref, useEffect, useId, useRef, useState } from "react";
 import { useParams } from "react-router";
-import type { WorkItemResponse } from "@/api/generated/model";
+import type { ItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
@@ -307,8 +307,8 @@ function Outcome({
   waitsOn,
 }: {
   ref: Ref<HTMLDivElement>;
-  decision: WorkItemResponse;
-  options: WorkItemResponse[];
+  decision: ItemResponse;
+  options: ItemResponse[];
   waitsOn: string | null;
 }) {
   const chose = options
@@ -351,7 +351,7 @@ function OptionCard({
   pick,
   onAnswered,
 }: {
-  option: WorkItemResponse;
+  option: ItemResponse;
   fallback: boolean;
   index: TrackerIndex;
   pick: Pick | null;

@@ -1,15 +1,15 @@
 import { useState } from "react";
-import type {
-  PartyKind,
-  PartyResponse,
-  PlaceResponse,
-} from "@/api/generated/model";
 import {
   useCreateParty,
   useCreatePlace,
   useUpdateParty,
   useUpdatePlace,
-} from "@/api/generated/work/work";
+} from "@/api/generated/home/home";
+import type {
+  PartyKind,
+  PartyResponse,
+  PlaceResponse,
+} from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import {
   FieldGroup,
@@ -71,7 +71,7 @@ export function PartyForm({
   const [memberOf, setMemberOf] = useState(party?.member_of_id ?? "");
   const [personId, setPersonId] = useState(party?.person_id ?? "");
   const [why, setWhy] = useState("");
-  const saved = useSaved("work", onDone);
+  const saved = useSaved("home", onDone);
   const create = useCreateParty(saved);
   const update = useUpdateParty(saved);
   const mutation = party ? update : create;
@@ -160,7 +160,7 @@ export function PlaceForm({
   const [partOf, setPartOf] = useState(place?.part_of_id ?? "");
   const [area, setArea] = useState(place?.area_key ?? "");
   const [why, setWhy] = useState("");
-  const saved = useSaved("work", onDone);
+  const saved = useSaved("home", onDone);
   const create = useCreatePlace(saved);
   const update = useUpdatePlace(saved);
   const mutation = place ? update : create;
