@@ -1,5 +1,6 @@
 import asyncio
 import json
+from uuid import uuid4
 
 import pytest
 
@@ -27,6 +28,20 @@ def test_broadcast_delivers_to_all_subscribers(bus: EventBus) -> None:
     for q in (q1, q2):
         msg = json.loads(q.get_nowait())
         assert msg == {"entity": "transactions"}
+
+
+def test_broadcast_home_names_each_kind_and_id_once(bus: EventBus) -> None:
+    queue = bus.subscribe()
+    one, two = uuid4(), uuid4()
+    bus.broadcast_home([("item", one), ("item_date", one), ("item", two)])
+    bus.broadcast_home([])
+
+    assert json.loads(queue.get_nowait()) == {
+        "entity": "home",
+        "kinds": ["item", "item_date"],
+        "ids": [str(one), str(two)],
+    }
+    assert json.loads(queue.get_nowait()) == {"entity": "home", "kinds": [], "ids": []}
 
 
 def test_unsubscribe_stops_delivery(bus: EventBus) -> None:

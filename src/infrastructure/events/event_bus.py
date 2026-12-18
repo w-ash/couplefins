@@ -1,8 +1,9 @@
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable
 import contextlib
 import json
 from typing import Literal
+from uuid import UUID
 
 type BroadcastEntity = Literal[
     "settlements",
@@ -42,6 +43,14 @@ class EventBus:
         """Tell every client that each of `entities` changed, one message each."""
         for entity in entities:
             self._send(json.dumps({"entity": entity}))
+
+    def broadcast_home(self, touched: Iterable[tuple[str, UUID]]) -> None:
+        """Tell every client that the home records changed, naming the record kinds
+        and ids the write touched; both are empty for a write with no change rows."""
+        pairs = list(touched)
+        kinds = list(dict.fromkeys(kind for kind, _ in pairs))
+        ids = list(dict.fromkeys(str(record_id) for _, record_id in pairs))
+        self._send(json.dumps({"entity": "home", "kinds": kinds, "ids": ids}))
 
     def broadcast_progress(
         self,

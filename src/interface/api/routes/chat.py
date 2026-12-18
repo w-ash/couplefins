@@ -23,7 +23,7 @@ from src.application.chat.registry import (
 from src.application.chat.system_prompt import build_system_prompt
 from src.application.chat.use_case import ChatCommand, ChatUseCase
 from src.application.chat.user_data import wrap_for_model
-from src.application.runner import execute_use_case
+from src.application.runner import collect_touched, execute_use_case
 from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases.categories import list_category_groups
 from src.application.use_cases.persons import list_persons
@@ -52,8 +52,11 @@ async def _handle_confirmation(
     action_id = UUID(body.confirmation.action_id)
     if body.confirmation.approved:
         action = pending_action_store.claim(action_id, current_user.id)
-        result_summary, entity = await execute_confirmed_action(action)
-        if entity:
+        with collect_touched() as touched:
+            result_summary, entity = await execute_confirmed_action(action)
+        if entity == "home":
+            event_bus.broadcast_home(touched)
+        elif entity:
             event_bus.broadcast(cast(BroadcastEntity, entity))
         logger.info(
             "chat_action_confirmed",

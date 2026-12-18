@@ -396,8 +396,10 @@ class TestEndpoint:
     async def test_agent_write_broadcasts_home(self, monkeypatch) -> None:
         from src.infrastructure.events import event_bus as bus
 
-        seen: list[str] = []
-        monkeypatch.setattr(bus.event_bus, "broadcast", lambda *e: seen.extend(e))
+        seen: list[list[tuple[str, object]]] = []
+        monkeypatch.setattr(
+            bus.event_bus, "broadcast_home", lambda touched: seen.append(list(touched))
+        )
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             await _project_with_task(client, auth, persons[0]["id"])
@@ -414,7 +416,7 @@ class TestEndpoint:
                 source="text 12",
                 dry_run=False,
             )
-            assert "home" in seen
+            assert [[kind for kind, _ in touched] for touched in seen] == [["item"]]
 
 
 class TestChangeRecordsAndTiers:

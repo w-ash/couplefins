@@ -493,6 +493,9 @@ class ChangeRepository(_HomeRepository[Change, ChangeModel]):
         super().__init__(session)
         # Whether this unit of work wrote a change, so its commit moves the version.
         self.wrote = False
+        # The (record kind, record id) pairs of the changes this unit of work wrote,
+        # first written first.
+        self.touched: dict[tuple[str, UUID], None] = {}
 
     @staticmethod
     def _to_domain(model: ChangeModel) -> Change:
@@ -552,10 +555,14 @@ class ChangeRepository(_HomeRepository[Change, ChangeModel]):
     async def add_batch(self, entities: Sequence[Change]) -> None:
         await super().add_batch(entities)
         self.wrote = self.wrote or bool(entities)
+        self.touched.update(
+            dict.fromkeys((c.record_kind, c.record_id) for c in entities)
+        )
 
     async def save(self, entity: Change) -> Change:
         saved = await super().save(entity)
         self.wrote = True
+        self.touched[saved.record_kind, saved.record_id] = None
         return saved
 
     async def newest_id(self) -> str | None:
