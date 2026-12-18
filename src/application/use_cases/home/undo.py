@@ -490,49 +490,80 @@ def handling(changes: Iterable[Change]) -> Change | None:
     )
 
 
+def in_field_order(write: Iterable[Change]) -> tuple[Change, ...]:
+    """A write to an item, its fields in the order the item declares them."""
+    return tuple(sorted(write, key=lambda c: _FIELD_ORDER.index(c.field)))
+
+
+def reviews_agent_write(
+    person_id: UUID, write: tuple[Change, ...], items: Mapping[UUID, Item]
+) -> bool:
+    """Whether the person reviews an agent's write: one to an item they review (an
+    item's fields, its dates, blockers, and places), or to a party, place, or phase,
+    which either person reviews. A write that made its item as Proposed is a proposal,
+    not an agent change (``proposes``)."""
+    kind, record_id = write[0].record_kind, write[0].record_id
+    if kind == ITEM:
+        return (
+            record_id in items
+            and not proposes(write)
+            and any(c.field != "former_ids" for c in write)
+            and reviews_write(person_id, write, items[record_id], items)
+        )
+    if kind in ON_ITEM:
+        return record_id in items and reviews(person_id, items[record_id], items)
+    return kind in RECORDS
+
+
+def reviewed_writes(
+    person_id: UUID, agents: Iterable[Change], items: Mapping[UUID, Item]
+) -> list[tuple[Change, ...]]:
+    """The applied agent writes this person reviews (``reviews_agent_write``), in
+    the order of ``agents``, each one change (``by_write``), an item's fields in the
+    item's order."""
+    return [
+        in_field_order(w) if w[0].record_kind == ITEM else w
+        for w in by_write(c for c in agents if c.state == "applied")
+        if reviews_agent_write(person_id, w, items)
+    ]
+
+
+async def agent_write(
+    uow: UnitOfWorkProtocol,
+    write: tuple[Change, ...],
+    items: Mapping[UUID, Item],
+    now: RecordsNow,
+) -> AgentWrite:
+    """An agent's write, with what it set that changed since (``moved``)."""
+    first = write[0]
+    if first.record_kind == ITEM and first.record_id in items:
+        item = items[first.record_id]
+        return AgentWrite(
+            write, makes_record(write), (await _undo_of(uow, write, item)).moved
+        )
+    moved = tuple(starmap(Moved, await moved_since(uow, write, now)))
+    made = adds_record(write)
+    return AgentWrite(write, made, moved, undoable=not made)
+
+
 async def agent_changes_for(
     uow: UnitOfWorkProtocol,
     person_id: UUID,
     agents: Sequence[Change] | None = None,
     items: Mapping[UUID, Item] | None = None,
 ) -> list[AgentWrite]:
-    """Agent writes this person reviews, newest first, each one change
-    (``by_write``): writes to the items they review (an item's fields in the item's
-    order, its dates, blockers, and places), and writes to parties, places, and phases,
-    which either person reviews. A write that made its item as Proposed is a proposal,
-    not an agent change (``proposes``). A caller that holds every agent change (newest
+    """The agent writes this person reviews (``reviewed_writes``), newest first, with
+    what each set that changed since. A caller that holds every agent change (newest
     first) or every item passes them in."""
     if items is None:
         items = {i.id: i for i in await uow.items.list_all()}
     if agents is None:
         agents = await uow.changes.list_by_actor("agent")
     now = RecordsNow(uow, batch=True)
-    found: list[AgentWrite] = []
-    for write in by_write(c for c in agents if c.state == "applied"):
-        kind, record_id = write[0].record_kind, write[0].record_id
-        if kind == ITEM and record_id in items:
-            item = items[record_id]
-            if (
-                not proposes(write)
-                and any(c.field != "former_ids" for c in write)
-                and reviews_write(person_id, write, item, items)
-            ):
-                found.append(
-                    AgentWrite(
-                        tuple(sorted(write, key=lambda c: _FIELD_ORDER.index(c.field))),
-                        makes_record(write),
-                        (await _undo_of(uow, write, item)).moved,
-                    )
-                )
-        elif (
-            kind in ON_ITEM
-            and record_id in items
-            and reviews(person_id, items[record_id], items)
-        ) or kind in RECORDS:
-            moved = tuple(starmap(Moved, await moved_since(uow, write, now)))
-            made = adds_record(write)
-            found.append(AgentWrite(write, made, moved, undoable=not made))
-    return found
+    return [
+        await agent_write(uow, w, items, now)
+        for w in reviewed_writes(person_id, agents, items)
+    ]
 
 
 async def _undo_other(

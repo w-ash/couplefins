@@ -514,7 +514,9 @@ export function serveHome({
   projectPage = makeProjectPage(),
 } = {}) {
   server.use(
-    http.get("/api/v1/home/projects/:id", () => HttpResponse.json(projectPage)),
+    http.get("/api/v1/home/projects/:id/page", () =>
+      HttpResponse.json(projectPage),
+    ),
     http.get("/api/v1/home", () => HttpResponse.json(firstView)),
     http.get("/api/v1/home/all", () => HttpResponse.json(home)),
     http.get("/api/v1/persons/", () => HttpResponse.json(PERSONS)),

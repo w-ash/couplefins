@@ -10,7 +10,7 @@ import type { Priority } from './priority.ts';
 import type { SharedWith } from './sharedWith.ts';
 
 /**
- * Fields a form may set; only those sent change.
+ * Fields a form may set, within their limits; only those sent change.
  */
 export interface ItemFields {
   title?: string | null;

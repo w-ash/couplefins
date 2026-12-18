@@ -8,7 +8,7 @@ for itself are one note for the whole list. A source the entry above already nam
 a reason the app filled in, are left out.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from itertools import groupby
 import re
@@ -18,6 +18,7 @@ from uuid import UUID
 from attrs import define
 
 from src.application.use_cases._shared.household_clock import household_time
+from src.application.use_cases.home.reads import HomeRead
 from src.application.use_cases.home.undo import AgentWrite, agent_changes_for
 from src.application.use_cases.home.undo_records import adds_record
 from src.domain.entities.home import (
@@ -26,6 +27,7 @@ from src.domain.entities.home import (
     NOT_RECORDED,
     RESOLVED_STATUSES,
     Change,
+    Item,
     format_ref,
     makes_record,
 )
@@ -68,7 +70,7 @@ _FIELD_LABELS: Final[Mapping[str, str]] = {
     },
 }
 
-_STATUS_LABELS: Final[Mapping[str, str]] = {
+STATUS_LABELS: Final[Mapping[str, str]] = {
     "proposed": "Proposed",
     "open": "Open",
     "on_hold": "On hold",
@@ -92,14 +94,16 @@ STATUS_WORDS: Final[Mapping[str, str]] = {
 }
 
 # The words for the stored values of a field that holds a choice.
+TYPE_WORDS: Final[Mapping[str, str]] = {
+    "project": "Project",
+    "task": "Task",
+    "decision": "Decision",
+    "option": "Option",
+}
+
 _VALUES: Final[Mapping[str, Mapping[str, str]]] = {
-    "status": _STATUS_LABELS,
-    "type": {
-        "project": "Project",
-        "task": "Task",
-        "decision": "Decision",
-        "option": "Option",
-    },
+    "status": STATUS_LABELS,
+    "type": TYPE_WORDS,
     "pick": {"one": "pick one", "any": "pick any"},
     "decided_by": {
         "": "either of us",
@@ -439,9 +443,28 @@ def word_history(words: LogWords, changes: Sequence[Change]) -> History:
     return History(tuple(entries), _agents_note(shown))
 
 
-async def _log_words(uow: UnitOfWorkProtocol) -> LogWords:
-    """The words for the log, with every name the home records know now."""
-    items = await uow.items.list_all()
+def record_names(names: Mapping[UUID, str], items: Iterable[Item]) -> dict[str, str]:
+    """The names the log's values read: each record's by its id (``names``, of people,
+    parties, places, and phases), and each item's title by its id and its ref."""
+    found = {str(record_id): name for record_id, name in names.items()}
+    for i in items:
+        found[str(i.id)] = found[format_ref(i.ref)] = i.title
+    return found
+
+
+def read_words(read: HomeRead) -> LogWords:
+    """The words for the log, with the names a home read holds."""
+    named = (*read.parties.values(), *read.places.values(), *read.phases)
+    names = {**read.names, **{r.id: r.name for r in named}}
+    return LogWords(record_names(names, read.items.values()), read.now)
+
+
+async def log_words(
+    uow: UnitOfWorkProtocol, items: Sequence[Item] | None = None
+) -> LogWords:
+    """The words for the log, with every name the home records know now; a caller
+    that holds every item passes them in."""
+    items = await uow.items.list_all() if items is None else items
     named = (
         *await uow.persons.get_all(),
         *await uow.parties.list_all(),
@@ -449,17 +472,14 @@ async def _log_words(uow: UnitOfWorkProtocol) -> LogWords:
         *await uow.phases.list_all(),
     )
     return LogWords(
-        {str(r.id): r.name for r in named}
-        | {str(i.id): i.title for i in items}
-        | {format_ref(i.ref): i.title for i in items},
-        household_time(),
+        record_names({r.id: r.name for r in named}, items), household_time()
     )
 
 
 async def history_in_words(uow: UnitOfWorkProtocol, record_id: UUID) -> History:
     """A record's history for a page."""
     return word_history(
-        await _log_words(uow), await uow.changes.list_for_records([record_id])
+        await log_words(uow), await uow.changes.list_for_records([record_id])
     )
 
 
@@ -515,5 +535,5 @@ async def agent_changes_in_words(
     uow: UnitOfWorkProtocol, person_id: UUID
 ) -> list[ReviewedWrite]:
     """The agent writes this person reviews (``agent_changes_for``), in words."""
-    words = await _log_words(uow)
+    words = await log_words(uow)
     return [review_words(words, w) for w in await agent_changes_for(uow, person_id)]

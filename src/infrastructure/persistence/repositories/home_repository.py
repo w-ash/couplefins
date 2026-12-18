@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     ColumnElement,
+    and_,
     bindparam,
     func,
     insert,
@@ -619,18 +620,56 @@ class ChangeRepository(_HomeRepository[Change, ChangeModel]):
         )
 
     async def list_since(
-        self, at: datetime, record_kind: str | None = None
+        self,
+        at: datetime,
+        record_kind: str | None = None,
+        actor_kind: str | None = None,
     ) -> list[Change]:
-        since = ChangeModel.at >= at.astimezone(UTC).isoformat()
-        if record_kind is None:
-            return await self._oldest_first(since)
-        return await self._oldest_first(since, ChangeModel.record_kind == record_kind)
+        conditions = [ChangeModel.at >= at.astimezone(UTC).isoformat()]
+        if record_kind is not None:
+            conditions.append(ChangeModel.record_kind == record_kind)
+        if actor_kind is not None:
+            conditions.append(ChangeModel.actor_kind == actor_kind)
+        return await self._oldest_first(*conditions)
 
     async def list_by_state(self, state: str) -> list[Change]:
         return await self._newest_first(ChangeModel.state == state)
 
     async def list_by_actor(self, actor_kind: str) -> list[Change]:
         return await self._newest_first(ChangeModel.actor_kind == actor_kind)
+
+    async def change_times(
+        self,
+        actor_kind: str,
+        bound: datetime | None,
+        limit: int,
+        *,
+        newest_first: bool = True,
+    ) -> list[datetime]:
+        at = ChangeModel.at
+        stmt = (
+            select(at)
+            .where(ChangeModel.actor_kind == actor_kind)
+            .distinct()
+            .order_by(at.desc() if newest_first else at)
+            .limit(limit)
+        )
+        if bound is not None:
+            text_bound = bound.astimezone(UTC).isoformat()
+            stmt = stmt.where(at <= text_bound if newest_first else at >= text_bound)
+        rows = (await self._session.execute(stmt)).scalars()
+        return [datetime.fromisoformat(r) for r in rows]
+
+    async def list_by_actor_between(
+        self, actor_kind: str, start: datetime, end: datetime
+    ) -> list[Change]:
+        return await self._newest_first(
+            and_(
+                ChangeModel.actor_kind == actor_kind,
+                ChangeModel.at >= start.astimezone(UTC).isoformat(),
+                ChangeModel.at <= end.astimezone(UTC).isoformat(),
+            )
+        )
 
     async def last_change_times(self) -> dict[UUID, datetime]:
         stmt = select(ChangeModel.record_id, func.max(ChangeModel.at)).group_by(

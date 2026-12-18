@@ -1,5 +1,6 @@
 """Schemas for ``/api/v1/home``: the Home pages. No ref appears in a response."""
 
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Self
 from uuid import UUID
@@ -236,10 +237,11 @@ class _Why(BaseModel):
     why: str = Field(min_length=1, max_length=1000)
 
 
-class ItemFields(BaseModel):
-    """Fields a form may set; only those sent change."""
+class ItemValues(BaseModel):
+    """An item's values a form edits, with no limits: what is stored is read back as
+    it is."""
 
-    title: str | None = Field(default=None, min_length=1, max_length=300)
+    title: str | None = None
     status: ItemStatus | None = None
     owner_person_id: UUID | None = None
     doer_party_id: UUID | None = None
@@ -250,7 +252,7 @@ class ItemFields(BaseModel):
     firm_due: date | None = None
     firm_due_set_by_party_id: UUID | None = None
     miss_cost: str | None = None
-    lead_time_days: int | None = Field(default=None, ge=0)
+    lead_time_days: int | None = None
     area_key: str | None = None
     shared_with: SharedWith | None = None
     notes: str | None = None
@@ -260,6 +262,14 @@ class ItemFields(BaseModel):
     fallback_option_id: UUID | None = None
     phase_id: UUID | None = None
     priority: Priority | None = None
+    position: int | None = None
+
+
+class ItemFields(ItemValues):
+    """Fields a form may set, within their limits; only those sent change."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    lead_time_days: int | None = Field(default=None, ge=0)
     position: int | None = Field(default=None, ge=0, le=POSITION_MAX)
 
 
@@ -613,8 +623,7 @@ class HomeSummaryResponse(BaseModel):
     lead: FirstViewLine | None
 
     @classmethod
-    def from_domain(cls, view: FirstView) -> HomeSummaryResponse:
-        lines = view.needs_you
+    def from_domain(cls, lines: Sequence[Line]) -> HomeSummaryResponse:
         return cls(
             needs_you=len(lines),
             lead=FirstViewLine.from_domain(lines[0]) if lines else None,

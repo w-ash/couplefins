@@ -107,9 +107,13 @@ class ChangeRepositoryProtocol(Protocol):
     async def list_applied(
         self, record_ids: list[UUID], field: str
     ) -> list[Change]: ...
-    # The changes at or after ``at`` (to records of one kind, when given), oldest first.
+    # The changes at or after ``at`` (to records of one kind, and by one kind of actor,
+    # when given), oldest first.
     async def list_since(
-        self, at: datetime, record_kind: str | None = None
+        self,
+        at: datetime,
+        record_kind: str | None = None,
+        actor_kind: str | None = None,
     ) -> list[Change]: ...
     # The newest change's id, or None when there is none.
     async def newest_id(self) -> str | None: ...
@@ -117,6 +121,21 @@ class ChangeRepositoryProtocol(Protocol):
     # Newest first.
     async def list_by_state(self, state: str) -> list[Change]: ...
     async def list_by_actor(self, actor_kind: str) -> list[Change]: ...
+    # The times an actor kind's changes were made, each once, at most ``limit``:
+    # newest first from ``bound`` down, or oldest first from ``bound`` up (``bound``
+    # included; None starts at the newest or the oldest).
+    async def change_times(
+        self,
+        actor_kind: str,
+        bound: datetime | None,
+        limit: int,
+        *,
+        newest_first: bool = True,
+    ) -> list[datetime]: ...
+    # An actor kind's changes from ``start`` to ``end``, both included, newest first.
+    async def list_by_actor_between(
+        self, actor_kind: str, start: datetime, end: datetime
+    ) -> list[Change]: ...
 
 
 class CaptureRepositoryProtocol(Protocol):

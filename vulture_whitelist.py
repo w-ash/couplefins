@@ -169,3 +169,69 @@ if TYPE_CHECKING:
     SpendingFlowCell.source_kind
     SpendingFlowCell.source_person_id
     LedgerMonth.runs_against_year
+
+    # --- The Home reads: worded on the server, read by Pydantic from attributes ---
+
+    from src.application.use_cases.home.pages import PickerChoice, Pickers
+    from src.application.use_cases.home.record import ListEntry, OptionLine
+    from src.application.use_cases.home.table import (
+        Action,
+        Cell,
+        Column,
+        Group,
+        ListRead,
+        Picker,
+        Row,
+        Write,
+    )
+    from src.interface.api.routes.home_reads import _Words
+    from src.interface.api.schemas.home_reads import (
+        ActionOut,
+        CellOut,
+        ColumnOut,
+        GroupOut,
+        ItemFormOut,
+        ListEntryOut,
+        ListResponse,
+        OptionOut,
+        PartyFormOut,
+        PickerChoiceOut,
+        PickerOut,
+        PickersResponse,
+        PlaceFormOut,
+        RowOut,
+        WriteOut,
+    )
+
+    for read in (Write, WriteOut):
+        read.date_kind
+    for read in (Picker, PickerOut):
+        read.choices
+        read.pickers_key
+        read.why_required
+        read.source_required
+    for read in (Action, ActionOut):
+        read.target_id
+        read.primary
+    for read in (Row, RowOut):
+        read.can_select
+        read.can_drag
+        read.has_children
+    for read in (Column, ColumnOut):
+        read.sortable
+    for read in (Group, GroupOut):
+        read.add_defaults
+    GroupOut.add_allowed
+    for read in (ListRead, ListResponse):
+        read.next_cursor
+        read.is_order
+        read.sorted_words
+    for read in (Pickers, PickersResponse):
+        read.priorities
+    for read in (OptionLine, OptionOut):
+        read.work_words
+    for form in (ItemFormOut, PartyFormOut, PlaceFormOut):
+        form.form_kind
+    for read in (Cell, CellOut, ListEntry, ListEntryOut, PickerChoice, PickerChoiceOut):
+        read.avatar
+    _Words.regex  # Starlette matches a path part by it
