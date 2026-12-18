@@ -13,11 +13,6 @@ from src.application.use_cases._shared.tracker_writes import (
     CreateItemCommand,
     WriteContext,
 )
-from src.application.use_cases.money.snapshots import (
-    area_trends,
-    area_view,
-    cost_lines_for,
-)
 from src.application.use_cases.work import (
     decisions,
     items,
@@ -38,11 +33,6 @@ from src.domain.entities.work import DateKind
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import CurrentUser
-from src.interface.api.schemas.money import (
-    AreaTrendResponse,
-    AreaViewResponse,
-    CostLinesResponse,
-)
 from src.interface.api.schemas.work import (
     AddLinkRequest,
     AgentChangeResponse,
@@ -322,19 +312,6 @@ async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
     )
 
 
-@router.get("/work/areas")
-async def get_areas(_user: CurrentUser) -> AreaViewResponse:
-    """Each area's figures from the plan model's newest snapshot, as of its date."""
-    return AreaViewResponse.from_domain(await execute_use_case(area_view))
-
-
-@router.get("/work/items/{item_id}/cost-lines")
-async def get_cost_lines(item_id: UUID, _user: CurrentUser) -> CostLinesResponse:
-    """An item's cost lines from the newest snapshot, with their sums."""
-    view = await execute_use_case(cost_lines_for, item_id)
-    return CostLinesResponse.from_domain(view)
-
-
 @router.post("/work/captures/{capture_id}/file", status_code=201)
 async def file_capture(
     capture_id: UUID, body: FileCaptureRequest, user: CurrentUser
@@ -354,10 +331,3 @@ async def dismiss_capture(
     return (
         await run_and_broadcast(notices.dismiss_capture, ctx, capture_id, body.reason)
     ).id
-
-
-@router.get("/work/areas/trends")
-async def get_area_trends(_user: CurrentUser) -> list[AreaTrendResponse]:
-    """Each area's budget, committed, and forecast over the snapshot dates, with bands."""
-    trends = await execute_use_case(area_trends)
-    return [AreaTrendResponse.from_domain(t) for t in trends]

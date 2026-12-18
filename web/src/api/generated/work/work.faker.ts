@@ -10,7 +10,6 @@ import {
 
 import {
   ActorKind,
-  Band,
   ChangeState,
   Channel,
   DateKind,
@@ -23,9 +22,6 @@ import {
 } from '../model';
 import type {
   AgentChangeResponse,
-  AreaTrendResponse,
-  AreaViewResponse,
-  CostLinesResponse,
   FirstViewResponse,
   HistoryResponse,
   ItemDateResponse,
@@ -85,13 +81,7 @@ export const getGetAgentChangesResponseMock = (overrideResponse?: AgentChangeRes
 
 export const getUndoChangeResponseMock = (overrideResponse: Partial<Extract<UndoResponse, object>> = {}): UndoResponse => ({undone: faker.datatype.boolean(), ...overrideResponse})
 
-export const getGetAreasResponseMock = (overrideResponse: Partial<Extract<AreaViewResponse, object>> = {}): AreaViewResponse => ({as_of: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10),null,]), areas: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({area_key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), budget: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), committed: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), forecast: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), spent: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), open_items: faker.number.int()})), ...overrideResponse})
-
-export const getGetCostLinesResponseMock = (overrideResponse: Partial<Extract<CostLinesResponse, object>> = {}): CostLinesResponse => ({as_of: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 10),null,]), groups: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({item_id: faker.string.uuid(), title: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.string.alpha({length: {min: 10, max: 20}}), dropped: faker.datatype.boolean(), lines: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({line_key: faker.string.alpha({length: {min: 10, max: 20}}), area_key: faker.string.alpha({length: {min: 10, max: 20}}), item_ref: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), label: faker.string.alpha({length: {min: 10, max: 20}}), low: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), high: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), basis: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), committed: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), paid: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), forecast: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), payee: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,])})), low: faker.string.alpha({length: {min: 10, max: 20}}), high: faker.string.alpha({length: {min: 10, max: 20}}), committed: faker.string.alpha({length: {min: 10, max: 20}}), forecast: faker.string.alpha({length: {min: 10, max: 20}})})), low: faker.string.alpha({length: {min: 10, max: 20}}), high: faker.string.alpha({length: {min: 10, max: 20}}), committed: faker.string.alpha({length: {min: 10, max: 20}}), forecast: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
-
 export const getFileCaptureResponseMock = (): string => (faker.word.sample())
 
 export const getDismissCaptureResponseMock = (): string => (faker.word.sample())
-
-export const getGetAreaTrendsResponseMock = (overrideResponse?: AreaTrendResponse[]): AreaTrendResponse[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({area_key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), points: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({as_of: faker.date.past().toISOString().slice(0, 10), budget: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), committed: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), forecast: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), band: faker.helpers.arrayElement(Object.values(Band))}))})))
 

@@ -268,8 +268,7 @@ GET_HOUSE_SUMMARY_SCHEMA = tool_schema(
         "from rows tagged share:<kind> whose kind the home's settings count; "
         "a loan's balance falls with the principal of rows tagged "
         "loan:<slug>. Setting up the home, recording credits, and entering "
-        "loans and obligations are done on the House page and in Settings, "
-        "not here."
+        "loans and obligations are done on the Ownership page, not here."
     ),
     {},
 )
@@ -281,7 +280,7 @@ GET_ACCOUNTS_SCHEMA = tool_schema(
         "knows, whose they are, or which are joint. "
         "Returns each account label seen in uploads with its kind: personal "
         "(one partner's) or joint (both partners' money, no payer, outside "
-        "settlement). Marking an account joint is done in Settings, not here."
+        "settlement). Marking an account joint is done on the Upload page, not here."
     ),
     {},
 )

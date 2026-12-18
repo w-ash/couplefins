@@ -1,6 +1,7 @@
 /**
  * Plan figures on the Work pages end to end, at phone width and laptop width: a snapshot
- * pushed with the sync job's token shows in the area view and on a decision's options.
+ * pushed with the sync job's token shows in Plan by area on the Ownership page and on a
+ * decision's options.
  *
  * Needs a fresh database, the API, and Vite, as `work.spec.ts` describes; run with
  * E2E_BASE_URL and E2E_API_URL set.
@@ -194,19 +195,19 @@ for (const vp of VIEWPORTS) {
       await context.close();
     });
 
-    test("the area view shows the pushed figures, labeled with their date", async () => {
-      await page.goto("/work");
-      await page.getByRole("link", { name: "Views" }).click();
-      await page.getByRole("link", { name: "Areas", exact: true }).click();
-      await expect(page).toHaveURL(/\/work\/areas$/);
-      await expect(page.getByText(AS_OF_LABEL)).toHaveCount(1);
-      const yard = page.getByRole("region", { name: `Yard (${vp.name})` });
+    test("Plan by area shows the pushed figures, labeled with their date", async () => {
+      await page.goto("/ownership");
+      const plan = page.getByRole("region", { name: "Plan by area" });
+      await expect(plan.getByText(AS_OF_LABEL)).toHaveCount(1);
+      const yard = plan.getByRole("region", { name: `Yard (${vp.name})` });
       await expect(yard).toContainText("Budget$10,000.00");
       await expect(yard).toContainText("Committed$2,500.50");
       await expect(yard).toContainText("Forecast$10,700.00");
       await expect(yard).not.toContainText("Spent");
       // Each open item count is the one the API serves.
-      const served = (await (await alice.get("/api/v1/work/areas")).json()) as {
+      const served = (await (
+        await alice.get("/api/v1/ownership/areas")
+      ).json()) as {
         areas: { name: string; open_items: number }[];
       };
       const open = (name: string) =>
@@ -215,7 +216,7 @@ for (const vp of VIEWPORTS) {
       await expect(yard).toContainText(
         `${open(`Yard (${vp.name})`)} open item`,
       );
-      const kitchen = page.getByRole("region", {
+      const kitchen = plan.getByRole("region", {
         name: `Kitchen (${vp.name})`,
       });
       await expect(kitchen).toContainText("Spent$1,250.00");

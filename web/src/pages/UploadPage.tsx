@@ -6,11 +6,13 @@ import {
   usePostUploadPreview,
   useUploadHistory,
 } from "@/api/generated/uploads/uploads";
+import { AccountsSettings } from "@/components/AccountsSettings";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Page } from "@/components/Page";
 import { Section } from "@/components/Section";
+import { SettlementMerchantsEditor } from "@/components/SettlementMerchantsEditor";
 import { FileDropZone } from "@/components/upload/FileDropZone";
 import { StepIndicator } from "@/components/upload/StepIndicator";
 import { TagReferenceGuide } from "@/components/upload/TagReferenceGuide";
@@ -255,6 +257,24 @@ export function UploadPage() {
       )}
 
       <UploadHistory />
+
+      <Section
+        id="accounts"
+        title="Accounts"
+        description="Monarch account labels seen in uploads. Mark a label joint when both of you fund it."
+        className="mt-6"
+      >
+        <AccountsSettings />
+      </Section>
+
+      <Section
+        id="settlement-merchants"
+        title="Settlement Merchants"
+        description="Transactions from these merchants can be auto-detected and linked to payments, so they don't inflate your spending totals"
+        className="mt-6"
+      >
+        <SettlementMerchantsEditor />
+      </Section>
     </Page>
   );
 }

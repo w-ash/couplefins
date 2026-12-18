@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { Card } from "@/components/Card";
 import { Loaded, Page } from "@/components/Page";
 import { PlacesGrid } from "@/components/work/PlacesGrid";
-import { WorkViewsNav } from "@/components/work/WorkViewsNav";
 import { useWorkData } from "@/hooks/useWorkData";
 import { actionLinkClass } from "@/lib/input-styles";
 import { WORK_BACK } from "@/lib/work";
@@ -23,7 +22,6 @@ export function WorkPlacesPage() {
       icon={<MapPinned className="size-6" />}
       title="Places"
       back={WORK_BACK}
-      nav={<WorkViewsNav />}
     >
       <Loaded
         query={{ data: cards, isLoading, error, refetch }}
@@ -35,7 +33,7 @@ export function WorkPlacesPage() {
               <p className="text-sm text-muted-foreground">
                 No places yet. Add one on{" "}
                 <Link to="/work/records" className="text-foreground underline">
-                  Parties and places
+                  People and firms
                 </Link>
                 .
               </p>

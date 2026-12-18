@@ -75,15 +75,9 @@ function PersonAccountRow({ person }: { person: PersonResponse }) {
   );
 }
 
-export function PersonAccountSettings({
-  filterToPersonId,
-}: {
-  filterToPersonId?: string;
-}) {
+export function PersonAccountSettings() {
   const query = useGetPersons();
-  const persons = (query.data ?? []).filter(
-    (p) => !filterToPersonId || p.id === filterToPersonId,
-  );
+  const persons = query.data ?? [];
 
   return (
     <Loaded

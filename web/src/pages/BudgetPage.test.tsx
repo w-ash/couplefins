@@ -6,7 +6,12 @@ import type {
   GroupBudgetStatusResponse,
 } from "@/api/generated/model";
 import { server } from "@/test/server";
-import { renderWithProviders, screen, waitFor } from "@/test/test-utils";
+import {
+  renderWithProviders,
+  screen,
+  waitFor,
+  within,
+} from "@/test/test-utils";
 import { BudgetPage } from "./BudgetPage";
 
 function makeGroupStatus(
@@ -135,7 +140,23 @@ describe("BudgetPage", () => {
       http.get("/api/v1/budgets/overview", () =>
         HttpResponse.json(emptyOverview),
       ),
+      http.get("/api/v1/category-groups", () => HttpResponse.json([])),
+      http.get("/api/v1/category-mappings/unmapped", () =>
+        HttpResponse.json([]),
+      ),
     );
+  });
+
+  it("holds the category groups, empty until an upload brings categories", async () => {
+    renderWithProviders(<BudgetPage />);
+    const groups = await screen.findByRole("region", {
+      name: "Category Groups",
+    });
+    expect(groups.querySelector("h2")).toHaveAttribute("id", "category-groups");
+    expect(
+      await within(groups).findByText(/No categories yet/),
+    ).toBeInTheDocument();
+    expect(within(groups).getByText("Upload a CSV")).toBeInTheDocument();
   });
 
   it("renders the budget heading", () => {
@@ -318,9 +339,17 @@ describe("BudgetPage", () => {
       ),
     );
     renderWithProviders(<BudgetPage />);
-    expect(await screen.findByText("Urgency")).toBeInTheDocument();
-    expect(screen.getByText("Spending")).toBeInTheDocument();
-    expect(screen.getByText("Name")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("radio", { name: "Urgency" }),
+    ).toBeInTheDocument();
+    // The Category Groups form below has its own "Spending" kind.
+    const groups = screen.getByRole("region", { name: "Category Groups" });
+    expect(
+      screen
+        .getAllByRole("radio", { name: "Spending" })
+        .filter((radio) => !groups.contains(radio)),
+    ).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: "Name" })).toBeInTheDocument();
   });
 
   it("labels the true share spent and leaves out groups with no spending", async () => {

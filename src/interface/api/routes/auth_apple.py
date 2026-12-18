@@ -59,7 +59,7 @@ async def _finish(request: Request, flow: AppleFlow, sub: str) -> RedirectRespon
     if current.id != flow.link_person_id:
         raise AuthenticationError("Session changed during Apple sign-in")
     await execute_use_case(link_apple_id, current.id, sub)
-    return RedirectResponse("/account?apple=linked", status_code=_SEE_OTHER)
+    return RedirectResponse("/settings?apple=linked", status_code=_SEE_OTHER)
 
 
 async def _callback(
@@ -68,7 +68,7 @@ async def _callback(
     token = request.cookies.get(_FLOW_COOKIE)
     flow = decode_flow(token, get_settings().auth.jwt_secret) if token else None
     linking = flow is not None and flow.link_person_id is not None
-    failure_path = "/account" if linking else "/"
+    failure_path = "/settings" if linking else "/"
     if flow is None or code is None or state != flow.state:
         # No code means the person cancelled at Apple; say nothing.
         reason = "failed" if code else "cancelled"

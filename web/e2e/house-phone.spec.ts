@@ -1,6 +1,7 @@
 /**
- * The House page on a phone keeps to the screen: nothing in it widens the
- * layout, so the page never scrolls sideways and the bottom navigation stays.
+ * The Ownership page on a phone keeps to the screen: nothing in it widens the
+ * layout, so the page never scrolls sideways, and the bottom navigation and the
+ * Money | Home switch stay.
  *
  * Needs, on a fresh database:
  *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 \
@@ -68,12 +69,12 @@ test.beforeAll(async () => {
   });
 });
 
-test("the House page does not scroll sideways at 390 px", async ({
+test("the Ownership page does not scroll sideways at 390 px", async ({
   browser,
 }) => {
   const context = await signedIn(browser, alice, VIEWPORTS[0]);
   const page = await context.newPage();
-  await page.goto("/house");
+  await page.goto("/ownership");
   await expect(
     page.getByRole("button", { name: /^Mark .* paid$/ }).first(),
   ).toBeVisible();
@@ -82,5 +83,11 @@ test("the House page does not scroll sideways at 390 px", async ({
   await expect(
     page.getByRole("navigation", { name: "Mobile navigation" }),
   ).toBeInViewport();
+  await expect(
+    page.getByRole("navigation", { name: "Tiers" }).first(),
+  ).toBeInViewport();
+  await expect(
+    page.getByRole("region", { name: "House setup" }),
+  ).toBeAttached();
   await context.close();
 });

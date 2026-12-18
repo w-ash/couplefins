@@ -45,12 +45,12 @@ export function WorkRecordsPage() {
     <Page
       width="4xl"
       icon={<Users className="size-6" />}
-      title="Parties and places"
+      title="People and firms"
       back={WORK_BACK}
     >
       <Loaded
         query={{ data: tracker, isLoading, error, refetch }}
-        label="Loading parties and places..."
+        label="Loading people and firms..."
       >
         {() => (
           <div className="space-y-4 sm:space-y-6">

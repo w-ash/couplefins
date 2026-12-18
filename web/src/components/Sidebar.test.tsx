@@ -7,8 +7,23 @@ import {
   screen,
   userEvent,
   waitFor,
+  within,
 } from "@/test/test-utils";
 import { Sidebar } from "./Sidebar";
+
+function renderAt(path: string) {
+  return renderWithProviders(<Sidebar />, {
+    routerProps: { initialEntries: [path] },
+  });
+}
+
+/** The menu's links as [label, href], in order. */
+function menuLinks() {
+  const nav = screen.getByRole("navigation", { name: "App navigation" });
+  return within(nav)
+    .getAllByRole("link")
+    .map((link) => [link.textContent, link.getAttribute("href")]);
+}
 
 describe("Sidebar", () => {
   beforeEach(() => {
@@ -25,56 +40,74 @@ describe("Sidebar", () => {
   });
 
   it("renders the wordmark", async () => {
-    renderWithProviders(<Sidebar />, {
-      routerProps: { initialEntries: ["/upload"] },
-    });
+    renderAt("/upload");
     expect(screen.getByText("CoupleFins")).toBeInTheDocument();
   });
 
-  it("renders all nav items", async () => {
-    renderWithProviders(<Sidebar />, {
-      routerProps: { initialEntries: ["/upload"] },
-    });
-    expect(screen.getByText("Dashboard")).toBeInTheDocument();
-    expect(screen.getByText("Transactions")).toBeInTheDocument();
-    expect(screen.getByText("Budget")).toBeInTheDocument();
-    expect(screen.getByText("Upload")).toBeInTheDocument();
-    expect(screen.getByText("Settings")).toBeInTheDocument();
+  it("lists the Money tier on a Money page, with Settings at the foot", () => {
+    renderAt("/upload");
+    expect(menuLinks()).toEqual([
+      ["Dashboard", "/"],
+      ["Transactions", "/transactions"],
+      ["Settle Up", "/settle"],
+      ["Budget", "/budget"],
+      ["Insights", "/insights"],
+      ["Ownership", "/ownership"],
+      ["Upload", "/upload"],
+      ["Settings", "/settings"],
+    ]);
   });
 
-  it("enables all nav items as links", () => {
-    renderWithProviders(<Sidebar />, {
-      routerProps: { initialEntries: ["/upload"] },
-    });
-    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Transactions" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Budget" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Upload" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "House" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+  it("lists the Home tier on a Home page", () => {
+    renderAt("/work/places");
+    expect(menuLinks()).toEqual([
+      ["Overview", "/work"],
+      ["Agent changes", "/work/review"],
+      ["People and firms", "/work/records"],
+      ["Places", "/work/places"],
+      ["Settings", "/settings"],
+    ]);
+  });
+
+  it("opens each tier on its first page and marks the current tier", () => {
+    renderAt("/work/projects/p1");
+    const tiers = screen.getByRole("navigation", { name: "Tiers" });
+    const money = within(tiers).getByRole("link", { name: "Money" });
+    const home = within(tiers).getByRole("link", { name: "Home" });
+    expect(money).toHaveAttribute("href", "/");
+    expect(money).not.toHaveAttribute("aria-current");
+    expect(home).toHaveAttribute("href", "/work");
+    expect(home).toHaveAttribute("aria-current", "true");
+  });
+
+  it.each([
+    ["/work/review", "Agent changes"],
+    ["/work/projects/p1", "Overview"],
+    ["/settle", "Settle Up"],
+    ["/", "Dashboard"],
+    ["/settings", "Settings"],
+  ])("on %s marks %s, and only it", (path, label) => {
+    renderAt(path);
+    const nav = screen.getByRole("navigation", { name: "App navigation" });
+    const current = within(nav)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page");
+    expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 
   it("displays the current person name", () => {
-    renderWithProviders(<Sidebar />, {
-      routerProps: { initialEntries: ["/upload"] },
-    });
+    renderAt("/upload");
     expect(screen.getByText("Alice")).toBeInTheDocument();
   });
 
   it("has a logout button", () => {
-    renderWithProviders(<Sidebar />, {
-      routerProps: { initialEntries: ["/upload"] },
-    });
+    renderAt("/upload");
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
   it("clears identity on logout", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<Sidebar />, {
-      routerProps: { initialEntries: ["/upload"] },
-    });
+    renderAt("/upload");
 
     await user.click(screen.getByRole("button", { name: "Log out" }));
 
@@ -85,22 +118,12 @@ describe("Sidebar", () => {
   });
 
   it("has aria-label on aside and nav", () => {
-    renderWithProviders(<Sidebar />, {
-      routerProps: { initialEntries: ["/upload"] },
-    });
+    renderAt("/upload");
     expect(
       screen.getByRole("complementary", { name: "Main navigation" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("navigation", { name: "App navigation" }),
     ).toBeInTheDocument();
-  });
-
-  it("shows Work", async () => {
-    renderWithProviders(<Sidebar />);
-    expect(await screen.findByRole("link", { name: "Work" })).toHaveAttribute(
-      "href",
-      "/work",
-    );
   });
 });

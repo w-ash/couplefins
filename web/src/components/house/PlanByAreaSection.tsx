@@ -1,24 +1,24 @@
-import { ChartLine } from "lucide-react";
-import { useGetAreas, useGetAreaTrends } from "@/api/generated/work/work";
+import {
+  useGetAreas,
+  useGetAreaTrends,
+} from "@/api/generated/ownership/ownership";
 import { Card } from "@/components/Card";
-import { bothQueries, Loaded, Page } from "@/components/Page";
+import { bothQueries, Loaded } from "@/components/Page";
+import { SectionHeader } from "@/components/SectionHeader";
 import { AreaTrendCard } from "@/components/work/AreaTrendCard";
 import { AsOf } from "@/components/work/PlanFigures";
-import { WorkViewsNav } from "@/components/work/WorkViewsNav";
-import { WORK_BACK } from "@/lib/work";
 
-/** Each area's plan figures now, beside its open work, and its trend over the snapshot dates. */
-export function WorkAreasPage() {
+/** Each area's plan figures now, beside its open items, and its trend over the snapshot dates. */
+export function PlanByAreaSection() {
   const query = bothQueries(useGetAreas(), useGetAreaTrends());
   return (
-    <Page
-      width="5xl"
-      icon={<ChartLine className="size-6" />}
-      title="Areas"
-      back={WORK_BACK}
-      nav={<WorkViewsNav />}
-    >
-      <Loaded query={query} label="Loading the work...">
+    <section aria-labelledby="plan-by-area">
+      <SectionHeader
+        id="plan-by-area"
+        title="Plan by area"
+        description="Each area's budget, committed, and forecast from the plan model."
+      />
+      <Loaded query={query} label="Loading the plan figures..." inline>
         {([view, trends]) =>
           trends.length === 0 || !view.as_of ? (
             <Card>
@@ -43,6 +43,6 @@ export function WorkAreasPage() {
           )
         }
       </Loaded>
-    </Page>
+    </section>
   );
 }

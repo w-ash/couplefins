@@ -27,7 +27,7 @@ export function LoggedInUser({
   return (
     <div className={cn("flex items-center gap-2", !compact && "px-3 py-1")}>
       <Link
-        to="/account"
+        to="/settings"
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2 rounded-lg transition-colors hover:bg-muted",
           compact ? "-mx-1 px-1 py-1" : "py-0.5",

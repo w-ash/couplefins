@@ -527,8 +527,8 @@ export function serveWork({
       }),
     ),
     http.get("/api/v1/work/agent-changes", () => HttpResponse.json(agent)),
-    http.get("/api/v1/work/areas", () => HttpResponse.json(areas)),
-    http.get("/api/v1/work/items/:id/cost-lines", () =>
+    http.get("/api/v1/ownership/areas", () => HttpResponse.json(areas)),
+    http.get("/api/v1/ownership/items/:id/cost-lines", () =>
       HttpResponse.json(costs),
     ),
   );

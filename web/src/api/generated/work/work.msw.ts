@@ -17,10 +17,7 @@ import type {
 import type {
   AddLinkRequest,
   AgentChangeResponse,
-  AreaTrendResponse,
-  AreaViewResponse,
   ChooseRequest,
-  CostLinesResponse,
   CreateItemRequest,
   CreatePartyRequest,
   CreatePlaceRequest,
@@ -57,9 +54,6 @@ import {
   getEndLinkResponseMock,
   getFileCaptureResponseMock,
   getGetAgentChangesResponseMock,
-  getGetAreaTrendsResponseMock,
-  getGetAreasResponseMock,
-  getGetCostLinesResponseMock,
   getGetFirstViewResponseMock,
   getGetHistoryResponseMock,
   getGetProjectPageResponseMock,
@@ -76,7 +70,7 @@ import {
   getUpdatePlaceResponseMock
 } from './work.faker.ts';
 
-export { getGetFirstViewResponseMock, getGetWorkSummaryResponseMock, getGetProjectPageResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getUndoDoneResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getGetAreasResponseMock, getGetCostLinesResponseMock, getFileCaptureResponseMock, getDismissCaptureResponseMock, getGetAreaTrendsResponseMock } from './work.faker.ts';
+export { getGetFirstViewResponseMock, getGetWorkSummaryResponseMock, getGetProjectPageResponseMock, getGetTrackerResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getUndoDoneResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddLinkResponseMock, getEndLinkResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getFileCaptureResponseMock, getDismissCaptureResponseMock } from './work.faker.ts';
 
 
 export const getGetFirstViewMockHandler = (overrideResponse?: FirstViewResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<FirstViewResponse> | FirstViewResponse), options?: RequestHandlerOptions) => {
@@ -365,30 +359,6 @@ export const getUndoChangeMockHandler = (overrideResponse?: UndoResponse | ((inf
   }, options)
 }
 
-export const getGetAreasMockHandler = (overrideResponse?: AreaViewResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AreaViewResponse> | AreaViewResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/work/areas', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetAreasResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getGetCostLinesMockHandler = (overrideResponse?: CostLinesResponse | ((info: Parameters<HttpResponseResolver<{ itemId: string }>>[0]) => Promise<CostLinesResponse> | CostLinesResponse), options?: RequestHandlerOptions) => {
-  return http.get<{ itemId: string }>('*/api/v1/work/items/:itemId/cost-lines', async (info: Parameters<HttpResponseResolver<{ itemId: string }>>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetCostLinesResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
 export const getFileCaptureMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<{ captureId: string }, FileCaptureRequest>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
   return http.post<{ captureId: string }, FileCaptureRequest>('*/api/v1/work/captures/:captureId/file', async (info: Parameters<HttpResponseResolver<{ captureId: string }, FileCaptureRequest>>[0]) => {
 
@@ -408,18 +378,6 @@ export const getDismissCaptureMockHandler = (overrideResponse?: string | ((info:
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getDismissCaptureResponseMock(),
-      { status: 200
-      })
-  }, options)
-}
-
-export const getGetAreaTrendsMockHandler = (overrideResponse?: AreaTrendResponse[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AreaTrendResponse[]> | AreaTrendResponse[]), options?: RequestHandlerOptions) => {
-  return http.get('*/api/v1/work/areas/trends', async (info: Parameters<HttpResponseResolver>[0]) => {
-
-
-    return HttpResponse.json(overrideResponse !== undefined
-    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetAreaTrendsResponseMock(),
       { status: 200
       })
   }, options)
@@ -449,9 +407,6 @@ export const getWorkMock = () => [
   getUpdatePlaceMockHandler(),
   getGetAgentChangesMockHandler(),
   getUndoChangeMockHandler(),
-  getGetAreasMockHandler(),
-  getGetCostLinesMockHandler(),
   getFileCaptureMockHandler(),
-  getDismissCaptureMockHandler(),
-  getGetAreaTrendsMockHandler()
+  getDismissCaptureMockHandler()
 ]

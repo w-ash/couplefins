@@ -1,7 +1,7 @@
 import type { GroupKind } from "@/api/generated/model";
 import { Pill } from "@/components/Pill";
 
-/** A group kind that is not spending, and the caption Settings shows for it. */
+/** A group kind that is not spending, and the caption Budget shows for it. */
 type NonSpendingKind = Exclude<GroupKind, "expense">;
 
 export const NON_SPENDING_CAPTION =
@@ -33,10 +33,10 @@ export function JointPill() {
   );
 }
 
-/** Marks an account whose rows were all entered by hand on the House page. */
+/** Marks an account whose rows were all entered by hand on the Ownership page. */
 export function HandEnteredPill() {
   return (
-    <Pill title="Hand-entered on the House page — never marked joint or unmarked">
+    <Pill title="Hand-entered on the Ownership page — never marked joint or unmarked">
       Hand-entered
     </Pill>
   );

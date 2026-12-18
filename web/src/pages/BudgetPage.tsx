@@ -11,10 +11,13 @@ import { AddBudgetForm } from "@/components/budget/AddBudgetForm";
 import { type BudgetView, GroupRows } from "@/components/budget/BudgetGroupRow";
 import { CopyBudgetsCard } from "@/components/budget/CopyBudgetsCard";
 import { Card } from "@/components/Card";
+import { CategoryMappingEditor } from "@/components/CategoryMappingEditor";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Loaded, Page } from "@/components/Page";
 import { PageEmpty } from "@/components/PageStates";
+import { Section } from "@/components/Section";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { useScrollToHash } from "@/hooks/useScrollToHash";
 import { sortStatuses, viewFigures } from "@/lib/budget";
 import {
   BUDGET_SCOPE_OPTIONS,
@@ -108,6 +111,7 @@ export function BudgetPage() {
   const query = useGetBudgetOverview({ year: urlYear, month: urlMonth, scope });
   const data = query.data;
   const { year, month, pickerValue } = useResolvedPeriod(data);
+  useScrollToHash(!query.isLoading);
 
   const icons = useGroupIconMap();
   const { data: persons } = useGetPersons();
@@ -241,6 +245,15 @@ export function BudgetPage() {
           );
         }}
       </Loaded>
+
+      <Section
+        id="category-groups"
+        title="Category Groups"
+        description="Map Monarch categories to budget groups"
+        className="mt-6"
+      >
+        <CategoryMappingEditor />
+      </Section>
     </Page>
   );
 }

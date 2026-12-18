@@ -50,6 +50,12 @@ describe("WorkRecordsPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<WorkRecordsPage />);
 
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "People and firms",
+      }),
+    ).toBeInTheDocument();
     const parties = await screen.findByRole("region", { name: "Parties" });
     const headings = within(parties)
       .getAllByRole("heading", { level: 3 })
