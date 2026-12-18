@@ -3,14 +3,22 @@ import {
   useGetAreaTrends,
 } from "@/api/generated/ownership/ownership";
 import { Card } from "@/components/Card";
+import { AreaTrendCard } from "@/components/home/AreaTrendCard";
+import { AsOf } from "@/components/home/PlanFigures";
 import { bothQueries, Loaded } from "@/components/Page";
 import { SectionHeader } from "@/components/SectionHeader";
-import { AreaTrendCard } from "@/components/work/AreaTrendCard";
-import { AsOf } from "@/components/work/PlanFigures";
+
+/** The two reads Plan by area draws: each area's figures now, and its trends. */
+export function usePlanByArea() {
+  return bothQueries(useGetAreas(), useGetAreaTrends());
+}
 
 /** Each area's plan figures now, beside its open items, and its trend over the snapshot dates. */
-export function PlanByAreaSection() {
-  const query = bothQueries(useGetAreas(), useGetAreaTrends());
+export function PlanByAreaSection({
+  query,
+}: {
+  query: ReturnType<typeof usePlanByArea>;
+}) {
   return (
     <section aria-labelledby="plan-by-area">
       <SectionHeader

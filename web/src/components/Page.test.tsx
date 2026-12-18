@@ -56,14 +56,14 @@ describe("Loaded", () => {
 
   it("shows the server's message, and retries", async () => {
     const q = query<string>({
-      error: new ApiError(404, "NOT_FOUND", "No tracker."),
+      error: new ApiError(404, "NOT_FOUND", "No such record."),
     });
     render(
       <Loaded query={q} label="Loading..." errorFallback="Failed to load.">
         {() => "body"}
       </Loaded>,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("No tracker.");
+    expect(screen.getByRole("alert")).toHaveTextContent("No such record.");
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(q.refetch).toHaveBeenCalledOnce();
   });

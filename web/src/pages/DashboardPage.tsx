@@ -11,12 +11,12 @@ import { Link } from "react-router";
 import { useGetDashboard } from "@/api/generated/dashboard/dashboard";
 import type { DashboardResponse } from "@/api/generated/model";
 import { BudgetAlerts } from "@/components/dashboard/BudgetAlerts";
+import { HomeSummary } from "@/components/dashboard/HomeSummary";
 import {
   HouseholdMonthHistory,
   PersonalMonthHistory,
 } from "@/components/dashboard/MonthHistory";
 import { SettlementHero } from "@/components/dashboard/SettlementHero";
-import { WorkSummary } from "@/components/dashboard/WorkSummary";
 import { Loaded, Page } from "@/components/Page";
 import { EmptyStateActions, PageEmpty } from "@/components/PageStates";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -186,7 +186,7 @@ export function DashboardPage() {
       }
     >
       <div className="mb-6 space-y-4">
-        <WorkSummary />
+        <HomeSummary />
         <SegmentedControl<DashboardScope>
           options={DASHBOARD_SCOPE_OPTIONS}
           value={scope}

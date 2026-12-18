@@ -42,6 +42,6 @@ export const server = setupServer(
   getGetTokensMockHandler([]),
   getGetTokenWarningsMockHandler([]),
   getGetTokenRolesMockHandler([]),
-  // Nothing needs the reader by default, so Home's Work entry stays quiet.
+  // Nothing needs the reader by default, so the Dashboard's Home card stays quiet.
   getGetHomeSummaryMockHandler({ needs_you: 0, lead: null }),
 );

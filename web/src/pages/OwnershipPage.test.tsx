@@ -1,7 +1,8 @@
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AreaViewResponse, HouseResponse } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
+import { makeAreaTrends } from "@/test/home-visual-fixtures";
 import { makeHouseResponse, makeLoanRecord } from "@/test/house-fixtures";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
@@ -12,7 +13,6 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import { makeAreaTrends } from "@/test/work-visual-fixtures";
 import { OwnershipPage } from "./OwnershipPage";
 
 const AREAS: AreaViewResponse = {
@@ -255,6 +255,33 @@ describe("OwnershipPage", () => {
     expect(
       screen.getByRole("region", { name: "House setup" }).querySelector("h2"),
     ).toHaveAttribute("id", "setup");
+  });
+
+  it("scrolls to House setup only once Plan by area has loaded above it", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    serveHouse(makeHouseResponse());
+    server.use(
+      http.get("/api/v1/ownership/areas", async () => {
+        await held;
+        return HttpResponse.json(AREAS);
+      }),
+    );
+    renderWithProviders(<OwnershipPage />, {
+      routerProps: { initialEntries: ["/ownership#setup"] },
+    });
+    await screen.findByText("Example figures");
+    const setup = screen
+      .getByRole("region", { name: "House setup" })
+      .querySelector("h2");
+    expect(scroll.mock.contexts).not.toContain(setup);
+
+    release();
+    await waitFor(() => expect(scroll.mock.contexts).toContain(setup));
+    scroll.mockRestore();
   });
 
   it("shows the asset name and no Example pills on real Put in and Shares", async () => {

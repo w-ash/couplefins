@@ -18,7 +18,7 @@ const STATE_TONES: Record<string, Tone> = {
   decided: "primary",
 };
 
-/** The tone of a Work item's computed state. */
+/** The tone of a Home item's computed state. */
 export function stateTone(state: string): Tone {
   return STATE_TONES[state] ?? "muted";
 }

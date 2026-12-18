@@ -59,30 +59,52 @@ describe("Sidebar", () => {
   });
 
   it("lists the Home tier on a Home page", () => {
-    renderAt("/work/places");
+    renderAt("/home/places");
     expect(menuLinks()).toEqual([
-      ["Overview", "/work"],
-      ["Agent changes", "/work/review"],
-      ["People and firms", "/work/records"],
-      ["Places", "/work/places"],
+      ["Overview", "/home"],
+      ["Agent changes", "/home/review"],
+      ["People and firms", "/home/records"],
+      ["Places", "/home/places"],
       ["Settings", "/settings"],
     ]);
   });
 
+  it("keeps the tier the reader was in on Settings, which is in neither", async () => {
+    renderAt("/home/review");
+    await userEvent.click(screen.getByRole("link", { name: "Settings" }));
+    expect(menuLinks().map(([label]) => label)).toEqual([
+      "Overview",
+      "Agent changes",
+      "People and firms",
+      "Places",
+      "Settings",
+    ]);
+    const tiers = screen.getByRole("navigation", { name: "Tiers" });
+    expect(within(tiers).getByRole("link", { name: "Home" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  });
+
+  it("shows Money on Settings when no tier was opened before", () => {
+    renderAt("/settings");
+    expect(menuLinks()[0]).toEqual(["Dashboard", "/"]);
+  });
+
   it("opens each tier on its first page and marks the current tier", () => {
-    renderAt("/work/projects/p1");
+    renderAt("/home/projects/p1");
     const tiers = screen.getByRole("navigation", { name: "Tiers" });
     const money = within(tiers).getByRole("link", { name: "Money" });
     const home = within(tiers).getByRole("link", { name: "Home" });
     expect(money).toHaveAttribute("href", "/");
     expect(money).not.toHaveAttribute("aria-current");
-    expect(home).toHaveAttribute("href", "/work");
+    expect(home).toHaveAttribute("href", "/home");
     expect(home).toHaveAttribute("aria-current", "true");
   });
 
   it.each([
-    ["/work/review", "Agent changes"],
-    ["/work/projects/p1", "Overview"],
+    ["/home/review", "Agent changes"],
+    ["/home/projects/p1", "Overview"],
     ["/settle", "Settle Up"],
     ["/", "Dashboard"],
     ["/settings", "Settings"],

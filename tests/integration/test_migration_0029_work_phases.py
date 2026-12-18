@@ -54,12 +54,14 @@ def test_the_checks_refuse_order_fields_that_do_not_fit(
 _CHANGE = (
     "INSERT INTO {table} (id, at, actor_kind, channel, {kind}, "
     "record_id, field, why, source, state, token_name, role) VALUES (:id, "
-    "'2026-12-12T00:00:00+00:00', 'agent', 'mcp', 'work_items', :record, 'title', "
+    "'2026-12-12T00:00:00+00:00', 'agent', 'mcp', '{value}', :record, 'title', "
     "'Renamed in mail', 'mail 7', :state, 'checker', 'agent-write')"
 )
 # Before 0032, and at head.
-_OLD_CHANGE = _CHANGE.format(table="tracker_changes", kind="record_table")
-_HEAD_CHANGE = _CHANGE.format(table="changes", kind="record_kind")
+_OLD_CHANGE = _CHANGE.format(
+    table="tracker_changes", kind="record_table", value="work_items"
+)
+_HEAD_CHANGE = _CHANGE.format(table="changes", kind="record_kind", value="item")
 
 
 def test_held_changes_are_withdrawn_kept_and_not_applied() -> None:
