@@ -250,6 +250,26 @@ An obligation (v1.15.5; `src/domain/obligations.py`) is something that comes due
 - **Generated loan payments**: "Add the next N payments" creates a loan's monthly obligations from its terms. It only adds months after the latest existing payment obligation of the loan, from the first day of the current month, skipping months that already have one.
 - **Upcoming** lists the unpaid obligations in due order. A pot that cannot cover an obligation shows the shortfall, cumulative in due order: earlier unpaid obligations paid from the same pot are taken out first.
 
+## Home vocabulary
+
+Home is the household's tracker of projects, tasks, decisions, people and firms, and places. It has no money figures. One noun per concept in tables, code, APIs, agent tools, export. The item ref prefix `W-` stays.
+
+| Concept | Noun | Page word |
+|---|---|---|
+| the section | `home` | Home |
+| project, task, decision, option | `item` (with `type`) | Project, Task, Decision, Option |
+| B must finish before A | `blocker` | Comes after, Blocks |
+| a dated fact on an item | `item_date` | Start, Finish, Booked, Started |
+| an item at a place | `item_place` | Place |
+| person, firm, agency, group, agent | `party` | People and firms |
+| place | `place` | Place |
+| phase | `phase` | Phase |
+| a thought from the daily notice | `capture` | Capture |
+| the change record | `change` | History |
+| the daily notice | `notice` | Daily notice |
+
+Tables: `items`, `item_dates`, `item_former_ids`, `item_blockers`, `item_places`, `phases`, `captures`, `parties`, `places`, `changes`, `notice_events`.
+
 ## Accounting Concepts Mapping
 
 Couplefins vocabulary mapped to standard accounting terms:

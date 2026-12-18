@@ -62,6 +62,16 @@ Generous whitespace signals "take your time" — appropriate for a tool used bri
 
 Content widths are capped (`max-w-3xl` to `max-w-5xl`) and centered. The content floats in space rather than stretching edge-to-edge, reinforcing the notebook metaphor.
 
+### Home is a daily tool
+
+"Clarity over density" and "content floats centered" hold for the Money pages. Home is used often, so it works differently:
+
+- Home pages use the full width, with no `max-w`.
+- They are dense and table-first, with aligned columns and group headings instead of stacks of cards.
+- Desktop is designed first. The phone gets its own layout, which never limits desktop.
+- Rows are 36 px compact or 44 px comfortable on desktop. Touch targets stay 44 px on the phone.
+- Color, type, and voice are unchanged.
+
 ### Depth and surface
 
 Cards use `rounded-xl` corners, gentle `shadow-sm` shadows, and warm-gray borders. The effect is paper in a notebook, not tiles in a dashboard grid.

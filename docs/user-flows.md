@@ -66,14 +66,14 @@ Two tiers, Money and Home, each with its own menu, plus Settings and a chat assi
 | **Ownership** | The co-owned home: what each owner has put in, shares now and over time, loans, upcoming obligations, set-aside buckets, recent joint-account activity. Then Plan by area, each area's plan figures and trend (the Areas page before v1.20.0), and House setup (in Settings before v1.20.0). At `/ownership`; the House page at `/house` before v1.20.0 | v1.15.1 |
 | **Upload** | CSV import: preview, confirm, re-upload. Drag-and-drop in v0.8.x. Accounts and Settlement Merchants at its foot (v1.20.0; before, in Settings) | v0.1.1 |
 
-**Home**, the shared household work, its pages under `/work`:
+**Home**, the shared household work, its pages under `/home` (`/work` before v1.20.0):
 
 | Page | Purpose | Ships in |
 |---|---|---|
-| **Overview** | The first view: priorities, decisions due, what is mine, what waits, firm dues. Project and decision pages open from it and are not in the menu | v1.17.5 |
-| **Agent changes** | The review of agent changes, with undo (`/work/review`) | v1.17.5 |
-| **People and firms** | The parties, grouped by kind, and the places (`/work/records`) | v1.17.5 |
-| **Places** | Each place with its open items by state (`/work/places`) | v1.17.9 |
+| **Overview** | The first view at `/home`: priorities, decisions due, what is mine, what waits, firm dues. Project and decision pages open from it and are not in the menu. The pages keep their v1.19 layout until the table arrives in v1.20.2 | v1.17.5 |
+| **Agent changes** | The review of agent changes, with undo (`/home/review`) | v1.17.5 |
+| **People and firms** | The parties, grouped by kind, and the places (`/home/records`) | v1.17.5 |
+| **Places** | Each place with its open items by state (`/home/places`) | v1.17.9 |
 
 **In neither tier:**
 
@@ -749,11 +749,13 @@ The co-owned home on its own page. Every figure is computed in Python and served
 - Given a loan, when I choose "Add the next N payments", then its monthly payments are generated from its terms as obligations, from the first day of this month and after its latest payment obligation, skipping months that already have one
 - Given an obligation linked to its payment this month, then it leaves Upcoming
 
-### The Work Tracker (v1.17.5)
+### The Work Tracker (v1.17.5; Home from v1.20.0)
 
 Shared household work on its own pages: projects, the tasks under them, decisions with options, what blocks what, who does each job, where it happens, and what matters most right now. Both partners change it on the Work pages and agents change it through their own endpoint; every change records who, why, and from what source. **Proposed, pending the maintainer's confirmation**: each criterion is checked by `web/e2e/work.spec.ts` at phone width (390x844) and laptop width (1280x800), or by a component test where marked.
 
 **US-WORK-1** (v1.17.5): As a partner, I want a Work page with the first view, so that I see on one screen what needs me, what to decide, and where each project stands, and finish small things there.
+
+> **Superseded (v1.20.x)**: replaced by US-HOME-1 (two tiers and the menu), US-HOME-3 (fast pages), US-HOME-4 and US-HOME-5 (the table and the panel), and US-HOME-6 (Home opens on the phases). Original criteria preserved below for history.
 
 - Given the app, then Work appears in the sidebar and in the phone's More sheet, and Home leads with a Work entry, linked to `/work`, that counts what needs me and shows the line that leads Needs you ("Nothing needs you" when none does) (v1.19.1: always; the closed state is gone)
 - Given I open `/work`, then it leads with Needs you: the tasks that need me now, then Proposed items for me to say yes or no to; five lines show, and "Show N more" opens the rest. A task needs me when I own it (or its project, when it has no owner of its own) or its doer stands for me, and a date of it passed or its start, finish, or firm due is within 14 days (or its firm due is within its lead time); a wait due to be chased (past its expect-by, or two weeks after it was asked with no expect-by) needs whoever asked, else the owner
@@ -785,6 +787,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-3** (v1.17.5): As a partner, I want a page for each project, so that I can follow it without asking the other what it stands at.
 
+> **Superseded (v1.20.x)**: replaced by US-HOME-4 and US-HOME-5 (a task as a table row, and the record in a panel or on its own page) and US-HOME-8 (editing in the cell). Original criteria preserved below for history.
+
 - Given `/work/projects/:id`, then it leads with the project's line as the first view words it (status, forecast or "Not known" with its reason, and a bar of tasks done once one is), then its owner and target
 - Given the work under it, then it shows in groups: Next (proposals, open decisions, and tasks to move now, in the first view's order), Waiting (blocked, waiting on a party, on hold, or waiting on the other's confirmation), and what is settled, folded behind one line with its count; options and work behind a pending choice show on their decision's page
 - Given an open row, then it shows its title, Done on an open task, and one line: its dates, what it comes after, and its ask; a task's title opens it in place to the facts that add to the line (who, where, dates with their sources), its notes, its actions (Change, Dates, Blockers and places), and its history (v1.19.3)
@@ -797,7 +801,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-4** (v1.17.5): As a partner, I want a page for each decision, so that I can see the options and record a choice.
 
-- Given `/work/decisions/:id`, then it leads with the question, its decide-by, who decides, and what we know, then its options as cards headed "Choose one" or "Choose any", each with the work it turns on and the fallback marked
+- Given `/work/decisions/:id`, then it leads with the question, its decide-by, who decides, and what we know, then its options as cards headed "Choose one" or "Choose any", each with the work it turns on and the fallback marked (v1.20.0: `/work/decisions/:id` is `/home/decisions/:id`)
 - Given a decision, then it shows one date, its decide-by, and the same date on every page: the earliest of its own date, its firm due, and what the work after it needs (component test)
 - Given a decision, then it offers one action at a time: Yes and No while it is Proposed, "Record a choice" while it is open, "Confirm" when the other chose; changing it, adding an option, and reopening it wait in More
 - Given I pick an option card (one, or any for a pick-any decision), choose "Record a choice", and write a why, when I record the choice, then the chosen option's work turns on and the other options and their work drop, in one write
@@ -815,6 +819,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-6** (v1.17.5): As a partner, I want to add and change parties and places, so that work names who does it and where.
 
+> **Superseded (v1.20.x)**: replaced by US-HOME-4 and US-HOME-5 (People and firms and Places as tables, with the record in a panel) and US-HOME-8 (editing in the cell). Original criteria preserved below for history.
+
 - Given `/work/records`, then it lists the parties grouped by kind (people, firms, agencies, groups, agents, other) and the places with what they are part of
 - Given about a hundred parties, when I type part of a name, another name, or a trade into "Find a party", then only the parties that match show, still grouped; given none match, then the page says so
 - Given I add a place, then it appears in the list, and an item can be put at it
@@ -824,7 +830,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 *Superseded in part (v1.19.0): agent writes apply at once and nothing is held, so the settling criteria below are history. The undo criteria stand.*
 
-- (Superseded v1.19.0) Given `/work/review`, then Held for you lists each change an agent asked for, with the record, the change, the agent, its source, the date, and its why
+- (Superseded v1.19.0) Given `/work/review`, then Held for you lists each change an agent asked for, with the record, the change, the agent, its source, the date, and its why (v1.20.0: `/work/review` is `/home/review`)
 - (Superseded v1.19.0) Given a held change that was stale when the agent wrote it, then it shows both values: what the agent read and what the field holds now
 - (Superseded v1.19.0) Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
 - Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved; an item it added as Proposed is a proposal, not an agent change: it shows once, under Proposed for you, and no count takes it as an agent change
@@ -837,8 +843,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given an agent change on an item Bob owns, when I try to undo it, then it is refused: the item's owner undoes it (either of us, when no one owns the item)
 - Given an agent's write moved an item I owned, or changed its owner, so that it is now Bob's, then the write is on my review page too, and I can undo it (v1.19.0)
 - Given an agent set fields that go together in one write (a wait and the date asked; a firm due, who set it, and what a miss costs), when I undo it, then all of them come back as one change
-- Given a Proposed item for me (one a person proposed, or one an agent made before v1.19.0), then Yes and No show where it does: Needs you, its project page, its decision page, and Proposed for you on `/work/review`; one tap opens it (an unowned project or decision becomes mine) or drops it, and the page offers Undo, which makes it Proposed again
-- (Superseded v1.19.0) Given my agent's change held on an item Bob owns, then that item's page shows it to Bob: what it asks against the value now, what the agent read when that differs, and that it is held for Alice; Alice applies or refuses it there or on `/work/review`, and Bob cannot
+- Given a Proposed item for me (one a person proposed, or one an agent made before v1.19.0), then Yes and No show where it does: Needs you, its project page, its decision page, and Proposed for you on `/work/review`; one tap opens it (an unowned project or decision becomes mine) or drops it, and the page offers Undo, which makes it Proposed again (v1.20.0: `/work/review` is `/home/review`)
+- (Superseded v1.19.0) Given my agent's change held on an item Bob owns, then that item's page shows it to Bob: what it asks against the value now, what the agent read when that differs, and that it is held for Alice; Alice applies or refuses it there or on `/work/review`, and Bob cannot (v1.20.0: `/work/review` is `/home/review`)
 - (Superseded v1.19.0) Given a held change was settled, then the item's history shows it applied or refused, by whom
 - Given a change held before v1.19.0, then its history shows it withdrawn and not applied (v1.19.0)
 - Given my agent's change applied to an item Bob owns, then it is on Bob's review page, and his one-step undo restores the value it replaced
@@ -858,7 +864,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-10** (v1.18.0): As a partner, I want my agent to record the parties and places its sources name, and put work at its places, so that I don't type in a new contractor or where each job happens.
 
-- Given an agent acting for me reads a message that names a new contractor, when it adds the party with the message as its source, then the party is on `/work/records` at once and its change record names the agent, its label, the source, and the why
+- Given an agent acting for me reads a message that names a new contractor, when it adds the party with the message as its source, then the party is on `/work/records` at once and its change record names the agent, its label, the source, and the why (v1.20.0: `/work/records` is `/home/records`)
 - Given a party or place exists, when the agent adds another, or renames another, with its name or one of its other names, then it is refused with the existing record's id, and nothing changes
 - Given the agent names a party or place by name, then it reaches the one record with that name or other name; given two share it, then it is refused and asked for the id
 - Given the agent changes a party's or place's name, other names, kind, or what it is part of, then only those fields change, at once; a place or group inside itself is refused
@@ -908,6 +914,80 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given my agent set or moved a date, added a blocker, or put an item at a place, on an item I review, when I tap Undo on the review page, then the date comes back with its source, the blocker or the place ends, in one step
 - Given my agent changed a party's, place's, or phase's fields, when either of us taps Undo, then they get back the values the change replaced; given the agent added one, then it shows with no Undo, since nothing is deleted
 - Given something the agent set changed since, then the review page shows both values and no Undo
+
+### Home (v1.20.x)
+
+Home is the second tier of the app: the household's projects, tasks, decisions, people and firms, and places, in a full-width table tool with a panel beside the list. It replaces the Work pages (US-WORK-1, 3 and 6). Each criterion is checked by a Playwright spec at phone (390x844), laptop (1440x900) and wide (1920x1080) width, or by a component test where marked. Spec: `docs/backlog/v1.20.x.md`.
+
+**US-HOME-1** (v1.20.0): As a partner, I want Money and Home as two tiers with a menu each, so that I see only the pages of the job I am doing.
+
+- Given any page, then a Money | Home switch heads the sidebar, and on a phone the top bar
+- Given I choose Home, then the menu lists Home's pages: the first view, Agent changes, People and firms, and Places; given I choose Money, then it lists Dashboard, Transactions, Settle Up, Budget, Insights, Ownership, and Upload
+- Given Ownership, then it holds the old House page, Plan by area, and House setup
+- Given Settings, then it holds Account and Tokens, and `/account` folds into it
+- Given the app, then no link, menu entry, or button leads to `/work`
+- Given an old `/work` or `/house` link, then it lands where any unknown path does
+
+**US-HOME-2** (v1.20.0): As a partner, I want one name for each thing in every layer, so that what an agent says, what the pages say, and what the export says are the same.
+
+- Given the agent tools, the ext routes, the scopes, and the export, then each uses the nouns in the Home vocabulary (`docs/domain.md`) and the names in the spec's v1.20.0 item: routes under `/home`, `/notices`, and `/money`; scopes `home:read`, `home:write`, `home:export`, `notices:read`, `notices:reply`, `money:read`, and `money:write`; tools such as `search_items`, `get_item`, and `update_item`; and `record_kind` in place of `record_table` in the export's changes
+- Given the export, then it has no `priority_lists`
+- Given every agent read tool, then it is marked read-only; given every write tool, then it is not (test over the tool list)
+- Given a token of each role, when it calls a path in its scopes, then it works; when it calls a path outside them, then it gets 403
+
+**US-HOME-3** (v1.20.1): As a partner, I want every Home page to open fast, so that the tool keeps up with me.
+
+- Given the seeded benchmark of 600 items and 20,000 changes, then each Home read takes under 150 ms
+- Given any Home page, then it makes one read for what it shows
+- Given a live change from another tab or an agent, then a page refetches only the reads that change touches
+
+**US-HOME-4** (v1.20.2): As a partner, I want a task to look like a task, so that I see what needs doing without opening it.
+
+- Given Tasks, then every row shows, in the same column on every row: the circle to mark it done, the title, status, who, due, waits on, place, and project
+- Given a decision, then it is visibly not a task
+- Given a table, then its groups fold, each with a count, and its fixed views show as tabs, each with a count
+- Given a table, then it has search, filter, group by, hidden columns, resized columns, compact or comfortable rows, a sticky header, and an Add row at the foot of each group
+- Given Home at 1440x900 or 1920x1080, then the page has no centered max width: wider screens show more columns, not wider margins
+- Given Tasks, then it has a By date view
+
+**US-HOME-5** (v1.20.2): As a partner, I want a record to open beside the list, so that I keep my place.
+
+- Given I click a row, then its record opens in a right panel with its own URL, and the list stays usable
+- Given a related record in the panel, when I click it, then it opens in the panel; when I choose Back, then the panel walks back one record
+- Given a panel, when I choose "Open page", then the full page of the record opens
+- Given a 1440 px wide screen and an open panel, then the sidebar folds to icons
+
+**US-HOME-6** (v1.20.3): As a partner, I want Home to open on the phases, so that I see the work in the order we will do it.
+
+- Given I open Home, then it shows the phases outline: phase, then priority (Must, Should, Could, Won't), then position
+- Given a project in the outline, when I expand it, then its steps show
+- Given Board, then it shows the same order, with phases as columns
+
+**US-HOME-7** (v1.20.3): As a partner, I want to drag to prioritize, so that I set what comes first with my hand.
+
+- Given Order, when I drag a row within its group, then it takes that position
+- Given Order, when I drag a row into another group, then it takes that group's priority or phase, or a step moves to the project it was dropped in
+- Given a table sorted another way, then dragging is off and the table says "Sorted by … · Back to order"; when I choose Back to order, then dragging works again
+- Given a row, when I press Alt+Up or Alt+Down, or choose "Move to…", then it moves as a drag would
+- Given any move, then the page offers Undo, and Undo puts the row back
+- Given a move, when I reload, then the order is the same
+- Given an agent reads the items, then it reads the same order
+
+**US-HOME-8** (v1.20.4): As a partner, I want to edit where I read, so that an everyday change takes a moment and not a dialog.
+
+- Given a cell for status, who, a date, or the title, when I change it, then it saves in the cell
+- Given I move a date, then the picker asks why, and Save stays off until there is a why
+- Given I select rows, then a bulk bar offers status, who, due, move to project, and "Merge into…"; given I use it, then every selected row changes in one write, and one Undo puts them all back
+- Given the grid, then the keyboard moves through its cells
+
+**US-HOME-9** (each sub-release): As a partner on a phone, I want a layout made for the phone, so that I use Home with one hand and desktop loses nothing for it.
+
+- Given a phone (390x844), then Money | Home is at the top and Home's tabs are Phases, Needs you, Projects, Tasks, and More
+- Given a list, then it is rows, not cards
+- Given an open task, when I tap its circle once, then it is done
+- Given a row, when I tap it, then its record opens full screen
+- Given a project's step, then Move up and Move down are in the row's menu
+- Given any sub-release, then the phone layout ships with the desktop feature it covers, and no desktop feature is cut or limited to suit the phone (the maintainer's ruling of 2026-12-18)
 
 ### Asking Questions (v1.5.x)
 
