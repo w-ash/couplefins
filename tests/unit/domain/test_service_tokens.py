@@ -50,15 +50,15 @@ class TestRoles:
     def test_three_roles_with_fixed_scopes(self) -> None:
         assert {name: spec.scopes for name, spec in ROLES.items()} == {
             "sync": (
-                "tracker:read",
-                "tracker:export",
+                "home:read",
+                "home:export",
                 "notices:read",
                 "notices:reply",
-                "finance:read",
-                "snapshots:write",
+                "money:read",
+                "money:write",
             ),
-            "agent-read": ("tracker:read",),
-            "agent-write": ("tracker:read", "tracker:write"),
+            "agent-read": ("home:read",),
+            "agent-write": ("home:read", "home:write"),
         }
 
     def test_only_agent_roles_act_for_a_person(self) -> None:

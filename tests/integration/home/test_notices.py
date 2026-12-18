@@ -24,7 +24,7 @@ from tests.integration.api._tokens import (
 from tests.integration.conftest import login_as_bob
 from tests.integration.home._home import HomeApi, sync_token
 
-EXT = "/api/ext/v1/tracker"
+EXT = "/api/ext/v1"
 NOW = datetime.now(UTC).isoformat()
 OLD = datetime(2026, 11, 1, 12, tzinfo=UTC)
 NEWS_DAY = datetime(2026, 12, 9, 12, tzinfo=UTC)
@@ -73,7 +73,7 @@ async def _seed(home: HomeApi) -> tuple[dict[str, str], Bearer]:
     assert (await home.add_blocker(stain, buy)).status_code == 201
     bearer = await sync_token(home)
     capture = await home.client.post(
-        f"{EXT}/captures",
+        f"{EXT}/notices/captures",
         json={
             "person_id": home.alice_id,
             "event_id": "seed-capture",
@@ -127,7 +127,7 @@ async def _tick(
     event: str | None = None,
 ):
     return await home.client.post(
-        f"{EXT}/items/{ref}/{kind}",
+        f"{EXT}/notices/items/{ref}/{kind}",
         json={"person_id": person, "event_id": event or str(uuid4()), "at": NOW},
         auth=bearer,
     )
@@ -176,7 +176,7 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                         ],
                     },
                     {
-                        "heading": "On the Work page",
+                        "heading": "On the Home page",
                         "lines": [
                             "1 to decide: Choose the gate latch",
                             "1 capture to file",
@@ -203,7 +203,7 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
                         "lines": ["Paint the gate · Fence · Due Dec 15"],
                     },
                     {
-                        "heading": "On the Work page",
+                        "heading": "On the Home page",
                         "lines": ["1 to decide: Choose the gate latch"],
                     },
                 ],
@@ -228,7 +228,7 @@ async def test_a_quiet_day_says_nothing_new(home: HomeApi) -> None:
     alice = await _notice(home, bearer, home.alice_id, "2026-12-11")
     assert [s["heading"] for s in alice["sections"]] == [
         "Needs you",
-        "On the Work page",
+        "On the Home page",
     ]
 
 
@@ -359,8 +359,8 @@ async def test_an_event_sent_twice_lands_once(home: HomeApi) -> None:
         "text": "Call the fencer",
         "at": NOW,
     }
-    one = await home.client.post(f"{EXT}/captures", json=body, auth=bearer)
-    two = await home.client.post(f"{EXT}/captures", json=body, auth=bearer)
+    one = await home.client.post(f"{EXT}/notices/captures", json=body, auth=bearer)
+    two = await home.client.post(f"{EXT}/notices/captures", json=body, auth=bearer)
     assert one.json() == two.json()
     assert len((await home.get(""))["captures"]) == 1
 
@@ -372,7 +372,7 @@ async def test_an_event_id_names_one_kind_of_event(home: HomeApi) -> None:
     ref = await home.ref(task)
     bearer = await sync_token(home)
     captured = await home.client.post(
-        f"{EXT}/captures",
+        f"{EXT}/notices/captures",
         json={"person_id": home.alice_id, "event_id": "e1", "text": "x", "at": NOW},
         auth=bearer,
     )
@@ -392,7 +392,7 @@ async def test_capture_shows_on_first_view_then_files_into_an_item(
     project = await home.create("project", "Fence")
     bearer = await sync_token(home)
     capture = await home.client.post(
-        f"{EXT}/captures",
+        f"{EXT}/notices/captures",
         json={
             "person_id": home.alice_id,
             "event_id": "e1",
@@ -406,7 +406,7 @@ async def test_capture_shows_on_first_view_then_files_into_an_item(
     assert [c["text"] for c in view["captures"]] == ["Ask about gates"]
     bob = await login_as_bob(home.client)
     assert (await home.client.get("/api/v1/home", auth=bob)).json()["captures"] == []
-    export = (await home.client.get(f"{EXT}/export", auth=bearer)).json()
+    export = (await home.client.get(f"{EXT}/home/export", auth=bearer)).json()
     assert export["captures"][0]["text"] == "Ask about gates"
     assert export["captures"][0]["filed_as"] is None
     filed = await home.post(
@@ -415,7 +415,7 @@ async def test_capture_shows_on_first_view_then_files_into_an_item(
     )
     assert filed.status_code == 201, filed.text
     assert (await home.get(""))["captures"] == []
-    export = (await home.client.get(f"{EXT}/export", auth=bearer)).json()
+    export = (await home.client.get(f"{EXT}/home/export", auth=bearer)).json()
     assert export["captures"][0]["filed_as"] == await home.ref(filed.json())
 
 
@@ -454,7 +454,7 @@ async def test_open_items_for_the_checker(home: HomeApi) -> None:
         for_person_id=home.alice_id,
     )
     home.client.cookies.clear()
-    body = (await home.client.get(f"{EXT}/open-items", auth=checker)).json()
+    body = (await home.client.get(f"{EXT}/home/open-items", auth=checker)).json()
     titles = {i["title"]: i for i in body["items"]}
     assert set(titles) == {"Fence", "Buy posts"}
     assert "no_news" in titles["Buy posts"]["flags"]
@@ -468,7 +468,7 @@ async def _alice_captures(home: HomeApi, *texts: str) -> list[str]:
     ids = []
     for text_ in texts:
         response = await home.client.post(
-            f"{EXT}/captures",
+            f"{EXT}/notices/captures",
             json={
                 "person_id": home.alice_id,
                 "event_id": str(uuid4()),

@@ -21,12 +21,12 @@ def test_every_sourced_write_shows_a_source(name: str) -> None:
     assert "who said it, where, and when" in TOOLS[name].description
 
 
-@pytest.mark.parametrize("name", ["search_work", "get_work_item"])
+@pytest.mark.parametrize("name", ["search_items", "get_item"])
 def test_reads_name_items_by_title(name: str) -> None:
     assert "name an item by its title" in TOOLS[name].description
 
 
-@pytest.mark.parametrize("name", ["update_work_item", "add_work_item"])
+@pytest.mark.parametrize("name", ["update_item", "add_item"])
 def test_field_writes_keep_figures_out_and_dates_apart(name: str) -> None:
     text = TOOLS[name].description
     assert "Put no amount" in text

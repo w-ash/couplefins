@@ -205,8 +205,8 @@ export const getAddBlockerMockHandler = (overrideResponse?: string | ((info: Par
   }, options)
 }
 
-export const getEndBlockerMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<{ blockerId: string }, AddBlockerRequest | null>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
-  return http.post<{ blockerId: string }, AddBlockerRequest | null>('*/api/v1/home/blockers/:blockerId/end', async (info: Parameters<HttpResponseResolver<{ blockerId: string }, AddBlockerRequest | null>>[0]) => {
+export const getEndBlockerMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<{ recordId: string }, AddBlockerRequest | null>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
+  return http.post<{ recordId: string }, AddBlockerRequest | null>('*/api/v1/home/blockers/:recordId/end', async (info: Parameters<HttpResponseResolver<{ recordId: string }, AddBlockerRequest | null>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

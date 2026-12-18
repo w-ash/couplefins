@@ -349,17 +349,17 @@ class TestManagement:
         } == {
             "sync": (
                 [
-                    "tracker:read",
-                    "tracker:export",
+                    "home:read",
+                    "home:export",
                     "notices:read",
                     "notices:reply",
-                    "finance:read",
-                    "snapshots:write",
+                    "money:read",
+                    "money:write",
                 ],
                 False,
             ),
-            "agent-read": (["tracker:read"], True),
-            "agent-write": (["tracker:read", "tracker:write"], True),
+            "agent-read": (["home:read"], True),
+            "agent-write": (["home:read", "home:write"], True),
         }
 
     @pytest.mark.parametrize(

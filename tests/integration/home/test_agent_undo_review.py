@@ -16,9 +16,9 @@ from tests.integration.home.test_agent_undo_records import (
 async def test_a_place_renamed_since_keeps_the_review_list() -> None:
     async with mcp_app() as client:
         w = await _world(client)
-        await w.call("set_work_place", name="Yard", **SAID)
-        await w.call("add_work_place", item=w.refs["Set posts"], place="Yard", **SAID)
-        await w.call("set_work_place", place="Yard", name="Back yard", **SAID)
+        await w.call("set_place", name="Yard", **SAID)
+        await w.call("add_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
+        await w.call("set_place", place="Yard", name="Back yard", **SAID)
         response = await client.get("/api/v1/home/agent-changes", auth=w.auth)
         assert response.status_code == 200, response.text
         placed = await _write(w, "place")
@@ -32,7 +32,7 @@ async def test_a_write_that_changed_only_a_dates_source_undoes() -> None:
         w = await _world(client)
         await _person_date(w, w.ids["Set posts"], "start", "2027-01-04")
         await w.call(
-            "set_work_date",
+            "set_item_date",
             item=w.refs["Set posts"],
             kind="start",
             value="2027-01-04",
@@ -50,7 +50,7 @@ async def test_a_source_changed_since_is_not_undone() -> None:
         w = await _world(client)
         await _person_date(w, w.ids["Set posts"], "start", "2027-01-04")
         await w.call(
-            "set_work_date",
+            "set_item_date",
             item=w.refs["Set posts"],
             kind="start",
             value="2027-02-01",
@@ -73,7 +73,7 @@ async def test_a_new_date_undone_keeps_none_of_the_agents_source() -> None:
     async with mcp_app() as client:
         w = await _world(client)
         await w.call(
-            "set_work_date",
+            "set_item_date",
             item=w.refs["Set posts"],
             kind="start",
             value="2027-02-01",
@@ -88,16 +88,16 @@ async def test_a_blocker_whose_blocker_merged_still_lists_and_undoes() -> None:
     async with mcp_app() as client:
         w = await _world(client)
         await w.call(
-            "add_work_blocker",
+            "add_blocker",
             item=w.refs["Hang rails"],
             blocker=w.refs["Set posts"],
             **SAID,
         )
         await w.call(
-            "apply_work_batch",
+            "apply_batch",
             changes=[
                 {
-                    "kind": "merge_work_item",
+                    "kind": "merge_item",
                     "item": w.refs["Set posts"],
                     "into": w.refs["Level the base"],
                 }
@@ -115,9 +115,9 @@ async def test_an_undo_names_the_change_it_reverses() -> None:
     async with mcp_app() as client:
         w = await _world(client)
         await w.call(
-            "set_work_party", name="Oak Fence Co", kind="firm", trade="Fencing", **SAID
+            "set_party", name="Oak Fence Co", kind="firm", trade="Fencing", **SAID
         )
-        await w.call("set_work_party", party="Oak Fence Co", trade="Gates", **SAID)
+        await w.call("set_party", party="Oak Fence Co", trade="Gates", **SAID)
         write = await _write(w, "trade")
         assert await _undo(w, write) is True
         party_id = write["changes"][0]["record_id"]

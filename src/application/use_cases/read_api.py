@@ -1,4 +1,4 @@
-"""Read API v1: the finance record for an outside reader (`/api/ext/v1`).
+"""Read API v1: the money record for an outside reader (`/api/ext/v1`).
 
 Read only. Rows come from the transaction reads module, splits from
 `ledger_shares`, and balances and settlements from the settlement ledger

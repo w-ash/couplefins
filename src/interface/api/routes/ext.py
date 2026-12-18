@@ -60,9 +60,9 @@ router = APIRouter(
     responses={422: {"model": ErrorResponse, "description": "Refused"}},
 )
 
-# The Read API's one scope, held by `sync` tokens.
-FINANCE_READ = require_scope("finance:read")
-TRACKER_READ = require_scope("tracker:read")
+# A route's first path segment names its scope's resource.
+HOME_READ = require_scope("home:read")
+MONEY_READ = require_scope("money:read")
 NOTICES_REPLY = require_scope("notices:reply")
 
 
@@ -74,30 +74,30 @@ async def get_own_token(
     return TokenSelfResponse.model_validate(principal)
 
 
-@router.get("/tracker/version", dependencies=[Depends(TRACKER_READ)])
-async def get_tracker_version() -> VersionResponse:
+@router.get("/home/version", dependencies=[Depends(HOME_READ)])
+async def get_home_version() -> VersionResponse:
     """The newest change's id, from memory: no database query once loaded."""
     if not home_version.loaded:
         home_version.set(await execute_use_case(newest_change_id))
     return VersionResponse(version=home_version.value)
 
 
-@router.get("/tracker/export", dependencies=[Depends(require_scope("tracker:export"))])
-async def get_tracker_export() -> ExportResponse:
+@router.get("/home/export", dependencies=[Depends(require_scope("home:export"))])
+async def get_home_export() -> ExportResponse:
     """Every current record, each item with its dates, and the changes apart. It holds
     both people's captures and the whole change log: an agent cannot read it."""
     return ExportResponse.build(await execute_use_case(export_home))
 
 
-@router.get("/meta", dependencies=[Depends(FINANCE_READ)])
-async def get_meta() -> ReadMetaResponse:
+@router.get("/money/meta", dependencies=[Depends(MONEY_READ)])
+async def get_money_meta() -> ReadMetaResponse:
     """The API and app versions, the couple, and every account."""
     result = await execute_use_case(read_meta)
     return ReadMetaResponse.from_result(result)
 
 
-@router.get("/transactions", dependencies=[Depends(FINANCE_READ)])
-async def get_transactions(
+@router.get("/money/transactions", dependencies=[Depends(MONEY_READ)])
+async def get_money_transactions(
     query: Annotated[ReadTransactionsQuery, Query()],
 ) -> ReadTransactionsResponse:
     """Every row from `from` to `to`, both included, at most 366 days."""
@@ -109,21 +109,19 @@ async def _ledger_year(year: int) -> ReadLedgerYearResult:
     return await execute_use_case(read_ledger_year, ReadLedgerYearCommand(year=year))
 
 
-@router.get("/settlements", dependencies=[Depends(FINANCE_READ)])
-async def get_settlements(year: Year) -> ReadSettlementsResponse:
+@router.get("/money/settlements", dependencies=[Depends(MONEY_READ)])
+async def get_money_settlements(year: Year) -> ReadSettlementsResponse:
     """The settlements with a portion in the year, as Settle Up lists them."""
     return ReadSettlementsResponse.from_result(await _ledger_year(year))
 
 
-@router.get("/balances", dependencies=[Depends(FINANCE_READ)])
-async def get_balances(year: Year) -> ReadBalancesResponse:
+@router.get("/money/balances", dependencies=[Depends(MONEY_READ)])
+async def get_money_balances(year: Year) -> ReadBalancesResponse:
     """The year's months and total, direction-resolved as Settle Up shows them."""
     return ReadBalancesResponse.from_result(await _ledger_year(year))
 
 
-@router.put(
-    "/money/snapshots", dependencies=[Depends(require_scope("snapshots:write"))]
-)
+@router.put("/money/snapshots", dependencies=[Depends(require_scope("money:write"))])
 async def put_money_snapshots(body: SnapshotPushRequest) -> SnapshotPushResponse:
     """One push of the plan model's figures, stored whole under its as_of."""
     command = PushSnapshotsCommand(
@@ -133,8 +131,8 @@ async def put_money_snapshots(body: SnapshotPushRequest) -> SnapshotPushResponse
     return SnapshotPushResponse.from_domain(result)
 
 
-@router.get("/tracker/notices", dependencies=[Depends(require_scope("notices:read"))])
-async def get_tracker_notices(
+@router.get("/notices", dependencies=[Depends(require_scope("notices:read"))])
+async def get_notices(
     day: Annotated[date | None, Query(alias="date")] = None,
 ) -> NoticesResponse:
     """One notice per person for the day: what changed and what needs them, and their
@@ -151,8 +149,8 @@ async def _tick(ref: str, body: TickRequest, kind: TickKind) -> TickResponse:
     return TickResponse.model_validate(reply)
 
 
-@router.post("/tracker/items/{ref}/done", dependencies=[Depends(NOTICES_REPLY)])
-async def tick_item(
+@router.post("/notices/items/{ref}/done", dependencies=[Depends(NOTICES_REPLY)])
+async def tick_notice_item(
     ref: str,
     body: TickRequest,
 ) -> TickResponse:
@@ -160,8 +158,8 @@ async def tick_item(
     return await _tick(ref, body, "done")
 
 
-@router.post("/tracker/items/{ref}/undone", dependencies=[Depends(NOTICES_REPLY)])
-async def untick_item(
+@router.post("/notices/items/{ref}/undone", dependencies=[Depends(NOTICES_REPLY)])
+async def untick_notice_item(
     ref: str,
     body: TickRequest,
 ) -> TickResponse:
@@ -169,8 +167,8 @@ async def untick_item(
     return await _tick(ref, body, "undone")
 
 
-@router.post("/tracker/captures", dependencies=[Depends(NOTICES_REPLY)])
-async def capture(
+@router.post("/notices/captures", dependencies=[Depends(NOTICES_REPLY)])
+async def add_notice_capture(
     body: CaptureRequest,
 ) -> CaptureResponse:
     """A thought captured on a phone, to file later."""
@@ -180,7 +178,7 @@ async def capture(
     return CaptureResponse(id=saved.id)
 
 
-@router.get("/tracker/open-items", dependencies=[Depends(TRACKER_READ)])
-async def get_open_items() -> OpenItemsResponse:
+@router.get("/home/open-items", dependencies=[Depends(HOME_READ)])
+async def get_home_open_items() -> OpenItemsResponse:
     """Open items with what would show progress, for the morning check."""
     return OpenItemsResponse.build(await execute_use_case(export_home))

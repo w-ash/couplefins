@@ -33,22 +33,22 @@ import type {
 } from '../model';
 
 import {
-  getCaptureResponseMock,
-  getGetBalancesResponseMock,
-  getGetMetaResponseMock,
-  getGetOpenItemsResponseMock,
+  getAddNoticeCaptureResponseMock,
+  getGetHomeExportResponseMock,
+  getGetHomeOpenItemsResponseMock,
+  getGetHomeVersionResponseMock,
+  getGetMoneyBalancesResponseMock,
+  getGetMoneyMetaResponseMock,
+  getGetMoneySettlementsResponseMock,
+  getGetMoneyTransactionsResponseMock,
+  getGetNoticesResponseMock,
   getGetOwnTokenResponseMock,
-  getGetSettlementsResponseMock,
-  getGetTrackerExportResponseMock,
-  getGetTrackerNoticesResponseMock,
-  getGetTrackerVersionResponseMock,
-  getGetTransactionsResponseMock,
   getPutMoneySnapshotsResponseMock,
-  getTickItemResponseMock,
-  getUntickItemResponseMock
+  getTickNoticeItemResponseMock,
+  getUntickNoticeItemResponseMock
 } from './ext.faker.ts';
 
-export { getGetOwnTokenResponseMock, getGetTrackerVersionResponseMock, getGetTrackerExportResponseMock, getGetMetaResponseMock, getGetTransactionsResponseMock, getGetSettlementsResponseMock, getGetBalancesResponseMock, getPutMoneySnapshotsResponseMock, getGetTrackerNoticesResponseMock, getTickItemResponseMock, getUntickItemResponseMock, getCaptureResponseMock, getGetOpenItemsResponseMock } from './ext.faker.ts';
+export { getGetOwnTokenResponseMock, getGetHomeVersionResponseMock, getGetHomeExportResponseMock, getGetMoneyMetaResponseMock, getGetMoneyTransactionsResponseMock, getGetMoneySettlementsResponseMock, getGetMoneyBalancesResponseMock, getPutMoneySnapshotsResponseMock, getGetNoticesResponseMock, getTickNoticeItemResponseMock, getUntickNoticeItemResponseMock, getAddNoticeCaptureResponseMock, getGetHomeOpenItemsResponseMock } from './ext.faker.ts';
 
 
 export const getGetOwnTokenMockHandler = (overrideResponse?: TokenSelfResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TokenSelfResponse> | TokenSelfResponse), options?: RequestHandlerOptions) => {
@@ -63,73 +63,73 @@ export const getGetOwnTokenMockHandler = (overrideResponse?: TokenSelfResponse |
   }, options)
 }
 
-export const getGetTrackerVersionMockHandler = (overrideResponse?: VersionResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<VersionResponse> | VersionResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/tracker/version', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getGetHomeVersionMockHandler = (overrideResponse?: VersionResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<VersionResponse> | VersionResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/home/version', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetTrackerVersionResponseMock(),
+    : getGetHomeVersionResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getGetTrackerExportMockHandler = (overrideResponse?: ExportResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ExportResponse> | ExportResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/tracker/export', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getGetHomeExportMockHandler = (overrideResponse?: ExportResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ExportResponse> | ExportResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/home/export', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetTrackerExportResponseMock(),
+    : getGetHomeExportResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getGetMetaMockHandler = (overrideResponse?: ReadMetaResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadMetaResponse> | ReadMetaResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/meta', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getGetMoneyMetaMockHandler = (overrideResponse?: ReadMetaResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadMetaResponse> | ReadMetaResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/money/meta', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetMetaResponseMock(),
+    : getGetMoneyMetaResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getGetTransactionsMockHandler = (overrideResponse?: ReadTransactionsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadTransactionsResponse> | ReadTransactionsResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/transactions', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getGetMoneyTransactionsMockHandler = (overrideResponse?: ReadTransactionsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadTransactionsResponse> | ReadTransactionsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/money/transactions', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetTransactionsResponseMock(),
+    : getGetMoneyTransactionsResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getGetSettlementsMockHandler = (overrideResponse?: ReadSettlementsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadSettlementsResponse> | ReadSettlementsResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/settlements', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getGetMoneySettlementsMockHandler = (overrideResponse?: ReadSettlementsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadSettlementsResponse> | ReadSettlementsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/money/settlements', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetSettlementsResponseMock(),
+    : getGetMoneySettlementsResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getGetBalancesMockHandler = (overrideResponse?: ReadBalancesResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadBalancesResponse> | ReadBalancesResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/balances', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getGetMoneyBalancesMockHandler = (overrideResponse?: ReadBalancesResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReadBalancesResponse> | ReadBalancesResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/money/balances', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetBalancesResponseMock(),
+    : getGetMoneyBalancesResponseMock(),
       { status: 200
       })
   }, options)
@@ -147,77 +147,77 @@ export const getPutMoneySnapshotsMockHandler = (overrideResponse?: SnapshotPushR
   }, options)
 }
 
-export const getGetTrackerNoticesMockHandler = (overrideResponse?: NoticesResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<NoticesResponse> | NoticesResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/tracker/notices', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getGetNoticesMockHandler = (overrideResponse?: NoticesResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<NoticesResponse> | NoticesResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/notices', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetTrackerNoticesResponseMock(),
+    : getGetNoticesResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getTickItemMockHandler = (overrideResponse?: TickResponse | ((info: Parameters<HttpResponseResolver<{ ref: string }, TickRequest>>[0]) => Promise<TickResponse> | TickResponse), options?: RequestHandlerOptions) => {
-  return http.post<{ ref: string }, TickRequest>('*/api/ext/v1/tracker/items/:ref/done', async (info: Parameters<HttpResponseResolver<{ ref: string }, TickRequest>>[0]) => {
+export const getTickNoticeItemMockHandler = (overrideResponse?: TickResponse | ((info: Parameters<HttpResponseResolver<{ ref: string }, TickRequest>>[0]) => Promise<TickResponse> | TickResponse), options?: RequestHandlerOptions) => {
+  return http.post<{ ref: string }, TickRequest>('*/api/ext/v1/notices/items/:ref/done', async (info: Parameters<HttpResponseResolver<{ ref: string }, TickRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getTickItemResponseMock(),
+    : getTickNoticeItemResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getUntickItemMockHandler = (overrideResponse?: TickResponse | ((info: Parameters<HttpResponseResolver<{ ref: string }, TickRequest>>[0]) => Promise<TickResponse> | TickResponse), options?: RequestHandlerOptions) => {
-  return http.post<{ ref: string }, TickRequest>('*/api/ext/v1/tracker/items/:ref/undone', async (info: Parameters<HttpResponseResolver<{ ref: string }, TickRequest>>[0]) => {
+export const getUntickNoticeItemMockHandler = (overrideResponse?: TickResponse | ((info: Parameters<HttpResponseResolver<{ ref: string }, TickRequest>>[0]) => Promise<TickResponse> | TickResponse), options?: RequestHandlerOptions) => {
+  return http.post<{ ref: string }, TickRequest>('*/api/ext/v1/notices/items/:ref/undone', async (info: Parameters<HttpResponseResolver<{ ref: string }, TickRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getUntickItemResponseMock(),
+    : getUntickNoticeItemResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getCaptureMockHandler = (overrideResponse?: CaptureResponse | ((info: Parameters<HttpResponseResolver<PathParams, CaptureRequest>>[0]) => Promise<CaptureResponse> | CaptureResponse), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, CaptureRequest>('*/api/ext/v1/tracker/captures', async (info: Parameters<HttpResponseResolver<PathParams, CaptureRequest>>[0]) => {
+export const getAddNoticeCaptureMockHandler = (overrideResponse?: CaptureResponse | ((info: Parameters<HttpResponseResolver<PathParams, CaptureRequest>>[0]) => Promise<CaptureResponse> | CaptureResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CaptureRequest>('*/api/ext/v1/notices/captures', async (info: Parameters<HttpResponseResolver<PathParams, CaptureRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getCaptureResponseMock(),
+    : getAddNoticeCaptureResponseMock(),
       { status: 200
       })
   }, options)
 }
 
-export const getGetOpenItemsMockHandler = (overrideResponse?: OpenItemsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<OpenItemsResponse> | OpenItemsResponse), options?: RequestHandlerOptions) => {
-  return http.get('*/api/ext/v1/tracker/open-items', async (info: Parameters<HttpResponseResolver>[0]) => {
+export const getGetHomeOpenItemsMockHandler = (overrideResponse?: OpenItemsResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<OpenItemsResponse> | OpenItemsResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/ext/v1/home/open-items', async (info: Parameters<HttpResponseResolver>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
-    : getGetOpenItemsResponseMock(),
+    : getGetHomeOpenItemsResponseMock(),
       { status: 200
       })
   }, options)
 }
 export const getExtMock = () => [
   getGetOwnTokenMockHandler(),
-  getGetTrackerVersionMockHandler(),
-  getGetTrackerExportMockHandler(),
-  getGetMetaMockHandler(),
-  getGetTransactionsMockHandler(),
-  getGetSettlementsMockHandler(),
-  getGetBalancesMockHandler(),
+  getGetHomeVersionMockHandler(),
+  getGetHomeExportMockHandler(),
+  getGetMoneyMetaMockHandler(),
+  getGetMoneyTransactionsMockHandler(),
+  getGetMoneySettlementsMockHandler(),
+  getGetMoneyBalancesMockHandler(),
   getPutMoneySnapshotsMockHandler(),
-  getGetTrackerNoticesMockHandler(),
-  getTickItemMockHandler(),
-  getUntickItemMockHandler(),
-  getCaptureMockHandler(),
-  getGetOpenItemsMockHandler()
+  getGetNoticesMockHandler(),
+  getTickNoticeItemMockHandler(),
+  getUntickNoticeItemMockHandler(),
+  getAddNoticeCaptureMockHandler(),
+  getGetHomeOpenItemsMockHandler()
 ]

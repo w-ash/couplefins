@@ -20,9 +20,9 @@ async def test_a_renamed_place_keeps_the_review_list_and_first_view() -> None:
     the first view look the place up by its old name."""
     async with mcp_app() as client:
         w = await _world(client)
-        await w.call("set_work_place", name="Yard", **SAID)
-        await w.call("add_work_place", item=w.refs["Set posts"], place="Yard", **SAID)
-        await w.call("set_work_place", place="Yard", name="Lawn", **SAID)
+        await w.call("set_place", name="Yard", **SAID)
+        await w.call("add_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
+        await w.call("set_place", place="Yard", name="Lawn", **SAID)
         review = await _writes(w)
         first = await client.get("/api/v1/home", auth=w.auth)
         assert review.status_code == 200
@@ -32,12 +32,12 @@ async def test_a_renamed_place_keeps_the_review_list_and_first_view() -> None:
 async def test_undo_of_an_ended_place_brings_back_that_place_not_its_namesake() -> None:
     async with mcp_app() as client:
         w = await _world(client)
-        await w.call("set_work_place", name="Yard", **SAID)
-        await w.call("add_work_place", item=w.refs["Set posts"], place="Yard", **SAID)
+        await w.call("set_place", name="Yard", **SAID)
+        await w.call("add_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
         old_yard = (await w.item("Set posts"))["place_ids"]
-        await w.call("end_work_place", item=w.refs["Set posts"], place="Yard", **SAID)
-        await w.call("set_work_place", place="Yard", name="Old yard", **SAID)
-        await w.call("set_work_place", name="Yard", **SAID)
+        await w.call("end_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
+        await w.call("set_place", place="Yard", name="Old yard", **SAID)
+        await w.call("set_place", name="Yard", **SAID)
         writes = (await _writes(w)).json()
         ended = next(
             x
@@ -55,12 +55,12 @@ async def test_undo_of_an_ended_place_brings_back_that_place_not_its_namesake() 
 async def test_a_batch_that_changed_a_phase_field_twice_undoes() -> None:
     async with mcp_app() as client:
         w = await _world(client)
-        await w.call("set_work_phase", name="Phase A", position=1, **SAID)
+        await w.call("set_phase", name="Phase A", position=1, **SAID)
         await w.call(
-            "apply_work_batch",
+            "apply_batch",
             changes=[
-                {"kind": "set_work_phase", "phase": "Phase A", "position": 5},
-                {"kind": "set_work_phase", "phase": "Phase A", "position": 7},
+                {"kind": "set_phase", "phase": "Phase A", "position": 5},
+                {"kind": "set_phase", "phase": "Phase A", "position": 7},
             ],
             **SAID,
         )
@@ -87,7 +87,7 @@ async def test_a_retired_role_reaches_no_route_not_even_its_own_record(
         _, bearer = await create_token(client, w.auth, name="imp", role="importer")
         monkeypatch.delitem(ROLES, "importer")
         own = await client.get("/api/ext/v1/token", auth=bearer)
-        export = await client.get("/api/ext/v1/tracker/export", auth=bearer)
+        export = await client.get("/api/ext/v1/home/export", auth=bearer)
         mcp = (await client.post("/mcp", json={}, auth=bearer)).status_code
         create = await client.post(
             "/api/v1/tokens",
@@ -110,7 +110,7 @@ async def test_other_person_cannot_undo_an_agent_date_on_an_item_they_do_not_rev
     async with mcp_app() as client:
         w = await _world(client)
         await w.call(
-            "set_work_date", item=w.refs["Set posts"], kind="start",
+            "set_item_date", item=w.refs["Set posts"], kind="start",
             value="2027-02-01", **SAID,
         )  # fmt: skip
         bob = await login_as_bob(client)
@@ -129,11 +129,11 @@ async def test_other_person_cannot_undo_an_agent_date_on_an_item_they_do_not_rev
 async def test_undo_of_an_ended_place_after_a_rename_restores_it() -> None:
     async with mcp_app() as client:
         w = await _world(client)
-        await w.call("set_work_place", name="Yard", **SAID)
-        await w.call("add_work_place", item=w.refs["Set posts"], place="Yard", **SAID)
+        await w.call("set_place", name="Yard", **SAID)
+        await w.call("add_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
         before = (await w.item("Set posts"))["place_ids"]
-        await w.call("end_work_place", item=w.refs["Set posts"], place="Yard", **SAID)
-        await w.call("set_work_place", place="Yard", name="Lawn", **SAID)
+        await w.call("end_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
+        await w.call("set_place", place="Yard", name="Lawn", **SAID)
         ended = next(
             x
             for x in (await _writes(w)).json()

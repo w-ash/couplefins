@@ -61,7 +61,7 @@ export function LinksForm({
               label={names.get(l.blocker_id) ?? "An item"}
               onRemove={() =>
                 endLink.mutate({
-                  blockerId: l.id,
+                  recordId: l.id,
                   data: {
                     blocker_id: l.blocker_id,
                     why: reason("Ended the blocker"),

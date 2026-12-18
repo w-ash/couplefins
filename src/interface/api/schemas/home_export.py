@@ -1,4 +1,4 @@
-"""``/api/ext/v1/tracker/version`` and ``/export``: the read-only copy's contract.
+"""``/api/ext/v1/home/version`` and ``/home/export``: the read-only copy's contract.
 
 Every record has fixed keys in a fixed order; a key is null when unset, never left out.
 Records are sorted by ref (items) or by id (the rest), so a copy diffs cleanly. Linked

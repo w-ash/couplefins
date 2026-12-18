@@ -5,10 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type GetSettlementsParams = {
-  /**
-   * @minimum 1
-   * @maximum 9999
-   */
-  year: number;
+export type GetNoticesParams = {
+  date?: string | null;
 };

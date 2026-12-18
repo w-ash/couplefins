@@ -5,7 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type GetBalancesParams = {
+export type GetMoneyBalancesParams = {
   /**
    * @minimum 1
    * @maximum 9999

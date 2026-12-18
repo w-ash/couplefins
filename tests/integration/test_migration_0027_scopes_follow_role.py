@@ -45,7 +45,9 @@ async def test_a_sync_token_with_old_scopes_reads_the_ledger_after_the_upgrade()
         run_migrations(sync_url)
         async with app_client() as client:
             sync = Bearer(SECRET)
-            assert (await client.get("/api/ext/v1/meta", auth=sync)).status_code == 200
+            assert (
+                await client.get("/api/ext/v1/money/meta", auth=sync)
+            ).status_code == 200
             me = (await client.get("/api/ext/v1/token", auth=sync)).json()
             assert tuple(me["scopes"]) == ROLES["sync"].scopes
     finally:

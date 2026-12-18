@@ -1,4 +1,4 @@
-"""v1.17.6: Read API v1 (`/api/ext/v1`, scope `finance:read`, held by the `sync` role)."""
+"""v1.17.6: Read API v1 (`/api/ext/v1/money`, scope `money:read`, held by the `sync` role)."""
 
 from decimal import Decimal
 from typing import Any
@@ -19,6 +19,7 @@ from tests.integration.conftest import (
 )
 
 EXT = "/api/ext/v1"
+MONEY = f"{EXT}/money"
 # Alice's export: a split dinner and a 70/30 coffee on her card, a card
 # payment and a paycheck (transfer and income), and two joint rows (a hardware
 # bill and a deposit naming her); a February dinner.
@@ -65,7 +66,9 @@ class Ledger:
     sync: Bearer
 
     async def read(self, path: str, **params: Any) -> Any:
-        response = await self.client.get(f"{EXT}{path}", params=params, auth=self.sync)
+        response = await self.client.get(
+            f"{MONEY}{path}", params=params, auth=self.sync
+        )
         assert response.status_code == 200, response.text
         return response.json()
 
@@ -366,7 +369,7 @@ async def test_reimport_of_an_unchanged_file_adds_nothing_and_keeps_every_id(
 )
 async def test_bad_ranges_get_422(ledger: Ledger, params: dict[str, str]) -> None:
     response = await ledger.client.get(
-        f"{EXT}/transactions", params=params, auth=ledger.sync
+        f"{MONEY}/transactions", params=params, auth=ledger.sync
     )
     assert response.status_code == 422, response.text
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
@@ -381,7 +384,7 @@ async def test_a_full_leap_year_is_allowed(ledger: Ledger) -> None:
 
 async def test_bad_year_gets_422(ledger: Ledger) -> None:
     response = await ledger.client.get(
-        f"{EXT}/balances", params={"year": 0}, auth=ledger.sync
+        f"{MONEY}/balances", params={"year": 0}, auth=ledger.sync
     )
     assert response.status_code == 422
     assert response.json() == {
@@ -424,12 +427,12 @@ class TestScopes:
 
     async def test_no_token_gets_401(self, ledger: Ledger) -> None:
         for route in READ_ROUTES:
-            assert (await ledger.client.get(f"{EXT}{route}")).status_code == 401
+            assert (await ledger.client.get(f"{MONEY}{route}")).status_code == 401
 
     async def test_sync_reads_every_read_route(self, ledger: Ledger) -> None:
         for route in READ_ROUTES:
             response: Response = await ledger.client.get(
-                f"{EXT}{route}", auth=ledger.sync
+                f"{MONEY}{route}", auth=ledger.sync
             )
             assert response.status_code == 200, route
 

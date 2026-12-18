@@ -5,6 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type GetTrackerNoticesParams = {
-  date?: string | null;
+export type GetMoneySettlementsParams = {
+  /**
+   * @minimum 1
+   * @maximum 9999
+   */
+  year: number;
 };

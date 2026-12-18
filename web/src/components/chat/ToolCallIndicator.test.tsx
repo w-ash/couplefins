@@ -53,18 +53,18 @@ describe("ToolCallIndicator", () => {
     expect(screen.getByText("Looking up accounts…")).toBeInTheDocument();
   });
 
-  it("labels the house and work tools in words", () => {
+  it("labels the house and Home tools in words", () => {
     render(
       <>
         <ToolCallIndicator
           toolCall={{ id: "1", name: "get_house_summary", kind: "read" }}
         />
         <ToolCallIndicator
-          toolCall={{ id: "2", name: "add_work_item", kind: "write" }}
+          toolCall={{ id: "2", name: "add_item", kind: "write" }}
         />
       </>,
     );
     expect(screen.getByText("Looking up house summary…")).toBeInTheDocument();
-    expect(screen.getByText("Proposing new work item…")).toBeInTheDocument();
+    expect(screen.getByText("Proposing new Home item…")).toBeInTheDocument();
   });
 });

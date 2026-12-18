@@ -132,20 +132,20 @@ async def test_smoke_lists_tools_by_scope() -> None:
             for t in (await rpc(mcp_client, reader, "tools/list"))["result"]["tools"]
         }
         assert read_tools == {
-            "search_work",
-            "get_work_item",
+            "search_items",
+            "get_item",
             "list_captures",
-            "list_work_phases",
+            "list_phases",
         }
         all_tools = {
             t["name"]
             for t in (await rpc(mcp_client, writer, "tools/list"))["result"]["tools"]
         }
         assert {
-            "update_work_item",
-            "add_work_item",
-            "set_work_date",
-            "add_work_blocker",
+            "update_item",
+            "add_item",
+            "set_item_date",
+            "add_blocker",
             "file_capture",
         } <= all_tools
 
@@ -179,13 +179,40 @@ async def _project_with_task(
 
 
 async def _ref(client: AsyncClient, auth: Bearer, title: str) -> str:
-    found = await call(client, auth, "search_work", query=title)
+    found = await call(client, auth, "search_items", query=title)
     return next(i["ref"] for i in found["items"] if i["title"] == title)
 
 
 async def _item(client: AsyncClient, auth: CookieAuth, item_id: str) -> dict:
     whole = (await client.get("/api/v1/home/all", auth=auth)).json()
     return next(i for i in whole["items"] if i["id"] == item_id)
+
+
+async def test_initialize_names_the_server_couplefins_home() -> None:
+    async with mcp_app() as client:
+        persons, auth = await setup_and_login(client)
+        reader = await agent_token(client, auth, persons[0]["id"], write=False)
+        client.cookies.clear()
+        init = await client.post(
+            "/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-11-25",
+                    "capabilities": {},
+                    "clientInfo": {"name": "test", "version": "1"},
+                },
+            },
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "MCP-Protocol-Version": "2025-11-25",
+            },
+            auth=reader,
+        )
+        assert init.status_code == 200, init.text
+        assert init.json()["result"]["serverInfo"]["name"] == "couplefins-home"
 
 
 async def test_handshake_era_clients_are_served() -> None:
@@ -222,10 +249,10 @@ async def test_handshake_era_clients_are_served() -> None:
         )
         assert listed.status_code == 200, listed.text
         assert {t["name"] for t in listed.json()["result"]["tools"]} == {
-            "search_work",
-            "get_work_item",
+            "search_items",
+            "get_item",
             "list_captures",
-            "list_work_phases",
+            "list_phases",
         }
 
 
@@ -239,23 +266,29 @@ class TestAgentRoles:
             result = await call(
                 client,
                 reader,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"status": "done"},
                 why="done",
                 source="photo",
                 dry_run=False,
             )
-            assert "tracker:write" in result["error"]
+            assert "home:write" in result["error"]
 
-    async def test_agent_token_is_refused_on_finance_and_api_v1(self) -> None:
+    async def test_agent_token_is_refused_on_money_and_api_v1(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             reader = await agent_token(client, auth, persons[0]["id"], write=False)
+            writer = await agent_token(
+                client, auth, persons[0]["id"], write=True, name="writer"
+            )
             client.cookies.clear()
             assert (
                 await client.get("/api/v1/settings/accounts", auth=reader)
             ).status_code == 401
+            assert (
+                await client.get("/api/ext/v1/money/meta", auth=writer)
+            ).status_code == 403
 
     @pytest.mark.parametrize("role", ["agent-read", "agent-write"])
     async def test_agent_token_needs_a_person(self, role: str) -> None:
@@ -272,10 +305,10 @@ class TestAgentRoles:
     @pytest.mark.parametrize(
         ("tool", "arguments"),
         [
-            ("update_work_item", {"changes": {"status": "done"}}),
-            ("add_work_item", {"type": "task", "title": "New"}),
-            ("set_work_date", {"kind": "start", "value": "2027-01-04"}),
-            ("add_work_blocker", {"blocker": "W-1"}),
+            ("update_item", {"changes": {"status": "done"}}),
+            ("add_item", {"type": "task", "title": "New"}),
+            ("set_item_date", {"kind": "start", "value": "2027-01-04"}),
+            ("add_blocker", {"blocker": "W-1"}),
         ],
     )
     async def test_agent_read_is_refused_every_write_tool(
@@ -297,7 +330,7 @@ class TestAgentRoles:
                 dry_run=False,
             )
             assert result == {
-                "error": f"This token lacks the tracker:write scope for {tool}",
+                "error": f"This token lacks the home:write scope for {tool}",
                 "code": "FORBIDDEN",
             }
             history = await read_history(client, auth, task)
@@ -374,7 +407,7 @@ class TestEndpoint:
             await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"status": "on_hold"},
                 why="paused",
@@ -394,7 +427,7 @@ class TestChangeRecordsAndTiers:
             out = await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"status": "done"},
                 expect={"status": "open"},
@@ -425,7 +458,7 @@ class TestChangeRecordsAndTiers:
                 out = await call(
                     client,
                     writer,
-                    "update_work_item",
+                    "update_item",
                     item=ref,
                     changes={"status": status},
                     why="w",
@@ -442,7 +475,7 @@ class TestChangeRecordsAndTiers:
             assert sorted(labels) == [("on_hold", "morning-check"), ("open", None)]
             _, sync = await create_token(client, auth, name="sync", role="sync")
             client.cookies.clear()
-            export = (await client.get("/api/ext/v1/tracker/export", auth=sync)).json()
+            export = (await client.get("/api/ext/v1/home/export", auth=sync)).json()
             exported = {
                 c["new_value"]: (c["token_name"], c["role"], c["agent_label"])
                 for c in export["changes"]
@@ -452,7 +485,7 @@ class TestChangeRecordsAndTiers:
                 "on_hold": ("checker", "agent-write", "morning-check"),
                 "open": ("checker", "agent-write", None),
             }
-            item = await call(client, writer, "get_work_item", item=ref)
+            item = await call(client, writer, "get_item", item=ref)
             assert "checker (self-declared: morning-check)" in {
                 h["by"] for h in item["history"]
             }
@@ -469,7 +502,7 @@ class TestChangeRecordsAndTiers:
             out = await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"status": "done"},
                 why="w",
@@ -490,7 +523,7 @@ class TestChangeRecordsAndTiers:
             out = await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"status": "done"},
                 why="done",
@@ -509,7 +542,7 @@ class TestChangeRecordsAndTiers:
             out = await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"status": "done"},
                 why="done",
@@ -542,7 +575,7 @@ class TestChangeRecordsAndTiers:
             out = await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes=changes,
                 why="from a message",
@@ -566,7 +599,7 @@ class TestChangeRecordsAndTiers:
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             before = await read_history(client, auth, task)
             out = await call(
-                client, writer, "update_work_item",
+                client, writer, "update_item",
                 item=await _ref(client, writer, "Level the base"),
                 changes={k: persons[0]["id"] if v == "<alice>" else v
                          for k, v in changes.items()},
@@ -585,7 +618,7 @@ class TestChangeRecordsAndTiers:
             out = await call(
                 client,
                 bobs,
-                "update_work_item",
+                "update_item",
                 item=await _ref(client, bobs, "Shed"),
                 changes={"owner_person_id": persons[1]["id"]},
                 why="asked",
@@ -605,7 +638,7 @@ class TestChangeRecordsAndTiers:
             parent = await _ref(client, writer, "Shed")
             for tool, arguments in (
                 (
-                    "add_work_item",
+                    "add_item",
                     {
                         "type": "decision",
                         "title": "Which gate",
@@ -614,7 +647,7 @@ class TestChangeRecordsAndTiers:
                     },
                 ),
                 (
-                    "update_work_item",
+                    "update_item",
                     {"item": parent, "changes": {"decided_by": "not_recorded"}},
                 ),
             ):
@@ -637,7 +670,7 @@ class TestChangeRecordsAndTiers:
             project = await call(
                 client,
                 writer,
-                "add_work_item",
+                "add_item",
                 type="project",
                 title="Gutters",
                 why="seen in mail",
@@ -645,13 +678,13 @@ class TestChangeRecordsAndTiers:
                 dry_run=False,
             )
             assert project["status"] == "open"
-            made = await call(client, writer, "get_work_item", item=project["ref"])
+            made = await call(client, writer, "get_item", item=project["ref"])
             assert made["owner"] == persons[0]["name"]
             parent = await _ref(client, writer, "Shed")
             decision = await call(
                 client,
                 writer,
-                "add_work_item",
+                "add_item",
                 type="decision",
                 title="Which gravel",
                 parent=parent,
@@ -661,7 +694,7 @@ class TestChangeRecordsAndTiers:
                 dry_run=False,
             )
             assert decision["status"] == "open"
-            made = await call(client, writer, "get_work_item", item=decision["ref"])
+            made = await call(client, writer, "get_item", item=decision["ref"])
             assert made["owner"] == persons[1]["name"]
 
     @pytest.mark.parametrize(
@@ -681,7 +714,7 @@ class TestChangeRecordsAndTiers:
             task = await call(
                 client,
                 writer,
-                "add_work_item",
+                "add_item",
                 type="task",
                 title="Buy gravel",
                 parent=await _ref(client, writer, "Shed"),
@@ -691,7 +724,7 @@ class TestChangeRecordsAndTiers:
                 dry_run=False,
             )
             assert task["status"] == "open", task
-            stored = await call(client, writer, "get_work_item", item=task["ref"])
+            stored = await call(client, writer, "get_item", item=task["ref"])
             assert stored["status"] == "open"
 
     async def test_proposed_is_no_argument(self) -> None:
@@ -702,7 +735,7 @@ class TestChangeRecordsAndTiers:
             out = await call(
                 client,
                 writer,
-                "add_work_item",
+                "add_item",
                 type="task",
                 title="Maybe paint it",
                 parent=await _ref(client, writer, "Shed"),
@@ -777,12 +810,12 @@ class TestStatusMoves:
             )
             writer = await agent_token(client, auth, alice, write=True)
             client.cookies.clear()
-            found = await call(client, writer, "search_work", open_only=False)
+            found = await call(client, writer, "search_items", open_only=False)
             refs = {i["title"]: i["ref"] for i in found["items"]}
 
             async def move(title: str, status: str) -> dict:
                 return await call(
-                    client, writer, "update_work_item", item=refs[title],
+                    client, writer, "update_item", item=refs[title],
                     changes={"status": status}, why="mail says so", source="mail 1",
                     dry_run=False,
                 )  # fmt: skip
@@ -865,7 +898,7 @@ class TestStatusMoves:
             client.cookies.clear()
             ref = await _ref(client, writer, "Pick")
             ticked = await client.post(
-                f"/api/ext/v1/tracker/items/{ref}/done",
+                f"/api/ext/v1/notices/items/{ref}/done",
                 json={"person_id": alice, "event_id": "d1", "at": NOW},
                 auth=sync,
             )
@@ -880,33 +913,33 @@ class TestArguments:
     @pytest.mark.parametrize(
         ("tool", "arguments", "path"),
         [
-            ("update_work_item", {"changes": {"asked_on": 5}}, "changes.asked_on"),
+            ("update_item", {"changes": {"asked_on": 5}}, "changes.asked_on"),
             (
-                "update_work_item",
+                "update_item",
                 {"changes": {"lead_time_days": "three"}},
                 "changes.lead_time_days",
             ),
-            ("update_work_item", {"changes": {"status": 7}}, "changes.status"),
+            ("update_item", {"changes": {"status": 7}}, "changes.status"),
             (
-                "update_work_item",
+                "update_item",
                 {"changes": {"shared_with": "everyone"}},
                 "changes.shared_with",
             ),
             (
-                "update_work_item",
+                "update_item",
                 {"changes": {"miss_cost": ["a"]}},
                 "changes.miss_cost",
             ),
             (
-                "update_work_item",
+                "update_item",
                 {"changes": {"parent_id": "W-1"}},
                 "changes.parent_id",
             ),
-            ("update_work_item", {"changes": {}}, "changes names at least one field"),
-            ("update_work_item", {"changes": {"title": "x"}, "foo": 1}, "foo"),
-            ("add_work_item", {"type": "task"}, "title"),
-            ("set_work_date", {"kind": "start", "value": "next week"}, "value"),
-            ("add_work_blocker", {"blocker": "W-1"}, "item"),
+            ("update_item", {"changes": {}}, "changes names at least one field"),
+            ("update_item", {"changes": {"title": "x"}, "foo": 1}, "foo"),
+            ("add_item", {"type": "task"}, "title"),
+            ("set_item_date", {"kind": "start", "value": "next week"}, "value"),
+            ("add_blocker", {"blocker": "W-1"}, "item"),
             ("file_capture", {"capture": "not an id"}, "capture"),
         ],
     )
@@ -924,7 +957,7 @@ class TestArguments:
             )
             out = await call(
                 client, writer, tool, why="w", source="s", dry_run=False,
-                **({} if tool == "add_work_item" else item), **arguments,
+                **({} if tool == "add_item" else item), **arguments,
             )  # fmt: skip
             assert out.get("code") == "VALIDATION_ERROR", out
             assert path in out["error"]
@@ -952,30 +985,30 @@ class TestDryRuns:
             shed = await _ref(client, writer, "Shed")
             task = await _ref(client, writer, "Level the base")
             twice = await self._same_refusal(
-                client, writer, "add_work_item", type="task", title="Gate",
+                client, writer, "add_item", type="task", title="Gate",
                 parent=shed, fields={"title": "Gate"},
             )  # fmt: skip
             assert "once" in twice
             assert "parent" in await self._same_refusal(
-                client, writer, "add_work_item", type="task", title="Gate"
+                client, writer, "add_item", type="task", title="Gate"
             )
             assert "loop" in await self._same_refusal(
-                client, writer, "add_work_blocker", item=shed, blocker=task
+                client, writer, "add_blocker", item=shed, blocker=task
             )
             assert "label" in await self._same_refusal(
-                client, writer, "add_work_blocker", item=task, blocker=shed,
+                client, writer, "add_blocker", item=task, blocker=shed,
                 agent_label="<script>",
             )  # fmt: skip
             assert "under this one are still open" in await self._same_refusal(
-                client, writer, "update_work_item", item=shed,
+                client, writer, "update_item", item=shed,
                 changes={"status": "done"},
             )  # fmt: skip
             assert "kind" in await self._same_refusal(
-                client, writer, "set_work_date", item=task, kind="someday",
+                client, writer, "set_item_date", item=task, kind="someday",
                 value="2027-01-01",
             )  # fmt: skip
             captured = await client.post(
-                "/api/ext/v1/tracker/captures",
+                "/api/ext/v1/notices/captures",
                 json={"person_id": alice, "event_id": "c1", "text": "Gate", "at": NOW},
                 auth=(await create_token(client, auth, name="s", role="sync"))[1],
             )
@@ -994,7 +1027,7 @@ class TestDryRuns:
             before = await client.get("/api/v1/home/all", auth=auth)
             history = await read_history(client, auth, task)
             dry = await call(
-                client, writer, "add_work_item", type="project", title="Gutters",
+                client, writer, "add_item", type="project", title="Gutters",
                 fields={"target": "2027-01-01"}, why="w", source="s",
             )  # fmt: skip
             assert dry == {
@@ -1003,9 +1036,9 @@ class TestDryRuns:
                 "status": "open",
             }
             for tool, arguments in (
-                ("update_work_item", {"item": shed, "changes": {"title": "Barn"}}),
+                ("update_item", {"item": shed, "changes": {"title": "Barn"}}),
                 (
-                    "set_work_date",
+                    "set_item_date",
                     {"item": shed, "kind": "start", "value": "2027-01-01"},
                 ),
             ):
@@ -1033,7 +1066,7 @@ class TestStaleWrites:
             stale = await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"status": "done"},
                 expect={"status": "open"},
@@ -1082,7 +1115,7 @@ class TestStaleWrites:
             out = await call(
                 client,
                 writer,
-                "set_work_date",
+                "set_item_date",
                 item=ref,
                 kind="booked",
                 value="2027-02-01",
@@ -1123,7 +1156,7 @@ class TestUndo:
             await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"status": "on_hold"},
                 why="paused",
@@ -1141,7 +1174,7 @@ class TestUndo:
             await call(
                 client,
                 writer,
-                "update_work_item",
+                "update_item",
                 item=ref,
                 changes={"lead_time_days": 3},
                 why="supplier",
@@ -1193,7 +1226,7 @@ class TestUndo:
             }
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             await call(
-                client, writer, "update_work_item",
+                client, writer, "update_item",
                 item=await _ref(client, writer, "Level the base"), changes=changes,
                 why="asked", source="mail", dry_run=False,
             )  # fmt: skip
@@ -1221,7 +1254,7 @@ class TestUndo:
             await _project_with_task(client, alice, persons[0]["id"])
             writer = await agent_token(client, alice, persons[0]["id"], write=True)
             await call(
-                client, writer, "update_work_item",
+                client, writer, "update_item",
                 item=await _ref(client, writer, "Level the base"),
                 changes={"lead_time_days": 4}, why="w", source="s", dry_run=False,
             )  # fmt: skip
@@ -1245,7 +1278,7 @@ class TestUndo:
             await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             out = await call(
-                client, writer, "add_work_item", type="task", title="Haul debris",
+                client, writer, "add_item", type="task", title="Haul debris",
                 parent=await _ref(client, writer, "Shed"),
                 fields={"lead_time_days": 3}, why="list", source="mail", dry_run=False,
             )  # fmt: skip
@@ -1292,7 +1325,7 @@ class TestUndo:
             await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             await call(
-                client, writer, "add_work_item", type="task", title="Haul debris",
+                client, writer, "add_item", type="task", title="Haul debris",
                 parent=await _ref(client, writer, "Shed"),
                 why="list", source="mail", dry_run=False,
             )  # fmt: skip
@@ -1360,7 +1393,7 @@ class TestUndo:
             made = await _legacy_proposal(persons[0]["id"], "project", "Gutters", None)
             writer = await agent_token(client, auth, persons[1]["id"], write=True)
             out = await call(
-                client, writer, "update_work_item",
+                client, writer, "update_item",
                 item=await _ref(client, writer, "Gutters"),
                 changes={"status": status}, why="Bob said so", source="chat",
                 dry_run=False,
@@ -1455,7 +1488,7 @@ class TestUndo:
             _, task = await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             await call(
-                client, writer, "update_work_item",
+                client, writer, "update_item",
                 item=await _ref(client, writer, "Level the base"),
                 changes={"lead_time_days": 4, "status": "on_hold"},
                 why="w", source="s", dry_run=False,
@@ -1480,7 +1513,7 @@ async def _capture(
     """A capture from the daily notice, sent by the sync job as ``person``."""
     _, sync = await create_token(client, auth, name=f"sync-{uuid4().hex}", role="sync")
     response = await client.post(
-        "/api/ext/v1/tracker/captures",
+        "/api/ext/v1/notices/captures",
         json={"person_id": person, "event_id": str(uuid4()), "text": text, "at": NOW},
         auth=sync,
     )
@@ -1540,7 +1573,7 @@ async def _legacy_proposal(
 
 async def _filed_as(client: AsyncClient, auth: CookieAuth, capture: str) -> str | None:
     _, sync = await create_token(client, auth, name=f"read-{uuid4().hex}", role="sync")
-    export = (await client.get("/api/ext/v1/tracker/export", auth=sync)).json()
+    export = (await client.get("/api/ext/v1/home/export", auth=sync)).json()
     return next(c["filed_as"] for c in export["captures"] if c["id"] == capture)
 
 
@@ -1560,7 +1593,7 @@ class TestCaptures:
                 client, reader, "file_capture", capture=own, item="W-1", why="w"
             )
             assert refused == {
-                "error": "This token lacks the tracker:write scope for file_capture",
+                "error": "This token lacks the home:write scope for file_capture",
                 "code": "FORBIDDEN",
             }
 
@@ -1593,7 +1626,7 @@ class TestCaptures:
             assert (out["new"], out["status"]) == (True, "open")
             assert await call(client, writer, "list_captures") == {"captures": []}
             assert await _filed_as(client, auth, capture) == out["ref"]
-            item = await call(client, writer, "get_work_item", item=out["ref"])
+            item = await call(client, writer, "get_item", item=out["ref"])
             assert item["status"] == "open"
             captured = next(h for h in item["history"] if h["field"] == "capture")
             assert captured["new"] == "Paint the shed"
@@ -1719,7 +1752,7 @@ class TestOnTheOtherOwnersItem:
                 auth=bob,
             )
             out = await call(
-                client, writer, "update_work_item",
+                client, writer, "update_item",
                 item=await _ref(client, writer, "Level the base"),
                 changes={"status": "done", "title": "Level the pad"},
                 expect={"status": "open"},
@@ -1739,7 +1772,7 @@ class TestOnTheOtherOwnersItem:
             _, task = await _project_with_task(client, alice, bob_id)
             writer = await agent_token(client, alice, alice_id, write=True)
             await call(
-                client, writer, "update_work_item",
+                client, writer, "update_item",
                 item=await _ref(client, writer, "Level the base"),
                 changes={"status": "on_hold"}, why="rain", source="text",
                 dry_run=False,

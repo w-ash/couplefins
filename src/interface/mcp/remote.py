@@ -27,7 +27,6 @@ from mcp_types import (
     ListToolsResult,
     PaginatedRequestParams,
     Tool,
-    ToolAnnotations,
 )
 from starlette.datastructures import Headers
 from starlette.types import Message, Receive, Scope, Send
@@ -46,7 +45,7 @@ from src.interface.mcp.agent_tools import AGENT_TOOLS, AgentTool, tools_for
 from src.interface.mcp.wire import call, refused, to_tool
 
 MCP_PATH: Final = "/mcp"
-SERVER_NAME: Final = "couplefins-tracker"
+SERVER_NAME: Final = "couplefins-home"
 _principal: ContextVar[ServicePrincipal | None] = ContextVar(
     "mcp_principal", default=None
 )
@@ -56,15 +55,7 @@ _TOOLS: Final = {t.name: t for t in AGENT_TOOLS}
 
 
 def _listing(tool: AgentTool) -> Tool:
-    return to_tool(
-        tool.schema,
-        ToolAnnotations(
-            read_only_hint=not tool.writes,
-            destructive_hint=False,
-            idempotent_hint=not tool.writes,
-            open_world_hint=False,
-        ),
-    )
+    return to_tool(tool.schema, tool.annotations)
 
 
 def _current() -> ServicePrincipal:

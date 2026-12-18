@@ -31,7 +31,7 @@ CHANGE_KEYS = [
 
 
 async def _export(client: AsyncClient, bearer: Bearer) -> dict[str, Any]:
-    response = await client.get("/api/ext/v1/tracker/export", auth=bearer)
+    response = await client.get("/api/ext/v1/home/export", auth=bearer)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -57,10 +57,10 @@ async def test_sync_token_reads_version_and_export_and_nothing_else(
     bearer = await sync_token(home)
     home.client.cookies.clear()
     assert (
-        await home.client.get("/api/ext/v1/tracker/version", auth=bearer)
+        await home.client.get("/api/ext/v1/home/version", auth=bearer)
     ).status_code == 200
     assert (
-        await home.client.get("/api/ext/v1/tracker/export", auth=bearer)
+        await home.client.get("/api/ext/v1/home/export", auth=bearer)
     ).status_code == 200
     for path, methods, _ in effective_routes(create_app()):
         public = path.startswith(("/api/v1/auth", "/api/v1/health", "/api/v1/persons"))
@@ -88,7 +88,7 @@ async def test_an_agent_cannot_read_the_export(home: HomeApi, role: str) -> None
         home.client, home.auth, name="agent", role=role, for_person_id=home.alice_id
     )
     captured = await home.client.post(
-        "/api/ext/v1/tracker/captures",
+        "/api/ext/v1/notices/captures",
         json={
             "person_id": home.bob_id,
             "event_id": "e1",
@@ -99,11 +99,11 @@ async def test_an_agent_cannot_read_the_export(home: HomeApi, role: str) -> None
     )
     assert captured.status_code == 200, captured.text
     home.client.cookies.clear()
-    refused = await home.client.get("/api/ext/v1/tracker/export", auth=bearer)
+    refused = await home.client.get("/api/ext/v1/home/export", auth=bearer)
     assert refused.status_code == 403
     assert "Bob's own thought" not in refused.text
     assert (
-        await home.client.get("/api/ext/v1/tracker/open-items", auth=bearer)
+        await home.client.get("/api/ext/v1/home/open-items", auth=bearer)
     ).status_code == 200
     assert [c["text"] for c in (await _export(home.client, sync))["captures"]] == [
         "Bob's own thought"
@@ -115,13 +115,13 @@ async def test_version_moves_on_edit_and_check_runs_no_query(
 ) -> None:
     project = await home.create("project", "Porch")
     bearer = await sync_token(home)
-    first = (await home.client.get("/api/ext/v1/tracker/version", auth=bearer)).json()[
+    first = (await home.client.get("/api/ext/v1/home/version", auth=bearer)).json()[
         "version"
     ]
     assert first is not None
     count_queries.clear()
     home_version.set(first)
-    again = await home.client.get("/api/ext/v1/tracker/version", auth=bearer)
+    again = await home.client.get("/api/ext/v1/home/version", auth=bearer)
     home_queries = [q for q in count_queries if "service_tokens" not in q]
     assert home_queries == []
     assert again.json()["version"] == first
@@ -130,7 +130,7 @@ async def test_version_moves_on_edit_and_check_runs_no_query(
         json={"changes": {"title": "Front porch"}, "why": "rename"},
         auth=home.auth,
     )
-    moved = (await home.client.get("/api/ext/v1/tracker/version", auth=bearer)).json()[
+    moved = (await home.client.get("/api/ext/v1/home/version", auth=bearer)).json()[
         "version"
     ]
     assert moved != first
@@ -150,7 +150,7 @@ async def test_version_names_the_exports_newest_change_after_an_undo(
     ctx = make_agent_context(make_person(name="Alice", id=UUID(home.alice_id)))
 
     async def same() -> None:
-        version = await home.client.get("/api/ext/v1/tracker/version", auth=bearer)
+        version = await home.client.get("/api/ext/v1/home/version", auth=bearer)
         export = await _export(home.client, bearer)
         assert version.json()["version"] == export["version"]
 

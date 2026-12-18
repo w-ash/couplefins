@@ -2297,10 +2297,106 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/ext/v1/balances": {
+    "/api/ext/v1/home/export": {
+      "get": {
+        "description": "Every current record, each item with its dates, and the changes apart. It holds\nboth people's captures and the whole change log: an agent cannot read it.",
+        "operationId": "get_home_export",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Get Home Export",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/home/open-items": {
+      "get": {
+        "description": "Open items with what would show progress, for the morning check.",
+        "operationId": "get_home_open_items",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenItemsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Get Home Open Items",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/home/version": {
+      "get": {
+        "description": "The newest change's id, from memory: no database query once loaded.",
+        "operationId": "get_home_version",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Get Home Version",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/money/balances": {
       "get": {
         "description": "The year's months and total, direction-resolved as Settle Up shows them.",
-        "operationId": "get_balances",
+        "operationId": "get_money_balances",
         "parameters": [
           {
             "in": "query",
@@ -2336,16 +2432,16 @@
             "description": "Refused"
           }
         },
-        "summary": "Get Balances",
+        "summary": "Get Money Balances",
         "tags": [
           "ext"
         ]
       }
     },
-    "/api/ext/v1/meta": {
+    "/api/ext/v1/money/meta": {
       "get": {
         "description": "The API and app versions, the couple, and every account.",
-        "operationId": "get_meta",
+        "operationId": "get_money_meta",
         "responses": {
           "200": {
             "content": {
@@ -2368,7 +2464,52 @@
             "description": "Refused"
           }
         },
-        "summary": "Get Meta",
+        "summary": "Get Money Meta",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/money/settlements": {
+      "get": {
+        "description": "The settlements with a portion in the year, as Settle Up lists them.",
+        "operationId": "get_money_settlements",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadSettlementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Get Money Settlements",
         "tags": [
           "ext"
         ]
@@ -2416,382 +2557,10 @@
         ]
       }
     },
-    "/api/ext/v1/settlements": {
-      "get": {
-        "description": "The settlements with a portion in the year, as Settle Up lists them.",
-        "operationId": "get_settlements",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "year",
-            "required": true,
-            "schema": {
-              "maximum": 9999,
-              "minimum": 1,
-              "title": "Year",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadSettlementsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Get Settlements",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/token": {
-      "get": {
-        "description": "The calling token's name, role, scopes, and expiry, so a job can check itself.",
-        "operationId": "get_own_token",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TokenSelfResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Get Own Token",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/tracker/captures": {
-      "post": {
-        "description": "A thought captured on a phone, to file later.",
-        "operationId": "capture",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CaptureRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CaptureResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Capture",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/tracker/export": {
-      "get": {
-        "description": "Every current record, each item with its dates, and the changes apart. It holds\nboth people's captures and the whole change log: an agent cannot read it.",
-        "operationId": "get_tracker_export",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExportResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Get Tracker Export",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/tracker/items/{ref}/done": {
-      "post": {
-        "description": "A tick on a person's phone: the item is done, as that person.",
-        "operationId": "tick_item",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "ref",
-            "required": true,
-            "schema": {
-              "title": "Ref",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TickRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TickResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Tick Item",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/tracker/items/{ref}/undone": {
-      "post": {
-        "description": "An untick: reopens a done item to its status before that person's tick.",
-        "operationId": "untick_item",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "ref",
-            "required": true,
-            "schema": {
-              "title": "Ref",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TickRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TickResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Untick Item",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/tracker/notices": {
-      "get": {
-        "description": "One notice per person for the day: what changed and what needs them, and their\nphone list.",
-        "operationId": "get_tracker_notices",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "date",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoticesResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Get Tracker Notices",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/tracker/open-items": {
-      "get": {
-        "description": "Open items with what would show progress, for the morning check.",
-        "operationId": "get_open_items",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenItemsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Get Open Items",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/tracker/version": {
-      "get": {
-        "description": "The newest change's id, from memory: no database query once loaded.",
-        "operationId": "get_tracker_version",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VersionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Refused"
-          }
-        },
-        "summary": "Get Tracker Version",
-        "tags": [
-          "ext"
-        ]
-      }
-    },
-    "/api/ext/v1/transactions": {
+    "/api/ext/v1/money/transactions": {
       "get": {
         "description": "Every row from `from` to `to`, both included, at most 366 days.",
-        "operationId": "get_transactions",
+        "operationId": "get_money_transactions",
         "parameters": [
           {
             "in": "query",
@@ -2892,7 +2661,238 @@
             "description": "Refused"
           }
         },
-        "summary": "Get Transactions",
+        "summary": "Get Money Transactions",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/notices": {
+      "get": {
+        "description": "One notice per person for the day: what changed and what needs them, and their\nphone list.",
+        "operationId": "get_notices",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Get Notices",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/notices/captures": {
+      "post": {
+        "description": "A thought captured on a phone, to file later.",
+        "operationId": "add_notice_capture",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Add Notice Capture",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/notices/items/{ref}/done": {
+      "post": {
+        "description": "A tick on a person's phone: the item is done, as that person.",
+        "operationId": "tick_notice_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Tick Notice Item",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/notices/items/{ref}/undone": {
+      "post": {
+        "description": "An untick: reopens a done item to its status before that person's tick.",
+        "operationId": "untick_notice_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Untick Notice Item",
+        "tags": [
+          "ext"
+        ]
+      }
+    },
+    "/api/ext/v1/token": {
+      "get": {
+        "description": "The calling token's name, role, scopes, and expiry, so a job can check itself.",
+        "operationId": "get_own_token",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSelfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Refused"
+          }
+        },
+        "summary": "Get Own Token",
         "tags": [
           "ext"
         ]

@@ -105,7 +105,7 @@ async function seed(tag: string): Promise<Seeded> {
 /** Each seeded item's ref, by title, as the plan model would name it. Refs come in
  * order, so a rerun's newer item with the same title wins. */
 async function refs(): Promise<Map<string, string>> {
-  const res = await sync.get("/api/ext/v1/tracker/export");
+  const res = await sync.get("/api/ext/v1/home/export");
   expect(res.ok(), await res.text()).toBe(true);
   const body = (await res.json()) as {
     items: { ref: string; title: string }[];

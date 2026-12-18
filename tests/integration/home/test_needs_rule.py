@@ -11,7 +11,7 @@ from tests.integration.api._tokens import Bearer
 from tests.integration.conftest import login_as_bob
 from tests.integration.home._home import WHY, HomeApi, sync_token
 
-EXT = "/api/ext/v1/tracker"
+EXT = "/api/ext/v1"
 
 
 async def _party(home: HomeApi, name: str, kind: str, **fields: str) -> str:
@@ -135,7 +135,9 @@ async def test_a_late_item_keeps_what_it_waits_on_in_the_open_items(
     ids = await _seed(home)
     bearer = await sync_token(home)
     home.client.cookies.clear()
-    items = (await home.client.get(f"{EXT}/open-items", auth=bearer)).json()["items"]
+    items = (await home.client.get(f"{EXT}/home/open-items", auth=bearer)).json()[
+        "items"
+    ]
     sink = next(i for i in items if i["title"] == "Fit the sink")
     assert (sink["state"], sink["flags"]) == ("late", ["firm_due_passed"])
     assert [b["name"] for b in sink["blocked_by"]] == ["Order tiles"]
@@ -153,7 +155,7 @@ async def test_the_owner_ticks_a_contractors_task_and_the_other_is_refused(
 
     async def tick(person: str) -> int:
         response = await home.client.post(
-            f"{EXT}/items/{ref}/done",
+            f"{EXT}/notices/items/{ref}/done",
             json={
                 "person_id": person,
                 "event_id": str(uuid4()),

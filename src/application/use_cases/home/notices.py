@@ -224,7 +224,7 @@ async def _notice(
         NoticeSection(
             "Needs you", _shortened([_needs_you(line) for line in view.needs_you])
         ),
-        NoticeSection("On the Work page", tuple(text for n, text in on_page if n)),
+        NoticeSection("On the Home page", tuple(text for n, text in on_page if n)),
         NoticeSection(
             "Tokens expiring",
             tuple(f"{t}: rotate it on the Settings page" for t in tokens),

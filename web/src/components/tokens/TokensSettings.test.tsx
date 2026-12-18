@@ -22,7 +22,7 @@ function token(overrides: Partial<TokenResponse>): TokenResponse {
     id: "t-live",
     name: "nightly-sync",
     role: "sync",
-    scopes: ["tracker:read"],
+    scopes: ["home:read"],
     for_person_id: null,
     note: "",
     last_four: "a1b2",
@@ -84,13 +84,13 @@ const roles: RoleResponse[] = [
   {
     name: "sync",
     description: "The sync job",
-    scopes: ["tracker:read", "notices:read", "finance:read"],
+    scopes: ["home:read", "notices:read", "money:read"],
     for_person: false,
   },
   {
     name: "agent-read",
     description: "An agent that only reads",
-    scopes: ["tracker:read"],
+    scopes: ["home:read"],
     for_person: true,
   },
 ];
@@ -185,7 +185,7 @@ describe("TokensSettings", () => {
       within(scopes)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["tracker:read", "notices:read", "finance:read"]);
+    ).toEqual(["home:read", "notices:read", "money:read"]);
     expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(
       within(dialog).getByRole("radio", { name: /90 days/ }),
@@ -336,7 +336,7 @@ describe("TokensSettings", () => {
       within(within(dialog).getByRole("list", { name: "Scopes" }))
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["tracker:read", "notices:read", "finance:read"]);
+    ).toEqual(["home:read", "notices:read", "money:read"]);
     expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(
       within(dialog).getByRole("radio", { name: /Same length as before/ }),

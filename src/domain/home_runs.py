@@ -2,7 +2,7 @@
 
 A run is one token's writes with no gap longer than ``RUN_GAP`` between one write and
 the next. A write's changes all carry the time its context was made, when the request
-landed (``WriteContext.at``), and every change of one ``apply_work_batch`` carries the
+landed (``WriteContext.at``), and every change of one ``apply_batch`` carries the
 same time, so a batch is always one run. A run that holds at least ``FOLD_AT`` of a
 reader's writes folds into one line for that reader; a smaller run keeps a line per
 item. A person's changes are never in a run.

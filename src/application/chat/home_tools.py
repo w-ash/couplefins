@@ -49,12 +49,12 @@ _WHY_PROP: Final = {
 }
 LIST_LIMIT: Final = 60
 
-SEARCH_WORK_SCHEMA = tool_schema(
-    "search_work",
+SEARCH_ITEMS_SCHEMA = tool_schema(
+    "search_items",
     (
-        "List work tracker items (projects, tasks, decisions, options) with their "
-        "computed state. Filter by text, type, state, or open only. Each item names "
-        "its ref (W-12), which other work tools take."
+        "List Home items (projects, tasks, decisions, options) with their computed "
+        "state. Filter by text, type, state, or open only. Each item names its ref "
+        "(W-12), which the other item tools take."
     ),
     {
         "query": {"type": "string", "description": "Words in the title or notes."},
@@ -70,10 +70,10 @@ SEARCH_WORK_SCHEMA = tool_schema(
     },
 )
 
-GET_WORK_ITEM_SCHEMA = tool_schema(
-    "get_work_item",
+GET_ITEM_SCHEMA = tool_schema(
+    "get_item",
     (
-        "One work item in full: fields, computed state and flags, dates with their "
+        "One Home item in full: fields, computed state and flags, dates with their "
         "sources, blockers, places, items under it, and its change history."
     ),
     {"item": ITEM_PROP},
@@ -82,10 +82,10 @@ GET_WORK_ITEM_SCHEMA = tool_schema(
 
 _UPDATABLE_FIELDS: Final = ("title", "status", "notes", "target", "owner")
 
-UPDATE_WORK_ITEM_SCHEMA = tool_schema(
-    "update_work_item",
+UPDATE_ITEM_SCHEMA = tool_schema(
+    "update_item",
     (
-        "Propose a change to a work item: title, status, notes, target date, or the "
+        "Propose a change to a Home item: title, status, notes, target date, or the "
         "owner of a project or decision. Returns a pending confirmation; nothing "
         "changes until the user confirms. A decision's choice is made on its page."
     ),
@@ -109,10 +109,10 @@ UPDATE_WORK_ITEM_SCHEMA = tool_schema(
     ["item", "why"],
 )
 
-ADD_WORK_ITEM_SCHEMA = tool_schema(
-    "add_work_item",
+ADD_ITEM_SCHEMA = tool_schema(
+    "add_item",
     (
-        "Propose a new work item: a project (no parent), or a task, decision, or "
+        "Propose a new Home item: a project (no parent), or a task, decision, or "
         "option under a parent item. Returns a pending confirmation."
     ),
     {
@@ -165,7 +165,7 @@ def item_summary(
     }
 
 
-async def handle_search_work(
+async def handle_search_items(
     tool_input: dict[str, object], ctx: ToolContext
 ) -> dict[str, object]:
     read = await execute_use_case(read_home)
@@ -188,7 +188,7 @@ async def handle_search_work(
     }
 
 
-async def handle_get_work_item(
+async def handle_get_item(
     tool_input: dict[str, object], ctx: ToolContext
 ) -> dict[str, object]:
     item = await lookup_item(tool_input["item"])
@@ -237,7 +237,7 @@ def _write_ctx(user: Person, why: str) -> WriteContext:
     return WriteContext(actor=Actor.person(user.id, channel="chat"), why=why)
 
 
-async def handle_update_work_item(
+async def handle_update_item(
     tool_input: dict[str, object], ctx: ToolContext
 ) -> dict[str, object]:
     item = await lookup_item(tool_input["item"])
@@ -277,11 +277,11 @@ async def handle_update_work_item(
             "why": UserData(why),
         },
         commit,
-        tool="update_work_item",
+        tool="update_item",
     )
 
 
-async def handle_add_work_item(
+async def handle_add_item(
     tool_input: dict[str, object], ctx: ToolContext
 ) -> dict[str, object]:
     parent = (
@@ -316,5 +316,5 @@ async def handle_add_work_item(
             "why": UserData(why),
         },
         commit,
-        tool="add_work_item",
+        tool="add_item",
     )

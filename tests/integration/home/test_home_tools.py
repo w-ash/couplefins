@@ -9,9 +9,9 @@ from mcp import ClientSession
 from mcp.shared.memory import create_client_server_memory_streams
 
 from src.application.chat.home_tools import (
-    handle_add_work_item,
-    handle_get_work_item,
-    handle_update_work_item,
+    handle_add_item,
+    handle_get_item,
+    handle_update_item,
 )
 from src.application.chat.registry import REGISTRY
 from src.interface.mcp import server
@@ -22,27 +22,27 @@ async def test_chat_reads_and_changes_an_item_with_confirmation(
     home: HomeApi,
 ) -> None:
     ctx = await chat_as_alice()
-    proposal = await handle_add_work_item(
+    proposal = await handle_add_item(
         {"type": "project", "title": "Fence", "owner": "Alice", "why": "Asked"}, ctx
     )
     created = await confirm(proposal, ctx).run()
     ref = str(created["ref"])
 
-    read = await handle_get_work_item({"item": ref}, ctx)
+    read = await handle_get_item({"item": ref}, ctx)
     assert (read["ref"], read["title"], read["owner"]) == (ref, "Fence", "Alice")
 
-    proposal = await handle_update_work_item(
+    proposal = await handle_update_item(
         {"item": ref, "title": "Fence and gate", "owner": "Bob", "why": "Bob's job"},
         ctx,
     )
     assert "Fence and gate" in str(proposal["description"])
-    unchanged = await handle_get_work_item({"item": ref}, ctx)
+    unchanged = await handle_get_item({"item": ref}, ctx)
     assert unchanged["title"] == "Fence"
 
     done = await confirm(proposal, ctx).run()
 
     assert done["status"] == "confirmed"
-    after = await handle_get_work_item({"item": ref}, ctx)
+    after = await handle_get_item({"item": ref}, ctx)
     assert (after["title"], after["owner"]) == ("Fence and gate", "Bob")
     (project,) = (await home.items()).keys()
     changes = await home.history(project)
@@ -73,7 +73,7 @@ async def _mcp_client() -> AsyncGenerator[ClientSession]:
 
 async def test_stdio_mcp_server_lists_no_home_tool() -> None:
     home_tool_names = {s.name for s in REGISTRY if s.home_tool}
-    assert {"search_work", "get_work_item", "update_work_item"} <= home_tool_names
+    assert {"search_items", "get_item", "update_item"} <= home_tool_names
 
     async with _mcp_client() as session:
         listed = await session.list_tools()

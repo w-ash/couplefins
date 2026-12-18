@@ -151,7 +151,7 @@ async def test_reopening_returns_unstarted_work_and_flags_started_work(
 async def _former_ids(home: HomeApi) -> dict[str, list[str]]:
     """Each item's former IDs, by title, from the sync export."""
     bearer = await sync_token(home)
-    response = await home.client.get("/api/ext/v1/tracker/export", auth=bearer)
+    response = await home.client.get("/api/ext/v1/home/export", auth=bearer)
     assert response.status_code == 200, response.text
     return {i["title"]: i["former_ids"] for i in response.json()["items"]}
 
