@@ -2,6 +2,7 @@
 batch that applies them all at once or not at all."""
 
 from collections.abc import Callable
+import json
 from typing import Any
 
 from httpx import AsyncClient
@@ -426,6 +427,37 @@ class TestMoves:
 
 
 class TestBatch:
+    async def test_the_event_names_every_kind_and_record_it_touched(self) -> None:
+        from src.infrastructure.events.event_bus import event_bus
+
+        queue = event_bus.subscribe()
+        try:
+            async with mcp_app() as client:
+                w = await _world(client)
+                while not queue.empty():
+                    queue.get_nowait()
+                await w.call(
+                    "apply_batch",
+                    changes=[
+                        {"kind": "set_phase", "name": "Phase A", "position": 1},
+                        {"kind": "update_item", "item": w.refs["Fence"],
+                         "phase": "Phase A"},
+                    ],
+                    **SAID,
+                )  # fmt: skip
+                [event] = [json.loads(queue.get_nowait()) for _ in range(queue.qsize())]
+                assert event["entity"] == "home"
+                assert event["kinds"] == ["phase", "item"]
+                assert len(event["ids"]) == 2
+
+                await w.call(
+                    "update_item", item=w.refs["Fence"], changes={"priority": "must"},
+                    **{**SAID, "dry_run": True},
+                )  # fmt: skip
+                assert queue.empty()
+        finally:
+            event_bus.unsubscribe(queue)
+
     async def test_applies_every_change_at_once(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)

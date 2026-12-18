@@ -32,7 +32,7 @@ from starlette.datastructures import Headers
 from starlette.types import Message, Receive, Scope, Send
 
 from src.application.chat.protocols import ToolContext
-from src.application.runner import execute_use_case
+from src.application.runner import collect_touched, execute_use_case
 from src.application.use_cases.persons import list_persons
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.entities.person import Person
@@ -89,9 +89,10 @@ async def _call_tool(
     async def run() -> dict[str, object]:
         persons = await execute_use_case(list_persons)
         ctx = ToolContext(current_user=_acting(persons, principal), persons=persons)
-        payload = await tool.run(arguments, principal, ctx)
+        with collect_touched() as touched:
+            payload = await tool.run(arguments, principal, ctx)
         if tool.writes and not payload["dry_run"]:
-            event_bus.broadcast("home")
+            event_bus.broadcast_home(touched)
         return payload
 
     return await call(params.name, run, token_name=principal.name)

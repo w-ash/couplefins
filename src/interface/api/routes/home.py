@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from src.application.runner import execute_use_case
+from src.application.runner import collect_touched, execute_use_case
 from src.application.use_cases._shared.home_writes import (
     Actor,
     CreateItemCommand,
@@ -85,8 +85,9 @@ async def run_and_broadcast[**P, T](
     **kwargs: P.kwargs,
 ) -> T:
     """Run a home write and tell open pages that the home records changed."""
-    result = await execute_use_case(use_case, *args, **kwargs)
-    event_bus.broadcast("home")
+    with collect_touched() as touched:
+        result = await execute_use_case(use_case, *args, **kwargs)
+    event_bus.broadcast_home(touched)
     return result
 
 

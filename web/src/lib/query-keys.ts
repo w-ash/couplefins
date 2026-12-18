@@ -120,19 +120,33 @@ const KEYS: Record<Exclude<Entity, "home">, QueryKey[]> = {
  */
 const HOME_PATHS = ["/api/v1/home", "/api/v1/ownership/"];
 
+/**
+ * What a home write touched: its record kinds and record ids. Both empty when the
+ * write had no change rows. The page builder maps these to its own queries; the
+ * sync below does not narrow by them.
+ */
+export type HomeTouched = { kinds: string[]; ids: string[] };
+
 function isHomeQuery(query: Query): boolean {
   const first = query.queryKey[0];
-  return (
-    typeof first === "string" &&
-    HOME_PATHS.some((path) => first.startsWith(path))
-  );
+  const path = typeof first === "string" ? first : "";
+  return HOME_PATHS.some((prefix) => path.startsWith(prefix));
 }
+
+/** Every entity a change event can name. */
+export const ALL_ENTITIES: readonly Entity[] = [
+  ...(Object.keys(KEYS) as Exclude<Entity, "home">[]),
+  "home",
+];
 
 function isEntity(name: string): name is Entity {
   return name === "home" || Object.hasOwn(KEYS, name);
 }
 
-/** Mark stale every query a change to `entity` affects. Ignore an unknown name. */
+/**
+ * Mark stale every query a change to `entity` affects. Ignore an unknown name.
+ * Every home event refetches all home and ownership reads, whatever it names.
+ */
 export function invalidateEntity(client: QueryClient, entity: string): void {
   if (!isEntity(entity)) return;
   if (entity === "home") {

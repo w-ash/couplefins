@@ -1,5 +1,8 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Concatenate
+from uuid import UUID
 
 from src.application.use_cases.auth import Passwords
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -13,12 +16,37 @@ PASSWORDS = Passwords(verify=verify_password_async, hash=hash_password_async)
 type UseCase[**P, R] = Callable[Concatenate[UnitOfWorkProtocol, P], Awaitable[R]]
 
 
+type Touched = dict[tuple[str, UUID], None]
+
+_collector: ContextVar[Touched | None] = ContextVar("home_touched", default=None)
+
+
+@contextmanager
+def collect_touched() -> Generator[Touched]:
+    """Collect the (record kind, record id) pairs of the changes every use case run
+    inside the block wrote, in the order written. A use case that raises adds none.
+    A block inside another also adds its pairs to the outer one."""
+    touched: Touched = {}
+    outer = _collector.get()
+    token = _collector.set(touched)
+    try:
+        yield touched
+    finally:
+        _collector.reset(token)
+        if outer is not None:
+            outer.update(touched)
+
+
 async def execute_use_case[**P, R](
     use_case: UseCase[P, R], /, *args: P.args, **kwargs: P.kwargs
 ) -> R:
     """Run a use case in one unit of work. Roll back when it raises."""
     async with get_session() as session, UnitOfWork(session) as uow:
-        return await use_case(uow, *args, **kwargs)
+        result = await use_case(uow, *args, **kwargs)
+    collector = _collector.get()
+    if collector is not None:
+        collector.update(uow.changes.touched)
+    return result
 
 
 async def dry_run_use_case[**P, R](
