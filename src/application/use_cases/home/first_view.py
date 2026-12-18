@@ -39,8 +39,14 @@ from uuid import UUID
 
 from attrs import define, evolve
 
+from src.application.use_cases._shared.home_writes import CAPTURE
 from src.application.use_cases.home.history import day_of, dotted, given_reason
-from src.application.use_cases.home.reads import HomeRead, read_home
+from src.application.use_cases.home.reads import (
+    SETTLED,
+    HomeRead,
+    Settlement,
+    read_home,
+)
 from src.application.use_cases.home.undo import agent_changes_for, handling
 from src.domain.entities.home import (
     BOTH,
@@ -71,7 +77,6 @@ NOTICE_LINES: Final = 3
 ONE_LINE: Final = 60
 # How far ahead a task's date needs its people now.
 NEEDS_YOU_WITHIN: Final = timedelta(days=14)
-_SETTLED: Final = frozenset({"decided", "final"})
 # How long one person's filing or dismissal of the other's capture shows, with Undo.
 HANDLED_WITHIN: Final = timedelta(days=7)
 _BADGES: Final = {
@@ -238,16 +243,9 @@ def needed_by(read: HomeRead, item: Item) -> list[UUID]:
 def asker(read: HomeRead, item: Item) -> UUID | None:
     """The person who asked for what the item waits on, when the record says: the
     author of the newest applied change to its ask, or the person an agent asked for."""
-    found = [
-        c
-        for c in read.changes
-        if c.record_id == item.id
-        and c.field in {"waiting_on_party_id", "asked_on"}
-        and c.state == "applied"
-    ]
-    if not found:
+    last = read.last_ask.get(item.id)
+    if last is None:
         return None
-    last = found[-1]
     return last.person_id if last.actor_kind == "person" else last.for_person_id
 
 
@@ -332,42 +330,6 @@ def party_name(read: HomeRead, party_id: UUID | None) -> str | None:
     return party.name if party else None
 
 
-@define(frozen=True, slots=True)
-class Settlement:
-    """Who settled a decided or final decision since it was last open, and when the
-    newest of them did. No one when no person's change settled it, as on import."""
-
-    settled_by: tuple[UUID, ...]
-    at: datetime | None
-
-
-def settlements(changes: Sequence[Change]) -> dict[UUID, Settlement]:
-    """Each record's settlement, from the change log (oldest first): the people whose
-    applied status changes to Decided or Final are its newest status changes; an
-    agent's names the person it acts for."""
-    people: dict[UUID, list[UUID]] = {}
-    at: dict[UUID, datetime] = {}
-    ended: set[UUID] = set()
-    for c in reversed(changes):
-        if c.field != "status" or c.state != "applied" or c.record_id in ended:
-            continue
-        if c.new_value not in _SETTLED:
-            ended.add(c.record_id)
-            continue
-        found = people.setdefault(c.record_id, [])
-        who = (
-            c.person_id
-            if c.actor_kind == "person"
-            else c.for_person_id
-            if c.actor_kind == "agent"
-            else None
-        )
-        if who is not None:
-            at.setdefault(c.record_id, c.at)
-            found.extend([] if who in found else [who])
-    return {r: Settlement(tuple(p), at.get(r)) for r, p in people.items()}
-
-
 def decider(read: HomeRead, decision: Item, settled: Settlement | None) -> str:
     """Who decides a decision not yet settled, by its rule ("Either of us decides",
     "Bob decides", "Both of us decide"). Who decided a settled one: the people who
@@ -375,7 +337,7 @@ def decider(read: HomeRead, decision: Item, settled: Settlement | None) -> str:
     of us"); "Decider not recorded" when neither names anyone. The date is the newest
     settling by a person, never the import's."""
     names, rule = read.names, decision.decided_by
-    if decision.status not in _SETTLED:
+    if decision.status not in SETTLED:
         if rule == BOTH:
             return "Both of us decide"
         if rule is None or rule == NOT_RECORDED:
@@ -423,13 +385,15 @@ def _others_captures(
 
 
 def _handled_captures(
-    words: Words, captures: Iterable[Capture]
+    words: Words, captures: Iterable[Capture], recent: Sequence[Change]
 ) -> tuple[HandledCapture, ...]:
     """The captures one person filed or dismissed for the other, where the reader is
-    one of the two, newest first."""
+    one of the two, newest first. ``recent`` holds every change (oldest first) since
+    ``HANDLED_WITHIN`` before the read to a capture: a capture handled before that
+    does not show."""
     read = words.read
     newest_first: dict[UUID, list[Change]] = {}
-    for c in reversed(read.changes):
+    for c in reversed(recent):
         newest_first.setdefault(c.record_id, []).append(c)
     found: list[HandledCapture] = []
     for capture in captures:
@@ -469,14 +433,8 @@ class Words:
         self.reader = reader
         self.within = within
         self.today = read.now.date()
-        self.settled = settlements(read.changes)
-        self.last_status: dict[UUID, Change] = {}
-        # Only an applied change sets the current value. A settled or withdrawn one
-        # applied, if at all, as a change of its own; an undone one has a newer change
-        # that reverses it.
-        for c in sorted(read.changes, key=lambda c: c.at):
-            if c.field in {"status", "ref"} and c.state == "applied":
-                self.last_status[c.record_id] = c
+        self.settled = read.settled
+        self.last_status = read.last_status
 
     def name(self, person_id: UUID | None) -> str:
         """A person's name; "The other" when not known."""
@@ -850,7 +808,8 @@ async def first_view(
     )
     shown |= {line.item.id for line in waiting}
     due = firm_dues(read)
-    reviewed = await agent_changes_for(uow, person_id)
+    agents = await uow.changes.list_by_actor("agent")
+    reviewed = await agent_changes_for(uow, person_id, agents, read.items)
     dues = _lines(
         words,
         [i for i in due if i.id not in shown],
@@ -885,10 +844,14 @@ async def first_view(
         ),
         imported=_imported(words),
         agent_changes=len(reviewed),
-        agent_line=agent_line([w.changes for w in reviewed], agent_runs(read.changes)),
+        agent_line=agent_line([w.changes for w in reviewed], agent_runs(agents)),
         captures=_open_of(captures, person_id),
         others_captures=_others_captures(words, captures),
-        handled_captures=_handled_captures(words, captures),
+        handled_captures=_handled_captures(
+            words,
+            captures,
+            await uow.changes.list_since(read.now - HANDLED_WITHIN, CAPTURE),
+        ),
     )
 
 

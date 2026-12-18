@@ -35,8 +35,12 @@ from src.application.use_cases.home.records import (
 )
 from src.domain.entities.home import (
     DATE_KINDS,
+    Blocker,
     Change,
     DateKind,
+    ItemDate,
+    ItemPlace,
+    Place,
     fold_name,
     names_of,
 )
@@ -71,98 +75,140 @@ def _record_value(field: str, text: str | None) -> object:
     return text
 
 
-async def _record_now(
-    uow: UnitOfWorkProtocol, record_kind: str, record_id: UUID
-) -> object:
-    read = {
-        PARTY: uow.parties.get_by_id,
-        PLACE: uow.places.get_by_id,
-        PHASE: uow.phases.get_by_id,
-    }[record_kind]
-    return await read(record_id)
+class RecordsNow:
+    """What the records hold now, for ``moved_since``; build one per read. Each kind
+    is read once, on first use. A ``batch`` for a review of many writes reads every
+    date, party, place, and phase at once; else each is read when a write names it."""
+
+    def __init__(self, uow: UnitOfWorkProtocol, *, batch: bool = False) -> None:
+        self.uow = uow
+        self.batch = batch
+        self._dates: dict[tuple[UUID, DateKind], ItemDate] | None = None
+        self._blockers: list[Blocker] | None = None
+        self._places: list[Place] | None = None
+        self._item_places: list[ItemPlace] | None = None
+        self._records: dict[tuple[str, UUID], object] | None = None
+
+    async def date(self, item_id: UUID, kind: DateKind) -> ItemDate | None:
+        if not self.batch:
+            return await self.uow.item_dates.get_for(item_id, kind)
+        if self._dates is None:
+            found = await self.uow.item_dates.list_all()
+            self._dates = {(d.item_id, d.kind): d for d in found}
+        return self._dates.get((item_id, kind))
+
+    async def blockers(self) -> list[Blocker]:
+        """The active blockers."""
+        if self._blockers is None:
+            self._blockers = await self.uow.item_blockers.list_active()
+        return self._blockers
+
+    async def places(self) -> list[Place]:
+        if self._places is None:
+            self._places = await self.uow.places.list_all()
+        return self._places
+
+    async def item_places(self) -> list[ItemPlace]:
+        """The items' active places."""
+        if self._item_places is None:
+            self._item_places = await self.uow.item_places.list_active()
+        return self._item_places
+
+    async def record(self, record_kind: str, record_id: UUID) -> object:
+        """A party, place, or phase."""
+        if not self.batch:
+            read = {
+                PARTY: self.uow.parties.get_by_id,
+                PLACE: self.uow.places.get_by_id,
+                PHASE: self.uow.phases.get_by_id,
+            }[record_kind]
+            return await read(record_id)
+        if self._records is None:
+            found = {
+                PARTY: await self.uow.parties.list_all(),
+                PLACE: await self.places(),
+                PHASE: await self.uow.phases.list_all(),
+            }
+            self._records = {(k, r.id): r for k, rs in found.items() for r in rs}
+        return self._records.get((record_kind, record_id))
 
 
-async def _active_blocker_id(
-    uow: UnitOfWorkProtocol, item_id: UUID, ref: str
-) -> UUID | None:
+async def _active_blocker_id(now: RecordsNow, item_id: UUID, ref: str) -> UUID | None:
     """The active blocker by which the item named by ``ref`` blocks the item, if any."""
-    blocker = await find_item(uow, ref)
+    blocker = await find_item(now.uow, ref)
     return next(
         (
             x.id
-            for x in await uow.item_blockers.list_active()
+            for x in await now.blockers()
             if x.item_id == item_id and x.blocker_id == blocker.id
         ),
         None,
     )
 
 
-async def _place_id(uow: UnitOfWorkProtocol, name: str) -> UUID | None:
+async def _place_id(now: RecordsNow, name: str) -> UUID | None:
     """The place a change named, by its name or other names then; None when no place
     holds that name now (renamed since)."""
     return next(
-        (p.id for p in await uow.places.list_all() if fold_name(name) in names_of(p)),
+        (p.id for p in await now.places() if fold_name(name) in names_of(p)),
         None,
     )
 
 
-async def _changed_place(uow: UnitOfWorkProtocol, change: Change) -> UUID | None:
+async def _changed_place(now: RecordsNow, change: Change) -> UUID | None:
     """The place an item-place change named: the record it ended, for an end; the place
     that holds its name, for an add (None when the name has moved since)."""
     if change.new_value is None:
-        ended = await uow.item_places.ended_by(change.id)
+        ended = await now.uow.item_places.ended_by(change.id)
         return ended.place_id if ended else None
-    return await _place_id(uow, change.new_value)
+    return await _place_id(now, change.new_value)
 
 
-async def _at_place(
-    uow: UnitOfWorkProtocol, item_id: UUID, place_id: UUID | None
-) -> bool:
+async def _at_place(now: RecordsNow, item_id: UUID, place_id: UUID | None) -> bool:
     return place_id is not None and any(
-        p.item_id == item_id and p.place_id == place_id
-        for p in await uow.item_places.list_active()
+        p.item_id == item_id and p.place_id == place_id for p in await now.item_places()
     )
 
 
+async def _held_now(now: RecordsNow, c: Change) -> str | None:
+    """The value now of what the change set, as the change log writes it."""
+    record_kind, record_id = c.record_kind, c.record_id
+    if record_kind == ITEM_DATE:
+        kind, _, part = c.field.partition("_")
+        found = await now.date(record_id, parse_literal(kind, DATE_KINDS, "date kind"))
+        if part:
+            return found.source if found else None
+        return as_text(found.value if found else None)
+    if record_kind == BLOCKER:
+        ref = c.new_value or c.old_value or ""
+        active = await _active_blocker_id(now, record_id, ref) is not None
+        return ref if active else None
+    if record_kind == ITEM_PLACE:
+        place_id = await _changed_place(now, c)
+        # A place renamed or gone since reads as moved: its undo would not find it.
+        if place_id is None:
+            return "renamed or gone since"
+        return c.new_value if await _at_place(now, record_id, place_id) else None
+    record = await now.record(record_kind, record_id)
+    return as_text(getattr(record, c.field, None))
+
+
 async def moved_since(
-    uow: UnitOfWorkProtocol, write: tuple[Change, ...]
+    uow: UnitOfWorkProtocol, write: tuple[Change, ...], now: RecordsNow | None = None
 ) -> list[tuple[str, str | None, str | None]]:
     """What the write set that holds another value now: (field, the agent's value, the
-    value now). Empty when its undo can run."""
-    first = write[0]
-    record_kind, record_id = first.record_kind, first.record_id
+    value now). Empty when its undo can run. A caller that checks many writes passes
+    one ``RecordsNow`` for all of them."""
+    if write[0].record_kind not in ON_ITEM | RECORDS:
+        return []
+    now = now or RecordsNow(uow)
     moved: list[tuple[str, str | None, str | None]] = []
     # Newest first: a field one write changed twice is checked by its newest change.
     newest = {c.field: c for c in reversed(write)}
     for c in newest.values():
-        if record_kind == ITEM_DATE:
-            kind, _, part = c.field.partition("_")
-            found = await uow.item_dates.get_for(
-                record_id, parse_literal(kind, DATE_KINDS, "date kind")
-            )
-            now = (
-                as_text(found.value if found else None)
-                if not part
-                else (found.source if found else None)
-            )
-        elif record_kind == BLOCKER:
-            ref = c.new_value or c.old_value or ""
-            active = await _active_blocker_id(uow, record_id, ref) is not None
-            now = ref if active else None
-        elif record_kind == ITEM_PLACE:
-            place_id = await _changed_place(uow, c)
-            here = await _at_place(uow, record_id, place_id)
-            # A place renamed or gone since reads as moved: its undo would not find it.
-            now = c.new_value if place_id is not None and here else None
-            if place_id is None:
-                now = "renamed or gone since"
-        elif record_kind in RECORDS:
-            record = await _record_now(uow, record_kind, record_id)
-            now = as_text(getattr(record, c.field, None))
-        else:
-            continue
-        if now != c.new_value:
-            moved.append((c.field, c.new_value, now))
+        value = await _held_now(now, c)
+        if value != c.new_value:
+            moved.append((c.field, c.new_value, value))
     return moved
 
 
@@ -172,7 +218,8 @@ async def undo_write(
     """Undo the write as the person in ``ctx``, each part through its own write, then
     mark its changes undone. False, and nothing written, when anything moved since or
     the write added a record."""
-    if adds_record(write) or await moved_since(uow, write):
+    now = RecordsNow(uow)
+    if adds_record(write) or await moved_since(uow, write, now):
         return False
     first = write[0]
     record_kind, record_id = first.record_kind, first.record_id
@@ -197,9 +244,9 @@ async def undo_write(
             ),
         )
     elif record_kind == BLOCKER:
-        await _undo_blocker(uow, ctx, record_id, by_field["blocked_by"])
+        await _undo_blocker(now, ctx, record_id, by_field["blocked_by"])
     elif record_kind == ITEM_PLACE:
-        await _undo_place(uow, ctx, record_id, by_field["place"])
+        await _undo_place(now, ctx, record_id, by_field["place"])
     else:
         values = {c.field: _record_value(c.field, c.old_value) for c in write}
         update = {PARTY: update_party, PLACE: update_place, PHASE: update_phase}
@@ -238,11 +285,12 @@ def _as_date(text: str | None) -> date | None:
 
 
 async def _undo_blocker(
-    uow: UnitOfWorkProtocol, ctx: WriteContext, item_id: UUID, change: Change
+    now: RecordsNow, ctx: WriteContext, item_id: UUID, change: Change
 ) -> None:
     """End a blocker the agent added, or bring back one it ended."""
+    uow = now.uow
     if change.new_value is not None:
-        active = await _active_blocker_id(uow, item_id, change.new_value)
+        active = await _active_blocker_id(now, item_id, change.new_value)
         if active is not None:
             await end_blocker(uow, ctx, active)
         return
@@ -251,10 +299,11 @@ async def _undo_blocker(
 
 
 async def _undo_place(
-    uow: UnitOfWorkProtocol, ctx: WriteContext, item_id: UUID, change: Change
+    now: RecordsNow, ctx: WriteContext, item_id: UUID, change: Change
 ) -> None:
     """End a place the agent put the item at, or bring back one it ended."""
-    place_id = await _changed_place(uow, change)
+    uow = now.uow
+    place_id = await _changed_place(now, change)
     if place_id is None:
         return
     if change.new_value is not None:

@@ -17,7 +17,7 @@ item the filing made drops.
 """
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from itertools import starmap
 from typing import Final, cast
@@ -48,6 +48,7 @@ from src.application.use_cases.home.items import (
 from src.application.use_cases.home.undo_records import (
     ON_ITEM,
     RECORDS,
+    RecordsNow,
     adds_record,
     moved_since,
     undo_write,
@@ -490,19 +491,24 @@ def handling(changes: Iterable[Change]) -> Change | None:
 
 
 async def agent_changes_for(
-    uow: UnitOfWorkProtocol, person_id: UUID
+    uow: UnitOfWorkProtocol,
+    person_id: UUID,
+    agents: Sequence[Change] | None = None,
+    items: Mapping[UUID, Item] | None = None,
 ) -> list[AgentWrite]:
     """Agent writes this person reviews, newest first, each one change
     (``by_write``): writes to the items they review (an item's fields in the item's
     order, its dates, blockers, and places), and writes to parties, places, and phases,
     which either person reviews. A write that made its item as Proposed is a proposal,
-    not an agent change (``proposes``)."""
-    items = {i.id: i for i in await uow.items.list_all()}
-    agents = [
-        c for c in await uow.changes.list_by_actor("agent") if c.state == "applied"
-    ]
+    not an agent change (``proposes``). A caller that holds every agent change (newest
+    first) or every item passes them in."""
+    if items is None:
+        items = {i.id: i for i in await uow.items.list_all()}
+    if agents is None:
+        agents = await uow.changes.list_by_actor("agent")
+    now = RecordsNow(uow, batch=True)
     found: list[AgentWrite] = []
-    for write in by_write(agents):
+    for write in by_write(c for c in agents if c.state == "applied"):
         kind, record_id = write[0].record_kind, write[0].record_id
         if kind == ITEM and record_id in items:
             item = items[record_id]
@@ -523,7 +529,7 @@ async def agent_changes_for(
             and record_id in items
             and reviews(person_id, items[record_id], items)
         ) or kind in RECORDS:
-            moved = tuple(starmap(Moved, await moved_since(uow, write)))
+            moved = tuple(starmap(Moved, await moved_since(uow, write, now)))
             made = adds_record(write)
             found.append(AgentWrite(write, made, moved, undoable=not made))
     return found

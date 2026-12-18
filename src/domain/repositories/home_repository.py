@@ -1,6 +1,6 @@
 """Repositories of the home records. None has a delete (rule 7)."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
@@ -99,7 +99,18 @@ class ChangeRepositoryProtocol(Protocol):
     async def get_by_id(self, id: UUID) -> Change | None: ...
     # Newest first.
     async def list_for_records(self, record_ids: list[UUID]) -> list[Change]: ...
+    # Oldest first.
     async def list_all(self) -> list[Change]: ...
+    # The newest applied change per record and field, for these fields; oldest first.
+    async def newest_applied(self, fields: Collection[str]) -> list[Change]: ...
+    # The applied changes to one field of these records, oldest first.
+    async def list_applied(
+        self, record_ids: list[UUID], field: str
+    ) -> list[Change]: ...
+    # The changes at or after ``at`` (to records of one kind, when given), oldest first.
+    async def list_since(
+        self, at: datetime, record_kind: str | None = None
+    ) -> list[Change]: ...
     # The newest change's id, or None when there is none.
     async def newest_id(self) -> str | None: ...
     async def last_change_times(self) -> dict[UUID, datetime]: ...

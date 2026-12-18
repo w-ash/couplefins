@@ -1,12 +1,21 @@
 """SQLAlchemy repositories of the home records. None has a delete (rule 7)."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
-from typing import cast
+from typing import Final, cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, bindparam, func, insert, inspect, select, text
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import (
+    ColumnElement,
+    bindparam,
+    func,
+    insert,
+    inspect,
+    literal_column,
+    select,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.entities.home import (
@@ -472,6 +481,11 @@ class PhaseRepository(_HomeRepository[Phase, PhaseModel]):
         return await self._many(stmt)
 
 
+# A literal, not a bind parameter, so a cached generic plan still matches the partial
+# index ``ix_changes_newest``.
+_APPLIED: Final = ChangeModel.state == literal_column("'applied'")
+
+
 class ChangeRepository(_HomeRepository[Change, ChangeModel]):
     _model_class = ChangeModel
 
@@ -555,14 +569,55 @@ class ChangeRepository(_HomeRepository[Change, ChangeModel]):
             .order_by(ChangeModel.at.desc(), ChangeModel.seq.desc())
         )
 
+    async def _oldest_first(self, *conditions: ColumnElement[bool]) -> list[Change]:
+        return await self._many(
+            select(ChangeModel)
+            .where(*conditions)
+            .order_by(ChangeModel.at, ChangeModel.seq)
+        )
+
     async def list_for_records(self, record_ids: list[UUID]) -> list[Change]:
         if not record_ids:
             return []
         return await self._newest_first(ChangeModel.record_id.in_(id_strs(record_ids)))
 
     async def list_all(self) -> list[Change]:
-        stmt = select(ChangeModel).order_by(ChangeModel.at, ChangeModel.seq)
-        return await self._many(stmt)
+        return await self._oldest_first()
+
+    async def newest_applied(self, fields: Collection[str]) -> list[Change]:
+        if not fields:
+            return []
+        # The newest per field and record from the index alone (``ix_changes_newest``),
+        # then those rows.
+        newest = (
+            select(ChangeModel.seq)
+            .where(ChangeModel.field.in_(fields), _APPLIED)
+            .ext(distinct_on(ChangeModel.field, ChangeModel.record_id))
+            .order_by(
+                ChangeModel.field,
+                ChangeModel.record_id,
+                ChangeModel.at.desc(),
+                ChangeModel.seq.desc(),
+            )
+        )
+        return await self._oldest_first(ChangeModel.seq.in_(newest))
+
+    async def list_applied(self, record_ids: list[UUID], field: str) -> list[Change]:
+        if not record_ids:
+            return []
+        return await self._oldest_first(
+            ChangeModel.record_id.in_(id_strs(record_ids)),
+            ChangeModel.field == field,
+            _APPLIED,
+        )
+
+    async def list_since(
+        self, at: datetime, record_kind: str | None = None
+    ) -> list[Change]:
+        since = ChangeModel.at >= at.astimezone(UTC).isoformat()
+        if record_kind is None:
+            return await self._oldest_first(since)
+        return await self._oldest_first(since, ChangeModel.record_kind == record_kind)
 
     async def list_by_state(self, state: str) -> list[Change]:
         return await self._newest_first(ChangeModel.state == state)
