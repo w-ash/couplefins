@@ -117,7 +117,7 @@ export function AdjustmentExportDialog({
           <p>
             Set up your adjustment account in{" "}
             <Link
-              to="/settings"
+              to="/settings#account-export"
               onClick={onClose}
               className="font-medium text-primary underline underline-offset-2"
             >

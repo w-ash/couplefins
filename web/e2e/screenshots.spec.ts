@@ -27,7 +27,7 @@ const ROUTES = [
   { path: "/settle", name: "settle-up" },
   { path: "/budget", name: "budget" },
   { path: "/insights", name: "insights" },
-  { path: "/house", name: "house" },
+  { path: "/ownership", name: "ownership" },
   { path: "/upload", name: "upload" },
   { path: "/settings", name: "settings" },
   { path: "/work", name: "work" },

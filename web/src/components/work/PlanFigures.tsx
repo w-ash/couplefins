@@ -1,5 +1,5 @@
 import type { LineGroupResponse } from "@/api/generated/model";
-import { useGetCostLines } from "@/api/generated/work/work";
+import { useGetCostLines } from "@/api/generated/ownership/ownership";
 import { Pill } from "@/components/Pill";
 import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";

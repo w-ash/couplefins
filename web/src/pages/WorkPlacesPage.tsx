@@ -35,7 +35,7 @@ export function WorkPlacesPage() {
               <p className="text-sm text-muted-foreground">
                 No places yet. Add one on{" "}
                 <Link to="/work/records" className="text-foreground underline">
-                  Parties and places
+                  People and firms
                 </Link>
                 .
               </p>

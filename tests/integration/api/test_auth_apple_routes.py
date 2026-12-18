@@ -68,7 +68,7 @@ async def _round_trip(
 
 async def _link_alice(client: AsyncClient) -> None:
     await _login(client, "Alice", ALICE_PASSWORD)
-    assert await _round_trip(client, "link", "alice-code") == "/account?apple=linked"
+    assert await _round_trip(client, "link", "alice-code") == "/settings?apple=linked"
 
 
 async def test_providers_off_until_configured(client: AsyncClient) -> None:
@@ -147,7 +147,7 @@ async def test_partner_cannot_link_the_same_apple_id(
     await _login(client, "Bob", BOB_PASSWORD)
     assert (
         await _round_trip(client, "link", "alice-code", BOB_PASSWORD)
-        == "/account?apple=taken"
+        == "/settings?apple=taken"
     )
     me = await client.get("/api/v1/auth/me")
     assert me.json()["apple_linked"] is False
@@ -162,7 +162,7 @@ async def test_cancel_at_apple_says_cancelled(
 async def test_rejected_code_fails(apple: dict[str, str], client: AsyncClient) -> None:
     await setup_couple(client)
     await _login(client, "Alice", ALICE_PASSWORD)
-    assert await _round_trip(client, "link", "bogus") == "/account?apple=failed"
+    assert await _round_trip(client, "link", "bogus") == "/settings?apple=failed"
 
 
 async def test_state_mismatch_fails(apple: dict[str, str], client: AsyncClient) -> None:

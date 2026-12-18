@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 const WORK_VIEWS = [
   { path: "/work/map", label: "Map" },
   { path: "/work/timeline", label: "Timeline" },
-  { path: "/work/areas", label: "Areas" },
   { path: "/work/places", label: "Places" },
 ] as const;
 

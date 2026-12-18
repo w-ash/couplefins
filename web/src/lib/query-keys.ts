@@ -114,12 +114,18 @@ const KEYS: Record<Exclude<Entity, "work">, QueryKey[]> = {
   ],
 };
 
-/** Every Work query's key starts with this path, record histories included. */
-const WORK_PATH = "/api/v1/work";
+/**
+ * Every query a tracker change makes stale starts with one of these paths: the Work
+ * reads, record histories included, and the plan figures, which count open items.
+ */
+const WORK_PATHS = ["/api/v1/work", "/api/v1/ownership/"];
 
 function isWorkQuery(query: Query): boolean {
   const first = query.queryKey[0];
-  return typeof first === "string" && first.startsWith(WORK_PATH);
+  return (
+    typeof first === "string" &&
+    WORK_PATHS.some((path) => first.startsWith(path))
+  );
 }
 
 function isEntity(name: string): name is Entity {

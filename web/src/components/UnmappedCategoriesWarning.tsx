@@ -11,7 +11,7 @@ import { useInvalidate } from "@/lib/query-keys";
 
 /**
  * Names the categories no group holds. Each one can be assigned to a group in place;
- * `compact` lists them with a link to Settings instead.
+ * `compact` lists them with a link to Budget instead.
  */
 export function UnmappedCategoriesWarning({
   categories,
@@ -85,10 +85,10 @@ export function UnmappedCategoriesWarning({
       )}
       {compact && (
         <Link
-          to="/settings"
+          to="/budget#category-groups"
           className="mt-2 inline-block text-xs font-medium text-warning-muted-foreground underline underline-offset-2"
         >
-          Fix in Settings
+          Fix in Budget
         </Link>
       )}
     </Banner>

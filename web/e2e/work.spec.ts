@@ -268,20 +268,19 @@ for (const vp of VIEWPORTS) {
       await expect(notice).toContainText(`${pad} is open again.`);
       await expect(needs).toContainText(pad);
 
-      // Work is in the navigation.
-      if (vp.name === "phone") {
-        await page.getByRole("button", { name: "More" }).click();
-        await expect(page.getByRole("link", { name: "Work" })).toBeVisible();
-        await page.keyboard.press("Escape");
-      } else {
-        await expect(
-          page
-            .getByRole("navigation", { name: "App navigation" })
-            .getByRole("link", {
-              name: "Work",
-            }),
-        ).toBeVisible();
-      }
+      // Home is the current tier, and Overview the current page in its menu.
+      await expect(
+        page
+          .getByRole("navigation", { name: "Tiers" })
+          .getByRole("link", { name: "Home" }),
+      ).toHaveAttribute("aria-current", "true");
+      await expect(
+        page
+          .getByRole("navigation", {
+            name: vp.name === "phone" ? "Mobile navigation" : "App navigation",
+          })
+          .getByRole("link", { name: "Overview" }),
+      ).toHaveAttribute("aria-current", "page");
     });
 
     test("a new priority list replaces the shown one", async () => {

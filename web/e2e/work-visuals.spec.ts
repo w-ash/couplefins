@@ -1,6 +1,6 @@
 /**
- * The Work views (map, timeline, areas, places, decision tree) end to end, at phone width
- * and laptop width, against a running app.
+ * The Work views (map, timeline, places, decision tree) and Plan by area on the Ownership
+ * page end to end, at phone width and laptop width, against a running app.
  *
  * Needs:
  *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 \
@@ -275,19 +275,20 @@ for (const vp of VIEWPORTS) {
       await shoot(page, "timeline", vp.name);
     });
 
-    test("the areas show each trend and its band", async () => {
-      await page.getByRole("link", { name: "Areas", exact: true }).click();
-      const yard = page.getByRole("region", { name: "Yard" });
+    test("Plan by area shows each trend and its band", async () => {
+      await page.goto("/ownership");
+      const plan = page.getByRole("region", { name: "Plan by area" });
+      const yard = plan.getByRole("region", { name: "Yard" });
       await expect(yard).toContainText("5–10% over");
       await expect(yard).toContainText("Forecast 7.0% over budget");
-      await expect(page.getByRole("region", { name: "Kitchen" })).toContainText(
+      await expect(plan.getByRole("region", { name: "Kitchen" })).toContainText(
         "Within budget",
       );
       await shoot(page, "areas", vp.name);
     });
 
     test("the places show open items by state, and an empty place as clear", async () => {
-      await page.getByRole("link", { name: "Places", exact: true }).click();
+      await page.goto("/work/places");
       const yard = page.getByRole("region", { name: data.t("Back yard") });
       await expect(
         yard.getByRole("listitem", { name: "Blocked: 1" }),

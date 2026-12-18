@@ -1,6 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { HouseResponse } from "@/api/generated/model";
+import type { AreaViewResponse, HouseResponse } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
 import { makeHouseResponse, makeLoanRecord } from "@/test/house-fixtures";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
@@ -12,7 +12,43 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import { HousePage } from "./HousePage";
+import { makeAreaTrends } from "@/test/work-visual-fixtures";
+import { OwnershipPage } from "./OwnershipPage";
+
+const AREAS: AreaViewResponse = {
+  as_of: "2026-12-01",
+  areas: [
+    {
+      area_key: "yard",
+      name: "Yard",
+      budget: "10000.00",
+      committed: "2500.50",
+      forecast: "10700.00",
+      spent: null,
+      open_items: 3,
+    },
+    {
+      area_key: "kitchen",
+      name: "Kitchen",
+      budget: "24000.00",
+      committed: null,
+      forecast: "22000.00",
+      spent: "1250.00",
+      open_items: 1,
+    },
+  ],
+};
+
+function serveAreas(trends = makeAreaTrends()) {
+  server.use(
+    http.get("/api/v1/ownership/areas/trends", () => HttpResponse.json(trends)),
+    http.get("/api/v1/ownership/areas", () => HttpResponse.json(AREAS)),
+  );
+}
+
+function figure(area: HTMLElement, label: string): string | null {
+  return within(area).getByText(label).nextElementSibling?.textContent ?? null;
+}
 
 function serveHouse(response: HouseResponse) {
   server.use(http.get("/api/v1/house", () => HttpResponse.json(response)));
@@ -21,7 +57,7 @@ function serveHouse(response: HouseResponse) {
 const loansSection = () => screen.getByRole("region", { name: "Loans" });
 const upcomingSection = () => screen.getByRole("region", { name: "Upcoming" });
 
-describe("HousePage", () => {
+describe("OwnershipPage", () => {
   beforeEach(() => {
     useIdentityStore.setState({ currentPersonId: ALICE_ID });
     server.use(
@@ -30,12 +66,17 @@ describe("HousePage", () => {
         HttpResponse.json([makeLoanRecord()]),
       ),
       http.get("/api/v1/house/obligations", () => HttpResponse.json([])),
+      http.get("/api/v1/house/asset", () => HttpResponse.json(null)),
+      http.get("/api/v1/ownership/areas", () =>
+        HttpResponse.json({ as_of: null, areas: [] }),
+      ),
+      http.get("/api/v1/ownership/areas/trends", () => HttpResponse.json([])),
     );
   });
 
   it("shows the example notice for example data", async () => {
     serveHouse(makeHouseResponse());
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Example figures",
     );
@@ -43,7 +84,7 @@ describe("HousePage", () => {
 
   it("marks only the sections named in example_sections", async () => {
     serveHouse(makeHouseResponse({ example_sections: ["put_in", "loans"] }));
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
     await screen.findByRole("heading", { name: "Put in" });
 
     expect(screen.getByRole("status")).toHaveTextContent("Example figures");
@@ -56,7 +97,7 @@ describe("HousePage", () => {
 
   it("shows no notice or pills once every section is real", async () => {
     serveHouse(makeHouseResponse({ example_sections: [] }));
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
     await screen.findByRole("heading", { name: "Put in" });
 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -65,7 +106,7 @@ describe("HousePage", () => {
 
   it("renders the six sections", async () => {
     serveHouse(makeHouseResponse());
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
     for (const name of [
       "Put in",
       "Shares",
@@ -80,12 +121,13 @@ describe("HousePage", () => {
 
   it("renders served figures", async () => {
     serveHouse(makeHouseResponse());
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
     await screen.findByRole("heading", { name: "Put in" });
 
     expect(screen.getAllByText("$102,000.00").length).toBeGreaterThan(0);
-    expect(screen.getByText("Closing")).toBeInTheDocument();
-    expect(screen.getByText("Repairs")).toBeInTheDocument();
+    const putIn = screen.getByRole("region", { name: "Put in" });
+    expect(within(putIn).getByText("Closing")).toBeInTheDocument();
+    expect(within(putIn).getByText("Repairs")).toBeInTheDocument();
     expect(screen.getByText("Deposits not yet spent")).toBeInTheDocument();
     expect(screen.getByText("Short by $450.00")).toBeInTheDocument();
     expect(screen.getAllByText("Tax reserve").length).toBeGreaterThan(0);
@@ -104,7 +146,7 @@ describe("HousePage", () => {
         example_sections: ["put_in", "loans", "upcoming", "recent_activity"],
       }),
     );
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     const heading = await screen.findByRole("heading", { name: "Set aside" });
     const section = heading.closest("section") as HTMLElement;
@@ -123,7 +165,7 @@ describe("HousePage", () => {
 
   it("totals the buckets beside the bank balance and its difference", async () => {
     serveHouse(makeHouseResponse());
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     const heading = await screen.findByRole("heading", { name: "Set aside" });
     const section = heading.closest("section") as HTMLElement;
@@ -150,7 +192,7 @@ describe("HousePage", () => {
         difference: null,
       },
     });
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     const heading = await screen.findByRole("heading", { name: "Set aside" });
     const section = heading.closest("section") as HTMLElement;
@@ -161,7 +203,7 @@ describe("HousePage", () => {
 
   it("lists each owner's deposits under the buckets", async () => {
     serveHouse(makeHouseResponse());
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     const table = await screen.findByRole("table", { name: "Deposits" });
     const [, alice, bob] = within(table).getAllByRole("row");
@@ -190,7 +232,7 @@ describe("HousePage", () => {
         recent_activity: [],
       }),
     );
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     expect(
       await screen.findByText("No loans recorded yet."),
@@ -200,21 +242,24 @@ describe("HousePage", () => {
     expect(screen.getByText("No activity yet.")).toBeInTheDocument();
   });
 
-  it("points to Settings when no house is set up", async () => {
+  it("points to House setup below when no house is set up", async () => {
     serveHouse(makeHouseResponse({ asset: null }));
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     const banner = (await screen.findByText("No house set up yet")).closest(
       "[role=status]",
     ) as HTMLElement;
     expect(
-      within(banner).getByRole("link", { name: "Set up the home in Settings" }),
-    ).toHaveAttribute("href", "/settings#settings-house");
+      within(banner).getByRole("link", { name: "Set up the home below" }),
+    ).toHaveAttribute("href", "/#setup");
+    expect(
+      screen.getByRole("region", { name: "House setup" }).querySelector("h2"),
+    ).toHaveAttribute("id", "setup");
   });
 
   it("shows the asset name and no Example pills on real Put in and Shares", async () => {
     serveHouse(makeHouseResponse({ example_sections: ["loans", "upcoming"] }));
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     expect(await screen.findByText("Maple Street")).toBeInTheDocument();
     expect(screen.queryByText("No house set up yet")).not.toBeInTheDocument();
@@ -236,7 +281,7 @@ describe("HousePage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     await user.click(
       await screen.findByRole("button", { name: "Record a credit" }),
@@ -288,7 +333,7 @@ describe("HousePage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
     await user.click(
       await screen.findByRole("button", { name: "Record a credit" }),
     );
@@ -312,7 +357,7 @@ describe("HousePage", () => {
       ),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
     await user.click(
       await screen.findByRole("button", { name: "Record a credit" }),
     );
@@ -351,7 +396,7 @@ describe("HousePage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
 
     expect(await screen.findByText("Closing costs")).toBeInTheDocument();
     expect(screen.getByText(/Alice 100%, Bob 0%/)).toHaveTextContent("CD-1");
@@ -369,7 +414,7 @@ describe("HousePage", () => {
 
   it("says so when no credits are recorded", async () => {
     serveHouse(makeHouseResponse({ example_sections: [] }));
-    renderWithProviders(<HousePage />);
+    renderWithProviders(<OwnershipPage />);
     expect(
       await screen.findByText("No credits recorded by hand yet."),
     ).toBeInTheDocument();
@@ -378,7 +423,7 @@ describe("HousePage", () => {
   describe("loans", () => {
     it("hides loan actions on example data", async () => {
       serveHouse(makeHouseResponse({ example_sections: ["loans"] }));
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
       await screen.findByRole("heading", { name: "Loans" });
       const section = loansSection();
 
@@ -404,7 +449,7 @@ describe("HousePage", () => {
 
     it("renders each open loan's figures, statement and tag", async () => {
       serveHouse(makeHouseResponse({ example_sections: [] }));
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
       await screen.findByRole("heading", { name: "Loans" });
       const section = loansSection();
 
@@ -430,7 +475,7 @@ describe("HousePage", () => {
 
     it("lists past loans under a disclosure with their replacement", async () => {
       serveHouse(makeHouseResponse({ example_sections: [] }));
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
       await screen.findByRole("heading", { name: "Loans" });
 
       const summary = within(loansSection()).getByText("Past loans (1)");
@@ -453,7 +498,7 @@ describe("HousePage", () => {
         }),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Record a loan" }),
@@ -512,7 +557,7 @@ describe("HousePage", () => {
         }),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", {
@@ -553,7 +598,7 @@ describe("HousePage", () => {
         }),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", {
@@ -586,7 +631,7 @@ describe("HousePage", () => {
         }),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Close Family loan" }),
@@ -618,7 +663,7 @@ describe("HousePage", () => {
         ),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Delete Family loan" }),
@@ -646,7 +691,7 @@ describe("HousePage", () => {
         ),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await screen.findByRole("heading", { name: "Loans" });
       await user.selectOptions(
@@ -671,7 +716,7 @@ describe("HousePage", () => {
         ),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", {
@@ -685,7 +730,7 @@ describe("HousePage", () => {
   describe("upcoming obligations", () => {
     it("shows a status pill with text on every row", async () => {
       serveHouse(makeHouseResponse({ example_sections: [] }));
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
       await screen.findByRole("heading", { name: "Upcoming" });
       const section = upcomingSection();
 
@@ -740,7 +785,7 @@ describe("HousePage", () => {
         ),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", {
@@ -769,7 +814,7 @@ describe("HousePage", () => {
         ),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Mark Insurance paid" }),
@@ -793,7 +838,7 @@ describe("HousePage", () => {
         ),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Mark Insurance paid" }),
@@ -807,7 +852,7 @@ describe("HousePage", () => {
 
     it("hides row actions on example data", async () => {
       serveHouse(makeHouseResponse({ example_sections: ["upcoming"] }));
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
       await screen.findByRole("heading", { name: "Upcoming" });
       const section = upcomingSection();
 
@@ -831,7 +876,7 @@ describe("HousePage", () => {
     it("needs a loan before a loan payment can be recorded", async () => {
       serveHouse(makeHouseResponse({ example_sections: [] }));
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Record an obligation" }),
@@ -865,7 +910,7 @@ describe("HousePage", () => {
         ),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Unmark Water bill" }),
@@ -883,7 +928,7 @@ describe("HousePage", () => {
         }),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Record an obligation" }),
@@ -934,7 +979,7 @@ describe("HousePage", () => {
         }),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Edit Insurance" }),
@@ -965,7 +1010,7 @@ describe("HousePage", () => {
         }),
       );
       const user = userEvent.setup();
-      renderWithProviders(<HousePage />);
+      renderWithProviders(<OwnershipPage />);
 
       await user.click(
         await screen.findByRole("button", { name: "Delete Insurance" }),
@@ -975,6 +1020,136 @@ describe("HousePage", () => {
         within(dialog).getByRole("button", { name: "Delete obligation" }),
       );
       await waitFor(() => expect(deleted).toBe("ob-2"));
+    });
+  });
+
+  describe("Plan by area", () => {
+    beforeEach(() => serveHouse(makeHouseResponse({ example_sections: [] })));
+
+    it("lists one row per dated snapshot, with its figures", async () => {
+      serveAreas();
+      renderWithProviders(<OwnershipPage />);
+      const yard = await screen.findByRole("region", { name: "Yard" });
+      await userEvent.click(
+        within(yard).getByRole("button", { name: "Figures by date" }),
+      );
+      const rows = within(yard).getAllByRole("row").slice(1);
+      expect(rows.map((r) => r.textContent)).toEqual([
+        "Nov 1$10,000.00$1,000.00$9,800.00Within budget",
+        "Nov 15$10,000.00$2,500.50$10,300.00Up to 5% over",
+        "Dec 1$10,000.00$4,000.00$10,700.005–10% over",
+      ]);
+      expect(yard).toHaveTextContent("3 open items");
+      expect(
+        screen.getAllByText("From the plan model, as of Dec 1, 2026"),
+      ).toHaveLength(1);
+    });
+
+    it("puts a forecast 7% over budget in the 5-10% band", async () => {
+      serveAreas();
+      renderWithProviders(<OwnershipPage />);
+      const yard = await screen.findByRole("region", { name: "Yard" });
+      expect(yard).toHaveTextContent("Forecast 7.0% over budget");
+      expect(within(yard).getAllByText("5–10% over")[0]).toBeInTheDocument();
+      const kitchen = screen.getByRole("region", { name: "Kitchen" });
+      expect(kitchen).toHaveTextContent("Within budget");
+      expect(kitchen).toHaveTextContent("Forecast 4.0% under budget");
+    });
+
+    it("says when the plan model has sent nothing", async () => {
+      serveAreas([]);
+      renderWithProviders(<OwnershipPage />);
+      const plan = await screen.findByRole("region", { name: "Plan by area" });
+      expect(
+        await within(plan).findByText(/No figures from the plan model yet/),
+      ).toBeInTheDocument();
+    });
+
+    it("shows each area's open items and spent figure on its card, once", async () => {
+      serveAreas();
+      renderWithProviders(<OwnershipPage />);
+      const kitchen = await screen.findByRole("region", { name: "Kitchen" });
+      expect(kitchen).toHaveTextContent("1 open item");
+      expect(figure(kitchen, "Spent")).toBe("$1,250.00");
+      const yard = screen.getByRole("region", { name: "Yard" });
+      expect(within(yard).queryByText("Spent")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Plan figures" })).toBeNull();
+    });
+  });
+
+  describe("House setup", () => {
+    beforeEach(() => serveHouse(makeHouseResponse({ asset: null })));
+
+    it("starts empty and saves the kinds and threshold", async () => {
+      let body: unknown;
+      server.use(
+        http.put("/api/v1/house/asset", async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json({});
+        }),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<OwnershipPage />);
+      const setup = within(
+        await screen.findByRole("region", { name: "House setup" }),
+      );
+
+      expect(
+        await setup.findByText(
+          "Set up the home once; both of you can edit it.",
+        ),
+      ).toBeInTheDocument();
+      await user.type(setup.getByLabelText("Name"), "Maple Street");
+      await user.clear(setup.getByLabelText("Repair threshold"));
+      await user.type(setup.getByLabelText("Repair threshold"), "500");
+      await user.click(setup.getByRole("checkbox", { name: "Insurance" }));
+      await user.click(setup.getByRole("button", { name: "Save house" }));
+
+      expect(await setup.findByText("House saved")).toBeInTheDocument();
+      expect(body).toEqual({
+        name: "Maple Street",
+        repair_threshold: 500,
+        qualifying_kinds: [
+          "closing",
+          "loan-interest",
+          "loan-principal",
+          "property-tax",
+          "repair",
+          "agreed-work",
+        ],
+        bank_balance: null,
+        bank_balance_as_of: null,
+      });
+    });
+
+    it("loads an existing asset", async () => {
+      server.use(
+        http.get("/api/v1/house/asset", () =>
+          HttpResponse.json({
+            id: "a",
+            name: "Maple Street",
+            repair_threshold: 250,
+            qualifying_kinds: ["closing"],
+            bank_balance: 1000,
+            bank_balance_as_of: "2026-10-01",
+            created_at: "2026-10-01T00:00:00Z",
+          }),
+        ),
+      );
+      renderWithProviders(<OwnershipPage />);
+      const setup = within(
+        await screen.findByRole("region", { name: "House setup" }),
+      );
+
+      expect(
+        await setup.findByDisplayValue("Maple Street"),
+      ).toBeInTheDocument();
+      expect(setup.getByDisplayValue("250")).toBeInTheDocument();
+      expect(setup.getByRole("checkbox", { name: "Closing" })).toBeChecked();
+      expect(
+        setup.getByRole("checkbox", { name: "Insurance" }),
+      ).not.toBeChecked();
+      expect(setup.getByDisplayValue("2026-10-01")).toBeInTheDocument();
     });
   });
 });

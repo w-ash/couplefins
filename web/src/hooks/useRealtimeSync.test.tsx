@@ -13,12 +13,14 @@ vi.mock("@/lib/event-source", () => ({
 }));
 
 describe("useRealtimeSync", () => {
-  it("refetches every Work query, each record's history too, on a work event", () => {
+  it("refetches every Work query, each record's history and the plan figures too, on a work event", () => {
     const client = new QueryClient();
     const keys = [
       ["/api/v1/work"],
       ["/api/v1/work/tracker"],
       ["/api/v1/work/records/abc/history"],
+      ["/api/v1/ownership/areas"],
+      ["/api/v1/ownership/items/abc/cost-lines"],
       ["/api/v1/house"],
     ];
     for (const key of keys) client.setQueryData(key, { ok: true });
@@ -30,7 +32,7 @@ describe("useRealtimeSync", () => {
     for (const handler of handlers) handler({ entity: "work" });
 
     const stale = keys.map((key) => client.getQueryState(key)?.isInvalidated);
-    expect(stale).toEqual([true, true, true, false]);
+    expect(stale).toEqual([true, true, true, true, true, false]);
   });
 });
 

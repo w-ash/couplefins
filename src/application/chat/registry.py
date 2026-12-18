@@ -161,8 +161,8 @@ REGISTRY: tuple[ToolSpec, ...] = (
         tools.GET_HOUSE_SUMMARY_SCHEMA,
         tool_executor.handle_get_house_summary,
         # The House figures carry the home's settings, loans, and
-        # obligations, so the tool also covers what Settings → House and
-        # the House page's loan and obligation lists read.
+        # obligations, so the tool also covers what the Ownership page's
+        # House setup and its loan and obligation lists read.
         (
             "get_house",
             "get_co_owned_asset",
@@ -376,18 +376,18 @@ def _stamp_cache(tools_out: list[dict[str, object]], idx: int) -> None:
 # The single page registry — the backend is the source of truth; the web
 # client's SECTION_BY_SEGMENT map (web/src/components/chat/ChatPanel.tsx)
 # mirrors these keys and is kept in sync by hand. Unknown/absent pages
-# promote nothing. The mobile full-screen chat page (/ask) and /account are
-# deliberately unmapped — there is no domain signal on the chat page itself.
+# promote nothing. The mobile full-screen chat page (/ask) is deliberately
+# unmapped — there is no domain signal on the chat page itself — and so are
+# Settings and the Home pages.
 # A canonical page with no promotions would be an empty tuple value here.
 _PAGE_TOOL_HINTS: Mapping[str, tuple[str, ...]] = {
     "dashboard": ("get_dashboard_summary", "get_dashboard_status"),
     "transactions": ("get_transaction_history", "get_tags"),
     "settle": ("get_settlement_activity", "get_adjustments_preview"),
-    "budget": ("get_budgets", "get_spending_by_group"),
+    "budget": ("get_budgets", "get_spending_by_group", "get_category_setup"),
     "insights": ("get_spending_trends", "get_spending_by_group"),
-    "upload": ("get_upload_history", "get_reconciliation_report"),
-    "settings": ("get_category_setup", "get_tags", "get_accounts"),
-    "house": ("get_house_summary",),
+    "upload": ("get_upload_history", "get_reconciliation_report", "get_accounts"),
+    "ownership": ("get_house_summary",),
 }
 
 # Derived, never hand-maintained — the hints map is the one page registry.
@@ -628,10 +628,10 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "record_manual_transaction",
             "delete_manual_transaction",
         ),
-        "Entered on the House page and in Settings; get_house_summary reads them.",
+        "Entered on the Ownership page; get_house_summary reads them.",
     ),
     "list_manual_transactions": (
-        "The list behind the House page's delete buttons. Chat reads the credits"
+        "The list behind the Ownership page's delete buttons. Chat reads the credits"
         " through get_house_summary and finds a row with search_transactions."
     ),
     **dict.fromkeys(
@@ -648,12 +648,12 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "add_loan_payment_obligations",
             "find_obligation_payment_candidates",
         ),
-        "Loans and obligations are entered and linked to their payments on the House"
+        "Loans and obligations are entered and linked to their payments on the Ownership"
         " page, where only a person confirms; get_house_summary reads them.",
     ),
     **dict.fromkeys(
         ("mark_account_joint", "unmark_account_joint"),
-        "Structural: a joint account re-keys both partners' rows, a Settings decision.",
+        "Structural: a joint account re-keys both partners' rows, an Upload page decision.",
     ),
     **dict.fromkeys(
         (

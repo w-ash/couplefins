@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useGetWorkSummary } from "@/api/generated/work/work";
 import { Card } from "@/components/Card";
 import { ToneBadge } from "@/components/ToneBadge";
+import { HOME_ROOT } from "@/lib/navigation";
 
 /** Work on Home: how much needs you, and the line that leads it. */
 export function WorkSummary() {
@@ -12,7 +13,7 @@ export function WorkSummary() {
   return (
     <Card as="section" aria-label="Work" padding="none">
       <Link
-        to="/work"
+        to={HOME_ROOT}
         className="block space-y-1 rounded-xl p-4 transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <span className="flex items-center justify-between gap-3">

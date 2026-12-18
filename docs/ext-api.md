@@ -502,7 +502,7 @@ Money is a decimal string with two places (`"-80.00"`). Ids are UUIDs.
 ```
 
 `kind` is `personal` (one owner) or `joint` (`owner_person_id` null). `hand_entered`
-is true for a joint account whose rows were all entered by hand on the House page
+is true for a joint account whose rows were all entered by hand on the Ownership page
 (closing costs paid through escrow, for example). Accounts are sorted by name.
 
 ### `GET /api/ext/v1/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD[&account_id=][&tag=][&tag_prefix=]` (scope `finance:read`)

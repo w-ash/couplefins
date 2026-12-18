@@ -28,6 +28,13 @@ def _push(as_of: str = "2026-12-01", **lines: Any) -> dict[str, Any]:
     }  # fmt: skip
 
 
+async def _ownership(work: WorkApi, path: str) -> Any:
+    """``/api/v1/ownership{path}`` as Alice."""
+    response = await work.client.get(f"/api/v1/ownership{path}", auth=work.auth)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 async def _pusher(work: WorkApi) -> Bearer:
     """The sync job's token, which pushes the plan model's figures."""
     _, bearer = await create_token(
@@ -55,7 +62,9 @@ async def test_push_is_stored_and_echoed(work: WorkApi) -> None:
 async def test_push_token_never_reaches_api_v1(work: WorkApi) -> None:
     bearer = await _pusher(work)
     work.client.cookies.clear()
-    assert (await work.client.get("/api/v1/work/areas", auth=bearer)).status_code == 401
+    assert (
+        await work.client.get("/api/v1/ownership/areas", auth=bearer)
+    ).status_code == 401
 
 
 async def test_other_tokens_and_a_session_are_refused_on_the_push(
@@ -83,7 +92,7 @@ async def test_each_dates_snapshot_is_kept_and_the_newest_is_shown(
     later = _push("2026-12-01")
     later["areas"][0]["forecast"] = "11500.00"
     await work.client.put(PUSH, json=later, auth=bearer)
-    view = await work.get("/areas")
+    view = await _ownership(work, "/areas")
     assert view["as_of"] == "2026-12-01"
     yard = next(a for a in view["areas"] if a["area_key"] == "yard")
     assert (yard["budget"], yard["committed"], yard["forecast"]) == (
@@ -138,7 +147,7 @@ async def test_lines_resolve_by_ref_or_former_id_and_sum_per_option(
     ]  # fmt: skip
     reply = await work.client.put(PUSH, json=_push(lines=lines), auth=bearer)
     assert reply.json()["unmatched"] == ["L3"]
-    view = await work.get(f"/items/{decision}/cost-lines")
+    view = await _ownership(work, f"/items/{decision}/cost-lines")
     assert view["as_of"] == "2026-12-01"
     [group] = view["groups"]
     assert group["title"] == "Gravel"
@@ -150,7 +159,7 @@ async def test_lines_resolve_by_ref_or_former_id_and_sum_per_option(
     )
     # Dropping the option keeps its lines, marked.
     await work.choose(decision, slab)
-    after = await work.get(f"/items/{decision}/cost-lines")
+    after = await _ownership(work, f"/items/{decision}/cost-lines")
     assert after["groups"][0]["dropped"] is True
 
 
@@ -188,7 +197,7 @@ async def test_trend_points_equal_the_dated_snapshots(work: WorkApi) -> None:
     later = _push("2026-12-01")
     later["areas"][0]["forecast"] = "10700.00"
     await work.client.put(PUSH, json=later, auth=bearer)
-    trends = {t["area_key"]: t for t in await work.get("/areas/trends")}
+    trends = {t["area_key"]: t for t in await _ownership(work, "/areas/trends")}
     yard = trends["yard"]["points"]
     assert [p["as_of"] for p in yard] == ["2026-11-01", "2026-12-01"]
     assert yard[1]["forecast"] == "10700.00"
@@ -263,7 +272,7 @@ async def test_an_areas_open_work_leaves_out_settled_decisions(work: WorkApi) ->
     oak = await work.create("option", "Oak", gate)
     await work.create("option", "Pine", gate)
     assert (await work.choose(gate, oak)).status_code == 200
-    view = await work.get("/areas")
+    view = await _ownership(work, "/areas")
     counts = {a["area_key"]: a["open_items"] for a in view["areas"]}
     # The project and its open task; the settled decision and its options are not open.
     assert counts == {"yard": 2, "kitchen": 0}

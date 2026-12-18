@@ -10,7 +10,6 @@ import { Button } from "./components/Button";
 import { useTheme } from "./components/ThemeProvider";
 import { AppLayout } from "./layouts/AppLayout";
 import { useIdentityStore } from "./lib/identity";
-import { AccountPage } from "./pages/AccountPage";
 import { BudgetPage } from "./pages/BudgetPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -35,7 +34,10 @@ const PAGES: [string, ComponentType][] = [
   ["settle", SettleUpPage],
   ["budget", BudgetPage],
   ["insights", lazyPage(() => import("./pages/InsightsPage"), "InsightsPage")],
-  ["house", lazyPage(() => import("./pages/HousePage"), "HousePage")],
+  [
+    "ownership",
+    lazyPage(() => import("./pages/OwnershipPage"), "OwnershipPage"),
+  ],
   ["work", lazyPage(() => import("./pages/WorkPage"), "WorkPage")],
   [
     "work/projects/:id",
@@ -59,16 +61,11 @@ const PAGES: [string, ComponentType][] = [
     lazyPage(() => import("./pages/WorkTimelinePage"), "WorkTimelinePage"),
   ],
   [
-    "work/areas",
-    lazyPage(() => import("./pages/WorkAreasPage"), "WorkAreasPage"),
-  ],
-  [
     "work/places",
     lazyPage(() => import("./pages/WorkPlacesPage"), "WorkPlacesPage"),
   ],
   ["upload", UploadPage],
   ["settings", SettingsPage],
-  ["account", AccountPage],
   ["ask", lazyPage(() => import("./pages/AskPage"), "AskPage")],
 ];
 

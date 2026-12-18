@@ -7,6 +7,7 @@ export * from './ext/ext.ts';
 export * from './health/health.ts';
 export * from './house/house.ts';
 export * from './insights/insights.ts';
+export * from './ownership/ownership.ts';
 export * from './persons/persons.ts';
 export * from './reconciliation/reconciliation.ts';
 export * from './settings/settings.ts';

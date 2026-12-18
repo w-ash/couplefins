@@ -76,7 +76,7 @@ describe("AdjustmentExportDialog", () => {
     serve({ account: "" });
     const onClose = renderDialog();
     const link = await screen.findByRole("link", { name: "Settings" });
-    expect(link).toHaveAttribute("href", "/settings");
+    expect(link).toHaveAttribute("href", "/settings#account-export");
     expect(screen.queryByRole("button", { name: /download csv/i })).toBeNull();
     await userEvent.setup().click(link);
     expect(onClose).toHaveBeenCalled();

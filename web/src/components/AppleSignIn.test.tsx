@@ -112,7 +112,7 @@ describe("AccountSettings Apple ID section", () => {
       }),
       http.get("*/api/v1/persons", () => HttpResponse.json([ALICE])),
     );
-    window.history.replaceState(null, "", "/account?apple=linked");
+    window.history.replaceState(null, "", "/settings?apple=linked");
     renderWithProviders(<AccountSettings />);
 
     expect(await screen.findByText("Apple ID linked.")).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe("AccountSettings Apple ID section", () => {
 
   it("explains an Apple ID already linked to the partner", async () => {
     mockApple(true);
-    window.history.replaceState(null, "", "/account?apple=taken");
+    window.history.replaceState(null, "", "/settings?apple=taken");
     renderWithProviders(<AccountSettings />);
     expect(
       await screen.findByText(/already linked to your partner/),

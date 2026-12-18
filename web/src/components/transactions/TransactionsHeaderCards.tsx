@@ -291,7 +291,7 @@ function ImportedCard({
           <>
             <span>·</span>
             <Link
-              to="/settings"
+              to="/budget#category-groups"
               className="inline-flex items-center gap-1 text-warning-muted-foreground underline underline-offset-2"
             >
               <AlertTriangle className="size-3" />

@@ -52,19 +52,34 @@ The couple sits down to:
 
 ## Information Architecture
 
-Nine top-level pages in the sidebar, ordered by workflow, plus a chat assistant panel:
+Two tiers, Money and Home, each with its own menu, plus Settings and a chat assistant panel (v1.20.0). A Money | Home switch heads the sidebar and, on a phone, a top bar; each half opens its tier's first page, and the tier shown is the one whose pages hold the current page. Settings sits at the foot of the menu in both tiers. On a phone, the bottom bar shows the tier's first four pages, and More holds the rest, Settings, and Ask.
+
+**Money**, ordered by workflow:
 
 | Page | Purpose | Ships in |
 |---|---|---|
 | **Dashboard** | "Now" view — settlement status, upload readiness, YTD overview, month history. Each card owns its own temporal context. | v0.2.1 |
 | **Transactions** | Shared transaction table with search, filtering, bulk editing, category breakdown | v0.2.0 |
 | **Settle Up** | Link settlement transactions, waive balances, finalization controls | v0.6.0 |
-| **Budget** | Category group budgets, monthly + YTD views, progress indicators, spending charts | v0.4.0 |
+| **Budget** | Category group budgets, monthly + YTD views, progress indicators, spending charts. Category Groups at its foot (v1.20.0; before, in Settings) | v0.4.0 |
 | **Insights** | Where the money went (Sankey / donut / bars with drill-down), spending over time (stacked months + group table with YoY), what moved this month; every figure links to its transactions (v1.13.2). Household / My Spending scope toggle (v1.12.0) | v0.7.0 |
-| **House** | The co-owned home: what each owner has put in, shares now and over time, loans, upcoming obligations, set-aside buckets, recent joint-account activity. Example figures until the data behind each section is built (v1.15.2–v1.15.7) | v1.15.1 |
-| **Work** | Shared household work: the first view (priorities, decisions due, what is mine, what waits, firm dues), project and decision pages, forms, and the review of agent changes. Always in the navigation (v1.19.1; before, only while the tracker was open) | v1.17.5 |
-| **Upload** | CSV import: preview, confirm, re-upload. Drag-and-drop in v0.8.x | v0.1.1 |
-| **Settings** | Person config, category-to-group mappings, adjustment accounts, theme | v0.1.3 |
+| **Ownership** | The co-owned home: what each owner has put in, shares now and over time, loans, upcoming obligations, set-aside buckets, recent joint-account activity. Then Plan by area, each area's plan figures and trend (the Areas page before v1.20.0), and House setup (in Settings before v1.20.0). At `/ownership`; the House page at `/house` before v1.20.0 | v1.15.1 |
+| **Upload** | CSV import: preview, confirm, re-upload. Drag-and-drop in v0.8.x. Accounts and Settlement Merchants at its foot (v1.20.0; before, in Settings) | v0.1.1 |
+
+**Home**, the shared household work, its pages under `/work`:
+
+| Page | Purpose | Ships in |
+|---|---|---|
+| **Overview** | The first view: priorities, decisions due, what is mine, what waits, firm dues. Project and decision pages open from it and are not in the menu | v1.17.5 |
+| **Agent changes** | The review of agent changes, with undo (`/work/review`) | v1.17.5 |
+| **People and firms** | The parties, grouped by kind, and the places (`/work/records`) | v1.17.5 |
+| **Places** | Each place with its open items by state (`/work/places`) | v1.17.9 |
+
+**In neither tier:**
+
+| Page | Purpose | Ships in |
+|---|---|---|
+| **Settings** | Account (appearance, chat personality, security, Monarch export, and both people's names), Tokens, and System. The Account page at `/account` folds in here (v1.20.0) | v0.1.3 |
 | **Ask** *(panel)* | Chat assistant — natural language queries about spending, budgets, settlements. Right-edge panel on desktop, full-screen page on mobile. Optional (requires API key). | v1.5.0 |
 
 The Dashboard has no date picker — it's a "now" view where each card owns its own temporal context (settlement shows the active month, stats show year-to-date, history shows trends). Other pages have their own date selectors as needed.
@@ -113,7 +128,7 @@ Each person has their own login.
 
 **US-AUTH-2** (v1.15.6): As a partner, I want to sign in with my Apple ID, so that I don't type a password.
 
-- Given I'm logged in, when I enter my password, choose "Link Apple ID", under Account → Security and approve at Apple, then my Apple ID is linked
+- Given I'm logged in, when I enter my password, choose "Link Apple ID", under Account → Security and approve at Apple, then my Apple ID is linked (v1.20.0: Settings → Security; `/account` is gone)
 - Given a wrong password, then linking does not start
 - Given my Apple ID is linked, when I choose "Sign in with Apple" on the login screen, then I'm logged in
 - Given an Apple ID nobody has linked, then signing in with it is refused with a message to log in with my password and link it first; it never creates a person
@@ -136,7 +151,7 @@ Each person has their own login.
 
 **US-AUTH-5**: As a partner, I want to log out everywhere, so that a lost device or a session I don't recognize stops working.
 
-- Given I choose "Log Out Everywhere" under Account → Security, then every device I'm logged in on is logged out, this one included, and I see the login screen
+- Given I choose "Log Out Everywhere" under Account → Security (v1.20.0: Settings → Security), then every device I'm logged in on is logged out, this one included, and I see the login screen
 - Given I log out everywhere, then my Apple ID is unlinked, and this device, if it was known, stays known for my next login
 - Given my partner's sessions, then they are unaffected
 
@@ -453,7 +468,7 @@ Are we on track for the month and the year? The couple reviews this together.
 
 **US-BUDGET-4** (v0.9.x): As a partner, I want certain categories to include personal spending so we see total spending across both of us.
 
-- Given the Settings page (category management), then I can toggle "Include personal spending" per category
+- Given the Settings page (category management), then I can toggle "Include personal spending" per category (v1.20.0: Budget → Category Groups)
 - Given a category with personal spending included, then its budget totals reflect all transactions — household and personal
 - Given a category without the toggle, then only household transactions count (tagged `shared`, `household`, or person-name)
 - Given the toggle, then settlement math is unaffected — only budget reporting changes
@@ -582,7 +597,7 @@ Setup and maintenance tasks that happen occasionally, not monthly.
 
 **US-CONFIG-1**: As a partner, I want to manage category-to-group mappings so new Monarch categories get assigned correctly.
 
-- Given the Settings page, then I see category groups with their mapped categories
+- Given the Settings page, then I see category groups with their mapped categories (v1.20.0: on the Budget page, under Category Groups)
 - Given a new category appears after upload, then I can assign it to a group
 - Given an existing mapping, then I can move a category to a different group
 
@@ -598,7 +613,7 @@ Setup and maintenance tasks that happen occasionally, not monthly.
 
 **US-CONFIG-4** (v1.2.2): As a partner, I want to configure which merchants we use for settlement payments so the app can find matching transactions.
 
-- Given the Settings page, then I see a "Settlement merchants" section with configured merchants (seeded with Venmo, Zelle, Cash App)
+- Given the Settings page, then I see a "Settlement merchants" section with configured merchants (seeded with Venmo, Zelle, Cash App) (v1.20.0: on the Upload page)
 - Given I add a merchant (name + pattern), then it appears in the list and is used for candidate matching on the Settle Up page
 - Given I delete a merchant, then it's no longer used for matching
 - Given I record a settlement, then the method dropdown is populated from configured merchants (plus "Other" as a freeform fallback)
@@ -607,7 +622,7 @@ Setup and maintenance tasks that happen occasionally, not monthly.
 
 **US-ACCOUNT-1** (v1.15.2): As a partner, I want to mark a Monarch account as joint, so that its rows stop being either of our personal spending.
 
-- Given Settings → Accounts, then I see each account label seen in uploads and whether it is joint
+- Given Settings → Accounts, then I see each account label seen in uploads and whether it is joint (v1.20.0: Upload → Accounts)
 - Given I mark a label joint, then a joint account is created and rows both of us already imported under that label lose their payer, default to 50/50 shares (a hand-set split is carried into the owner shares), and leave settlement
 - Given both of us imported the same joint row, then after marking they collapse to one row (the older upload's is kept)
 - Given I unmark a joint account, then its rows return to the uploader who imported them, by upload provenance
@@ -615,25 +630,25 @@ Setup and maintenance tasks that happen occasionally, not monthly.
 
 **US-CONFIG-5** (v1.12.x): As a partner, I want credit card payments and account transfers to stop counting as spending, because the purchases they pay for were already counted.
 
-- Given Settings → Category Groups, then each group shows whether it counts as Spending or is a Transfer, and I can switch it; a Transfer group shows a "Transfer" pill and the caption "Excluded from spending, budgets, and settlement"
+- Given Settings → Category Groups (v1.20.0: Budget → Category Groups), then each group shows whether it counts as Spending or is a Transfer, and I can switch it; a Transfer group shows a "Transfer" pill and the caption "Excluded from spending, budgets, and settlement"
 - Given a Transfer group, then none of its rows appear in Budget, Dashboard, Insights, or reconciliation totals, in any scope, and both legs of a card payment are excluded
 - Given a Transfer group, then it has no Budget row, adding a budget to it is rejected, and a group that still has budgets cannot be switched to Transfer
 - Given the seeded "Transfer" group (Transfer, Credit Card Payment, Balance Adjustment), then it is a Transfer group on deploy without a settings visit
 - Given a Transfer row on the Transactions page, then it is listed under All with a "Transfer" badge and left out of the In view total; Household / Personal / Spotted omit it
 - Given a Venmo leg categorized as a transfer, then Settle Up still offers it as a settlement candidate
 - Given a transfer that is really an expense, then I change that row's category to a spending category in the editor, as today
-- Given Settings → Category Groups, then a group can also count as Income (paychecks, dividends); an Income group shows an "Income" pill and the same caption, its rows are excluded from spending, budgets, and settlement in every scope, and the seeded "Income" group is Income on deploy (v1.13.3)
+- Given Settings → Category Groups (v1.20.0: Budget → Category Groups), then a group can also count as Income (paychecks, dividends); an Income group shows an "Income" pill and the same caption, its rows are excluded from spending, budgets, and settlement in every scope, and the seeded "Income" group is Income on deploy (v1.13.3)
 - Given an Income row on the Transactions page, then it is listed under All with an "Income" badge, left out of the In view total, and never enters My Spending as a negative expense (v1.13.3)
 
 ### The House
 
-The co-owned home on its own page. Every figure is computed in Python and served by one endpoint; the browser does no arithmetic. Until the data behind each section is built (v1.15.2–v1.15.7), the figures are examples for Alice and Bob.
+The co-owned home on its own page. Every figure is computed in Python and served by one endpoint; the browser does no arithmetic. Until the data behind each section is built (v1.15.2–v1.15.7), the figures are examples for Alice and Bob. (v1.20.0: the House page is the Ownership page, at `/ownership`, in the Money tier; "House →" below names its sections.)
 
 **US-HOUSE-1** (v1.15.1): As a co-owner, I want a House page in the app's navigation, so that I can open the home's finances from anywhere.
 
-- Given the desktop sidebar, then House appears after Insights
-- Given a phone, then the bottom bar still has five tabs and House is in the More sheet
-- Given I open `/house`, then the page loads with all six sections
+- Given the desktop sidebar, then House appears after Insights (v1.20.0: Ownership, in the Money tier, after Insights)
+- Given a phone, then the bottom bar still has five tabs and House is in the More sheet (v1.20.0: four tabs and More; Ownership is in the More sheet)
+- Given I open `/house`, then the page loads with all six sections (v1.20.0: `/ownership`, with Plan by area and House setup after them; `/house` lands where any unknown path does)
 
 **US-HOUSE-2** (v1.15.1): As a co-owner, I want to see what each of us has put in, so that I know where we each stand.
 
@@ -682,8 +697,8 @@ The co-owned home on its own page. Every figure is computed in Python and served
 
 **US-HOUSE-9** (v1.15.4): As a co-owner, I want to set up the home in Settings, so that the House page knows what counts toward our shares.
 
-- Given no asset exists, then the House page says to set it up in Settings → House
-- Given the Settings → House form, when I save the home's name, the contribution kinds that qualify, the necessary-repair threshold, and the bank balance last read from the bank with its date, then they persist and the House page uses them
+- Given no asset exists, then the House page says to set it up in Settings → House (v1.20.0: the Ownership page links to its own House setup section)
+- Given the Settings → House form (v1.20.0: Ownership → House setup), when I save the home's name, the contribution kinds that qualify, the necessary-repair threshold, and the bank balance last read from the bank with its date, then they persist and the House page uses them
 - Given an asset exists, then saving again updates it; there is one asset per couple
 
 **US-HOUSE-10** (v1.15.4): As a co-owner, I want to tag a row `share:<kind>` and see each owner's capital and share percentage, so that ownership follows what each of us put in.
@@ -702,7 +717,7 @@ The co-owned home on its own page. Every figure is computed in Python and served
 - Given House → Record a credit, when I enter the date, amount, owner split, kind, description, a document reference, and an account name (default "Escrow"), then the credit appears in the shares
 - Given a missed payment one owner covered for both, when I record it as a credit with owner shares 100/0, then the whole amount credits the owner who covered it
 - Given an account name that is a Monarch account's label, when I record a credit to it, then it is refused; the hand-entered account's name must not be a Monarch account label
-- Given the hand-entered account in Settings → Accounts, then it shows as joint and cannot be unmarked
+- Given the hand-entered account in Settings → Accounts, then it shows as joint and cannot be unmarked (v1.20.0: Upload → Accounts)
 - Given a recorded credit, when I delete it, then the credit is gone from the shares
 - Given a recorded credit, then it never enters settlement or budgets and does not appear in Upload history
 - Given a payment already in an owner's Monarch import, then I tag it there instead of entering it twice
@@ -969,7 +984,7 @@ A natural language assistant for quick answers without page-hopping. Optional �
 
 **US-CHAT-12** (v1.5.x): As a partner, I want to choose between chat personalities so I can pick the tone I prefer.
 
-- Given the Account page, then I see a "Chat personality" selector alongside the theme toggle
+- Given the Account page, then I see a "Chat personality" selector alongside the theme toggle (v1.20.0: on the Settings page)
 - Given I select "Fiona" (default), then chat responses use Fiona's warm Southern CPA voice
 - Given I select "Standard", then chat responses use a neutral, minimal-personality tone
 - Given I change my voice, then my next chat message uses the new voice (no page refresh needed — the system prompt rebuilds per request)
@@ -1100,10 +1115,10 @@ A natural language assistant for quick answers without page-hopping. Optional �
 
 | Step | Screen | Action | Result |
 |---|---|---|---|
-| 1 | Settings | Navigate to Settings | Sections: Theme, Categories, People |
+| 1 | Settings | Navigate to Settings | Sections: Appearance, Security, Monarch Export, People, Tokens (v1.20.0: Category Groups are on Budget) |
 | 2 | Settings | Toggle theme to Dark | App switches immediately |
-| 3 | Settings | See "Unmapped: Coffee Shops & Treats" | New category from recent upload |
-| 4 | Settings | Assign to "Food & Dining" group | Mapping saved |
+| 3 | Budget | See "Unmapped: Coffee Shops & Treats" under Category Groups | New category from recent upload |
+| 4 | Budget | Assign to "Food & Dining" group | Mapping saved |
 | 5 | Settings | Set adjustment account: "Shared Adjustments" | Enables export on Transactions page |
 
 ### Journey 6: First-Time Budget Setup

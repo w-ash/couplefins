@@ -119,7 +119,7 @@ test("the monthly ritual, from upload to a locked month", async ({
   await test.step("Alice budgets Food & Dining and sees October's spending", async () => {
     await alice.goto("/budget?year=2026&month=10");
     await alice.getByRole("button", { name: "Add budget" }).click();
-    await alice.getByLabel("Category group").fill("Food");
+    await alice.getByLabel("Category group", { exact: true }).fill("Food");
     await alice.getByRole("option", { name: "Food & Dining" }).click();
     await alice.getByLabel("Monthly amount").fill("400");
     await alice.getByRole("button", { name: "Save Budget" }).click();

@@ -5,6 +5,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { ChatEdgeTab } from "@/components/chat/ChatEdgeTab";
 import { Spinner } from "@/components/PageStates";
 import { Sidebar } from "@/components/Sidebar";
+import { TierSwitch } from "@/components/TierSwitch";
 import { TokenExpiryBanner } from "@/components/TokenExpiryBanner";
 import { useFeatures } from "@/hooks/useFeatures";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
@@ -49,15 +50,20 @@ export function AppLayout() {
       <div className="hidden md:flex">
         <Sidebar />
       </div>
-      <main
-        id="main-content"
-        className="min-w-0 flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
-      >
-        <TokenExpiryBanner />
-        <Suspense fallback={<Loading />}>
-          <Outlet />
-        </Suspense>
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="border-b border-border bg-card px-4 py-2 md:hidden">
+          <TierSwitch />
+        </header>
+        <main
+          id="main-content"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
+        >
+          <TokenExpiryBanner />
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
       {chatAvailable &&
         (isPanelOpen ? (
           <div className="hidden w-96 shrink-0 border-l border-border bg-card md:flex">
