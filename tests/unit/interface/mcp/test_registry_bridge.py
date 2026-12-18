@@ -50,10 +50,10 @@ class TestExposure:
     def test_home_tools_stay_off_the_stdio_server(self) -> None:
         home_tool_names = {s.name for s in REGISTRY if s.home_tool}
         assert {
-            "search_work",
-            "get_work_item",
-            "update_work_item",
-            "add_work_item",
+            "search_items",
+            "get_item",
+            "update_item",
+            "add_item",
         } <= home_tool_names
         assert not home_tool_names & {s.name for s in exposed_specs()}
 

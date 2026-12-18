@@ -242,7 +242,7 @@ History window. The nightly dumps cover what falls outside that window. Record t
 project's setting here when it changes: 6 hours (21,600 seconds), as read with
 `neonctl projects list` on 2026-12-11.
 
-**Restore test.** Monthly, and before each version with a tracker migration ships:
+**Restore test.** Monthly, and before each version with a Home migration ships:
 
 ```bash
 scripts/restore-test.sh                   # Neon if NEON_API_KEY is set, else local
@@ -260,7 +260,7 @@ scratch branch also expires after a day.
 
 ## Unsetting `TRACKER__OPEN` (after the v1.19.1 deploy)
 
-v1.19.1 removes the `TRACKER__OPEN` setting: the tracker is always open. Production
+v1.19.1 removes the `TRACKER__OPEN` setting: every write is allowed. Production
 still has the Fly secret; the app ignores it (unknown settings are ignored). After the
 v1.19.1 deploy reports `version` 1.19.1 and `schema_ok: true` on `/api/v1/health`:
 
@@ -268,6 +268,25 @@ v1.19.1 deploy reports `version` 1.19.1 and `schema_ok: true` on `/api/v1/health
 fly secrets unset TRACKER__OPEN   # the machine restarts
 curl -s https://couplefins.com/api/v1/health   # version 1.19.1, schema_ok true
 ```
+
+## The agents' connector (the v1.20.0 deploy)
+
+v1.20.0 renames the ext routes, the scopes, and the agent tools (`docs/ext-api.md`,
+"Before and after v1.20.0"). The `/mcp` URL stays, but claude.ai keeps a connector
+tool's permission by the tool's name, so each renamed tool starts from the default.
+
+1. Deploy when the other partner is unlikely to be using Claude: a call to an old tool
+   name answers `NOT_FOUND`.
+2. Merge the sync job's and the agents' changes for the new paths, scopes, and tool
+   names at the same time as the deploy. Until they land, the sync job's calls fail and
+   the agents call tools that no longer exist.
+3. Right after the deploy, on the other partner's laptop, open the connector's page in
+   claude.ai and confirm it lists the new tool names (`search_items`, `get_item`, and
+   the rest). If it lists the old ones, remove the connector and add it again with the
+   same token.
+4. Set the permissions by group: the read-only tools (`search_items`, `get_item`,
+   `list_captures`, `list_phases`) Always allow, and the write tools Always ask. Then
+   open each tool and check its setting.
 
 ## Configuration reference
 

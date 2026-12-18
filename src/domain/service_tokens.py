@@ -4,7 +4,7 @@ Format: ``cfns_`` (product ``cfn``, type ``s`` for service), 32 random base62 ch
 and a 6-character base62 CRC32 of those 32, the layout GitHub documents for its tokens.
 A token with a bad checksum is refused before any database read.
 
-Scopes name a resource and an action (``tracker:read``). A token has one role, fixed at
+Scopes name a resource and an action (``home:read``). A token has one role, fixed at
 creation, and holds exactly that role's scopes as they are now: scopes follow the role
 and are not stored per token.
 """
@@ -86,37 +86,37 @@ ROLES: dict[str, RoleSpec] = {
     "sync": RoleSpec(
         name="sync",
         description=(
-            "The sync job on the Mac: the read-only copy, the daily notice and its "
-            "replies, the ledger read, and the plan model's push. It runs unattended: "
-            "choose the long-lived expiry and keep it in the Keychain."
+            "The sync job on the Mac: the read-only copy of Home, the daily notice and "
+            "its replies, the money read, and the plan model's push. It runs "
+            "unattended: choose the long-lived expiry and keep it in the Keychain."
         ),
         scopes=(
-            "tracker:read",
-            "tracker:export",
+            "home:read",
+            "home:export",
             "notices:read",
             "notices:reply",
-            "finance:read",
-            "snapshots:write",
+            "money:read",
+            "money:write",
         ),
     ),
     "agent-read": RoleSpec(
         name="agent-read",
         description=(
-            "An agent that only reads the tracker through the MCP endpoint, acting "
-            "for one person."
+            "An agent that only reads Home through the MCP endpoint, acting for one "
+            "person."
         ),
-        scopes=("tracker:read",),
+        scopes=("home:read",),
         for_person=True,
     ),
     "agent-write": RoleSpec(
         name="agent-write",
         description=(
-            "An agent that writes the tracker through the MCP endpoint, acting for "
+            "An agent that reads and writes Home through the MCP endpoint, acting for "
             "one person; each change applies at once and its owner can undo it. "
             "Agents that share one token tell their changes apart by a "
             "self-declared label."
         ),
-        scopes=("tracker:read", "tracker:write"),
+        scopes=("home:read", "home:write"),
         for_person=True,
     ),
 }

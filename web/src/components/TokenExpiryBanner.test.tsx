@@ -8,7 +8,7 @@ const expiring = {
   id: "t-1",
   name: "nightly-sync",
   role: "sync",
-  scopes: ["tracker:read"],
+  scopes: ["home:read"],
   for_person_id: null,
   note: "",
   last_four: "a1b2",

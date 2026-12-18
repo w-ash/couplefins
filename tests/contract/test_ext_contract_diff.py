@@ -169,5 +169,5 @@ def test_removing_a_read_api_field_from_the_snapshot_fails() -> None:
     problems = non_additive_changes(snapshot, new)
 
     assert problems == [
-        "GET /api/ext/v1/transactions 200.transactions[].amount: field removed"
+        "GET /api/ext/v1/money/transactions 200.transactions[].amount: field removed"
     ]

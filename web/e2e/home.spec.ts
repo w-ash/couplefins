@@ -88,7 +88,7 @@ async function tool(
 
 /** The agent's handle for an item, found by its title; it stays out of every page. */
 async function agentRef(title: string): Promise<string> {
-  const found = (await tool("search_work", { query: title })) as {
+  const found = (await tool("search_items", { query: title })) as {
     items: { ref: string; title: string }[];
   };
   const item = found.items.find((i) => i.title === title);
@@ -374,14 +374,14 @@ for (const vp of VIEWPORTS) {
       const padTitle = data.t("Pour the pad");
       const ref = await agentRef(padTitle);
       // A title change and a status change both apply at once.
-      await tool("update_work_item", {
+      await tool("update_item", {
         item: ref,
         changes: { title: data.t("Level the pad") },
         why: data.t("Renamed in the builder's mail"),
         source: "builder's mail",
         dry_run: false,
       });
-      await tool("update_work_item", {
+      await tool("update_item", {
         item: ref,
         changes: { status: "on_hold" },
         why: data.t("Rain all week"),
@@ -417,7 +417,7 @@ for (const vp of VIEWPORTS) {
       await expect(agent).not.toContainText(data.t("Rain all week"));
 
       // Someone changed the field since: no Undo, and the page shows both values.
-      await tool("update_work_item", {
+      await tool("update_item", {
         item: ref,
         changes: { lead_time_days: 3 },
         why: data.t("Supplier lead time"),
@@ -467,12 +467,12 @@ for (const vp of VIEWPORTS) {
         agent_label: "helper",
         dry_run: false,
       };
-      await tool("add_work_blocker", {
+      await tool("add_blocker", {
         ...said,
         blocker: await agentRef(data.t("Buy the screws")),
         why: "The screws come first",
       });
-      await tool("update_work_item", {
+      await tool("update_item", {
         ...said,
         changes: { status: "dropped" },
         why: "Alice asked to remove it",
@@ -545,7 +545,7 @@ for (const vp of VIEWPORTS) {
         .getByRole("listitem")
         .filter({ hasText: data.t("Fence quote") });
       await expect(quote).not.toContainText("On hold");
-      await tool("update_work_item", {
+      await tool("update_item", {
         item: await agentRef(data.t("Fence quote")),
         changes: { status: "on_hold" },
         why: "The firm is closed for the holidays",

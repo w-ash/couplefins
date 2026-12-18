@@ -52,7 +52,7 @@ async def _setup(client: AsyncClient) -> tuple[CookieAuth, Bearer, str]:
     )
     assert task.status_code == 201, task.text
     writer = await agent_token(client, auth, alice, write=True)
-    found = await call(client, writer, "search_work", query="Level the base")
+    found = await call(client, writer, "search_items", query="Level the base")
     return auth, writer, found["items"][0]["ref"]
 
 
@@ -68,10 +68,10 @@ class TestParties:
         async with mcp_app() as client:
             auth, writer, _ = await _setup(client)
             group = await call(
-                client, writer, "set_work_party", name="Builders", kind="group", **SAID
+                client, writer, "set_party", name="Builders", kind="group", **SAID
             )
             added = await call(
-                client, writer, "set_work_party", name="Oak Fence Co", kind="firm",
+                client, writer, "set_party", name="Oak Fence Co", kind="firm",
                 other_names=["Oak Fencing"], member_of="builders",
                 agent_label="morning-check", **SAID,
             )  # fmt: skip
@@ -96,12 +96,12 @@ class TestParties:
         async with mcp_app() as client:
             auth, writer, _ = await _setup(client)
             added = await call(
-                client, writer, "set_work_party", name="Oak Fence Co", kind="firm",
+                client, writer, "set_party", name="Oak Fence Co", kind="firm",
                 other_names=["Oak Fencing"], **SAID,
             )  # fmt: skip
             party_id = added["party"]["id"]
             changed = await call(
-                client, writer, "set_work_party", party="oak fencing",
+                client, writer, "set_party", party="oak fencing",
                 name="Oak Fence Company", **SAID,
             )  # fmt: skip
             assert changed["added"] is False
@@ -117,20 +117,20 @@ class TestParties:
         async with mcp_app() as client:
             auth, writer, _ = await _setup(client)
             first = await call(
-                client, writer, "set_work_party", name="Oak Fence Co", kind="firm",
+                client, writer, "set_party", name="Oak Fence Co", kind="firm",
                 other_names=["Oak Fencing"], **SAID,
             )  # fmt: skip
             again = await call(
-                client, writer, "set_work_party", name=" oak fencing ", kind="firm",
+                client, writer, "set_party", name=" oak fencing ", kind="firm",
                 **SAID,
             )  # fmt: skip
             assert again["code"] == "VALIDATION_ERROR"
             assert first["party"]["id"] in again["error"]
             other = await call(
-                client, writer, "set_work_party", name="Pine Ltd", kind="firm", **SAID
+                client, writer, "set_party", name="Pine Ltd", kind="firm", **SAID
             )
             renamed = await call(
-                client, writer, "set_work_party", party=other["party"]["id"],
+                client, writer, "set_party", party=other["party"]["id"],
                 other_names=["Oak Fence Co"], **SAID,
             )  # fmt: skip
             assert renamed["code"] == "VALIDATION_ERROR"
@@ -139,15 +139,13 @@ class TestParties:
     async def test_a_group_inside_itself_is_refused(self) -> None:
         async with mcp_app() as client:
             _, writer, _ = await _setup(client)
+            await call(client, writer, "set_party", name="Crew", kind="group", **SAID)
             await call(
-                client, writer, "set_work_party", name="Crew", kind="group", **SAID
-            )
-            await call(
-                client, writer, "set_work_party", name="Team", kind="group",
+                client, writer, "set_party", name="Team", kind="group",
                 member_of="Crew", **SAID,
             )  # fmt: skip
             looped = await call(
-                client, writer, "set_work_party", party="Crew", member_of="Team",
+                client, writer, "set_party", party="Crew", member_of="Team",
                 **SAID,
             )  # fmt: skip
             assert looped["code"] == "VALIDATION_ERROR"
@@ -169,12 +167,12 @@ class TestParties:
                 )
                 assert response.status_code == 201, response.text
             out = await call(
-                client, writer, "set_work_party", party="Alex", kind="firm", **SAID
+                client, writer, "set_party", party="Alex", kind="firm", **SAID
             )
             assert out["code"] == "VALIDATION_ERROR"
             assert "give the party's id" in out["error"]
             missing = await call(
-                client, writer, "set_work_party", party="Nobody", kind="firm", **SAID
+                client, writer, "set_party", party="Nobody", kind="firm", **SAID
             )
             assert missing["code"] == "NOT_FOUND"
 
@@ -184,22 +182,22 @@ class TestRecordFields:
         async with mcp_app() as client:
             auth, writer, _ = await _setup(client)
             alice = (await client.get("/api/v1/persons/", auth=auth)).json()[0]["id"]
-            await call(client, writer, "set_work_party", name="Oak Fence Co",
+            await call(client, writer, "set_party", name="Oak Fence Co",
                        kind="firm", **SAID)  # fmt: skip
-            await call(client, writer, "set_work_party", name="Dana", kind="person",
+            await call(client, writer, "set_party", name="Dana", kind="person",
                        **SAID)  # fmt: skip
             out = await call(
-                client, writer, "set_work_party", party="oak fence co",
+                client, writer, "set_party", party="oak fence co",
                 trade="  Fencing ", license="L-1", reach_by="Dana",
                 referred_by="Dana", **SAID,
             )  # fmt: skip
             party = out["party"]
             assert (party["trade"], party["license"]) == ("Fencing", "L-1")
             assert party["reach_by"]["name"] == party["referred_by"]["name"] == "Dana"
-            me = await call(client, writer, "set_work_party", party="Dana",
+            me = await call(client, writer, "set_party", party="Dana",
                             person_id=alice, **SAID)  # fmt: skip
             assert me["party"]["person_id"] == alice
-            cleared = await call(client, writer, "set_work_party", party="Oak Fence Co",
+            cleared = await call(client, writer, "set_party", party="Oak Fence Co",
                                  trade="", reach_by=None, **SAID)  # fmt: skip
             assert cleared["party"]["trade"] is None
             assert cleared["party"]["reach_by"] is None
@@ -215,7 +213,7 @@ class TestRecordFields:
         async with mcp_app() as client:
             _, writer, _ = await _setup(client)
             out = await call(
-                client, writer, "set_work_party", name="Oak", kind="firm",
+                client, writer, "set_party", name="Oak", kind="firm",
                 person_id="00000000-0000-0000-0000-000000000009", **SAID,
             )  # fmt: skip
             assert out["code"] == "NOT_FOUND"
@@ -223,10 +221,10 @@ class TestRecordFields:
     async def test_sets_a_places_area_at_once(self) -> None:
         async with mcp_app() as client:
             auth, writer, _ = await _setup(client)
-            added = await call(client, writer, "set_work_place", name="Yard",
+            added = await call(client, writer, "set_place", name="Yard",
                                area_key=" yard ", **SAID)  # fmt: skip
             assert added["place"]["area_key"] == "yard"
-            cleared = await call(client, writer, "set_work_place", place="Yard",
+            cleared = await call(client, writer, "set_place", place="Yard",
                                  area_key="", **SAID)  # fmt: skip
             assert cleared["place"]["area_key"] is None
             stored = (await _read_all(client, auth))["places"]
@@ -237,9 +235,9 @@ class TestPlaces:
     async def test_adds_and_changes_a_place(self) -> None:
         async with mcp_app() as client:
             auth, writer, _ = await _setup(client)
-            house = await call(client, writer, "set_work_place", name="House", **SAID)
+            house = await call(client, writer, "set_place", name="House", **SAID)
             kitchen = await call(
-                client, writer, "set_work_place", name="Kitchen", part_of="House",
+                client, writer, "set_place", name="Kitchen", part_of="House",
                 **SAID,
             )  # fmt: skip
             assert kitchen["place"]["part_of"] == {
@@ -247,7 +245,7 @@ class TestPlaces:
                 "name": "House",
             }
             moved = await call(
-                client, writer, "set_work_place", place="Kitchen", part_of=None,
+                client, writer, "set_place", place="Kitchen", part_of=None,
                 other_names=["Galley"], **SAID,
             )  # fmt: skip
             assert moved["place"]["part_of"] is None
@@ -255,7 +253,7 @@ class TestPlaces:
             stored = {p["name"]: p for p in (await _read_all(client, auth))["places"]}
             assert stored["Kitchen"]["part_of_id"] is None
             looped = await call(
-                client, writer, "set_work_place", place="House", part_of="House",
+                client, writer, "set_place", place="House", part_of="House",
                 **SAID,
             )  # fmt: skip
             assert looped["code"] == "VALIDATION_ERROR"
@@ -264,7 +262,7 @@ class TestPlaces:
         async with mcp_app() as client:
             auth, writer, _ = await _setup(client)
             said = {**SAID, "dry_run": True}
-            dry = await call(client, writer, "set_work_place", name="Attic", **said)
+            dry = await call(client, writer, "set_place", name="Attic", **said)
             assert dry == {
                 "dry_run": True,
                 "added": True,
@@ -281,28 +279,28 @@ class TestPlaces:
     @pytest.mark.parametrize(
         ("tool", "arguments", "message"),
         [
-            ("set_work_party", {"name": "X"}, "needs kind"),
-            ("set_work_place", {}, "needs name"),
-            ("set_work_place", {"place": "Attic"}, "at least one field"),
-            ("set_work_place", {"place": "Attic", "name": None}, "cannot be null"),
-            ("set_work_place", {"name": "Attic", "area_key": "a\nb"}, "area_key"),
-            ("set_work_party", {"name": "X", "kind": "firm", "trade": "t\nu"}, "trade"),
+            ("set_party", {"name": "X"}, "needs kind"),
+            ("set_place", {}, "needs name"),
+            ("set_place", {"place": "Attic"}, "at least one field"),
+            ("set_place", {"place": "Attic", "name": None}, "cannot be null"),
+            ("set_place", {"name": "Attic", "area_key": "a\nb"}, "area_key"),
+            ("set_party", {"name": "X", "kind": "firm", "trade": "t\nu"}, "trade"),
             (
-                "set_work_party",
+                "set_party",
                 {"name": "X", "kind": "firm", "person_id": "x"},
                 "person_id",
             ),
-            ("set_work_party", {"name": "X", "kind": "boss"}, "kind"),
-            ("set_work_place", {"name": "   "}, "name"),
-            ("set_work_place", {"name": "A\nB"}, "name"),
+            ("set_party", {"name": "X", "kind": "boss"}, "kind"),
+            ("set_place", {"name": "   "}, "name"),
+            ("set_place", {"name": "A\nB"}, "name"),
             (
-                "set_work_place",
+                "set_place",
                 {"name": "A", "other_names": ["x\nKitchen"]},
                 "other_names.0",
             ),
-            ("set_work_place", {"name": "A", "other_names": [" "]}, "other_names.0"),
-            ("set_work_place", {"place": " "}, "place"),
-            ("add_work_place", {"item": "W-1"}, "place"),
+            ("set_place", {"name": "A", "other_names": [" "]}, "other_names.0"),
+            ("set_place", {"place": " "}, "place"),
+            ("add_item_place", {"item": "W-1"}, "place"),
         ],
     )
     async def test_a_bad_argument_is_refused(
@@ -320,30 +318,28 @@ class TestItemPlaces:
         async with mcp_app() as client:
             auth, writer, ref = await _setup(client)
             await call(
-                client, writer, "set_work_place", name="Garden",
+                client, writer, "set_place", name="Garden",
                 other_names=["Yard"], **SAID,
             )  # fmt: skip
             dry = await call(
-                client, writer, "add_work_place", item=ref, place="yard",
+                client, writer, "add_item_place", item=ref, place="yard",
                 **{**SAID, "dry_run": True},
             )  # fmt: skip
             assert dry["would_place"] is True
-            assert (await call(client, writer, "get_work_item", item=ref))[
-                "places"
-            ] == []
+            assert (await call(client, writer, "get_item", item=ref))["places"] == []
             for _ in range(2):
                 placed = await call(
-                    client, writer, "add_work_place", item=ref, place="yard", **SAID
+                    client, writer, "add_item_place", item=ref, place="yard", **SAID
                 )
                 assert placed["placed"] is True
                 assert placed["place"]["name"] == "Garden"
-            item = await call(client, writer, "get_work_item", item=ref)
+            item = await call(client, writer, "get_item", item=ref)
             assert item["places"] == ["Garden"]
             ended = await call(
-                client, writer, "end_work_place", item=ref, place="Garden", **SAID
+                client, writer, "end_item_place", item=ref, place="Garden", **SAID
             )
             assert ended["ended"] is True
-            item = await call(client, writer, "get_work_item", item=ref)
+            item = await call(client, writer, "get_item", item=ref)
             assert item["places"] == []
             changes = [h for h in item["history"] if h["field"] == "place"]
             assert [(h["old"], h["new"]) for h in changes] == [
@@ -368,21 +364,21 @@ class TestItemPlaces:
         async with mcp_app() as client:
             _, writer, ref = await _setup(client)
             out = await call(
-                client, writer, "add_work_place", item=ref, place="Moon", **SAID
+                client, writer, "add_item_place", item=ref, place="Moon", **SAID
             )
             assert out["code"] == "NOT_FOUND"
-            await call(client, writer, "set_work_place", name="Garden", **SAID)
+            await call(client, writer, "set_place", name="Garden", **SAID)
             out = await call(
-                client, writer, "end_work_place", item="W-999", place="Garden", **SAID
+                client, writer, "end_item_place", item="W-999", place="Garden", **SAID
             )
             assert out["code"] == "NOT_FOUND"
 
 
 TOOLS: dict[str, Callable[[str], dict[str, object]]] = {
-    "set_work_party": lambda _: {"name": "Oak Fence Co", "kind": "firm"},
-    "set_work_place": lambda _: {"name": "Garden"},
-    "add_work_place": lambda ref: {"item": ref, "place": "Garden"},
-    "end_work_place": lambda ref: {"item": ref, "place": "Garden"},
+    "set_party": lambda _: {"name": "Oak Fence Co", "kind": "firm"},
+    "set_place": lambda _: {"name": "Garden"},
+    "add_item_place": lambda ref: {"item": ref, "place": "Garden"},
+    "end_item_place": lambda ref: {"item": ref, "place": "Garden"},
 }
 
 
@@ -393,7 +389,7 @@ async def test_agent_read_is_refused(tool: str) -> None:
         reader = await agent_token(client, auth, persons[0]["id"], write=False)
         out = await call(client, reader, tool, **TOOLS[tool]("W-1"), **SAID)
         assert out == {
-            "error": f"This token lacks the tracker:write scope for {tool}",
+            "error": f"This token lacks the home:write scope for {tool}",
             "code": "FORBIDDEN",
         }
 
@@ -401,9 +397,9 @@ async def test_agent_read_is_refused(tool: str) -> None:
 async def test_names_are_trimmed() -> None:
     async with mcp_app() as client:
         _, writer, _ = await _setup(client)
-        await call(client, writer, "set_work_place", name="Garden", **SAID)
+        await call(client, writer, "set_place", name="Garden", **SAID)
         out = await call(
-            client, writer, "set_work_place", place=" garden ", name="  Back Yard  ",
+            client, writer, "set_place", place=" garden ", name="  Back Yard  ",
             other_names=[" Yard "], **SAID,
         )  # fmt: skip
         assert out["place"]["name"] == "Back Yard"

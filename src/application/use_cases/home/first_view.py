@@ -7,7 +7,7 @@ The rule, in order; the page shows it as served:
    then Proposed items for the reader to say yes or no to (theirs, or with no owner).
    Other ready or underway work needs no one and shows under its project. The page
    shows five lines and a count of the rest. The reader marks their open task done from
-   its line. The Home count and the daily notice read this section.
+   its line. The Dashboard's Home card and the daily notice read this section.
 2. To decide. Open decisions the reader can make now, those that most tasks wait on
    first: the ones the reader decides alone, and decided ones that wait on the reader's
    confirmation ("Your move"). Shared open decisions (either or both decide) are one
@@ -270,8 +270,8 @@ def _date_needs(read: HomeRead, item: Item) -> bool:
 
 
 def needs(read: HomeRead, item: Item) -> frozenset[UUID]:
-    """The people a task needs now: the one rule for Needs you, the Home count, the
-    daily notice, and its phone list.
+    """The people a task needs now: the one rule for Needs you, the Dashboard's Home
+    card, the daily notice, and its phone list.
 
     A live task (open or on hold, not behind a pending choice) needs the people it
     needs (``needed_by``) when a date of it needs them (``_date_needs``), and needs whoever

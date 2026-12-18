@@ -362,16 +362,18 @@ def new_date(
     )
 
 
-def new_blocker(recorder: ChangeRecorder, item_id: UUID, blocker: Item) -> Blocker:
-    """A new blocker by which ``blocker`` blocks the item, its change recorded. Save
-    the change before the blocker: the blocker names it."""
+def new_blocker(
+    recorder: ChangeRecorder, item_id: UUID, blocking_item: Item
+) -> Blocker:
+    """A new blocker by which ``blocking_item`` blocks the item, its change recorded.
+    Save the change before the blocker: the blocker names it."""
     change = recorder.record(
-        BLOCKER, item_id, "blocked_by", None, format_ref(blocker.ref)
+        BLOCKER, item_id, "blocked_by", None, format_ref(blocking_item.ref)
     )
     return Blocker(
         id=uuid4(),
         item_id=item_id,
-        blocker_id=blocker.id,
+        blocker_id=blocking_item.id,
         added_change_id=change.id if change else None,
         ended_change_id=None,
     )

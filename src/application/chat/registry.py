@@ -98,27 +98,27 @@ async def _handle_delegate_analysis(
 
 REGISTRY: tuple[ToolSpec, ...] = (
     ToolSpec(
-        home_tools.SEARCH_WORK_SCHEMA,
-        home_tools.handle_search_work,
+        home_tools.SEARCH_ITEMS_SCHEMA,
+        home_tools.handle_search_items,
         ("read_home",),
         home_tool=True,
     ),
     ToolSpec(
-        home_tools.GET_WORK_ITEM_SCHEMA,
-        home_tools.handle_get_work_item,
+        home_tools.GET_ITEM_SCHEMA,
+        home_tools.handle_get_item,
         ("find_item", "read_home", "record_history"),
         home_tool=True,
     ),
     ToolSpec(
-        home_tools.UPDATE_WORK_ITEM_SCHEMA,
-        home_tools.handle_update_work_item,
+        home_tools.UPDATE_ITEM_SCHEMA,
+        home_tools.handle_update_item,
         ("update_item",),
         broadcast="home",
         home_tool=True,
     ),
     ToolSpec(
-        home_tools.ADD_WORK_ITEM_SCHEMA,
-        home_tools.handle_add_work_item,
+        home_tools.ADD_ITEM_SCHEMA,
+        home_tools.handle_add_item,
         ("create_item",),
         broadcast="home",
         home_tool=True,
@@ -714,7 +714,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "area_trends",
             "cost_lines_for",
         ),
-        "Views of the Home pages; chat answers the same questions with search_work.",
+        "Views of the Home pages; chat answers the same questions with search_items.",
     ),
     **dict.fromkeys(
         ("preview_csv", "upload_csv", "export_adjustments"),
@@ -763,13 +763,13 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     ),
     **dict.fromkeys(
         ("moved_since", "undo_write"),
-        "Undo of an agent's non-item change, reached through undo_change on the Work"
+        "Undo of an agent's non-item change, reached through undo_change on the Home"
         " page; chat changes an item's fields with update_item.",
     ),
     "item_link": "An item's page, for the links in agents' replies on the remote MCP"
-    " endpoint; chat gives each item's url in search_work and get_work_item.",
+    " endpoint; chat gives each item's url in search_items and get_item.",
     "list_phases": "The phases in order, for agents on the remote MCP endpoint;"
-    " chat reads each project's phase on search_work and get_work_item.",
+    " chat reads each project's phase on search_items and get_item.",
     "undo_counts": "The CLI's count of undone agent changes per token.",
     "undo_done": "The Undo beside a Done just marked on the Home page; chat changes"
     " a status with update_item.",

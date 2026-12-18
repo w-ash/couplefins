@@ -1,4 +1,4 @@
-"""Read API v1 schemas (`/api/ext/v1`, scope `finance:read`).
+"""Read API v1 schemas (`/api/ext/v1/money`, scope `money:read`).
 
 Part of the ext contract: within v1 a field is only ever added. Money is a
 decimal string. `docs/ext-api.md` describes each shape.

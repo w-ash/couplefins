@@ -106,18 +106,18 @@ type _Handler = Callable[[dict[str, object], object], Awaitable[dict[str, object
 @pytest.mark.parametrize(
     ("handler", "tool_input"),
     [
-        (home_tools.handle_get_work_item, {"item": "W-2"}),
-        (home_tools.handle_search_work, {"open_only": False}),
+        (home_tools.handle_get_item, {"item": "W-2"}),
+        (home_tools.handle_search_items, {"open_only": False}),
         (
-            home_tools.handle_update_work_item,
+            home_tools.handle_update_item,
             {"item": "W-2", "title": f"Holes {_PAYLOAD}", "why": f"Asked {_PAYLOAD}"},
         ),
         (
-            home_tools.handle_update_work_item,
+            home_tools.handle_update_item,
             {"item": "W-2", "notes": f"Note {_PAYLOAD}", "why": "Asked"},
         ),
         (
-            home_tools.handle_add_work_item,
+            home_tools.handle_add_item,
             {
                 "type": "task",
                 "title": f"Gate {_PAYLOAD}",
@@ -137,9 +137,9 @@ async def test_user_text_reaches_the_model_only_inside_user_data_tags(
     assert _PAYLOAD not in _unmarked(result)
 
 
-async def test_get_work_item_names_every_marked_field(home_uow: AsyncMock) -> None:
+async def test_get_item_names_every_marked_field(home_uow: AsyncMock) -> None:
     ctx = make_tool_context(ALICE, [ALICE, BOB])
-    result = await home_tools.handle_get_work_item({"item": "W-2"}, ctx)
+    result = await home_tools.handle_get_item({"item": "W-2"}, ctx)
 
     history = cast(list[dict[str, object]], result["history"])
     dates = cast(dict[str, dict[str, object]], result["dates"])
@@ -176,5 +176,5 @@ async def test_search_open_only_leaves_out_settled_decisions(uow: AsyncMock) -> 
     uow.changes.list_all.return_value = []
     uow.changes.last_change_times.return_value = {}
     ctx = make_tool_context(ALICE, [ALICE, BOB])
-    found = await home_tools.handle_search_work({}, ctx)
+    found = await home_tools.handle_search_items({}, ctx)
     assert found["count"] == 2

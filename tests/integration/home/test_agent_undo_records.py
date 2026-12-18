@@ -53,7 +53,7 @@ class TestDates:
             w = await _world(client)
             await _person_date(w, w.ids["Set posts"], "start", "2027-01-04")
             await w.call(
-                "set_work_date",
+                "set_item_date",
                 item=w.refs["Set posts"],
                 kind="start",
                 value="2027-02-01",
@@ -72,7 +72,7 @@ class TestDates:
         async with mcp_app() as client:
             w = await _world(client)
             await w.call(
-                "set_work_date",
+                "set_item_date",
                 item=w.refs["Set posts"],
                 kind="booked",
                 value="2027-02-01",
@@ -91,7 +91,7 @@ class TestBlockersAndPlaces:
         async with mcp_app() as client:
             w = await _world(client)
             await w.call(
-                "add_work_blocker",
+                "add_blocker",
                 item=w.refs["Hang rails"],
                 blocker=w.refs["Set posts"],
                 **SAID,
@@ -103,9 +103,9 @@ class TestBlockersAndPlaces:
     async def test_a_place_the_agent_put_an_item_at_ends(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)
-            await w.call("set_work_place", name="Yard", **SAID)
+            await w.call("set_place", name="Yard", **SAID)
             await w.call(
-                "add_work_place", item=w.refs["Set posts"], place="Yard", **SAID
+                "add_item_place", item=w.refs["Set posts"], place="Yard", **SAID
             )
             assert len((await w.item("Set posts"))["place_ids"]) == 1
             assert await _undo(w, await _write(w, "place")) is True
@@ -119,13 +119,13 @@ class TestRecords:
         async with mcp_app() as client:
             w = await _world(client)
             await w.call(
-                "set_work_party", name="Oak Fence Co", kind="firm", trade="Fencing",
+                "set_party", name="Oak Fence Co", kind="firm", trade="Fencing",
                 **SAID,
             )  # fmt: skip
             added = await _write(w, "kind")
             assert added["undoable"] is False
             assert await _undo(w, added) is False
-            await w.call("set_work_party", party="Oak Fence Co", trade="Gates", **SAID)
+            await w.call("set_party", party="Oak Fence Co", trade="Gates", **SAID)
             bob = await login_as_bob(client)
             changed = next(
                 x
@@ -147,12 +147,10 @@ class TestRecords:
         async with mcp_app() as client:
             w = await _world(client)
             await w.call(
-                "set_work_phase", name="Phase A", position=0, ends_on="2027-04-30",
+                "set_phase", name="Phase A", position=0, ends_on="2027-04-30",
                 **SAID,
             )  # fmt: skip
-            await w.call(
-                "set_work_phase", phase="Phase A", position=3, ends_on=None, **SAID
-            )
+            await w.call("set_phase", phase="Phase A", position=3, ends_on=None, **SAID)
             write = await _write(w, "position")
             assert await _undo(w, write) is True
             [phase] = await w.phases()

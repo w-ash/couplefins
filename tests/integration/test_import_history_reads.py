@@ -58,11 +58,11 @@ async def test_the_data_the_import_left_still_reads(
     assert edited.status_code == 200, edited.text
     bearer = await sync_token(home)
     home.client.cookies.clear()
-    export = await home.client.get("/api/ext/v1/tracker/export", auth=bearer)
+    export = await home.client.get("/api/ext/v1/home/export", auth=bearer)
     assert export.status_code == 200, export.text
     body = export.json()
     [t] = [i for i in body["items"] if i["title"] == "Hang gate"]
     assert t["former_ids"] == ["OLD-7"]
-    version = await home.client.get("/api/ext/v1/tracker/version", auth=bearer)
+    version = await home.client.get("/api/ext/v1/home/version", auth=bearer)
     assert version.status_code == 200, version.text
     assert set(version.json()) == {"version"} or "version" in version.json()

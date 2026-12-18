@@ -5,7 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type GetTransactionsParams = {
+export type GetMoneyTransactionsParams = {
   from: string;
   to: string;
   account_id?: string | null;

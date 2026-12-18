@@ -22,7 +22,7 @@ async def _undo(w: World, change_id: str) -> bool:
 
 async def _agent_chooses_oak(w: World) -> None:
     out = await w.call(
-        "choose_work_option",
+        "choose_option",
         decision=w.refs["Which wood"],
         options=[w.refs["Oak"]],
         **SAID,
@@ -110,18 +110,18 @@ async def test_a_failed_batch_keeps_no_merge() -> None:
     async with mcp_app() as client:
         w = await _world(client)
         out = await w.call(
-            "apply_work_batch",
+            "apply_batch",
             changes=[
-                {"kind": "merge_work_item", "item": w.refs["Hang rails"],
+                {"kind": "merge_item", "item": w.refs["Hang rails"],
                  "into": w.refs["Set posts"]},
-                {"kind": "merge_work_item", "item": w.refs["Hang rails"],
+                {"kind": "merge_item", "item": w.refs["Hang rails"],
                  "into": w.refs["Level the base"]},
             ],
             **SAID,
         )  # fmt: skip
         assert out.get("code") == "VALIDATION_ERROR", out
         assert (await w.item("Hang rails"))["status"] == "open"
-        kept = await w.call("get_work_item", item=w.refs["Set posts"])
+        kept = await w.call("get_item", item=w.refs["Set posts"])
         assert kept["former_ids"] == []
         assert await _writes(w) == []
 
@@ -130,11 +130,11 @@ async def test_a_move_and_merge_in_one_batch_undo_together() -> None:
     async with mcp_app() as client:
         w = await _world(client)
         out = await w.call(
-            "apply_work_batch",
+            "apply_batch",
             changes=[
-                {"kind": "move_work_item", "item": w.refs["Hang rails"],
+                {"kind": "move_item", "item": w.refs["Hang rails"],
                  "type": "task", "parent": w.refs["Shed"]},
-                {"kind": "merge_work_item", "item": w.refs["Hang rails"],
+                {"kind": "merge_item", "item": w.refs["Hang rails"],
                  "into": w.refs["Level the base"]},
             ],
             **SAID,
@@ -147,7 +147,7 @@ async def test_a_move_and_merge_in_one_batch_undo_together() -> None:
             w.ids["Fence"],
             None,
         )
-        assert (await w.call("get_work_item", item=w.refs["Level the base"]))[
+        assert (await w.call("get_item", item=w.refs["Level the base"]))[
             "former_ids"
         ] == []
         assert await _writes(w) == []
@@ -161,7 +161,7 @@ async def test_bob_undoes_the_move_of_his_task_to_alices_project() -> None:
         await w.add("Porch", "project", owner=w.bob)
         await w.add("Sand the porch", "task", "Porch")
         out = await w.call(
-            "move_work_item", item=w.refs["Sand the porch"], type="task",
+            "move_item", item=w.refs["Sand the porch"], type="task",
             parent=w.refs["Fence"], **SAID,
         )  # fmt: skip
         assert "error" not in out, out

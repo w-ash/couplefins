@@ -17,11 +17,12 @@ from typing import Annotated, Final, Literal, Self
 from uuid import UUID
 
 from attrs import define
+from mcp_types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from src.application.chat.home_tools import (
-    handle_get_work_item,
-    handle_search_work,
+    handle_get_item,
+    handle_search_items,
     lookup_item,
 )
 from src.application.chat.protocols import ToolContext
@@ -80,8 +81,8 @@ from src.domain.entities.home import (
 from src.domain.exceptions import ToolExecutionError
 from src.interface.api.schemas.home import ItemFields
 
-READ: Final = "tracker:read"
-WRITE: Final = "tracker:write"
+READ: Final = "home:read"
+WRITE: Final = "home:write"
 
 # A party's or place's name: one line, trimmed, not blank. Other names are stored one
 # per line, so a line break would split one name into two.
@@ -188,7 +189,7 @@ class CreateArgs(_Write):
         default=None, description="The parent's ref; none for a project."
     )
     fields: AgentFields = Field(
-        default_factory=AgentFields, description="Other fields, as update_work_item."
+        default_factory=AgentFields, description="Other fields, as update_item."
     )
 
 
@@ -412,15 +413,15 @@ class MoveArgs(_Write, _MoveFields):
 
 
 class PhaseStep(_PhaseFields):
-    kind: Literal["set_work_phase"]
+    kind: Literal["set_phase"]
 
 
 class MoveStep(_MoveFields):
-    kind: Literal["move_work_item"]
+    kind: Literal["move_item"]
 
 
 class MergeStep(_Args):
-    kind: Literal["merge_work_item"]
+    kind: Literal["merge_item"]
     item: Ref = Field(description="The item that closes Merged.")
     into: Ref = Field(description="The item it merges into, which stays.")
 
@@ -429,7 +430,7 @@ class MergeStep(_Args):
 
 
 class OrderStep(_OrderFields):
-    kind: Literal["update_work_item"]
+    kind: Literal["update_item"]
 
 
 class BatchArgs(_Write):
@@ -441,9 +442,9 @@ class BatchArgs(_Write):
         min_length=1,
         max_length=500,
         description=(
-            "The changes, in order. kind is set_work_phase (as that tool), "
-            "move_work_item (as that tool), merge_work_item (item and into), or "
-            "update_work_item with item and only phase (by id or name), priority, or "
+            "The changes, in order. kind is set_phase (as that tool), "
+            "move_item (as that tool), merge_item (item and into), or "
+            "update_item with item and only phase (by id or name), priority, or "
             "position."
         ),
     )
@@ -492,7 +493,7 @@ _UNDO_LINK: Final = (
     "party, place, or phase: give the person the link they need."
 )
 _WRITE: Final = f"{_SAY_FIRST} {_SOURCE} {_REFUSED} {_UNDO_LINK}"
-_NO_FIGURES: Final = "Put no amount in a title or field: the tracker keeps no figures."
+_NO_FIGURES: Final = "Put no amount in a title or field: Home keeps no figures."
 _DUE_AND_TARGET: Final = (
     "A firm due is a date an outside party set, with who set it and what a miss "
     "costs; a target is the owners' own date, and a missed target is never late."
@@ -504,6 +505,11 @@ type Run = Callable[
 ]
 
 
+# What a tool does to the records: reads them, only adds (a record, a blocker, an item
+# at a place, a filed capture), or changes or ends what is there.
+type Effect = Literal["reads", "adds", "changes"]
+
+
 @define(frozen=True, slots=True)
 class AgentTool:
     name: str
@@ -512,7 +518,11 @@ class AgentTool:
     args: type[BaseModel]
     # Checks the arguments against ``args``, then calls the tool.
     run: Run
-    writes: bool = False
+    effect: Effect = "reads"
+
+    @property
+    def writes(self) -> bool:
+        return self.effect != "reads"
 
     @property
     def schema(self) -> dict[str, object]:
@@ -522,6 +532,17 @@ class AgentTool:
             "input_schema": self.args.model_json_schema(),
         }
 
+    @property
+    def annotations(self) -> ToolAnnotations:
+        """The hints a client groups and asks about tools by; the scope check and the
+        rules guard the records, not these."""
+        return ToolAnnotations(
+            read_only_hint=not self.writes,
+            destructive_hint=self.effect == "changes",
+            idempotent_hint=not self.writes,
+            open_world_hint=False,
+        )
+
 
 def _tool[A: BaseModel](
     name: str,
@@ -529,14 +550,14 @@ def _tool[A: BaseModel](
     scope: str,
     args: type[A],
     handler: Callable[[A, ServicePrincipal, ToolContext], Awaitable[dict[str, object]]],
-    writes: bool = False,
+    effect: Effect = "reads",
 ) -> AgentTool:
     async def run(
         raw: Mapping[str, object], principal: ServicePrincipal, ctx: ToolContext
     ) -> dict[str, object]:
         return await handler(args.model_validate(raw), principal, ctx)
 
-    return AgentTool(name, description, scope, args, run, writes)
+    return AgentTool(name, description, scope, args, run, effect)
 
 
 def _ctx(
@@ -587,13 +608,13 @@ async def _parent_id(parent: str | None) -> UUID | None:
 async def _read_search(
     args: SearchArgs, _p: ServicePrincipal, ctx: ToolContext
 ) -> dict[str, object]:
-    return await handle_search_work(args.model_dump(exclude_none=True), ctx)
+    return await handle_search_items(args.model_dump(exclude_none=True), ctx)
 
 
 async def _read_item(
     args: ItemArgs, _p: ServicePrincipal, ctx: ToolContext
 ) -> dict[str, object]:
-    return await handle_get_work_item(args.model_dump(), ctx)
+    return await handle_get_item(args.model_dump(), ctx)
 
 
 async def _update(
@@ -870,14 +891,14 @@ def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, ob
     match result:
         case AgentRecordResult():
             return {
-                "kind": "set_work_phase",
+                "kind": "set_phase",
                 "outcome": outcome,
                 "added": result.added,
                 "phase": _phase_result(result, dry_run),
             }
         case AgentUpdateResult():
             return {
-                "kind": "update_work_item",
+                "kind": "update_item",
                 "outcome": outcome,
                 "ref": format_ref(result.item.ref),
                 "fields": [
@@ -890,10 +911,10 @@ def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, ob
                 ],
             }
         case AgentMoveResult():
-            return {"kind": "move_work_item", **_moved(result, dry_run)}
+            return {"kind": "move_item", **_moved(result, dry_run)}
         case AgentMergeResult():
             return {
-                "kind": "merge_work_item",
+                "kind": "merge_item",
                 "outcome": outcome,
                 "ref": format_ref(result.item.ref),
                 "into": result.into,
@@ -925,17 +946,17 @@ async def _batch(
 
 AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
     _tool(
-        "search_work",
-        "List work tracker items (projects, tasks, decisions, options) with their "
-        "computed state. Filter by text, type, state, or open only. Each item names "
-        f"its ref (W-12), which other work tools take. {_TITLES} {_LINK}",
+        "search_items",
+        "List Home items (projects, tasks, decisions, options) with their computed "
+        "state. Filter by text, type, state, or open only. Each item names its ref "
+        f"(W-12), which the other item tools take. {_TITLES} {_LINK}",
         READ,
         SearchArgs,
         _read_search,
     ),
     _tool(
-        "get_work_item",
-        "One work item in full: fields, computed state and flags, dates with their "
+        "get_item",
+        "One Home item in full: fields, computed state and flags, dates with their "
         "sources, blockers, places, items under it, and its change history. "
         f"{_TITLES} {_LINK}",
         READ,
@@ -951,25 +972,25 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         _list_captures,
     ),
     _tool(
-        "update_work_item",
+        "update_item",
         "Change an item's fields: status, title, owner, doer, waits, dates of the "
         "item's own (asked_on, expect_by, target, firm_due), lead time, area, sharing, "
-        "notes, a decision's settings, a project's phase_id (list_work_phases) and "
+        "notes, a decision's settings, a project's phase_id (list_phases) and "
         "priority, and a step's position among its siblings. Every change applies at "
-        "once, on any item, whoever owns it; its owner can undo it on the Work page. "
-        "A status move the tracker never makes (a decision to done, out of merged, to "
+        "once, on any item, whoever owns it; its owner can undo it on the Home page. "
+        "A status move that is never allowed (a decision to done, out of merged, to "
         "or from decided or final) refuses the call, and nothing is kept. Pass expect "
         "with the values you read: the change log keeps them beside the value "
-        "replaced. Dates use set_work_date. Report each field's outcome to the person. "
+        "replaced. Dates use set_item_date. Report each field's outcome to the person. "
         f"{_DUE_AND_TARGET} {_NO_FIGURES} {_SAY_FIRST} {_SOURCE} {_REFUSED} "
         f"{_UNDO_LINK}",
         WRITE,
         UpdateArgs,
         _update,
-        writes=True,
+        effect="changes",
     ),
     _tool(
-        "add_work_item",
+        "add_item",
         "Add an item: it lands open at once. A project or decision with no "
         "owner_person_id in fields is owned by the person this token acts for. Tell "
         "the person what you added. "
@@ -977,39 +998,39 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         CreateArgs,
         _create,
-        writes=True,
+        effect="adds",
     ),
     _tool(
-        "set_work_date",
+        "set_item_date",
         "Set, move, or clear one of an item's dates (start, finish, booked, started), "
         "with the source that states it. Applies at once; pass expect with the date "
         f"you read, which the change log keeps. {_WRITE}",
         WRITE,
         DateArgs,
         _date,
-        writes=True,
+        effect="changes",
     ),
     _tool(
-        "choose_work_option",
+        "choose_option",
         "Record a decision's choice, when a person asks you to: the chosen options are "
         "decided, the others and their unstarted work are dropped, and the decision "
         "lands Final, whatever its decider rule: the person who asked is the source. "
         "A decision with no "
         "options takes outcome in words. Applies at once; the decision's owner can "
-        "undo it on the Work page, which reopens the decision. Tell the person the "
+        "undo it on the Home page, which reopens the decision. Tell the person the "
         f"status it landed at. {_TITLES} {_WRITE}",
         WRITE,
         ChooseArgs,
         _choose,
-        writes=True,
+        effect="changes",
     ),
     _tool(
-        "add_work_blocker",
+        "add_blocker",
         f"Record that one item blocks another, as a source states. {_WRITE}",
         WRITE,
         BlockerArgs,
         _blocker,
-        writes=True,
+        effect="adds",
     ),
     _tool(
         "file_capture",
@@ -1022,10 +1043,10 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         FileCaptureArgs,
         _file_capture,
-        writes=True,
+        effect="adds",
     ),
     _tool(
-        "set_work_party",
+        "set_party",
         "Add a party (a person, firm, agency, group, or agent) a source names, or change "
         "one: its name, other names, kind, the group it is a member of, trade, "
         "license, the party to reach it through (reach_by), the party that referred "
@@ -1038,10 +1059,10 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         PartyArgs,
         _set_party,
-        writes=True,
+        effect="changes",
     ),
     _tool(
-        "set_work_place",
+        "set_place",
         "Add a place a source names, or change one: its name, other names, the place "
         "it is part of, or the plan area its work counts toward (area_key). Leave out "
         "place to add one with a name; give place (its "
@@ -1050,37 +1071,37 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         PlaceArgs,
         _set_place,
-        writes=True,
+        effect="changes",
     ),
     _tool(
-        "add_work_place",
+        "add_item_place",
         "Put an item at a place (its id, name, or other name), as a source states. "
         f"Applies at once; an item already there adds nothing. {_WRITE}",
         WRITE,
         ItemPlaceArgs,
         _item_place(end=False),
-        writes=True,
+        effect="adds",
     ),
     _tool(
-        "end_work_place",
+        "end_item_place",
         "End an item at a place (its id, name, or other name), as a source states. "
         f"Applies at once; an item not there changes nothing. {_WRITE}",
         WRITE,
         ItemPlaceArgs,
         _item_place(end=True),
-        writes=True,
+        effect="changes",
     ),
     _tool(
-        "list_work_phases",
+        "list_phases",
         "The phases of the household's work in order (by position), each with its id "
         "and optional start and end dates (starts_on, ends_on). A project names its "
-        "phase in search_work and get_work_item.",
+        "phase in search_items and get_item.",
         READ,
         NoArgs,
         _list_phases,
     ),
     _tool(
-        "set_work_phase",
+        "set_phase",
         "Add a phase, or change one: its name, its position in the order, or the "
         "days it starts and ends (an end before the start is refused). Leave out phase to add one with a name and position; give phase (its "
         "id or name) to change the fields you name. Applies at once. A name another "
@@ -1089,10 +1110,10 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         PhaseArgs,
         _set_phase,
-        writes=True,
+        effect="changes",
     ),
     _tool(
-        "move_work_item",
+        "move_item",
         "Move an item under another parent, or change its type (a project has no "
         "parent; every other item has one). The item keeps its ref and status. "
         "Applies at once, on any item, whoever owns it. What no longer fits is "
@@ -1104,24 +1125,24 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         MoveArgs,
         _move,
-        writes=True,
+        effect="changes",
     ),
     _tool(
-        "apply_work_batch",
-        "Put projects and steps in order in one write: phases (set_work_phase), moves "
-        "(move_work_item), merges (merge_work_item: item closes Merged into into, "
-        "which stays), and an item's phase, priority, or position (update_work_item "
+        "apply_batch",
+        "Put projects and steps in order in one write: phases (set_phase), moves "
+        "(move_item), merges (merge_item: item closes Merged into into, "
+        "which stays), and an item's phase, priority, or position (update_item "
         "with only those fields). All or nothing in one transaction: if one is "
         "refused, none is kept, and the error names it as changes.<index>. No other "
-        "kind or field is taken. Each change applies at once, as move_work_item and "
-        "update_work_item do. A dry run reports each change's result. To take a batch "
+        "kind or field is taken. Each change applies at once, as move_item and "
+        "update_item do. A dry run reports each change's result. To take a batch "
         "back, send another with the old values (a dry run of the first shows them); "
         "each item's part also undoes on its owner's review page. "
         f"{_TITLES} {_WRITE}",
         WRITE,
         BatchArgs,
         _batch,
-        writes=True,
+        effect="changes",
     ),
 )
 

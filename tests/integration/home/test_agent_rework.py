@@ -21,9 +21,7 @@ from tests.integration.home.test_agent_phases import SAID, World, _world
 async def _update(
     client: AsyncClient, writer: Bearer, ref: str, **changes: object
 ) -> dict[str, Any]:
-    return await call(
-        client, writer, "update_work_item", item=ref, changes=changes, **SAID
-    )
+    return await call(client, writer, "update_item", item=ref, changes=changes, **SAID)
 
 
 async def _writes(client: AsyncClient, auth: CookieAuth) -> list[dict[str, Any]]:
@@ -60,9 +58,9 @@ async def _undo_merge(w: World, title: str) -> bool:
 
 async def _merge(w: World, *pairs: tuple[str, str]) -> dict[str, Any]:
     return await w.call(
-        "apply_work_batch",
+        "apply_batch",
         changes=[
-            {"kind": "merge_work_item", "item": w.refs[a], "into": w.refs[b]}
+            {"kind": "merge_item", "item": w.refs[a], "into": w.refs[b]}
             for a, b in pairs
         ],
         **SAID,
@@ -78,7 +76,7 @@ class TestOwnerMoves:
             await w.add("Porch", "project", owner=w.bob)
             await w.add("Choose a stain", "decision", "Fence")
             task = await w.call(
-                "move_work_item",
+                "move_item",
                 item=w.refs["Set posts"],
                 type="task",
                 parent=w.refs["Porch"],
@@ -86,7 +84,7 @@ class TestOwnerMoves:
             )
             assert task["outcome"] == "applied"
             decision = await w.call(
-                "move_work_item",
+                "move_item",
                 item=w.refs["Choose a stain"],
                 type="decision",
                 parent=w.refs["Porch"],
@@ -106,7 +104,7 @@ class TestOwnerMoves:
             w = await _world(client)
             await w.add("Porch", "project", owner=w.bob)
             out = await w.call(
-                "move_work_item",
+                "move_item",
                 item=w.refs["Porch"],
                 type="task",
                 parent=w.refs["Fence"],
@@ -134,11 +132,11 @@ class TestOwnerMoves:
             w = await _world(client)
             await w.add("Porch", "project", owner=w.bob)
             out = await w.call(
-                "apply_work_batch",
+                "apply_batch",
                 changes=[
-                    {"kind": "update_work_item", "item": w.refs["Fence"],
+                    {"kind": "update_item", "item": w.refs["Fence"],
                      "priority": "must"},
-                    {"kind": "move_work_item", "item": w.refs["Porch"],
+                    {"kind": "move_item", "item": w.refs["Porch"],
                      "type": "task", "parent": w.refs["Fence"]},
                 ],
                 **SAID,
@@ -172,7 +170,7 @@ class TestMerges:
             back = await w.item("Hang rails")
             assert (back["status"], back["merged_into_id"]) == ("open", None)
             assert (await w.item("Level the base"))["status"] == "merged"
-            found = await w.call("get_work_item", item=w.refs["Hang rails"])
+            found = await w.call("get_item", item=w.refs["Hang rails"])
             assert found["title"] == "Hang rails"
             assert await _undo_merge(w, "Level the base") is True
             assert (await w.item("Level the base"))["status"] == "open"
@@ -223,7 +221,7 @@ class TestNotes:
         async with mcp_app() as client:
             w = await _world(client)
             out = await w.call(
-                "update_work_item",
+                "update_item",
                 item=w.refs["Fence"],
                 changes={"notes": "Cedar boards"},
                 **SAID,
@@ -231,7 +229,7 @@ class TestNotes:
             assert out["fields"][0]["outcome"] == "applied"
             assert (await w.item("Fence"))["notes"] == "Cedar boards"
             made = await w.call(
-                "add_work_item",
+                "add_item",
                 type="task",
                 title="Dig holes",
                 parent=w.refs["Fence"],
@@ -254,9 +252,9 @@ class TestReviewFixes:
             )
             assert await _undo_merge(w, "Set posts") is True
             assert await _undo_merge(w, "Hang rails") is True
-            kept = await w.call("get_work_item", item=w.refs["Set posts"])
+            kept = await w.call("get_item", item=w.refs["Set posts"])
             assert w.refs["Hang rails"] not in kept["former_ids"]
-            base = await w.call("get_work_item", item=w.refs["Level the base"])
+            base = await w.call("get_item", item=w.refs["Level the base"])
             assert base["former_ids"] == []
 
     async def test_a_merged_item_is_not_merged_again(self) -> None:
@@ -324,7 +322,7 @@ class TestApplyAtOnceReview:
             bobs = await agent_token(client, w.auth, w.bob, write=True, name="bobs")
             ref = next(
                 i["ref"]
-                for i in (await call(client, bobs, "search_work", query="Deck"))[
+                for i in (await call(client, bobs, "search_items", query="Deck"))[
                     "items"
                 ]
             )
@@ -382,7 +380,7 @@ class TestChoose:
             w = await _world(client)
             await _decision(w)
             dry = await w.call(
-                "choose_work_option",
+                "choose_option",
                 decision=w.refs["Which wood"],
                 options=[w.refs["Oak"]],
                 why="Alice chose oak in chat",
@@ -391,7 +389,7 @@ class TestChoose:
             assert (dry["outcome"], dry["status"]) == ("would apply", "final")
             assert (await w.item("Which wood"))["status"] == "open"
             out = await w.call(
-                "choose_work_option",
+                "choose_option",
                 decision=w.refs["Which wood"],
                 options=[w.refs["Oak"]],
                 why="Alice chose oak in chat",
@@ -432,7 +430,7 @@ class TestChoose:
             w = await _world(client)
             await _decision(w, decided_by=w.bob if decided_by == "<bob>" else "both")
             out = await w.call(
-                "choose_work_option",
+                "choose_option",
                 decision=w.refs["Which wood"],
                 options=[w.refs["Cedar"]],
                 why="w",
@@ -448,7 +446,7 @@ class TestChoose:
             await _decision(w)
             for options in ([], [w.refs["Oak"], w.refs["Cedar"]], [w.refs["Fence"]]):
                 out = await w.call(
-                    "choose_work_option",
+                    "choose_option",
                     decision=w.refs["Which wood"],
                     options=options,
                     why="w",

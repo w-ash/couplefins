@@ -48,7 +48,7 @@ _REFUSALS: Final[
 ] = (
     (
         lambda _t, _a, b: b in {"decided", "final"},
-        "Record a decision's choice with Choose (choose_work_option for an agent)",
+        "Record a decision's choice with Choose (choose_option for an agent)",
     ),
     (lambda _t, _a, b: b == "merged", "Merge an item with Merge"),
     (

@@ -14,16 +14,16 @@ async def test_person_id_another_party_holds_is_refused_cleanly() -> None:
             if i["title"] == "Shed"
         )
         first = await call(
-            client, writer, "set_work_party", name="Dana", kind="person",
+            client, writer, "set_party", name="Dana", kind="person",
             person_id=alice, **SAID,
         )  # fmt: skip
         assert "error" not in first, first
         dry = await call(
-            client, writer, "set_work_party", name="Alice mobile", kind="person",
+            client, writer, "set_party", name="Alice mobile", kind="person",
             person_id=alice, why="w", source="s",
         )  # fmt: skip
         second = await call(
-            client, writer, "set_work_party", name="Alice mobile", kind="person",
+            client, writer, "set_party", name="Alice mobile", kind="person",
             person_id=alice, **SAID,
         )  # fmt: skip
         assert (dry.get("code"), second.get("code")) == (
@@ -49,10 +49,12 @@ async def test_opening_an_unowned_proposed_project_reports_the_owner_it_sets() -
             i for i in (await _read_all(client, auth))["items"] if i["title"] == "Deck"
         )
         assert deck["owner_person_id"] is None, deck
-        found = await call(client, writer, "search_work", query="Deck", open_only=False)
+        found = await call(
+            client, writer, "search_items", query="Deck", open_only=False
+        )
         ref = found["items"][0]["ref"]
         out = await call(
-            client, writer, "update_work_item", item=ref,
+            client, writer, "update_item", item=ref,
             changes={"status": "open"}, **SAID,
         )  # fmt: skip
         after = next(

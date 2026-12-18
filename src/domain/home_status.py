@@ -153,11 +153,11 @@ def unresolved_blockers(home: Home, item: Item) -> list[UUID]:
     """Blockers on the item or on anything above it that still block."""
     chain = {item.id, *(a.id for a in ancestors(item, home.items))}
     return [
-        link.blocker_id
-        for link in home.blockers
-        if link.is_active
-        and link.item_id in chain
-        and not _resolved(home, link.blocker_id)
+        blocker.blocker_id
+        for blocker in home.blockers
+        if blocker.is_active
+        and blocker.item_id in chain
+        and not _resolved(home, blocker.blocker_id)
     ]
 
 
@@ -293,11 +293,11 @@ def decide_by(home: Home, decision: Item) -> date | None:
     something after it needs it."""
     candidates = [d for d in (decision.target, decision.firm_due) if d is not None]
     blocked = [
-        home.items[link.item_id]
-        for link in home.blockers
-        if link.is_active
-        and link.blocker_id == decision.id
-        and link.item_id in home.items
+        home.items[blocker.item_id]
+        for blocker in home.blockers
+        if blocker.is_active
+        and blocker.blocker_id == decision.id
+        and blocker.item_id in home.items
     ]
     turned_on = [
         d for option in home.children(decision.id) for d in home.descendants(option.id)
@@ -312,7 +312,7 @@ def decide_by(home: Home, decision: Item) -> date | None:
 def tasks_waiting_on(home: Home, item_id: UUID) -> int:
     """How many unfinished tasks wait on the item: those under it, and those it blocks
     with everything under them."""
-    blocked = {link.item_id for link in home.blockers if link.blocker_id == item_id}
+    blocked = {b.item_id for b in home.blockers if b.blocker_id == item_id}
     waiting = blocked | {
         i.id for root in (item_id, *blocked) for i in home.descendants(root)
     }

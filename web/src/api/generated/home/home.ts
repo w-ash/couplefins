@@ -216,7 +216,8 @@ export const getGetHomeSummaryUrl = () => {
 }
 
 /**
- * The first view's Needs you, for the Home page: its count and its first line.
+ * The first view's Needs you, for the Dashboard's Home card: its count and its
+ * first line.
  * @summary Get Home Summary
  */
 export const getHomeSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<HomeSummaryResponse> => {
@@ -264,7 +265,8 @@ export type GetHomeSummaryQueryError = unknown
 
 
 /**
- * The first view's Needs you, for the Home page: its count and its first line.
+ * The first view's Needs you, for the Dashboard's Home card: its count and its
+ * first line.
  * @summary Get Home Summary
  */
 export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSummary>>, TError = unknown>(
@@ -278,7 +280,8 @@ export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSumma
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view's Needs you, for the Home page: its count and its first line.
+ * The first view's Needs you, for the Dashboard's Home card: its count and its
+ * first line.
  * @summary Get Home Summary
  */
 export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSummary>>, TError = unknown>(
@@ -292,7 +295,8 @@ export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSumma
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view's Needs you, for the Home page: its count and its first line.
+ * The first view's Needs you, for the Dashboard's Home card: its count and its
+ * first line.
  * @summary Get Home Summary
  */
 export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSummary>>, TError = unknown>(
@@ -300,7 +304,8 @@ export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSumma
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view's Needs you, for the Home page: its count and its first line.
+ * The first view's Needs you, for the Dashboard's Home card: its count and its
+ * first line.
  * @summary Get Home Summary
  */
 export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSummary>>, TError = unknown>(
@@ -1100,21 +1105,21 @@ export const useAddBlocker = <TError = HTTPValidationError,
       > => {
       return useMutation(getAddBlockerMutationOptions(options), queryClient);
     }
-    export const getEndBlockerUrl = (blockerId: string,) => {
+    export const getEndBlockerUrl = (recordId: string,) => {
 
 
 
 
-  return `/api/v1/home/blockers/${blockerId}/end`
+  return `/api/v1/home/blockers/${recordId}/end`
 }
 
 /**
  * @summary End Blocker
  */
-export const endBlocker = async (blockerId: string,
+export const endBlocker = async (recordId: string,
     addBlockerRequestNull: AddBlockerRequest | null, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
 
-  return customFetch<string>(getEndBlockerUrl(blockerId),
+  return customFetch<string>(getEndBlockerUrl(recordId),
   {
     ...options,
     method: 'POST',
@@ -1144,9 +1149,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof endBlocker>>, EndBlockerMutationVariables> = (props) => {
-          const {blockerId,data} = props ?? {};
+          const {recordId,data} = props ?? {};
 
-          return  endBlocker(blockerId,data,requestOptions)
+          return  endBlocker(recordId,data,requestOptions)
         }
 
 
@@ -1159,7 +1164,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type EndBlockerMutationResult = NonNullable<Awaited<ReturnType<typeof endBlocker>>>
     export type EndBlockerMutationBody = AddBlockerRequest | null
     export type EndBlockerMutationError = HTTPValidationError
-    export type EndBlockerMutationVariables = {blockerId: string;data: AddBlockerRequest | null}
+    export type EndBlockerMutationVariables = {recordId: string;data: AddBlockerRequest | null}
 
     /** @summary End Blocker */
 export const useEndBlocker = <TError = HTTPValidationError,

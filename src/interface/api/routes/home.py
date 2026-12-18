@@ -99,7 +99,8 @@ async def get_first_view(user: CurrentUser) -> FirstViewResponse:
 
 @router.get("/home/summary")
 async def get_home_summary(user: CurrentUser) -> HomeSummaryResponse:
-    """The first view's Needs you, for the Home page: its count and its first line."""
+    """The first view's Needs you, for the Dashboard's Home card: its count and its
+    first line."""
     view = await execute_use_case(first_view, user.id)
     return HomeSummaryResponse.from_domain(view)
 
@@ -183,13 +184,13 @@ async def add_blocker(
     ).id
 
 
-@router.post("/home/blockers/{blocker_id}/end")
+@router.post("/home/blockers/{record_id}/end")
 async def end_blocker(
-    blocker_id: UUID, body: AddBlockerRequest | None, user: CurrentUser
+    record_id: UUID, body: AddBlockerRequest | None, user: CurrentUser
 ) -> UUID:
     why = body.why if body else "Ended the blocker"
     return (
-        await run_and_broadcast(blockers.end_blocker, _ctx(user, why), blocker_id)
+        await run_and_broadcast(blockers.end_blocker, _ctx(user, why), record_id)
     ).id
 
 
