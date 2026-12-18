@@ -330,16 +330,16 @@ def item_path(item: Item, items: Mapping[UUID, Item]) -> str:
     return f"/home/projects/{project.id}#item-{item.id}" if project else "/home"
 
 
+def owner_source(item: Item, items: Mapping[UUID, Item]) -> Item | None:
+    """The item whose owner the item has: itself, else the nearest up its parents
+    with an owner."""
+    return next((n for n in [item, *ancestors(item, items)] if n.owner_person_id), None)
+
+
 def owner_of(item: Item, items: Mapping[UUID, Item]) -> UUID | None:
     """The item's owner: its own, else the nearest owner up its parents."""
-    return next(
-        (
-            n.owner_person_id
-            for n in [item, *ancestors(item, items)]
-            if n.owner_person_id
-        ),
-        None,
-    )
+    source = owner_source(item, items)
+    return source.owner_person_id if source else None
 
 
 def children(parent_id: UUID, items: Iterable[Item]) -> list[Item]:

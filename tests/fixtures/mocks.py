@@ -108,8 +108,16 @@ def _mock_change_log(changes: AsyncMock) -> None:
             if c.record_id in record_ids and c.field == field and c.state == "applied"
         ]
 
-    def list_since(at: datetime, record_kind: str | None = None) -> list[Change]:
-        return [c for c in log() if c.at >= at and record_kind in {None, c.record_kind}]
+    def list_since(
+        at: datetime, record_kind: str | None = None, actor_kind: str | None = None
+    ) -> list[Change]:
+        return [
+            c
+            for c in log()
+            if c.at >= at
+            and record_kind in {None, c.record_kind}
+            and actor_kind in {None, c.actor_kind}
+        ]
 
     changes.newest_applied.side_effect = newest_applied
     changes.list_applied.side_effect = list_applied

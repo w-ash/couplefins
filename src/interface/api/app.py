@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+import gc
 from pathlib import Path
 from typing import cast
 
@@ -39,6 +40,7 @@ from src.interface.api.routes.events import router as events_router
 from src.interface.api.routes.ext import router as ext_router
 from src.interface.api.routes.health import router as health_router
 from src.interface.api.routes.home import router as home_router
+from src.interface.api.routes.home_reads import router as home_reads_router
 from src.interface.api.routes.house import router as house_router
 from src.interface.api.routes.insights import router as insights_router
 from src.interface.api.routes.ownership import router as ownership_router
@@ -83,6 +85,11 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     remote_mcp = cast(RemoteMcpApp, _app.state.remote_mcp)
     try:
         async with remote_mcp.lifespan():
+            # The objects made at startup live as long as the app. Frozen, they are
+            # left out of every later collection, so a full collection no longer
+            # walks them all and pauses a read for about 100 ms.
+            gc.collect()
+            gc.freeze()
             yield
     finally:
         logger.info("application_shutting_down")
@@ -192,6 +199,8 @@ def create_app() -> FastAPI:
     app.include_router(chat_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(tokens_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(home_router, prefix=AppConfig.API_V1_PREFIX)
+    # After the home router: its fixed /home paths match before /home/{kind}.
+    app.include_router(home_reads_router, prefix=AppConfig.API_V1_PREFIX)
     app.include_router(ext_router, prefix=EXT_PREFIX)
 
     # The agents' MCP endpoint: an ASGI app on one fixed path, before the catch-all.

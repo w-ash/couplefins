@@ -29,11 +29,17 @@ import type {
   HomeSummaryResponse,
   ItemDateResponse,
   ItemPlaceRequest,
+  ListResponse,
   MergeItemRequest,
   MoveItemRequest,
+  NeedsYouResponse,
+  OutlineResponse,
+  PageCountOut,
   PartyResponse,
+  PickersResponse,
   PlaceResponse,
   ProjectPageResponse,
+  RecordResponse,
   SetDateRequest,
   UndoDoneResponse,
   UndoResponse,
@@ -57,7 +63,13 @@ import {
   getGetAllResponseMock,
   getGetFirstViewResponseMock,
   getGetHistoryResponseMock,
+  getGetHomeCountsResponseMock,
+  getGetHomeListResponseMock,
+  getGetHomeOutlineResponseMock,
+  getGetHomePickersResponseMock,
+  getGetHomeRecordResponseMock,
   getGetHomeSummaryResponseMock,
+  getGetNeedsYouResponseMock,
   getGetProjectPageResponseMock,
   getMergeItemResponseMock,
   getMoveItemResponseMock,
@@ -70,7 +82,7 @@ import {
   getUpdatePlaceResponseMock
 } from './home.faker.ts';
 
-export { getGetFirstViewResponseMock, getGetHomeSummaryResponseMock, getGetProjectPageResponseMock, getGetAllResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getUndoDoneResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddBlockerResponseMock, getEndBlockerResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getFileCaptureResponseMock, getDismissCaptureResponseMock } from './home.faker.ts';
+export { getGetFirstViewResponseMock, getGetHomeSummaryResponseMock, getGetProjectPageResponseMock, getGetAllResponseMock, getGetHistoryResponseMock, getCreateItemResponseMock, getUpdateItemResponseMock, getUndoDoneResponseMock, getMoveItemResponseMock, getMergeItemResponseMock, getAddBlockerResponseMock, getEndBlockerResponseMock, getSetDateResponseMock, getAddItemPlaceResponseMock, getChooseOptionsResponseMock, getConfirmDecisionResponseMock, getReopenDecisionResponseMock, getCreatePartyResponseMock, getUpdatePartyResponseMock, getCreatePlaceResponseMock, getUpdatePlaceResponseMock, getGetAgentChangesResponseMock, getUndoChangeResponseMock, getFileCaptureResponseMock, getDismissCaptureResponseMock, getGetHomeOutlineResponseMock, getGetNeedsYouResponseMock, getGetHomePickersResponseMock, getGetHomeCountsResponseMock, getGetHomeListResponseMock, getGetHomeRecordResponseMock } from './home.faker.ts';
 
 
 export const getGetFirstViewMockHandler = (overrideResponse?: FirstViewResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<FirstViewResponse> | FirstViewResponse), options?: RequestHandlerOptions) => {
@@ -98,7 +110,7 @@ export const getGetHomeSummaryMockHandler = (overrideResponse?: HomeSummaryRespo
 }
 
 export const getGetProjectPageMockHandler = (overrideResponse?: ProjectPageResponse | ((info: Parameters<HttpResponseResolver<{ projectId: string }>>[0]) => Promise<ProjectPageResponse> | ProjectPageResponse), options?: RequestHandlerOptions) => {
-  return http.get<{ projectId: string }>('*/api/v1/home/projects/:projectId', async (info: Parameters<HttpResponseResolver<{ projectId: string }>>[0]) => {
+  return http.get<{ projectId: string }>('*/api/v1/home/projects/:projectId/page', async (info: Parameters<HttpResponseResolver<{ projectId: string }>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -382,6 +394,78 @@ export const getDismissCaptureMockHandler = (overrideResponse?: string | ((info:
       })
   }, options)
 }
+
+export const getGetHomeOutlineMockHandler = (overrideResponse?: OutlineResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<OutlineResponse> | OutlineResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/home/outline', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetHomeOutlineResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetNeedsYouMockHandler = (overrideResponse?: NeedsYouResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<NeedsYouResponse> | NeedsYouResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/home/needs-you', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetNeedsYouResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetHomePickersMockHandler = (overrideResponse?: PickersResponse | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PickersResponse> | PickersResponse), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/home/pickers', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetHomePickersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetHomeCountsMockHandler = (overrideResponse?: PageCountOut[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PageCountOut[]> | PageCountOut[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/home/counts', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetHomeCountsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetHomeListMockHandler = (overrideResponse?: ListResponse | ((info: Parameters<HttpResponseResolver<{ kind: string }>>[0]) => Promise<ListResponse> | ListResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ kind: string }>('*/api/v1/home/:kind', async (info: Parameters<HttpResponseResolver<{ kind: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetHomeListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetHomeRecordMockHandler = (overrideResponse?: RecordResponse | ((info: Parameters<HttpResponseResolver<{ kind: string; recordId: string }>>[0]) => Promise<RecordResponse> | RecordResponse), options?: RequestHandlerOptions) => {
+  return http.get<{ kind: string; recordId: string }>('*/api/v1/home/:kind/:recordId', async (info: Parameters<HttpResponseResolver<{ kind: string; recordId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetHomeRecordResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getHomeMock = () => [
   getGetFirstViewMockHandler(),
   getGetHomeSummaryMockHandler(),
@@ -408,5 +492,11 @@ export const getHomeMock = () => [
   getGetAgentChangesMockHandler(),
   getUndoChangeMockHandler(),
   getFileCaptureMockHandler(),
-  getDismissCaptureMockHandler()
+  getDismissCaptureMockHandler(),
+  getGetHomeOutlineMockHandler(),
+  getGetNeedsYouMockHandler(),
+  getGetHomePickersMockHandler(),
+  getGetHomeCountsMockHandler(),
+  getGetHomeListMockHandler(),
+  getGetHomeRecordMockHandler()
 ]

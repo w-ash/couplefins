@@ -33,17 +33,25 @@ import type {
   DismissCaptureRequest,
   FileCaptureRequest,
   FirstViewResponse,
+  GetHomeListParams,
+  GetNeedsYouParams,
   HTTPValidationError,
   HistoryResponse,
   HomeResponse,
   HomeSummaryResponse,
   ItemDateResponse,
   ItemPlaceRequest,
+  ListResponse,
   MergeItemRequest,
   MoveItemRequest,
+  NeedsYouResponse,
+  OutlineResponse,
+  PageCountOut,
   PartyResponse,
+  PickersResponse,
   PlaceResponse,
   ProjectPageResponse,
+  RecordResponse,
   SetDateRequest,
   UndoDoneResponse,
   UndoResponse,
@@ -216,8 +224,8 @@ export const getGetHomeSummaryUrl = () => {
 }
 
 /**
- * The first view's Needs you, for the Dashboard's Home card: its count and its
- * first line.
+ * The reader's Needs you, for the Dashboard's Home card: its count and its first
+ * line.
  * @summary Get Home Summary
  */
 export const getHomeSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<HomeSummaryResponse> => {
@@ -265,8 +273,8 @@ export type GetHomeSummaryQueryError = unknown
 
 
 /**
- * The first view's Needs you, for the Dashboard's Home card: its count and its
- * first line.
+ * The reader's Needs you, for the Dashboard's Home card: its count and its first
+ * line.
  * @summary Get Home Summary
  */
 export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSummary>>, TError = unknown>(
@@ -280,8 +288,8 @@ export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSumma
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view's Needs you, for the Dashboard's Home card: its count and its
- * first line.
+ * The reader's Needs you, for the Dashboard's Home card: its count and its first
+ * line.
  * @summary Get Home Summary
  */
 export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSummary>>, TError = unknown>(
@@ -295,8 +303,8 @@ export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSumma
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view's Needs you, for the Dashboard's Home card: its count and its
- * first line.
+ * The reader's Needs you, for the Dashboard's Home card: its count and its first
+ * line.
  * @summary Get Home Summary
  */
 export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSummary>>, TError = unknown>(
@@ -304,8 +312,8 @@ export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSumma
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The first view's Needs you, for the Dashboard's Home card: its count and its
- * first line.
+ * The reader's Needs you, for the Dashboard's Home card: its count and its first
+ * line.
  * @summary Get Home Summary
  */
 export function useGetHomeSummary<TData = Awaited<ReturnType<typeof getHomeSummary>>, TError = unknown>(
@@ -330,7 +338,7 @@ export const getGetProjectPageUrl = (projectId: string,) => {
 
 
 
-  return `/api/v1/home/projects/${projectId}`
+  return `/api/v1/home/projects/${projectId}/page`
 }
 
 /**
@@ -355,7 +363,7 @@ export const getProjectPage = async (projectId: string, options?: Parameters<typ
 
 export const getGetProjectPageQueryKey = (projectId: string,) => {
     return [
-    `/api/v1/home/projects/${projectId}`
+    `/api/v1/home/projects/${projectId}/page`
     ] as const;
     }
 
@@ -2235,3 +2243,719 @@ export const useDismissCapture = <TError = HTTPValidationError,
       > => {
       return useMutation(getDismissCaptureMutationOptions(options), queryClient);
     }
+    export const getGetHomeOutlineUrl = () => {
+
+
+
+
+  return `/api/v1/home/outline`
+}
+
+/**
+ * The open projects by phase, then priority.
+ * @summary Get Home Outline
+ */
+export const getHomeOutline = async ( options?: Parameters<typeof customFetch>[1]): Promise<OutlineResponse> => {
+
+  return customFetch<OutlineResponse>(getGetHomeOutlineUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHomeOutlineQueryKey = () => {
+    return [
+    `/api/v1/home/outline`
+    ] as const;
+    }
+
+
+export const getGetHomeOutlineQueryOptions = <TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHomeOutlineQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHomeOutline>>> = ({ signal }) => getHomeOutline({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetHomeOutlineQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeOutline>>>
+export type GetHomeOutlineQueryError = unknown
+
+
+/**
+ * The open projects by phase, then priority.
+ * @summary Get Home Outline
+ */
+export function useGetHomeOutline<TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeOutline>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeOutline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open projects by phase, then priority.
+ * @summary Get Home Outline
+ */
+export function useGetHomeOutline<TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeOutline>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeOutline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open projects by phase, then priority.
+ * @summary Get Home Outline
+ */
+export function useGetHomeOutline<TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open projects by phase, then priority.
+ * @summary Get Home Outline
+ */
+export function useGetHomeOutline<TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetHomeOutlineQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetNeedsYouUrl = (params?: GetNeedsYouParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/home/needs-you?${stringifiedParams}` : `/api/v1/home/needs-you`
+}
+
+/**
+ * What needs the reader now, in four sections of one table.
+ * @summary Get Needs You
+ */
+export const getNeedsYou = async (params?: GetNeedsYouParams, options?: Parameters<typeof customFetch>[1]): Promise<NeedsYouResponse> => {
+
+  return customFetch<NeedsYouResponse>(getGetNeedsYouUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNeedsYouQueryKey = (params?: GetNeedsYouParams,) => {
+    return [
+    `/api/v1/home/needs-you`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetNeedsYouQueryOptions = <TData = Awaited<ReturnType<typeof getNeedsYou>>, TError = HTTPValidationError>(params?: GetNeedsYouParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNeedsYou>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNeedsYouQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNeedsYou>>> = ({ signal }) => getNeedsYou(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNeedsYou>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNeedsYouQueryResult = NonNullable<Awaited<ReturnType<typeof getNeedsYou>>>
+export type GetNeedsYouQueryError = HTTPValidationError
+
+
+/**
+ * What needs the reader now, in four sections of one table.
+ * @summary Get Needs You
+ */
+export function useGetNeedsYou<TData = Awaited<ReturnType<typeof getNeedsYou>>, TError = HTTPValidationError>(
+ params: undefined |  GetNeedsYouParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNeedsYou>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNeedsYou>>,
+          TError,
+          Awaited<ReturnType<typeof getNeedsYou>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What needs the reader now, in four sections of one table.
+ * @summary Get Needs You
+ */
+export function useGetNeedsYou<TData = Awaited<ReturnType<typeof getNeedsYou>>, TError = HTTPValidationError>(
+ params?: GetNeedsYouParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNeedsYou>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNeedsYou>>,
+          TError,
+          Awaited<ReturnType<typeof getNeedsYou>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What needs the reader now, in four sections of one table.
+ * @summary Get Needs You
+ */
+export function useGetNeedsYou<TData = Awaited<ReturnType<typeof getNeedsYou>>, TError = HTTPValidationError>(
+ params?: GetNeedsYouParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNeedsYou>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What needs the reader now, in four sections of one table.
+ * @summary Get Needs You
+ */
+export function useGetNeedsYou<TData = Awaited<ReturnType<typeof getNeedsYou>>, TError = HTTPValidationError>(
+ params?: GetNeedsYouParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNeedsYou>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNeedsYouQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetHomePickersUrl = () => {
+
+
+
+
+  return `/api/v1/home/pickers`
+}
+
+/**
+ * The choices the Home pickers offer.
+ * @summary Get Home Pickers
+ */
+export const getHomePickers = async ( options?: Parameters<typeof customFetch>[1]): Promise<PickersResponse> => {
+
+  return customFetch<PickersResponse>(getGetHomePickersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHomePickersQueryKey = () => {
+    return [
+    `/api/v1/home/pickers`
+    ] as const;
+    }
+
+
+export const getGetHomePickersQueryOptions = <TData = Awaited<ReturnType<typeof getHomePickers>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomePickers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHomePickersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHomePickers>>> = ({ signal }) => getHomePickers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomePickers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetHomePickersQueryResult = NonNullable<Awaited<ReturnType<typeof getHomePickers>>>
+export type GetHomePickersQueryError = unknown
+
+
+/**
+ * The choices the Home pickers offer.
+ * @summary Get Home Pickers
+ */
+export function useGetHomePickers<TData = Awaited<ReturnType<typeof getHomePickers>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomePickers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomePickers>>,
+          TError,
+          Awaited<ReturnType<typeof getHomePickers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The choices the Home pickers offer.
+ * @summary Get Home Pickers
+ */
+export function useGetHomePickers<TData = Awaited<ReturnType<typeof getHomePickers>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomePickers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomePickers>>,
+          TError,
+          Awaited<ReturnType<typeof getHomePickers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The choices the Home pickers offer.
+ * @summary Get Home Pickers
+ */
+export function useGetHomePickers<TData = Awaited<ReturnType<typeof getHomePickers>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomePickers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The choices the Home pickers offer.
+ * @summary Get Home Pickers
+ */
+export function useGetHomePickers<TData = Awaited<ReturnType<typeof getHomePickers>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomePickers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetHomePickersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetHomeCountsUrl = () => {
+
+
+
+
+  return `/api/v1/home/counts`
+}
+
+/**
+ * Each Home page's count for the menu, and whether it asks for attention.
+ * @summary Get Home Counts
+ */
+export const getHomeCounts = async ( options?: Parameters<typeof customFetch>[1]): Promise<PageCountOut[]> => {
+
+  return customFetch<PageCountOut[]>(getGetHomeCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHomeCountsQueryKey = () => {
+    return [
+    `/api/v1/home/counts`
+    ] as const;
+    }
+
+
+export const getGetHomeCountsQueryOptions = <TData = Awaited<ReturnType<typeof getHomeCounts>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeCounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHomeCountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHomeCounts>>> = ({ signal }) => getHomeCounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetHomeCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeCounts>>>
+export type GetHomeCountsQueryError = unknown
+
+
+/**
+ * Each Home page's count for the menu, and whether it asks for attention.
+ * @summary Get Home Counts
+ */
+export function useGetHomeCounts<TData = Awaited<ReturnType<typeof getHomeCounts>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeCounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each Home page's count for the menu, and whether it asks for attention.
+ * @summary Get Home Counts
+ */
+export function useGetHomeCounts<TData = Awaited<ReturnType<typeof getHomeCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeCounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each Home page's count for the menu, and whether it asks for attention.
+ * @summary Get Home Counts
+ */
+export function useGetHomeCounts<TData = Awaited<ReturnType<typeof getHomeCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeCounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each Home page's count for the menu, and whether it asks for attention.
+ * @summary Get Home Counts
+ */
+export function useGetHomeCounts<TData = Awaited<ReturnType<typeof getHomeCounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeCounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetHomeCountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetHomeListUrl = (kind: 'tasks' | 'projects' | 'decisions' | 'parties' | 'places' | 'captures' | 'review',
+    params?: GetHomeListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["filter"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/home/${kind}?${stringifiedParams}` : `/api/v1/home/${kind}`
+}
+
+/**
+ * One page of a Home list: viewed, searched, filtered, sorted, and grouped.
+ * @summary Get Home List
+ */
+export const getHomeList = async (kind: 'tasks' | 'projects' | 'decisions' | 'parties' | 'places' | 'captures' | 'review',
+    params?: GetHomeListParams, options?: Parameters<typeof customFetch>[1]): Promise<ListResponse> => {
+
+  return customFetch<ListResponse>(getGetHomeListUrl(kind,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHomeListQueryKey = (kind: 'tasks' | 'projects' | 'decisions' | 'parties' | 'places' | 'captures' | 'review',
+    params?: GetHomeListParams,) => {
+    return [
+    `/api/v1/home/${kind}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetHomeListQueryOptions = <TData = Awaited<ReturnType<typeof getHomeList>>, TError = HTTPValidationError>(kind: 'tasks' | 'projects' | 'decisions' | 'parties' | 'places' | 'captures' | 'review',
+    params?: GetHomeListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeList>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHomeListQueryKey(kind,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHomeList>>> = ({ signal }) => getHomeList(kind,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: kind !== null && kind !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetHomeListQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeList>>>
+export type GetHomeListQueryError = HTTPValidationError
+
+
+/**
+ * One page of a Home list: viewed, searched, filtered, sorted, and grouped.
+ * @summary Get Home List
+ */
+export function useGetHomeList<TData = Awaited<ReturnType<typeof getHomeList>>, TError = HTTPValidationError>(
+ kind: 'tasks' | 'projects' | 'decisions' | 'parties' | 'places' | 'captures' | 'review',
+    params: undefined |  GetHomeListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeList>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One page of a Home list: viewed, searched, filtered, sorted, and grouped.
+ * @summary Get Home List
+ */
+export function useGetHomeList<TData = Awaited<ReturnType<typeof getHomeList>>, TError = HTTPValidationError>(
+ kind: 'tasks' | 'projects' | 'decisions' | 'parties' | 'places' | 'captures' | 'review',
+    params?: GetHomeListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeList>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One page of a Home list: viewed, searched, filtered, sorted, and grouped.
+ * @summary Get Home List
+ */
+export function useGetHomeList<TData = Awaited<ReturnType<typeof getHomeList>>, TError = HTTPValidationError>(
+ kind: 'tasks' | 'projects' | 'decisions' | 'parties' | 'places' | 'captures' | 'review',
+    params?: GetHomeListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeList>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One page of a Home list: viewed, searched, filtered, sorted, and grouped.
+ * @summary Get Home List
+ */
+export function useGetHomeList<TData = Awaited<ReturnType<typeof getHomeList>>, TError = HTTPValidationError>(
+ kind: 'tasks' | 'projects' | 'decisions' | 'parties' | 'places' | 'captures' | 'review',
+    params?: GetHomeListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeList>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetHomeListQueryOptions(kind,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetHomeRecordUrl = (kind: 'tasks' | 'projects' | 'decisions' | 'options' | 'parties' | 'places' | 'phases',
+    recordId: string,) => {
+
+
+
+
+  return `/api/v1/home/${kind}/${recordId}`
+}
+
+/**
+ * One record for its panel or page.
+ * @summary Get Home Record
+ */
+export const getHomeRecord = async (kind: 'tasks' | 'projects' | 'decisions' | 'options' | 'parties' | 'places' | 'phases',
+    recordId: string, options?: Parameters<typeof customFetch>[1]): Promise<RecordResponse> => {
+
+  return customFetch<RecordResponse>(getGetHomeRecordUrl(kind,recordId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHomeRecordQueryKey = (kind: 'tasks' | 'projects' | 'decisions' | 'options' | 'parties' | 'places' | 'phases',
+    recordId: string,) => {
+    return [
+    `/api/v1/home/${kind}/${recordId}`
+    ] as const;
+    }
+
+
+export const getGetHomeRecordQueryOptions = <TData = Awaited<ReturnType<typeof getHomeRecord>>, TError = HTTPValidationError>(kind: 'tasks' | 'projects' | 'decisions' | 'options' | 'parties' | 'places' | 'phases',
+    recordId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeRecord>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHomeRecordQueryKey(kind,recordId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHomeRecord>>> = ({ signal }) => getHomeRecord(kind,recordId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: kind !== null && kind !== undefined && recordId !== null && recordId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeRecord>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetHomeRecordQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeRecord>>>
+export type GetHomeRecordQueryError = HTTPValidationError
+
+
+/**
+ * One record for its panel or page.
+ * @summary Get Home Record
+ */
+export function useGetHomeRecord<TData = Awaited<ReturnType<typeof getHomeRecord>>, TError = HTTPValidationError>(
+ kind: 'tasks' | 'projects' | 'decisions' | 'options' | 'parties' | 'places' | 'phases',
+    recordId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeRecord>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeRecord>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeRecord>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One record for its panel or page.
+ * @summary Get Home Record
+ */
+export function useGetHomeRecord<TData = Awaited<ReturnType<typeof getHomeRecord>>, TError = HTTPValidationError>(
+ kind: 'tasks' | 'projects' | 'decisions' | 'options' | 'parties' | 'places' | 'phases',
+    recordId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeRecord>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeRecord>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeRecord>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One record for its panel or page.
+ * @summary Get Home Record
+ */
+export function useGetHomeRecord<TData = Awaited<ReturnType<typeof getHomeRecord>>, TError = HTTPValidationError>(
+ kind: 'tasks' | 'projects' | 'decisions' | 'options' | 'parties' | 'places' | 'phases',
+    recordId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeRecord>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One record for its panel or page.
+ * @summary Get Home Record
+ */
+export function useGetHomeRecord<TData = Awaited<ReturnType<typeof getHomeRecord>>, TError = HTTPValidationError>(
+ kind: 'tasks' | 'projects' | 'decisions' | 'options' | 'parties' | 'places' | 'phases',
+    recordId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeRecord>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetHomeRecordQueryOptions(kind,recordId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

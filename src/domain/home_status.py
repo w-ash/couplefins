@@ -175,8 +175,10 @@ class Home:
 class ItemStatusView:
     state: ItemState
     flags: tuple[Flag, ...] = ()
-    # The flags in words: what passed, and the next step.
+    # The flags in words: what passed, and the next step; ``notes`` holds each flag's
+    # words, in ``flags`` order.
     note: str | None = None
+    notes: tuple[str, ...] = ()
     health: Health | None = None
     forecast: date | None = None
     undated: int = 0
@@ -325,6 +327,7 @@ def _flagged(
         view,
         flags=tuple(f for f, _ in flags),
         note=" ".join(words for _, words in flags) or None,
+        notes=tuple(words for _, words in flags),
     )
 
 

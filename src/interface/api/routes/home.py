@@ -28,6 +28,7 @@ from src.application.use_cases.home.history import (
     agent_changes_in_words,
     history_in_words,
 )
+from src.application.use_cases.home.pages import home_summary
 from src.application.use_cases.home.reads import read_home
 from src.domain.entities.home import DateKind
 from src.domain.entities.person import Person
@@ -99,13 +100,13 @@ async def get_first_view(user: CurrentUser) -> FirstViewResponse:
 
 @router.get("/home/summary")
 async def get_home_summary(user: CurrentUser) -> HomeSummaryResponse:
-    """The first view's Needs you, for the Dashboard's Home card: its count and its
-    first line."""
-    view = await execute_use_case(first_view, user.id)
-    return HomeSummaryResponse.from_domain(view)
+    """The reader's Needs you, for the Dashboard's Home card: its count and its first
+    line."""
+    lines = await execute_use_case(home_summary, user.id)
+    return HomeSummaryResponse.from_domain(lines)
 
 
-@router.get("/home/projects/{project_id}")
+@router.get("/home/projects/{project_id}/page")
 async def get_project_page(project_id: UUID, user: CurrentUser) -> ProjectPageResponse:
     """One project for the person reading it: its line, then its work as Next,
     Waiting, and settled."""

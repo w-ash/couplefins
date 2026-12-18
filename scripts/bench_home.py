@@ -822,13 +822,33 @@ class Read:
     may_go: bool = False
 
 
+HOME: Final = "/api/v1/home"
 READS: Final = (
-    Read("first view", "/api/v1/home"),
-    Read("whole read", "/api/v1/home/all", may_go=True),
-    Read("summary", "/api/v1/home/summary"),
-    Read("project page", "/api/v1/home/projects/{project}"),
-    Read("record history", "/api/v1/home/records/{record}/history"),
-    Read("agent changes", "/api/v1/home/agent-changes"),
+    Read("first view", HOME, may_go=True),
+    Read("whole read", f"{HOME}/all", may_go=True),
+    Read("summary", f"{HOME}/summary"),
+    Read("project page", f"{HOME}/projects/{{project}}/page", may_go=True),
+    Read("record history", f"{HOME}/records/{{record}}/history"),
+    Read("agent changes", f"{HOME}/agent-changes", may_go=True),
+    Read("outline", f"{HOME}/outline"),
+    Read("needs you", f"{HOME}/needs-you"),
+    Read("counts", f"{HOME}/counts"),
+    Read("pickers", f"{HOME}/pickers"),
+    Read("tasks", f"{HOME}/tasks"),
+    Read("tasks by date", f"{HOME}/tasks?view=by_date"),
+    Read("project steps", f"{HOME}/tasks?project={{project}}"),
+    Read("projects", f"{HOME}/projects"),
+    Read("decisions", f"{HOME}/decisions"),
+    Read("parties", f"{HOME}/parties"),
+    Read("places", f"{HOME}/places"),
+    Read("captures", f"{HOME}/captures"),
+    Read("review", f"{HOME}/review"),
+    Read("review, all", f"{HOME}/review?view=all"),
+    Read("task record", f"{HOME}/tasks/{{task}}"),
+    Read("project record", f"{HOME}/projects/{{project}}"),
+    Read("decision record", f"{HOME}/decisions/{{decision}}"),
+    Read("party record", f"{HOME}/parties/{{party}}"),
+    Read("place record", f"{HOME}/places/{{place}}"),
     Read("ext export", "/api/ext/v1/home/export", "sync"),
     Read("MCP search_items", "/mcp", "agent"),
 )
@@ -968,13 +988,31 @@ async def _token(
 
 
 def _targets(seed: Seed) -> dict[str, str]:
-    """The project with the most under it, and the item with the most changes."""
-    projects = [i for i in seed.items if i.type == "project"]
-    biggest = max(projects, key=lambda p: len(p.below()))
+    """The project and the decision with the most under them, the item and the task
+    with the most changes, the party that does the most, and the place with the most
+    items at it."""
     per_item = Counter(
         str(c["record_id"]) for c in seed.changes if c["record_kind"] == "item"
     )
-    return {"project": biggest.id, "record": per_item.most_common(1)[0][0]}
+
+    def biggest(kind: str) -> str:
+        return max(
+            (i for i in seed.items if i.type == kind), key=lambda i: len(i.below())
+        ).id
+
+    tasks = {i.id for i in seed.items if i.type == "task"}
+    doers = Counter(
+        str(r["doer_party_id"]) for r in seed.rows("items") if r.get("doer_party_id")
+    )
+    places = Counter(str(r["place_id"]) for r in seed.rows("item_places"))
+    return {
+        "project": biggest("project"),
+        "decision": biggest("decision"),
+        "record": per_item.most_common(1)[0][0],
+        "task": next(i for i, _ in per_item.most_common() if i in tasks),
+        "party": doers.most_common(1)[0][0],
+        "place": places.most_common(1)[0][0],
+    }
 
 
 async def run_bench(

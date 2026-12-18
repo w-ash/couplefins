@@ -27,7 +27,7 @@ from src.application.use_cases._shared.home_writes import (
 from src.application.use_cases.home.blockers import add_blocker, end_blocker
 from src.application.use_cases.home.item_dates import SetDateCommand, set_date
 from src.application.use_cases.home.item_places import add_item_place, end_item_place
-from src.application.use_cases.home.reads import find_item
+from src.application.use_cases.home.reads import HomeRead, find_item
 from src.application.use_cases.home.records import (
     update_party,
     update_phase,
@@ -88,6 +88,25 @@ class RecordsNow:
         self._places: list[Place] | None = None
         self._item_places: list[ItemPlace] | None = None
         self._records: dict[tuple[str, UUID], object] | None = None
+
+    @classmethod
+    def of_read(cls, uow: UnitOfWorkProtocol, read: HomeRead) -> RecordsNow:
+        """What a home read holds now, read once."""
+        now = cls(uow, batch=True)
+        now._dates = {(d.item_id, d.kind): d for d in read.dates}
+        now._blockers = list(read.blockers)
+        now._places = list(read.places.values())
+        now._item_places = list(read.item_places)
+        now._records = {
+            (kind, r.id): r
+            for kind, found in (
+                (PARTY, read.parties.values()),
+                (PLACE, read.places.values()),
+                (PHASE, read.phases),
+            )
+            for r in found
+        }
+        return now
 
     async def date(self, item_id: UUID, kind: DateKind) -> ItemDate | None:
         if not self.batch:
