@@ -8,7 +8,7 @@ Couplefins is a household finance tool for couples. Each person uses their own M
 
 1. **Settlement** — "Who owes whom?" Each transaction has a `payer_percentage` (0-100). When < 100, the difference is owed to the payer. Every settlement explicitly records the months it covers as (year, month, amount) portions summing to the settlement amount (v1.11.0) — one portion for the monthly rent transfer, several for a catch-up lump (allocated at record time, oldest covered month first, remainder on the last). A month's balance is its charges' shares net minus the portions allocated to it; a year is the sum of its months, and Settle Up shows one year at a time with no all-time figure. Coverage is never inferred and portions are never reallocated — display math is purely additive.
 2. **Budgeting** — "Are we on track?" Each transaction has a `household` flag (bool). When true, it counts toward the household budget. Categories can also opt in personal spending via `include_personal`.
-3. **Work** — "What needs us, and what is next?" A tracker of projects, tasks, decisions, parties, places, and captures, with a change record and undo. People change it on the Work pages; agents change it through the MCP endpoint under service tokens (three fixed roles), and an agent's change applies at once, logged with an undo. It holds no money figures.
+3. **Home** — "What needs us, and what is next?" Projects, tasks, decisions, parties, places, and captures, with a change record and undo. People change it on the Home pages; agents change it through the MCP endpoint under service tokens (three fixed roles), and an agent's change applies at once, logged with an undo. It holds no money figures.
 
 `payer_percentage` and `household` are orthogonal — a transaction can be household without being split (concert tickets each person bought), or split without being household (unusual, but the fields are independent). There is no `TransactionType` enum; "shared", "spotted", and "household-no-split" are human descriptions of field combinations, not stored types.
 
@@ -29,7 +29,7 @@ Read these on demand — they are not preloaded:
 - **Immutable Domain** — pure transformations, no side effects in domain layer
 - **Batch-First** — design for collections, single items are degenerate cases
 - **Validate at Boundaries** — typed models at entry points, trust internals
-- **Rules in Python** — figures, states, and flags are computed in Python and served precomputed, Work pages included; the web shows them and does no arithmetic or rule logic of its own
+- **Rules in Python** — figures, states, and flags are computed in Python and served precomputed, Home pages included; the web shows them and does no arithmetic or rule logic of its own
 - **Public repo** — everything committed here is public: no home address, account numbers, real financial figures, or details from the maintainer's private life, notes, or repos, in code, docs, backlog notes, or commit messages. Example people are Alice and Bob. The author's name appears only as the author credit: the README's author line, the LICENSE copyright line, and package metadata
 
 ## Architecture
@@ -37,7 +37,7 @@ Read these on demand — they are not preloaded:
 `Interface → Application → Domain ← Infrastructure`
 
 - **Domain** (`src/domain/`): Pure logic, entities, repository Protocols. Imports only the standard library and attrs.
-- **Application** (`src/application/`): A use case is `async def verb_noun(uow, ...)`, one module per noun under `use_cases/` (the tracker's in `use_cases/work/`). Callers run `execute_use_case(fn, *args)`; the runner owns the session and the unit of work and rolls back on an error. A write commits as its last write; a read never commits.
+- **Application** (`src/application/`): A use case is `async def verb_noun(uow, ...)`, one module per noun under `use_cases/` (Home's in `use_cases/home/`). Callers run `execute_use_case(fn, *args)`; the runner owns the session and the unit of work and rolls back on an error. A write commits as its last write; a read never commits.
 - **Infrastructure** (`src/infrastructure/`): SQLAlchemy repos (PostgreSQL/asyncpg via Neon) on `repositories/base.py`, CSV parsing. Implements domain Protocols.
 - **Interface** (`src/interface/`): Thin FastAPI handlers in `api/` (5-10 lines) and the MCP servers in `mcp/`, delegating to use cases.
 - **Frontend** (`web/`): React 19 + Tailwind v4 + Tanstack Query. Orval codegen from OpenAPI spec.
