@@ -1,30 +1,30 @@
 import { Link } from "react-router";
 import type { FirstViewLine } from "@/api/generated/model";
 import { ToneBadge } from "@/components/ToneBadge";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { itemPath } from "@/lib/home";
 import { textLinkClass } from "@/lib/input-styles";
-import { AnswerButtons, type Answered } from "./Answer";
-import { type Doable, DoneButton } from "./DoneButton";
+import { AnswerButtons } from "./Answer";
+import { DoneButton } from "./DoneButton";
 import { ItemTitle } from "./ItemTitle";
 import { StaleNote } from "./StaleNote";
 
 /**
  * One line as the server words it: the item, a state its section does not say (coral
  * only for Late), what it comes after, its ask, its flags, who set its status, Done when the
- * reader may mark it done, and Yes and No on a proposal.
+ * reader may mark it done, and Yes and No on a proposal where `answerable`.
  */
 export function ItemLine({
   line,
-  onDone,
-  onAnswered,
+  answerable = false,
 }: {
   line: FirstViewLine;
-  onDone?: (item: Doable) => void;
-  onAnswered?: (answered: Answered) => void;
+  answerable?: boolean;
 }) {
   const after = line.after && itemPath(line.after);
+  const ref = useKeepFocus<HTMLLIElement>(line.id);
   return (
-    <li className="space-y-2 py-2.5">
+    <li ref={ref} className="space-y-2 py-2.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <ItemTitle path={itemPath(line)} className="font-medium">
@@ -58,12 +58,10 @@ export function ItemLine({
               {line.badge}
             </ToneBadge>
           )}
-          {line.can_mark_done && <DoneButton item={line} onDone={onDone} />}
+          {line.can_mark_done && <DoneButton item={line} />}
         </div>
       </div>
-      {line.can_answer && onAnswered && (
-        <AnswerButtons item={line} onAnswered={onAnswered} />
-      )}
+      {line.can_answer && answerable && <AnswerButtons item={line} />}
     </li>
   );
 }

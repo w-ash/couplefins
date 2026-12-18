@@ -7,6 +7,7 @@ import { Spinner } from "@/components/PageStates";
 import { Sidebar } from "@/components/Sidebar";
 import { TierSwitch } from "@/components/TierSwitch";
 import { TokenExpiryBanner } from "@/components/TokenExpiryBanner";
+import { UndoToastProvider } from "@/components/UndoToast";
 import { useFeatures } from "@/hooks/useFeatures";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
@@ -50,19 +51,21 @@ export function AppLayout() {
       <div className="hidden md:flex">
         <Sidebar />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-border bg-card px-4 py-2 md:hidden">
-          <TierSwitch />
-        </header>
-        <main
-          id="main-content"
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
-        >
-          <TokenExpiryBanner />
-          <Suspense fallback={<Loading />}>
-            <Outlet />
-          </Suspense>
-        </main>
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <UndoToastProvider>
+          <header className="border-b border-border bg-card px-4 py-2 md:hidden">
+            <TierSwitch />
+          </header>
+          <main
+            id="main-content"
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
+          >
+            <TokenExpiryBanner />
+            <Suspense fallback={<Loading />}>
+              <Outlet />
+            </Suspense>
+          </main>
+        </UndoToastProvider>
       </div>
       {chatAvailable &&
         (isPanelOpen ? (

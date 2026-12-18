@@ -1,25 +1,36 @@
 import { Check } from "lucide-react";
-import { useUpdateItem } from "@/api/generated/home/home";
+import { undoDone, useUpdateItem } from "@/api/generated/home/home";
 import type { ItemStatus } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/form";
-import { useSaved } from "@/lib/query-keys";
+import { useUndoToast } from "@/components/UndoToast";
+import { STATUS_LABELS } from "@/lib/home";
+import { useInvalidate, useSaved } from "@/lib/query-keys";
 
-export interface Doable {
+interface Doable {
   id: string;
   title: string;
   status: ItemStatus;
 }
 
-/** Marks an open task done in one tap, with the default why; `onDone` hears of it. */
-export function DoneButton({
-  item,
-  onDone,
-}: {
-  item: Doable;
-  onDone?: (item: Doable) => void;
-}) {
-  const update = useUpdateItem(useSaved("home", () => onDone?.(item)));
+/**
+ * Marks an open task done in one tap, with the default why, and shows a toast with an
+ * Undo that opens it again while it is done.
+ */
+export function DoneButton({ item }: { item: Doable }) {
+  const invalidate = useInvalidate("home");
+  const toast = useUndoToast();
+  const undo = async () => {
+    const undone = await undoDone(item.id);
+    invalidate();
+    const status = STATUS_LABELS[undone.status].toLowerCase();
+    return undone.reopened
+      ? `${item.title} is ${status} again.`
+      : `${item.title} changed since; it is ${status}.`;
+  };
+  const update = useUpdateItem(
+    useSaved("home", () => toast(`Marked done: ${item.title}.`, undo)),
+  );
   return (
     <span className="flex flex-col items-end gap-1">
       <Button

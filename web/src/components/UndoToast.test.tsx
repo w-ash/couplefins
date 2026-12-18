@@ -1,0 +1,147 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, useNavigate } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/api/client";
+import { type Undo, UndoToastProvider, useUndoToast } from "./UndoToast";
+
+/** A section with a button that shows a toast, a field, and a way off Home. */
+function Trigger({ message, undo }: { message: string; undo?: Undo }) {
+  const toast = useUndoToast();
+  const navigate = useNavigate();
+  return (
+    <main>
+      <h1>Home</h1>
+      <section>
+        <h2>Next</h2>
+        <button type="button" onClick={() => toast(message, undo)}>
+          Act
+        </button>
+      </section>
+      <input aria-label="Notes" />
+      <button type="button" onClick={() => navigate("/money")}>
+        Leave
+      </button>
+    </main>
+  );
+}
+
+function setup(message = "Marked done: Pour the pad.", undo?: Undo) {
+  render(
+    <MemoryRouter initialEntries={["/home"]}>
+      <UndoToastProvider>
+        <Trigger message={message} undo={undo} />
+      </UndoToastProvider>
+    </MemoryRouter>,
+  );
+  const trigger = screen.getByRole("button", { name: "Act" });
+  trigger.focus();
+  fireEvent.click(trigger);
+  return { status: screen.getByRole("status"), trigger };
+}
+
+const ctrlZ = (target: Element | Window = window) =>
+  fireEvent.keyDown(target, { key: "z", ctrlKey: true });
+const undoButton = () => screen.getByRole("button", { name: "Undo" });
+
+afterEach(() => vi.useRealTimers());
+
+describe("UndoToast", () => {
+  it("announces only the message, focuses Undo, and Undo replaces the message", async () => {
+    const undo = vi.fn(async () => "Pour the pad is open again.");
+    const { status } = setup(undefined, undo);
+    expect(status).toHaveTextContent(/^Marked done: Pour the pad\.$/);
+    expect(status).not.toContainElement(undoButton());
+    expect(undoButton()).toHaveFocus();
+    fireEvent.click(undoButton());
+    expect(
+      await screen.findByText("Pour the pad is open again."),
+    ).toBeVisible();
+    expect(undo).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveFocus();
+  });
+
+  it("runs Undo on Ctrl+Z, but not from a field", async () => {
+    const undo = vi.fn(async () => "Undone.");
+    setup(undefined, undo);
+    ctrlZ(screen.getByRole("textbox", { name: "Notes" }));
+    expect(undo).not.toHaveBeenCalled();
+    ctrlZ();
+    expect(await screen.findByText("Undone.")).toBeVisible();
+    expect(undo).toHaveBeenCalledOnce();
+    // With no Undo showing, the keys do nothing.
+    ctrlZ();
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it("replaces the toast showing", () => {
+    render(
+      <MemoryRouter initialEntries={["/home"]}>
+        <UndoToastProvider>
+          <Trigger message="First." />
+          <Trigger message="Second." />
+        </UndoToastProvider>
+      </MemoryRouter>,
+    );
+    const [first, second] = screen.getAllByRole("button", { name: "Act" });
+    fireEvent.click(first);
+    fireEvent.click(second);
+    expect(screen.getByRole("status")).toHaveTextContent(/^Second\.$/);
+  });
+
+  it("stays while focus or the pointer is on it, then 20 seconds", () => {
+    vi.useFakeTimers();
+    const { status } = setup(undefined, async () => "Undone.");
+    // Undo holds focus: the toast stays.
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(status).toHaveTextContent("Marked done");
+    act(() => screen.getByRole("textbox", { name: "Notes" }).focus());
+    const toast = undoButton().parentElement as Element;
+    fireEvent.mouseEnter(toast);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(status).toHaveTextContent("Marked done");
+    fireEvent.mouseLeave(toast);
+    act(() => vi.advanceTimersByTime(19_000));
+    expect(status).toHaveTextContent("Marked done");
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(status).toBeEmptyDOMElement();
+  });
+
+  it("offers Try again with the server's words, for 20 seconds", async () => {
+    const undo = vi.fn(async () => {
+      throw new ApiError(409, "CONFLICT", "It changed since.");
+    });
+    const { status } = setup(undefined, undo);
+    fireEvent.click(undoButton());
+    expect(
+      await screen.findByRole("button", { name: "Try again" }),
+    ).toBeEnabled();
+    expect(status).toHaveTextContent("It changed since.");
+    vi.useFakeTimers();
+    act(() => screen.getByRole("textbox", { name: "Notes" }).focus());
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(status).toBeEmptyDOMElement();
+    ctrlZ();
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it("closes on leaving Home, and Ctrl+Z does nothing there", () => {
+    const undo = vi.fn(async () => "Undone.");
+    const { status } = setup(undefined, undo);
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(status).toBeEmptyDOMElement();
+    ctrlZ();
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to where it was on Dismiss, else to the section's heading", () => {
+    const { trigger } = setup(undefined, async () => "Undone.");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    trigger.remove();
+    fireEvent.keyDown(undoButton(), { key: "Escape" });
+    expect(screen.getByRole("heading", { name: "Next" })).toHaveFocus();
+  });
+});

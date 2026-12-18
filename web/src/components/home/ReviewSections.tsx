@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import {
   useGetAgentChanges,
   useGetFirstView,
@@ -12,7 +12,6 @@ import { Loaded, type QueryState } from "@/components/Page";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { dotted, formatDateTime } from "@/lib/format";
 import { useSaved } from "@/lib/query-keys";
-import { type Answered, AnsweredNotice } from "./Answer";
 import { ItemLine } from "./ItemLine";
 
 /** One agent write: the record, what changed in words, its source, when, and why. */
@@ -134,7 +133,6 @@ export function AgentChanges({ names }: { names: Map<string, string> }) {
 /** Proposed items for the reader, each answered Yes or No in one tap with an Undo. */
 export function Proposals() {
   const query = useGetFirstView();
-  const [answered, setAnswered] = useState<Answered | null>(null);
   return (
     <Section
       id="home-proposals"
@@ -146,22 +144,12 @@ export function Proposals() {
           const lines = view.needs_you.filter((line) => line.can_answer);
           return (
             <div className="space-y-3">
-              {answered && (
-                <AnsweredNotice
-                  answered={answered}
-                  onClose={() => setAnswered(null)}
-                />
-              )}
               {lines.length === 0 ? (
                 <SectionEmpty>Nothing is proposed for you.</SectionEmpty>
               ) : (
                 <SectionList>
                   {lines.map((line) => (
-                    <ItemLine
-                      key={line.id}
-                      line={line}
-                      onAnswered={setAnswered}
-                    />
+                    <ItemLine key={line.id} line={line} answerable />
                   ))}
                 </SectionList>
               )}

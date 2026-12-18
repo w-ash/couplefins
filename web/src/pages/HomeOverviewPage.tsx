@@ -10,15 +10,12 @@ import type {
 import { Button } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
-import { type Answered, AnsweredNotice } from "@/components/home/Answer";
 import { CaptureList } from "@/components/home/CaptureList";
-import type { Doable } from "@/components/home/DoneButton";
 import { FirstViewSection } from "@/components/home/FirstViewSection";
 import { ItemForm } from "@/components/home/ItemForm";
 import { ItemLine } from "@/components/home/ItemLine";
 import { ItemTitle } from "@/components/home/ItemTitle";
 import { ProjectProgress } from "@/components/home/ProjectProgress";
-import { UndoDone } from "@/components/home/UndoNotice";
 import { Loaded, Page } from "@/components/Page";
 import { SectionEmpty, SectionList } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
@@ -26,16 +23,17 @@ import { useHomeData } from "@/hooks/useHomeData";
 import { itemPath } from "@/lib/home";
 import { HOME_ROOT } from "@/lib/navigation";
 
+const lineId = (line: { id: string }) => line.id;
+
 /**
- * The first view, in the server's order: what needs the reader, what they decide, then
- * each project; waits and firm dues after, and one line for whatever is empty.
+ * The first view, in the server's order, which each section keeps while the page is
+ * open: what needs the reader, what they decide, then each project; waits and firm dues
+ * after, and one line for whatever is empty.
  */
 export function HomeOverviewPage() {
   const query = useGetFirstView();
   const { index } = useHomeData();
   const [adding, setAdding] = useState(false);
-  const [done, setDone] = useState<Doable | null>(null);
-  const [answered, setAnswered] = useState<Answered | null>(null);
   const close = () => setAdding(false);
 
   return (
@@ -47,32 +45,13 @@ export function HomeOverviewPage() {
               <p className="text-sm text-muted-foreground">{view.imported}</p>
             )}
             <ReviewNotice view={view} />
-            {done && (
-              <UndoDone
-                key={done.id}
-                item={done}
-                onClose={() => setDone(null)}
-              />
-            )}
-            {answered && (
-              <AnsweredNotice
-                answered={answered}
-                onClose={() => setAnswered(null)}
-              />
-            )}
             <FirstViewSection
               id="home-needs-you"
               title="Needs you"
               items={view.needs_you}
+              itemId={lineId}
             >
-              {(line) => (
-                <ItemLine
-                  key={line.id}
-                  line={line}
-                  onDone={setDone}
-                  onAnswered={setAnswered}
-                />
-              )}
+              {(line) => <ItemLine key={line.id} line={line} answerable />}
             </FirstViewSection>
             <CaptureList view={view} index={index} />
             <ToDecide view={view} />
@@ -81,19 +60,17 @@ export function HomeOverviewPage() {
               id="home-waiting"
               title="Waiting on others"
               items={view.waiting}
+              itemId={lineId}
             >
-              {(line) => (
-                <ItemLine key={line.id} line={line} onDone={setDone} />
-              )}
+              {(line) => <ItemLine key={line.id} line={line} />}
             </FirstViewSection>
             <FirstViewSection
               id="home-firm"
               title="Firm dues"
               items={view.firm_dues}
+              itemId={lineId}
             >
-              {(line) => (
-                <ItemLine key={line.id} line={line} onDone={setDone} />
-              )}
+              {(line) => <ItemLine key={line.id} line={line} />}
             </FirstViewSection>
             {view.none_recorded && (
               <p className="text-sm text-muted-foreground">
@@ -165,6 +142,7 @@ function ToDecide({ view }: { view: FirstViewResponse }) {
       id="home-decide"
       title="To decide"
       items={view.to_decide}
+      itemId={lineId}
       footer={footer || undefined}
     >
       {(line) => <ItemLine key={line.id} line={line} />}
@@ -189,6 +167,7 @@ function Projects({
       id="home-projects"
       title="Projects"
       items={view.projects}
+      itemId={lineId}
       action={
         <Button
           variant="secondary"

@@ -5,6 +5,8 @@ import type {
   DismissCaptureRequest,
   FileCaptureRequest,
 } from "@/api/generated/model";
+import { UndoToastProvider } from "@/components/UndoToast";
+
 import { useIdentityStore } from "@/lib/identity";
 import { IDS, makeFirstView, makeLine, serveHome } from "@/test/home-fixtures";
 import { ALICE_ID } from "@/test/persons";
@@ -39,7 +41,11 @@ describe("HomeOverviewPage", () => {
 
   it("leads with what needs the reader, then decisions, then the projects", async () => {
     serveHome();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const needs = await screen.findByRole("region", { name: "Needs you" });
     const order = screen
@@ -104,7 +110,11 @@ describe("HomeOverviewPage", () => {
 
   it("shows a bar only once a project has a done task", async () => {
     serveHome();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
     const projects = await screen.findByRole("region", { name: "Projects" });
     const fence = within(projects)
       .getByRole("link", { name: "Fix the fence" })
@@ -121,7 +131,11 @@ describe("HomeOverviewPage", () => {
 
   it("opens the Done projects from one line under Projects", async () => {
     serveHome();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
     const projects = await screen.findByRole("region", { name: "Projects" });
     expect(
       within(projects).queryByRole("link", { name: "Agree the house rules" }),
@@ -140,7 +154,11 @@ describe("HomeOverviewPage", () => {
 
   it("opens and closes a section's hidden lines in place", async () => {
     serveHome();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
     const needs = within(
       await screen.findByRole("region", { name: "Needs you" }),
     );
@@ -173,7 +191,11 @@ describe("HomeOverviewPage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     await user.click(
       await screen.findByRole("button", { name: "Done: Pour the pad" }),
@@ -186,15 +208,16 @@ describe("HomeOverviewPage", () => {
       }),
     );
     const notice = await screen.findByRole("status");
-    expect(notice).toHaveTextContent("Marked done: Pour the pad.");
-    // Done is gone with its line, so focus waits on Undo, then on Close.
-    const undo = within(notice).getByRole("button", { name: "Undo" });
+    await waitFor(() =>
+      expect(notice).toHaveTextContent("Marked done: Pour the pad."),
+    );
+    // Done is gone with its line, so focus moves to Undo.
+    const undo = screen.getByRole("button", { name: "Undo" });
     expect(undo).toHaveFocus();
     await user.click(undo);
     await waitFor(() =>
       expect(notice).toHaveTextContent("Pour the pad is open again."),
     );
-    expect(within(notice).getByRole("button", { name: "Close" })).toHaveFocus();
     expect(undone).toBe(IDS.pad);
     expect(
       within(region("To decide")).queryByRole("button", { name: /^Done/ }),
@@ -216,7 +239,11 @@ describe("HomeOverviewPage", () => {
         ],
       }),
     });
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const needs = await screen.findByRole("region", { name: "Needs you" });
     for (const answer of ["Yes", "No"]) {
@@ -231,14 +258,22 @@ describe("HomeOverviewPage", () => {
 
   it("shows no ref", async () => {
     serveHome();
-    const { container } = renderWithProviders(<HomeOverviewPage />);
+    const { container } = renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
     await screen.findByRole("region", { name: "Needs you" });
     expect(container.textContent).not.toMatch(/\bW-\d+/);
   });
 
   it("links the count of agent changes to the Agent changes page", async () => {
     serveHome();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const link = await screen.findByRole("link", {
       name: /2 agent changes on your items/,
@@ -253,7 +288,11 @@ describe("HomeOverviewPage", () => {
     serveHome({
       firstView: makeFirstView({ agent_changes: 42, agent_line: line }),
     });
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const link = await screen.findByRole("link", { name: new RegExp(line) });
     expect(link).toHaveAttribute("href", "/home/review");
@@ -274,7 +313,11 @@ describe("HomeOverviewPage", () => {
         agent_line: null,
       }),
     });
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     expect(
       await screen.findByText(
@@ -307,7 +350,11 @@ describe("HomeOverviewPage", () => {
       ),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const captured = await screen.findByRole("region", { name: "Captured" });
     expect(captured).toHaveTextContent("Call the roofer about gutters");
@@ -350,7 +397,11 @@ describe("HomeOverviewPage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const captured = await screen.findByRole("region", { name: "Captured" });
     await user.click(within(captured).getByRole("button", { name: "File it" }));
@@ -377,7 +428,11 @@ describe("HomeOverviewPage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const captured = await screen.findByRole("region", { name: "Captured" });
     await user.click(within(captured).getByRole("button", { name: "Dismiss" }));
@@ -414,7 +469,11 @@ describe("HomeOverviewPage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const captured = await screen.findByRole("region", { name: "Captured" });
     expect(captured).not.toHaveTextContent("Call the roofer about gutters");
@@ -457,7 +516,11 @@ describe("HomeOverviewPage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     const captured = await screen.findByRole("region", { name: "Captured" });
     expect(captured).toHaveTextContent("Bob filed it onto Shed roof · Dec 10");
@@ -472,7 +535,11 @@ describe("HomeOverviewPage", () => {
 
   it("shows no Captured section when nothing waits to be filed", async () => {
     serveHome();
-    renderWithProviders(<HomeOverviewPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <HomeOverviewPage />
+      </UndoToastProvider>,
+    );
 
     await screen.findByRole("region", { name: "Needs you" });
     expect(screen.queryByRole("region", { name: "Captured" })).toBeNull();

@@ -6,6 +6,8 @@ import type {
   SetDateRequest,
   UpdateItemRequest,
 } from "@/api/generated/model";
+import { UndoToastProvider } from "@/components/UndoToast";
+
 import { useIdentityStore } from "@/lib/identity";
 import {
   homeDown,
@@ -32,10 +34,15 @@ import {
 import { ProjectPage } from "./ProjectPage";
 
 function renderProject(hash = "") {
-  return renderRoute(<ProjectPage />, {
-    path: "/home/projects/:id",
-    url: `/home/projects/${IDS.shed}${hash}`,
-  });
+  return renderRoute(
+    <UndoToastProvider>
+      <ProjectPage />
+    </UndoToastProvider>,
+    {
+      path: "/home/projects/:id",
+      url: `/home/projects/${IDS.shed}${hash}`,
+    },
+  );
 }
 
 /** Opens Pour the pad's row in place, for its facts and row actions. */
@@ -303,8 +310,10 @@ describe("ProjectPage", () => {
       await screen.findByRole("button", { name: "Yes: Stain the shed" }),
     );
     const notice = await screen.findByRole("status");
-    expect(notice).toHaveTextContent("Said yes to Stain the shed.");
-    await user.click(within(notice).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(notice).toHaveTextContent("Said yes to Stain the shed."),
+    );
+    await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(notice).toHaveTextContent(
         "Stain the shed waits for an answer again.",
@@ -501,8 +510,9 @@ describe("ProjectPage", () => {
         why: "Marked done on the Home page",
       }),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Marked done: Pour the pad.",
+    const notice = await screen.findByRole("status");
+    await waitFor(() =>
+      expect(notice).toHaveTextContent("Marked done: Pour the pad."),
     );
     // The page's lines say which offer it: not the decision.
     expect(screen.getAllByRole("button", { name: /^Done: / })).toHaveLength(1);
@@ -623,10 +633,15 @@ describe("ProjectPage", () => {
 
   it("says so when no project has the id", async () => {
     serveHome();
-    renderRoute(<ProjectPage />, {
-      path: "/home/projects/:id",
-      url: "/home/projects/missing",
-    });
+    renderRoute(
+      <UndoToastProvider>
+        <ProjectPage />
+      </UndoToastProvider>,
+      {
+        path: "/home/projects/:id",
+        url: "/home/projects/missing",
+      },
+    );
     expect(
       await screen.findByRole("heading", { name: "No such project" }),
     ).toBeInTheDocument();

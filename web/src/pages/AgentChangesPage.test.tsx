@@ -1,11 +1,13 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { UndoToastProvider } from "@/components/UndoToast";
 import {
   makeChange,
   makeFirstView,
   makeLine,
   serveHome,
 } from "@/test/home-fixtures";
+
 import { server } from "@/test/server";
 import {
   renderWithProviders,
@@ -41,7 +43,11 @@ function card(name: string) {
 describe("AgentChangesPage", () => {
   it("is a menu page, with no link back to Home", async () => {
     serveHome();
-    renderWithProviders(<AgentChangesPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <AgentChangesPage />
+      </UndoToastProvider>,
+    );
     await screen.findByRole("heading", { level: 1, name: "Agent changes" });
     expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
   });
@@ -78,7 +84,11 @@ describe("AgentChangesPage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<AgentChangesPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <AgentChangesPage />
+      </UndoToastProvider>,
+    );
 
     const agent = await card("Agent changes on your items");
     const rows = await within(agent).findAllByRole("listitem");
@@ -108,7 +118,11 @@ describe("AgentChangesPage", () => {
         },
       ],
     });
-    renderWithProviders(<AgentChangesPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <AgentChangesPage />
+      </UndoToastProvider>,
+    );
 
     const agent = await card("Agent changes on your items");
     const row = (await within(agent).findByText("Supplier lead time")).closest(
@@ -148,7 +162,11 @@ describe("AgentChangesPage", () => {
         },
       ],
     });
-    renderWithProviders(<AgentChangesPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <AgentChangesPage />
+      </UndoToastProvider>,
+    );
 
     const agent = await card("Agent changes on your items");
     const row = (await within(agent).findByText("Named in the quote")).closest(
@@ -160,7 +178,11 @@ describe("AgentChangesPage", () => {
 
   it("says when nothing waits", async () => {
     serveHome();
-    renderWithProviders(<AgentChangesPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <AgentChangesPage />
+      </UndoToastProvider>,
+    );
     expect(
       await screen.findByText("No agent has changed your items."),
     ).toBeInTheDocument();
@@ -176,7 +198,11 @@ describe("AgentChangesPage", () => {
     server.use(
       http.get("/api/v1/home/agent-changes", () => new Promise(() => {})),
     );
-    renderWithProviders(<AgentChangesPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <AgentChangesPage />
+      </UndoToastProvider>,
+    );
 
     const agent = await card("Agent changes on your items");
     expect(agent).toHaveTextContent("Loading agent changes...");
@@ -204,7 +230,11 @@ describe("AgentChangesPage", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<AgentChangesPage />);
+    renderWithProviders(
+      <UndoToastProvider>
+        <AgentChangesPage />
+      </UndoToastProvider>,
+    );
 
     const proposed = await card("Proposed for you");
     await waitFor(() =>
@@ -214,9 +244,11 @@ describe("AgentChangesPage", () => {
     await user.click(
       within(proposed).getByRole("button", { name: "No: Clean the gutters" }),
     );
-    const notice = await within(proposed).findByRole("status");
-    expect(notice).toHaveTextContent("Said no to Clean the gutters.");
-    await user.click(within(notice).getByRole("button", { name: "Undo" }));
+    const notice = await screen.findByRole("status");
+    await waitFor(() =>
+      expect(notice).toHaveTextContent("Said no to Clean the gutters."),
+    );
+    await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(sent).toEqual([
         {

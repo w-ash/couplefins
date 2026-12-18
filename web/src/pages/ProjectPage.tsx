@@ -11,13 +11,8 @@ import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
-import {
-  AnswerButtons,
-  type Answered,
-  AnsweredNotice,
-} from "@/components/home/Answer";
+import { AnswerButtons } from "@/components/home/Answer";
 import { DateForm } from "@/components/home/DateForm";
-import type { Doable } from "@/components/home/DoneButton";
 import { FirstViewSection, useFold } from "@/components/home/FirstViewSection";
 import { HistorySection } from "@/components/home/HistoryList";
 import { ItemForm } from "@/components/home/ItemForm";
@@ -26,13 +21,14 @@ import { MoreActions } from "@/components/home/MoreActions";
 import { CostLines } from "@/components/home/PlanFigures";
 import { ProjectProgress } from "@/components/home/ProjectProgress";
 import { ProjectRow, type RowEdit } from "@/components/home/ProjectRow";
-import { UndoDone } from "@/components/home/UndoNotice";
 import { Loaded, Page } from "@/components/Page";
 import { Section, SectionEmpty, SectionList } from "@/components/Section";
 import { ToneBadge } from "@/components/ToneBadge";
 import { useHomeData } from "@/hooks/useHomeData";
 import { useRowFromHash } from "@/hooks/useRowFromHash";
 import { HOME_BACK, itemRowId, TYPE_LABELS } from "@/lib/home";
+
+const rowItemId = (row: ProjectRowResponse) => row.line.id;
 
 type Editing =
   | { kind: RowEdit; item: ItemResponse }
@@ -69,8 +65,6 @@ export function ProjectPage() {
   });
   const [editing, setEditing] = useState<Editing>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [done, setDone] = useState<Doable | null>(null);
-  const [answered, setAnswered] = useState<Answered | null>(null);
   const close = () => setEditing(null);
   const lit = useRowFromHash(Boolean(view.data));
   useEffect(() => {
@@ -89,8 +83,6 @@ export function ProjectPage() {
         lit={isLit(row)}
         onToggle={() => setOpen(open === rowId ? null : rowId)}
         onEdit={(kind, item) => setEditing({ kind, item })}
-        onDone={setDone}
-        onAnswered={setAnswered}
       />
     );
   };
@@ -122,19 +114,6 @@ export function ProjectPage() {
       >
         {({ project, page }) => (
           <div className="space-y-4 sm:space-y-6">
-            {done && (
-              <UndoDone
-                key={done.id}
-                item={done}
-                onClose={() => setDone(null)}
-              />
-            )}
-            {answered && (
-              <AnsweredNotice
-                answered={answered}
-                onClose={() => setAnswered(null)}
-              />
-            )}
             <Card className="space-y-3">
               <div className="space-y-1">
                 {page.project.late && (
@@ -151,7 +130,7 @@ export function ProjectPage() {
                 </p>
               )}
               {project.status === "proposed" && (
-                <AnswerButtons item={project} onAnswered={setAnswered} />
+                <AnswerButtons item={project} />
               )}
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -202,6 +181,8 @@ export function ProjectPage() {
               id="home-next"
               title="Next"
               items={page.next}
+              itemId={rowItemId}
+              resetKey={id}
               reveal={isLit}
             >
               {(row) => projectRow(row, false)}
@@ -210,6 +191,8 @@ export function ProjectPage() {
               id="home-waiting"
               title="Waiting"
               items={page.waiting}
+              itemId={rowItemId}
+              resetKey={id}
               reveal={isLit}
             >
               {(row) => projectRow(row, false)}

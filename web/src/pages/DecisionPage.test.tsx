@@ -1,6 +1,7 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ChooseRequest, ItemStatus } from "@/api/generated/model";
+import { UndoToastProvider } from "@/components/UndoToast";
 import { useIdentityStore } from "@/lib/identity";
 import {
   homeDown,
@@ -10,6 +11,7 @@ import {
   makeRoofCosts,
   serveHome,
 } from "@/test/home-fixtures";
+
 import { makeVisualHome, V } from "@/test/home-visual-fixtures";
 import { ALICE_ID, BOB_ID } from "@/test/persons";
 import { server } from "@/test/server";
@@ -23,10 +25,15 @@ import {
 import { DecisionPage } from "./DecisionPage";
 
 function renderDecision(id: string = IDS.roof) {
-  return renderRoute(<DecisionPage />, {
-    path: "/home/decisions/:id",
-    url: `/home/decisions/${id}`,
-  });
+  return renderRoute(
+    <UndoToastProvider>
+      <DecisionPage />
+    </UndoToastProvider>,
+    {
+      path: "/home/decisions/:id",
+      url: `/home/decisions/${id}`,
+    },
+  );
 }
 
 /** Each cell of a table row, as shown. */

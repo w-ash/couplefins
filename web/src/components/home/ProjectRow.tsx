@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
+import { Fragment, type ReactNode, useEffect, useId } from "react";
 import { Link } from "react-router";
 import type {
   FirstViewLine,
@@ -7,10 +7,11 @@ import type {
 } from "@/api/generated/model";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { ToneBadge } from "@/components/ToneBadge";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { cn } from "@/lib/cn";
 import { isClosed, itemPath, itemRowId } from "@/lib/home";
-import { AnswerButtons, type Answered } from "./Answer";
-import { type Doable, DoneButton } from "./DoneButton";
+import { AnswerButtons } from "./Answer";
+import { DoneButton } from "./DoneButton";
 import { HistoryList } from "./HistoryList";
 import { ItemTitle } from "./ItemTitle";
 import { RowAction } from "./RowAction";
@@ -40,8 +41,6 @@ export function ProjectRow({
   lit,
   onToggle,
   onEdit,
-  onDone,
-  onAnswered,
 }: {
   row: ProjectRowResponse;
   /** The item from the read of Home, which its forms edit; missing until that read has it. */
@@ -53,16 +52,14 @@ export function ProjectRow({
   lit: boolean;
   onToggle: () => void;
   onEdit: (kind: RowEdit, item: ItemResponse) => void;
-  onDone: (item: Doable) => void;
-  onAnswered: (answered: Answered) => void;
 }) {
   const { line } = row;
   const weight = settled ? "" : "font-medium";
   const detailsId = useId();
-  const ref = useRef<HTMLLIElement>(null);
+  const ref = useKeepFocus<HTMLLIElement>(line.id);
   useEffect(() => {
     if (lit) ref.current?.scrollIntoView({ block: "center" });
-  }, [lit]);
+  }, [lit, ref]);
   return (
     <li
       ref={ref}
@@ -98,11 +95,11 @@ export function ProjectRow({
                 {line.badge}
               </ToneBadge>
             )}
-            {line.can_mark_done && <DoneButton item={line} onDone={onDone} />}
+            {line.can_mark_done && <DoneButton item={line} />}
           </div>
         )}
       </div>
-      {line.can_answer && <AnswerButtons item={line} onAnswered={onAnswered} />}
+      {line.can_answer && <AnswerButtons item={line} />}
       {line.type === "task" && open && (
         <div id={detailsId} className="space-y-4">
           <TaskDetails row={row} item={item} onEdit={onEdit} />
