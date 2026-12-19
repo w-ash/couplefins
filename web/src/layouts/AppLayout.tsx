@@ -41,7 +41,10 @@ export function AppLayout() {
     useChatStore.getState().togglePanel();
   }, []);
 
-  useKeyboardShortcut(["cmd", "k"], togglePanel, chatAvailable);
+  useKeyboardShortcut(["cmd", "k"], togglePanel, {
+    enabled: chatAvailable,
+    inFields: true,
+  });
 
   return (
     <div className="flex h-screen overflow-hidden">

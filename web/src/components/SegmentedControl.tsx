@@ -9,11 +9,21 @@ import {
 import { cn } from "@/lib/cn";
 
 interface SegmentedControlProps<T extends string> {
-  options: Array<{ value: T; label: string; icon?: ReactNode }>;
+  options: Array<{
+    value: T;
+    label: string;
+    icon?: ReactNode;
+    /** A figure after the label, as a view's row count. */
+    count?: number | string;
+  }>;
   value: T;
+  /** The group's accessible name. */
+  label?: string;
   onChange: (value: T) => void;
   size?: "sm" | "default";
   shape?: "rounded" | "pill";
+  /** "underline": a line under the chosen option, 44 px options that scroll sideways (the phone's view strip). */
+  variant?: "fill" | "underline";
 }
 
 const shapeClasses = {
@@ -29,9 +39,11 @@ const sizeClasses = {
 export function SegmentedControl<T extends string>({
   options,
   value,
+  label,
   onChange,
   size = "default",
   shape = "rounded",
+  variant = "fill",
 }: SegmentedControlProps<T>) {
   const groupName = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -41,11 +53,17 @@ export function SegmentedControl<T extends string>({
     width: number;
   } | null>(null);
 
-  const shapeClass = shapeClasses[shape];
-  const sizeClass = sizeClasses[size];
+  const underline = variant === "underline";
+  const shapeClass = underline ? "rounded-md" : shapeClasses[shape];
+  const sizeClass = underline ? "min-h-11 text-sm" : sizeClasses[size];
 
-  // Measure and position the sliding indicator
+  // The underline strip fades its right edge while more tabs are past it.
+  const [more, setMore] = useState(false);
+
+  // Measure and position the sliding indicator, and whether tabs run past the edge
   const updateIndicator = useCallback(() => {
+    const box = containerRef.current;
+    if (box) setMore(box.scrollLeft + box.clientWidth < box.scrollWidth - 1);
     const el = labelRefs.current.get(value);
     if (!el) return;
     setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
@@ -60,6 +78,8 @@ export function SegmentedControl<T extends string>({
     if (typeof ResizeObserver === "undefined" || !containerRef.current) return;
     const observer = new ResizeObserver(updateIndicator);
     observer.observe(containerRef.current);
+    // A tab grows when the font loads, inside a box that keeps its size.
+    for (const el of labelRefs.current.values()) observer.observe(el);
     return () => observer.disconnect();
   }, [updateIndicator]);
 
@@ -67,18 +87,30 @@ export function SegmentedControl<T extends string>({
     <div
       ref={containerRef}
       role="radiogroup"
+      aria-label={label}
+      onScroll={underline ? updateIndicator : undefined}
       className={cn(
-        "relative flex max-w-full overflow-x-auto bg-muted/50 p-0.5",
-        shapeClass,
+        "relative flex max-w-full overflow-x-auto",
+        underline
+          ? "border-b border-border"
+          : cn("bg-muted/50 p-0.5", shapeClass),
+        underline &&
+          more &&
+          "[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]",
       )}
     >
-      {/* Sliding indicator */}
+      {/* Sliding indicator; in dark, card would sit flat on the track, so it takes input */}
       {indicator && (
         <div
           aria-hidden
           className={cn(
-            "absolute top-0.5 bottom-0.5 bg-card shadow-sm transition-[transform,width] duration-200 ease-out",
-            shapeClass,
+            "absolute transition-[transform,width] duration-200 ease-out motion-reduce:transition-none",
+            underline
+              ? "bottom-0 h-0.5 bg-primary"
+              : cn(
+                  "top-0.5 bottom-0.5 bg-card shadow-sm dark:bg-input",
+                  shapeClass,
+                ),
           )}
           style={{
             transform: `translateX(${indicator.left}px)`,
@@ -98,7 +130,8 @@ export function SegmentedControl<T extends string>({
               if (el) labelRefs.current.set(option.value, el);
             }}
             className={cn(
-              "relative z-10 inline-flex flex-1 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-center font-medium transition-colors duration-150 has-focus-visible:outline-none has-focus-visible:ring-2 has-focus-visible:ring-ring",
+              "relative z-10 inline-flex cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap px-3 text-center font-medium transition-colors duration-150 has-focus-visible:outline-none has-focus-visible:ring-2 has-focus-visible:ring-ring",
+              underline ? "shrink-0 has-focus-visible:ring-inset" : "flex-1",
               shapeClass,
               sizeClass,
               isActive
@@ -110,12 +143,27 @@ export function SegmentedControl<T extends string>({
               type="radio"
               name={groupName}
               value={option.value}
+              aria-label={
+                option.count === undefined
+                  ? undefined
+                  : `${option.label} ${option.count}`
+              }
               checked={isActive}
               onChange={() => onChange(option.value)}
               className="sr-only"
             />
             {option.icon}
             {option.label}
+            {option.count !== undefined && (
+              <span
+                className={cn(
+                  "text-xs font-medium tabular-nums text-muted-foreground",
+                  isActive && "dark:text-secondary-foreground",
+                )}
+              >
+                {option.count}
+              </span>
+            )}
           </label>
         );
       })}

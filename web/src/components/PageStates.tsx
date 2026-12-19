@@ -4,7 +4,9 @@ import { Link } from "react-router";
 import { errorText } from "@/api/client";
 import type { MonthReference } from "@/api/generated/model";
 import { Button } from "@/components/Button";
+import { cn } from "@/lib/cn";
 import { formatMonthYear } from "@/lib/format";
+import { W } from "@/lib/home-words";
 import { textLinkClass } from "@/lib/input-styles";
 
 export function Spinner() {
@@ -16,21 +18,40 @@ export function Spinner() {
   );
 }
 
-export function PageLoading({ label }: { label: string }) {
+/** The label is visible, or with `quiet` only the spinner's accessible name. */
+export function PageLoading({
+  label,
+  quiet = false,
+}: {
+  label: string;
+  quiet?: boolean;
+}) {
   return (
-    <div className="flex items-center justify-center gap-3 py-12 text-muted-foreground">
+    <div
+      role={quiet ? "status" : undefined}
+      className="flex items-center justify-center gap-3 py-12 text-muted-foreground"
+    >
       <Spinner />
-      <span className="text-sm">{label}</span>
+      <span className={quiet ? "sr-only" : "text-sm"}>{label}</span>
     </div>
   );
 }
 
-/** A one-line loading state for a list inside a card. */
-export function InlineLoading({ label }: { label: string }) {
+/** A one-line loading state for a list inside a card; `quiet` as in `PageLoading`. */
+export function InlineLoading({
+  label,
+  quiet = false,
+}: {
+  label: string;
+  quiet?: boolean;
+}) {
   return (
-    <p className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+    <p
+      role={quiet ? "status" : undefined}
+      className="flex items-center gap-2 py-2 text-sm text-muted-foreground"
+    >
       <Loader2 aria-hidden className="size-4 animate-spin" />
-      {label}
+      <span className={cn(quiet && "sr-only")}>{label}</span>
     </p>
   );
 }
@@ -54,28 +75,41 @@ export function PageError({
         {errorText(error, fallback)}
       </p>
       <Button variant="secondary" size="sm" onClick={onRetry} className="mt-3">
-        Try Again
+        {W["state.retry"]}
       </Button>
     </div>
   );
 }
 
+const emptySizes = {
+  default: { box: "py-16", icon: "[&>svg]:size-10", heading: "text-lg" },
+  compact: { box: "py-8", icon: "[&>svg]:size-8", heading: "text-base" },
+} as const;
+
+/** What is missing and what to do. `compact` sits inside a table or a panel. */
 export function PageEmpty({
   icon,
   heading,
   description,
   action,
+  size = "default",
 }: {
   icon: ReactNode;
   heading: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
+  size?: keyof typeof emptySizes;
 }) {
+  const look = emptySizes[size];
   return (
-    <div className="flex flex-col items-center py-16 text-center">
-      <div className="text-muted-foreground [&>svg]:size-10">{icon}</div>
-      <h2 className="mt-4 text-lg font-medium text-foreground">{heading}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+    <div className={cn("flex flex-col items-center text-center", look.box)}>
+      <div className={cn("text-muted-foreground", look.icon)}>{icon}</div>
+      <h2 className={cn("mt-4 font-medium text-foreground", look.heading)}>
+        {heading}
+      </h2>
+      {description && (
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      )}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

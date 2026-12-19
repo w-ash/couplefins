@@ -64,7 +64,7 @@ describe("Loaded", () => {
       </Loaded>,
     );
     expect(screen.getByRole("alert")).toHaveTextContent("No such record.");
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(q.refetch).toHaveBeenCalledOnce();
   });
 
@@ -113,5 +113,25 @@ describe("Loaded", () => {
       </Loaded>,
     );
     expect(screen.getByText("none yet")).toBeInTheDocument();
+  });
+});
+
+describe("Loaded inline", () => {
+  it("shows a failed load in the same error card as a page, with its default words", async () => {
+    const refetch = vi.fn();
+    render(
+      <Loaded
+        query={query({ error: new Error("down"), refetch })}
+        label="Loading changes..."
+        inline
+      >
+        {() => "body"}
+      </Loaded>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "An unexpected error occurred",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

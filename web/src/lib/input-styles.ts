@@ -20,3 +20,7 @@ export const inputErrorClass =
   "border-negative focus:border-negative focus:ring-negative";
 
 export const textLinkClass = "font-medium text-primary hover:underline";
+
+/** A link in Home's tables, panel and pages: body text over a quiet underline that darkens on hover. */
+export const homeLinkClass =
+  "text-foreground underline decoration-placeholder underline-offset-2 transition-colors hover:decoration-current";

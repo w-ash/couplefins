@@ -151,7 +151,7 @@ describe("App auth gate", () => {
         screen.getByText("Could not connect to the server"),
       ).toBeInTheDocument();
     });
-    expect(screen.getByText("Try Again")).toBeInTheDocument();
+    expect(screen.getByText("Try again")).toBeInTheDocument();
   });
 
   it("shows accessible loading state", () => {

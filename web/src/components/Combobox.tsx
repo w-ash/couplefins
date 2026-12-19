@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { cn } from "@/lib/cn";
+import { W } from "@/lib/home-words";
 import { useClickOutside } from "@/lib/use-click-outside";
 
 export interface ComboboxOption {
@@ -27,15 +28,15 @@ interface ComboboxProps {
   placeholder?: string;
   disabled?: boolean;
   allowCreate?: boolean;
+  /** The line shown when the typed words match no option. */
+  noMatch?: string;
   className?: string;
 }
 
 function optionClass(highlighted: boolean): string {
   return cn(
-    "flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm",
-    highlighted
-      ? "bg-accent text-accent-foreground"
-      : "text-popover-foreground",
+    "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+    highlighted ? "bg-muted text-foreground" : "text-popover-foreground",
   );
 }
 
@@ -86,6 +87,7 @@ export function Combobox({
   placeholder,
   disabled = false,
   allowCreate = true,
+  noMatch = W["edit.no_match"],
   className,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
@@ -422,7 +424,7 @@ export function Combobox({
           ref={listboxRef}
           id={listboxId}
           role="listbox"
-          className="absolute left-0 top-full z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-popover py-1 shadow-lg"
+          className="absolute left-0 top-full z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
         >
           {groups.map((group) => {
             const header = group.name ? (
@@ -490,7 +492,7 @@ export function Combobox({
 
       {open && totalItems === 0 && query && (
         <div className="absolute left-0 top-full z-50 mt-1.5 w-full rounded-lg border border-border bg-popover px-3 py-2 text-sm text-muted-foreground shadow-lg">
-          No matches
+          {noMatch}
         </div>
       )}
     </div>

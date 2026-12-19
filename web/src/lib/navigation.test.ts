@@ -50,3 +50,12 @@ describe("currentRoute", () => {
     expect(currentRoute(MONEY.routes, "/budget")?.label).toBe("Budget");
   });
 });
+
+describe("rememberTier", () => {
+  afterEach(() => sessionStorage.clear());
+
+  it("keeps the tier in this tab's session storage", () => {
+    rememberTier(HOME);
+    expect(sessionStorage.getItem("couplefins:tier")).toBe(HOME.label);
+  });
+});

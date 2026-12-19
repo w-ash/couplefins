@@ -14,6 +14,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import { readStored, writeStored } from "@/hooks/useStoredState";
 
 export interface NavRoute {
   to: string;
@@ -109,21 +110,13 @@ const TIER_KEY = "couplefins:tier";
 
 /** The tier of the last page shown in this tab that was in one; Money before any. */
 export function lastTier(): NavTier {
-  try {
-    const label = sessionStorage.getItem(TIER_KEY);
-    return TIERS.find((tier) => tier.label === label) ?? MONEY;
-  } catch {
-    return MONEY;
-  }
+  const label = readStored(TIER_KEY, MONEY.label, { storage: "session" });
+  return TIERS.find((tier) => tier.label === label) ?? MONEY;
 }
 
 /** Keep `tier` as the one a page in neither tier shows. */
 export function rememberTier(tier: NavTier): void {
-  try {
-    sessionStorage.setItem(TIER_KEY, tier.label);
-  } catch {
-    // Storage unavailable: a page in neither tier shows Money.
-  }
+  writeStored(TIER_KEY, tier.label, "session");
 }
 
 /** The route in `routes` that holds `pathname`, the most specific when several do. */

@@ -1,5 +1,11 @@
 import { Loader2, type LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes } from "react";
+import type {
+  AnchorHTMLAttributes,
+  ButtonHTMLAttributes,
+  ReactNode,
+} from "react";
+import { Link } from "react-router";
+import { Tooltip } from "@/components/Tooltip";
 import { cn } from "@/lib/cn";
 
 type IconTone = "muted" | "destructive";
@@ -9,37 +15,63 @@ const tones: Record<IconTone, string> = {
   destructive: "hover:bg-destructive/10 hover:text-destructive",
 };
 
-/** An icon-only button: its label names it, and it is a 44px target on phones. */
+/**
+ * An icon-only button: its label names it, its tooltip (the label, unless given) shows
+ * on hover and keyboard focus, and it is a 44px target on phones. With `to` it is a
+ * link with the same look.
+ */
 export function IconButton({
   label,
+  tooltip,
   icon: Icon,
   tone = "muted",
   pending = false,
+  to,
   disabled,
   className,
   ...props
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "type"> & {
   label: string;
+  /** Words about the button; the default is its label. */
+  tooltip?: ReactNode;
   icon: LucideIcon;
   tone?: IconTone;
   /** Shows a spinner and disables the button while its action runs. */
   pending?: boolean;
+  /** Makes it a link to this path; a disabled or pending one stays a disabled button. */
+  to?: string;
 }) {
   const Shown = pending ? Loader2 : Icon;
+  const look = cn(
+    "inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:size-8",
+    tones[tone],
+    className,
+  );
+  const icon = (
+    <Shown className={cn("size-4", pending && "animate-spin")} aria-hidden />
+  );
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled || pending}
-      className={cn(
-        "inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:size-8",
-        tones[tone],
-        className,
+    <Tooltip content={tooltip ?? label} names={tooltip === undefined}>
+      {to === undefined || disabled || pending ? (
+        <button
+          type="button"
+          aria-label={label}
+          disabled={disabled || pending}
+          className={look}
+          {...props}
+        >
+          {icon}
+        </button>
+      ) : (
+        <Link
+          to={to}
+          aria-label={label}
+          className={look}
+          {...(props as AnchorHTMLAttributes<HTMLAnchorElement>)}
+        >
+          {icon}
+        </Link>
       )}
-      {...props}
-    >
-      <Shown className={cn("size-4", pending && "animate-spin")} aria-hidden />
-    </button>
+    </Tooltip>
   );
 }

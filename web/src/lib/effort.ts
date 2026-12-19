@@ -1,3 +1,5 @@
+import { readStored, writeStored } from "@/hooks/useStoredState";
+
 // Per-request effort for the chat assistant. The user picks per task —
 // quick lookups don't need deep reasoning, audits do. Mirrors the backend
 // EffortLevel subset the UI exposes (ChatRequest.effort).
@@ -18,22 +20,13 @@ export const EFFORT_OPTIONS: Array<{ value: EffortChoice; label: string }> = [
   { value: "thorough", label: "Thorough" },
 ];
 
+const isEffort = (value: unknown): value is EffortChoice =>
+  EFFORT_OPTIONS.some((option) => option.value === value);
+
 export function getStoredEffort(): EffortChoice {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "quick" || stored === "standard" || stored === "thorough") {
-      return stored;
-    }
-  } catch {
-    // Private browsing or storage unavailable
-  }
-  return "standard";
+  return readStored(STORAGE_KEY, "standard", { valid: isEffort });
 }
 
 export function storeEffort(choice: EffortChoice): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, choice);
-  } catch {
-    // Silently fail
-  }
+  writeStored(STORAGE_KEY, choice);
 }

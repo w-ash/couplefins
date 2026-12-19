@@ -140,7 +140,7 @@ describe("CategoryMappingEditor", () => {
       ).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("button", { name: "Try Again" }),
+      screen.getByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
   });
 

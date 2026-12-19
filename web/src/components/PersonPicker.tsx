@@ -23,7 +23,7 @@ export function PersonPicker({
           onClick={() => onSelect(person.name)}
           className="group flex items-center gap-4 rounded-xl border border-border bg-card p-6 shadow-sm transition-all duration-150 hover:border-primary hover:shadow-md"
         >
-          <PersonAvatar name={person.name} index={index} size="lg" />
+          <PersonAvatar name={person.name} index={index} size="xl" />
           <span className="font-semibold text-lg text-foreground">
             {person.name}
           </span>
@@ -64,7 +64,7 @@ export function PersonForm({
       className="step-enter space-y-5"
     >
       <Card padding="compact" className="flex items-center gap-4">
-        <PersonAvatar name={name} index={index} size="md" />
+        <PersonAvatar name={name} index={index} size="lg" />
         <span className="font-medium text-foreground">{name}</span>
       </Card>
       {children}

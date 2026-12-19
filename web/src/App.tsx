@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { type ComponentType, lazy, useEffect } from "react";
+import { type ComponentType, lazy, Suspense, useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { AuthShell } from "@/components/AuthShell";
 import { PageError, Spinner } from "@/components/PageStates";
@@ -74,6 +74,11 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+/** The fixture route for screenshots: dev only, outside the sign-in gate. */
+const DevHome = import.meta.env.DEV
+  ? lazyPage(() => import("./dev/DevHome"), "DevHome")
+  : null;
 
 function is401(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
@@ -155,6 +160,17 @@ function UpgradeScreen({
 }
 
 export function App() {
+  if (DevHome && window.location.pathname === "/dev/home") {
+    return (
+      <Suspense fallback={<LoadingScreen />}>
+        <DevHome />
+      </Suspense>
+    );
+  }
+  return <SignedInApp />;
+}
+
+function SignedInApp() {
   const currentPersonId = useIdentityStore((s) => s.currentPersonId);
   const { setTheme, resetToSystem } = useTheme();
 

@@ -1,0 +1,80 @@
+import { Check } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { W } from "@/lib/home-words";
+
+/** The circle and its check, per size in px. */
+const LOOK = {
+  18: { circle: "size-4.5", check: "size-3" },
+  24: { circle: "size-6", check: "size-4" },
+} as const;
+
+/** The button around the circle: a slot just larger than it, or a 44 px touch target. */
+const HIT = {
+  slot: { 18: "size-6", 24: "size-7" },
+  touch: { 18: "size-11", 24: "size-11" },
+} as const;
+
+/**
+ * A task's done mark. As a button it toggles done, named "Mark done: {title}" while
+ * open and "Reopen: {title}" when done. Without `onToggle` it is the mark alone,
+ * dashed and hidden from assistive tech, for a task the reader cannot complete.
+ */
+export function DoneCircle({
+  size,
+  hit = "slot",
+  done,
+  title,
+  onToggle,
+  pending = false,
+}: {
+  size: 18 | 24;
+  hit?: "slot" | "touch";
+  done: boolean;
+  title: string;
+  onToggle?: () => void;
+  /** A toggle is saving; the circle keeps the look it will have. */
+  pending?: boolean;
+}) {
+  const look = LOOK[size];
+  const circle = cn(
+    "flex shrink-0 items-center justify-center rounded-full border-[1.5px]",
+    look.circle,
+    done ? "border-primary bg-primary" : "border-muted-foreground",
+  );
+  if (!onToggle) {
+    return <span aria-hidden className={cn(circle, "border-dashed")} />;
+  }
+  return (
+    <button
+      type="button"
+      aria-label={W[done ? "row.reopen_name" : "row.done_name"](title)}
+      aria-busy={pending || undefined}
+      onClick={onToggle}
+      className={cn(
+        "group inline-flex shrink-0 items-center justify-center rounded-full",
+        HIT[hit][size],
+      )}
+    >
+      <span
+        className={cn(
+          circle,
+          "transition-colors",
+          done
+            ? "group-hover:border-primary-hover group-hover:bg-primary-hover"
+            : "group-hover:border-primary",
+        )}
+      >
+        <Check
+          aria-hidden
+          className={cn(
+            look.check,
+            "[stroke-width:3]",
+            done
+              ? "text-primary-foreground"
+              : "text-primary opacity-0 group-hover:opacity-100",
+          )}
+        />
+      </span>
+    </button>
+  );
+}
