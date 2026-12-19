@@ -793,7 +793,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-3** (v1.17.5): As a partner, I want a page for each project, so that I can follow it without asking the other what it stands at.
 
-> **Superseded (v1.20.x)**: replaced by US-HOME-4 and US-HOME-5 (a task as a table row, and the record in a panel or on its own page) and US-HOME-8 (editing in the cell). Original criteria preserved below for history.
+> **Superseded (v1.20.x)**: replaced by US-HOME-4 and US-HOME-5 (a task as a table row, and the record in a panel or on its own page) and US-HOME-8 (editing in place). Original criteria preserved below for history.
 
 - Given `/work/projects/:id`, then it leads with the project's line as the first view words it (status, forecast or "Not known" with its reason, and a bar of tasks done once one is), then its owner and target (v1.20.0: `/work/projects/:id` is `/home/projects/:id`)
 - Given the work under it, then it shows in groups: Next (proposals, open decisions, and tasks to move now, in the first view's order), Waiting (blocked, waiting on a party, on hold, or waiting on the other's confirmation), and what is settled, folded behind one line with its count; options and work behind a pending choice show on their decision's page
@@ -818,14 +818,14 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-5** (v1.17.5): As a partner, I want forms to add and change items, so that a change lands on the page, final at once.
 
-- Given a project page, when I add a task or a decision, or change an item's title, status, owner or doer, waits, target, firm due, lead time, or notes, then the change saves at once; a form is a dialog on a laptop and a bottom sheet on a phone
+- Given a project page, when I add a task or a decision, or change an item's title, status, owner or doer, waits, target, firm due, lead time, or notes, then the change saves at once; a form is a dialog on a laptop and a bottom sheet on a phone (v1.20.4: a field changes in place, not in a form)
 - Given I move a date (a dated field, or a start, finish, booked, or started date with its source), then the form asks why and cannot be saved without one
 - Given a change the rules refuse, such as a firm due without who set it, then the form shows the reason in plain words; a loop through blockers names no refs (loop: component test)
 - Given an item, when I add or end a blocker or a place, then the project page shows it
 
 **US-WORK-6** (v1.17.5): As a partner, I want to add and change parties and places, so that work names who does it and where.
 
-> **Superseded (v1.20.x)**: replaced by US-HOME-4 and US-HOME-5 (People and firms and Places as tables, with the record in a panel) and US-HOME-8 (editing in the cell). Original criteria preserved below for history.
+> **Superseded (v1.20.x)**: replaced by US-HOME-4 and US-HOME-5 (People and firms and Places as tables, with the record in a panel) and US-HOME-8 (editing in place). Original criteria preserved below for history.
 
 - Given `/work/records`, then it lists the parties grouped by kind (people, firms, agencies, groups, agents, other) and the places with what they are part of (v1.20.0: `/work/records` is `/home/records`, People and firms)
 - Given about a hundred parties, when I type part of a name, another name, or a trade into "Find a party", then only the parties that match show, still grouped; given none match, then the page says so
@@ -989,7 +989,8 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 
 **US-HOME-8** (v1.20.4): As a partner, I want to edit where I read, so that an everyday change takes a moment and not a dialog.
 
-- Given a cell for status, who, a date, or the title, when I change it, then it saves in the cell
+- Given a field in a cell, the panel, or a record page, when I change it, then it saves there
+- Given any field Home shows, when I look for how to change it, then there is one editor, in place, and no dialog also edits it
 - Given I move a date, then the picker asks why, and Save stays off until there is a why
 - Given I select rows, then a bulk bar offers status, who, due, move to project, and "Merge into…"; given I use it, then every selected row changes in one write, and one Undo puts them all back (deferred: no row selection, bulk bar, or merge until the maintainer asks for them)
 - Given the grid, then the keyboard moves through its cells (deferred: Tab and Enter reach every control; arrow keys through the cells wait until the maintainer asks for them)
