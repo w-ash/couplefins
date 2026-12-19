@@ -6,9 +6,9 @@ import { useKeepFocusIn } from "@/hooks/useKeepFocus";
 import { W } from "@/lib/home-words";
 import { RecordActions } from "./RecordActions";
 import { RecordBody, RecordMark, usePicked } from "./RecordBody";
+import { RecordLinkText } from "./RecordLinkText";
 import { isNotFound, RecordNotFound, shownRecord } from "./RecordMissing";
 import { listWordKey, type RecordLink, useRecord } from "./record";
-import { RecordLinkText } from "./renderField";
 import { RecordWriteProvider } from "./useRecordWrite";
 
 /** Whether a page shows a related list, or leaves it to the page's work. */

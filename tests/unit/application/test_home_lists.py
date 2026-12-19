@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import attrs
 import pytest
 
 from src.application.use_cases._shared.home_writes import (
@@ -23,7 +24,7 @@ from src.application.use_cases.home.lists import (
     task_row,
     task_spec,
 )
-from src.application.use_cases.home.pages import needs_you
+from src.application.use_cases.home.pages import home_pickers, needs_you
 from src.application.use_cases.home.reads import read_home
 from src.application.use_cases.home.record import item_record, party_record
 from src.application.use_cases.home.record_lists import (
@@ -731,23 +732,101 @@ async def test_a_decisions_pick_is_sent_only_while_its_pick_is_open() -> None:
     assert item_record(s, CHOSEN, "decisions", 0).pick is None
 
 
-async def test_tree_nodes_say_done_gone_and_broken_links() -> None:
+async def test_the_tree_sends_its_nodes_only() -> None:
     white = make_item(
         type="option", title="White", parent_id=COLOUR.id, status="decided"
     )
-    grey = make_item(type="option", title="Grey", parent_id=COLOUR.id, status="dropped")
     paint = make_item(title="Paint it white", parent_id=white.id)
-    stain = make_item(title="Stain it grey", parent_id=grey.id)
-    s = await _sheet((*ITEMS, white, grey, paint, stain), [_blocker(paint, stain)])
+    s = await _sheet((*ITEMS, white, paint))
     tree = item_record(s, COLOUR, "decisions", 0).tree
     assert tree is not None
-    nodes = {n.title: (n.done, n.gone, n.parent_broken) for n in tree.nodes}
-    assert nodes["White"] == (True, False, False)
-    assert nodes["Grey"] == (True, True, False)
-    assert nodes["Paint it white"] == (False, False, False)
-    assert nodes["Stain it grey"] == (False, True, True)
-    [link] = tree.blockers
-    assert (link.resolved, link.broken) == (False, True)
+    assert [f.name for f in attrs.fields(type(tree))] == ["nodes"]
+    assert [f.name for f in attrs.fields(type(tree.nodes[0]))] == [
+        "id",
+        "title",
+        "type",
+        "parent_id",
+        "status",
+        "done",
+    ]
+    nodes = {n.title: n.done for n in tree.nodes}
+    assert nodes == {"Colour": False, "White": True, "Paint it white": False}
+
+
+async def test_an_open_tasks_mark_is_named_mark_done_and_a_done_tasks_reopen() -> None:
+    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
+    s = await _sheet((*ITEMS, done))
+    labels = {
+        i.title: t.label for i in (LATE, done) if (t := task_row(s, i, "g").toggle)
+    }
+    assert labels == {"Book a start date": "Mark done", "Get quotes": "Reopen"}
+
+
+async def test_an_option_says_its_status_only_once_it_is_settled() -> None:
+    white = make_item(type="option", title="White", parent_id=COLOUR.id)
+    grey = make_item(
+        type="option", title="Grey", parent_id=COLOUR.id, status="proposed"
+    )
+    oak = make_item(type="option", title="Oak", parent_id=CHOSEN.id, status="decided")
+    ash = make_item(type="option", title="Ash", parent_id=CHOSEN.id, status="dropped")
+    s = await _sheet((*ITEMS, white, grey, oak, ash))
+    words = {
+        o.title: o.status.text
+        for d in (COLOUR, CHOSEN)
+        for o in item_record(s, d, "decisions", 0).options
+    }
+    assert words["White"] is None, "the pick control says it is open"
+    assert words["Grey"] is None, "its Yes and No say it waits on an answer"
+    assert (words["Oak"], words["Ash"]) == ("Chosen", "Not chosen")
+
+
+async def test_a_decision_with_options_leaves_the_answer_to_them() -> None:
+    floor = attrs.evolve(CHOSEN, outcome="Oak")
+    oak = make_item(type="option", title="Oak", parent_id=floor.id, status="decided")
+    without = await _sheet((ROOF, floor))
+    told = {f.key: f for f in item_record(without, floor, "decisions", 0).fields}
+    assert told["answer"].cell.text == "Oak"
+    s = await _sheet((ROOF, floor, oak))
+    assert "answer" not in {f.key for f in item_record(s, floor, "decisions", 0).fields}
+
+
+async def test_a_decisions_pick_field_shows_only_while_no_pick_is_open() -> None:
+    s = await _sheet()
+    open_keys = {f.key for f in item_record(s, COLOUR, "decisions", 0).fields}
+    settled = {f.key: f for f in item_record(s, CHOSEN, "decisions", 0).fields}
+    assert "pick" not in open_keys, "the options' inputs say how many to pick"
+    assert settled["pick"].cell.text == "Any"
+
+
+async def test_a_record_that_lists_its_places_has_no_places_field() -> None:
+    attic = Place(id=uuid4(), name="Attic")
+    s = await _sheet()
+    task = item_record(s, WAITING, "tasks", 0)
+    assert "places" in {f.key for f in task.fields}, "one place is a field"
+    assert "places" not in {x.key for x in task.lists}
+    roof = item_record(s, ROOF, "projects", 0)
+    assert "places" in {x.key for x in roof.lists}
+    assert "places" not in {f.key for f in roof.fields}
+    uow = _uow()
+    uow.places.list_all.return_value = [KITCHEN, SINK, attic]
+    uow.item_places.list_active.return_value = [
+        ItemPlace(id=uuid4(), item_id=WAITING.id, place_id=p.id) for p in (SINK, attic)
+    ]
+    two = item_record(Sheet(await read_home(uow, NOW), ALICE.id), WAITING, "tasks", 0)
+    assert "places" in {x.key for x in two.lists}
+    assert "places" not in {f.key for f in two.fields}
+
+
+async def test_the_pickers_items_are_the_open_items_but_options_in_home_order() -> None:
+    white = make_item(type="option", title="White", parent_id=COLOUR.id)
+    items = (*ITEMS, white)
+    s = await _sheet(items)
+    picked = (await home_pickers(_uow(items), ALICE.id)).items
+    in_order = sorted(
+        (ROOF, LATE, WAITING, COLOUR, CHOSEN), key=lambda i: s.order.get(i.id, 0)
+    )
+    assert [(c.label, c.kind) for c in picked] == [(i.title, i.type) for i in in_order]
+    assert {c.label: c.detail for c in picked}["Colour"] == "Roof"
 
 
 async def test_every_record_field_names_its_kind() -> None:

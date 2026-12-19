@@ -647,7 +647,7 @@ def toggle_action(s: Sheet, item: Item) -> Action | None:
     if item.status == "done":
         return status_action("reopen", "Reopen", item, "open")
     return (
-        status_action("done", "Done", item, "done")
+        status_action("done", "Mark done", item, "done")
         if may_be_done(s.read, item)
         else None
     )

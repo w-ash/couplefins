@@ -317,7 +317,6 @@ export * from './transactionResponse.ts';
 export * from './transactionResponseOwnerShares.ts';
 export * from './transactionResponseShareAmounts.ts';
 export * from './transactionResponseShares.ts';
-export * from './treeBlockerOut.ts';
 export * from './treeNodeOut.ts';
 export * from './treeOut.ts';
 export * from './trendPointResponse.ts';

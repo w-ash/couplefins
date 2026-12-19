@@ -16,7 +16,7 @@ import { IDS, projectRecord, taskRecord } from "@/test/home/record-builders";
 import { server } from "@/test/server";
 import { createTestQueryClient } from "@/test/test-utils";
 import { RecordPanel } from "./RecordPanel";
-import type { PanelState, RecordLink } from "./record";
+import { type PanelState, type RecordLink, recordKey } from "./record";
 
 const TASK: RecordLink = { kind: "task", id: IDS.task };
 const FIRM: RecordLink = { kind: "party", id: IDS.firm };
@@ -71,11 +71,13 @@ function setup({
       </MemoryRouter>
     </QueryClientProvider>
   );
-  render(tree(link, depth));
+  const { rerender } = render(tree(link, depth));
   return {
     client,
     onClose,
     onOpen,
+    /** Shows another record in the same panel, as a click on another row does. */
+    show: (l: RecordLink) => rerender(tree(l, depth)),
   };
 }
 
@@ -288,10 +290,41 @@ describe("RecordPanel", () => {
     ]);
     setup();
     await heading(taskRecord().title);
-    const project = screen.getByRole("link", { name: "Roof repair" });
+    const project = within(
+      screen.getByText("Project").nextElementSibling as HTMLElement,
+    ).getByRole("link", { name: "Roof" });
     expect(project).toHaveAttribute("href", `/home/projects/${IDS.project}`);
     expect(project).toHaveClass("underline", "decoration-muted-foreground/80");
     const due = screen.getByText("Due").nextElementSibling;
     expect(due).toHaveTextContent("—");
+  });
+
+  it("lets another record's circle write while the last record's write is still sent", async () => {
+    const other = taskRecord({ id: IDS.attic, title: "Seal the attic" });
+    serve([taskRecord(), other]);
+    const sent: string[] = [];
+    server.use(
+      http.patch("/api/v1/home/items/:id", async ({ params }) => {
+        sent.push(String(params.id));
+        // The first record's write is never answered.
+        if (params.id === IDS.task) await delay("infinite");
+        return HttpResponse.json("id");
+      }),
+    );
+    const { client, show } = setup();
+    await heading(taskRecord().title);
+    fireEvent.click(
+      screen.getByRole("button", { name: `Mark done: ${taskRecord().title}` }),
+    );
+    await waitFor(() => expect(sent).toEqual([IDS.task]));
+    // The other record is in the cache, so it shows at once in the same body.
+    const link: RecordLink = { kind: "task", id: IDS.attic };
+    client.setQueryData(recordKey(link), other);
+    show(link);
+    await heading(other.title);
+    fireEvent.click(
+      screen.getByRole("button", { name: `Mark done: ${other.title}` }),
+    );
+    await waitFor(() => expect(sent).toEqual([IDS.task, IDS.attic]));
   });
 });

@@ -194,7 +194,7 @@ function PanelContent({
   if (record) {
     return (
       <OpenRecord value={onOpen}>
-        <RecordWriteProvider>
+        <RecordWriteProvider key={record.id}>
           <RecordBody
             record={record}
             frame="panel"

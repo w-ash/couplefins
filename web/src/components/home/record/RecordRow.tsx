@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import type { CellOut } from "@/api/generated/model";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
+import { RecordLinkText } from "./RecordLinkText";
 import type { RecordLink } from "./record";
-import { RecordLinkText } from "./renderField";
 
 /**
  * One record in a list: its mark in one 22 px column (empty when it has none, so every

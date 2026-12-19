@@ -63,6 +63,7 @@ const FIELD_KINDS: Record<string, CellKind> = {
   ends_on: "date",
   progress: "progress",
   waiting_work: "count",
+  health: "status",
 };
 
 /** A field as the record read sends it. */
@@ -119,7 +120,6 @@ const STATUS = {
   done: text("Done", { tone: "muted" }),
   open: text("Open", { tone: "muted" }),
   toDecide: text("To decide", { tone: "warning" }),
-  decided: text("Decided", { tone: "primary" }),
   proposed: text("Proposed", { tone: "muted" }),
   underway: text("Underway", { tone: "primary" }),
   notStarted: text("Not started", { tone: "muted" }),
@@ -139,6 +139,26 @@ const entry = (
   status,
   avatar: null,
 });
+
+/** The places of the task and the project, as the read lists them. */
+const PLACES: ListEntryOut[] = [
+  {
+    link: link.place,
+    title: "Roof",
+    type: "place",
+    done: false,
+    status: null,
+    avatar: { initials: "R", tone: "place" },
+  },
+  {
+    link: link.attic,
+    title: "Attic",
+    type: "place",
+    done: false,
+    status: null,
+    avatar: { initials: "A", tone: "place" },
+  },
+];
 
 const list = (
   key: string,
@@ -202,13 +222,13 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
     id: IDS.task,
     kind: "tasks",
     type: "task",
-    title: "Book a start date with Ridgeline Roofing",
-    crumbs: [{ words: "Roof repair", link: link.project }],
+    title: "Book a start date",
+    crumbs: [{ words: "Roof", link: link.project }],
     status: STATUS.late,
     flags: [{ words: "Reply overdue", tone: "destructive" }],
     done: false,
     can_complete: true,
-    toggle: statusAction("done", "Done", IDS.task, "done", "open"),
+    toggle: statusAction("done", "Mark done", IDS.task, "done", "open"),
     actions: [
       {
         key: "chased",
@@ -235,14 +255,10 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
       field("due", "Due", text("Dec 9", { tone: "destructive" })),
       // Who names the firm, so the wait says only when it was asked.
       field("waits", "Waits on", text("Asked Dec 2", { link: link.firm })),
-      field("expect_by", "Expected", text("Dec 9", { tone: "destructive" })),
+      // Asked plus the lead time; the Reply overdue flag says it is late.
+      field("expect_by", "Expected", text("Dec 16")),
       field("lead_time", "Lead time", text("14 days")),
-      field(
-        "places",
-        "Places",
-        text("Roof", { link: link.place, detail: "+1", title: "Roof, Attic" }),
-      ),
-      field("project", "Project", text("Roof repair", { link: link.project })),
+      field("project", "Project", text("Roof", { link: link.project })),
       field("phase", "Phase", text("Before move-in", { link: link.phase })),
       field("changed", "Changed", text("Dec 12", { detail: "Bob" })),
     ],
@@ -256,15 +272,17 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
         entry(3, "Patch the attic ceiling", STATUS.waiting),
         entry(4, "Paint the attic", STATUS.waiting),
       ]),
+      // Two places are listed, not a field.
+      list("places", "Places", PLACES),
     ],
     history_count: 4,
     form: itemForm({
-      title: "Book a start date with Ridgeline Roofing",
+      title: "Book a start date",
       doer_party_id: IDS.firm,
       owner_person_id: IDS.alice,
       waiting_on_party_id: IDS.firm,
       asked_on: "2026-12-02",
-      expect_by: "2026-12-09",
+      expect_by: "2026-12-16",
       lead_time_days: 14,
       notes: "They asked for photos of the flashing first.",
       dates: [
@@ -288,8 +306,8 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
       { record_id: step(92), link: link.attic, title: "Attic" },
     ],
     blocker_choices: [
-      choice(step(2), "Order the shingles", "Roof repair", "task"),
-      choice(step(3), "Patch the attic ceiling", "Roof repair", "task"),
+      choice(step(2), "Order the shingles", "Roof", "task"),
+      choice(step(3), "Patch the attic ceiling", "Roof", "task"),
     ],
     ...over,
   };
@@ -324,8 +342,6 @@ const node = (
   parent_id: parent,
   status,
   done,
-  gone: false,
-  parent_broken: false,
 });
 
 /**
@@ -341,7 +357,7 @@ export function decisionRecord(
     kind: "decisions",
     type: "decision",
     title: "Which shingles go on the roof?",
-    crumbs: [{ words: "Roof repair", link: link.project }],
+    crumbs: [{ words: "Roof", link: link.project }],
     status: STATUS.toDecide,
     done: false,
     actions: [
@@ -364,9 +380,8 @@ export function decisionRecord(
       field("owner", "Owner", text("Bob", { avatar: bob })),
       field("decide_by", "Due", text("Dec 20")),
       field("waiting_work", "Tasks waiting", text("2", { value: 2 })),
-      field("project", "Project", text("Roof repair", { link: link.project })),
+      field("project", "Project", text("Roof", { link: link.project })),
       field("phase", "Phase", text("Before move-in", { link: link.phase })),
-      field("pick", "Pick", text("One")),
       field("changed", "Changed", text("Dec 10", { detail: "Alice" })),
     ],
     lists: [
@@ -383,14 +398,25 @@ export function decisionRecord(
     }),
     pick: { value: "one", label: "One" },
     options: [
-      option(IDS.optionA, "Architectural shingles", STATUS.open, {
-        fallback: true,
-        work_words: "2 tasks",
-      }),
-      option(IDS.optionB, "Standing-seam metal", STATUS.open),
-      option(IDS.optionC, "Cedar shakes", STATUS.proposed, {
-        actions: answers(IDS.optionC),
-      }),
+      // An open option, or one with answers, has no status words.
+      option(
+        IDS.optionA,
+        "Architectural shingles",
+        {},
+        {
+          fallback: true,
+          work_words: "2 tasks",
+        },
+      ),
+      option(IDS.optionB, "Standing-seam metal", {}),
+      option(
+        IDS.optionC,
+        "Cedar shakes",
+        {},
+        {
+          actions: answers(IDS.optionC),
+        },
+      ),
     ],
     tree: {
       nodes: [
@@ -438,7 +464,6 @@ export function decisionRecord(
           STATUS.proposed,
         ),
       ],
-      blockers: [],
     },
     ...over,
   };
@@ -463,7 +488,7 @@ export function projectRecord(
       link: link.decision,
     },
     {
-      ...entry(0, "Book a start date with Ridgeline Roofing", STATUS.late),
+      ...entry(0, "Book a start date", STATUS.late),
       link: link.task,
     },
     entry(2, "Order the shingles", STATUS.waiting),
@@ -474,10 +499,9 @@ export function projectRecord(
     id: IDS.project,
     kind: "projects",
     type: "project",
-    title: "Roof repair",
+    title: "Roof",
     crumbs: [],
     status: STATUS.underway,
-    flags: [{ words: "At risk", tone: "warning" }],
     actions: [
       {
         key: "add_step",
@@ -498,21 +522,19 @@ export function projectRecord(
       field("owner", "Who", text("Bob", { avatar: bob })),
       field("phase", "Phase", text("Before move-in", { link: link.phase })),
       field("priority", "Priority", text("Must")),
-      field("target", "Due", text("Feb 20")),
+      field("target", "Due", text("Feb 20, 2027")),
       field("progress", "Progress", {
         progress: { done: 3, total: 8, percent: 37.5, words: "3/8" },
       }),
-      field(
-        "next",
-        "Next",
-        text("Book a start date with Ridgeline Roofing", { link: link.task }),
-      ),
-      field("forecast", "Forecast", text("Mar 4", { tone: "warning" })),
-      field(
-        "places",
-        "Places",
-        text("Roof", { link: link.place, detail: "+1", title: "Roof, Attic" }),
-      ),
+      field("next", "Next", text("Book a start date", { link: link.task })),
+      field("forecast", "Forecast", text("Mar 4, 2027", { tone: "warning" })),
+      // Health is a field, not a flag.
+      field("health", "Health", {
+        text: "At risk",
+        value: "at_risk",
+        tone: "warning",
+        title: "At risk: the target is Feb 20, 2027",
+      }),
       field("changed", "Changed", text("Dec 12", { detail: "Bob" })),
     ],
     notes: "Insurance covers the flashing, not the shingles.",
@@ -542,30 +564,13 @@ export function projectRecord(
           avatar: { initials: "LP", tone: "firm" },
         },
       ]),
-      list("places", "Places", [
-        {
-          link: link.place,
-          title: "Roof",
-          type: "place",
-          done: false,
-          status: null,
-          avatar: { initials: "R", tone: "firm" },
-        },
-        {
-          link: link.attic,
-          title: "Attic",
-          type: "place",
-          done: false,
-          status: null,
-          avatar: { initials: "A", tone: "firm" },
-        },
-      ]),
+      list("places", "Places", PLACES),
     ],
     history_count: 12,
     form: itemForm({
       type: "project",
       parent_id: null,
-      title: "Roof repair",
+      title: "Roof",
       owner_person_id: IDS.bob,
       priority: "must",
     }),
@@ -606,9 +611,9 @@ export function partyRecord(
       field("license", "License", text("RC-20418")),
     ],
     lists: [
-      list(IDS.project, "Roof repair", [
+      list(IDS.project, "Roof", [
         {
-          ...entry(0, "Book a start date with Ridgeline Roofing", STATUS.late),
+          ...entry(0, "Book a start date", STATUS.late),
           link: link.task,
         },
         entry(2, "Order the shingles", STATUS.waiting),
@@ -672,9 +677,9 @@ export function placeRecord(
           avatar: { initials: "A", tone: "firm" },
         },
       ]),
-      list(IDS.project, "Roof repair", [
+      list(IDS.project, "Roof", [
         {
-          ...entry(0, "Book a start date with Ridgeline Roofing", STATUS.late),
+          ...entry(0, "Book a start date", STATUS.late),
           link: link.task,
         },
         entry(2, "Order the shingles", STATUS.waiting),
@@ -709,7 +714,7 @@ export function phaseRecord(
     actions: [],
     fields: [
       field("starts_on", "Starts", text("Nov 1")),
-      field("ends_on", "Ends", text("Feb 28")),
+      field("ends_on", "Ends", text("Feb 28, 2027")),
       field("progress", "Progress", {
         progress: { done: 5, total: 21, percent: 23.8, words: "5/21" },
       }),
@@ -718,7 +723,7 @@ export function phaseRecord(
       list("projects", "Projects", [
         {
           link: link.project,
-          title: "Roof repair",
+          title: "Roof",
           type: "project",
           done: false,
           status: STATUS.underway,
@@ -817,12 +822,20 @@ export function pickersRead(): PickersResponse {
       choice(IDS.house, "House"),
       choice(IDS.place, "Roof", "House"),
     ],
-    projects: [
-      choice(IDS.kitchen, "Kitchen"),
-      choice(IDS.project, "Roof repair"),
-    ],
+    projects: [choice(IDS.kitchen, "Kitchen"), choice(IDS.project, "Roof")],
     phases: [],
     priorities: [],
+    items: [
+      choice(IDS.project, "Roof", null, "project"),
+      choice(
+        IDS.decision,
+        "Which shingles go on the roof?",
+        "Roof",
+        "decision",
+      ),
+      choice(IDS.task, "Book a start date", "Roof", "task"),
+      choice(step(2), "Order the shingles", "Roof", "task"),
+    ],
   };
 }
 

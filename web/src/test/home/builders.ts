@@ -1,0 +1,1587 @@
+/**
+ * Fixture builders for Home's reads, shared by Vitest and the dev fixture route. Every
+ * value is invented: Alice, Bob, and firms of the invented house. Today is Dec 17.
+ */
+import type {
+  ActionOut,
+  AvatarOut,
+  CellKind,
+  CellOut,
+  Color,
+  ColumnOut,
+  FilterOut,
+  GroupOut,
+  ItemStatus,
+  ListResponse,
+  RowOut,
+  SortOut,
+  Tone,
+  ViewOut,
+} from "@/api/generated/model";
+import { IDS } from "./record-builders";
+
+/** Rows per page of a list read. */
+export const PAGE_SIZE = 100;
+
+type Who = "Alice" | "Bob" | "Both of us" | "Either of us" | string;
+
+const AVATARS: Record<string, AvatarOut> = {
+  Alice: { initials: "A", tone: "person_0" },
+  Bob: { initials: "B", tone: "person_1" },
+  "Both of us": { initials: "A+B", tone: "both" },
+  "Either of us": { initials: "A/B", tone: "both" },
+};
+
+const avatarOf = (who: Who): AvatarOut =>
+  AVATARS[who] ?? { initials: who.charAt(0), tone: "firm" };
+
+function whoCell(who: Who | null | undefined): CellOut | undefined {
+  if (who === undefined) return undefined;
+  if (who === null) return { text: "Nobody yet", tone: "muted" };
+  return { text: who, avatar: avatarOf(who) };
+}
+
+/** What a task waits on: the step it comes after, or a party and the day it was asked. */
+export type Waits = { after: string } | { party: string; asked?: string };
+
+/**
+ * The Waits on cell as the server words it, with no tone: the step alone (the status
+ * says "After a step"), else the party and "asked Dec 2", or "Asked Dec 2" alone when
+ * the party is the row's Who.
+ */
+function waitsCell(
+  waits: Waits | undefined,
+  who: Who | null | undefined,
+): CellOut | undefined {
+  if (!waits) return undefined;
+  if ("after" in waits) return { text: waits.after };
+  if (waits.asked && waits.party === who) {
+    return { text: `Asked ${waits.asked}` };
+  }
+  return {
+    text: waits.party,
+    avatar: avatarOf(waits.party),
+    ...(waits.asked ? { detail: `asked ${waits.asked}` } : {}),
+  };
+}
+
+/** A cell's words, or words with a tone and a detail. */
+type Words = string | { text: string; tone?: Tone; detail?: string };
+
+function cell(words: Words | undefined): CellOut | undefined {
+  if (words === undefined) return undefined;
+  return typeof words === "string" ? { text: words } : { ...words };
+}
+
+function column(
+  key: string,
+  label: string,
+  kind: CellKind,
+  width: number | null,
+  min: number,
+  drop: number | null,
+  more: Partial<ColumnOut> = {},
+): ColumnOut {
+  return {
+    key,
+    label,
+    kind,
+    width,
+    min_width: min,
+    align: "start",
+    hidden: false,
+    sortable: false,
+    drop_rank: drop,
+    grouped: false,
+    ...more,
+  };
+}
+
+/** The read's columns, sortable by its sorts and grouped by its grouping's constant ones. */
+function finish(
+  columns: ColumnOut[],
+  sorts: SortOut[],
+  grouped: string[],
+): ColumnOut[] {
+  return columns.map((c) => ({
+    ...c,
+    sortable: sorts.some((s) => s.key === c.key),
+    grouped: grouped.includes(c.key),
+  }));
+}
+
+const asc = (key: string, label: string): SortOut => ({
+  key,
+  label,
+  direction: "ascending",
+});
+const desc = (key: string, label: string): SortOut => ({
+  key,
+  label,
+  direction: "descending",
+});
+
+// -- The invented house --
+
+/** Phases, in order, with their color and dates; Move-in is now. */
+export const PHASES: Record<string, { color: Color; dates: string }> = {
+  Close: { color: "chart-0", dates: "Nov 1 – Nov 30" },
+  "Move-in": { color: "chart-2", dates: "Dec 1 – Jan 15, 2027" },
+  "After the refinance": {
+    color: "chart-3",
+    dates: "Jan 16, 2027 – Mar 31, 2027",
+  },
+  "Year 1": { color: "chart-4", dates: "Apr 1, 2027 – Dec 31, 2027" },
+  Later: { color: "neutral", dates: "" },
+};
+const NOW_PHASE = "Move-in";
+
+interface Project {
+  title: string;
+  phase: keyof typeof PHASES;
+  priority: "Must" | "Should" | "Could";
+  owner: "Alice" | "Bob";
+}
+
+export const PROJECTS: Project[] = [
+  { title: "Roof", phase: "Move-in", priority: "Must", owner: "Bob" },
+  { title: "Move in", phase: "Move-in", priority: "Must", owner: "Alice" },
+  { title: "Kitchen", phase: "Move-in", priority: "Should", owner: "Alice" },
+  {
+    title: "Insurance fixes",
+    phase: "Close",
+    priority: "Must",
+    owner: "Alice",
+  },
+  {
+    title: "Dry out the basement",
+    phase: "Year 1",
+    priority: "Should",
+    owner: "Bob",
+  },
+  {
+    title: "Back fence",
+    phase: "After the refinance",
+    priority: "Could",
+    owner: "Alice",
+  },
+];
+
+export interface TaskSpec {
+  title: string;
+  status: [string, Tone];
+  /** A name, a firm, or null for no doer. */
+  who?: Who | null;
+  due?: Words;
+  waits?: Waits;
+  place?: string;
+  project: string;
+  /** The By date bucket. */
+  bucket?: string;
+  type?: "task" | "decision";
+  done?: boolean;
+  /** A date someone outside set. */
+  firmDue?: string;
+}
+
+const READY: [string, Tone] = ["Ready", "primary"];
+const LATE: [string, Tone] = ["Late", "destructive"];
+const WAITING: [string, Tone] = ["Waiting", "warning"];
+const AFTER: [string, Tone] = ["After a step", "muted"];
+const UNDERWAY: [string, Tone] = ["Underway", "primary"];
+const ON_HOLD: [string, Tone] = ["On hold", "muted"];
+const DONE: [string, Tone] = ["Done", "muted"];
+const late = (text: string): Words => ({ text, tone: "destructive" });
+
+/** The open tasks of the invented house, in the server's order. */
+export const HOUSE_TASKS: TaskSpec[] = [
+  {
+    project: "Roof",
+    title: "Book a start date",
+    firmDue: "Jan 5, 2027",
+    status: LATE,
+    who: "Summit Roofing",
+    due: late("Dec 9"),
+    waits: { party: "Summit Roofing", asked: "Dec 2" },
+    place: "Roof",
+    bucket: "late",
+  },
+  {
+    project: "Roof",
+    title: "Tear off and replace",
+    status: AFTER,
+    who: "Summit Roofing",
+    due: "Feb 6, 2027",
+    waits: { after: "Book a start date" },
+    place: "Roof",
+    bucket: "month_2",
+  },
+  {
+    project: "Roof",
+    title: "Get three roof quotes",
+    status: DONE,
+    who: "Bob",
+    done: true,
+    place: "Roof",
+    bucket: "no_date",
+  },
+  {
+    project: "Roof",
+    title: "Insulate the attic while the roof is open",
+    status: ["Proposed", "muted"],
+    who: "Bob",
+    place: "Attic",
+    bucket: "no_date",
+  },
+  {
+    project: "Roof",
+    title: "Clear the gutters before the crew arrives",
+    status: READY,
+    who: "Alice",
+    due: "Dec 19",
+    place: "Roof",
+    bucket: "this_week",
+  },
+  {
+    project: "Roof",
+    title: "Move the car out of the driveway",
+    status: READY,
+    who: "Bob",
+    due: "Feb 5, 2027",
+    place: "Driveway",
+    bucket: "month_2",
+  },
+  {
+    project: "Roof",
+    title: "Photograph the attic before work starts",
+    status: READY,
+    who: "Alice",
+    due: "Jan 30, 2027",
+    place: "Attic",
+    bucket: "month_1",
+  },
+  {
+    project: "Move in",
+    title: "Pack the books and the kitchen",
+    status: READY,
+    who: "Alice",
+    due: "Feb 15, 2027",
+    bucket: "month_2",
+  },
+  {
+    project: "Move in",
+    title: "Book movers",
+    status: READY,
+    who: "Two Rivers Moving",
+    due: { text: "Feb 20, 2027", detail: "booked" },
+    bucket: "month_2",
+  },
+  {
+    project: "Move in",
+    title: "Change the address with the bank",
+    status: READY,
+    who: "Bob",
+    due: "Jan 10, 2027",
+    bucket: "month_1",
+  },
+  {
+    project: "Move in",
+    title: "Set up internet at the new place",
+    status: WAITING,
+    who: "Bob",
+    due: "Jan 8, 2027",
+    waits: { party: "Brightline Internet", asked: "Dec 12" },
+    bucket: "month_1",
+  },
+  {
+    project: "Move in",
+    title: "Return the old keys",
+    firmDue: "Feb 28, 2027",
+    status: READY,
+    who: "Alice",
+    due: "Feb 28, 2027",
+    bucket: "later",
+  },
+  {
+    project: "Move in",
+    title: "Label every box by room",
+    status: UNDERWAY,
+    who: "Both of us",
+    due: "Feb 14, 2027",
+    bucket: "month_2",
+  },
+  {
+    project: "Kitchen",
+    title: "Fix the drip under the kitchen sink",
+    status: WAITING,
+    who: "Pine Street Plumbing",
+    waits: { party: "Pine Street Plumbing", asked: "Dec 15" },
+    place: "Kitchen",
+    bucket: "no_date",
+  },
+  {
+    project: "Kitchen",
+    title: "Measure for the new counters",
+    status: READY,
+    who: "Alice",
+    due: "Dec 22",
+    place: "Kitchen",
+    bucket: "next_week",
+  },
+  {
+    project: "Kitchen",
+    title: "Order cabinet handles",
+    status: READY,
+    who: "Bob",
+    due: "Jan 4, 2027",
+    place: "Kitchen",
+    bucket: "rest_of_month",
+  },
+  {
+    project: "Kitchen",
+    title: "Patch the wall behind the stove",
+    status: AFTER,
+    who: "Alice",
+    waits: { after: "Measure for the new counters" },
+    place: "Kitchen",
+    bucket: "no_date",
+  },
+  {
+    project: "Kitchen",
+    title: "Pick a backsplash tile",
+    status: READY,
+    who: "Both of us",
+    due: "Jan 12, 2027",
+    place: "Kitchen",
+    bucket: "month_1",
+  },
+  {
+    project: "Kitchen",
+    title: "Replace the range hood filter",
+    status: ON_HOLD,
+    who: "Bob",
+    place: "Kitchen",
+    bucket: "no_date",
+  },
+  {
+    project: "Insurance fixes",
+    title:
+      "Ask the city whether the back-steps handrail needs its own permit or can ride on the roof permit",
+    status: WAITING,
+    who: "Alice",
+    waits: { party: "City building office", asked: "Dec 10" },
+    place: "Back steps",
+    bucket: "no_date",
+  },
+  {
+    project: "Insurance fixes",
+    title: "Send photos of every fix to the insurer",
+    status: AFTER,
+    who: "Alice",
+    due: "Jan 8, 2027",
+    waits: { after: "Get the insurer's list of fixes" },
+    bucket: "month_1",
+  },
+  {
+    project: "Insurance fixes",
+    title: "Get the insurer's list of fixes",
+    firmDue: "Dec 31",
+    status: LATE,
+    who: "Harbor Mutual",
+    due: late("Dec 12"),
+    waits: { party: "Harbor Mutual", asked: "Dec 1" },
+    bucket: "late",
+  },
+  {
+    project: "Insurance fixes",
+    title: "Replace the smoke detectors",
+    status: READY,
+    who: "Bob",
+    due: "Dec 20",
+    place: "Hallway",
+    bucket: "this_week",
+  },
+  {
+    project: "Insurance fixes",
+    title: "Secure the loose railing",
+    status: READY,
+    who: "Oak Fence Co",
+    due: "Dec 23",
+    place: "Back steps",
+    bucket: "next_week",
+  },
+  {
+    project: "Insurance fixes",
+    title: "Service the furnace",
+    status: READY,
+    who: "Warmway Heating",
+    due: "Jan 6, 2027",
+    place: "Basement",
+    bucket: "month_1",
+  },
+  {
+    project: "Dry out the basement",
+    title: "Regrade the soil by the back corner",
+    status: READY,
+    who: null,
+    place: "Yard",
+    bucket: "no_date",
+  },
+  {
+    project: "Dry out the basement",
+    title: "Seal the window wells",
+    status: READY,
+    who: "Bob",
+    due: "Apr 20, 2027",
+    place: "Basement",
+    bucket: "later",
+  },
+  {
+    project: "Dry out the basement",
+    title: "Run a dehumidifier for a month",
+    status: UNDERWAY,
+    who: "Alice",
+    place: "Basement",
+    bucket: "no_date",
+  },
+  {
+    project: "Dry out the basement",
+    title: "Extend the downspouts",
+    status: READY,
+    who: null,
+    place: "Yard",
+    bucket: "no_date",
+  },
+  {
+    project: "Back fence",
+    title: "Get a fence quote",
+    status: WAITING,
+    who: "Oak Fence Co",
+    waits: { party: "Oak Fence Co", asked: "Dec 5" },
+    place: "Back fence",
+    bucket: "no_date",
+  },
+  {
+    project: "Back fence",
+    title: "Mark the property line",
+    status: READY,
+    who: "Bob",
+    due: "Mar 2, 2027",
+    place: "Yard",
+    bucket: "later",
+  },
+  {
+    project: "Back fence",
+    title: "Talk to the neighbors about the shared post",
+    status: READY,
+    who: "Alice",
+    place: "Back fence",
+    bucket: "no_date",
+  },
+];
+
+const BUCKETS: {
+  key: string;
+  label: string;
+  color: Color;
+  meta: string;
+  folded?: boolean;
+}[] = [
+  { key: "late", label: "Late", color: "destructive", meta: "" },
+  {
+    key: "this_week",
+    label: "This week",
+    color: "neutral",
+    meta: "Dec 17 – Dec 20",
+  },
+  {
+    key: "next_week",
+    label: "Next week",
+    color: "neutral",
+    meta: "Dec 21 – Dec 27",
+  },
+  {
+    key: "rest_of_month",
+    label: "Later in December",
+    color: "neutral",
+    meta: "Dec 28 – Dec 31",
+  },
+  {
+    key: "month_1",
+    label: "January",
+    color: "neutral",
+    meta: "Jan 1, 2027 – Jan 31, 2027",
+  },
+  {
+    key: "month_2",
+    label: "February",
+    color: "neutral",
+    meta: "Feb 1, 2027 – Feb 28, 2027",
+  },
+  { key: "later", label: "Later", color: "neutral", meta: "", folded: true },
+  {
+    key: "no_date",
+    label: "No date",
+    color: "neutral",
+    meta: "",
+    folded: true,
+  },
+];
+
+/** Invented project names for long reads, each in a phase of the house. */
+const MORE_PROJECTS = [
+  "Garage door",
+  "Garden beds",
+  "Paint the bedrooms",
+  "Bathroom refresh",
+  "Windows",
+  "Solar",
+  "Attic stairs",
+  "Driveway",
+  "Porch light",
+  "Laundry room",
+  "Mudroom hooks",
+  "Shed",
+  "Hallway floor",
+  "Office shelves",
+  "Guest room",
+  "Front walk",
+  "Mailbox",
+  "Water heater",
+  "Gutters",
+  "Chimney",
+  "Deck stain",
+  "Closet doors",
+  "Pantry",
+  "Back steps",
+];
+
+// -- Ids, as the server keys groups and filter values --
+
+/** An invented record id, the same for the same kind and words in every read. */
+function idOf(kind: number, words: string): string {
+  let hash = 0;
+  for (const ch of words) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return `${kind}0000000-0000-4000-8000-${hash.toString(16).padStart(12, "0")}`;
+}
+/** The rows a record builder makes a record for, by title: they carry its id. */
+const RECORD_IDS: Record<string, string> = {
+  "Book a start date": IDS.task,
+  Roof: IDS.project,
+  "Which shingles go on the roof?": IDS.decision,
+};
+const recordId = (title: string, id: string) => RECORD_IDS[title] ?? id;
+const projectId = (title: string) => recordId(title, idOf(9, title));
+const phaseId = (name: string) => idOf(8, name);
+const partyId = (name: string) => idOf(7, name);
+const placeId = (name: string) => idOf(6, name);
+
+/** A state's key, as the server keys its status groups and filter. */
+const STATE_KEYS: Record<string, string> = {
+  Ready: "ready",
+  Late: "late",
+  Waiting: "waiting",
+  "After a step": "blocked",
+  Underway: "underway",
+  "On hold": "on_hold",
+  Done: "done",
+  Proposed: "proposed",
+};
+const stateKey = (words: string) => STATE_KEYS[words] ?? words.toLowerCase();
+
+/** The server's order of task states, for its status groups and sort. */
+const STATE_ORDER = [
+  "late",
+  "waiting",
+  "underway",
+  "ready",
+  "blocked",
+  "inactive",
+  "on_hold",
+  "proposed",
+  "done",
+  "dropped",
+];
+
+/** The stored status behind a state's words; every other state is an open task's. */
+const STORED_STATUS: Record<string, ItemStatus> = {
+  Done: "done",
+  "On hold": "on_hold",
+  Proposed: "proposed",
+};
+
+/**
+ * The write of a row's mark, as the server sends it: an open task's to done, a done
+ * task's back to open, and none for any other row.
+ */
+function toggleOf(
+  id: string,
+  type: RowOut["type"],
+  status: ItemStatus,
+): ActionOut | null {
+  if (type !== "task" || (status !== "open" && status !== "done")) return null;
+  const done = status === "done";
+  return {
+    key: done ? "reopen" : "done",
+    label: done ? "Reopen" : "Mark done",
+    target_id: id,
+    primary: false,
+    defaults: { status: done ? "open" : "done" },
+    expect_status: status,
+  };
+}
+
+/** A day's words ("Dec 9", "Jan 6, 2027") as a sortable day, Dec 17 being today; null for none. */
+function dayOf(due: Words | undefined): number | null {
+  const words = typeof due === "string" ? due : due?.text;
+  if (!words) return null;
+  const [month, day] = words.split(" ");
+  const at = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(month) / 3;
+  // December is this year; the other months are next.
+  return (at === 11 ? 0 : 12 + at) * 31 + Number.parseInt(day, 10);
+}
+
+// -- Rows --
+
+let ids = 0;
+const nextId = (prefix: string) =>
+  `${prefix}-${String(++ids).padStart(4, "0")}`;
+
+/** A task or decision row from its spec, keyed to its group. */
+export function taskRow(
+  spec: TaskSpec,
+  group: string,
+  id = nextId(spec.type ?? "task"),
+): RowOut {
+  const project = projectOf(spec.project);
+  const type = spec.type ?? "task";
+  const status = STORED_STATUS[spec.status[0]] ?? "open";
+  const toggle = toggleOf(id, type, status);
+  const cells: Record<string, CellOut | undefined> = {
+    check: { value: status },
+    title: { text: spec.title },
+    status: { text: spec.status[0], tone: spec.status[1] },
+    who: whoCell(spec.who),
+    due: cell(spec.due),
+    waits: waitsCell(spec.waits, spec.who),
+    place: cell(spec.place),
+    project: { text: spec.project },
+    phase: { text: project.phase },
+    owner: whoCell(project.owner),
+    firm_due: cell(spec.firmDue),
+  };
+  return {
+    id,
+    type,
+    link: { kind: type, id },
+    group_key: group,
+    done: !!spec.done,
+    can_complete: toggle !== null,
+    toggle,
+    cells: Object.fromEntries(
+      Object.entries(cells).filter(([, c]) => c !== undefined),
+    ) as Record<string, CellOut>,
+  };
+}
+
+/** A project by its title: the house's own, else one of the long reads', in a phase in turn. */
+function projectOf(title: string): Project {
+  const own = PROJECTS.find((p) => p.title === title);
+  if (own) return own;
+  const i = Math.max(0, MORE_PROJECTS.indexOf(title));
+  const phases = ["Move-in", "After the refinance", "Year 1", "Later"] as const;
+  const priorities = ["Must", "Should", "Could"] as const;
+  return {
+    title,
+    phase: phases[i % 4],
+    priority: priorities[i % 3],
+    owner: i % 2 ? "Bob" : "Alice",
+  };
+}
+
+/** The phase color of a project, by its title. */
+function projectColor(title: string): Color {
+  return PHASES[projectOf(title).phase].color;
+}
+
+function group(
+  key: string,
+  label: string,
+  count: number,
+  more: Partial<GroupOut> = {},
+): GroupOut {
+  return {
+    key,
+    label,
+    parent_key: null,
+    count,
+    color: "neutral",
+    meta: null,
+    progress: null,
+    is_now: false,
+    folded: false,
+    add_label: null,
+    add_defaults: {},
+    add_allowed: false,
+    ...more,
+  };
+}
+
+/** A filter's options, with how many rows hold each. */
+function optionsOf(values: { value: string; label: string }[]) {
+  const counts = new Map<
+    string,
+    { value: string; label: string; count: number }
+  >();
+  for (const v of values) {
+    const was = counts.get(v.value);
+    counts.set(v.value, { ...v, count: (was?.count ?? 0) + 1 });
+  }
+  return [...counts.values()];
+}
+
+function filter(
+  key: string,
+  label: string,
+  values: { value: string; label: string }[],
+  active: Record<string, string[]>,
+): FilterOut {
+  return { key, label, options: optionsOf(values), active: active[key] ?? [] };
+}
+
+/** What a list read may change from the builder's defaults. */
+export interface ListOptions {
+  view?: string;
+  group?: string;
+  sort?: string;
+  q?: string | null;
+  /** Active filter values by filter key. */
+  filters?: Record<string, string[]>;
+  /** Rows in all (tasks only): the house repeated across more projects. */
+  size?: number;
+  /** Pages loaded, 100 rows each; the rest wait behind `next_cursor`. */
+  pages?: number;
+  /** Rows in place of the built ones. */
+  tasks?: TaskSpec[];
+}
+
+const TASK_VIEWS: ViewOut[] = [
+  { key: "open", label: "Open", count: 32, sort: "order", group: "project" },
+  { key: "mine", label: "Mine", count: 12, sort: "order", group: "project" },
+  {
+    key: "soon",
+    label: "Next 14 days",
+    count: 5,
+    sort: "due",
+    group: "project",
+  },
+  {
+    key: "waiting",
+    label: "Waiting on others",
+    count: 6,
+    sort: "asked",
+    group: "waits",
+  },
+  { key: "by_date", label: "By date", count: 32, sort: "due", group: "date" },
+  { key: "done", label: "Done", count: 6, sort: "closed", group: "none" },
+];
+
+const TASK_SORTS: SortOut[] = [
+  asc("order", "Order"),
+  asc("title", "Task"),
+  asc("due", "Due"),
+  asc("asked", "Asked"),
+  asc("status", "Status"),
+  asc("who", "Who"),
+  desc("changed", "Changed"),
+];
+
+/** The columns each grouping makes the same in every group. */
+const TASK_GROUPED: Record<string, string[]> = {
+  project: ["project", "phase"],
+  phase: ["phase"],
+  status: ["status"],
+  who: ["who"],
+  waits: ["waits"],
+};
+
+/** The party a task waits on, if it waits on one. */
+const waitedOn = (spec: TaskSpec) =>
+  spec.waits && "party" in spec.waits ? spec.waits : null;
+
+/** Each sort's value of a task; a sort with none keeps the server's order. */
+const TASK_SORT_VALUES: Record<
+  string,
+  (spec: TaskSpec) => string | number | null
+> = {
+  title: (spec) => spec.title.toLowerCase(),
+  due: (spec) => dayOf(spec.due),
+  asked: (spec) => dayOf(waitedOn(spec)?.asked),
+  status: (spec) => STATE_ORDER.indexOf(stateKey(spec.status[0])),
+  who: (spec) => spec.who?.toLowerCase() ?? null,
+};
+
+/** The specs by a sort's value, those with none last, ties in the order given. */
+function sortedBy<T>(
+  items: T[],
+  value: ((item: T) => string | number | null) | undefined,
+): T[] {
+  if (!value) return items;
+  const has = items.filter((i) => value(i) !== null);
+  has.sort((a, b) => {
+    const [x, y] = [value(a) ?? 0, value(b) ?? 0];
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  return [...has, ...items.filter((i) => value(i) === null)];
+}
+
+/** A task's group key under a grouping: an id, a state, a date bucket, or "none". */
+function taskGroupKey(groupBy: string, spec: TaskSpec): string {
+  switch (groupBy) {
+    case "date":
+      return spec.bucket ?? "no_date";
+    case "status":
+      return stateKey(spec.status[0]);
+    case "phase":
+      return phaseId(projectOf(spec.project).phase);
+    case "who":
+      return spec.who ? partyId(spec.who) : "none";
+    case "waits": {
+      const party = waitedOn(spec)?.party;
+      return party ? partyId(party) : "none";
+    }
+    case "none":
+      return "none";
+    default:
+      return projectId(spec.project);
+  }
+}
+
+/** A group's color from a state's tone, as the server maps it. */
+const TONE_COLORS: Record<Tone, Color> = {
+  primary: "primary",
+  warning: "warning",
+  destructive: "destructive",
+  muted: "neutral",
+};
+
+/** One group per party the tasks name, by name, then the tasks with none. */
+function partyGroups(
+  specs: TaskSpec[],
+  partyOf: (spec: TaskSpec) => string | null | undefined,
+  count: (key: string) => number,
+  more: (name: string, specs: TaskSpec[]) => Partial<GroupOut>,
+  none: string,
+): GroupOut[] {
+  const names = [
+    ...new Set(specs.map(partyOf).filter((n): n is string => !!n)),
+  ].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  const groups = names.map((name) =>
+    group(partyId(name), name, count(partyId(name)), {
+      color: "neutral",
+      ...more(
+        name,
+        specs.filter((s) => partyOf(s) === name),
+      ),
+    }),
+  );
+  return count("none")
+    ? [...groups, group("none", none, count("none"))]
+    : groups;
+}
+
+/** The groups of a Tasks read under a grouping, in the server's order. */
+function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
+  const count = (key: string) =>
+    specs.filter((s) => taskGroupKey(groupBy, s) === key).length;
+  switch (groupBy) {
+    case "date":
+      return BUCKETS.filter((b) => count(b.key) > 0).map((b) =>
+        group(b.key, b.label, count(b.key), {
+          color: b.color,
+          meta: b.meta || null,
+          folded: !!b.folded,
+        }),
+      );
+    case "phase":
+      return Object.entries(PHASES).map(([name, phase]) =>
+        group(phaseId(name), name, count(phaseId(name)), {
+          color: phase.color,
+          meta: phase.dates || null,
+          is_now: name === NOW_PHASE,
+        }),
+      );
+    case "status":
+      return STATE_ORDER.flatMap((key) => {
+        const spec = specs.find((s) => stateKey(s.status[0]) === key);
+        if (!spec) return [];
+        const [words, tone] = spec.status;
+        return [
+          group(key, words, count(key), {
+            color: TONE_COLORS[tone],
+            folded: key === "done",
+          }),
+        ];
+      });
+    case "who":
+      return partyGroups(
+        specs,
+        (s) => s.who,
+        count,
+        (name) => ({
+          add_label: "Add task",
+          add_allowed: true,
+          add_defaults: { doer_party_id: partyId(name) },
+        }),
+        "Nobody yet",
+      );
+    case "waits":
+      return partyGroups(
+        specs,
+        (s) => waitedOn(s)?.party,
+        count,
+        (_name, mine) => {
+          const asked = sortedBy(
+            mine.map((s) => waitedOn(s)?.asked),
+            dayOf,
+          )[0];
+          return { color: "warning", meta: asked ? `asked ${asked}` : null };
+        },
+        "Waits on no one",
+      );
+    case "none":
+      return [
+        group("none", "Tasks", specs.length, {
+          add_label: "Add task",
+          add_allowed: true,
+        }),
+      ];
+    default:
+      return [...new Set(specs.map((s) => s.project))].map((title) => {
+        const key = projectId(title);
+        const project = projectOf(title);
+        const late = specs.filter(
+          (s) => s.project === title && s.status === LATE,
+        ).length;
+        return group(key, title, count(key), {
+          color: projectColor(title),
+          meta:
+            [project.phase, project.priority, late ? `${late} late` : null]
+              .filter(Boolean)
+              .join(" · ") || null,
+          add_label: "Add task",
+          add_allowed: true,
+          add_defaults: { parent_id: key },
+        });
+      });
+  }
+}
+
+/** The tasks for a size: the house's own, then the same work under more projects. */
+function houseTasks(size: number | undefined): TaskSpec[] {
+  if (!size) return HOUSE_TASKS;
+  const names = [...PROJECTS.map((p) => p.title), ...MORE_PROJECTS];
+  const perGroup = 10;
+  return Array.from({ length: size }, (_, i) => {
+    const base = HOUSE_TASKS[i % HOUSE_TASKS.length];
+    return {
+      ...base,
+      project: names[Math.floor(i / perGroup) % names.length],
+    };
+  });
+}
+
+/** A Tasks read of the invented house: grouped by project unless `group` says otherwise. */
+function tasksRead(options: ListOptions): ListResponse {
+  const view =
+    TASK_VIEWS.find((v) => v.key === (options.view ?? "open")) ?? TASK_VIEWS[0];
+  const groupBy = options.group ?? view.group;
+  const sort = options.sort ?? view.sort;
+  const specs = options.tasks ?? houseTasks(options.size);
+  // By date sorts by its dates alone.
+  const sorts =
+    view.key === "by_date"
+      ? TASK_SORTS.filter((s) => s.key === "due")
+      : TASK_SORTS;
+
+  const keyOf = (spec: TaskSpec) => taskGroupKey(groupBy, spec);
+  const groups = taskGroups(groupBy, specs);
+  // Rows go in group order, as the server sends them, each group in the read's sort.
+  const order = new Map(groups.map((g, i) => [g.key, i]));
+  const all = sortedBy(
+    specs.map((spec, i) => ({ spec, i })),
+    (t) => TASK_SORT_VALUES[sort]?.(t.spec) ?? null,
+  )
+    .filter(({ spec }) => order.has(keyOf(spec)))
+    .sort(
+      (a, b) =>
+        (order.get(keyOf(a.spec)) ?? 0) - (order.get(keyOf(b.spec)) ?? 0),
+    )
+    .map(({ spec, i }) => {
+      const id = `task-${String(i + 1).padStart(4, "0")}`;
+      // A long read repeats the house; only the house's own row is the record's.
+      const own = i < HOUSE_TASKS.length;
+      return taskRow(spec, keyOf(spec), own ? recordId(spec.title, id) : id);
+    });
+  const loaded = options.pages ? all.slice(0, options.pages * PAGE_SIZE) : all;
+  const q = options.q ?? null;
+  const active = options.filters ?? {};
+
+  return {
+    kind: "tasks",
+    view: view.key,
+    q,
+    sort,
+    group: groupBy,
+    columns: finish(
+      [
+        column("check", "", "check", 36, 36, null),
+        column("title", "Task", "title", null, 240, null),
+        column("status", "Status", "status", 104, 96, null),
+        column("who", "Who", "who", 176, 120, 5),
+        column("due", "Due", "date", 120, 80, null),
+        column("waits", "Waits on", "text", 240, 160, 3),
+        column("place", "Place", "text", 116, 96, 2),
+        column("project", "Project", "text", 150, 120, 4),
+        column("phase", "Phase", "text", 110, 96, 1),
+        column("firm_due", "Firm due", "date", 92, 80, 7, { hidden: true }),
+        column("changed", "Changed", "date", 104, 92, 8, { hidden: true }),
+        column("owner", "Owner", "who", 176, 120, 6, { hidden: true }),
+      ],
+      sorts,
+      TASK_GROUPED[groupBy] ?? [],
+    ),
+    groups,
+    rows: loaded,
+    total: all.length,
+    next_cursor: loaded.length < all.length ? String(loaded.length) : null,
+    controls: {
+      views: TASK_VIEWS.map((v) =>
+        options.size && (v.key === "open" || v.key === "by_date")
+          ? { ...v, count: all.length }
+          : v,
+      ),
+      sorts,
+      // By date has one grouping, its date buckets.
+      group_bys:
+        view.key === "by_date"
+          ? [{ key: "date", label: "Date" }]
+          : [
+              { key: "project", label: "Project" },
+              { key: "phase", label: "Phase" },
+              { key: "status", label: "Status" },
+              { key: "who", label: "Who" },
+              { key: "waits", label: "Waits on" },
+              { key: "none", label: "None" },
+            ],
+      filters: [
+        filter(
+          "status",
+          "Status",
+          specs.map((t) => ({
+            value: stateKey(t.status[0]),
+            label: t.status[0],
+          })),
+          active,
+        ),
+        filter(
+          "who",
+          "Who",
+          specs.map((t) =>
+            t.who
+              ? { value: partyId(t.who), label: t.who }
+              : { value: "none", label: "Nobody yet" },
+          ),
+          active,
+        ),
+        filter(
+          "project",
+          "Project",
+          specs.map((t) => ({ value: projectId(t.project), label: t.project })),
+          active,
+        ),
+        filter(
+          "phase",
+          "Phase",
+          specs.map((t) => {
+            const phase = projectOf(t.project).phase;
+            return { value: phaseId(phase), label: phase };
+          }),
+          active,
+        ),
+        filter(
+          "place",
+          "Place",
+          specs.flatMap((t) =>
+            t.place ? [{ value: placeId(t.place), label: t.place }] : [],
+          ),
+          active,
+        ),
+      ],
+    },
+    is_order: sort === "order",
+    sorted_words:
+      sort !== view.sort
+        ? `Sorted by ${TASK_SORTS.find((s) => s.key === sort)?.label ?? sort}`
+        : null,
+    empty: {
+      title: q || Object.keys(active).length ? "No matches" : "No open tasks",
+    },
+  };
+}
+
+interface ProjectSpec {
+  title: string;
+  status: [string, Tone];
+  health: [string, Tone];
+  who: Who;
+  due?: Words;
+  waits?: Words;
+  place?: string;
+  priority: string;
+  phase: keyof typeof PHASES;
+  progress?: [done: number, total: number];
+}
+
+const ON_TRACK: [string, Tone] = ["On track", "primary"];
+const AT_RISK: [string, Tone] = ["At risk", "warning"];
+const UNKNOWN: [string, Tone] = ["Unknown", "muted"];
+const NOT_STARTED: [string, Tone] = ["Not started", "muted"];
+
+/** The open projects of the invented house, in the server's order. */
+export const HOUSE_PROJECTS: ProjectSpec[] = [
+  {
+    title: "Insurance fixes",
+    status: UNDERWAY,
+    health: ["Late", "destructive"],
+    who: "Alice",
+    due: late("Dec 15"),
+    waits: "Get the insurer's list of fixes",
+    place: "Back steps +2",
+    priority: "Must",
+    phase: "Close",
+    progress: [3, 8],
+  },
+  {
+    title: "Closing paperwork",
+    status: UNDERWAY,
+    health: ON_TRACK,
+    who: "Bob",
+    due: "Nov 28",
+    priority: "Must",
+    phase: "Close",
+    progress: [5, 6],
+  },
+  {
+    title: "Roof",
+    status: UNDERWAY,
+    health: AT_RISK,
+    who: "Bob",
+    due: "Feb 20, 2027",
+    waits: "Book a start date",
+    place: "Roof +1",
+    priority: "Must",
+    phase: "Move-in",
+    progress: [2, 7],
+  },
+  {
+    title: "Move in",
+    status: UNDERWAY,
+    health: ON_TRACK,
+    who: "Alice",
+    due: "Feb 20, 2027",
+    place: "Driveway",
+    priority: "Must",
+    phase: "Move-in",
+    progress: [1, 6],
+  },
+  {
+    title: "Kitchen",
+    status: UNDERWAY,
+    health: ON_TRACK,
+    who: "Alice",
+    due: "Feb 27, 2027",
+    waits: "Countertop",
+    place: "Kitchen",
+    priority: "Should",
+    phase: "Move-in",
+    progress: [1, 6],
+  },
+  {
+    title: "Utilities and accounts",
+    status: NOT_STARTED,
+    health: UNKNOWN,
+    who: "Bob",
+    due: "Jan 10, 2027",
+    priority: "Should",
+    phase: "Move-in",
+  },
+  {
+    title: "Paint the bedrooms",
+    status: NOT_STARTED,
+    health: UNKNOWN,
+    who: "Both of us",
+    due: "Jan 12, 2027",
+    waits: "Bedroom colors",
+    place: "Bedrooms",
+    priority: "Could",
+    phase: "Move-in",
+  },
+  {
+    title: "Back fence",
+    status: ON_HOLD,
+    health: UNKNOWN,
+    who: "Alice",
+    waits: "Oak Fence Co",
+    place: "Back fence",
+    priority: "Could",
+    phase: "After the refinance",
+  },
+  {
+    title: "Windows",
+    status: NOT_STARTED,
+    health: UNKNOWN,
+    who: "Bob",
+    due: "Mar 15, 2027",
+    place: "Bedrooms +3",
+    priority: "Should",
+    phase: "After the refinance",
+  },
+  {
+    title: "Solar",
+    status: NOT_STARTED,
+    health: UNKNOWN,
+    who: "Alice",
+    place: "Roof",
+    priority: "Could",
+    phase: "Year 1",
+  },
+  {
+    title:
+      "Dry out the basement and seal the window wells before the spring rains",
+    status: NOT_STARTED,
+    health: UNKNOWN,
+    who: "Bob",
+    place: "Basement",
+    priority: "Should",
+    phase: "Year 1",
+  },
+  {
+    title: "Garden beds",
+    status: NOT_STARTED,
+    health: UNKNOWN,
+    who: "Alice",
+    place: "Yard",
+    priority: "Could",
+    phase: "Year 1",
+  },
+];
+
+const PROJECT_SORTS: SortOut[] = [
+  asc("order", "Order"),
+  asc("due", "Due"),
+  desc("progress", "Progress"),
+  asc("health", "Health"),
+  asc("title", "Project"),
+];
+
+/** A Projects read of the invented house, grouped by phase. */
+function projectsRead(options: ListOptions): ListResponse {
+  const views: ViewOut[] = [
+    {
+      key: "open",
+      label: "Open",
+      count: HOUSE_PROJECTS.length,
+      sort: "order",
+      group: "phase",
+    },
+    { key: "mine", label: "Mine", count: 5, sort: "order", group: "phase" },
+    { key: "done", label: "Done", count: 2, sort: "closed", group: "none" },
+  ];
+  const sort = options.sort ?? "order";
+  const rows = HOUSE_PROJECTS.map((p, i): RowOut => {
+    const id = recordId(p.title, `project-${String(i + 1).padStart(4, "0")}`);
+    const cells: Record<string, CellOut | undefined> = {
+      title: { text: p.title },
+      status: { text: p.status[0], tone: p.status[1] },
+      health: { text: p.health[0], tone: p.health[1] },
+      who: whoCell(p.who),
+      due: cell(p.due),
+      waits: cell(p.waits),
+      place: cell(p.place),
+      priority: { text: p.priority },
+      phase: { text: p.phase },
+      progress: p.progress
+        ? {
+            text: `${p.progress[0]}/${p.progress[1]}`,
+            progress: {
+              done: p.progress[0],
+              total: p.progress[1],
+              percent: (100 * p.progress[0]) / p.progress[1],
+              words: `${p.progress[0]}/${p.progress[1]}`,
+            },
+          }
+        : undefined,
+    };
+    return {
+      id,
+      type: "project",
+      link: { kind: "project", id },
+      group_key: phaseId(p.phase),
+      cells: Object.fromEntries(
+        Object.entries(cells).filter(([, c]) => c !== undefined),
+      ) as Record<string, CellOut>,
+    };
+  });
+  const groups = Object.entries(PHASES).map(([name, phase]) => {
+    const mine = HOUSE_PROJECTS.filter((p) => p.phase === name);
+    const done = mine.reduce((s, p) => s + (p.progress?.[0] ?? 0), 0);
+    const total = mine.reduce((s, p) => s + (p.progress?.[1] ?? 0), 0);
+    return group(phaseId(name), name, mine.length, {
+      color: phase.color,
+      meta: phase.dates || null,
+      is_now: name === NOW_PHASE,
+      progress: total
+        ? {
+            done,
+            total,
+            percent: (100 * done) / total,
+            words: `${done}/${total}`,
+          }
+        : null,
+      add_label: "Add project",
+      add_allowed: true,
+      add_defaults: { phase_id: phaseId(name) },
+    });
+  });
+  return {
+    kind: "projects",
+    view: "open",
+    q: options.q ?? null,
+    sort,
+    group: "phase",
+    columns: finish(
+      [
+        column("title", "Project", "title", null, 240, null),
+        column("status", "Status", "status", 104, 96, null),
+        column("health", "Health", "status", 104, 96, 3),
+        column("who", "Who", "who", 176, 120, null),
+        column("due", "Due", "date", 120, 80, null),
+        column("waits", "Waits on", "text", 240, 160, 2),
+        column("place", "Place", "text", 116, 96, 1),
+        column("priority", "Priority", "text", 96, 80, 4),
+        column("phase", "Phase", "text", 110, 96, 5),
+        column("progress", "Progress", "progress", 116, 104, null),
+        column("next", "Next", "text", 210, 160, 6, { hidden: true }),
+        column("forecast", "Forecast", "date", 92, 80, 7, { hidden: true }),
+      ],
+      PROJECT_SORTS,
+      ["phase"],
+    ),
+    groups,
+    rows,
+    total: rows.length,
+    next_cursor: null,
+    controls: {
+      views,
+      sorts: PROJECT_SORTS,
+      group_bys: [
+        { key: "phase", label: "Phase" },
+        { key: "priority", label: "Priority" },
+        { key: "status", label: "Status" },
+        { key: "who", label: "Who" },
+        { key: "health", label: "Health" },
+        { key: "none", label: "None" },
+      ],
+      filters: [
+        filter(
+          "status",
+          "Status",
+          HOUSE_PROJECTS.map((p) => ({
+            value: stateKey(p.status[0]),
+            label: p.status[0],
+          })),
+          options.filters ?? {},
+        ),
+        filter(
+          "who",
+          "Who",
+          HOUSE_PROJECTS.map((p) => ({ value: partyId(p.who), label: p.who })),
+          options.filters ?? {},
+        ),
+        filter(
+          "priority",
+          "Priority",
+          HOUSE_PROJECTS.map((p) => ({
+            value: p.priority.toLowerCase(),
+            label: p.priority,
+          })),
+          options.filters ?? {},
+        ),
+      ],
+    },
+    is_order: sort === "order",
+    sorted_words: null,
+    empty: { title: "No open projects" },
+  };
+}
+
+/** The open decisions of the invented house, grouped by project. */
+const HOUSE_DECISIONS: (TaskSpec & { waiting?: number })[] = [
+  {
+    type: "decision",
+    project: "Kitchen",
+    title: "Countertop",
+    status: ["To decide", "warning"],
+    who: "Alice",
+    due: "Dec 20",
+    waiting: 2,
+  },
+  {
+    type: "decision",
+    project: "Roof",
+    title: "Which shingles go on the roof?",
+    status: ["Your move", "warning"],
+    who: "Both of us",
+  },
+  {
+    type: "decision",
+    project: "Roof",
+    title: "Contractor",
+    status: ["Decided", "primary"],
+    who: "Both of us",
+    done: true,
+  },
+  {
+    type: "decision",
+    project: "Insurance fixes",
+    title:
+      "Back steps: handrail or rebuild, or ask the insurer whether a ramp counts?",
+    status: ["To decide", "warning"],
+    who: "Both of us",
+    waiting: 1,
+  },
+];
+
+/** A Decisions read of the invented house. */
+function decisionsRead(options: ListOptions): ListResponse {
+  const base = tasksRead({ ...options, tasks: HOUSE_DECISIONS });
+  const rows = base.rows.map((row, i) => {
+    const spec = HOUSE_DECISIONS.find(
+      (d) => d.title === row.cells?.title?.text,
+    );
+    const id = recordId(
+      row.cells?.title?.text ?? "",
+      `decision-${String(i + 1).padStart(4, "0")}`,
+    );
+    return {
+      ...row,
+      id,
+      link: { kind: "decision" as const, id },
+      cells: {
+        ...row.cells,
+        ...(spec?.waiting
+          ? { waiting_work: { text: String(spec.waiting) } }
+          : {}),
+      },
+    };
+  });
+  return {
+    ...base,
+    kind: "decisions",
+    view: "to_decide",
+    rows,
+    columns: base.columns
+      .filter((c) => !["owner", "firm_due", "changed"].includes(c.key))
+      .flatMap((c) =>
+        c.key === "title"
+          ? [{ ...c, label: "Decision" }]
+          : c.key === "due"
+            ? [
+                { ...c, drop_rank: null },
+                column(
+                  "waiting_work",
+                  "Tasks waiting",
+                  "count",
+                  104,
+                  88,
+                  null,
+                  {
+                    align: "end",
+                  },
+                ),
+              ]
+            : [c],
+      ),
+    groups: base.groups.map((g) => ({ ...g, add_label: "Add decision" })),
+    controls: {
+      ...base.controls,
+      views: [
+        {
+          key: "to_decide",
+          label: "To decide",
+          count: 3,
+          sort: "order",
+          group: "project",
+        },
+        {
+          key: "decided",
+          label: "Decided",
+          count: 5,
+          sort: "decided",
+          group: "none",
+        },
+        { key: "all", label: "All", count: 11, sort: "order", group: "status" },
+      ],
+    },
+    empty: { title: "Nothing to decide" },
+  };
+}
+
+/** A list read of the invented house for a Home table. */
+export function listRead(
+  kind: "tasks" | "projects" | "decisions",
+  options: ListOptions = {},
+): ListResponse {
+  if (kind === "projects") return projectsRead(options);
+  if (kind === "decisions") return decisionsRead(options);
+  return tasksRead(options);
+}
+
+/** The read with one row changed, as a refetch after a write brings it. */
+export function withRow(
+  read: ListResponse,
+  id: string,
+  change: (row: RowOut) => RowOut,
+): ListResponse {
+  return {
+    ...read,
+    rows: read.rows.map((row) => (row.id === id ? change(row) : row)),
+  };
+}
+
+/** The read with no rows, as the server sends it for a view, search or filter with none. */
+export function emptyRead(read: ListResponse, title: string): ListResponse {
+  return {
+    ...read,
+    rows: [],
+    groups: [],
+    total: 0,
+    next_cursor: null,
+    controls: {
+      ...read.controls,
+      views: read.controls.views.map((v) => ({ ...v, count: 0 })),
+    },
+    empty: { title },
+  };
+}
+
+/** The next page of a paged read, merged after the rows already loaded. */
+export function nextPage(read: ListResponse, full: ListResponse): ListResponse {
+  const loaded = read.rows.length + PAGE_SIZE;
+  return {
+    ...full,
+    rows: full.rows.slice(0, loaded),
+    next_cursor: loaded < full.rows.length ? String(loaded) : null,
+  };
+}

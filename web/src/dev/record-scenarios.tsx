@@ -281,11 +281,17 @@ export const TasksPanelDecisionDecided = () => (
         { key: "change", label: "Change" },
         { key: "reopen_choice", label: "Reopen" },
       ],
+      // The chosen option shows the answer. Decided, it has no date to decide by,
+      // and with no pick open, the pick is a field.
       fields: [
-        field("answer", "Chosen", { text: "Architectural shingles" }),
         field("decided", "Decided", { text: "Alice · Dec 3" }),
-        // Decided, it has no date to decide by.
-        ...decisionRecord().fields.filter((f) => f.key !== "decide_by"),
+        ...decisionRecord().fields.flatMap((f) =>
+          f.key === "decide_by"
+            ? []
+            : f.key === "changed"
+              ? [field("pick", "Pick", { text: "One" }), f]
+              : [f],
+        ),
       ],
       form: {
         ...decisionRecord().form,

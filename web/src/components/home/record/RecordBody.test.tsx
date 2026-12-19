@@ -309,7 +309,7 @@ describe("RecordBody", () => {
       taskRecord({
         toggle: {
           key: "done",
-          label: "Done",
+          label: "Mark done",
           defaults: { status: "done" },
           expect_status: "on_hold",
         },

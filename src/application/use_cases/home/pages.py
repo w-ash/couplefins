@@ -64,6 +64,7 @@ from src.application.use_cases.home.lists import (
     who_col,
 )
 from src.application.use_cases.home.reads import HomeRead, read_home
+from src.application.use_cases.home.record import open_item_choices
 from src.application.use_cases.home.record_lists import (
     Handled,
     capture_spec,
@@ -653,6 +654,7 @@ class Pickers:
     projects: tuple[PickerChoice, ...]
     phases: tuple[PickerChoice, ...]
     priorities: tuple[PickerChoice, ...]
+    items: tuple[PickerChoice, ...]
 
 
 def _party_choice(s: Sheet, party: Party) -> PickerChoice:
@@ -667,7 +669,8 @@ def _party_choice(s: Sheet, party: Party) -> PickerChoice:
 
 async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
     """The choices the Home pickers offer: people, parties with their kind, places,
-    open projects, phases, and priorities. A blocker's choices are its record's."""
+    open projects, phases, priorities, and the open items that are not options. A
+    blocker's choices are its record's."""
     s = Sheet(await read_home(uow), reader)
     read = s.read
     live = _in_order(s, [i for i in read.items.values() if i.status != "merged"])
@@ -702,4 +705,5 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
         priorities=tuple(
             PickerChoice(value=p, label=PRIORITY_LABELS[p]) for p in PRIORITIES
         ),
+        items=open_item_choices(s, lambda i: i.type != "option"),
     )

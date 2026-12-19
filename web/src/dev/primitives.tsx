@@ -24,6 +24,7 @@ import {
   GroupLabel,
   groupColorClasses,
 } from "@/components/home/table/GroupLabel";
+import { TOOLBAR_BUTTON } from "@/components/home/table/TableToolbar";
 import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { Kbd } from "@/components/Kbd";
@@ -39,10 +40,6 @@ import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { homeLinkClass, textLinkClass } from "@/lib/input-styles";
 import { DEV_MARKER, STATE_MARKS, type StateMark } from "./home-scenarios";
-
-/** The toolbar button look of the Home table, for triggers in these scenarios. */
-const TOOLBAR_BUTTON =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground";
 
 function ScenarioPage({
   title,
@@ -479,6 +476,10 @@ export function SegmentedScenario() {
   );
 }
 
+/** The toggles a task's circle is sent, open and done. */
+const CIRCLE_DONE = { label: "Mark done", run: () => {} };
+const CIRCLE_REOPEN = { label: "Reopen", run: () => {} };
+
 function circleRow(size: 18 | 24, hit: "slot" | "touch", hover = false) {
   return (
     <>
@@ -488,7 +489,7 @@ function circleRow(size: 18 | 24, hit: "slot" | "touch", hover = false) {
           hit={hit}
           done={false}
           title="Fix the gate"
-          onToggle={() => {}}
+          toggle={CIRCLE_DONE}
         />
       </span>
       <DoneCircle
@@ -496,7 +497,7 @@ function circleRow(size: 18 | 24, hit: "slot" | "touch", hover = false) {
         hit={hit}
         done
         title="Fix the gate"
-        onToggle={() => {}}
+        toggle={CIRCLE_REOPEN}
       />
       <DoneCircle
         size={size}
@@ -504,7 +505,7 @@ function circleRow(size: 18 | 24, hit: "slot" | "touch", hover = false) {
         done
         pending
         title="Fix the gate"
-        onToggle={() => {}}
+        toggle={CIRCLE_REOPEN}
       />
       <DoneCircle size={size} hit={hit} done={false} title="Fix the gate" />
     </>
@@ -540,7 +541,7 @@ export function DoneCircleScenario() {
               hit={hit}
               done={false}
               title={`Hit area ${size} ${hit}`}
-              onToggle={() => {}}
+              toggle={CIRCLE_DONE}
             />
           </span>
         ))}
@@ -1032,7 +1033,7 @@ function StatesScenario({ mark }: { mark: StateMark }) {
             size={18}
             done={false}
             title="Fix the gate"
-            onToggle={() => {}}
+            toggle={CIRCLE_DONE}
           />
         </span>
       </State>

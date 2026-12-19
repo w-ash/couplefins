@@ -6,6 +6,9 @@
  */
 import type { PickerChoiceOut } from './pickerChoiceOut.ts';
 
+/**
+ * ``items``: the open items that are not options, in Home order.
+ */
 export interface PickersResponse {
   people: PickerChoiceOut[];
   parties: PickerChoiceOut[];
@@ -13,4 +16,5 @@ export interface PickersResponse {
   projects: PickerChoiceOut[];
   phases: PickerChoiceOut[];
   priorities: PickerChoiceOut[];
+  items: PickerChoiceOut[];
 }

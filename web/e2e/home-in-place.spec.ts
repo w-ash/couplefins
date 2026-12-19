@@ -24,6 +24,8 @@ import {
 } from "@playwright/test";
 import {
   daysFromNow,
+  expectInPlace,
+  type FocusRule,
   login,
   PASSWORD,
   personId,
@@ -247,84 +249,13 @@ async function seed(tag: string): Promise<Seeded> {
 
 // -- Measuring one write --
 
-/** What the reader has focused, in words that survive a row's remount. */
-function focusOf(page: Page) {
-  return page.evaluate(() => {
-    const a = document.activeElement;
-    if (!a || a === document.body) return "body";
-    // The toast's buttons sit beside its live region.
-    if (a.parentElement?.querySelector(':scope > [role="status"]')) {
-      return "toast";
-    }
-    // Its words and its row's id: a rename changes its label, a remount the node.
-    return `${a.textContent?.trim()} in ${a.closest("li")?.id ?? "no row"}`;
-  });
-}
-
-interface Watch {
-  scrolls: number[];
-  anchors: number[];
-  loading: boolean;
-  on: boolean;
-}
-
 /**
- * Watches each frame: main's scroll, where `anchor` sits on screen, and whether a
- * loading state shows.
+ * Runs `act`, waits for `done` and for the refetch and any live event to land, then
+ * checks the write was shown in place (`expectInPlace`). Main's scroll may change by
+ * what the browser's scroll anchoring adds when content above the view grows or
+ * shrinks; that holds the anchor still, which the anchor check proves.
  */
-async function startWatching(anchor: Locator) {
-  await anchor.evaluate((el) => {
-    const w = window as unknown as { watch: Watch };
-    const main = document.querySelector("main") as HTMLElement;
-    w.watch = { scrolls: [], anchors: [], loading: false, on: true };
-    const tick = () => {
-      if (!w.watch.on) return;
-      w.watch.scrolls.push(main.scrollTop);
-      w.watch.anchors.push(el.getBoundingClientRect().top);
-      // A spinner outside a button is a loading state, not a button's own.
-      w.watch.loading ||= [...main.querySelectorAll(".animate-spin")].some(
-        (s) => !s.closest("button"),
-      );
-      requestAnimationFrame(tick);
-    };
-    tick();
-  });
-}
-
-function stopWatching(page: Page) {
-  return page.evaluate(() => {
-    const w = window as unknown as { watch: Watch };
-    w.watch.on = false;
-    return w.watch;
-  });
-}
-
-const drift = (values: number[]) =>
-  Math.max(...values.map((v) => Math.abs(v - values[0])));
-
-/** Puts `row` in the middle of the screen, as a reader deep in the page. */
-async function lookAt(row: Locator) {
-  await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await row.page().waitForTimeout(150);
-}
-
-type FocusRule =
-  /** The same control has focus after, remounted or not. */
-  | "kept"
-  /** The control left with its row: focus is on the page or the toast. */
-  | "left"
-  /** The caller checks focus itself. */
-  | "own";
-
-/**
- * Runs `act`, waits for `done`, then checks the write was shown in place: in every
- * frame `anchor`, a row in view that the write leaves in place, stayed within 1 px on
- * screen; `row` (when given) is in view; focus follows `focus`; the URL is unchanged;
- * and no loading state showed. Main's scroll may change only by what the browser's
- * scroll anchoring adds when content above the view grows or shrinks (a project's bar
- * appearing, say); that holds the anchor still, which the anchor check proves.
- */
-async function inPlace(
+function inPlace(
   page: Page,
   name: string,
   {
@@ -341,34 +272,23 @@ async function inPlace(
     focus: FocusRule;
   },
 ) {
-  const url = page.url();
-  await startWatching(anchor);
-  await act();
-  const focusBefore = await focusOf(page);
-  await done();
-  // Let the refetch and any live event land.
-  await page.waitForTimeout(1200);
-  const watched = await stopWatching(page);
-  test.info().annotations.push({
-    type: "in place",
-    description: `${name}: scroll drift ${drift(watched.scrolls)} px, anchor drift ${drift(watched.anchors)} px`,
-  });
-  expect(
-    drift(watched.anchors),
-    `${name}: the view moved (${watched.scrolls
-      .map((v, i) => `${v}/${watched.anchors[i]}`)
-      .filter((v, i, all) => i === 0 || v !== all[i - 1])
-      .join(" ")})`,
-  ).toBeLessThanOrEqual(1);
-  expect(watched.loading, `${name}: a loading state showed`).toBe(false);
-  expect(page.url(), `${name}: the URL changed`).toBe(url);
-  if (row) await expect(row, `${name}: the row left the view`).toBeInViewport();
-  const focusAfter = await focusOf(page);
-  if (focus === "kept") {
-    expect(focusAfter, `${name}: focus moved`).toBe(focusBefore);
-  } else if (focus === "left") {
-    expect(["body", "toast"], `${name}: focus moved`).toContain(focusAfter);
-  }
+  return expectInPlace(
+    page,
+    { row, anchor, focus, name, anchored: true },
+    {
+      act,
+      done: async () => {
+        await done();
+        await page.waitForTimeout(1200);
+      },
+    },
+  );
+}
+
+/** Puts `row` in the middle of the screen, as a reader deep in the page. */
+async function lookAt(row: Locator) {
+  await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await row.page().waitForTimeout(150);
 }
 
 const toast = (page: Page) => page.getByRole("status").filter({ hasText: /./ });

@@ -49,14 +49,14 @@ describe("RecordPage", () => {
       name: taskRecord().title,
     });
     expect(title).toHaveFocus();
-    expect(crumb()).toHaveTextContent(/^Projects › Roof repair$/);
+    expect(crumb()).toHaveTextContent(/^Projects › Roof$/);
     // The crumb names the project, so no field repeats it.
     expect(screen.queryByText("Project")).toBeNull();
   });
 
   it("lays the fields out as one row of facts, then the work, without the list the work shows", async () => {
     setup(projectRecord(), { kind: "project", id: IDS.project });
-    await screen.findByRole("heading", { level: 1, name: "Roof repair" });
+    await screen.findByRole("heading", { level: 1, name: "Roof" });
     expect(crumb()).toHaveTextContent(/^Projects$/);
     const facts = screen.getByText("Who").closest("dl")?.parentElement;
     expect(facts).toHaveClass("flex", "flex-wrap");

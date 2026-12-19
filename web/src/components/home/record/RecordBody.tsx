@@ -10,6 +10,7 @@ import type {
   TreeNodeOut,
 } from "@/api/generated/model";
 import { HistoryList } from "@/components/home/HistoryList";
+import { Diamond, renderCell } from "@/components/home/table/cells";
 import { DoneCircle } from "@/components/home/table/DoneCircle";
 import { groupColorClasses } from "@/components/home/table/GroupLabel";
 import { PersonAvatar } from "@/components/PersonAvatar";
@@ -20,7 +21,6 @@ import { homeLinkClass } from "@/lib/input-styles";
 import { RecordActions, StatusButton } from "./RecordActions";
 import { RecordRow } from "./RecordRow";
 import { listPath } from "./record";
-import { renderField } from "./renderField";
 import { isStatusAction, useRecordWrite } from "./useRecordWrite";
 
 /** Where the body renders: beside a list, or as a record's own page. */
@@ -45,23 +45,6 @@ export function usePicked(recordId: string) {
   const picked = held.id === recordId ? held.ids : [];
   const setPicked = (ids: string[]) => setHeld({ id: recordId, ids });
   return [picked, setPicked] as const;
-}
-
-/** A decision's diamond, filled once decided. */
-function Diamond({ done, size }: { done: boolean; size: "sm" | "md" }) {
-  return (
-    <>
-      <span
-        aria-hidden
-        className={cn(
-          "shrink-0 rotate-45 rounded-xs border-[1.5px]",
-          size === "md" ? "size-3.5" : "size-[11px]",
-          done ? "border-primary bg-primary" : "border-warning",
-        )}
-      />
-      <span className="sr-only">{W["table.decision"]}</span>
-    </>
-  );
 }
 
 /** A list entry's mark, drawn only: the entry's own record takes its changes. */
@@ -100,14 +83,17 @@ export function RecordMark({ record }: { record: RecordResponse }) {
         done={record.done}
         title={record.title}
         pending={toggle !== null && write.busy(record.id, toggle)}
-        onToggle={
+        toggle={
           toggle
-            ? () =>
-                void write.run({
-                  action: toggle,
-                  id: record.id,
-                  title: record.title,
-                })
+            ? {
+                label: toggle.label,
+                run: () =>
+                  void write.run({
+                    action: toggle,
+                    id: record.id,
+                    title: record.title,
+                  }),
+              }
             : undefined
         }
       />
@@ -151,18 +137,12 @@ function StatusBadges({ record }: { record: RecordResponse }) {
   );
 }
 
-/**
- * The fields the body shows: those the read sends, less a decision's answer where its
- * options show it, its pick while the options take one, and on a page any field that
- * links to a record the crumb names.
- */
+/** The fields the read sends, less on a page any field that links to a record the crumb names. */
 function shownFields(record: RecordResponse, frame: RecordFrame): FieldOut[] {
+  if (frame === "panel") return record.fields;
   const crumbs = new Set(record.crumbs.map((c) => c.link.id));
   return record.fields.filter(
-    (f) =>
-      !(f.key === "answer" && record.options.length > 0) &&
-      !(f.key === "pick" && record.pick) &&
-      !(frame === "page" && f.cell.link && crumbs.has(f.cell.link.id)),
+    (f) => !(f.cell.link && crumbs.has(f.cell.link.id)),
   );
 }
 
@@ -186,7 +166,9 @@ function RecordFields({
       }
     >
       <dt className="shrink-0 text-muted-foreground">{field.label}</dt>
-      <dd className="min-w-0 text-foreground">{renderField(field.cell)}</dd>
+      <dd className="min-w-0 text-foreground">
+        {renderCell(field.cell, null, "field", { kind: field.kind })}
+      </dd>
     </div>
   ));
   if (frame === "panel") {
@@ -340,7 +322,7 @@ function OptionRow({
           </span>
         )
       }
-      status={answers.length > 0 ? null : option.status}
+      status={option.status}
       trail={answers.map((action) => (
         <StatusButton
           key={action.key}
