@@ -1,4 +1,4 @@
-import { ArrowDownUp, Plus } from "lucide-react";
+import { ArrowDownUp } from "lucide-react";
 import {
   Fragment,
   type ReactNode,
@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { errorText } from "@/api/client";
 import type {
   ActionOut,
   ColumnOut,
@@ -19,28 +18,27 @@ import type {
   ListResponse,
   RowOut,
 } from "@/api/generated/model";
-import { Banner } from "@/components/Banner";
-import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
-import {
-  InlineLoading,
-  PageEmpty,
-  PageError,
-  PageLoading,
-} from "@/components/PageStates";
+import { PageError, PageLoading } from "@/components/PageStates";
 import { useAnnounce } from "@/hooks/useAnnounce";
 import { useScrollRestore } from "@/hooks/useScrollRestore";
-import {
-  useEditSearchParams,
-  useSearchParam,
-  useSearchParamList,
-} from "@/hooks/useSearchParam";
+import { useSearchParam } from "@/hooks/useSearchParam";
 import { SORT_AGAIN, useStableOrder } from "@/hooks/useStableOrder";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { type CellActions, CellActionsProvider } from "./cells";
 import { GroupHeader, SubGroupHeader } from "./GroupHeader";
 import { HeaderRow } from "./HeaderRow";
+import {
+  ListEmpty,
+  LoadMore,
+  listKey,
+  RefreshBanner,
+  SortedLine,
+  shownGroups,
+  type TopGroup,
+  useListAnnounce,
+  useLoadOnReach,
+} from "./listParts";
 import { AddRow, TableRow } from "./TableRow";
 import {
   type ColumnLayout,
@@ -99,9 +97,6 @@ const HEADER_PX = 32;
 /** The "Sort again" pill sits this far under the column header, and never above the pane's top 40. */
 const PILL_GAP = 8;
 const PILL_TOP = 40;
-
-/** Where a pane's controls outside the table take focus: Group, else search. */
-const FOCUS_AFTER_ORDER = ["group", "search"];
 
 /** The table pane: a box for the "Sort again" pill, and the scroller inside it. */
 function Pane({
@@ -204,14 +199,9 @@ function LoadedTable({
   const bodyId = useId();
 
   // Handlers through a ref, so rows stay memoized while the page renders new ones.
-  const handlers = useRef({
-    hrefOf,
-    onOpen,
-    onAction,
-    onLoadMore,
-  });
+  const handlers = useRef({ hrefOf, onOpen, onAction });
   useLayoutEffect(() => {
-    handlers.current = { hrefOf, onOpen, onAction, onLoadMore };
+    handlers.current = { hrefOf, onOpen, onAction };
   });
   const actions = useMemo<CellActions>(
     () => ({
@@ -223,17 +213,7 @@ function LoadedTable({
     [busy],
   );
 
-  const activeFilters = read.controls.filters.flatMap((f) =>
-    f.active.map((v) => `${f.key}:${v}`),
-  );
-  const resetKey = [
-    read.kind,
-    read.view,
-    read.q ?? "",
-    read.sort,
-    read.group,
-    ...activeFilters,
-  ].join("\n");
+  const resetKey = listKey(read);
   const order = useStableOrder(read.rows, {
     id: rowId,
     resetKey,
@@ -288,12 +268,7 @@ function LoadedTable({
     shownKey.current = resetKey;
     scrollerRef.current?.scrollTo({ top: 0 });
   }, [resetKey]);
-  const searched = useRef(read.q);
-  useEffect(() => {
-    if (searched.current === read.q) return;
-    searched.current = read.q;
-    if (read.total !== null) announce(W["say.rows"](read.total));
-  }, [read.q, read.total, announce]);
+  useListAnnounce(read, order.stale);
 
   // A group a link asks for: unfolded, and brought up under the column header, once.
   const revealed = useRef(false);
@@ -316,13 +291,8 @@ function LoadedTable({
     });
   });
 
-  // "Sort again": announced once as it shows, kept under the column header as the
-  // pane scrolls; from the pill, focus goes to the first title in view.
-  const wasStale = useRef(false);
-  useEffect(() => {
-    if (order.stale && !wasStale.current) announce(W["say.order_changed"]);
-    wasStale.current = order.stale;
-  }, [order.stale, announce]);
+  // "Sort again": kept under the column header as the pane scrolls; from the pill,
+  // focus goes to the first title in view.
   const pillRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const pill = pillRef.current;
@@ -370,27 +340,13 @@ function LoadedTable({
   // The next page loads once each time the foot scrolls near; while the foot stays in
   // view after a page lands, Load more is the way on.
   const footRef = useRef<HTMLTableRowElement>(null);
-  const armed = useRef(true);
   // The foot is drawn once the pane is measured.
-  const canLoad =
-    avail !== null && !!read.next_cursor && !loadingMore && !loadMoreError;
-  useEffect(() => {
-    const foot = footRef.current;
-    if (!canLoad || !foot || typeof IntersectionObserver === "undefined")
-      return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) armed.current = true;
-        else if (armed.current) {
-          armed.current = false;
-          handlers.current.onLoadMore?.();
-        }
-      },
-      { root: scrollerRef.current, rootMargin: "0px 0px 400px 0px" },
-    );
-    observer.observe(foot);
-    return () => observer.disconnect();
-  }, [canLoad]);
+  useLoadOnReach(
+    footRef,
+    scrollerRef,
+    avail !== null && !!read.next_cursor && !loadingMore && !loadMoreError,
+    onLoadMore,
+  );
   const shownBefore = useRef<Set<string> | null>(null);
   useLayoutEffect(() => {
     const was = shownBefore.current;
@@ -414,31 +370,6 @@ function LoadedTable({
 
   const viewDefaults = read.controls.views.find((v) => v.key === read.view);
   const [, setSort] = useSearchParam("sort", viewDefaults?.sort ?? "");
-  const [, setQ] = useSearchParam("q");
-  const [, setFilters] = useSearchParamList("filter");
-  const [, edit] = useEditSearchParams();
-  const backToOrder = () => {
-    edit(
-      (params) => {
-        params.delete("sort");
-        params.delete("group");
-      },
-      { replace: true },
-    );
-    for (const control of FOCUS_AFTER_ORDER) {
-      const el = document.querySelector<HTMLElement>(
-        `[data-toolbar-control="${control}"]`,
-      );
-      const target = el?.matches("input, button")
-        ? el
-        : el?.querySelector<HTMLElement>("button");
-      if (target) {
-        target.focus({ preventScroll: true });
-        break;
-      }
-    }
-    announce(W["sorted.line"]);
-  };
 
   const sortOut = read.controls.sorts.find((s) => s.key === read.sort);
   const density = layout.density;
@@ -462,38 +393,10 @@ function LoadedTable({
       <Pane scroller={scrollerRef} pill={pill}>
         {before}
         {!!error && (
-          <Banner
-            tone="destructive"
-            role="status"
-            className="mb-2"
-            title={
-              <span className="flex flex-1 flex-wrap items-center gap-x-3">
-                {errorText(error, W["state.refresh_error"])}
-                <button
-                  type="button"
-                  onClick={onRetry}
-                  className="font-medium underline underline-offset-2"
-                >
-                  {W["state.retry"]}
-                </button>
-              </span>
-            }
-          />
+          <RefreshBanner error={error} onRetry={onRetry} className="mb-2" />
         )}
         {read.sorted_words && (
-          <p className="mb-2 flex h-8 items-center gap-2 rounded-lg border border-warning-border bg-warning-muted px-3 text-sm text-warning-muted-foreground">
-            <ArrowDownUp aria-hidden className="size-4 shrink-0" />
-            <span className="truncate">
-              {read.sorted_words} ·{" "}
-              <button
-                type="button"
-                onClick={backToOrder}
-                className="font-medium underline underline-offset-2"
-              >
-                {W["sorted.line"]}
-              </button>
-            </span>
-          </p>
+          <SortedLine words={read.sorted_words} className="mb-2" />
         )}
         {avail !== null && (
           <table
@@ -539,42 +442,19 @@ function LoadedTable({
               <tbody>
                 <tr>
                   <td colSpan={colSpan}>
-                    <PageEmpty
-                      size="compact"
+                    <ListEmpty
+                      read={read}
                       icon={emptyIcon}
-                      heading={read.empty.title}
-                      action={
-                        read.q ? (
-                          <Button variant="quiet" onClick={() => setQ(null)}>
-                            {W["state.clear_search"]}
-                          </Button>
-                        ) : activeFilters.length > 0 ? (
-                          <Button
-                            variant="quiet"
-                            onClick={() => setFilters([])}
-                          >
-                            {W["filter.clear"]}
-                          </Button>
-                        ) : addType && onAdd ? (
-                          <Button
-                            size="compact"
-                            icon={<Plus aria-hidden className="size-4" />}
-                            aria-label={W["shell.add_name"](addType)}
-                            onClick={() => onAdd(null)}
-                          >
-                            {W["shell.add"]}
-                          </Button>
-                        ) : undefined
-                      }
+                      addType={addType}
+                      onAdd={onAdd}
+                      size="compact"
                     />
                   </td>
                 </tr>
               </tbody>
             ) : (
               <Groups
-                read={read}
-                rows={order.rows}
-                groupOf={order.groupOf}
+                groups={shownGroups(read, order.rows, order.groupOf)}
                 columns={visible}
                 lead={lead}
                 density={density}
@@ -592,23 +472,15 @@ function LoadedTable({
               <tfoot>
                 <tr ref={footRef}>
                   <td colSpan={colSpan} className="h-10 bg-card px-2">
-                    {loadingMore ? (
-                      <InlineLoading quiet label={W["state.loading_name"]} />
-                    ) : loadMoreError ? (
-                      <InlineError onRetry={onLoadMore}>
-                        {errorText(loadMoreError, W["state.error"])}
-                      </InlineError>
-                    ) : (
-                      <Button
-                        variant="quiet"
-                        onClick={() => {
-                          shownBefore.current = new Set(order.rows.map(rowId));
-                          onLoadMore?.();
-                        }}
-                      >
-                        {W["table.load_more"]}
-                      </Button>
-                    )}
+                    <LoadMore
+                      loading={loadingMore}
+                      error={loadMoreError}
+                      onRetry={onLoadMore}
+                      onPress={() => {
+                        shownBefore.current = new Set(order.rows.map(rowId));
+                        onLoadMore?.();
+                      }}
+                    />
                   </td>
                 </tr>
               </tfoot>
@@ -621,15 +493,9 @@ function LoadedTable({
   );
 }
 
-/**
- * The groups and their rows, in the read's group order. A group shows once a row of it
- * has loaded, or in turn when it is empty; its Add row shows once all its rows have
- * loaded. A folded group shows its header alone.
- */
+/** The groups as shown, each a body of its rows under its header; a folded group shows its header alone. */
 function Groups({
-  read,
-  rows,
-  groupOf,
+  groups,
   columns,
   lead,
   density,
@@ -640,9 +506,7 @@ function Groups({
   onAdd,
   groupFoot,
 }: {
-  read: ListResponse;
-  rows: RowOut[];
-  groupOf: (id: string) => string;
+  groups: TopGroup[];
   columns: ColumnOut[];
   lead: boolean;
   density: "compact" | "comfortable";
@@ -653,28 +517,14 @@ function Groups({
   onAdd?: (group: GroupOut) => void;
   groupFoot?: (group: GroupOut) => ReactNode;
 }) {
-  const index = new Map(read.groups.map((g, i) => [g.key, i]));
-  const byGroup = new Map<string, RowOut[]>();
-  for (const row of rows) {
-    const held = groupOf(row.id);
-    const key = index.has(held) ? held : row.group_key;
-    const list = byGroup.get(key);
-    if (list) list.push(row);
-    else byGroup.set(key, [row]);
-  }
-  const loaded = read.rows.reduce(
-    (last, row) => Math.max(last, index.get(row.group_key) ?? -1),
-    -1,
-  );
-  const allLoaded = read.next_cursor === null;
   const colSpan = columns.length;
   // The title's text starts after the lead and its cell padding.
   const indent = (lead ? 36 : 0) + 8;
 
   // A body's id carries its group's place; a key need not be a valid id.
-  const body = (key: string) => `${bodyId}-${index.get(key)}`;
-  const rowsOf = (group: GroupOut) =>
-    (byGroup.get(group.key) ?? []).map((row) => (
+  const body = (at: number) => `${bodyId}-${at}`;
+  const rowsOf = (rows: RowOut[]) =>
+    rows.map((row) => (
       <TableRow
         key={row.id}
         row={row}
@@ -699,67 +549,51 @@ function Groups({
       )
     );
   };
-  const addRow = (group: GroupOut, last: number) =>
-    group.add_allowed &&
-    group.add_label &&
-    onAdd &&
-    (allLoaded || last < loaded) && (
+  const addRow = (group: GroupOut, adds: boolean) =>
+    adds &&
+    onAdd && (
       <AddRow group={group} columns={columns} density={density} onAdd={onAdd} />
     );
 
-  return read.groups
-    .filter((g) => !g.parent_key)
-    .map((group) => {
-      const at = index.get(group.key) ?? 0;
-      const kids = read.groups.filter((g) => g.parent_key === group.key);
-      const last = kids.reduce(
-        (m, k) => Math.max(m, index.get(k.key) ?? m),
-        at,
-      );
-      const shown =
-        byGroup.has(group.key) ||
-        kids.some((k) => byGroup.has(k.key)) ||
-        (group.count === 0 && (allLoaded || at <= loaded));
-      if (!shown) return null;
-      const folded = isFolded(group);
-      const kidsShown = kids.filter((k) => byGroup.has(k.key));
-      const header = (
-        <GroupHeader
-          group={group}
-          colSpan={colSpan}
-          folded={folded}
-          onToggle={() => onFold(group, !folded)}
-          controls={
-            kids.length > 0
-              ? kidsShown.map((k) => body(k.key)).join(" ")
-              : body(group.key)
-          }
-        />
-      );
-      if (kids.length === 0) {
-        return (
-          <tbody key={group.key} id={body(group.key)}>
-            {header}
-            {!folded && rowsOf(group)}
-            {!folded && addRow(group, last)}
-            {!folded && foot(group)}
-          </tbody>
-        );
-      }
-      const add = !folded && addRow(group, last);
+  return groups.map(({ group, at, rows, adds, kids }) => {
+    const folded = isFolded(group);
+    const header = (
+      <GroupHeader
+        group={group}
+        colSpan={colSpan}
+        folded={folded}
+        onToggle={() => onFold(group, !folded)}
+        controls={kids ? kids.map((k) => body(k.at)).join(" ") : body(at)}
+      />
+    );
+    if (!kids) {
       return (
-        <Fragment key={group.key}>
-          <tbody>{header}</tbody>
-          {!folded &&
-            kidsShown.map((kid) => (
-              <tbody key={kid.key} id={body(kid.key)}>
-                <SubGroupHeader group={kid} colSpan={colSpan} indent={indent} />
-                {rowsOf(kid)}
-                {addRow(kid, index.get(kid.key) ?? last)}
-              </tbody>
-            ))}
-          {add && <tbody>{add}</tbody>}
-        </Fragment>
+        <tbody key={group.key} id={body(at)}>
+          {header}
+          {!folded && rowsOf(rows)}
+          {!folded && addRow(group, adds)}
+          {!folded && foot(group)}
+        </tbody>
       );
-    });
+    }
+    const add = !folded && addRow(group, adds);
+    return (
+      <Fragment key={group.key}>
+        <tbody>{header}</tbody>
+        {!folded &&
+          kids.map((kid) => (
+            <tbody key={kid.group.key} id={body(kid.at)}>
+              <SubGroupHeader
+                group={kid.group}
+                colSpan={colSpan}
+                indent={indent}
+              />
+              {rowsOf(kid.rows)}
+              {addRow(kid.group, kid.adds)}
+            </tbody>
+          ))}
+        {add && <tbody>{add}</tbody>}
+      </Fragment>
+    );
+  });
 }

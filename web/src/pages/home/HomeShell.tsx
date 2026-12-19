@@ -3,6 +3,7 @@ import type { ListKind } from "@/api/generated/model";
 import { LIST_PAGES } from "@/components/home/record/record";
 import { RecordWriteProvider } from "@/components/home/record/useRecordWrite";
 import { AnnounceProvider } from "@/hooks/useAnnounce";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { AddressLocationProvider, backgroundOf } from "@/hooks/useSearchParam";
 import { HOME_ROOT } from "@/lib/navigation";
 import { ListPage } from "./ListPage";
@@ -13,11 +14,13 @@ import { RecordRoute } from "./RecordRoute";
  * Every Home page, as one set of routes under `/home`. A record open in the panel keeps
  * the page under it: the routes render the address's `background`, and the page's body
  * shows the record the address names beside it. An address with no background shows the
- * record's own page. A page's status writes go one at a time.
+ * record's own page, as every address does on the phone, which has no panel. A page's
+ * status writes go one at a time.
  */
 export function HomeShell() {
   const location = useLocation();
-  const background = backgroundOf(location);
+  const phone = useIsMobile();
+  const background = phone ? null : backgroundOf(location);
   return (
     <AnnounceProvider>
       <AddressLocationProvider value={location}>

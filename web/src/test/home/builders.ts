@@ -646,6 +646,16 @@ function dayOf(due: Words | undefined): number | null {
 
 // -- Rows --
 
+/** A row's phone line, as the server words it: its cells' words, dotted. */
+function metaOf(...cells: (CellOut | undefined)[]): string | null {
+  return (
+    cells
+      .map((c) => c?.text)
+      .filter(Boolean)
+      .join(" · ") || null
+  );
+}
+
 let ids = 0;
 const nextId = (prefix: string) =>
   `${prefix}-${String(++ids).padStart(4, "0")}`;
@@ -684,6 +694,7 @@ export function taskRow(
     cells: Object.fromEntries(
       Object.entries(cells).filter(([, c]) => c !== undefined),
     ) as Record<string, CellOut>,
+    meta: metaOf(cells.status, cells.who, cells.due),
   };
 }
 
@@ -1392,6 +1403,7 @@ function projectsRead(options: ListOptions): ListResponse {
       cells: Object.fromEntries(
         Object.entries(cells).filter(([, c]) => c !== undefined),
       ) as Record<string, CellOut>,
+      meta: metaOf(cells.status, cells.who, cells.due),
     };
   });
   const groups = Object.entries(PHASES).map(([name, phase]) => {
@@ -1700,12 +1712,14 @@ function simpleRow(
   linked = true,
 ): RowOut {
   const kind = type === "party" || type === "place" ? type : "task";
+  const out = cellsOf(cells);
   return {
     id,
     type,
     link: linked ? { kind, id } : null,
     group_key,
-    cells: cellsOf(cells),
+    cells: out,
+    meta: metaOf(out.status ?? out.kind, out.trade, out.when ?? out.captured),
   };
 }
 

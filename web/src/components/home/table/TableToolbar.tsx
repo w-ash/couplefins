@@ -1,5 +1,7 @@
 import { Columns3, Group, ListFilter, Search, X } from "lucide-react";
 import {
+  type ChangeEvent,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -19,7 +21,9 @@ import { ResponsivePopover } from "@/components/ResponsivePopover";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
 import { useSearchParam, useSearchParamList } from "@/hooks/useSearchParam";
+import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
+import { baseInputClass } from "@/lib/input-styles";
 import {
   type Density,
   isLead,
@@ -44,12 +48,23 @@ const SEARCH_DELAY_MS = 250;
 /** A filter's URL value: its key and the option's value. */
 const filterValue = (key: string, value: string) => `${key}:${value}`;
 
-function SearchBox({
+/**
+ * The list's search: typing applies once it rests, Escape or the X clears it. The
+ * phone's `touch` box fills its row with 16 px text and a 44 px X, takes focus when
+ * `focused` turns on, and its X also closes it (`onClose`).
+ */
+export function SearchBox({
   page,
   scope,
+  touch = false,
+  focused = false,
+  onClose,
 }: {
   page: string;
   scope?: RefObject<HTMLElement | null>;
+  touch?: boolean;
+  focused?: boolean;
+  onClose?: () => void;
 }) {
   const [q, setQ] = useSearchParam("q");
   const [text, setText] = useState(q);
@@ -72,30 +87,55 @@ function SearchBox({
     return () => window.clearTimeout(timer);
   }, [text, setQ]);
   useKeyboardShortcut(["/"], () => inputRef.current?.focus(), { scope });
+  useEffect(() => {
+    if (focused) inputRef.current?.focus();
+  }, [focused]);
 
   const clear = () => {
     setText("");
     applied.current = "";
     setQ(null);
   };
+  const input = {
+    ref: inputRef,
+    type: "text",
+    value: text,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => setText(e.target.value),
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== "Escape" || !text) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clear();
+    },
+    "aria-label": W["search.name"](page),
+    placeholder: W["search.placeholder"],
+    "data-toolbar-control": "search",
+  };
 
+  if (touch) {
+    return (
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        <input
+          {...input}
+          className={cn(baseInputClass, "min-w-0 flex-1 max-md:text-base")}
+        />
+        <IconButton
+          label={W["state.clear_search"]}
+          tooltip={W["search.clear_tip"]}
+          icon={X}
+          onClick={() => {
+            clear();
+            onClose?.();
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <label className="flex h-8 w-60 items-center gap-1.5 rounded-lg border border-input bg-card px-2.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
       <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <input
-        ref={inputRef}
-        type="text"
-        data-toolbar-control="search"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Escape" || !text) return;
-          e.preventDefault();
-          e.stopPropagation();
-          clear();
-        }}
-        aria-label={W["search.name"](page)}
-        placeholder={W["search.placeholder"]}
+        {...input}
         className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
       />
       {text ? (

@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router";
 import { readStored, writeStored } from "./useStoredState";
 
@@ -21,8 +21,9 @@ function save(id: string, top: number) {
 
 /**
  * Keeps a scroller's place for this history entry, so Back or a reload returns to it:
- * saved as it scrolls (once a frame) and as it goes, put back once when `ready`.
- * `scope` tells apart two scrollers of one page.
+ * saved as it scrolls (once a frame) and as it goes, before the page around it leaves
+ * (a scroller another page shares then still holds this page's place), and put back
+ * once when `ready`. `scope` tells apart two scrollers of one page.
  */
 export function useScrollRestore(
   ref: RefObject<HTMLElement | null>,
@@ -40,7 +41,7 @@ export function useScrollRestore(
     if (top) el.scrollTop = top;
   }, [ref, id, ready]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!ready || !el) return;
     let frame = 0;

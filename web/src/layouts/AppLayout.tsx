@@ -38,7 +38,8 @@ export function AppLayout() {
   const chatAvailable = useFeatures().chat;
 
   const isPanelOpen = useChatStore((s) => s.isPanelOpen);
-  // A Home page scrolls inside its own panes, never as a whole.
+  // On a laptop a Home page scrolls inside its own panes, never as a whole; on a
+  // phone `<main>` is the one scroller of every page.
   const home = tierOf(useLocation().pathname) === HOME;
 
   const togglePanel = useCallback(() => {
@@ -60,14 +61,15 @@ export function AppLayout() {
       </div>
       <div className="relative flex min-w-0 flex-1 flex-col">
         <UndoToastProvider>
-          <header className="border-b border-border bg-card px-4 py-2 md:hidden">
+          <header className="border-b border-border bg-card px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 md:hidden">
             <TierSwitch />
           </header>
           <main
             id="main-content"
             className={cn(
-              "min-h-0 min-w-0 flex-1 bg-background pb-16 md:pb-0",
-              home ? "flex flex-col overflow-hidden" : "overflow-y-auto",
+              // On a phone it holds what it positions, so nothing it scrolls reaches past it.
+              "min-h-0 min-w-0 flex-1 overflow-y-auto bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] max-md:relative md:pb-0",
+              home && "md:flex md:flex-col md:overflow-hidden",
             )}
           >
             <TokenExpiryBanner />

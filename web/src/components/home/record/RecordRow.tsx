@@ -5,19 +5,30 @@ import { cn } from "@/lib/cn";
 import { RecordLinkText } from "./RecordLinkText";
 import type { RecordLink } from "./record";
 
+/** A phone row's box: 56 px, its mark, body and trail 12 px apart. */
+export const TOUCH_ROW =
+  "flex min-h-14 items-center gap-3 border-b border-border-muted bg-card px-4 py-2";
+/** A phone row's mark slot: 44 px, pulled 8 px into the row's padding. */
+export const TOUCH_MARK = "-ml-2 flex w-11 shrink-0 justify-center";
+
 /**
- * One record in a list: its mark in one 22 px column (empty when it has none, so every
- * title starts at one x), the title (a link to the record when `link` is given), meta
- * words, its status, and a trailing control. A cut title keeps its words in `title`.
+ * One record in a list: its mark in one column (empty when it has none, so every title
+ * starts at one x), the title (a link to the record when `link` is given), meta words,
+ * its status, and a trailing control. A cut title keeps its words in `title`. The
+ * phone's `touch` row is 56 px: its title wraps to two lines over one muted line, the
+ * meta or else the status, in the status's late tone; the two are the link.
  */
 export function RecordRow({
   link,
   mark,
   title,
   done = false,
+  bold = false,
   status,
   meta,
   trail,
+  size = "default",
+  rowId,
   className,
 }: {
   link?: RecordLink;
@@ -25,53 +36,100 @@ export function RecordRow({
   mark?: ReactNode;
   title: ReactNode;
   done?: boolean;
+  /** A project's title, which is bold while open. */
+  bold?: boolean;
   status?: CellOut | null;
   meta?: ReactNode;
   trail?: ReactNode;
+  size?: "default" | "touch";
+  /** The read's id of the row. */
+  rowId?: string;
   className?: string;
 }) {
   const full = typeof title === "string" ? title : undefined;
+  const touch = size === "touch";
   const words = cn(
-    "min-w-0 truncate",
-    done ? "text-muted-foreground" : "font-medium text-foreground",
+    touch ? "line-clamp-2 text-base" : "min-w-0 truncate",
+    done
+      ? "text-muted-foreground"
+      : cn(bold ? "font-bold" : "font-medium", "text-foreground"),
   );
+  const line = meta ?? status?.text;
+  const body = touch ? (
+    <>
+      <span className={words} title={full}>
+        {title}
+      </span>
+      {line && (
+        <span
+          className={cn(
+            "truncate text-sm",
+            status?.tone === "destructive"
+              ? "text-destructive-muted-foreground"
+              : "text-muted-foreground",
+          )}
+        >
+          {line}
+        </span>
+      )}
+    </>
+  ) : (
+    title
+  );
+  const bodyLook = touch
+    ? "flex min-w-0 flex-1 flex-col self-stretch justify-center rounded-sm"
+    : words;
   return (
     <li
+      data-row-id={rowId}
       className={cn(
-        "flex min-h-9 items-center gap-2 rounded-md px-1.5 text-sm",
-        link && "hover:bg-muted/50",
+        touch
+          ? cn(TOUCH_ROW, "active:bg-muted/50")
+          : cn(
+              "flex min-h-9 items-center gap-2 rounded-md px-1.5 text-sm",
+              link && "hover:bg-muted/50",
+            ),
         className,
       )}
     >
-      <span className="inline-flex w-[22px] shrink-0 justify-center">
+      <span
+        className={
+          touch ? TOUCH_MARK : "inline-flex w-[22px] shrink-0 justify-center"
+        }
+      >
         {mark}
       </span>
       {link ? (
         <RecordLinkText
           link={link}
           plain
-          title={full}
+          title={touch ? undefined : full}
           className={cn(
-            words,
-            "rounded-xs decoration-input underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            bodyLook,
+            touch
+              ? "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+              : "rounded-xs decoration-input underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           )}
         >
-          {title}
+          {body}
         </RecordLinkText>
       ) : (
-        <span className={words} title={full}>
-          {title}
+        <span className={bodyLook} title={touch ? undefined : full}>
+          {body}
         </span>
       )}
-      {meta && (
+      {!touch && meta && (
         <span className="shrink-0 text-xs text-muted-foreground">{meta}</span>
       )}
-      <span className="ml-auto flex shrink-0 items-center gap-1.5">
-        {status?.text && (
-          <ToneBadge tone={status.tone ?? "muted"}>{status.text}</ToneBadge>
-        )}
-        {trail}
-      </span>
+      {/* A phone row with no trail gives its title the room. */}
+      {!(touch && !trail) && (
+        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+          {!touch && status?.text && (
+            <ToneBadge tone={status.tone ?? "muted"}>{status.text}</ToneBadge>
+          )}
+          {trail}
+        </span>
+      )}
     </li>
   );
 }

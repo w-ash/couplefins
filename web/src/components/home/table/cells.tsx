@@ -358,7 +358,7 @@ const CELL_RENDERERS: Record<CellKind, Renderer> = {
 };
 
 /** Whether a cell has anything to show. */
-function hasValue(cell: CellOut | undefined, kind: CellKind): boolean {
+export function hasValue(cell: CellOut | undefined, kind: CellKind): boolean {
   if (kind === "check") return true;
   return !!(
     cell &&

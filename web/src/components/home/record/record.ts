@@ -1,10 +1,11 @@
 import { createContext, useContext } from "react";
-import type { Location } from "react-router";
+import { type Location, useNavigate } from "react-router";
 import {
   getGetHomeRecordQueryKey,
   useGetHomeRecord,
 } from "@/api/generated/home/home";
 import type { LinkKind, ListKind, RecordKind } from "@/api/generated/model";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { HOME_ROOT } from "@/lib/navigation";
 
 /** A record as Home links to it. */
@@ -90,12 +91,13 @@ export function useRecord(link: RecordLink) {
 }
 
 /**
- * The location state of a record open in the panel: the list under it, how many links
- * deep it is, and its Back's words. A location with none shows the record's page.
+ * The location state of a record: in the panel, the list under it and how many links
+ * deep it is; and its Back's words, the page or record it was opened from. A location
+ * with no list under it shows the record's page.
  */
 export type HomeState = {
-  background: Location;
-  depth: number;
+  background?: Location;
+  depth?: number;
   backTitle?: string;
 } | null;
 
@@ -109,6 +111,22 @@ export const OpenRecord = createContext<((link: RecordLink) => void) | null>(
 
 export function useOpenRecord() {
   return useContext(OpenRecord);
+}
+
+/**
+ * On the phone, how a link opens a record: its page, with no list under it, whose Back
+ * reads `backTitle` (the page or record the link is on). Null elsewhere.
+ */
+export function useOpenPage(
+  backTitle: string | undefined,
+): ((link: RecordLink) => void) | null {
+  const navigate = useNavigate();
+  const phone = useIsMobile();
+  if (!phone) return null;
+  return (link) => {
+    const path = recordPath(link);
+    if (path) navigate(path, { state: { backTitle } satisfies HomeState });
+  };
 }
 
 /** The words a record page's crumb starts with: the list the record belongs to. */

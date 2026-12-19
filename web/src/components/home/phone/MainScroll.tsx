@@ -1,0 +1,34 @@
+import { type RefObject, useLayoutEffect, useRef } from "react";
+import { useLocation } from "react-router";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { useScrollRestore } from "@/hooks/useScrollRestore";
+
+/** The app's `<main>`, the one scroller of a phone's page. */
+const MAIN: RefObject<HTMLElement | null> = {
+  get current() {
+    return document.getElementById("main-content");
+  },
+};
+
+/**
+ * On the phone, `<main>` scrolls the page: each history entry starts at its top, and
+ * Back or a reload returns it to its place once `ready`. Put it first in its page, so
+ * the place is kept before the page's content goes.
+ */
+export function MainScroll({ ready }: { ready: boolean }) {
+  const phone = useIsMobile();
+  const { key } = useLocation();
+  return phone ? <Place key={key} ready={ready} /> : null;
+}
+
+function Place({ ready }: { ready: boolean }) {
+  // Once, so a remount of the same entry never undoes the place put back.
+  const started = useRef(false);
+  useLayoutEffect(() => {
+    if (started.current || !MAIN.current) return;
+    started.current = true;
+    MAIN.current.scrollTop = 0;
+  }, []);
+  useScrollRestore(MAIN, "main", ready);
+  return null;
+}
