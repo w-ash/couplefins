@@ -226,7 +226,7 @@ pnpm --prefix web check && pnpm --prefix web test
 | v1.20.2 | The table — tasks that look like tasks in a full-width table with groups, views, and a side panel; record pages ([spec](v1.20.x.md)) | Completed (2026-12-19) | L |
 | v1.20.2.1 | Words and a lighter page — Captures is Inbox on screen, notes read in paragraphs with ten lines at first, Blocked for work behind a step, finished phases leave the lists, and the miss cost moves into the notes ([spec](v1.20.x.md)) | Completed (2026-12-19) | S |
 | v1.20.3 | Phases first, and drag to prioritize — Projects opens on the phases outline, and drag or keyboard sets the order ([spec](v1.20.x.md)) | Not Started | M |
-| v1.20.4 | Edit where you read — cells and the panel's fields edit in place, and Add is one inline row ([spec](v1.20.x.md)) | Not Started | L |
+| v1.20.4 | Edit where you read — editing in place, in cells, the panel, and record pages, replaces the edit dialogs; Add is one inline row ([spec](v1.20.x.md)) | Not Started | L |
 | v1.20.10 | Wrap-up cleanup — the code noun `capture` follows the page word Inbox in the tables, the code, both APIs, the agent tools, the export, and the daily notice ([spec](v1.20.x.md)) | Not Started | M |
 
 ## Infrastructure Readiness
