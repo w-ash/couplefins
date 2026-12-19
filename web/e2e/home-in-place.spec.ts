@@ -105,18 +105,16 @@ async function seed(): Promise<Seeded> {
       await item({ type: "task", title: task(n), parent_id: big, fields }),
     );
   }
-  // A finished project: its tasks done, then the project itself.
-  const done = (id: string) =>
-    alice
-      .patch(`/api/v1/home/items/${id}`, {
-        data: { ...WHY, changes: { status: "done" } },
-      })
-      .then(async (res) => expect(res.ok(), await res.text()).toBe(true));
+  // An open project whose tasks are all done: its empty group holds its place among the
+  // groups while a write moves its project in the server's order.
   const old = await project("Old project");
   for (let n = 1; n <= MANY; n++) {
-    await done(await item({ type: "task", title: closed(n), parent_id: old }));
+    const id = await item({ type: "task", title: closed(n), parent_id: old });
+    const res = await alice.patch(`/api/v1/home/items/${id}`, {
+      data: { ...WHY, changes: { status: "done" } },
+    });
+    expect(res.ok(), await res.text()).toBe(true);
   }
-  await done(old);
   const ideas = await project("Ideas");
   for (let n = 1; n <= MANY; n++) {
     await item({
@@ -465,11 +463,13 @@ test.describe("Home writes in place", () => {
     await dialog.getByLabel(/^Why/).fill("Set for the test");
     await expectInPlace(
       page,
-      { scroller, row, focus: "left", name: "Choose" },
+      { scroller, row, focus: "own", name: "Choose" },
       {
         act: () => save(dialog, "Record the choice"),
         done: () => expect(row).toContainText("Chosen"),
       },
     );
+    // Choose gone, focus stays on the page, on the record's title.
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   });
 });

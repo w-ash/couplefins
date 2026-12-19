@@ -93,6 +93,7 @@ export interface HomeTableProps {
 const rowId = (row: RowOut) => row.id;
 const NEVER_BUSY = () => false;
 const rowGroup = (row: RowOut) => row.group_key;
+const groupKey = (group: GroupOut) => group.key;
 
 /** The column header's height, which the level-one group headers stick under. */
 const HEADER_PX = 32;
@@ -149,9 +150,9 @@ function useContentWidth(ref: RefObject<HTMLElement | null>): number | null {
 }
 
 /**
- * A Home list read as a table: the column header, groups that fold, rows in the order
- * first shown, the Add rows, and the next page. It fits its columns to the pane, and
- * shows the read's empty, loading and failed states in place of rows.
+ * A Home list read as a table: the column header, groups that fold, groups and rows in
+ * the order first shown, the Add rows, and the next page. It fits its columns to the
+ * pane, and shows the read's empty, loading and failed states in place of rows.
  */
 export function HomeTable(props: HomeTableProps) {
   if (props.read) return <LoadedTable {...props} read={props.read} />;
@@ -239,6 +240,9 @@ function LoadedTable({
     resetKey,
     group: rowGroup,
   });
+  // A write can move a group, as it moves a row: a group keeps its place too.
+  const groupOrder = useStableOrder(read.groups, { id: groupKey, resetKey });
+  const stale = order.stale || groupOrder.stale;
 
   // The columns shown at this width and their widths, a drag's width among them; a
   // column dropped before returns only with room to spare.
@@ -320,9 +324,9 @@ function LoadedTable({
   // pane scrolls; from the pill, focus goes to the first title in view.
   const wasStale = useRef(false);
   useEffect(() => {
-    if (order.stale && !wasStale.current) announce(W["say.order_changed"]);
-    wasStale.current = order.stale;
-  }, [order.stale, announce]);
+    if (stale && !wasStale.current) announce(W["say.order_changed"]);
+    wasStale.current = stale;
+  }, [stale, announce]);
   const pillRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const pill = pillRef.current;
@@ -351,7 +355,7 @@ function LoadedTable({
   });
   const refocus = useRef(false);
   useLayoutEffect(() => {
-    if (!refocus.current || order.stale) return;
+    if (!refocus.current || stale) return;
     refocus.current = false;
     const scroller = scrollerRef.current;
     if (!scroller) return;
@@ -364,6 +368,7 @@ function LoadedTable({
   const sortAgain = () => {
     refocus.current = document.activeElement === pillRef.current;
     order.sortAgain();
+    groupOrder.sortAgain();
     announce(W["say.sorted_again"]);
   };
 
@@ -445,7 +450,7 @@ function LoadedTable({
   const colSpan = visible.length;
   const lead = visible.some(isLead);
 
-  const pill = order.stale && (
+  const pill = stale && (
     <button
       ref={pillRef}
       type="button"
@@ -573,6 +578,7 @@ function LoadedTable({
             ) : (
               <Groups
                 read={read}
+                groups={groupOrder.rows}
                 rows={order.rows}
                 groupOf={order.groupOf}
                 columns={visible}
@@ -622,12 +628,13 @@ function LoadedTable({
 }
 
 /**
- * The groups and their rows, in the read's group order. A group shows once a row of it
- * has loaded, or in turn when it is empty; its Add row shows once all its rows have
- * loaded. A folded group shows its header alone.
+ * The groups, in the order shown, and their rows. A group shows once a row of it has
+ * loaded, or in turn when it is empty; its Add row shows once all its rows have loaded.
+ * A folded group shows its header alone.
  */
 function Groups({
   read,
+  groups,
   rows,
   groupOf,
   columns,
@@ -641,6 +648,7 @@ function Groups({
   groupFoot,
 }: {
   read: ListResponse;
+  groups: GroupOut[];
   rows: RowOut[];
   groupOf: (id: string) => string;
   columns: ColumnOut[];
@@ -707,11 +715,11 @@ function Groups({
       <AddRow group={group} columns={columns} density={density} onAdd={onAdd} />
     );
 
-  return read.groups
+  return groups
     .filter((g) => !g.parent_key)
     .map((group) => {
       const at = index.get(group.key) ?? 0;
-      const kids = read.groups.filter((g) => g.parent_key === group.key);
+      const kids = groups.filter((g) => g.parent_key === group.key);
       const last = kids.reduce(
         (m, k) => Math.max(m, index.get(k.key) ?? m),
         at,
