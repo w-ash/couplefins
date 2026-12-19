@@ -14,42 +14,51 @@ const HIT = {
   touch: { 18: "size-11", 24: "size-11" },
 } as const;
 
+/** The write of a done mark, as the read sends it: its words and how to run it. */
+export interface DoneToggle {
+  label: string;
+  run: () => void;
+}
+
 /**
- * A task's done mark. As a button it toggles done, named "Mark done: {title}" while
- * open and "Reopen: {title}" when done. Without `onToggle` it is the mark alone,
- * dashed and hidden from assistive tech, for a task the reader cannot complete.
+ * A task's done mark. With `toggle` it is a button named "{label}: {title}" from the
+ * toggle's words. Without it the circle is the mark alone, dashed and hidden from
+ * assistive tech, for a task the reader cannot complete.
  */
 export function DoneCircle({
   size,
   hit = "slot",
   done,
   title,
-  onToggle,
+  toggle,
   pending = false,
 }: {
   size: 18 | 24;
   hit?: "slot" | "touch";
   done: boolean;
   title: string;
-  onToggle?: () => void;
+  toggle?: DoneToggle;
   /** A toggle is saving; the circle keeps the look it will have. */
   pending?: boolean;
 }) {
   const look = LOOK[size];
   const circle = cn(
-    "flex shrink-0 items-center justify-center rounded-full border-[1.5px]",
+    "flex shrink-0 items-center justify-center rounded-full",
     look.circle,
     done ? "border-primary bg-primary" : "border-muted-foreground",
   );
-  if (!onToggle) {
-    return <span aria-hidden className={cn(circle, "border-dashed")} />;
+  if (!toggle) {
+    // A dashed border under 2 px draws as 1 px.
+    return (
+      <span aria-hidden className={cn(circle, "border-2 border-dashed")} />
+    );
   }
   return (
     <button
       type="button"
-      aria-label={W[done ? "row.reopen_name" : "row.done_name"](title)}
+      aria-label={W["row.action_name"](toggle.label, title)}
       aria-busy={pending || undefined}
-      onClick={onToggle}
+      onClick={toggle.run}
       className={cn(
         "group inline-flex shrink-0 items-center justify-center rounded-full",
         HIT[hit][size],
@@ -58,7 +67,7 @@ export function DoneCircle({
       <span
         className={cn(
           circle,
-          "transition-colors",
+          "border-[1.5px] transition-colors",
           done
             ? "group-hover:border-primary-hover group-hover:bg-primary-hover"
             : "group-hover:border-primary",

@@ -22,6 +22,7 @@ export interface Scenario {
 }
 
 const primitives = () => import("./primitives");
+const table = () => import("./home-table");
 
 /** The states the browser draws only on a real focus, hover or press, one scenario each. */
 export const STATE_MARKS = [
@@ -106,6 +107,98 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   "primitive-combobox": {
     load: () => primitives().then((m) => m.ComboboxScenario),
+    baselines: ["laptop"],
+  },
+  "tasks-empty": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop", "wide"],
+  },
+  "tasks-empty-search": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-empty-filter": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-loading": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop"],
+  },
+  "tasks-error": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop"],
+  },
+  "tasks-refetch-error": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-loadmore-error": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-one": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-300": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop", "wide"],
+  },
+  "tasks-long-titles": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop", "wide"],
+  },
+  "tasks-missing-values": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-folded": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop", "wide"],
+  },
+  "tasks-open-row": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop", "wide"],
+  },
+  "tasks-sorted": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop", "wide"],
+  },
+  "tasks-sorted-order-changed": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop"],
+  },
+  "tasks-filtered": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-comfortable": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop"],
+  },
+  "tasks-resized": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-grouped-column": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: [],
+  },
+  "tasks-order-changed": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop", "wide"],
+  },
+  "tasks-menu-filter": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop"],
+  },
+  "tasks-menu-group": {
+    load: () => table().then((m) => m.TableScenario),
+    baselines: ["laptop"],
+  },
+  "tasks-menu-columns": {
+    load: () => table().then((m) => m.TableScenario),
     baselines: ["laptop"],
   },
   ...Object.fromEntries(

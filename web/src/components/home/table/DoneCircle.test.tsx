@@ -3,40 +3,37 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DoneCircle } from "./DoneCircle";
 
+const DONE = { label: "Done", run: () => {} };
+const REOPEN = { label: "Reopen", run: () => {} };
+
 describe("DoneCircle", () => {
-  it("is named for what a press does, with no pressed state", () => {
+  it("is named by the toggle's words as sent, with no pressed state", () => {
     const { rerender } = render(
-      <DoneCircle
-        size={18}
-        done={false}
-        title="Fix the gate"
-        onToggle={() => {}}
-      />,
+      <DoneCircle size={18} done={false} title="Fix the gate" toggle={DONE} />,
     );
-    const open = screen.getByRole("button", {
-      name: "Mark done: Fix the gate",
-    });
-    expect(open).not.toHaveAttribute("aria-pressed");
+    expect(
+      screen.getByRole("button", { name: "Done: Fix the gate" }),
+    ).not.toHaveAttribute("aria-pressed");
     rerender(
-      <DoneCircle size={18} done title="Fix the gate" onToggle={() => {}} />,
+      <DoneCircle size={18} done title="Fix the gate" toggle={REOPEN} />,
     );
     expect(
       screen.getByRole("button", { name: "Reopen: Fix the gate" }),
     ).not.toHaveAttribute("aria-pressed");
   });
 
-  it("toggles on a press", async () => {
-    const onToggle = vi.fn();
+  it("runs its toggle on a press", async () => {
+    const run = vi.fn();
     render(
       <DoneCircle
         size={24}
         done={false}
         title="Fix the gate"
-        onToggle={onToggle}
+        toggle={{ label: "Done", run }}
       />,
     );
     await userEvent.click(screen.getByRole("button"));
-    expect(onToggle).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it("marks a saving toggle busy and keeps its look", () => {
@@ -46,7 +43,7 @@ describe("DoneCircle", () => {
         done
         pending
         title="Fix the gate"
-        onToggle={() => {}}
+        toggle={REOPEN}
       />,
     );
     const button = screen.getByRole("button", {
@@ -73,7 +70,7 @@ describe("DoneCircle", () => {
           hit={hit}
           done={false}
           title="Fix the gate"
-          onToggle={() => {}}
+          toggle={DONE}
         />,
       );
       const el = screen.getByRole("button");
@@ -93,23 +90,24 @@ describe("DoneCircle", () => {
     },
   );
 
-  it("draws the mark alone, hidden from assistive tech, without onToggle", () => {
+  it("draws the mark alone at 2 px dashed, hidden from assistive tech, without a toggle", () => {
     const { container } = render(
       <DoneCircle size={18} done={false} title="Fix the gate" />,
     );
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
-    expect(container.firstElementChild).toHaveClass(
+    const mark = container.firstElementChild;
+    expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(mark).toHaveClass(
       "size-4.5",
       "border-muted-foreground",
+      "border-2",
       "border-dashed",
     );
+    expect(mark).not.toHaveClass("border-[1.5px]");
   });
 
   it("darkens on hover when done", () => {
-    render(
-      <DoneCircle size={18} done title="Fix the gate" onToggle={() => {}} />,
-    );
+    render(<DoneCircle size={18} done title="Fix the gate" toggle={REOPEN} />);
     expect(screen.getByRole("button").firstElementChild).toHaveClass(
       "group-hover:bg-primary-hover",
       "group-hover:border-primary-hover",

@@ -15,8 +15,10 @@ import {
   type Browser,
   type BrowserContext,
   expect,
+  type Locator,
   type Page,
   request,
+  test,
 } from "@playwright/test";
 
 export const API = process.env.E2E_API_URL ?? "http://localhost:8021";
@@ -196,4 +198,155 @@ export async function shoot(page: Page, name: string, width: string) {
     await style.evaluate((el) => (el as Element).remove());
   }
   await page.emulateMedia({ colorScheme: "light" });
+}
+
+// -- A change shown in place --
+
+/** What a change may do to focus: keep it on its control, or leave it on the page or the toast. */
+export type FocusRule = "kept" | "left" | "own";
+
+/** The focused control, in words that survive its row's remount. */
+function focusOf(page: Page) {
+  return page.evaluate(() => {
+    const a = document.activeElement;
+    if (!a || a === document.body) return "body";
+    // The toast's buttons sit beside its live region.
+    if (a.parentElement?.querySelector(':scope > [role="status"]')) {
+      return "toast";
+    }
+    const row = a.closest("li, tr");
+    const id = row?.id || row?.getAttribute("data-row-id") || "no row";
+    return `${a.textContent?.trim() || a.getAttribute("aria-label")} in ${id}`;
+  });
+}
+
+/** The heading of the open record panel, or null when none is open. */
+async function panelTitle(page: Page): Promise<string | null> {
+  const heading = page
+    .getByRole("complementary", { name: "Details" })
+    .getByRole("heading", { level: 2 });
+  return (await heading.count()) ? heading.first().textContent() : null;
+}
+
+interface Watched {
+  scrolls: number[];
+  anchors: number[];
+  /** What showed as loading: a busy region, a loading status, or a spinner. */
+  loading: string[];
+}
+
+/**
+ * Runs `change` and checks it showed where the reader is: in every frame `anchor` (the
+ * row by default) stayed within 1 px on screen and `scroller` kept its scroll; `row`, if
+ * it was there before, is the same element after, in the scroller's view; focus, as the
+ * act left it, follows `focus` while the change lands; the URL and the open panel's record are unchanged; and nothing showed a
+ * loading state (`aria-busy` outside a button, a status named Loading, a spinner outside
+ * a button). With `anchored`, the scroll may move by what the browser's scroll anchoring
+ * adds to hold the anchor still as content above it changes.
+ */
+export async function expectInPlace(
+  page: Page,
+  {
+    scroller = page.locator("main"),
+    row,
+    anchor = row,
+    focus = "kept",
+    anchored = false,
+    name = "the change",
+  }: {
+    scroller?: Locator;
+    row?: Locator;
+    anchor?: Locator;
+    focus?: FocusRule;
+    anchored?: boolean;
+    name?: string;
+  },
+  change: { act: () => Promise<void>; done: () => Promise<void> },
+) {
+  if (!anchor) throw new Error("expectInPlace needs a row or an anchor");
+  const url = page.url();
+  const panel = await panelTitle(page);
+  const before = row && (await row.count()) ? await row.elementHandle() : null;
+  const box = await scroller.elementHandle();
+  await anchor.evaluate((el, pane) => {
+    const w = window as unknown as { inPlace: Watched & { on: boolean } };
+    w.inPlace = { scrolls: [], anchors: [], loading: [], on: true };
+    // Every frame, whatever shows as loading: new nodes, or words and classes that
+    // change in nodes already there.
+    const scan = () => {
+      for (const el of document.querySelectorAll<HTMLElement>(
+        '[aria-busy="true"], .animate-spin, [role="status"]',
+      )) {
+        if (el.closest("button")) continue;
+        const what =
+          el.getAttribute("aria-busy") === "true"
+            ? "aria-busy"
+            : el.matches(".animate-spin")
+              ? "spinner"
+              : el.textContent?.trim() === "Loading"
+                ? "Loading"
+                : null;
+        if (what && !w.inPlace.loading.includes(what)) {
+          w.inPlace.loading.push(what);
+        }
+      }
+    };
+    const tick = () => {
+      if (!w.inPlace.on) return;
+      scan();
+      w.inPlace.scrolls.push((pane as HTMLElement).scrollTop);
+      w.inPlace.anchors.push(el.getBoundingClientRect().top);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }, box);
+
+  await change.act();
+  const focusBefore = await focusOf(page);
+  const focused = await page.evaluateHandle(() => document.activeElement);
+  await change.done();
+  const watched = await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    await frame();
+    await frame();
+    const w = window as unknown as { inPlace: Watched & { on: boolean } };
+    w.inPlace.on = false;
+    return w.inPlace;
+  });
+
+  const drift = (values: number[]) =>
+    Math.max(...values.map((v) => Math.abs(v - values[0])));
+  test.info().annotations.push({
+    type: "in place",
+    description: `${name}: scroll drift ${drift(watched.scrolls)} px, anchor drift ${drift(watched.anchors)} px`,
+  });
+  expect(drift(watched.anchors), `${name}: the view moved`).toBeLessThanOrEqual(
+    1,
+  );
+  if (!anchored) {
+    expect(
+      drift(watched.scrolls),
+      `${name}: the scroll moved`,
+    ).toBeLessThanOrEqual(1);
+  }
+  expect(watched.loading, `${name}: a loading state showed`).toEqual([]);
+  expect(page.url(), `${name}: the URL changed`).toBe(url);
+  expect(await panelTitle(page), `${name}: the panel changed`).toBe(panel);
+  if (row) {
+    if (before) {
+      expect(
+        await before.evaluate((el) => el.isConnected),
+        `${name}: the row remounted`,
+      ).toBe(true);
+    }
+    await expect(row, `${name}: the row left the view`).toBeInViewport();
+  }
+  const focusAfter = await focusOf(page);
+  if (focus === "kept") {
+    // The same element, even when its name changed; else the same words, as a remount gives.
+    const same = await focused.evaluate((el) => el === document.activeElement);
+    if (!same) expect(focusAfter, `${name}: focus moved`).toBe(focusBefore);
+  } else if (focus === "left") {
+    expect(["body", "toast"], `${name}: focus moved`).toContain(focusAfter);
+  }
 }
