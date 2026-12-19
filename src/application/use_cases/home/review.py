@@ -33,7 +33,7 @@ from src.application.use_cases.home.history import (
     log_words,
     review_words,
 )
-from src.application.use_cases.home.lists import DASH, TITLE_MIN
+from src.application.use_cases.home.lists import DASH, TITLE_MIN, who_col
 from src.application.use_cases.home.table import (
     Action,
     Avatar,
@@ -80,7 +80,7 @@ _COLUMNS: Final = (
     col("title", "Record", "title", None, TITLE_MIN),
     col("what", "Change", "text", 240, 180),
     col("now", "Now", "text", 140, 100),
-    col("who", "By", "who", 150, 120, 3),
+    who_col(label="By", drop_rank=3),
     col("source", "Source", "text", 180, 120, 1),
     col("why", "Why", "text", 240, 160, 2),
     col("when", "When", "date", 92, 80, 4),

@@ -23,8 +23,8 @@ import type { TreeOut } from './treeOut.ts';
 
 /**
  * One record for its panel or page (``record.Record``): ``done`` and
- * ``can_complete`` draw an item's mark, ``avatar`` a party's or a place's, ``color``
- * a phase's; ``form`` holds the raw values the existing forms edit; ``blockers`` and
+ * ``can_complete`` draw an item's mark (``can_complete``: the reader may toggle its
+ * done state, either way), ``avatar`` a party's or a place's, ``color`` a phase's; ``form`` holds the raw values the existing forms edit; ``blockers`` and
  * ``places`` an item's links, with the record ids LinksForm ends.
  */
 export interface RecordResponse {

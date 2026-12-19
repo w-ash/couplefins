@@ -79,6 +79,7 @@ from src.application.use_cases.home.table import (
     NONE_VALUE,
     Cell,
     Color,
+    Column,
     Direction,
     Empty,
     Filter,
@@ -447,17 +448,44 @@ def person_groups(s: Sheet, add: tuple[str, str] | None = None) -> list[Group]:
 
 # The title column's least width on every list.
 TITLE_MIN: Final = 240
+# The width of a status, a who, and a due column on every list: as wide as a firm's
+# name and a booked day ("Pine Street Plumbing", "Feb 20 · booked").
+DUE_WIDTH: Final = 120
+
+
+def status_col(drop_rank: int | None = None) -> Column:
+    return col("status", "Status", "status", 104, 96, drop_rank)
+
+
+def who_col(
+    key: str = "who",
+    label: str = "Who",
+    drop_rank: int | None = None,
+    *,
+    hidden: bool = False,
+) -> Column:
+    return col(key, label, "who", 176, 120, drop_rank, hidden=hidden)
+
+
+def due_col(key: str = "due", label: str = "Due") -> Column:
+    return col(key, label, "date", DUE_WIDTH, 80)
+
+
+def waits_col(drop_rank: int, *, hidden: bool = False) -> Column:
+    return col("waits", "Waits on", "text", 240, 160, drop_rank, hidden=hidden)
+
+
 _TASK_A: Final = (
     col("check", "", "check", 36, 36),
     col("title", "Task", "title", None, TITLE_MIN),
-    col("status", "Status", "status", 112, 96),
-    col("who", "Who", "who", 150, 120, 5),
-    col("due", "Due", "date", 92, 80),
-    col("waits", "Waits on", "text", 210, 160, 3),
+    status_col(),
+    who_col(drop_rank=5),
+    due_col(),
+    waits_col(3),
     col("place", "Place", "text", 116, 96, 2),
     col("project", "Project", "text", 150, 120, 4),
     col("phase", "Phase", "text", 110, 96, 1),
-    col("owner", "Owner", "who", 150, 120, 6, hidden=True),
+    who_col("owner", "Owner", 6, hidden=True),
     col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
     col("changed", "Changed", "date", 104, 92, 8, hidden=True),
 )
@@ -470,14 +498,14 @@ _TASK_B: Final = tuple(
 _TASK_C: Final = (
     col("check", "", "check", 36, 36),
     col("title", "Task", "title", None, TITLE_MIN),
-    col("status", "Status", "status", 112, 96),
-    col("who", "Who", "who", 150, 120, 2),
+    status_col(),
+    who_col(drop_rank=2),
     col("closed", "Closed", "date", 92, 80),
     col("project", "Project", "text", 150, 120, 3),
     col("phase", "Phase", "text", 110, 96, 1),
-    col("waits", "Waits on", "text", 210, 160, 4, hidden=True),
+    waits_col(4, hidden=True),
     col("place", "Place", "text", 116, 96, 5, hidden=True),
-    col("owner", "Owner", "who", 150, 120, 6, hidden=True),
+    who_col("owner", "Owner", 6, hidden=True),
     col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
     col("changed", "Changed", "date", 104, 92, 8, hidden=True),
 )
@@ -643,7 +671,7 @@ def task_row(s: Sheet, item: Item, group: str) -> Row:
             "status": status_cell(s, item),
             "who": doer_cell(s, item),
             "due": due_cell(s, item),
-            "waits": waits_cell(s, item),
+            "waits": waits_cell(s, item, item.doer_party_id),
             "place": places_cell(s, item),
             "project": project_cell(s, item),
             "phase": phase_cell(s.phase(item)),
@@ -863,11 +891,11 @@ def task_spec(
 
 PROJECT_COLUMNS: Final = (
     col("title", "Project", "title", None, TITLE_MIN),
-    col("status", "Status", "status", 112, 96),
+    status_col(),
     col("health", "Health", "status", 104, 96, 3),
-    col("who", "Who", "who", 150, 120),
-    col("due", "Due", "date", 92, 80),
-    col("waits", "Waits on", "text", 210, 160, 2),
+    who_col(),
+    due_col(),
+    waits_col(2),
     col("place", "Place", "text", 116, 96, 1),
     col("priority", "Priority", "text", 96, 80, 4),
     col("phase", "Phase", "text", 110, 96, 5),
@@ -877,8 +905,8 @@ PROJECT_COLUMNS: Final = (
 )
 _PROJECT_B: Final = (
     col("title", "Project", "title", None, TITLE_MIN),
-    col("status", "Status", "status", 112, 96),
-    col("who", "Who", "who", 150, 120),
+    status_col(),
+    who_col(),
     col("closed", "Closed", "date", 92, 80),
     col("holds", "Holds", "text", 200, 140, 2),
     col("phase", "Phase", "text", 110, 96, 1),
@@ -1076,11 +1104,11 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
 _DECISION_A: Final = (
     col("check", "", "check", 36, 36),
     col("title", "Decision", "title", None, TITLE_MIN),
-    col("status", "Status", "status", 112, 96),
-    col("who", "Who", "who", 150, 120),
-    col("due", "Due", "date", 92, 80),
+    status_col(),
+    who_col(),
+    due_col(),
     col("waiting_work", "Tasks waiting", "count", 104, 88, align="end"),
-    col("waits", "Waits on", "text", 210, 160, 3),
+    waits_col(3),
     col("place", "Place", "text", 116, 96, 2),
     col("project", "Project", "text", 150, 120, 4),
     col("phase", "Phase", "text", 110, 96, 1),
@@ -1089,7 +1117,7 @@ _DECISION_A: Final = (
 _DECISION_B: Final = (
     col("check", "", "check", 36, 36),
     col("title", "Decision", "title", None, TITLE_MIN),
-    col("status", "Status", "status", 112, 96),
+    status_col(),
     col("decided", "Decided", "text", 220, 160),
     col("place", "Place", "text", 116, 96, 2),
     col("project", "Project", "text", 150, 120, 3),
@@ -1109,7 +1137,7 @@ def decision_row(s: Sheet, decision: Item, group: str) -> Row:
             "who": decides_cell(s, decision),
             "due": decide_by_cell(s, decision),
             "waiting_work": waiting_work_cell(s, decision),
-            "waits": waits_cell(s, decision),
+            "waits": waits_cell(s, decision, None),
             "place": places_cell(s, decision),
             "project": project_cell(s, decision),
             "phase": phase_cell(s.phase(decision)),
