@@ -22,7 +22,7 @@ import {
 } from "@playwright/test";
 
 export const API = process.env.E2E_API_URL ?? "http://localhost:8021";
-export const PASSWORD = "password";
+const PASSWORD = "password";
 const SHOTS = process.env.E2E_SHOTS;
 
 export const VIEWPORTS = [
@@ -185,16 +185,12 @@ export async function signedIn(
   });
 }
 
-export function section(page: Page, name: string) {
-  return page.getByRole("region", { name });
-}
-
 export function cells(row: ReturnType<Page["getByRole"]>) {
   return row.getByRole("cell");
 }
 
 /** A title as a literal inside a regular expression. */
-export function escapeRegExp(text: string): string {
+function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
@@ -234,7 +230,7 @@ export async function blockingViolations(page: Page): Promise<string[]> {
  * Fails, without stopping the test, on each serious or critical axe violation on the
  * page in the color scheme it shows.
  */
-export async function expectAccessible(page: Page, name: string) {
+async function expectAccessible(page: Page, name: string) {
   expect
     .soft(await blockingViolations(page), `${name} accessibility`)
     .toEqual([]);

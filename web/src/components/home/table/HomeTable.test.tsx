@@ -465,6 +465,21 @@ describe("the held order", () => {
     expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
   });
 
+  it("keeps a group in place when the server moves it, then Sort again takes the server's order", async () => {
+    const { user, rerenderWith, container } = setup({ read: house });
+    const groupNames = () =>
+      within(within(container).getByRole("table"))
+        .getAllByRole("button", { expanded: true })
+        .map((b) => b.textContent);
+    const shown = groupNames();
+    const [first, ...rest] = house.groups;
+    rerenderWith({ read: { ...house, groups: [...rest, first] } });
+    expect(groupNames()).toEqual(shown);
+
+    await user.click(screen.getByRole("button", { name: "Sort again" }));
+    expect(groupNames()).toEqual([...shown.slice(1), shown[0]]);
+  });
+
   it("drops a row that leaves the read", () => {
     const { rerenderWith } = setup({ read: house });
     rerenderWith({
