@@ -22,7 +22,7 @@ from tests.integration.api._tokens import (
     days_ago,
 )
 from tests.integration.conftest import login_as_bob
-from tests.integration.home._home import HomeApi, sync_token
+from tests.integration.home._home import HomeApi, first_view_of, sync_token
 
 EXT = "/api/ext/v1"
 NOW = datetime.now(UTC).isoformat()
@@ -213,10 +213,10 @@ async def test_the_notice_says_what_changed_and_what_needs_each_person(
             },
         ],
     }
-    page = await home.get("")
+    page = await first_view_of(home.alice_id)
     # The page is as of now, not the notice's day, so which dates have passed, and with
     # them the order, moves with the calendar.
-    assert {line["title"] for line in page["needs_you"]} == {
+    assert {line.item.title for line in page.needs_you} == {
         "Buy posts",
         "Fence quote",
         "Paint the gate",
@@ -362,7 +362,7 @@ async def test_an_event_sent_twice_lands_once(home: HomeApi) -> None:
     one = await home.client.post(f"{EXT}/notices/captures", json=body, auth=bearer)
     two = await home.client.post(f"{EXT}/notices/captures", json=body, auth=bearer)
     assert one.json() == two.json()
-    assert len((await home.get(""))["captures"]) == 1
+    assert len((await first_view_of(home.alice_id)).captures) == 1
 
 
 async def test_an_event_id_names_one_kind_of_event(home: HomeApi) -> None:
@@ -402,10 +402,9 @@ async def test_capture_shows_on_first_view_then_files_into_an_item(
         auth=bearer,
     )
     capture_id = capture.json()["id"]
-    view = await home.get("")
-    assert [c["text"] for c in view["captures"]] == ["Ask about gates"]
-    bob = await login_as_bob(home.client)
-    assert (await home.client.get("/api/v1/home", auth=bob)).json()["captures"] == []
+    view = await first_view_of(home.alice_id)
+    assert [c.text for c in view.captures] == ["Ask about gates"]
+    assert (await first_view_of(home.bob_id)).captures == ()
     export = (await home.client.get(f"{EXT}/home/export", auth=bearer)).json()
     assert export["captures"][0]["text"] == "Ask about gates"
     assert export["captures"][0]["filed_as"] is None
@@ -414,7 +413,7 @@ async def test_capture_shows_on_first_view_then_files_into_an_item(
         {"type": "task", "title": "Ask about gates", "parent_id": project},
     )
     assert filed.status_code == 201, filed.text
-    assert (await home.get(""))["captures"] == []
+    assert (await first_view_of(home.alice_id)).captures == ()
     export = (await home.client.get(f"{EXT}/home/export", auth=bearer)).json()
     assert export["captures"][0]["filed_as"] == await home.ref(filed.json())
 
@@ -492,7 +491,7 @@ async def test_a_person_files_a_capture_onto_an_existing_item(home: HomeApi) -> 
     filed = await home.post(f"/captures/{capture_id}/file", {"item_id": task})
     assert filed.status_code == 201, filed.text
     assert filed.json() == task
-    assert (await home.get(""))["captures"] == []
+    assert (await first_view_of(home.alice_id)).captures == ()
     [change] = [c for c in await home.history(task) if c["field"] == "capture"]
     assert (change["person_id"], change["new_value"]) == (
         home.alice_id,
@@ -518,8 +517,8 @@ async def test_either_person_undoes_the_others_filing_or_dismissal(
             f"/api/v1/home{path}", json={"why": "Sorting", **body}, auth=bob
         )
         assert response.status_code in {200, 201}, response.text
-    bobs = (await home.client.get("/api/v1/home", auth=bob)).json()
-    handled = {h["id"]: h["change_id"] for h in bobs["handled_captures"]}
+    bobs = await first_view_of(home.bob_id)
+    handled = {str(h.capture.id): h.change.id for h in bobs.handled_captures}
     undo = await home.post(f"/changes/{handled[ids[0]]}/undo", {})
     assert undo.json() == {"undone": True}
     undo = await home.client.post(
@@ -528,7 +527,9 @@ async def test_either_person_undoes_the_others_filing_or_dismissal(
     assert undo.json() == {"undone": True}
     again = await home.post(f"/changes/{handled[ids[1]]}/undo", {})
     assert again.status_code == 422, again.text
-    assert {c["id"] for c in (await home.get(""))["captures"]} == set(ids)
+    assert {str(c.id) for c in (await first_view_of(home.alice_id)).captures} == set(
+        ids
+    )
     titles = {i["title"]: i["status"] for i in (await home.items()).values()}
     assert titles["Paint the gate"] == "dropped"
 
@@ -567,8 +568,8 @@ async def test_work_due_today_is_not_late_in_the_evening(
     posts = await home.create("task", "Buy posts", fence)
     await home.set_date(posts, "finish", "2026-08-31")
     assert (await home.items())[posts]["state"] != "late"
-    needs_you = (await home.get(""))["needs_you"]
-    assert [(line["title"], line["late"]) for line in needs_you] == [
+    needs_you = (await first_view_of(home.alice_id)).needs_you
+    assert [(line.item.title, line.late) for line in needs_you] == [
         ("Buy posts", False)
     ]
 
@@ -611,6 +612,6 @@ async def test_a_big_agent_run_is_one_line_on_the_notice(home: HomeApi) -> None:
         "Agent changes on your items: Lay out the shed work · 12 changes by planner;"
         " and 1 more"
     )
-    view = await home.get("")
-    assert view["agent_changes"] == 13
-    assert view["agent_line"] == alice["sections"][2]["lines"][-1]
+    view = await first_view_of(home.alice_id)
+    assert view.agent_changes == 13
+    assert view.agent_line == alice["sections"][2]["lines"][-1]

@@ -1,4 +1,4 @@
-"""Computed states as ``/api/v1/home/all`` serves them."""
+"""Computed states as the home read computes them."""
 
 from datetime import UTC, datetime, timedelta
 

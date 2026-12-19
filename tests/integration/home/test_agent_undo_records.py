@@ -4,23 +4,19 @@ place, or phase, undoes in one step on the review page."""
 from typing import Any
 
 from tests.integration.conftest import CookieAuth, login_as_bob
+from tests.integration.home._home import agent_changes, read_all
 from tests.integration.home.test_agent_face import mcp_app
 from tests.integration.home.test_agent_phases import SAID, World, _world
 
 
-async def _writes(w: World, auth: CookieAuth | None = None) -> list[dict[str, Any]]:
-    response = await w.client.get("/api/v1/home/agent-changes", auth=auth or w.auth)
-    return response.json()
+async def _writes(w: World, person: str | None = None) -> list[dict[str, Any]]:
+    return await agent_changes(person or w.alice)
 
 
-async def _write(
-    w: World, field: str, auth: CookieAuth | None = None
-) -> dict[str, Any]:
+async def _write(w: World, field: str) -> dict[str, Any]:
     """The newest agent write that changed ``field``."""
     return next(
-        x
-        for x in await _writes(w, auth)
-        if any(c["field"] == field for c in x["changes"])
+        x for x in await _writes(w) if any(c["field"] == field for c in x["changes"])
     )
 
 
@@ -129,17 +125,13 @@ class TestRecords:
             bob = await login_as_bob(client)
             changed = next(
                 x
-                for x in await _writes(w, bob)
+                for x in await _writes(w, w.bob)
                 if [c["field"] for c in x["changes"]] == ["trade"]
             )
             assert changed["undoable"] is True
             assert await _undo(w, changed, bob) is True
             party = next(
-                p
-                for p in (await client.get("/api/v1/home/all", auth=w.auth)).json()[
-                    "parties"
-                ]
-                if p["name"] == "Oak Fence Co"
+                p for p in (await read_all())["parties"] if p["name"] == "Oak Fence Co"
             )
             assert party["trade"] == "Fencing"
 
