@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useCreateItem, useUpdateItem } from "@/api/generated/home/home";
 import type {
   ItemFields,
-  ItemResponse,
+  ItemFormOut,
   ItemStatus,
   ItemType,
 } from "@/api/generated/model";
@@ -64,8 +64,20 @@ const MORE_FIELDS: readonly FormField[] = [
 /** The form's fields, all as text; "" is none. */
 type Draft = Record<FormField, string>;
 
+/** An item's values as the form edits them: the record read's `form`, or an old item. */
+export type ItemValues = { id: string } & Omit<
+  ItemFormOut,
+  "form_kind" | "parent_id" | "dates"
+>;
+
+/** A choice in one of the form's lists. */
+export type Named = { id: string; name: string };
+
+/** Values that start the draft in place of the item's own: an action's `defaults`. */
+export type Defaults = Record<string, string | null>;
+
 function draftOf(
-  item: ItemResponse | null,
+  item: ItemValues | null,
   type: ItemType,
   readerId: string | null,
 ): Draft {
@@ -104,33 +116,54 @@ function sent(field: FormField, value: string): string | number | null {
 
 interface ItemFormProps {
   /** The item to change, or null to add one. */
-  item: ItemResponse | null;
+  item: ItemValues | null;
   /** The new item's type and where it sits, when adding. */
   type?: ItemType;
   parentId?: string | null;
   /** A decision's own options, for its fallback. */
-  options?: ItemResponse[];
+  options?: { id: string; title: string }[];
   onDone: () => void;
 }
 
-/** Add or change an item, as the who-may-change-what table lets a person. */
-export function ItemForm({
+/** `ItemFormBody` with the parties and people of the whole-tracker read. */
+export function ItemForm(props: ItemFormProps) {
+  const { home, persons } = useHomeData();
+  return (
+    <ItemFormBody {...props} parties={home?.parties ?? []} persons={persons} />
+  );
+}
+
+/**
+ * Add or change an item, as the who-may-change-what table lets a person. `defaults`
+ * start the draft, so a change they make is saved as one.
+ */
+export function ItemFormBody({
   item,
   type: newType = "task",
   parentId = null,
   options = [],
+  defaults = {},
+  parties,
+  persons,
   onDone,
-}: ItemFormProps) {
-  const { home, persons } = useHomeData();
-  const parties = home?.parties ?? [];
+}: ItemFormProps & {
+  defaults?: Defaults;
+  parties: Named[];
+  persons: Named[];
+}) {
   // A new project or decision is the reader's unless changed.
   const readerId = useIdentityStore((s) => s.currentPersonId);
   const type = item?.type ?? newType;
   const original = draftOf(item, type, readerId);
-  const [draft, setDraft] = useState<Draft>(original);
+  const [draft, setDraft] = useState<Draft>(() => ({
+    ...original,
+    ...Object.fromEntries(
+      FIELDS.filter((f) => f in defaults).map((f) => [f, defaults[f] ?? ""]),
+    ),
+  }));
   const [why, setWhy] = useState("");
   const [more, setMore] = useState(() =>
-    MORE_FIELDS.some((f) => original[f] !== ""),
+    MORE_FIELDS.some((f) => draft[f] !== ""),
   );
   const saved = useSaved("home", onDone);
   const create = useCreateItem(saved);

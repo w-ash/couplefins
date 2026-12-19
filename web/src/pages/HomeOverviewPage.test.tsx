@@ -211,9 +211,13 @@ describe("HomeOverviewPage", () => {
     await waitFor(() =>
       expect(notice).toHaveTextContent("Marked done: Pour the pad."),
     );
-    // Done is gone with its line, so focus moves to Undo.
+    // The toast takes no focus: it stays in the list, on the pressed line's control.
     const undo = screen.getByRole("button", { name: "Undo" });
-    expect(undo).toHaveFocus();
+    expect(undo).not.toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByRole("status").parentElement).not.toContainElement(
+      document.activeElement as HTMLElement,
+    );
     await user.click(undo);
     await waitFor(() =>
       expect(notice).toHaveTextContent("Pour the pad is open again."),

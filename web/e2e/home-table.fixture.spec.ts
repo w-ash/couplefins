@@ -29,6 +29,11 @@ for (const [name, scenario] of Object.entries(SCENARIOS)) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(`/dev/home?scenario=${name}&theme=${scheme}`);
       await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
+      // A scenario that clicks or types on mount marks itself pending until it is done.
+      await page
+        .locator("[data-scenario-pending]")
+        .waitFor({ state: "detached" });
+      await expect(page.locator("[data-scenario-error]")).toHaveCount(0);
       await expectSatoshi(page);
 
       const hover = page.locator("[data-shot-hover], [data-shot-press]");

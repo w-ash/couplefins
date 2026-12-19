@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 
 type Variant = "primary" | "secondary" | "destructive" | "quiet";
 type Size = "default" | "sm" | "compact" | "icon";
-type QuietTone = "muted" | "primary" | "destructive";
+type QuietTone = "muted" | "primary" | "destructive" | "inverted";
 
 const base =
   "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
@@ -31,6 +31,8 @@ const quietTones: Record<QuietTone, string> = {
   muted: "text-muted-foreground hover:text-foreground",
   primary: "text-primary hover:text-primary-hover",
   destructive: "text-destructive hover:text-destructive-hover",
+  /** On the inverted surface of a toast. */
+  inverted: "text-primary-muted hover:text-background",
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -42,6 +44,27 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loadingText?: string;
   icon?: ReactNode;
   fullWidth?: boolean;
+}
+
+/** A button's look, for a control that must be another element, as a popover's trigger. */
+export function buttonClass({
+  variant = "primary",
+  size = "default",
+  tone = "muted",
+}: {
+  variant?: Variant;
+  size?: Size;
+  tone?: QuietTone;
+} = {}): string {
+  return cn(
+    base,
+    variant === "quiet"
+      ? cn(
+          "min-h-11 gap-2 rounded-md py-1 text-sm sm:min-h-0",
+          quietTones[tone],
+        )
+      : cn(variants[variant], sizes[size]),
+  );
 }
 
 export function Button({
@@ -63,13 +86,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cn(
-        base,
-        variant === "quiet"
-          ? cn(
-              "min-h-11 gap-2 rounded-md py-1 text-sm sm:min-h-0",
-              quietTones[tone],
-            )
-          : cn(variants[variant], sizes[size]),
+        buttonClass({ variant, size, tone }),
         fullWidth && "w-full",
         className,
       )}

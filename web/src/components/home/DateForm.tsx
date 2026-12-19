@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSetDate } from "@/api/generated/home/home";
-import type { DateKind, ItemResponse } from "@/api/generated/model";
+import type { DateKind, ItemDateResponse } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import { FieldGroup, LabelOptions, Select, TextField } from "@/components/form";
 import { DATE_KIND_LABELS } from "@/lib/home";
@@ -12,7 +12,7 @@ export function DateForm({
   item,
   onDone,
 }: {
-  item: ItemResponse;
+  item: { id: string; dates: ItemDateResponse[] };
   onDone: () => void;
 }) {
   const [kind, setKind] = useState<DateKind>("finish");

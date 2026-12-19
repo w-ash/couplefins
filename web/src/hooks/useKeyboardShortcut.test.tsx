@@ -41,6 +41,19 @@ function CmdK({ onK }: { onK: () => void }) {
   return null;
 }
 
+/** A shortcut whose scope sits inside an open modal dialog. */
+function InDialog({ onEscape }: { onEscape: () => void }) {
+  const scope = useRef<HTMLDivElement>(null);
+  useKeyboardShortcut(["Escape"], onEscape, { scope });
+  return (
+    <dialog open>
+      <div ref={scope}>
+        <button type="button">Inside</button>
+      </div>
+    </dialog>
+  );
+}
+
 const press = (target: HTMLElement, key = "/") =>
   fireEvent.keyDown(target, { key });
 
@@ -62,6 +75,38 @@ describe("useKeyboardShortcut", () => {
     fireEvent.keyDown(window, { key: "k", metaKey: true });
     fireEvent.keyDown(window, { key: "K", ctrlKey: true });
     expect(onK).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not match a cmd chord with Shift or Alt it does not name", () => {
+    const onK = vi.fn();
+    render(<CmdK onK={onK} />);
+    fireEvent.keyDown(window, { key: "k", metaKey: true, shiftKey: true });
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, altKey: true });
+    expect(onK).not.toHaveBeenCalled();
+  });
+
+  it("does not act while a modal dialog is open, even on a key inside it", () => {
+    const onK = vi.fn();
+    render(
+      <>
+        <CmdK onK={onK} />
+        <dialog open>
+          <button type="button">In the dialog</button>
+        </dialog>
+      </>,
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "In the dialog" }), {
+      key: "k",
+      metaKey: true,
+    });
+    expect(onK).not.toHaveBeenCalled();
+  });
+
+  it("acts in an open modal dialog when its scope is inside that dialog", () => {
+    const onEscape = vi.fn();
+    render(<InDialog onEscape={onEscape} />);
+    press(screen.getByRole("button", { name: "Inside" }), "Escape");
+    expect(onEscape).toHaveBeenCalledOnce();
   });
 
   it("does nothing while disabled", () => {

@@ -146,18 +146,26 @@ function isEntity(name: string): name is Entity {
 /**
  * Mark stale every query a change to `entity` affects. Ignore an unknown name.
  * Every home event refetches all home and ownership reads, whatever it names.
+ * Resolves when the active queries have refetched.
  */
-export function invalidateEntity(client: QueryClient, entity: string): void {
+export async function invalidateEntity(
+  client: QueryClient,
+  entity: string,
+): Promise<void> {
   if (!isEntity(entity)) return;
   if (entity === "home") {
-    client.invalidateQueries({ predicate: isHomeQuery });
-    return;
+    return client.invalidateQueries({ predicate: isHomeQuery });
   }
-  for (const queryKey of KEYS[entity]) client.invalidateQueries({ queryKey });
+  await Promise.all(
+    KEYS[entity].map((queryKey) => client.invalidateQueries({ queryKey })),
+  );
 }
 
-/** Returns a function that refetches every query a write to `entity` changes. */
-export function useInvalidate(entity: Entity): () => void {
+/**
+ * Returns a function that refetches every query a write to `entity` changes. Its
+ * promise resolves when the refetch has landed.
+ */
+export function useInvalidate(entity: Entity): () => Promise<void> {
   const client = useQueryClient();
   return useCallback(() => invalidateEntity(client, entity), [client, entity]);
 }
@@ -168,7 +176,7 @@ export function useSaved(entity: Entity, onDone?: () => void) {
   return {
     mutation: {
       onSuccess: () => {
-        invalidate();
+        void invalidate();
         onDone?.();
       },
     },
