@@ -4,6 +4,7 @@ import {
   HOME,
   lastTier,
   MONEY,
+  menuPath,
   rememberTier,
   tierOf,
 } from "./navigation";
@@ -15,6 +16,7 @@ describe("tierOf", () => {
     ["/home", HOME],
     ["/home/projects/p1", HOME],
     ["/Home/Review", HOME],
+    ["/home/phases/ph1", HOME],
     ["/homestead", undefined],
     ["/settings", undefined],
     ["/ask", undefined],
@@ -44,10 +46,19 @@ describe("currentRoute", () => {
       "Agent changes",
     );
     expect(currentRoute(HOME.routes, "/home/decisions/d1")?.label).toBe(
-      "Overview",
+      "Decisions",
     );
     expect(currentRoute(MONEY.routes, "/home")).toBeUndefined();
     expect(currentRoute(MONEY.routes, "/budget")?.label).toBe("Budget");
+  });
+});
+
+describe("the Home menu", () => {
+  it("a phase's page marks Projects", () => {
+    expect(currentRoute(HOME.routes, menuPath("/home/phases/ph1"))?.label).toBe(
+      "Projects",
+    );
+    expect(menuPath("/home/tasks/t1")).toBe("/home/tasks/t1");
   });
 });
 

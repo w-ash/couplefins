@@ -122,7 +122,7 @@ def test_a_new_party_reads_added() -> None:
         ("blocked_by", "W-2", None, "No longer comes after Buy posts"),
         ("place", None, "Back yard", "Place added: Back yard"),
         ("finish", "2026-12-20", "2027-01-05",
-         "Finish date moved from Dec 20 to Jan 5, 2027"),
+         "Finish date moved from Dec 20 to Jan 5"),
         ("target", "2026-12-20", None, "Target removed (was Dec 20)"),
         ("lead_time_days", "3", "9", "Lead time (days) changed from 3 to 9"),
         ("doer_party_id", None, str(OAK), "Doer set to Oak Fence Co"),

@@ -41,12 +41,12 @@ async def test_first_view_sections(home: HomeApi) -> None:
     assert chase["status_note"] is None
     [decide] = view["to_decide"]
     assert decide["title"] == "Which shingles"
-    assert decide["meta"] == "Roof · Decide by Feb 1, 2027 · 1 task waits on it"
+    assert decide["meta"] == "Roof · Decide by Feb 1 · 1 task waits on it"
     # Shown once: the ask is in Needs you, so not in Waiting on others.
     assert view["waiting"] == []
     [due] = view["firm_dues"]
     assert due["meta"] == (
-        "Roof · Due Jan 10, 2027, set by A roofer; a miss costs lose the slot"
+        "Roof · Due Jan 10, set by A roofer; a miss costs lose the slot"
     )
     assert [p["title"] for p in view["projects"]] == ["Roof"]
     assert view["none_recorded"] is None

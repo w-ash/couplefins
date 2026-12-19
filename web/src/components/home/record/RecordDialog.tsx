@@ -7,9 +7,9 @@ import type {
 } from "@/api/generated/model";
 import { DateForm } from "@/components/home/DateForm";
 import { ChooseForm, SettleForm } from "@/components/home/DecisionForms";
-import { ItemFormBody, type Named } from "@/components/home/ItemForm";
-import { LinksFormBody } from "@/components/home/LinksForm";
-import { PartyFormBody, PlaceForm } from "@/components/home/RecordForms";
+import { ItemForm, type Named } from "@/components/home/ItemForm";
+import { LinksForm } from "@/components/home/LinksForm";
+import { PartyForm, PlaceForm } from "@/components/home/RecordForms";
 import { InlineLoading } from "@/components/PageStates";
 import { W } from "@/lib/home-words";
 
@@ -23,41 +23,42 @@ const ADDS = new Set(["add_step", "add_decision", "add_option", "add_task"]);
 /**
  * The dialog body an action opens, from the record read: its `form`, `blockers`,
  * `blocker_choices`, `places` and `options`, with the choice lists of the pickers read.
+ * With no record it serves a list's Add, whose `defaults.type` says what it makes: an
+ * item type, `party` or `place`.
  */
 export function RecordDialog({
   record,
   action,
-  picked,
+  picked = [],
   onDone,
 }: {
-  record: RecordResponse;
+  record: RecordResponse | null;
   action: ActionOut;
-  picked: string[];
+  picked?: string[];
   onDone: () => void;
 }) {
   const pickers = useGetHomePickers({ query: { staleTime: 5 * 60_000 } });
-  const decision = { id: record.id };
-  if (action.key === "choose") {
+  if (record && action.key === "choose") {
     return (
       <ChooseForm
-        decision={decision}
+        decision={{ id: record.id }}
         options={record.options}
         chosen={picked}
         onDone={onDone}
       />
     );
   }
-  if (action.key === "confirm" || action.key === "reopen_choice") {
+  if (record && (action.key === "confirm" || action.key === "reopen_choice")) {
     return (
       <SettleForm
-        decision={decision}
+        decision={{ id: record.id }}
         action={action.key === "confirm" ? "confirm" : "reopen"}
         onDone={onDone}
       />
     );
   }
-  const form = record.form;
-  if (action.key === "dates" && form?.form_kind === "item") {
+  const form = record?.form ?? null;
+  if (record && action.key === "dates" && form?.form_kind === "item") {
     return (
       <DateForm
         item={{ id: record.id, dates: form.dates ?? [] }}
@@ -72,7 +73,12 @@ export function RecordDialog({
   const defaults = action.defaults ?? {};
 
   const changing = action.key === "change";
-  if (action.key === "add_place" || (changing && form?.form_kind === "place")) {
+  const adding = ADDS.has(action.key) || !record;
+  if (
+    action.key === "add_place" ||
+    (adding && defaults.type === "place") ||
+    (changing && form?.form_kind === "place")
+  ) {
     const place = changing && form?.form_kind === "place" ? form : null;
     return (
       <PlaceForm
@@ -83,20 +89,24 @@ export function RecordDialog({
       />
     );
   }
-  if (changing && form?.form_kind === "party") {
+  if (
+    (adding && defaults.type === "party") ||
+    (changing && form?.form_kind === "party")
+  ) {
     return (
-      <PartyFormBody
-        party={form}
+      <PartyForm
+        party={form?.form_kind === "party" ? form : null}
+        kind={defaults.kind}
         parties={named(parties)}
         persons={named(people)}
         onDone={onDone}
       />
     );
   }
-  if (action.key === "links") {
+  if (record && action.key === "links") {
     const placeIds = new Set(record.places.map((p) => p.link.id));
     return (
-      <LinksFormBody
+      <LinksForm
         itemId={record.id}
         blockers={record.blockers.map((b) => ({
           id: b.record_id,
@@ -115,15 +125,16 @@ export function RecordDialog({
       />
     );
   }
-  const adding = ADDS.has(action.key);
   return (
-    <ItemFormBody
+    <ItemForm
       item={
-        adding || form?.form_kind !== "item" ? null : { id: record.id, ...form }
+        adding || !record || form?.form_kind !== "item"
+          ? null
+          : { id: record.id, ...form }
       }
       type={(defaults.type as ItemType | null) ?? undefined}
       parentId={adding ? (defaults.parent_id ?? null) : null}
-      options={record.options}
+      options={record?.options}
       defaults={defaults}
       parties={named(parties)}
       persons={named(people)}

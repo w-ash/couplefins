@@ -1,7 +1,6 @@
 /**
- * What the record scenarios share: a fake API that answers the record, history and
- * pickers reads from builders, a query client seeded with them, and a stand-in for the
- * Home shell around the panel or page.
+ * What the record scenarios share: the fake API, a query client seeded with their
+ * records, and a stand-in for the Home shell around the panel or page.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -10,51 +9,14 @@ import {
   getGetHistoryQueryKey,
   getGetHomePickersQueryKey,
 } from "@/api/generated/home/home";
-import type { RecordResponse } from "@/api/generated/model";
 import { RecordPanel } from "@/components/home/record/RecordPanel";
 import { type RecordLink, recordKey } from "@/components/home/record/record";
+import { RecordWriteProvider } from "@/components/home/record/useRecordWrite";
 import { UndoToastProvider } from "@/components/UndoToast";
 import { cn } from "@/lib/cn";
 import { historyRead, pickersRead } from "@/test/home/record-builders";
+import { type Answer, answers, installApi } from "./home-api";
 import { DEV_MARKER } from "./home-scenarios";
-
-/** How the fake API answers a record read: with its record, never, or a failure. */
-export type Answer = RecordResponse | "pending" | 404 | 500;
-
-const answers = new Map<string, Answer>();
-let installed = false;
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-
-/** Routes the page's `fetch` of `/api/v1/home/…` to `answers`; writes succeed. */
-function installApi() {
-  if (installed) return;
-  installed = true;
-  const real = window.fetch.bind(window);
-  window.fetch = async (input, init) => {
-    const url = new URL(String(input), window.location.origin);
-    if (!url.pathname.startsWith("/api/v1/")) return real(input, init);
-    const method = init?.method ?? "GET";
-    if (method !== "GET") {
-      if (url.pathname.endsWith("/undo-done"))
-        return json(200, { status: "open", reopened: true });
-      return json(200, "ok");
-    }
-    if (url.pathname.endsWith("/history")) return json(200, historyRead());
-    if (url.pathname.endsWith("/home/pickers")) return json(200, pickersRead());
-    const answer = answers.get(url.pathname);
-    if (answer === "pending") return new Promise<Response>(() => {});
-    if (answer === 404 || answer === undefined)
-      return json(404, { error: { code: "NOT_FOUND", message: "Not found" } });
-    if (answer === 500)
-      return json(500, { error: { code: "SERVER", message: "Down" } });
-    return json(200, answer);
-  };
-}
 
 /** A query client that holds the scenario's records, as if read before. */
 function seededClient(records: [RecordLink, Answer][]): QueryClient {
@@ -104,7 +66,9 @@ export function Fixture({
           )}
         />
         <div className="relative flex min-w-0 flex-1">
-          <UndoToastProvider>{children}</UndoToastProvider>
+          <UndoToastProvider>
+            <RecordWriteProvider>{children}</RecordWriteProvider>
+          </UndoToastProvider>
         </div>
       </div>
     </QueryClientProvider>
@@ -112,7 +76,7 @@ export function Fixture({
 }
 
 /** A stand-in for the list or table the record opened from; another worker builds it. */
-export function Placeholder({
+function Placeholder({
   label,
   className,
 }: {
@@ -150,13 +114,18 @@ export function Pane({ title }: { title: string }) {
 export function PanelHost({ start }: { start: RecordLink }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const state = location.state as { link?: RecordLink; depth?: number } | null;
+  const state = location.state as {
+    link?: RecordLink;
+    depth?: number;
+    backTitle?: string;
+  } | null;
   const link = state?.link ?? start;
   const depth = state?.depth ?? 0;
   return (
     <RecordPanel
       link={link}
       depth={depth}
+      backTitle={state?.backTitle}
       onClose={() => {}}
       onOpen={(next, backTitle) =>
         navigate(`${location.pathname}${location.search}`, {

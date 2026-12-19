@@ -291,9 +291,7 @@ def undo_cell(
         return Cell(text=_STATES[first.state], tone="muted")
     if reviewed is None:
         return Cell()
-    if not reviewed.write.undoable:
-        return Cell(text="Added", tone="muted")
-    if reviewed.write.moved:
+    if not reviewed.write.undoable or reviewed.write.moved:
         return Cell()
     if not entry.mine:
         item = items.get(first.record_id)
@@ -314,12 +312,10 @@ def _at(words: LogWords, at: datetime) -> str:
 
 
 def _run_meta(words: LogWords, run: AgentRun) -> str:
+    """When a run's writes were made, "Dec 7, 9:12" to "9:31"; its rows name the agent."""
     times = sorted(w[0].at for w in run.writes)
-    last = times[-1].astimezone(words.now.tzinfo)
-    span = (
-        f"{_at(words, times[0])}{DASH}{_clock(words, last)}" if len(times) > 1 else ""
-    )
-    return dotted(words.author(run.writes[0][0]), span or _at(words, times[0]))
+    start = _at(words, times[0])
+    return f"{start}{DASH}{_clock(words, times[-1])}" if len(times) > 1 else start
 
 
 def when_groups(

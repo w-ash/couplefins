@@ -7,18 +7,3 @@ export const TONE_BADGE_CLASSES: Record<Tone, string> = {
   primary: "bg-primary-muted text-primary-muted-foreground",
   muted: "bg-muted text-muted-foreground",
 };
-
-const STATE_TONES: Record<string, Tone> = {
-  late: "destructive",
-  blocked: "warning",
-  waiting: "warning",
-  ready: "primary",
-  underway: "primary",
-  open: "primary",
-  decided: "primary",
-};
-
-/** The tone of a Home item's computed state. */
-export function stateTone(state: string): Tone {
-  return STATE_TONES[state] ?? "muted";
-}

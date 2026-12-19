@@ -29,6 +29,7 @@ import {
   PageLoading,
 } from "@/components/PageStates";
 import { useAnnounce } from "@/hooks/useAnnounce";
+import { useScrollRestore } from "@/hooks/useScrollRestore";
 import {
   useEditSearchParams,
   useSearchParam,
@@ -67,6 +68,8 @@ export interface HomeTableProps {
   onOpen: (link: LinkOut) => void;
   /** Runs an action the read sends: a row's toggle, or an action cell's button. */
   onAction: (row: RowOut, action: ActionOut) => void;
+  /** Whether a row's action is being sent; its control shows it pending. */
+  busy?: (row: RowOut, action: ActionOut) => boolean;
   /** Opens the page's way to add a record, to a group or (null) from the empty state. */
   onAdd?: (group: GroupOut | null) => void;
   /** What the empty state's Add makes, when the page makes one: "task". */
@@ -78,9 +81,17 @@ export interface HomeTableProps {
   onLoadMore?: () => void;
   loadingMore?: boolean;
   loadMoreError?: unknown;
+  /** What the pane holds above the table and below it, scrolling with it: a record's page. */
+  before?: ReactNode;
+  after?: ReactNode;
+  /** What a group shows at its foot in place of an Add row: a link to more of it. */
+  groupFoot?: (group: GroupOut) => ReactNode;
+  /** A group to unfold and bring into view once, as a link to it asks. */
+  reveal?: string | null;
 }
 
 const rowId = (row: RowOut) => row.id;
+const NEVER_BUSY = () => false;
 const rowGroup = (row: RowOut) => row.group_key;
 
 /** The column header's height, which the level-one group headers stick under. */
@@ -146,6 +157,7 @@ export function HomeTable(props: HomeTableProps) {
   if (props.read) return <LoadedTable {...props} read={props.read} />;
   return (
     <Pane>
+      {props.before}
       {props.error ? (
         <div className="mt-2">
           <PageError
@@ -171,6 +183,7 @@ function LoadedTable({
   hrefOf,
   onOpen,
   onAction,
+  busy = NEVER_BUSY,
   onAdd,
   addType,
   emptyIcon,
@@ -178,11 +191,16 @@ function LoadedTable({
   onLoadMore,
   loadingMore = false,
   loadMoreError,
+  before,
+  after,
+  groupFoot,
+  reveal,
 }: HomeTableProps & { read: ListResponse }) {
   const announce = useAnnounce();
   const layout = useTableLayout(kind);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const avail = useContentWidth(scrollerRef);
+  useScrollRestore(scrollerRef, "pane", avail !== null);
   const bodyId = useId();
 
   // Handlers through a ref, so rows stay memoized while the page renders new ones.
@@ -200,8 +218,9 @@ function LoadedTable({
       hrefOf: (link) => handlers.current.hrefOf(link),
       onOpen: (link) => handlers.current.onOpen(link),
       onAction: (row, action) => handlers.current.onAction(row, action),
+      busy,
     }),
-    [],
+    [busy],
   );
 
   const activeFilters = read.controls.filters.flatMap((f) =>
@@ -275,6 +294,27 @@ function LoadedTable({
     searched.current = read.q;
     if (read.total !== null) announce(W["say.rows"](read.total));
   }, [read.q, read.total, announce]);
+
+  // A group a link asks for: unfolded, and brought up under the column header, once.
+  const revealed = useRef(false);
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const at = read.groups.findIndex((g) => g.key === reveal);
+    if (revealed.current || at < 0 || !scroller) return;
+    revealed.current = true;
+    const group = read.groups[at];
+    if (layout.isFolded(read.group, group)) {
+      layout.setFolded(read.group, [group], false);
+    }
+    requestAnimationFrame(() => {
+      const body = scroller.querySelector(`[id="${bodyId}-${at}"]`);
+      if (!body) return;
+      scroller.scrollTop +=
+        body.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top -
+        HEADER_PX;
+    });
+  });
 
   // "Sort again": announced once as it shows, kept under the column header as the
   // pane scrolls; from the pill, focus goes to the first title in view.
@@ -351,13 +391,13 @@ function LoadedTable({
     observer.observe(foot);
     return () => observer.disconnect();
   }, [canLoad]);
-  const before = useRef<Set<string> | null>(null);
+  const shownBefore = useRef<Set<string> | null>(null);
   useLayoutEffect(() => {
-    const was = before.current;
+    const was = shownBefore.current;
     const scroller = scrollerRef.current;
     // Each load ends the wait, whether it brought rows or failed.
     if (!was || loadingMore || !scroller) return;
-    before.current = null;
+    shownBefore.current = null;
     const fresh = order.rows.filter((r) => !was.has(r.id));
     if (fresh.length === 0) return;
     for (const row of fresh) {
@@ -420,6 +460,7 @@ function LoadedTable({
   return (
     <CellActionsProvider value={actions}>
       <Pane scroller={scrollerRef} pill={pill}>
+        {before}
         {!!error && (
           <Banner
             tone="destructive"
@@ -544,6 +585,7 @@ function LoadedTable({
                   layout.setFolded(read.group, [g], folded)
                 }
                 onAdd={onAdd}
+                groupFoot={groupFoot}
               />
             )}
             {read.next_cursor && (
@@ -560,7 +602,7 @@ function LoadedTable({
                       <Button
                         variant="quiet"
                         onClick={() => {
-                          before.current = new Set(order.rows.map(rowId));
+                          shownBefore.current = new Set(order.rows.map(rowId));
                           onLoadMore?.();
                         }}
                       >
@@ -573,6 +615,7 @@ function LoadedTable({
             )}
           </table>
         )}
+        {after}
       </Pane>
     </CellActionsProvider>
   );
@@ -595,6 +638,7 @@ function Groups({
   isFolded,
   onFold,
   onAdd,
+  groupFoot,
 }: {
   read: ListResponse;
   rows: RowOut[];
@@ -607,6 +651,7 @@ function Groups({
   isFolded: (group: GroupOut) => boolean;
   onFold: (group: GroupOut, folded: boolean) => void;
   onAdd?: (group: GroupOut) => void;
+  groupFoot?: (group: GroupOut) => ReactNode;
 }) {
   const index = new Map(read.groups.map((g, i) => [g.key, i]));
   const byGroup = new Map<string, RowOut[]>();
@@ -638,6 +683,22 @@ function Groups({
         density={density}
       />
     ));
+  const foot = (group: GroupOut) => {
+    const shown = groupFoot?.(group);
+    return (
+      shown && (
+        <tr>
+          {lead && <td className="h-8 border-b border-border-muted" />}
+          <td
+            colSpan={colSpan - (lead ? 1 : 0)}
+            className="h-8 border-b border-border-muted px-2 text-sm"
+          >
+            {shown}
+          </td>
+        </tr>
+      )
+    );
+  };
   const addRow = (group: GroupOut, last: number) =>
     group.add_allowed &&
     group.add_label &&
@@ -681,6 +742,7 @@ function Groups({
             {header}
             {!folded && rowsOf(group)}
             {!folded && addRow(group, last)}
+            {!folded && foot(group)}
           </tbody>
         );
       }

@@ -23,13 +23,8 @@ import {
   statusAction,
   taskRecord,
 } from "@/test/home/record-builders";
-import {
-  type Answer,
-  Fixture,
-  Pane,
-  PanelHost,
-  Placeholder,
-} from "./record-fixtures";
+import type { Answer } from "./home-api";
+import { Fixture, Pane, PanelHost } from "./record-fixtures";
 
 const frames = (n: number) =>
   new Promise<void>((done) => {
@@ -125,23 +120,11 @@ function PanelStateScenario({ answer }: { answer: Answer }) {
   );
 }
 
-/** A record's page, with a stand-in for its work table, and a record open beside it. */
-function PageScenario({
-  record,
-  work,
-  open,
-}: {
-  record: RecordResponse;
-  work?: string;
-  open?: RecordResponse;
-}) {
+/** A record's page, with its work from the fake API. */
+function PageScenario({ record }: { record: RecordResponse }) {
   return (
-    <Fixture records={house(record)} panel={Boolean(open)}>
-      <RecordPage
-        link={linkOf(record)}
-        work={work ? <Placeholder label={work} /> : undefined}
-      />
-      {open && <PanelHost start={linkOf(open)} />}
+    <Fixture records={house(record)}>
+      <RecordPage link={linkOf(record)} />
     </Fixture>
   );
 }
@@ -349,20 +332,6 @@ export const TasksPanelLoading = () => <PanelStateScenario answer="pending" />;
 export const TasksPanelError = () => <PanelStateScenario answer={500} />;
 export const TasksPanelNotFound = () => <PanelStateScenario answer={404} />;
 
-const STEPS = "Steps (HomeTable): open steps in Order, Done folded";
-
-export const RecordPageProject = () => (
-  <PageScenario record={projectRecord()} work={STEPS} />
-);
-export const RecordPageProjectByStatus = () => (
-  <PageScenario
-    record={projectRecord()}
-    work="Steps (HomeTable): grouped by Status"
-  />
-);
-export const RecordPageProjectStepOpen = () => (
-  <PageScenario record={projectRecord()} work={STEPS} open={taskRecord()} />
-);
 export const RecordPageProjectEmpty = () => (
   <PageScenario
     record={projectRecord({
@@ -379,37 +348,12 @@ export const RecordPageProjectEmpty = () => (
       lists: [],
       history_count: 1,
     })}
-    work="Steps (HomeTable): empty"
   />
-);
-export const RecordPageDecision = () => (
-  <PageScenario record={decisionRecord()} />
 );
 export const RecordPageTask = () => <PageScenario record={taskRecord()} />;
-export const RecordPageParty = () => (
-  <PageScenario
-    record={partyRecord()}
-    work="Their work (HomeTable), grouped by project"
-  />
-);
-export const RecordPagePlace = () => (
-  <PageScenario
-    record={placeRecord()}
-    work="Work here (HomeTable), grouped by project"
-  />
-);
-export const RecordPagePlaceByStatus = () => (
-  <PageScenario
-    record={placeRecord()}
-    work="Work here (HomeTable), grouped by Status"
-  />
-);
-export const RecordPagePhase = () => (
-  <PageScenario
-    record={phaseRecord()}
-    work="Projects (HomeTable), grouped by priority"
-  />
-);
+export const RecordPageParty = () => <PageScenario record={partyRecord()} />;
+export const RecordPagePlace = () => <PageScenario record={placeRecord()} />;
+export const RecordPagePhase = () => <PageScenario record={phaseRecord()} />;
 export const RecordPageLoading = () => <PageStateScenario answer="pending" />;
 export const RecordPageNotFound = () => <PageStateScenario answer={404} />;
 

@@ -451,7 +451,7 @@ def person_groups(s: Sheet, add: tuple[str, str] | None = None) -> list[Group]:
 TITLE_MIN: Final = 240
 # The width of a status, a who, and a due column on every list: as wide as a firm's
 # name and a booked day ("Pine Street Plumbing", "Feb 20 · booked").
-DUE_WIDTH: Final = 120
+DUE_WIDTH: Final = 128
 
 
 def status_col(drop_rank: int | None = None) -> Column:
@@ -468,8 +468,8 @@ def who_col(
     return col(key, label, "who", 176, 120, drop_rank, hidden=hidden)
 
 
-def due_col(key: str = "due", label: str = "Due") -> Column:
-    return col(key, label, "date", DUE_WIDTH, 80)
+def due_col() -> Column:
+    return col("due", "Due", "date", DUE_WIDTH, 80)
 
 
 def waits_col(drop_rank: int, *, hidden: bool = False) -> Column:
@@ -714,14 +714,16 @@ def project_steps(s: Sheet, project: Item) -> list[Item]:
 
 
 def steps_group_by(s: Sheet, project: Item) -> GroupBy[Item]:
-    """A project's steps: the open ones in the project's group, with its Add row, then
-    the settled ones in a folded Done group."""
+    """A project's steps: the open ones in an Open group, with its Add row, then the
+    settled ones in a folded Done group. The page's title names the project."""
     return GroupBy(
         key="steps",
         label="Steps",
         of=lambda i: _DONE if is_settled(i) else str(project.id),
         groups=lambda keys: [
-            project_group(s, project, "Add task", lambda _p: None),
+            evolve(
+                project_group(s, project, "Add task", lambda _p: None), label="Open"
+            ),
             *([Group(key=_DONE, label="Done", folded=True)] if _DONE in keys else []),
         ],
         keep_empty=True,
@@ -897,9 +899,10 @@ PROJECT_COLUMNS: Final = (
     col("health", "Health", "status", 104, 96, 3),
     who_col(),
     due_col(),
-    waits_col(2),
+    # Waits on says why a project is at risk: it stays past Place and Priority.
+    waits_col(4),
     col("place", "Place", "text", 116, 96, 1),
-    col("priority", "Priority", "text", 96, 80, 4),
+    col("priority", "Priority", "text", 96, 80, 2),
     col("phase", "Phase", "text", 110, 96, 5),
     col("progress", "Progress", "progress", 116, 104),
     col("next", "Next", "text", 210, 160, 6, hidden=True),

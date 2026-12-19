@@ -1,6 +1,6 @@
 import { ChevronLeft, Maximize2, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { errorText } from "@/api/client";
 import type { RecordResponse } from "@/api/generated/model";
 import { IconButton } from "@/components/IconButton";
@@ -13,7 +13,6 @@ import { isNotFound, RecordNotFound, shownRecord } from "./RecordMissing";
 import {
   isPlainClick,
   OpenRecord,
-  type PanelState,
   type RecordLink,
   recordPath,
   useRecord,
@@ -51,16 +50,19 @@ export function RecordPanel({
   onClose,
   onOpen,
   depth = 0,
+  backTitle,
 }: {
   link: RecordLink;
   onClose: () => void;
   /**
    * Opens a related record, one step deeper. `backTitle`, this record's title, goes in
-   * the new location's state (`PanelState`), so its Back reads it after a reload.
+   * the new location's state (`HomeState`), so its Back reads it after a reload.
    */
   onOpen: (link: RecordLink, backTitle: string) => void;
   /** How many records deep the panel is; above 0 it shows Back. */
   depth?: number;
+  /** The previous record's title, from the location's state: Back's words above depth 0. */
+  backTitle?: string;
 }) {
   const query = useRecord(link);
   const record = shownRecord(query);
@@ -70,8 +72,6 @@ export function RecordPanel({
   const title = useRef<HTMLHeadingElement>(null);
   useKeepFocusIn(aside, title);
   const [picked, setPicked] = usePicked(link.id);
-  const state = useLocation().state as PanelState;
-  const backTitle = depth > 0 ? state?.backTitle : undefined;
   // Focus moves to the new record when the person opened it by key or from the panel.
   const moveFocus = useRef(keyed);
 
@@ -125,7 +125,7 @@ export function RecordPanel({
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         <div className="sticky top-0 z-[2] flex items-center gap-2 border-b border-border-muted bg-card px-4 py-2.5">
-          {backTitle && (
+          {depth > 0 && backTitle && (
             <button
               type="button"
               onClick={back}

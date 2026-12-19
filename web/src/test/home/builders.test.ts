@@ -82,13 +82,14 @@ describe("the fixture's Tasks read, true to the server", () => {
     ]);
   });
 
-  it("gives a date in another year its year, as the server does", () => {
+  it("gives a date its year only more than six months from today, as the server does", () => {
     const due = (title: string) => rowOf(title)?.cells?.due?.text;
     expect(due("Clear the gutters before the crew arrives")).toBe("Dec 19");
-    expect(house.rows.map((r) => r.cells?.due?.text)).toContain("Jan 6, 2027");
-    expect(
-      listRead("projects").groups.find((g) => g.label === "Move-in")?.meta,
-    ).toBe("Dec 1 – Jan 15, 2027");
+    expect(house.rows.map((r) => r.cells?.due?.text)).toContain("Jan 6");
+    const meta = (label: string) =>
+      listRead("projects").groups.find((g) => g.label === label)?.meta;
+    expect(meta("Move-in")).toBe("Dec 1 – Jan 15");
+    expect(meta("Year 1")).toBe("Apr 1 – Dec 31, 2027");
   });
 
   it("ranks Project before Who to drop in By date, as the server does", () => {

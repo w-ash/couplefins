@@ -15,7 +15,6 @@ import {
   Select,
   TextField,
 } from "@/components/form";
-import { useHomeData } from "@/hooks/useHomeData";
 import {
   DECIDER_LABELS,
   ITEM_DATE_FIELDS,
@@ -125,19 +124,11 @@ interface ItemFormProps {
   onDone: () => void;
 }
 
-/** `ItemFormBody` with the parties and people of the whole-tracker read. */
-export function ItemForm(props: ItemFormProps) {
-  const { home, persons } = useHomeData();
-  return (
-    <ItemFormBody {...props} parties={home?.parties ?? []} persons={persons} />
-  );
-}
-
 /**
  * Add or change an item, as the who-may-change-what table lets a person. `defaults`
  * start the draft, so a change they make is saved as one.
  */
-export function ItemFormBody({
+export function ItemForm({
   item,
   type: newType = "task",
   parentId = null,

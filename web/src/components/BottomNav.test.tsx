@@ -48,19 +48,25 @@ describe("BottomNav", () => {
     ]);
   });
 
-  it("shows the Home tier's pages on a Home page, with only Settings under More", async () => {
+  it("shows the Home tier's first four pages on a Home page, and the rest under More", async () => {
     renderWithProviders(<BottomNav />, {
-      routerProps: { initialEntries: ["/home/review"] },
+      routerProps: { initialEntries: ["/home/tasks"] },
     });
-    expect(tabs()).toEqual(["Overview", "Changes", "People", "Places"]);
-    expect(screen.getByRole("link", { name: "Changes" })).toHaveAttribute(
+    expect(tabs()).toEqual(["Projects", "Needs you", "Tasks", "Decisions"]);
+    expect(screen.getByRole("link", { name: "Tasks" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Projects" })).not.toHaveAttribute(
       "aria-current",
     );
-    expect(await moreLinks()).toEqual(["Settings"]);
+    expect(await moreLinks()).toEqual([
+      "People and firms",
+      "Places",
+      "Captures",
+      "Agent changes",
+      "Settings",
+    ]);
   });
 
   it.each([["/insights"], ["/upload"], ["/settings"]])(
@@ -85,7 +91,7 @@ describe("BottomNav", () => {
 
   it("leaves More unmarked on a page with a tab", () => {
     renderWithProviders(<BottomNav />, {
-      routerProps: { initialEntries: ["/home/places"] },
+      routerProps: { initialEntries: ["/home/tasks"] },
     });
     expect(screen.getByRole("button", { name: "More" })).not.toHaveAttribute(
       "aria-current",

@@ -98,7 +98,7 @@ export const answers = (id: string): ActionOut[] => [
 ];
 const alice = { initials: "A", tone: "person_0" } as const;
 const bob = { initials: "B", tone: "person_1" } as const;
-const firm = { initials: "RR", tone: "firm" } as const;
+const firm = { initials: "S", tone: "firm" } as const;
 
 const link = {
   project: { kind: "project", id: IDS.project },
@@ -245,7 +245,7 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
       field(
         "who",
         "Who",
-        text("Ridgeline Roofing", {
+        text("Summit Roofing", {
           link: link.firm,
           avatar: firm,
           detail: "Roofer",
@@ -386,7 +386,7 @@ export function decisionRecord(
     ],
     lists: [
       list("blocks", "Blocks", [
-        entry(2, "Order the shingles", STATUS.waiting),
+        entry(3, "Patch the attic ceiling", STATUS.waiting),
       ]),
     ],
     history_count: 2,
@@ -522,18 +522,18 @@ export function projectRecord(
       field("owner", "Who", text("Bob", { avatar: bob })),
       field("phase", "Phase", text("Before move-in", { link: link.phase })),
       field("priority", "Priority", text("Must")),
-      field("target", "Due", text("Feb 20, 2027")),
+      field("target", "Due", text("Feb 20")),
       field("progress", "Progress", {
-        progress: { done: 3, total: 8, percent: 37.5, words: "3/8" },
+        progress: { done: 1, total: 7, percent: 14, words: "1/7" },
       }),
       field("next", "Next", text("Book a start date", { link: link.task })),
-      field("forecast", "Forecast", text("Mar 4, 2027", { tone: "warning" })),
+      field("forecast", "Forecast", text("Mar 4", { tone: "warning" })),
       // Health is a field, not a flag.
       field("health", "Health", {
         text: "At risk",
         value: "at_risk",
         tone: "warning",
-        title: "At risk: the target is Feb 20, 2027",
+        title: "At risk: the target is Feb 20",
       }),
       field("changed", "Changed", text("Dec 12", { detail: "Bob" })),
     ],
@@ -549,7 +549,7 @@ export function projectRecord(
       list("parties", "People and firms", [
         {
           link: link.firm,
-          title: "Ridgeline Roofing",
+          title: "Summit Roofing",
           type: "party",
           done: false,
           status: text("Roofer", { tone: "muted" }),
@@ -587,7 +587,7 @@ export function partyRecord(
     id: IDS.firm,
     kind: "parties",
     type: "party",
-    title: "Ridgeline Roofing",
+    title: "Summit Roofing",
     crumbs: [],
     status: null,
     avatar: firm,
@@ -626,7 +626,7 @@ export function partyRecord(
     form: {
       form_kind: "party",
       id: IDS.firm,
-      name: "Ridgeline Roofing",
+      name: "Summit Roofing",
       kind: "firm",
       other_names: ["Ridgeline"],
       member_of_id: null,
@@ -714,7 +714,7 @@ export function phaseRecord(
     actions: [],
     fields: [
       field("starts_on", "Starts", text("Nov 1")),
-      field("ends_on", "Ends", text("Feb 28, 2027")),
+      field("ends_on", "Ends", text("Feb 28")),
       field("progress", "Progress", {
         progress: { done: 5, total: 21, percent: 23.8, words: "5/21" },
       }),
@@ -797,7 +797,7 @@ export function historyRead(): HistoryResponse {
       {
         at: "2026-12-02T09:30:00Z",
         day: "Dec 2",
-        headline: "Asked Ridgeline Roofing",
+        headline: "Asked Summit Roofing",
         details: [],
         why: null,
         by: "Alice",
@@ -815,7 +815,7 @@ export function pickersRead(): PickersResponse {
     people: [choice(IDS.alice, "Alice"), choice(IDS.bob, "Bob")],
     parties: [
       choice(IDS.painter, "Larkspur Painting", "Painter"),
-      choice(IDS.firm, "Ridgeline Roofing", "Roofer"),
+      choice(IDS.firm, "Summit Roofing", "Roofer"),
     ],
     places: [
       choice(IDS.attic, "Attic", "Roof"),
@@ -841,4 +841,4 @@ export function pickersRead(): PickersResponse {
 
 /** The longest title the house has. */
 export const LONG_TITLE =
-  "Ask Ridgeline Roofing whether the north-side flashing, the chimney cricket and the gutter apron can all go in on the same visit";
+  "Ask Summit Roofing whether the north-side flashing, the chimney cricket and the gutter apron can all go in on the same visit";

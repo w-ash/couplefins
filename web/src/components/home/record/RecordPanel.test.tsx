@@ -16,7 +16,7 @@ import { IDS, projectRecord, taskRecord } from "@/test/home/record-builders";
 import { server } from "@/test/server";
 import { createTestQueryClient } from "@/test/test-utils";
 import { RecordPanel } from "./RecordPanel";
-import { type PanelState, type RecordLink, recordKey } from "./record";
+import { type RecordLink, recordKey } from "./record";
 
 const TASK: RecordLink = { kind: "task", id: IDS.task };
 const FIRM: RecordLink = { kind: "party", id: IDS.firm };
@@ -41,18 +41,18 @@ function serve(records: RecordResponse[], answer?: () => Promise<Response>) {
 function setup({
   link = TASK,
   depth = 0,
-  state = null,
+  backTitle,
 }: {
   link?: RecordLink;
   depth?: number;
-  state?: PanelState;
+  backTitle?: string;
 } = {}) {
   const onClose = vi.fn();
   const onOpen = vi.fn();
   const client = createTestQueryClient();
   const tree = (l: RecordLink, d: number) => (
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[{ pathname: "/home/tasks", state }]}>
+      <MemoryRouter initialEntries={["/home/tasks"]}>
         <UndoToastProvider>
           <main>
             <h1>Tasks</h1>
@@ -66,7 +66,13 @@ function setup({
               </tbody>
             </table>
           </main>
-          <RecordPanel link={l} depth={d} onClose={onClose} onOpen={onOpen} />
+          <RecordPanel
+            link={l}
+            depth={d}
+            backTitle={backTitle}
+            onClose={onClose}
+            onOpen={onOpen}
+          />
         </UndoToastProvider>
       </MemoryRouter>
     </QueryClientProvider>
@@ -119,16 +125,14 @@ describe("RecordPanel", () => {
     const { onOpen } = setup();
     await heading(taskRecord().title);
     expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
-    fireEvent.click(
-      screen.getAllByRole("link", { name: "Ridgeline Roofing" })[0],
-    );
+    fireEvent.click(screen.getAllByRole("link", { name: "Summit Roofing" })[0]);
     expect(onOpen).toHaveBeenCalledWith(FIRM, taskRecord().title);
   });
 
   it("shows Back from the location state, so it holds after a reload", async () => {
-    serve([{ ...taskRecord(), id: IDS.firm, title: "Ridgeline Roofing" }]);
-    setup({ link: FIRM, depth: 1, state: { backTitle: taskRecord().title } });
-    await heading("Ridgeline Roofing");
+    serve([{ ...taskRecord(), id: IDS.firm, title: "Summit Roofing" }]);
+    setup({ link: FIRM, depth: 1, backTitle: taskRecord().title });
+    await heading("Summit Roofing");
     expect(
       screen.getByRole("button", { name: `Back to ${taskRecord().title}` }),
     ).toBeVisible();
@@ -138,7 +142,7 @@ describe("RecordPanel", () => {
     serve([projectRecord()]);
     setup({
       link: { kind: "project", id: IDS.project },
-      state: { backTitle: "Something else" },
+      backTitle: "Something else",
     });
     await heading(projectRecord().title);
     expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();

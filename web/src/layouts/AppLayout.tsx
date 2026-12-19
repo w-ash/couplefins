@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
 import { useHealthCheck } from "@/api/generated/health/health";
 import { BottomNav } from "@/components/BottomNav";
 import { ChatEdgeTab } from "@/components/chat/ChatEdgeTab";
@@ -12,6 +12,8 @@ import { useFeatures } from "@/hooks/useFeatures";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { useChatStore } from "@/lib/chat";
+import { cn } from "@/lib/cn";
+import { HOME, tierOf } from "@/lib/navigation";
 
 const ChatPanel = lazy(() =>
   import("@/components/chat/ChatPanel").then((m) => ({
@@ -36,6 +38,8 @@ export function AppLayout() {
   const chatAvailable = useFeatures().chat;
 
   const isPanelOpen = useChatStore((s) => s.isPanelOpen);
+  // A Home page scrolls inside its own panes, never as a whole.
+  const home = tierOf(useLocation().pathname) === HOME;
 
   const togglePanel = useCallback(() => {
     useChatStore.getState().togglePanel();
@@ -61,7 +65,10 @@ export function AppLayout() {
           </header>
           <main
             id="main-content"
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background pb-16 md:pb-0"
+            className={cn(
+              "min-h-0 min-w-0 flex-1 bg-background pb-16 md:pb-0",
+              home ? "flex flex-col overflow-hidden" : "overflow-y-auto",
+            )}
           >
             <TokenExpiryBanner />
             <Suspense fallback={<Loading />}>

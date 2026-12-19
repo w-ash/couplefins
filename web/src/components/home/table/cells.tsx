@@ -1,4 +1,3 @@
-import { Plus } from "lucide-react";
 import {
   createContext,
   type MouseEvent,
@@ -21,6 +20,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
+import { BusyLabel } from "../record/RecordActions";
 import { RecordLinkText } from "../record/RecordLinkText";
 import { isPlainClick } from "../record/record";
 import { DoneCircle } from "./DoneCircle";
@@ -35,6 +35,8 @@ export interface CellActions {
   onOpen: (link: LinkOut) => void;
   /** Runs an action the read sends: a row's toggle, or an action cell's button. */
   onAction: (row: RowOut, action: ActionOut) => void;
+  /** Whether a row's action is being sent. */
+  busy: (row: RowOut, action: ActionOut) => boolean;
 }
 
 const CellActionsContext = createContext<CellActions | null>(null);
@@ -55,8 +57,8 @@ const TONE_TEXT: Record<Tone, string> = {
 export const INSET_FOCUS = "focus-visible:outline-offset-[-2px]";
 
 /** The full words of a cell, as its title where it may be cut. */
-export function cellWords(cell: CellOut | undefined): string | undefined {
-  if (!cell?.text) return undefined;
+function cellWords(cell: CellOut): string | undefined {
+  if (!cell.text) return undefined;
   return (
     cell.title ?? (cell.detail ? `${cell.text} · ${cell.detail}` : cell.text)
   );
@@ -94,7 +96,7 @@ function Words({
 }) {
   if (frame === "table") {
     return (
-      <span className={cn(LINE, className)}>
+      <span title={cellWords(cell)} className={cn(LINE, className)}>
         {cell.text}
         <Detail cell={cell} />
       </span>
@@ -171,6 +173,7 @@ function LeadMark({ row }: { row: RowOut }) {
         size={18}
         done={!!row.done}
         title={rowTitle(row)}
+        pending={!!toggle && !!actions?.busy(row, toggle)}
         toggle={
           toggle && actions
             ? { label: toggle.label, run: () => actions.onAction(row, toggle) }
@@ -187,15 +190,6 @@ function LeadMark({ row }: { row: RowOut }) {
     );
   }
   return null;
-}
-
-/** The mark of an Add row, in the lead's slot. */
-export function AddMark() {
-  return (
-    <span className="flex size-6 shrink-0 items-center justify-center">
-      <Plus aria-hidden className="size-4 text-muted-foreground" />
-    </span>
-  );
 }
 
 function Title({ cell, row }: { cell: CellOut; row: RowOut }) {
@@ -263,18 +257,22 @@ function Actions({
   }
   return (
     <span className="flex items-center gap-1.5">
-      {buttons.map((action) => (
-        <Button
-          key={action.key}
-          variant="secondary"
-          size="compact"
-          aria-label={W["row.action_name"](action.label, rowTitle(row))}
-          onClick={() => actions?.onAction(row, action)}
-          className="focus-visible:ring-offset-0"
-        >
-          {action.label}
-        </Button>
-      ))}
+      {buttons.map((action) => {
+        const busy = !!actions?.busy(row, action);
+        return (
+          <Button
+            key={action.key}
+            variant="secondary"
+            size="compact"
+            aria-label={W["row.action_name"](action.label, rowTitle(row))}
+            aria-busy={busy || undefined}
+            onClick={() => actions?.onAction(row, action)}
+            className="relative focus-visible:ring-offset-0"
+          >
+            <BusyLabel busy={busy}>{action.label}</BusyLabel>
+          </Button>
+        );
+      })}
     </span>
   );
 }

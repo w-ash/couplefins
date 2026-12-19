@@ -1,5 +1,6 @@
 import { Columns3, Group, ListFilter, Search, X } from "lucide-react";
 import {
+  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -252,11 +253,9 @@ function FilterChips({
 function GroupMenu({
   read,
   kind,
-  label,
 }: {
   read: ListResponse | undefined;
   kind: string;
-  label: string;
 }) {
   const view = read?.controls.views.find((v) => v.key === read.view);
   const [, setGroup] = useSearchParam("group", view?.group ?? "");
@@ -264,13 +263,13 @@ function GroupMenu({
   return (
     <ResponsivePopover
       role="menu"
-      title={W["toolbar.group"](label)}
+      title={W["toolbar.group"]}
       disabled={!read}
       triggerClassName={TOOLBAR_BUTTON}
       trigger={
         <>
           <Group aria-hidden className="size-4" />
-          {W["toolbar.group"](label)}
+          {W["toolbar.group"]}
         </>
       }
     >
@@ -390,9 +389,10 @@ function ColumnsMenu({
 }
 
 /**
- * The toolbar over a Home table: search, Filter with its chips, Group and Columns.
- * Each writes the URL or the table's stored layout; until the read loads, the menus
- * are off. Filter hides with no filters, and Group with fewer than two groupings.
+ * The toolbar over a Home table: search, Filter with its chips, Group and Columns, then
+ * the page's `note`. Each writes the URL or the table's stored layout; until the read
+ * loads, the menus are drawn off. Once it has, Filter hides with no filters, and Group
+ * with fewer than two groupings.
  */
 export function TableToolbar({
   read,
@@ -400,7 +400,7 @@ export function TableToolbar({
   page,
   controls = ALL_CONTROLS,
   shortcutScope,
-  defaultGroup,
+  note,
 }: {
   read: ListResponse | undefined;
   /** The table's kind, which keys its stored layout. */
@@ -410,19 +410,14 @@ export function TableToolbar({
   controls?: ToolbarControl[];
   /** Where "/" focuses search: the Home page around the toolbar. */
   shortcutScope?: RefObject<HTMLElement | null>;
-  /** The label of the page's default grouping, which Group shows, off, until the read lands. */
-  defaultGroup?: string;
+  /** A line of the read's words that rides in the toolbar's row. */
+  note?: ReactNode;
 }) {
   const [values, setValues] = useSearchParamList("filter");
   const filterRef = useRef<HTMLDivElement>(null);
   const has = (c: ToolbarControl) => controls.includes(c);
   const filters = read?.controls.filters ?? [];
-  // Group shows the page's default grouping, off, until the read lands; then only
-  // where the read has two groupings or more.
-  const groupLabel = read
-    ? read.controls.group_bys.length >= 2 &&
-      read.controls.group_bys.find((g) => g.key === read.group)?.label
-    : defaultGroup;
+  const groupBys = read?.controls.group_bys;
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-6 pb-2.5">
       {has("search") && <SearchBox page={page} scope={shortcutScope} />}
@@ -441,9 +436,9 @@ export function TableToolbar({
           )}
         </>
       )}
-      {has("group") && groupLabel && (
+      {has("group") && (!groupBys || groupBys.length >= 2) && (
         <div data-toolbar-control="group">
-          <GroupMenu read={read} kind={kind} label={groupLabel} />
+          <GroupMenu read={read} kind={kind} />
         </div>
       )}
       {has("columns") && (
@@ -451,6 +446,7 @@ export function TableToolbar({
           <ColumnsMenu read={read} kind={kind} />
         </div>
       )}
+      {note && <span className="text-sm text-muted-foreground">{note}</span>}
     </div>
   );
 }

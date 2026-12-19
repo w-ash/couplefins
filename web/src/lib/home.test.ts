@@ -1,16 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemPath, settableStatuses } from "./home";
-
-describe("itemPath", () => {
-  it("opens projects and decisions on their pages, other work at its row on its project's", () => {
-    expect(itemPath({ id: "a", type: "project" })).toBe("/home/projects/a");
-    expect(itemPath({ id: "b", type: "decision" })).toBe("/home/decisions/b");
-    expect(itemPath({ id: "c", type: "task", project_id: "a" })).toBe(
-      "/home/projects/a#item-c",
-    );
-    expect(itemPath({ id: "d", type: "task" })).toBeNull();
-  });
-});
+import { settableStatuses } from "./home";
 
 describe("settableStatuses", () => {
   it("starts a new item Proposed, open, or on hold", () => {

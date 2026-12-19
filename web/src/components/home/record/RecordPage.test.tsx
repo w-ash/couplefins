@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { RecordResponse } from "@/api/generated/model";
 import { UndoToastProvider } from "@/components/UndoToast";
+import { listRead } from "@/test/home/builders";
 import {
   decisionRecord,
   IDS,
@@ -16,9 +17,20 @@ import { server } from "@/test/server";
 import { createTestQueryClient } from "@/test/test-utils";
 import { RecordPage } from "./RecordPage";
 import type { RecordLink } from "./record";
+import { RecordWriteProvider } from "./useRecordWrite";
 
 function setup(record: RecordResponse | null, link: RecordLink) {
   server.use(
+    http.get("/api/v1/home/tasks", ({ request }) =>
+      HttpResponse.json(
+        listRead("tasks", {
+          scope: {
+            project:
+              new URL(request.url).searchParams.get("project") ?? undefined,
+          },
+        }),
+      ),
+    ),
     http.get("/api/v1/home/:kind/:id", () =>
       record
         ? HttpResponse.json(record)
@@ -32,7 +44,9 @@ function setup(record: RecordResponse | null, link: RecordLink) {
     <QueryClientProvider client={createTestQueryClient()}>
       <MemoryRouter>
         <UndoToastProvider>
-          <RecordPage link={link} work={<p>Steps table</p>} />
+          <RecordWriteProvider>
+            <RecordPage link={link} />
+          </RecordWriteProvider>
         </UndoToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -60,11 +74,22 @@ describe("RecordPage", () => {
     expect(crumb()).toHaveTextContent(/^Projects$/);
     const facts = screen.getByText("Who").closest("dl")?.parentElement;
     expect(facts).toHaveClass("flex", "flex-wrap");
-    expect(screen.getByText("Steps table")).toBeVisible();
+    // The work is the project's steps, named by the page's heading.
+    const steps = await screen.findByRole("table", { name: "Roof" });
+    expect(within(steps).getByText("Book a start date")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Steps" })).toBeNull();
     expect(
       screen.getByRole("heading", { level: 3, name: "People and firms" }),
     ).toBeVisible();
+  });
+
+  it("adds a step only from its table's Add row, not from the header", async () => {
+    setup(projectRecord(), { kind: "project", id: IDS.project });
+    const steps = await screen.findByRole("table", { name: "Roof" });
+    expect(screen.queryByRole("button", { name: "Add step" })).toBeNull();
+    expect(
+      within(steps).getAllByRole("button", { name: "Add task" }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("draws no tree on a decision's page: its options show their work, a done step filled", async () => {

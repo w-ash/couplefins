@@ -217,7 +217,7 @@ async def test_phase_groups_meta_is_dates_and_no_phase_only_with_rows() -> None:
     spec, records = (await _specs(await _sheet()))["projects"]
     read = _read(spec, records)
     assert [(g.label, g.meta, g.count) for g in read.groups] == [
-        ("Move-in", f"Dec 7 {DASH} Jan 19, 2027", 1),
+        ("Move-in", f"Dec 7 {DASH} Jan 19", 1),
         ("Later", None, 0),
     ]
     loose = make_item(
@@ -363,7 +363,7 @@ async def test_undo_cell_words() -> None:
         ReviewedWrite(write=added, words="Title", author="planner", moved=()),
         s.read.items,
     )
-    assert (found.text, found.title) == ("Added", None)
+    assert (found.text, found.actions) == (None, ()), "the Change cell says Added"
 
 
 async def test_empty_words_are_one_line_with_the_readers_name() -> None:
@@ -426,6 +426,11 @@ async def test_a_project_scope_offers_only_steps_and_hides_work_behind_a_choice(
     assert next(v.key for v in tasks.views) == "open"
 
 
+async def test_a_projects_open_steps_group_is_open_not_the_projects_title() -> None:
+    read = run_list(_steps(await _sheet()), [LATE, WAITING], ListParams())
+    assert [g.label for g in read.groups] == ["Open"]
+
+
 async def test_a_records_list_is_whole_unless_see_all_returns_the_rest() -> None:
     loose = [make_item(title=f"Loose {n}", doer_party_id=SUMMIT.id) for n in range(12)]
     s = await _sheet((*ITEMS, *loose))
@@ -481,18 +486,23 @@ async def test_who_status_due_and_waits_columns_have_one_width_on_every_list() -
     s = await _sheet()
     specs = await _specs(s)
     columns = [c for spec, _r in specs.values() for v in spec.views for c in v.columns]
-    columns += (await needs_you(_uow(), ALICE.id)).columns
     widths = {(c.key, c.width) for c in columns if c.kind == "who"}
     assert {w for _k, w in widths} == {176}
     assert {c.width for c in columns if c.key == "status"} == {104}
-    assert {c.width for c in columns if c.key == "due"} == {120}
+    assert {c.width for c in columns if c.key == "due"} == {128}
     needs = {c.key: c.width for c in (await needs_you(_uow(), ALICE.id)).columns}
-    assert needs["when"] == 120, "Needs you's When holds the same days as Due"
+    # Narrower Who and When keep Project shown at 1440.
+    assert (needs["status"], needs["who"], needs["when"], needs["why"]) == (
+        104,
+        150,
+        92,
+        240,
+    )
     tasks = _labels_widths(specs["tasks"][0].views[0].columns)
     assert (tasks["status"], tasks["who"], tasks["due"], tasks["waits"]) == (
         104,
         176,
-        120,
+        128,
         240,
     )
 
@@ -896,6 +906,12 @@ async def test_by_date_drops_project_before_who() -> None:
     spec, _records = (await _specs(await _sheet()))["tasks"]
     ranks = {c.key: c.drop_rank for c in spec.view("by_date").columns}
     assert (ranks["project"], ranks["who"]) == (4, 5)
+
+
+async def test_projects_drop_place_and_priority_before_waits_on() -> None:
+    spec, _records = (await _specs(await _sheet()))["projects"]
+    ranks = {c.key: c.drop_rank for c in spec.views[0].columns}
+    assert (ranks["place"], ranks["priority"], ranks["waits"]) == (1, 2, 4)
 
 
 async def test_owner_is_the_last_tasks_column_a_wide_pane_shows() -> None:

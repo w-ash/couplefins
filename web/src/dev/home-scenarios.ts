@@ -19,11 +19,32 @@ export interface Scenario {
   load: () => Promise<ComponentType>;
   /** The projects whose shots must match a baseline; every project saves review shots. */
   baselines: BaselineProject[];
+  /** It brings its own router: the real shell at an address of its own. */
+  shell?: true;
 }
 
 const primitives = () => import("./primitives");
 const table = () => import("./home-table");
 const records = () => import("./record-scenarios");
+const shell = () => import("./home-shell");
+
+/** Each scenario of the real Home pages with its baselines, by its export in PascalCase. */
+const SHELL_SCENARIOS: Record<string, BaselineProject[]> = {
+  "home-tasks": [],
+  "home-tasks-panel": ["laptop", "wide"],
+  "home-projects": ["laptop", "wide"],
+  "home-decisions": ["laptop"],
+  "home-people": ["laptop"],
+  "home-places": ["laptop"],
+  "home-captures": ["laptop"],
+  "home-review": ["laptop"],
+  "home-needs-you": ["laptop", "wide"],
+  "home-needs-you-empty": ["laptop"],
+  "home-chat-open": ["laptop"],
+  "record-page-project": ["laptop", "wide"],
+  "record-page-project-step-open": ["laptop"],
+  "record-page-decision": ["laptop"],
+};
 
 /** Each record scenario with its baselines; it loads the export of its name in PascalCase. */
 const RECORD_SCENARIOS: Record<string, BaselineProject[]> = {
@@ -45,15 +66,10 @@ const RECORD_SCENARIOS: Record<string, BaselineProject[]> = {
   "tasks-panel-loading": ["laptop"],
   "tasks-panel-error": [],
   "tasks-panel-not-found": ["laptop"],
-  "record-page-project": ["laptop", "wide"],
-  "record-page-project-by-status": [],
-  "record-page-project-step-open": ["laptop"],
   "record-page-project-empty": [],
-  "record-page-decision": ["laptop"],
   "record-page-task": [],
   "record-page-party": [],
   "record-page-place": [],
-  "record-page-place-by-status": [],
   "record-page-phase": [],
   "record-page-loading": [],
   "record-page-not-found": [],
@@ -255,6 +271,19 @@ export const SCENARIOS: Record<string, Scenario> = {
             (m) => m[pascal(name) as keyof typeof m] as ComponentType,
           ),
         baselines,
+      } satisfies Scenario,
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(SHELL_SCENARIOS).map(([name, baselines]) => [
+      name,
+      {
+        load: () =>
+          shell().then(
+            (m) => m[pascal(name) as keyof typeof m] as ComponentType,
+          ),
+        baselines,
+        shell: true,
       } satisfies Scenario,
     ]),
   ),

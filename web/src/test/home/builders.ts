@@ -13,7 +13,10 @@ import type {
   GroupOut,
   ItemStatus,
   ListResponse,
+  NeedsYouResponse,
+  PageCountOut,
   RowOut,
+  SectionOut,
   SortOut,
   Tone,
   ViewOut,
@@ -126,12 +129,12 @@ const desc = (key: string, label: string): SortOut => ({
 /** Phases, in order, with their color and dates; Move-in is now. */
 export const PHASES: Record<string, { color: Color; dates: string }> = {
   Close: { color: "chart-0", dates: "Nov 1 – Nov 30" },
-  "Move-in": { color: "chart-2", dates: "Dec 1 – Jan 15, 2027" },
+  "Move-in": { color: "chart-2", dates: "Dec 1 – Jan 15" },
   "After the refinance": {
     color: "chart-3",
-    dates: "Jan 16, 2027 – Mar 31, 2027",
+    dates: "Jan 16 – Mar 31",
   },
-  "Year 1": { color: "chart-4", dates: "Apr 1, 2027 – Dec 31, 2027" },
+  "Year 1": { color: "chart-4", dates: "Apr 1 – Dec 31, 2027" },
   Later: { color: "neutral", dates: "" },
 };
 const NOW_PHASE = "Move-in";
@@ -198,7 +201,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
   {
     project: "Roof",
     title: "Book a start date",
-    firmDue: "Jan 5, 2027",
+    firmDue: "Jan 5",
     status: LATE,
     who: "Summit Roofing",
     due: late("Dec 9"),
@@ -211,7 +214,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Tear off and replace",
     status: AFTER,
     who: "Summit Roofing",
-    due: "Feb 6, 2027",
+    due: "Feb 6",
     waits: { after: "Book a start date" },
     place: "Roof",
     bucket: "month_2",
@@ -247,7 +250,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Move the car out of the driveway",
     status: READY,
     who: "Bob",
-    due: "Feb 5, 2027",
+    due: "Feb 5",
     place: "Driveway",
     bucket: "month_2",
   },
@@ -256,7 +259,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Photograph the attic before work starts",
     status: READY,
     who: "Alice",
-    due: "Jan 30, 2027",
+    due: "Jan 30",
     place: "Attic",
     bucket: "month_1",
   },
@@ -265,7 +268,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Pack the books and the kitchen",
     status: READY,
     who: "Alice",
-    due: "Feb 15, 2027",
+    due: "Feb 15",
     bucket: "month_2",
   },
   {
@@ -273,7 +276,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Book movers",
     status: READY,
     who: "Two Rivers Moving",
-    due: { text: "Feb 20, 2027", detail: "booked" },
+    due: { text: "Feb 20", detail: "booked" },
     bucket: "month_2",
   },
   {
@@ -281,7 +284,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Change the address with the bank",
     status: READY,
     who: "Bob",
-    due: "Jan 10, 2027",
+    due: "Jan 10",
     bucket: "month_1",
   },
   {
@@ -289,17 +292,17 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Set up internet at the new place",
     status: WAITING,
     who: "Bob",
-    due: "Jan 8, 2027",
+    due: "Jan 8",
     waits: { party: "Brightline Internet", asked: "Dec 12" },
     bucket: "month_1",
   },
   {
     project: "Move in",
     title: "Return the old keys",
-    firmDue: "Feb 28, 2027",
+    firmDue: "Feb 28",
     status: READY,
     who: "Alice",
-    due: "Feb 28, 2027",
+    due: "Feb 28",
     bucket: "later",
   },
   {
@@ -307,7 +310,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Label every box by room",
     status: UNDERWAY,
     who: "Both of us",
-    due: "Feb 14, 2027",
+    due: "Feb 14",
     bucket: "month_2",
   },
   {
@@ -333,7 +336,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Order cabinet handles",
     status: READY,
     who: "Bob",
-    due: "Jan 4, 2027",
+    due: "Jan 4",
     place: "Kitchen",
     bucket: "rest_of_month",
   },
@@ -351,7 +354,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Pick a backsplash tile",
     status: READY,
     who: "Both of us",
-    due: "Jan 12, 2027",
+    due: "Jan 12",
     place: "Kitchen",
     bucket: "month_1",
   },
@@ -378,7 +381,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Send photos of every fix to the insurer",
     status: AFTER,
     who: "Alice",
-    due: "Jan 8, 2027",
+    due: "Jan 8",
     waits: { after: "Get the insurer's list of fixes" },
     bucket: "month_1",
   },
@@ -415,7 +418,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Service the furnace",
     status: READY,
     who: "Warmway Heating",
-    due: "Jan 6, 2027",
+    due: "Jan 6",
     place: "Basement",
     bucket: "month_1",
   },
@@ -432,7 +435,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Seal the window wells",
     status: READY,
     who: "Bob",
-    due: "Apr 20, 2027",
+    due: "Apr 20",
     place: "Basement",
     bucket: "later",
   },
@@ -466,7 +469,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Mark the property line",
     status: READY,
     who: "Bob",
-    due: "Mar 2, 2027",
+    due: "Mar 2",
     place: "Yard",
     bucket: "later",
   },
@@ -510,13 +513,13 @@ const BUCKETS: {
     key: "month_1",
     label: "January",
     color: "neutral",
-    meta: "Jan 1, 2027 – Jan 31, 2027",
+    meta: "Jan 1 – Jan 31",
   },
   {
     key: "month_2",
     label: "February",
     color: "neutral",
-    meta: "Feb 1, 2027 – Feb 28, 2027",
+    meta: "Feb 1 – Feb 28",
   },
   { key: "later", label: "Later", color: "neutral", meta: "", folded: true },
   {
@@ -631,7 +634,7 @@ function toggleOf(
   };
 }
 
-/** A day's words ("Dec 9", "Jan 6, 2027") as a sortable day, Dec 17 being today; null for none. */
+/** A day's words ("Dec 9", "Jan 6") as a sortable day, Dec 17 being today; null for none. */
 function dayOf(due: Words | undefined): number | null {
   const words = typeof due === "string" ? due : due?.text;
   if (!words) return null;
@@ -763,6 +766,8 @@ export interface ListOptions {
   pages?: number;
   /** Rows in place of the built ones. */
   tasks?: TaskSpec[];
+  /** The record the read is narrowed to, by its id: a project's steps, a party's work. */
+  scope?: { project?: string; party?: string; place?: string; phase?: string };
 }
 
 const TASK_VIEWS: ViewOut[] = [
@@ -799,6 +804,7 @@ const TASK_SORTS: SortOut[] = [
 /** The columns each grouping makes the same in every group. */
 const TASK_GROUPED: Record<string, string[]> = {
   project: ["project", "phase"],
+  steps: ["project", "phase"],
   phase: ["phase"],
   status: ["status"],
   who: ["who"],
@@ -852,6 +858,8 @@ function taskGroupKey(groupBy: string, spec: TaskSpec): string {
     }
     case "none":
       return "none";
+    case "steps":
+      return spec.done ? "done" : projectId(spec.project);
     default:
       return projectId(spec.project);
   }
@@ -956,6 +964,22 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
           add_allowed: true,
         }),
       ];
+    case "steps": {
+      // The project's open steps in an Open group, with its Add row, then Done folded.
+      const title = specs[0]?.project ?? "";
+      const key = projectId(title);
+      return [
+        group(key, "Open", count(key), {
+          color: projectColor(title),
+          add_label: "Add task",
+          add_allowed: true,
+          add_defaults: { parent_id: key },
+        }),
+        ...(count("done")
+          ? [group("done", "Done", count("done"), { folded: true })]
+          : []),
+      ];
+    }
     default:
       return [...new Set(specs.map((s) => s.project))].map((title) => {
         const key = projectId(title);
@@ -991,13 +1015,40 @@ function houseTasks(size: number | undefined): TaskSpec[] {
   });
 }
 
+/** A project's steps: one view, its open steps in Order, then its done ones. */
+const STEPS_VIEW: ViewOut = {
+  key: "steps",
+  label: "Steps",
+  count: null,
+  sort: "order",
+  group: "steps",
+};
+
+/** The house's tasks the scope narrows to: a project's, a party's or a place's. */
+function scoped(specs: TaskSpec[], scope: ListOptions["scope"]): TaskSpec[] {
+  if (scope?.project) {
+    return specs.filter((t) => projectId(t.project) === scope.project);
+  }
+  if (scope?.party) {
+    return specs.filter((t) => t.who && partyId(t.who) === scope.party);
+  }
+  if (scope?.place) {
+    return specs.filter((t) => t.place && placeId(t.place) === scope.place);
+  }
+  return specs;
+}
+
 /** A Tasks read of the invented house: grouped by project unless `group` says otherwise. */
 function tasksRead(options: ListOptions): ListResponse {
-  const view =
-    TASK_VIEWS.find((v) => v.key === (options.view ?? "open")) ?? TASK_VIEWS[0];
+  const steps = !!options.scope?.project;
+  const views = steps ? [STEPS_VIEW] : TASK_VIEWS;
+  const view = views.find((v) => v.key === options.view) ?? views[0];
   const groupBy = options.group ?? view.group;
   const sort = options.sort ?? view.sort;
-  const specs = options.tasks ?? houseTasks(options.size);
+  const specs = scoped(
+    options.tasks ?? houseTasks(options.size),
+    options.scope,
+  );
   // By date sorts by its dates alone.
   const sorts =
     view.key === "by_date"
@@ -1039,7 +1090,7 @@ function tasksRead(options: ListOptions): ListResponse {
         column("title", "Task", "title", null, 240, null),
         column("status", "Status", "status", 104, 96, null),
         column("who", "Who", "who", 176, 120, 5),
-        column("due", "Due", "date", 120, 80, null),
+        column("due", "Due", "date", 128, 80, null),
         column("waits", "Waits on", "text", 240, 160, 3),
         column("place", "Place", "text", 116, 96, 2),
         column("project", "Project", "text", 150, 120, 4),
@@ -1056,7 +1107,7 @@ function tasksRead(options: ListOptions): ListResponse {
     total: all.length,
     next_cursor: loaded.length < all.length ? String(loaded.length) : null,
     controls: {
-      views: TASK_VIEWS.map((v) =>
+      views: views.map((v) =>
         options.size && (v.key === "open" || v.key === "by_date")
           ? { ...v, count: all.length }
           : v,
@@ -1067,6 +1118,7 @@ function tasksRead(options: ListOptions): ListResponse {
         view.key === "by_date"
           ? [{ key: "date", label: "Date" }]
           : [
+              ...(steps ? [{ key: "steps", label: "Steps" }] : []),
               { key: "project", label: "Project" },
               { key: "phase", label: "Phase" },
               { key: "status", label: "Status" },
@@ -1125,7 +1177,12 @@ function tasksRead(options: ListOptions): ListResponse {
         ? `Sorted by ${TASK_SORTS.find((s) => s.key === sort)?.label ?? sort}`
         : null,
     empty: {
-      title: q || Object.keys(active).length ? "No matches" : "No open tasks",
+      title:
+        q || Object.keys(active).length
+          ? "No matches"
+          : steps
+            ? "No steps"
+            : "No open tasks",
     },
   };
 }
@@ -1177,7 +1234,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: UNDERWAY,
     health: AT_RISK,
     who: "Bob",
-    due: "Feb 20, 2027",
+    due: "Feb 20",
     waits: "Book a start date",
     place: "Roof +1",
     priority: "Must",
@@ -1189,7 +1246,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: UNDERWAY,
     health: ON_TRACK,
     who: "Alice",
-    due: "Feb 20, 2027",
+    due: "Feb 20",
     place: "Driveway",
     priority: "Must",
     phase: "Move-in",
@@ -1200,7 +1257,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: UNDERWAY,
     health: ON_TRACK,
     who: "Alice",
-    due: "Feb 27, 2027",
+    due: "Feb 27",
     waits: "Countertop",
     place: "Kitchen",
     priority: "Should",
@@ -1212,7 +1269,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: NOT_STARTED,
     health: UNKNOWN,
     who: "Bob",
-    due: "Jan 10, 2027",
+    due: "Jan 10",
     priority: "Should",
     phase: "Move-in",
   },
@@ -1221,7 +1278,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: NOT_STARTED,
     health: UNKNOWN,
     who: "Both of us",
-    due: "Jan 12, 2027",
+    due: "Jan 12",
     waits: "Bedroom colors",
     place: "Bedrooms",
     priority: "Could",
@@ -1242,7 +1299,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: NOT_STARTED,
     health: UNKNOWN,
     who: "Bob",
-    due: "Mar 15, 2027",
+    due: "Mar 15",
     place: "Bedrooms +3",
     priority: "Should",
     phase: "After the refinance",
@@ -1299,7 +1356,11 @@ function projectsRead(options: ListOptions): ListResponse {
     { key: "done", label: "Done", count: 2, sort: "closed", group: "none" },
   ];
   const sort = options.sort ?? "order";
-  const rows = HOUSE_PROJECTS.map((p, i): RowOut => {
+  const phase = options.scope?.phase;
+  const projects = phase
+    ? HOUSE_PROJECTS.filter((p) => phaseId(p.phase) === phase)
+    : HOUSE_PROJECTS;
+  const rows = projects.map((p, i): RowOut => {
     const id = recordId(p.title, `project-${String(i + 1).padStart(4, "0")}`);
     const cells: Record<string, CellOut | undefined> = {
       title: { text: p.title },
@@ -1366,10 +1427,10 @@ function projectsRead(options: ListOptions): ListResponse {
         column("status", "Status", "status", 104, 96, null),
         column("health", "Health", "status", 104, 96, 3),
         column("who", "Who", "who", 176, 120, null),
-        column("due", "Due", "date", 120, 80, null),
-        column("waits", "Waits on", "text", 240, 160, 2),
+        column("due", "Due", "date", 128, 80, null),
+        column("waits", "Waits on", "text", 240, 160, 4),
         column("place", "Place", "text", 116, 96, 1),
-        column("priority", "Priority", "text", 96, 80, 4),
+        column("priority", "Priority", "text", 96, 80, 2),
         column("phase", "Phase", "text", 110, 96, 5),
         column("progress", "Progress", "progress", 116, 104, null),
         column("next", "Next", "text", 210, 160, 6, { hidden: true }),
@@ -1540,12 +1601,25 @@ function decisionsRead(options: ListOptions): ListResponse {
 
 /** A list read of the invented house for a Home table. */
 export function listRead(
-  kind: "tasks" | "projects" | "decisions",
+  kind: ListResponse["kind"],
   options: ListOptions = {},
 ): ListResponse {
-  if (kind === "projects") return projectsRead(options);
-  if (kind === "decisions") return decisionsRead(options);
-  return tasksRead(options);
+  switch (kind) {
+    case "projects":
+      return projectsRead(options);
+    case "decisions":
+      return decisionsRead(options);
+    case "parties":
+      return partiesRead();
+    case "places":
+      return placesRead();
+    case "captures":
+      return capturesRead();
+    case "review":
+      return reviewRead();
+    default:
+      return tasksRead(options);
+  }
 }
 
 /** The read with one row changed, as a refetch after a write brings it. */
@@ -1583,5 +1657,704 @@ export function nextPage(read: ListResponse, full: ListResponse): ListResponse {
     ...full,
     rows: full.rows.slice(0, loaded),
     next_cursor: loaded < full.rows.length ? String(loaded) : null,
+  };
+}
+
+/** The counts read as the server sends it: a figure and attention for Needs you alone. */
+export function countsRead(needsYou = 7): PageCountOut[] {
+  return [
+    { page: "needs_you", count: needsYou, attention: needsYou > 0 },
+    ...(
+      [
+        "projects",
+        "tasks",
+        "decisions",
+        "people",
+        "places",
+        "captures",
+        "review",
+      ] as const
+    ).map((page) => ({ page, count: null, attention: false })),
+  ];
+}
+
+// -- People and firms, Places, Captures, Agent changes, Needs you --
+
+/** A row of one of the read's simpler lists: its cells by column key, with words. */
+type Cells = Record<string, Words | CellOut | undefined>;
+
+function cellsOf(cells: Cells): Record<string, CellOut> {
+  const out: Record<string, CellOut> = {};
+  for (const [key, words] of Object.entries(cells)) {
+    if (words === undefined) continue;
+    out[key] = typeof words === "string" ? { text: words } : (words as CellOut);
+  }
+  return out;
+}
+
+function simpleRow(
+  type: RowOut["type"],
+  id: string,
+  group_key: string,
+  cells: Cells,
+  linked = true,
+): RowOut {
+  const kind = type === "party" || type === "place" ? type : "task";
+  return {
+    id,
+    type,
+    link: linked ? { kind, id } : null,
+    group_key,
+    cells: cellsOf(cells),
+  };
+}
+
+/** An action button of a row, its target the row's own record or change. */
+const rowAction = (key: ActionOut["key"], label: string, id: string) => ({
+  actions: [{ key, label, target_id: id, primary: false }] as ActionOut[],
+});
+
+/** A list read from its parts; every view the read has is listed, the first shown. */
+function simpleRead(
+  kind: ListResponse["kind"],
+  parts: {
+    views: ViewOut[];
+    columns: ColumnOut[];
+    groups: GroupOut[];
+    rows: RowOut[];
+    group: string;
+    group_bys: { key: string; label: string }[];
+    sorts: SortOut[];
+    grouped: string[];
+    empty: string;
+  },
+): ListResponse {
+  const view = parts.views[0];
+  return {
+    kind,
+    view: view.key,
+    q: null,
+    sort: view.sort,
+    group: parts.group,
+    columns: finish(parts.columns, parts.sorts, parts.grouped),
+    groups: parts.groups,
+    rows: parts.rows,
+    total: parts.rows.length,
+    next_cursor: null,
+    controls: {
+      views: parts.views,
+      sorts: parts.sorts,
+      group_bys: parts.group_bys,
+      filters: [],
+    },
+    is_order: false,
+    sorted_words: null,
+    empty: { title: parts.empty },
+  };
+}
+
+const avatar = (who: Who) => ({ avatar: avatarOf(who) });
+
+/** People and firms of the invented house, grouped by kind. */
+function partiesRead(): ListResponse {
+  const firm = (
+    name: string,
+    trade: string | undefined,
+    work: string | undefined,
+    waits: Words | undefined,
+    projects: string | undefined,
+    other?: string,
+  ): Cells => ({
+    title: { text: name, ...avatar(name), ...(other ? { detail: other } : {}) },
+    kind: "Firm",
+    trade,
+    open_work: work,
+    waits,
+    projects,
+  });
+  const rows = [
+    simpleRow("party", partyId("Alice"), "person", {
+      title: { text: "Alice", ...avatar("Alice") },
+      kind: "Person",
+      open_work: "14",
+      projects: "Insurance fixes, Utilities and accounts, Kitchen +4",
+    }),
+    simpleRow("party", partyId("Bob"), "person", {
+      title: { text: "Bob", ...avatar("Bob") },
+      kind: "Person",
+      open_work: "11",
+      projects: "Roof, Move in, Back fence +2",
+    }),
+    simpleRow(
+      "party",
+      partyId("Summit Roofing"),
+      "firm",
+      firm(
+        "Summit Roofing",
+        "Roofing",
+        "5",
+        late("Book a start date"),
+        "Roof, Gutters, Solar",
+        "Summit Roofing and Gutters",
+      ),
+    ),
+    simpleRow(
+      "party",
+      partyId("Pine Street Plumbing"),
+      "firm",
+      firm(
+        "Pine Street Plumbing",
+        "Plumbing",
+        "1",
+        "Fix the drip under the kitchen sink",
+        "Kitchen",
+      ),
+    ),
+    simpleRow(
+      "party",
+      partyId("Fiberline Internet"),
+      "firm",
+      firm(
+        "Fiberline Internet",
+        undefined,
+        "1",
+        "Set up internet",
+        "Utilities and accounts",
+      ),
+    ),
+    simpleRow("party", partyId("City building office"), "agency", {
+      ...firm(
+        "City building office, permits and inspections desk at the county annex",
+        "Permits and inspections",
+        "2",
+        undefined,
+        "Roof, Insurance fixes",
+      ),
+      kind: "Agency",
+    }),
+    simpleRow("party", partyId("Mail reader"), "agent", {
+      title: {
+        text: "Mail reader",
+        avatar: { initials: "M", tone: "agent" },
+      },
+      kind: "Agent",
+      trade: "Reads our house email",
+    }),
+  ];
+  const kinds: [string, string, string][] = [
+    ["person", "People", "Add person"],
+    ["firm", "Firms", "Add firm"],
+    ["agency", "Agencies", "Add agency"],
+    ["agent", "Agents", "Add agent"],
+  ];
+  return simpleRead("parties", {
+    views: [
+      {
+        key: "all",
+        label: "All",
+        count: rows.length,
+        sort: "title",
+        group: "kind",
+      },
+      {
+        key: "waiting",
+        label: "Waiting on",
+        count: 3,
+        sort: "asked",
+        group: "none",
+      },
+      {
+        key: "working",
+        label: "With work",
+        count: 6,
+        sort: "title",
+        group: "kind",
+      },
+    ],
+    columns: [
+      column("title", "Name", "title", null, 240, null),
+      column("kind", "Kind", "text", 96, 80, 4),
+      column("trade", "Trade", "text", 160, 120, 3),
+      column("open_work", "Open work", "count", 96, 80, null, { align: "end" }),
+      column("waits", "Waiting", "text", 240, 160, 2),
+      column("projects", "Projects", "text", 240, 160, 1),
+      column("reach_by", "Reach by", "text", 180, 120, 5, { hidden: true }),
+      column("member_of", "Part of", "text", 160, 120, 6, { hidden: true }),
+      column("referred_by", "Referred by", "text", 160, 120, 7, {
+        hidden: true,
+      }),
+      column("license", "License", "text", 160, 120, 8, { hidden: true }),
+    ],
+    groups: kinds.map(([key, label, add]) =>
+      group(key, label, rows.filter((r) => r.group_key === key).length, {
+        add_label: add,
+        add_allowed: true,
+        add_defaults: { kind: key },
+      }),
+    ),
+    rows,
+    group: "kind",
+    group_bys: [
+      { key: "kind", label: "Kind" },
+      { key: "none", label: "None" },
+    ],
+    sorts: [asc("title", "Name"), desc("open_work", "Open work")],
+    grouped: ["kind"],
+    empty: "No people or firms",
+  });
+}
+
+/** The places of the invented house, grouped by the place each is part of. */
+function placesRead(): ListResponse {
+  const place = (
+    name: string,
+    partOf: string,
+    firms?: string,
+    work?: string,
+    projects?: string,
+  ) =>
+    simpleRow("place", placeId(name), partOf ? placeId(partOf) : "top", {
+      title: {
+        text: name,
+        avatar: { initials: name.charAt(0), tone: "place" },
+      },
+      part_of: partOf || undefined,
+      firms,
+      open_work: work,
+      projects,
+    });
+  const rows = [
+    place("Garage", "", undefined, "1", "Garage workshop"),
+    place("Whole house", "", undefined, "3", "Insurance fixes"),
+    place(
+      "Kitchen",
+      "Whole house",
+      "Northfield Cabinet Co, Ridgeline Carpentry, Brightline Electric, Pine Street Plumbing",
+      "6",
+      "Kitchen",
+    ),
+    place("Hallways", "Whole house"),
+    place(
+      "Primary bedroom closet and the crawl space behind it",
+      "Whole house",
+      undefined,
+      "1",
+      "Paint the bedrooms",
+    ),
+    place("Back fence", "Yard", "Oak Fence Co", "2", "Back fence"),
+    place("Driveway", "Yard", undefined, "1", "Roof"),
+  ];
+  const parents: [string, string][] = [
+    ["top", "Not part of another place"],
+    [placeId("Whole house"), "Whole house"],
+    [placeId("Yard"), "Yard"],
+  ];
+  return simpleRead("places", {
+    views: [
+      {
+        key: "all",
+        label: "All",
+        count: rows.length,
+        sort: "title",
+        group: "part_of",
+      },
+      {
+        key: "with_work",
+        label: "With work",
+        count: 6,
+        sort: "title",
+        group: "part_of",
+      },
+    ],
+    columns: [
+      column("title", "Place", "title", null, 240, null),
+      column("part_of", "Part of", "text", 160, 120, 3),
+      column("firms", "Firms", "text", 240, 160, 2),
+      column("open_work", "Open work", "count", 96, 80, null, { align: "end" }),
+      column("projects", "Projects", "text", 240, 160, 1),
+      column("other_names", "Other names", "text", 180, 120, 4, {
+        hidden: true,
+      }),
+    ],
+    groups: parents.map(([key, label]) =>
+      group(key, label, rows.filter((r) => r.group_key === key).length, {
+        add_label: "Add place",
+        add_allowed: true,
+        add_defaults: key === "top" ? {} : { part_of_id: key },
+      }),
+    ),
+    rows,
+    group: "part_of",
+    group_bys: [
+      { key: "part_of", label: "Part of" },
+      { key: "none", label: "None" },
+    ],
+    sorts: [asc("title", "Place"), desc("open_work", "Open work")],
+    grouped: ["part_of"],
+    empty: "No places",
+  });
+}
+
+/** The captures to file of the invented house, Alice's, then Bob's folded. */
+function capturesRead(): ListResponse {
+  const capture = (text: string, whose: "Alice" | "Bob", day: string) => {
+    const id = idOf(5, text);
+    return simpleRow(
+      "capture",
+      id,
+      whose === "Alice" ? IDS.alice : IDS.bob,
+      {
+        title: { text, title: text },
+        whose: { text: whose, ...avatar(whose) },
+        captured: day,
+        actions: {
+          actions: [
+            { key: "file", label: "File", target_id: id, primary: true },
+            { key: "dismiss", label: "Dismiss", target_id: id, primary: false },
+          ],
+        },
+      },
+      false,
+    );
+  };
+  const rows = [
+    capture("Ask Summit if they haul away the old shingles", "Alice", "Dec 10"),
+    capture(
+      "We should ask whether the city wants the handrail drawings before or after the roof permit, and whether Summit can bring them",
+      "Alice",
+      "Dec 14",
+    ),
+    capture("Drip under the kitchen sink?", "Bob", "Dec 11"),
+  ];
+  return simpleRead("captures", {
+    views: [
+      {
+        key: "to_file",
+        label: "To file",
+        count: 3,
+        sort: "newest",
+        group: "whose",
+      },
+      {
+        key: "filed",
+        label: "Filed",
+        count: 4,
+        sort: "handled",
+        group: "none",
+      },
+      {
+        key: "dismissed",
+        label: "Dismissed",
+        count: 1,
+        sort: "handled",
+        group: "none",
+      },
+    ],
+    columns: [
+      column("title", "Capture", "title", null, 240, null),
+      column("whose", "Whose", "who", 150, 120, 2),
+      column("captured", "Captured", "date", 92, 80, 1),
+      column("actions", "", "actions", 168, 168, null),
+    ],
+    groups: [
+      group(IDS.alice, "Alice", 2),
+      group(IDS.bob, "Bob", 1, { folded: true }),
+    ],
+    rows,
+    group: "whose",
+    group_bys: [
+      { key: "whose", label: "Whose" },
+      { key: "none", label: "None" },
+    ],
+    sorts: [desc("newest", "Captured")],
+    grouped: ["whose"],
+    empty: "Nothing to file",
+  });
+}
+
+/** The agent changes on Alice's items, by day, a run folded in its own group. */
+function reviewRead(): ListResponse {
+  const change = (
+    group: string,
+    title: string,
+    what: string,
+    by: string,
+    source: string,
+    why: string,
+    more: Cells = {},
+  ) => {
+    const id = idOf(4, title + what);
+    return simpleRow("change", id, group, {
+      title,
+      what,
+      who: { text: by, avatar: { initials: by.charAt(0), tone: "agent" } },
+      source,
+      why: { text: why, title: why },
+      when: group === "today" ? "Dec 17" : "Dec 16",
+      actions: rowAction("undo", "Undo", id),
+      ...more,
+    });
+  };
+  const rows = [
+    change(
+      "today",
+      "Book movers",
+      "Booked Feb 20",
+      "Mail reader",
+      "email from Two Rivers Moving",
+      "Movers confirmed by email",
+    ),
+    change(
+      "today",
+      "Ask the city whether the back-steps handrail needs its own permit or can ride on the roof permit",
+      "Waits on City building office, asked Dec 10",
+      "Alice's agent",
+      "chat",
+      "Alice asked to track the permit",
+    ),
+    change(
+      "yesterday",
+      "Kitchen",
+      "Priority Should",
+      "Alice's agent",
+      "chat",
+      "Roof first, kitchen after the move",
+      { now: { text: "Must", tone: "warning" }, actions: undefined },
+    ),
+    change(
+      "yesterday",
+      "Two Rivers Moving",
+      "Added with Kind Firm · Trade Moving",
+      "Mail reader",
+      "email from Two Rivers Moving",
+      "Named in the moving quote",
+      { actions: undefined },
+    ),
+    change(
+      "run",
+      "Roof",
+      "Phase Move-in",
+      "planner",
+      "chat",
+      "Sort the tracker into phases",
+    ),
+  ];
+  return simpleRead("review", {
+    views: [
+      {
+        key: "mine",
+        label: "Mine",
+        count: null,
+        sort: "newest",
+        group: "when",
+      },
+      { key: "all", label: "All", count: null, sort: "newest", group: "when" },
+    ],
+    columns: [
+      column("title", "Record", "title", null, 240, null),
+      column("what", "Change", "text", 240, 180, null),
+      column("now", "Now", "text", 140, 100, null),
+      column("who", "By", "who", 150, 120, 3),
+      column("source", "Source", "text", 180, 120, 1),
+      column("why", "Why", "text", 240, 160, 2),
+      column("when", "When", "date", 92, 80, 4),
+      column("actions", "", "actions", 140, 140, null),
+    ],
+    groups: [
+      group("today", "Today", 2),
+      group("yesterday", "Yesterday", 2),
+      group("run", "Sort the tracker into phases", 1, {
+        color: "warning",
+        meta: "Dec 7, 9:12–9:31",
+        folded: true,
+      }),
+    ],
+    rows,
+    group: "when",
+    group_bys: [
+      { key: "when", label: "When" },
+      { key: "who", label: "By" },
+      { key: "record", label: "Record" },
+      { key: "none", label: "None" },
+    ],
+    sorts: [desc("newest", "When")],
+    grouped: ["when"],
+    empty: "No agent changes on Alice's items",
+  });
+}
+
+/** What needs Alice now, in its four sections; with `empty`, none. */
+export function needsRead({ empty = false } = {}): NeedsYouResponse {
+  const tasks = HOUSE_TASKS;
+  const task = (title: string, why?: string) => {
+    const spec = tasks.find((t) => t.title === title) as TaskSpec;
+    const row = taskRow(spec, "to_do", recordId(title, idOf(3, title)));
+    return {
+      ...row,
+      cells: {
+        ...row.cells,
+        when: row.cells?.due ?? { text: "" },
+        ...(why ? { why: { text: why } } : {}),
+      },
+    };
+  };
+  const proposal = task("Insulate the attic while the roof is open");
+  const decision = (
+    title: string,
+    who: Who,
+    when: string | undefined,
+    why: string,
+    status: string,
+  ) =>
+    simpleRow("decision", recordId(title, idOf(2, title)), "to_decide", {
+      check: { value: "open" },
+      title,
+      status: { text: status, tone: "warning" },
+      who: { text: who, ...avatar(who) },
+      when,
+      why,
+      project: title === "Countertop" ? "Kitchen" : "Roof",
+    });
+  const sections: SectionOut[] = [
+    {
+      key: "to_do",
+      title: "To do",
+      count: 4,
+      color: "primary",
+      meta: null,
+      more: null,
+      rows: [
+        task("Book a start date", "Asked Dec 2"),
+        task(
+          "Send photos of every fix to the insurer",
+          "After: Get the insurer's list of fixes",
+        ),
+        {
+          ...proposal,
+          can_complete: false,
+          toggle: null,
+          cells: {
+            ...proposal.cells,
+            actions: {
+              actions: [
+                {
+                  key: "yes",
+                  label: "Yes",
+                  target_id: proposal.id,
+                  primary: true,
+                  defaults: { status: "open" },
+                  expect_status: "proposed",
+                },
+                {
+                  key: "no",
+                  label: "No",
+                  target_id: proposal.id,
+                  primary: false,
+                  defaults: { status: "dropped" },
+                  expect_status: "proposed",
+                },
+              ],
+            },
+          },
+        },
+        task(
+          "Ask the city whether the back-steps handrail needs its own permit or can ride on the roof permit",
+          "City building office · asked Dec 10",
+        ),
+      ],
+    },
+    {
+      key: "to_decide",
+      title: "To decide",
+      count: 2,
+      color: "warning",
+      meta: "1 more waits on other items",
+      more: null,
+      rows: [
+        decision("Countertop", "Alice", "Dec 20", "2 tasks wait", "To decide"),
+        decision(
+          "Roof color",
+          "Both of us",
+          undefined,
+          "Bob chose White",
+          "Your move",
+        ),
+      ],
+    },
+    {
+      key: "captures_to_file",
+      title: "Captures to file",
+      count: 1,
+      color: "neutral",
+      meta: null,
+      more: null,
+      rows: [
+        simpleRow(
+          "capture",
+          idOf(5, "Drip under the kitchen sink?"),
+          "captures_to_file",
+          {
+            title: {
+              text: "Drip under the kitchen sink?",
+              title: "Drip under the kitchen sink?",
+            },
+            who: { text: "Bob's", ...avatar("Bob") },
+            when: "Dec 11",
+            actions: rowAction(
+              "file",
+              "File",
+              idOf(5, "Drip under the kitchen sink?"),
+            ),
+          },
+          false,
+        ),
+      ],
+    },
+    {
+      key: "agent_changes",
+      title: "Agent changes",
+      count: 7,
+      color: "neutral",
+      meta: null,
+      more: { label: "See all", list: "review", query: {} },
+      rows: [
+        {
+          ...simpleRow("run", idOf(4, "run"), "agent_changes", {
+            title: "Sort the tracker into phases",
+            who: { text: "planner", avatar: { initials: "P", tone: "agent" } },
+            when: "Dec 7",
+            why: "40 changes",
+          }),
+          link: { kind: "review", id: idOf(4, "run"), group: "run" },
+        },
+        simpleRow("change", idOf(4, "Book movers"), "agent_changes", {
+          title: "Book movers",
+          who: {
+            text: "Mail reader",
+            avatar: { initials: "M", tone: "agent" },
+          },
+          when: "Dec 8",
+          why: "Booked Feb 20",
+          project: "Move in",
+          actions: rowAction("undo", "Undo", idOf(4, "Book movers")),
+        }),
+      ],
+    },
+  ];
+  return {
+    imported: empty ? null : "12 statuses unchecked since the Dec 1 import",
+    q: null,
+    columns: [
+      column("check", "", "check", 36, 36, null),
+      column("title", "What", "title", null, 240, null),
+      column("status", "Status", "status", 104, 96, null),
+      column("who", "Who", "who", 150, 120, 2),
+      column("when", "When", "date", 92, 80, null),
+      column("why", "Why", "text", 240, 160, null),
+      column("project", "Project", "text", 150, 120, 1),
+      column("actions", "", "actions", 112, 112, null),
+    ],
+    sections: empty ? [] : sections,
+    empty: { title: "Nothing needs Alice now" },
   };
 }

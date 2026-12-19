@@ -1,6 +1,7 @@
 """v1.20.1: the Home reads, one per page, each worded on the server."""
 
 from datetime import UTC, datetime, timedelta
+import re
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -748,8 +749,9 @@ async def test_needs_you_offers_no_undo_for_a_party_an_agent_added() -> None:
         needs = (await client.get("/api/v1/home/needs-you", auth=w.auth)).json()
         agent = next(s for s in needs["sections"] if s["key"] == "agent_changes")
         [row] = agent["rows"]
-        assert row["cells"]["actions"]["text"] == "Added"
-        assert "actions" not in row["cells"]["actions"]
+        actions = row["cells"].get("actions") or {}
+        assert not (actions.get("text"))
+        assert not (actions.get("actions"))
         assert agent["more"] is None
 
 
@@ -1033,7 +1035,7 @@ async def test_needs_you_sends_no_lead_and_short_words(house: House) -> None:
     assert needs["imported"].startswith("1 status unchecked since the ")
     assert needs["imported"].endswith(" import")
     columns = {c["key"]: c for c in needs["columns"]}
-    assert (columns["why"]["label"], columns["why"]["width"]) == ("Why", 200)
+    assert (columns["why"]["label"], columns["why"]["width"]) == ("Why", 240)
     assert (columns["actions"]["width"], columns["actions"]["min_width"]) == (112, 112)
     assert columns["status"]["drop_rank"] is None
     assert columns["project"]["kind"] == "text"
@@ -1255,7 +1257,7 @@ async def test_project_scope_lists_open_steps_then_folded_done(house: House) -> 
     read = await _ok(home, "/tasks", project=roof)
     assert (read["view"], read["group"], read["sort"]) == ("steps", "steps", "order")
     assert [(g["key"], g["label"], g["folded"]) for g in read["groups"]] == [
-        (roof, "Roof", False),
+        (roof, "Open", False),
         ("done", "Done", True),
     ]
     assert read["groups"][0]["add_label"] == "Add task"
@@ -1300,3 +1302,5 @@ async def test_needs_you_counts_and_folds_a_run_whole(home: HomeApi) -> None:
     review = await _ok(home, "/review", view="all")
     [group] = [g for g in review["groups"] if g["key"].startswith("run:")]
     assert group["count"] == 12
+    # When the run was made; its rows name the agent.
+    assert re.fullmatch(r"[A-Z][a-z]{2} \d+, \d+:\d\d\u2013\d+:\d\d", group["meta"])
