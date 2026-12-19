@@ -60,7 +60,7 @@ pnpm generate                           # Orval codegen (refreshes OpenAPI first
 uv run ruff check . --fix && uv run ruff format . && uv run basedpyright src/ && uv run vulture && uv run pytest
 ```
 
-The six e2e specs in `web/e2e/` each name in their header the database (fresh for five), commands, and variables they need; `web/e2e/helpers.ts` gives the login limits to raise. Start Vite with `BROWSER=none` there too.
+The eleven e2e specs in `web/e2e/` each name in their header the database (fresh for eight, none for the three fixture specs), commands, and variables they need; `web/e2e/helpers.ts` gives the login limits to raise. Start Vite with `BROWSER=none` there too.
 
 ## Testing Self-Check (after every implementation)
 
