@@ -21,6 +21,8 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
+import { RecordLinkText } from "../record/RecordLinkText";
+import { isPlainClick } from "../record/record";
 import { DoneCircle } from "./DoneCircle";
 
 /** Where a cell renders: one line in a table row, or a wrapping value in a record's field. */
@@ -65,18 +67,22 @@ function rowTitle(row: RowOut): string {
   return row.cells?.title?.text ?? "";
 }
 
-/** One line that cuts with an ellipsis in a table, and wraps in a field. */
-function line(frame: CellFrame) {
-  return frame === "table" ? "block min-w-0 truncate" : "min-w-0 break-words";
-}
+/** One line that cuts with an ellipsis. */
+const LINE = "block min-w-0 truncate";
 
 function Detail({ cell }: { cell: CellOut }) {
   return cell.detail ? (
-    <span className="text-muted-foreground"> · {cell.detail}</span>
+    <span className="text-muted-foreground">
+      {W["record.detail"]}
+      {cell.detail}
+    </span>
   ) : null;
 }
 
-/** A cell's words and its detail as one line, which cuts at its end. */
+/**
+ * A cell's words and its detail. In a table one line that cuts at its end; in a field
+ * they wrap after the cell's avatar, and linked words open their record.
+ */
 function Words({
   cell,
   frame,
@@ -86,25 +92,72 @@ function Words({
   frame: CellFrame;
   className?: string;
 }) {
+  if (frame === "table") {
+    return (
+      <span className={cn(LINE, className)}>
+        {cell.text}
+        <Detail cell={cell} />
+      </span>
+    );
+  }
   return (
-    <span className={cn(line(frame), className)}>
-      {cell.text}
-      <Detail cell={cell} />
+    <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 break-words">
+      {cell.avatar && (
+        <span className="self-center">
+          <PersonAvatar size="xs" avatar={cell.avatar} />
+        </span>
+      )}
+      <span title={cell.title ?? undefined} className="min-w-0">
+        {cell.link ? (
+          <RecordLinkText link={cell.link} className={className}>
+            {cell.text}
+          </RecordLinkText>
+        ) : (
+          <span className={className}>{cell.text}</span>
+        )}
+        <Detail cell={cell} />
+      </span>
     </span>
   );
 }
 
-/** A bar and its figures, as a row's progress or a group's. */
-export function Progress({ progress }: { progress: ProgressOut }) {
+/** A bar and its figures, as a row's progress, a group's, or a field's at a set width. */
+export function Progress({
+  progress,
+  frame = "table",
+}: {
+  progress: ProgressOut;
+  frame?: CellFrame;
+}) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span aria-hidden className="min-w-0 flex-1">
+      <span
+        aria-hidden
+        className={frame === "table" ? "min-w-0 flex-1" : "w-29"}
+      >
         <ProgressBar size="sm" pct={progress.percent} />
       </span>
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
         {progress.words}
       </span>
     </span>
+  );
+}
+
+/** A decision's diamond, filled once decided. */
+export function Diamond({ done, size }: { done: boolean; size: "sm" | "md" }) {
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          "shrink-0 rotate-45 rounded-xs border-[1.5px]",
+          size === "md" ? "size-3.5" : "size-[11px]",
+          done ? "border-primary bg-primary" : "border-warning",
+        )}
+      />
+      <span className="sr-only">{W["table.decision"]}</span>
+    </>
   );
 }
 
@@ -129,14 +182,7 @@ function LeadMark({ row }: { row: RowOut }) {
   if (row.type === "decision") {
     return (
       <span className="flex size-6 items-center justify-center">
-        <span
-          aria-hidden
-          className={cn(
-            "size-[11px] rotate-45 rounded-xs border-[1.5px]",
-            row.done ? "border-primary bg-primary" : "border-warning",
-          )}
-        />
-        <span className="sr-only">{W["table.decision"]}</span>
+        <Diamond done={!!row.done} size="sm" />
       </span>
     );
   }
@@ -152,19 +198,11 @@ export function AddMark() {
   );
 }
 
-function Title({
-  cell,
-  row,
-  frame,
-}: {
-  cell: CellOut;
-  row: RowOut;
-  frame: CellFrame;
-}) {
+function Title({ cell, row }: { cell: CellOut; row: RowOut }) {
   const actions = useCellActions();
-  const words = frame === "table" ? cellWords(cell) : undefined;
+  const words = cellWords(cell);
   const look = cn(
-    line(frame),
+    LINE,
     row.done
       ? "font-normal text-muted-foreground"
       : row.type === "project"
@@ -173,7 +211,7 @@ function Title({
   );
   const link = row.link;
   const open = (e: MouseEvent) => {
-    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (!link || !isPlainClick(e)) return;
     e.preventDefault();
     actions?.onOpen(link);
   };
@@ -241,8 +279,14 @@ function Actions({
   );
 }
 
-/** A person or firm: their avatar, or an empty one for no one, then the words. */
+/**
+ * A person or firm. In a table their avatar, or an empty one for no one, then the
+ * words; in a field the words with the avatar the cell has.
+ */
 function Who({ cell, frame }: { cell: CellOut; frame: CellFrame }) {
+  const tone = cell.tone ? TONE_TEXT[cell.tone] : "text-foreground";
+  if (frame === "field")
+    return <Words cell={cell} frame={frame} className={tone} />;
   return (
     <span className="flex min-w-0 items-center gap-2">
       {cell.avatar ? (
@@ -253,37 +297,34 @@ function Who({ cell, frame }: { cell: CellOut; frame: CellFrame }) {
           className="size-5.5 shrink-0 rounded-full border border-dashed border-muted-foreground"
         />
       )}
-      <Words
-        cell={cell}
-        frame={frame}
-        className={cell.tone ? TONE_TEXT[cell.tone] : "text-foreground"}
-      />
+      <Words cell={cell} frame={frame} className={tone} />
     </span>
   );
 }
 
 type Renderer = (
   cell: CellOut,
-  row: RowOut,
+  row: RowOut | null,
   frame: CellFrame,
   align: ColumnOut["align"],
 ) => ReactNode;
 
-/** The one map from a cell to its markup, for every frame. */
+/** The one map from a cell to its markup, for every frame. A field has no row. */
 const CELL_RENDERERS: Record<CellKind, Renderer> = {
-  check: (_cell, row) => <LeadMark row={row} />,
-  title: (cell, row, frame) => <Title cell={cell} row={row} frame={frame} />,
+  check: (_cell, row) => row && <LeadMark row={row} />,
+  title: (cell, row) => row && <Title cell={cell} row={row} />,
   status: (cell) =>
     cell.text ? (
       <ToneBadge tone={cell.tone ?? "muted"}>{cell.text}</ToneBadge>
     ) : null,
   who: (cell, _row, frame) => <Who cell={cell} frame={frame} />,
+  // Figures line up in a table's column; a field's are proportional, as its words are.
   date: (cell, _row, frame) => (
     <Words
       cell={cell}
       frame={frame}
       className={cn(
-        "tabular-nums",
+        frame === "table" && "tabular-nums",
         cell.tone === "destructive"
           ? "font-semibold text-destructive-muted-foreground"
           : cell.tone === "warning"
@@ -292,34 +333,31 @@ const CELL_RENDERERS: Record<CellKind, Renderer> = {
       )}
     />
   ),
+  // Untoned words are muted in a table and take the field's color in a field.
   text: (cell, _row, frame) => (
     <Words
       cell={cell}
       frame={frame}
-      className={TONE_TEXT[cell.tone ?? "muted"]}
+      className={cn(
+        cell.tone ? TONE_TEXT[cell.tone] : frame === "table" && TONE_TEXT.muted,
+      )}
     />
   ),
-  progress: (cell) =>
-    cell.progress ? <Progress progress={cell.progress} /> : null,
+  progress: (cell, _row, frame) =>
+    cell.progress ? <Progress progress={cell.progress} frame={frame} /> : null,
   count: (cell, _row, frame, align) => (
     <Words
       cell={cell}
       frame={frame}
-      className={cn("tabular-nums", align === "end" && "text-right")}
+      className={cn(
+        frame === "table" && "tabular-nums",
+        align === "end" && "text-right",
+      )}
     />
   ),
-  actions: (cell, row, frame) => (
-    <Actions cell={cell} row={row} frame={frame} />
-  ),
+  actions: (cell, row, frame) =>
+    row && <Actions cell={cell} row={row} frame={frame} />,
 };
-
-/** A field's kind when no column names it: from what its cell holds. */
-function kindOf(cell: CellOut): CellKind {
-  if (cell.progress) return "progress";
-  if (cell.actions?.length) return "actions";
-  if (cell.avatar) return "who";
-  return "text";
-}
 
 /** Whether a cell has anything to show. */
 function hasValue(cell: CellOut | undefined, kind: CellKind): boolean {
@@ -331,20 +369,20 @@ function hasValue(cell: CellOut | undefined, kind: CellKind): boolean {
 }
 
 /**
- * A cell's markup: in a table by its column, in a record's field by what it holds.
- * A cell with no value is nothing in a table and a muted dash in a field.
+ * A cell's markup by its kind: a table row's by its column, a record's field by the
+ * field's kind. A cell with no value is nothing in a table and a muted dash in a field.
  */
 export function renderCell(
   cell: CellOut | undefined,
-  row: RowOut,
+  row: RowOut | null,
   frame: CellFrame,
-  column?: Pick<ColumnOut, "kind" | "align">,
+  column: Pick<ColumnOut, "kind"> & Partial<Pick<ColumnOut, "align">>,
 ): ReactNode {
-  const kind = column?.kind ?? (cell ? kindOf(cell) : "text");
+  const { kind } = column;
   if (!hasValue(cell, kind)) {
     return frame === "field" ? (
       <span className="text-muted-foreground">{W["record.empty_value"]}</span>
     ) : null;
   }
-  return CELL_RENDERERS[kind](cell ?? {}, row, frame, column?.align ?? "start");
+  return CELL_RENDERERS[kind](cell ?? {}, row, frame, column.align ?? "start");
 }

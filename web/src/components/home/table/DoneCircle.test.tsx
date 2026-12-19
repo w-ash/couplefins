@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DoneCircle } from "./DoneCircle";
 
-const DONE = { label: "Done", run: () => {} };
+const DONE = { label: "Mark done", run: () => {} };
 const REOPEN = { label: "Reopen", run: () => {} };
 
 describe("DoneCircle", () => {
@@ -12,7 +12,7 @@ describe("DoneCircle", () => {
       <DoneCircle size={18} done={false} title="Fix the gate" toggle={DONE} />,
     );
     expect(
-      screen.getByRole("button", { name: "Done: Fix the gate" }),
+      screen.getByRole("button", { name: "Mark done: Fix the gate" }),
     ).not.toHaveAttribute("aria-pressed");
     rerender(
       <DoneCircle size={18} done title="Fix the gate" toggle={REOPEN} />,
@@ -29,14 +29,14 @@ describe("DoneCircle", () => {
         size={24}
         done={false}
         title="Fix the gate"
-        toggle={{ label: "Done", run }}
+        toggle={{ label: "Mark done", run }}
       />,
     );
     await userEvent.click(screen.getByRole("button"));
     expect(run).toHaveBeenCalledOnce();
   });
 
-  it("marks a saving toggle busy and keeps its look", () => {
+  it("marks a saving toggle busy: faded at its size, with the progress cursor", () => {
     render(
       <DoneCircle
         size={18}
@@ -50,9 +50,12 @@ describe("DoneCircle", () => {
       name: "Reopen: Fix the gate",
     });
     expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveClass("cursor-progress", "size-6");
     expect(button.firstElementChild).toHaveClass(
       "bg-primary",
       "border-primary",
+      "opacity-50",
+      "size-4.5",
     );
   });
 

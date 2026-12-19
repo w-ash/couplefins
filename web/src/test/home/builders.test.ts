@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { listRead } from "./builders";
+import { decisionRecord, projectRecord, taskRecord } from "./record-builders";
 
 const house = listRead("tasks");
 const rowOf = (title: string, read = house) =>
   read.rows.find((r) => r.cells?.title?.text === title);
 
 describe("the fixture's Tasks read, true to the server", () => {
-  it("sends each row's toggle as the server does: Done when open, Reopen when done, none otherwise", () => {
+  it("sends each row's toggle as the server does: Mark done when open, Reopen when done, none otherwise", () => {
     const open = rowOf("Clear the gutters before the crew arrives");
     expect(open?.toggle).toMatchObject({
       key: "done",
-      label: "Done",
+      label: "Mark done",
       defaults: { status: "done" },
       expect_status: "open",
     });
@@ -68,9 +69,26 @@ describe("the fixture's Tasks read, true to the server", () => {
     }
   });
 
-  it("marks Owner grouped under the project grouping, as the server hides it", () => {
+  it("hides Phase under the project grouping and not Owner, whose name can differ down a group, as the server does", () => {
     const grouped = house.columns.filter((c) => c.grouped).map((c) => c.key);
-    expect(grouped).toEqual(["project", "phase", "owner"]);
+    expect(grouped).toEqual(["project", "phase"]);
+  });
+
+  it("ends the columns Firm due, Changed, Owner, as the server does", () => {
+    expect(house.columns.slice(-3).map((c) => c.key)).toEqual([
+      "firm_due",
+      "changed",
+      "owner",
+    ]);
+  });
+
+  it("gives a date in another year its year, as the server does", () => {
+    const due = (title: string) => rowOf(title)?.cells?.due?.text;
+    expect(due("Clear the gutters before the crew arrives")).toBe("Dec 19");
+    expect(house.rows.map((r) => r.cells?.due?.text)).toContain("Jan 6, 2027");
+    expect(
+      listRead("projects").groups.find((g) => g.label === "Move-in")?.meta,
+    ).toBe("Dec 1 – Jan 15, 2027");
   });
 
   it("ranks Project before Who to drop in By date, as the server does", () => {
@@ -108,5 +126,19 @@ describe("the fixture's Tasks read, true to the server", () => {
       .map((w) => w?.toLowerCase());
     expect(named).toEqual([...named].sort());
     expect(who.slice(-2)).toEqual(["Nobody yet", "Nobody yet"]);
+  });
+});
+
+describe("one fixture house", () => {
+  it("a row of the house and its record share an id and a title", () => {
+    for (const [kind, record] of [
+      ["tasks", taskRecord()],
+      ["projects", projectRecord()],
+      ["decisions", decisionRecord()],
+    ] as const) {
+      const row = listRead(kind).rows.find((r) => r.id === record.id);
+      expect(row?.cells?.title?.text, kind).toBe(record.title);
+      expect(row?.link).toEqual({ kind: record.type, id: record.id });
+    }
   });
 });

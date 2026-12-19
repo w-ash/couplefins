@@ -6,9 +6,9 @@ import {
   useUpdatePlace,
 } from "@/api/generated/home/home";
 import type {
+  PartyFormOut,
   PartyKind,
-  PartyResponse,
-  PlaceResponse,
+  PlaceFormOut,
 } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import {
@@ -21,7 +21,16 @@ import {
 import { useHomeData } from "@/hooks/useHomeData";
 import { PARTY_KIND_LABELS } from "@/lib/home";
 import { useSaved } from "@/lib/query-keys";
+import type { Named } from "./ItemForm";
 import { WhyField, whyOrDefault } from "./WhyField";
+
+/** A party's values as the form edits them: the record read's `form`, or an old party. */
+export type PartyValues = Omit<
+  PartyFormOut,
+  "form_kind" | "reach_by_id" | "referred_by_id"
+>;
+/** A place's values as the form edits them. */
+export type PlaceValues = Omit<PlaceFormOut, "form_kind">;
 
 const names = (text: string) =>
   text
@@ -52,17 +61,25 @@ function withoutKeys<T extends object, K extends keyof T>(
   return rest;
 }
 
+interface PartyFormProps {
+  party: PartyValues | null;
+  parties: Named[];
+  onDone: () => void;
+}
+
+/** `PartyFormBody` with the people of the whole-tracker read. */
+export function PartyForm(props: PartyFormProps) {
+  const { persons } = useHomeData();
+  return <PartyFormBody {...props} persons={persons} />;
+}
+
 /** Add or change a party: a person, firm, or agent that does, decides, or is waited on. */
-export function PartyForm({
+export function PartyFormBody({
   party,
   parties,
+  persons,
   onDone,
-}: {
-  party: PartyResponse | null;
-  parties: PartyResponse[];
-  onDone: () => void;
-}) {
-  const { persons } = useHomeData();
+}: PartyFormProps & { persons: Named[] }) {
   const [name, setName] = useState(party?.name ?? "");
   const [kind, setKind] = useState<PartyKind>(party?.kind ?? "firm");
   const [trade, setTrade] = useState(party?.trade ?? "");
@@ -149,15 +166,18 @@ export function PartyForm({
 export function PlaceForm({
   place,
   places,
+  partOfId = null,
   onDone,
 }: {
-  place: PlaceResponse | null;
-  places: PlaceResponse[];
+  place: PlaceValues | null;
+  places: Named[];
+  /** The place a new place is part of. */
+  partOfId?: string | null;
   onDone: () => void;
 }) {
   const [name, setName] = useState(place?.name ?? "");
   const [others, setOthers] = useState(place?.other_names.join(", ") ?? "");
-  const [partOf, setPartOf] = useState(place?.part_of_id ?? "");
+  const [partOf, setPartOf] = useState(place?.part_of_id ?? partOfId ?? "");
   const [area, setArea] = useState(place?.area_key ?? "");
   const [why, setWhy] = useState("");
   const saved = useSaved("home", onDone);

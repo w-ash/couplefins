@@ -38,7 +38,7 @@ export function DoneCircle({
   done: boolean;
   title: string;
   toggle?: DoneToggle;
-  /** A toggle is saving; the circle keeps the look it will have. */
+  /** A toggle is saving: the circle fades at its size until the new state lands. */
   pending?: boolean;
 }) {
   const look = LOOK[size];
@@ -62,12 +62,14 @@ export function DoneCircle({
       className={cn(
         "group inline-flex shrink-0 items-center justify-center rounded-full",
         HIT[hit][size],
+        pending && "cursor-progress",
       )}
     >
       <span
         className={cn(
           circle,
           "border-[1.5px] transition-colors",
+          pending && "opacity-50",
           done
             ? "group-hover:border-primary-hover group-hover:bg-primary-hover"
             : "group-hover:border-primary",

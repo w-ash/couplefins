@@ -8,9 +8,7 @@ import type { CellOut } from './cellOut.ts';
 import type { ItemType } from './itemType.ts';
 
 /**
- * An item of a decision's tree. ``done``: nothing is left to do or decide on it;
- * ``gone``: dropped or merged, or under an option not chosen; ``parent_broken``: it
- * is open work under a gone parent, so its link to the parent is broken.
+ * An item of a decision's tree. ``done``: nothing is left to do or decide on it.
  */
 export interface TreeNodeOut {
   id: string;
@@ -19,6 +17,4 @@ export interface TreeNodeOut {
   parent_id: string | null;
   status: CellOut;
   done: boolean;
-  gone: boolean;
-  parent_broken: boolean;
 }

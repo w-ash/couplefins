@@ -18,6 +18,7 @@ import type {
   Tone,
   ViewOut,
 } from "@/api/generated/model";
+import { IDS } from "./record-builders";
 
 /** Rows per page of a list read. */
 export const PAGE_SIZE = 100;
@@ -125,9 +126,12 @@ const desc = (key: string, label: string): SortOut => ({
 /** Phases, in order, with their color and dates; Move-in is now. */
 export const PHASES: Record<string, { color: Color; dates: string }> = {
   Close: { color: "chart-0", dates: "Nov 1 – Nov 30" },
-  "Move-in": { color: "chart-2", dates: "Dec 1 – Jan 15" },
-  "After the refinance": { color: "chart-3", dates: "Jan 16 – Mar 31" },
-  "Year 1": { color: "chart-4", dates: "Apr 1 – Dec 31" },
+  "Move-in": { color: "chart-2", dates: "Dec 1 – Jan 15, 2027" },
+  "After the refinance": {
+    color: "chart-3",
+    dates: "Jan 16, 2027 – Mar 31, 2027",
+  },
+  "Year 1": { color: "chart-4", dates: "Apr 1, 2027 – Dec 31, 2027" },
   Later: { color: "neutral", dates: "" },
 };
 const NOW_PHASE = "Move-in";
@@ -194,7 +198,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
   {
     project: "Roof",
     title: "Book a start date",
-    firmDue: "Jan 5",
+    firmDue: "Jan 5, 2027",
     status: LATE,
     who: "Summit Roofing",
     due: late("Dec 9"),
@@ -207,7 +211,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Tear off and replace",
     status: AFTER,
     who: "Summit Roofing",
-    due: "Feb 6",
+    due: "Feb 6, 2027",
     waits: { after: "Book a start date" },
     place: "Roof",
     bucket: "month_2",
@@ -243,7 +247,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Move the car out of the driveway",
     status: READY,
     who: "Bob",
-    due: "Feb 5",
+    due: "Feb 5, 2027",
     place: "Driveway",
     bucket: "month_2",
   },
@@ -252,7 +256,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Photograph the attic before work starts",
     status: READY,
     who: "Alice",
-    due: "Jan 30",
+    due: "Jan 30, 2027",
     place: "Attic",
     bucket: "month_1",
   },
@@ -261,7 +265,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Pack the books and the kitchen",
     status: READY,
     who: "Alice",
-    due: "Feb 15",
+    due: "Feb 15, 2027",
     bucket: "month_2",
   },
   {
@@ -269,7 +273,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Book movers",
     status: READY,
     who: "Two Rivers Moving",
-    due: { text: "Feb 20", detail: "booked" },
+    due: { text: "Feb 20, 2027", detail: "booked" },
     bucket: "month_2",
   },
   {
@@ -277,7 +281,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Change the address with the bank",
     status: READY,
     who: "Bob",
-    due: "Jan 10",
+    due: "Jan 10, 2027",
     bucket: "month_1",
   },
   {
@@ -285,17 +289,17 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Set up internet at the new place",
     status: WAITING,
     who: "Bob",
-    due: "Jan 8",
+    due: "Jan 8, 2027",
     waits: { party: "Brightline Internet", asked: "Dec 12" },
     bucket: "month_1",
   },
   {
     project: "Move in",
     title: "Return the old keys",
-    firmDue: "Feb 28",
+    firmDue: "Feb 28, 2027",
     status: READY,
     who: "Alice",
-    due: "Feb 28",
+    due: "Feb 28, 2027",
     bucket: "later",
   },
   {
@@ -303,7 +307,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Label every box by room",
     status: UNDERWAY,
     who: "Both of us",
-    due: "Feb 14",
+    due: "Feb 14, 2027",
     bucket: "month_2",
   },
   {
@@ -329,7 +333,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Order cabinet handles",
     status: READY,
     who: "Bob",
-    due: "Jan 4",
+    due: "Jan 4, 2027",
     place: "Kitchen",
     bucket: "rest_of_month",
   },
@@ -347,7 +351,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Pick a backsplash tile",
     status: READY,
     who: "Both of us",
-    due: "Jan 12",
+    due: "Jan 12, 2027",
     place: "Kitchen",
     bucket: "month_1",
   },
@@ -374,7 +378,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Send photos of every fix to the insurer",
     status: AFTER,
     who: "Alice",
-    due: "Jan 8",
+    due: "Jan 8, 2027",
     waits: { after: "Get the insurer's list of fixes" },
     bucket: "month_1",
   },
@@ -411,7 +415,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Service the furnace",
     status: READY,
     who: "Warmway Heating",
-    due: "Jan 6",
+    due: "Jan 6, 2027",
     place: "Basement",
     bucket: "month_1",
   },
@@ -428,7 +432,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Seal the window wells",
     status: READY,
     who: "Bob",
-    due: "Apr 20",
+    due: "Apr 20, 2027",
     place: "Basement",
     bucket: "later",
   },
@@ -462,7 +466,7 @@ export const HOUSE_TASKS: TaskSpec[] = [
     title: "Mark the property line",
     status: READY,
     who: "Bob",
-    due: "Mar 2",
+    due: "Mar 2, 2027",
     place: "Yard",
     bucket: "later",
   },
@@ -560,7 +564,14 @@ function idOf(kind: number, words: string): string {
   for (const ch of words) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return `${kind}0000000-0000-4000-8000-${hash.toString(16).padStart(12, "0")}`;
 }
-const projectId = (title: string) => idOf(9, title);
+/** The rows a record builder makes a record for, by title: they carry its id. */
+const RECORD_IDS: Record<string, string> = {
+  "Book a start date": IDS.task,
+  Roof: IDS.project,
+  "Which shingles go on the roof?": IDS.decision,
+};
+const recordId = (title: string, id: string) => RECORD_IDS[title] ?? id;
+const projectId = (title: string) => recordId(title, idOf(9, title));
 const phaseId = (name: string) => idOf(8, name);
 const partyId = (name: string) => idOf(7, name);
 const placeId = (name: string) => idOf(6, name);
@@ -612,7 +623,7 @@ function toggleOf(
   const done = status === "done";
   return {
     key: done ? "reopen" : "done",
-    label: done ? "Reopen" : "Done",
+    label: done ? "Reopen" : "Mark done",
     target_id: id,
     primary: false,
     defaults: { status: done ? "open" : "done" },
@@ -620,14 +631,14 @@ function toggleOf(
   };
 }
 
-/** A day's words ("Jan 6") as a sortable day, Dec 17 being today; null for none. */
+/** A day's words ("Dec 9", "Jan 6, 2027") as a sortable day, Dec 17 being today; null for none. */
 function dayOf(due: Words | undefined): number | null {
   const words = typeof due === "string" ? due : due?.text;
   if (!words) return null;
   const [month, day] = words.split(" ");
   const at = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(month) / 3;
   // December is this year; the other months are next.
-  return (at === 11 ? 0 : 12 + at) * 31 + Number(day);
+  return (at === 11 ? 0 : 12 + at) * 31 + Number.parseInt(day, 10);
 }
 
 // -- Rows --
@@ -787,7 +798,7 @@ const TASK_SORTS: SortOut[] = [
 
 /** The columns each grouping makes the same in every group. */
 const TASK_GROUPED: Record<string, string[]> = {
-  project: ["project", "phase", "owner"],
+  project: ["project", "phase"],
   phase: ["phase"],
   status: ["status"],
   who: ["who"],
@@ -1006,9 +1017,12 @@ function tasksRead(options: ListOptions): ListResponse {
       (a, b) =>
         (order.get(keyOf(a.spec)) ?? 0) - (order.get(keyOf(b.spec)) ?? 0),
     )
-    .map(({ spec, i }) =>
-      taskRow(spec, keyOf(spec), `task-${String(i + 1).padStart(4, "0")}`),
-    );
+    .map(({ spec, i }) => {
+      const id = `task-${String(i + 1).padStart(4, "0")}`;
+      // A long read repeats the house; only the house's own row is the record's.
+      const own = i < HOUSE_TASKS.length;
+      return taskRow(spec, keyOf(spec), own ? recordId(spec.title, id) : id);
+    });
   const loaded = options.pages ? all.slice(0, options.pages * PAGE_SIZE) : all;
   const q = options.q ?? null;
   const active = options.filters ?? {};
@@ -1030,9 +1044,9 @@ function tasksRead(options: ListOptions): ListResponse {
         column("place", "Place", "text", 116, 96, 2),
         column("project", "Project", "text", 150, 120, 4),
         column("phase", "Phase", "text", 110, 96, 1),
-        column("owner", "Owner", "who", 150, 120, 6, { hidden: true }),
         column("firm_due", "Firm due", "date", 92, 80, 7, { hidden: true }),
         column("changed", "Changed", "date", 104, 92, 8, { hidden: true }),
+        column("owner", "Owner", "who", 176, 120, 6, { hidden: true }),
       ],
       sorts,
       TASK_GROUPED[groupBy] ?? [],
@@ -1163,7 +1177,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: UNDERWAY,
     health: AT_RISK,
     who: "Bob",
-    due: "Feb 20",
+    due: "Feb 20, 2027",
     waits: "Book a start date",
     place: "Roof +1",
     priority: "Must",
@@ -1175,7 +1189,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: UNDERWAY,
     health: ON_TRACK,
     who: "Alice",
-    due: "Feb 20",
+    due: "Feb 20, 2027",
     place: "Driveway",
     priority: "Must",
     phase: "Move-in",
@@ -1186,7 +1200,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: UNDERWAY,
     health: ON_TRACK,
     who: "Alice",
-    due: "Feb 27",
+    due: "Feb 27, 2027",
     waits: "Countertop",
     place: "Kitchen",
     priority: "Should",
@@ -1198,7 +1212,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: NOT_STARTED,
     health: UNKNOWN,
     who: "Bob",
-    due: "Jan 10",
+    due: "Jan 10, 2027",
     priority: "Should",
     phase: "Move-in",
   },
@@ -1207,7 +1221,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: NOT_STARTED,
     health: UNKNOWN,
     who: "Both of us",
-    due: "Jan 12",
+    due: "Jan 12, 2027",
     waits: "Bedroom colors",
     place: "Bedrooms",
     priority: "Could",
@@ -1228,7 +1242,7 @@ export const HOUSE_PROJECTS: ProjectSpec[] = [
     status: NOT_STARTED,
     health: UNKNOWN,
     who: "Bob",
-    due: "Mar 15",
+    due: "Mar 15, 2027",
     place: "Bedrooms +3",
     priority: "Should",
     phase: "After the refinance",
@@ -1286,7 +1300,7 @@ function projectsRead(options: ListOptions): ListResponse {
   ];
   const sort = options.sort ?? "order";
   const rows = HOUSE_PROJECTS.map((p, i): RowOut => {
-    const id = `project-${String(i + 1).padStart(4, "0")}`;
+    const id = recordId(p.title, `project-${String(i + 1).padStart(4, "0")}`);
     const cells: Record<string, CellOut | undefined> = {
       title: { text: p.title },
       status: { text: p.status[0], tone: p.status[1] },
@@ -1426,7 +1440,7 @@ const HOUSE_DECISIONS: (TaskSpec & { waiting?: number })[] = [
   {
     type: "decision",
     project: "Roof",
-    title: "Roof color",
+    title: "Which shingles go on the roof?",
     status: ["Your move", "warning"],
     who: "Both of us",
   },
@@ -1456,7 +1470,10 @@ function decisionsRead(options: ListOptions): ListResponse {
     const spec = HOUSE_DECISIONS.find(
       (d) => d.title === row.cells?.title?.text,
     );
-    const id = `decision-${String(i + 1).padStart(4, "0")}`;
+    const id = recordId(
+      row.cells?.title?.text ?? "",
+      `decision-${String(i + 1).padStart(4, "0")}`,
+    );
     return {
       ...row,
       id,

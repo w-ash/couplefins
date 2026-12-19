@@ -347,12 +347,15 @@ class PickerChoiceOut(Response):
 
 
 class PickersResponse(Response):
+    """``items``: the open items that are not options, in Home order."""
+
     people: list[PickerChoiceOut]
     parties: list[PickerChoiceOut]
     places: list[PickerChoiceOut]
     projects: list[PickerChoiceOut]
     phases: list[PickerChoiceOut]
     priorities: list[PickerChoiceOut]
+    items: list[PickerChoiceOut]
 
     @classmethod
     def of(cls, pickers: Pickers) -> Self:
@@ -415,9 +418,7 @@ class OptionOut(Response):
 
 
 class TreeNodeOut(Response):
-    """An item of a decision's tree. ``done``: nothing is left to do or decide on it;
-    ``gone``: dropped or merged, or under an option not chosen; ``parent_broken``: it
-    is open work under a gone parent, so its link to the parent is broken."""
+    """An item of a decision's tree. ``done``: nothing is left to do or decide on it."""
 
     id: UUID
     title: str
@@ -425,18 +426,6 @@ class TreeNodeOut(Response):
     parent_id: UUID | None
     status: CellOut
     done: bool
-    gone: bool
-    parent_broken: bool
-
-
-class TreeBlockerOut(Response):
-    """A blocker link: ``resolved`` when the blocker is done, ``broken`` when either
-    end is gone."""
-
-    item_id: UUID
-    blocker_id: UUID
-    resolved: bool
-    broken: bool
 
 
 class PickOut(Response):
@@ -448,7 +437,6 @@ class PickOut(Response):
 
 class TreeOut(BaseModel):
     nodes: list[TreeNodeOut]
-    blockers: list[TreeBlockerOut]
 
 
 def _of_kind(kind: str, record: Item | Party | Place) -> dict[str, object]:
@@ -559,10 +547,7 @@ class RecordResponse(BaseModel):
             ],
             pick=PickOut.model_validate(record.pick) if record.pick else None,
             options=[OptionOut.model_validate(o) for o in record.options],
-            tree=TreeOut(
-                nodes=[TreeNodeOut.model_validate(n) for n in tree.nodes],
-                blockers=[TreeBlockerOut.model_validate(b) for b in tree.blockers],
-            )
+            tree=TreeOut(nodes=[TreeNodeOut.model_validate(n) for n in tree.nodes])
             if tree
             else None,
         )

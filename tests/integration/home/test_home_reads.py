@@ -479,7 +479,10 @@ async def test_pickers_offer_each_choice(house: House) -> None:
         "could",
         "wont",
     ]
-    assert "items" not in pickers, "a blocker's choices are its record's"
+    items = {p["label"]: p for p in pickers["items"]}
+    assert {"White", "Grey"}.isdisjoint(items), "no option"
+    assert (items["Roof"]["detail"], items["Colour"]["detail"]) == (None, "Roof")
+    assert items["Colour"]["kind"] == "decision"
 
 
 async def test_the_summary_is_the_needs_you_count_and_its_lead(house: House) -> None:
@@ -1179,15 +1182,17 @@ async def test_record_fields_per_kind_match_spec_11(house: House) -> None:
     late = await fields(f"/tasks/{house.ids['Book a start date']}")
     assert late["who"]["label"] == "Who"
     decision = await fields(f"/decisions/{house.ids['Colour']}")
-    assert (decision["who"]["label"], decision["pick"]["cell"]["text"]) == (
-        "Who",
-        "One",
-    )
+    assert decision["who"]["label"] == "Who"
+    assert "pick" not in decision, "the options' inputs say how many to pick"
     assert decision["project"]["cell"]["text"] == "Roof"
     chosen = await home.choose(house.ids["Colour"], house.ids["White"])
     assert chosen.status_code == 200, chosen.text
-    settled = await fields(f"/decisions/{house.ids['Colour']}")
-    assert settled["answer"]["cell"]["text"] == "White"
+    record = await _ok(home, f"/decisions/{house.ids['Colour']}")
+    settled = {f["key"]: f for f in record["fields"]}
+    assert "answer" not in settled, "the chosen option shows it"
+    options = {o["title"]: o["status"]["text"] for o in record["options"]}
+    assert options["White"] == "Chosen"
+    assert settled["pick"]["cell"]["text"] == "One"
     assert settled["decided"]["cell"]["text"].startswith("Alice · ")
     await _patch(home, house.ids[LONG], status="done")
     project = await fields(f"/projects/{house.ids['Roof']}")
@@ -1262,11 +1267,7 @@ async def test_project_scope_lists_open_steps_then_folded_done(house: House) -> 
         "Colour": ("decision", roof),
         LONG: ("task", "done"),
     }
-    assert {c["key"] for c in read["columns"] if c["grouped"]} == {
-        "project",
-        "phase",
-        "owner",
-    }
+    assert {c["key"] for c in read["columns"] if c["grouped"]} == {"project", "phase"}
     by_status = await _ok(home, "/tasks", project=roof, group="status")
     assert by_status["view"] == "steps"
 

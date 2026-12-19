@@ -5,12 +5,19 @@ table is refused for everyone. ``STATUS_MOVES`` names each move a plain write ma
 make, from a status (None for a new item) to another. A decision's choice moves with
 Choose and Reopen, a merge with Merge. ``TYPE_REFUSED`` names the moves refused for a
 type: a decision or option is never done (it settles with Choose, or is dropped).
+An item is done only when nothing under it is unfinished (``done_refusal``).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Final
 
-from src.domain.entities.home import ITEM_STATUSES, ItemStatus, ItemType
+from src.domain.entities.home import (
+    ITEM_STATUSES,
+    UNFINISHED_STATUSES,
+    Item,
+    ItemStatus,
+    ItemType,
+)
 
 _CHOSEN: Final[tuple[ItemType, ...]] = ("decision", "option")
 # The statuses a plain write sets; the rest move with Choose, Reopen, and Merge.
@@ -69,4 +76,14 @@ def status_refusal(item_type: ItemType, old: ItemStatus | None, new: object) -> 
     return next(
         (why for fits, why in _REFUSALS if fits(item_type, old, new)),
         f"No such status move: {old} to {new}",
+    )
+
+
+def done_refusal(under: Iterable[Item]) -> str | None:
+    """Why an item with ``under`` below it may not be done; None when it may."""
+    open_under = sum(1 for i in under if i.status in UNFINISHED_STATUSES)
+    if not open_under:
+        return None
+    return (
+        f"{open_under} item(s) under this one are still open; finish or drop them first"
     )

@@ -4,10 +4,8 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { TreeBlockerOut } from './treeBlockerOut.ts';
 import type { TreeNodeOut } from './treeNodeOut.ts';
 
 export interface TreeOut {
   nodes: TreeNodeOut[];
-  blockers: TreeBlockerOut[];
 }

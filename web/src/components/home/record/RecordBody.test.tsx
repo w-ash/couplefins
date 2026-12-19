@@ -1,0 +1,479 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import type { RecordResponse } from "@/api/generated/model";
+import { UndoToastProvider } from "@/components/UndoToast";
+import {
+  answers,
+  decisionRecord,
+  IDS,
+  partyRecord,
+  pickersRead,
+  placeRecord,
+  projectRecord,
+  statusAction,
+  taskRecord,
+} from "@/test/home/record-builders";
+import { server } from "@/test/server";
+import { RecordPanel } from "./RecordPanel";
+import { linkOf, recordKey } from "./record";
+
+/** The writes the panel sent, as method and path. */
+let sent: string[] = [];
+
+/**
+ * Serves `read()` as the record read, which a test changes as the server would, and
+ * answers each write with `write`, or an id. A write is answered once `hold` settles.
+ */
+function setup(
+  read: () => RecordResponse,
+  {
+    write,
+    onWrite,
+    hold,
+  }: {
+    write?: () => Response;
+    onWrite?: (path: string) => void;
+    hold?: Promise<void>;
+  } = {},
+) {
+  sent = [];
+  server.use(
+    http.get("/api/v1/home/pickers", () => HttpResponse.json(pickersRead())),
+    http.get("/api/v1/home/:kind/:id", () => HttpResponse.json(read())),
+    http.all("/api/v1/home/*", async ({ request }) => {
+      const path = new URL(request.url).pathname;
+      sent.push(`${request.method} ${path}`);
+      await hold;
+      if (write) return write();
+      onWrite?.(path);
+      if (path.endsWith("/undo-done"))
+        return HttpResponse.json({ status: "open", reopened: true });
+      return HttpResponse.json("id");
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  const record = read();
+  const view = (shown: RecordResponse) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/home/tasks"]}>
+        <UndoToastProvider>
+          <RecordPanel
+            link={linkOf(shown)}
+            onClose={() => {}}
+            onOpen={() => {}}
+          />
+        </UndoToastProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  client.setQueryData(recordKey(linkOf(record)), record);
+  const rendered = render(view(record));
+  return {
+    swap: (other: RecordResponse) => {
+      client.setQueryData(recordKey(linkOf(other)), other);
+      rendered.rerender(view(other));
+    },
+  };
+}
+
+/** The task as the server has it, done or open: its status words and a list row change with it. */
+function taskAs(done: boolean) {
+  const task = taskRecord();
+  return taskRecord({
+    done,
+    toggle: done
+      ? statusAction("reopen", "Reopen", IDS.task, "open", "done")
+      : task.toggle,
+    status: done
+      ? { text: "Done", tone: "muted" }
+      : (task.status as RecordResponse["status"]),
+    lists: task.lists.map((list) =>
+      list.key === "blocks"
+        ? {
+            ...list,
+            entries: list.entries.map((e, i) =>
+              i === 0
+                ? {
+                    ...e,
+                    status: done
+                      ? { text: "Ready", tone: "primary" }
+                      : e.status,
+                  }
+                : e,
+            ),
+          }
+        : list,
+    ),
+  });
+}
+
+const toast = () =>
+  screen.getAllByRole("status").find((el) => el.tagName === "P") as Element;
+
+async function openAction(name: string) {
+  fireEvent.click(screen.getByRole("button", { name: /^More/ }));
+  fireEvent.click(
+    within(await screen.findByRole("menu")).getByRole("menuitem", { name }),
+  );
+  return screen.findByRole("dialog", { name });
+}
+
+describe("RecordBody", () => {
+  it("shows Done and its Undo as the server then has them: circle, status and list row", async () => {
+    let done = false;
+    setup(() => taskAs(done), {
+      onWrite: (path) => {
+        done = !path.endsWith("/undo-done");
+      },
+    });
+    const title = taskRecord().title;
+    const circle = screen.getByRole("button", { name: `Mark done: ${title}` });
+    fireEvent.click(circle);
+    expect(circle).toHaveAttribute("aria-busy", "true");
+    await waitFor(() => expect(toast()).toHaveTextContent(`${title}: done`));
+    expect(
+      await screen.findByRole("button", { name: `Reopen: ${title}` }),
+    ).toBeVisible();
+    const panel = screen.getByRole("complementary");
+    // The status reads Done beside the done entry of Comes after.
+    expect(within(panel).getAllByText("Done")).toHaveLength(2);
+    expect(within(panel).getByText("Ready")).toBeVisible();
+    expect(sent).toEqual([`PATCH /api/v1/home/items/${IDS.task}`]);
+    expect(document.activeElement).not.toBe(
+      screen.getByRole("button", { name: "Undo" }),
+    );
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    });
+    await waitFor(() => expect(toast()).toHaveTextContent(`${title}: undone`));
+    expect(
+      await screen.findByRole("button", { name: `Mark done: ${title}` }),
+    ).toBeVisible();
+    expect(within(panel).getByText("Late")).toBeVisible();
+    expect(within(panel).queryByText("Ready")).toBeNull();
+    expect(sent).toEqual([
+      `PATCH /api/v1/home/items/${IDS.task}`,
+      `POST /api/v1/home/items/${IDS.task}/undo-done`,
+    ]);
+  });
+
+  it("leaves the screen as the server has it after a refusal, with no Undo", async () => {
+    setup(() => taskAs(false), {
+      write: () =>
+        HttpResponse.json(
+          { error: { code: "REFUSED", message: "Its steps are not done yet" } },
+          { status: 422 },
+        ),
+    });
+    const title = taskRecord().title;
+    fireEvent.click(
+      screen.getByRole("button", { name: `Mark done: ${title}` }),
+    );
+    await waitFor(() =>
+      expect(toast()).toHaveTextContent(`${title}: Its steps are not done yet`),
+    );
+    expect(
+      screen.getByRole("button", { name: `Mark done: ${title}` }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("answers an option once, and the refetched decision drops its pair", async () => {
+    let answered = false;
+    const decision = decisionRecord();
+    setup(
+      () =>
+        answered
+          ? decisionRecord({
+              options: decision.options.map((o) => ({ ...o, actions: [] })),
+            })
+          : decision,
+      {
+        onWrite: () => {
+          answered = true;
+        },
+      },
+    );
+    const yes = screen.getByRole("button", { name: "Yes: Cedar shakes" });
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+    await waitFor(() => expect(toast()).toHaveTextContent("Cedar shakes: yes"));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Yes: Cedar shakes" }),
+      ).toBeNull(),
+    );
+    expect(sent).toEqual([`PATCH /api/v1/home/items/${IDS.optionC}`]);
+  });
+
+  it("sends one write per record at a time, whichever control starts it, and shows it busy on that option alone", async () => {
+    let release: () => void = () => {};
+    const hold = new Promise<void>((done) => (release = done));
+    const decision = decisionRecord();
+    setup(
+      () =>
+        decisionRecord({
+          options: decision.options.map((o) =>
+            o.id === IDS.optionB ? { ...o, actions: answers(o.id) } : o,
+          ),
+        }),
+      { hold },
+    );
+    const yesC = screen.getByRole("button", { name: "Yes: Cedar shakes" });
+    const yesB = screen.getByRole("button", {
+      name: "Yes: Standing-seam metal",
+    });
+    fireEvent.click(yesC);
+    await waitFor(() => expect(yesC).toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "No: Standing-seam metal" }),
+    );
+    fireEvent.click(yesB);
+    expect(yesB).not.toHaveAttribute("aria-busy");
+    expect(
+      screen.getByRole("button", { name: "No: Cedar shakes" }),
+    ).not.toHaveAttribute("aria-busy");
+    // The spinner covers the hidden label, so no button changes width.
+    expect(within(yesC).getByText("Yes")).toHaveClass("invisible");
+    expect(yesC.querySelector("svg")).toHaveClass("absolute");
+    expect(within(yesB).getByText("Yes")).not.toHaveClass("invisible");
+    await act(async () => release());
+    await waitFor(() => expect(toast()).toHaveTextContent("Cedar shakes: yes"));
+    expect(sent).toEqual([`PATCH /api/v1/home/items/${IDS.optionC}`]);
+  });
+
+  it("reopens a done task by its toggle, and Undo marks it done again", async () => {
+    const bodies: unknown[] = [];
+    let done = true;
+    setup(() => taskAs(done));
+    server.use(
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
+        bodies.push(await request.json());
+        done = !done;
+        return HttpResponse.json("id");
+      }),
+    );
+    const title = taskRecord().title;
+    fireEvent.click(screen.getByRole("button", { name: `Reopen: ${title}` }));
+    await waitFor(() =>
+      expect(toast()).toHaveTextContent(`${title}: reopened`),
+    );
+    expect(
+      await screen.findByRole("button", { name: `Mark done: ${title}` }),
+    ).toBeVisible();
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    });
+    await waitFor(() => expect(toast()).toHaveTextContent(`${title}: undone`));
+    expect(bodies).toMatchObject([
+      { changes: { status: "open" }, expect: { status: "done" } },
+      { changes: { status: "done" }, expect: { status: "open" } },
+    ]);
+    expect(
+      await screen.findByRole("button", { name: `Reopen: ${title}` }),
+    ).toBeVisible();
+  });
+
+  it("fades the circle while its write is sent, at the same size", async () => {
+    let release: () => void = () => {};
+    const hold = new Promise<void>((done) => (release = done));
+    setup(() => taskAs(false), { hold });
+    const title = taskRecord().title;
+    const circle = screen.getByRole("button", { name: `Mark done: ${title}` });
+    const mark = circle.firstElementChild;
+    expect(mark).not.toHaveClass("opacity-50");
+    fireEvent.click(circle);
+    expect(circle).toHaveClass("cursor-progress", "size-7");
+    expect(mark).toHaveClass("opacity-50", "size-6");
+    await act(async () => release());
+    await waitFor(() => expect(toast()).toHaveTextContent(`${title}: done`));
+    expect(mark).not.toHaveClass("opacity-50");
+  });
+
+  it("writes the status the circle's toggle sends, expecting the one it says", async () => {
+    const bodies: unknown[] = [];
+    setup(() =>
+      taskRecord({
+        toggle: {
+          key: "done",
+          label: "Mark done",
+          defaults: { status: "done" },
+          expect_status: "on_hold",
+        },
+      }),
+    );
+    // After setup's handlers, so it answers the write first.
+    server.use(
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json("id");
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: `Mark done: ${taskRecord().title}` }),
+    );
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({
+      changes: { status: "done" },
+      expect: { status: "on_hold" },
+    });
+  });
+
+  it("holds a decision's pick for that decision only", async () => {
+    const { swap } = setup(() => decisionRecord());
+    fireEvent.click(screen.getByRole("radio", { name: "Standing-seam metal" }));
+    expect(screen.getByRole("button", { name: "Choose" })).toBeEnabled();
+    swap(decisionRecord({ id: IDS.kitchen, title: "Which range hood?" }));
+    await screen.findByRole("heading", { level: 2, name: "Which range hood?" });
+    expect(
+      screen.getByRole("radio", { name: "Standing-seam metal" }),
+    ).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Choose" })).toBeDisabled();
+  });
+
+  it("answers Yes in place, and focus moves from the gone pair to the title", async () => {
+    const proposed = taskRecord({
+      actions: answers(IDS.task),
+      form: {
+        ...taskRecord().form,
+        status: "proposed",
+      } as RecordResponse["form"],
+    });
+    let answered = false;
+    setup(
+      () =>
+        answered
+          ? {
+              ...proposed,
+              actions: [],
+              status: { text: "Ready", tone: "primary" },
+            }
+          : proposed,
+      {
+        onWrite: () => {
+          answered = true;
+        },
+      },
+    );
+    const yes = screen.getByRole("button", { name: "Yes" });
+    yes.focus();
+    fireEvent.click(yes);
+    await waitFor(() =>
+      expect(toast()).toHaveTextContent(`${proposed.title}: yes`),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Yes" })).toBeNull(),
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: proposed.title }),
+    ).toHaveFocus();
+  });
+
+  it("opens ItemForm from the record read's form on Change", async () => {
+    setup(() => taskRecord());
+    const dialog = await openAction("Change");
+    expect(
+      await within(dialog).findByRole("textbox", { name: "Title" }),
+    ).toHaveValue(taskRecord().title);
+    expect(within(dialog).getByRole("combobox", { name: "Doer" })).toHaveValue(
+      IDS.firm,
+    );
+  });
+
+  it("opens DateForm on Dates, with the why it needs", async () => {
+    setup(() => taskRecord());
+    const dialog = await openAction("Dates");
+    expect(
+      within(dialog).getByRole("textbox", { name: /Why \(needed\)/ }),
+    ).toBeRequired();
+    expect(within(dialog).getByLabelText("Date")).toHaveValue("2026-12-09");
+  });
+
+  it("opens LinksForm on the record read's blockers and places", async () => {
+    setup(() => taskRecord());
+    const dialog = await openAction("Comes after and places");
+    expect(
+      await within(dialog).findByRole("button", {
+        name: "Remove Pick the shingle color",
+      }),
+    ).toBeVisible();
+    expect(within(dialog).getByText("Attic")).toBeVisible();
+  });
+
+  it("offers the record read's blocker choices in LinksForm", async () => {
+    setup(() => taskRecord());
+    const dialog = await openAction("Comes after and places");
+    const select = await within(dialog).findByRole("combobox", {
+      name: "Add a blocker",
+    });
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual([
+      "Choose an item",
+      "Order the shingles",
+      "Patch the attic ceiling",
+    ]);
+  });
+
+  it("opens the chased change with the asked date from the action's defaults", async () => {
+    setup(() => taskRecord());
+    fireEvent.click(screen.getByRole("button", { name: "Chased today" }));
+    const dialog = await screen.findByRole("dialog", { name: "Chased today" });
+    expect(await within(dialog).findByLabelText("Asked on")).toHaveValue(
+      "2026-12-17",
+    );
+  });
+
+  it("keeps Choose off until an option is picked, then opens ChooseForm with it", async () => {
+    setup(() => decisionRecord());
+    const choose = screen.getByRole("button", { name: "Choose" });
+    expect(choose).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Standing-seam metal" }));
+    expect(choose).toBeEnabled();
+    fireEvent.click(choose);
+    const dialog = await screen.findByRole("dialog", { name: "Choose" });
+    expect(dialog).toHaveTextContent("Standing-seam metal");
+  });
+
+  it("opens the add form with the action's defaults", async () => {
+    setup(() => projectRecord());
+    fireEvent.click(screen.getByRole("button", { name: "Add step" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add step" });
+    expect(
+      await within(dialog).findByRole("textbox", { name: "Title" }),
+    ).toHaveValue("");
+  });
+
+  it("opens PartyForm and PlaceForm from the record read's form", async () => {
+    setup(() => partyRecord());
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    const party = await screen.findByRole("dialog", { name: "Change" });
+    expect(
+      await within(party).findByRole("textbox", { name: "Name" }),
+    ).toHaveValue("Ridgeline Roofing");
+  });
+
+  it("opens PlaceForm with the place it is part of", async () => {
+    setup(() => placeRecord());
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    const place = await screen.findByRole("dialog", { name: "Change" });
+    expect(
+      await within(place).findByRole("combobox", { name: "Part of" }),
+    ).toHaveValue(IDS.house);
+  });
+});

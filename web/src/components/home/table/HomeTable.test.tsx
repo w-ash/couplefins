@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ListChecks } from "lucide-react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, StrictMode, useEffect } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ListResponse } from "@/api/generated/model";
@@ -332,7 +332,7 @@ describe("rows", () => {
     ];
     expect(
       stops.map((s) => s.getAttribute("aria-label") ?? s.textContent),
-    ).toEqual(["Done: Book a start date", "Book a start date"]);
+    ).toEqual(["Mark done: Book a start date", "Book a start date"]);
   });
 
   it("open the record from anywhere but a control, and a row with no link opens nothing", async () => {
@@ -347,7 +347,7 @@ describe("rows", () => {
     const row = rowOf("Book a start date");
     await user.click(within(row).getByText("Roof", { selector: "span" }));
     expect(onOpen).toHaveBeenCalledWith(house.rows[0].link);
-    await user.click(within(row).getByRole("button", { name: /^Done:/ }));
+    await user.click(within(row).getByRole("button", { name: /^Mark done:/ }));
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenCalledTimes(1);
 
@@ -730,6 +730,13 @@ describe("the toolbar", () => {
   });
 });
 
+/** Speaks once as it mounts. */
+function SaysOnMount() {
+  const announce = useAnnounce();
+  useEffect(() => announce("More rows loaded"), [announce]);
+  return null;
+}
+
 /** Speaks its words through `useAnnounce`, all in one tick. */
 function Speaker({ words = ["Sorted"] }: { words?: string[] }) {
   const announce = useAnnounce();
@@ -782,6 +789,19 @@ describe("useAnnounce", () => {
     expect(region).toHaveTextContent(/^$/);
     act(() => vi.advanceTimersByTime(100));
     expect(region).toHaveTextContent("Sorted");
+  });
+
+  it("still speaks after StrictMode remounts it with an announcement pending", () => {
+    vi.useFakeTimers();
+    render(
+      <StrictMode>
+        <AnnounceProvider>
+          <SaysOnMount />
+        </AnnounceProvider>
+      </StrictMode>,
+    );
+    act(() => vi.advanceTimersByTime(400));
+    expect(screen.getByRole("status")).toHaveTextContent("More rows loaded");
   });
 
   it("warns in development when no provider is mounted", () => {

@@ -22,6 +22,7 @@ import { UndoToastProvider, useUndoToast } from "@/components/UndoToast";
 import { AnnounceProvider } from "@/hooks/useAnnounce";
 import { useEditSearchParams } from "@/hooks/useSearchParam";
 import { writeStored } from "@/hooks/useStoredState";
+import { W } from "@/lib/home-words";
 import {
   emptyRead,
   HOUSE_TASKS,
@@ -170,7 +171,7 @@ function TablePage({ setup }: { setup: Setup }) {
   if (!ready) return null;
   return (
     <AnnounceProvider>
-      {!settled && <span hidden data-scenario-busy />}
+      {!settled && <span hidden data-scenario-pending />}
       <div ref={root} className="flex h-screen bg-background text-foreground">
         <div
           aria-hidden
@@ -226,7 +227,11 @@ function TablePage({ setup }: { setup: Setup }) {
                         rows: r.rows.filter((x) => x.id !== row.id),
                       },
                   );
-                  toast(`${titleOf(row)}: ${action.label}`);
+                  toast(
+                    (action.key === "reopen"
+                      ? W["toast.reopened"]
+                      : W["toast.done"])(titleOf(row)),
+                  );
                 }}
                 onAdd={() => {}}
                 addType="task"
@@ -350,7 +355,10 @@ const SETUPS: Record<string, Setup> = {
       ...sorted,
       rows: [
         ...sorted.rows.slice(0, 5).filter((r) => r.id !== gutters.id),
-        { ...gutters, cells: { ...gutters.cells, due: { text: "Feb 10" } } },
+        {
+          ...gutters,
+          cells: { ...gutters.cells, due: { text: "Feb 10, 2027" } },
+        },
         ...sorted.rows.slice(5).filter((r) => r.id !== gutters.id),
       ],
     },
@@ -386,7 +394,7 @@ const SETUPS: Record<string, Setup> = {
           cells: {
             ...book.cells,
             status: { text: "Ready", tone: "primary" },
-            due: { text: "Jan 6" },
+            due: { text: "Jan 6, 2027" },
           },
         },
         ...house.rows.filter((r) => r.group_key !== book.group_key),

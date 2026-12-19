@@ -477,7 +477,7 @@ export function SegmentedScenario() {
 }
 
 /** The toggles a task's circle is sent, open and done. */
-const CIRCLE_DONE = { label: "Done", run: () => {} };
+const CIRCLE_DONE = { label: "Mark done", run: () => {} };
 const CIRCLE_REOPEN = { label: "Reopen", run: () => {} };
 
 function circleRow(size: 18 | 24, hit: "slot" | "touch", hover = false) {

@@ -15,7 +15,11 @@ import { isClosed } from "@/lib/home";
 import { useSaved } from "@/lib/query-keys";
 import { WhyField, whyOrDefault } from "./WhyField";
 
-/** What blocks an item and where it happens: add or end each. */
+/** A blocker of the item: the link's own id, the item it waits on, and that item's title. */
+export type BlockerLine = { id: string; blockerId: string; title: string };
+type Choice = { id: string; title: string };
+
+/** `LinksFormBody` from the whole-tracker read. */
 export function LinksForm({
   item,
   home,
@@ -25,6 +29,48 @@ export function LinksForm({
   item: ItemResponse;
   home: HomeResponse;
   names: Map<string, string>;
+  onDone: () => void;
+}) {
+  return (
+    <LinksFormBody
+      itemId={item.id}
+      blockers={home.blockers
+        .filter((l) => l.item_id === item.id)
+        .map((l) => ({
+          id: l.id,
+          blockerId: l.blocker_id,
+          title: names.get(l.blocker_id) ?? "An item",
+        }))}
+      places={item.place_ids.map((id) => ({
+        id,
+        title: names.get(id) ?? "A place",
+      }))}
+      blockerChoices={home.items.filter(
+        (i) =>
+          i.id !== item.id && !isClosed(i) && !item.blocker_ids.includes(i.id),
+      )}
+      placeChoices={home.places
+        .filter((p) => !item.place_ids.includes(p.id))
+        .map((p) => ({ id: p.id, title: p.name }))}
+      onDone={onDone}
+    />
+  );
+}
+
+/** What blocks an item and where it happens: add or end each. */
+export function LinksFormBody({
+  itemId,
+  blockers: links,
+  places,
+  blockerChoices,
+  placeChoices,
+  onDone,
+}: {
+  itemId: string;
+  blockers: BlockerLine[];
+  places: Choice[];
+  blockerChoices: Choice[];
+  placeChoices: Choice[];
   onDone: () => void;
 }) {
   const [blocker, setBlocker] = useState("");
@@ -38,14 +84,6 @@ export function LinksForm({
   const failed = [addLink, endLink, addPlace, endPlace].find((m) => m.isError);
   const reason = (fallback: string) => whyOrDefault(why, fallback);
 
-  const links = home.blockers.filter((l) => l.item_id === item.id);
-  const blockerChoices = home.items.filter(
-    (i) => i.id !== item.id && !isClosed(i) && !item.blocker_ids.includes(i.id),
-  );
-  const placeChoices = home.places.filter(
-    (p) => !item.place_ids.includes(p.id),
-  );
-
   return (
     <div className="space-y-4">
       <WhyField value={why} onChange={setWhy} />
@@ -58,12 +96,12 @@ export function LinksForm({
           {links.map((l) => (
             <Row
               key={l.id}
-              label={names.get(l.blocker_id) ?? "An item"}
+              label={l.title}
               onRemove={() =>
                 endLink.mutate({
                   recordId: l.id,
                   data: {
-                    blocker_id: l.blocker_id,
+                    blocker_id: l.blockerId,
                     why: reason("Ended the blocker"),
                   },
                 })
@@ -85,7 +123,7 @@ export function LinksForm({
             onClick={() =>
               addLink.mutate(
                 {
-                  itemId: item.id,
+                  itemId,
                   data: { blocker_id: blocker, why: reason("Added a blocker") },
                 },
                 { onSuccess: () => setBlocker("") },
@@ -98,17 +136,17 @@ export function LinksForm({
       </section>
       <section className="space-y-2">
         <h4 className="text-sm font-medium text-foreground">Places</h4>
-        {item.place_ids.length === 0 && (
+        {places.length === 0 && (
           <p className="text-sm text-muted-foreground">No place named.</p>
         )}
         <ul className="space-y-1">
-          {item.place_ids.map((id) => (
+          {places.map(({ id, title }) => (
             <Row
               key={id}
-              label={names.get(id) ?? "A place"}
+              label={title}
               onRemove={() =>
                 endPlace.mutate({
-                  itemId: item.id,
+                  itemId,
                   data: { place_id: id, why: reason("Ended the place") },
                 })
               }
@@ -129,7 +167,7 @@ export function LinksForm({
             onClick={() =>
               addPlace.mutate(
                 {
-                  itemId: item.id,
+                  itemId,
                   data: { place_id: place, why: reason("Added a place") },
                 },
                 { onSuccess: () => setPlace("") },

@@ -4,7 +4,6 @@ import {
   useConfirmDecision,
   useReopenDecision,
 } from "@/api/generated/home/home";
-import type { ItemResponse } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import { TextField } from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
@@ -20,8 +19,8 @@ export function ChooseForm({
   chosen,
   onDone,
 }: {
-  decision: ItemResponse;
-  options: ItemResponse[];
+  decision: { id: string };
+  options: { id: string; title: string }[];
   chosen: string[];
   onDone: () => void;
 }) {
@@ -77,7 +76,7 @@ export function SettleForm({
   onSaved,
   onDone,
 }: {
-  decision: ItemResponse;
+  decision: { id: string };
   action: "confirm" | "reopen";
   onSaved?: () => void;
   onDone: () => void;

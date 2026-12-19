@@ -30,8 +30,11 @@ for (const [name, scenario] of Object.entries(SCENARIOS)) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(`/dev/home?scenario=${name}&theme=${scheme}`);
       await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
-      // A scenario with steps after its first paint marks itself busy until they land.
-      await page.locator("[data-scenario-busy]").waitFor({ state: "detached" });
+      // A scenario with steps after its first paint marks itself pending until they land.
+      await page
+        .locator("[data-scenario-pending]")
+        .waitFor({ state: "detached" });
+      await expect(page.locator("[data-scenario-error]")).toHaveCount(0);
       await expectSatoshi(page);
 
       const hover = page.locator("[data-shot-hover], [data-shot-press]");
@@ -80,7 +83,7 @@ async function open(page: Page, name: string) {
   await page.clock.setFixedTime(NOW);
   await page.goto(`/dev/home?scenario=${name}&theme=light`);
   await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
-  await page.locator("[data-scenario-busy]").waitFor({ state: "detached" });
+  await page.locator("[data-scenario-pending]").waitFor({ state: "detached" });
   await page.locator("table").waitFor();
   return page.locator("[data-home-pane]");
 }
@@ -324,7 +327,7 @@ test.describe("the table at every width", () => {
     const above = await byId(59);
     await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const title = await row.locator("th[scope=row]").textContent();
-    const circle = row.getByRole("button", { name: /^Done: / });
+    const circle = row.getByRole("button", { name: /^Mark done: / });
     await circle.focus();
     await expectInPlace(
       page,
@@ -334,7 +337,7 @@ test.describe("the table at every width", () => {
         done: async () => {
           await expect(row).toHaveCount(0);
           await expect(
-            page.getByRole("status").filter({ hasText: `${title}: Done` }),
+            page.getByRole("status").filter({ hasText: `${title}: done` }),
           ).toBeVisible();
         },
       },

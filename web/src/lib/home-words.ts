@@ -10,8 +10,28 @@ export const W = {
   "group.fold_name": (label: string, count: number) => `${label}, ${count}`,
   "group.now": "Now",
   "group.unfold_all": "Unfold all",
+  "nav.people": "People and firms",
+  "nav.places": "Places",
+  "nav.projects": "Projects",
   "popover.close_name": "Close",
+  "record.back_name": (title: string) => `Back to ${title}`,
+  "record.close_name": "Close details",
+  "record.close_tip": "Close",
+  /** The separator between a record page's crumbs. */
+  "record.crumb": " › ",
+  /** The separator before a value's detail. */
+  "record.detail": " · ",
   "record.empty_value": "—",
+  "record.fallback": "Fallback",
+  "record.history": (count: number) => `History ${count}`,
+  "record.more": "More",
+  "record.more_name": (title: string) => `More: ${title}`,
+  "record.not_found": "Not found",
+  "record.notes": "Notes",
+  "record.open_page_name": (title: string) => `Open page: ${title}`,
+  "record.open_page_tip": "Open page",
+  "record.options": "Options",
+  "record.panel_name": "Details",
   "row.action_name": (label: string, object: string) => `${label}: ${object}`,
   "rows.comfortable": "Comfortable",
   "rows.compact": "Compact",
@@ -25,6 +45,7 @@ export const W = {
   "search.placeholder": "Search",
   "shell.add": "Add",
   "shell.add_name": (type: string) => `Add ${type}`,
+  "shell.crumb_name": "Breadcrumb",
   "sort_again.button": "Sort again",
   /** The button after "{sorted_words} · " in the sorted line, said again when pressed. */
   "sorted.line": "Back to order",
@@ -38,6 +59,24 @@ export const W = {
   "table.load_more": "Load more",
   "table.resize_name": (label: string) => `Resize ${label}`,
   "table.resize_value": (width: number) => `${width} pixels`,
+  "toast.changed_since": (subject: string) =>
+    `${subject}: changed since, not undone`,
+  "toast.close_name": "Close",
+  "toast.close_tip": "Close",
+  "toast.done": (title: string) => `${title}: done`,
+  "toast.hint": (mac: boolean) => `Press ${mac ? "⌘Z" : "Ctrl+Z"} to undo.`,
+  "toast.refused": (title: string, message: string | null) =>
+    `${title}: ${message ?? "not saved"}`,
+  "toast.reopened": (title: string) => `${title}: reopened`,
+  "toast.undo": "Undo",
+  /** Without a subject, the server's message alone. */
+  "toast.undo_failed": (subject: string | undefined, message: string | null) =>
+    subject
+      ? `${subject}: ${message ?? "not undone"}`
+      : (message ?? "Not undone"),
+  "toast.undone": (subject: string) => `${subject}: undone`,
+  "toast.yes_no": (title: string, yes: boolean) =>
+    `${title}: ${yes ? "yes" : "no"}`,
   "toolbar.chip": (filter: string, options: string) => `${filter}: ${options}`,
   "toolbar.columns": "Columns",
   "toolbar.columns_name": "Columns, some hidden",

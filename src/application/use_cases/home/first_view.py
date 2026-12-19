@@ -68,6 +68,7 @@ from src.domain.home_status import (
     tasks_waiting_on,
     unresolved_blockers,
 )
+from src.domain.home_tiers import done_refusal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 # Lines a notice section shows, and folded agent runs a line names, before it counts
@@ -103,8 +104,9 @@ class Line:
     project), or whose confirmation it waits on; ``asked`` its ask ("Waits on <party>,
     asked <date>") unless its flag says it; ``flag`` its flags in words;
     ``status_note`` who set its status, when that was not the reader or the import;
-    ``can_mark_done`` whether the reader marks it done here; ``can_answer`` whether it
-    is a proposal to say yes or no to.
+    ``reminds`` whether the reader is needed on it, an open task (``Words.reminds``);
+    ``can_mark_done`` whether the reader also marks it done here (``may_be_done``);
+    ``can_answer`` whether it is a proposal to say yes or no to.
     """
 
     item: Item
@@ -120,6 +122,7 @@ class Line:
     status_note: str | None = None
     can_mark_done: bool = False
     can_answer: bool = False
+    reminds: bool = False
 
 
 @define(frozen=True, slots=True)
@@ -496,7 +499,9 @@ class Words:
             return None
         return self.read.home.ask(item, self.today)
 
-    def can_mark_done(self, item: Item) -> bool:
+    def reminds(self, item: Item) -> bool:
+        """Whether the reader is needed on this open task: their notice reminds them
+        of it, whatever is open under it."""
         return (
             item.type == "task"
             and item.status == "open"
@@ -507,6 +512,7 @@ class Words:
         view = self.read.views[item.id]
         project = self.project_of(item)
         after = self.after(item)
+        reminds = self.reminds(item)
         return Line(
             item=item,
             project=project,
@@ -524,7 +530,8 @@ class Words:
             asked=self.asked(item),
             flag=view.note,
             status_note=self.status_note(item),
-            can_mark_done=self.can_mark_done(item),
+            can_mark_done=reminds and may_be_done(self.read, item),
+            reminds=reminds,
             can_answer=item.status == "proposed",
         )
 
@@ -986,6 +993,12 @@ DATE_LABELS: Final[Mapping[DateKind, str]] = {
 }
 
 
+def may_be_done(read: HomeRead, item: Item) -> bool:
+    """Whether a write may set the item done now (``done_refusal``): what the pages
+    offer, as the mark, an action, or a status choice."""
+    return done_refusal(read.home.descendants(item.id)) is None
+
+
 def behind_a_choice(read: HomeRead, item: Item) -> bool:
     """Work under an option not chosen yet (or not chosen), unflagged: its decision's
     page shows it."""
@@ -1104,7 +1117,8 @@ def open_task(words: Words, item: Item) -> _Place:
     """Where a task sits: next, in the first view's order, or waiting, by date."""
     view = words.read.views[item.id]
     line = evolve(
-        words.line(item, words.dated(item)), can_mark_done=item.status == "open"
+        words.line(item, words.dated(item)),
+        can_mark_done=item.status == "open" and may_be_done(words.read, item),
     )
     if view.state not in {"blocked", "waiting", "on_hold"} or view.flags:
         return True, task_key(words, item), line

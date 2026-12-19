@@ -28,6 +28,7 @@ from src.application.use_cases.home.first_view import (
     decided_by,
     health_reason,
     holds_words,
+    may_be_done,
     open_task,
     party_name,
     progress_of,
@@ -292,7 +293,7 @@ class Sheet:
         ``completes`` False), and a phone line."""
         who = cells.get("who")
         when = cells.get("due") or cells.get("when")
-        toggle = None if completes is False else toggle_action(item)
+        toggle = None if completes is False else toggle_action(self, item)
         return Row(
             id=item.id,
             type=item.type,
@@ -396,9 +397,11 @@ def status_cell(s: Sheet, item: Item) -> Cell:
     write may move it to."""
     words, tone = s.state_words(item)
     settable = [
-        s
-        for s in ITEM_STATUSES
-        if s != item.status and may_move(item.type, item.status, s)
+        status
+        for status in ITEM_STATUSES
+        if status != item.status
+        and may_move(item.type, item.status, status)
+        and (status != "done" or may_be_done(s.read, item))
     ]
     return Cell(
         text=words,
@@ -409,7 +412,8 @@ def status_cell(s: Sheet, item: Item) -> Cell:
             kind="status",
             write=Write(route="item", field="status"),
             choices=tuple(
-                Choice(s, STATUS_LABELS[s]) for s in (item.status, *settable)
+                Choice(status, STATUS_LABELS[status])
+                for status in (item.status, *settable)
             ),
         )
         if settable
@@ -634,20 +638,19 @@ def answers(item: Item) -> tuple[Action, ...]:
     )
 
 
-def toggle_action(item: Item) -> Action | None:
+def toggle_action(s: Sheet, item: Item) -> Action | None:
     """The write of the item's mark, when the reader may toggle its done state: an
-    open task to done, a done task back to open."""
+    open task to done when the write accepts it (``may_be_done``), a done task back
+    to open."""
     if item.type != "task" or item.status not in {"open", "done"}:
         return None
-    if item.status == "open":
-        return status_action("done", "Done", item, "done")
-    return status_action("reopen", "Reopen", item, "open")
-
-
-def can_complete(item: Item) -> bool:
-    """Whether the reader may toggle the item's done state from its mark, either way
-    (``toggle_action``)."""
-    return toggle_action(item) is not None
+    if item.status == "done":
+        return status_action("reopen", "Reopen", item, "open")
+    return (
+        status_action("done", "Mark done", item, "done")
+        if may_be_done(s.read, item)
+        else None
+    )
 
 
 def progress_cell(s: Sheet, *projects: Item) -> Cell:

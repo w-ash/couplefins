@@ -8,11 +8,16 @@ import { Link } from "react-router";
 import { Tooltip } from "@/components/Tooltip";
 import { cn } from "@/lib/cn";
 
-type IconTone = "muted" | "destructive";
+type IconTone = "muted" | "destructive" | "inverted";
 
 const tones: Record<IconTone, string> = {
-  muted: "hover:bg-muted hover:text-foreground",
-  destructive: "hover:bg-destructive/10 hover:text-destructive",
+  muted:
+    "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring",
+  destructive:
+    "text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring",
+  /** On the inverted surface of a toast. */
+  inverted:
+    "text-background/80 hover:bg-background/15 hover:text-background focus-visible:ring-background",
 };
 
 /**
@@ -43,7 +48,7 @@ export function IconButton({
 }) {
   const Shown = pending ? Loader2 : Icon;
   const look = cn(
-    "inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:size-8",
+    "inline-flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 sm:size-8",
     tones[tone],
     className,
   );

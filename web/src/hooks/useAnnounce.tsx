@@ -22,7 +22,13 @@ export function AnnounceProvider({ children }: { children: ReactNode }) {
   const [text, setText] = useState("");
   const queue = useRef<string[]>([]);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      timer.current = undefined;
+    },
+    [],
+  );
 
   const speakNext = useCallback(() => {
     const next = queue.current.shift();

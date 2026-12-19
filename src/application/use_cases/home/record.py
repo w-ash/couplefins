@@ -15,7 +15,7 @@ The actions are keys from a fixed list the web maps to a write: ``reopen``, ``ye
 the answer to a proposal (Yes, with No beside it), else the likeliest next step.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Final, Literal, get_args
 from uuid import UUID
 
@@ -106,8 +106,6 @@ _ITEM_TYPES: Final = {
 }
 # The steps a project's record shows before it links to the rest.
 _STEPS_MAX: Final = 7
-# The statuses of an item that is gone from the work: a link to it is broken.
-_GONE: Final = frozenset({"dropped", "merged"})
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -197,9 +195,7 @@ class OptionLine:
 
 @define(frozen=True, slots=True, kw_only=True)
 class TreeNode:
-    """An item of a decision's tree. ``done``: nothing is left to do or decide on it;
-    ``gone``: dropped or merged, or under an option not chosen; ``parent_broken``: it
-    is open work under a gone parent."""
+    """An item of a decision's tree. ``done``: nothing is left to do or decide on it."""
 
     id: UUID
     title: str
@@ -207,27 +203,13 @@ class TreeNode:
     parent_id: UUID | None
     status: Cell
     done: bool
-    gone: bool
-    parent_broken: bool
-
-
-@define(frozen=True, slots=True, kw_only=True)
-class TreeBlocker:
-    """A blocker link in a tree: ``resolved`` when the blocker is done, ``broken``
-    when either end is gone."""
-
-    item_id: UUID
-    blocker_id: UUID
-    resolved: bool
-    broken: bool
 
 
 @define(frozen=True, slots=True, kw_only=True)
 class Tree:
-    """A decision and the work under it, with the blockers among them."""
+    """A decision and the work under it."""
 
     nodes: tuple[TreeNode, ...]
-    blockers: tuple[TreeBlocker, ...]
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -429,9 +411,16 @@ def _date_fields(s: Sheet, item: Item) -> list[Field | None]:
     return found
 
 
-def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
+def _item_fields(
+    s: Sheet, item: Item, lists: tuple[RecordList, ...]
+) -> tuple[Field, ...]:
     view = s.read.views[item.id]
-    places = _field("places", "Places", places_cell(s, item))
+    # A list of the places names them, so no field repeats it.
+    places = (
+        None
+        if any(x.key == "places" for x in lists)
+        else _field("places", "Places", places_cell(s, item))
+    )
     project = _field("project", "Project", project_cell(s, item))
     phase = _field(
         "phase", "Phase", phase_cell(s.phase(item), editable=item.type == "project")
@@ -453,7 +442,8 @@ def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
     if item.type == "decision":
         answer = chose(s.words, item) if item.status in SETTLED else None
         return _fields(
-            _field("answer", "Chosen", _text(answer)),
+            # The chosen option shows the answer; an open pick, the options' inputs.
+            None if _options_of(s, item) else _field("answer", "Chosen", _text(answer)),
             _field(
                 "outcome",
                 "Outcome",
@@ -468,11 +458,19 @@ def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
             places,
             project,
             phase,
-            _field("pick", "Pick", _text(PICK_LABELS.get(item.pick or ""))),
+            None
+            if _pick_rule(item)
+            else _field("pick", "Pick", _text(PICK_LABELS.get(item.pick or ""))),
             changed,
         )
+    # The Reply overdue flag already says an expected reply is late.
     expected = (
-        day_cell(item.expect_by, s.today, late=passed(s, item, item.expect_by))
+        day_cell(
+            item.expect_by,
+            s.today,
+            late=passed(s, item, item.expect_by)
+            and "waiting_overdue" not in view.flags,
+        )
         if item.expect_by
         else Cell()
     )
@@ -570,36 +568,43 @@ def _item_lists(s: Sheet, item: Item) -> tuple[RecordList, ...]:
     )
 
 
-def _decision_parts(s: Sheet, decision: Item) -> tuple[tuple[OptionLine, ...], Tree]:
-    read = s.read
-    options = tuple(
-        OptionLine(
-            id=o.id,
-            title=o.title,
-            status=status_cell(s, o),
-            fallback=decision.fallback_option_id == o.id,
-            work_words=count_of(n, "task", "tasks")
-            if (n := tasks_waiting_on(read.home, o.id))
-            else None,
-            actions=answers(o),
-        )
-        for o in read.home.children(decision.id)
+def _options_of(s: Sheet, decision: Item) -> list[Item]:
+    """The decision's options, none merged; none for another type."""
+    return [
+        o
+        for o in s.read.home.children(decision.id)
         if o.type == "option" and o.status != "merged"
+    ]
+
+
+def _pick_rule(item: Item) -> PickRule | None:
+    """An unfinished decision's pick; none once it is settled."""
+    if item.type != "decision" or not item.pick:
+        return None
+    if item.status not in UNFINISHED_STATUSES:
+        return None
+    return PickRule(value=item.pick, label=PICK_LABELS[item.pick])
+
+
+def _option_line(s: Sheet, decision: Item, option: Item) -> OptionLine:
+    """An option. An open one has no status words, nor has one with answers: its
+    pick control or its Yes and No say it."""
+    actions = answers(option)
+    return OptionLine(
+        id=option.id,
+        title=option.title,
+        status=Cell() if actions or option.status == "open" else status_cell(s, option),
+        fallback=decision.fallback_option_id == option.id,
+        work_words=count_of(n, "task", "tasks")
+        if (n := tasks_waiting_on(s.read.home, option.id))
+        else None,
+        actions=actions,
     )
-    nodes = [decision, *read.home.descendants(decision.id)]
-    ids = {n.id for n in nodes}
 
-    def gone(item: Item) -> bool:
-        return item.status in _GONE or any(
-            a.type == "option" and a.status == "dropped"
-            for a in ancestors(item, read.items)
-        )
 
-    def parent_broken(item: Item) -> bool:
-        parent = read.items.get(item.parent_id) if item.parent_id else None
-        return parent is not None and gone(parent) and not is_settled(item)
-
-    return options, Tree(
+def _decision_parts(s: Sheet, decision: Item) -> tuple[tuple[OptionLine, ...], Tree]:
+    nodes = [decision, *s.read.home.descendants(decision.id)]
+    return tuple(_option_line(s, decision, o) for o in _options_of(s, decision)), Tree(
         nodes=tuple(
             TreeNode(
                 id=n.id,
@@ -608,33 +613,18 @@ def _decision_parts(s: Sheet, decision: Item) -> tuple[tuple[OptionLine, ...], T
                 parent_id=n.parent_id,
                 status=status_cell(s, n),
                 done=is_settled(n),
-                gone=gone(n),
-                parent_broken=parent_broken(n),
             )
             for n in nodes
             if n.status != "merged"
-        ),
-        blockers=tuple(
-            TreeBlocker(
-                item_id=b.item_id,
-                blocker_id=b.blocker_id,
-                resolved=is_settled(read.items[b.blocker_id]),
-                broken=gone(read.items[b.blocker_id]) or gone(read.items[b.item_id]),
-            )
-            for b in read.home.blockers_on(ids)
-            if b.blocker_id in ids
-        ),
+        )
     )
 
 
-def _blocker_choices(s: Sheet, item: Item) -> tuple[PickerChoice, ...]:
-    """The open items the item may come after: not itself, not one that blocks it
-    already, and not one whose link would close a loop."""
-    read = s.read
-    links = [(b.item_id, b.blocker_id) for b in read.blockers]
-    refused = looping_blockers(read.items, links, item.id) | {
-        b for i, b in links if i == item.id
-    }
+def open_item_choices(
+    s: Sheet, keep: Callable[[Item], bool]
+) -> tuple[PickerChoice, ...]:
+    """The open items that ``keep`` keeps, in Home order, as choices: each by its
+    title, with its project's title."""
     return tuple(
         PickerChoice(
             value=str(i.id),
@@ -642,15 +632,26 @@ def _blocker_choices(s: Sheet, item: Item) -> tuple[PickerChoice, ...]:
             detail=p.title if (p := s.project(i)) and p != i else None,
             kind=i.type,
         )
-        for i in sorted(read.items.values(), key=lambda i: s.order.get(i.id, 0))
-        if i.id not in refused and not is_settled(i)
+        for i in sorted(s.read.items.values(), key=lambda i: s.order.get(i.id, 0))
+        if not is_settled(i) and keep(i)
     )
+
+
+def _blocker_choices(s: Sheet, item: Item) -> tuple[PickerChoice, ...]:
+    """The open items the item may come after: not itself, not one that blocks it
+    already, and not one whose link would close a loop."""
+    links = [(b.item_id, b.blocker_id) for b in s.read.blockers]
+    refused = looping_blockers(s.read.items, links, item.id) | {
+        b for i, b in links if i == item.id
+    }
+    return open_item_choices(s, lambda i: i.id not in refused)
 
 
 def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
     read = s.read
     options, tree = _decision_parts(s, item) if item.type == "decision" else ((), None)
-    toggle = toggle_action(item)
+    toggle = toggle_action(s, item)
+    lists = _item_lists(s, item)
     return Record(
         id=item.id,
         kind=kind,
@@ -660,9 +661,9 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
         status=status_cell(s, item),
         flags=s.flags(item),
         actions=_item_actions(s, item),
-        fields=_item_fields(s, item),
+        fields=_item_fields(s, item, lists),
         notes=item.notes or None,
-        lists=_item_lists(s, item),
+        lists=lists,
         history_count=history,
         form=ItemForm(
             item=item, dates=tuple(read.home.dates.get(item.id, {}).values())
@@ -689,9 +690,7 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
             if ip.item_id == item.id
         ),
         blocker_choices=_blocker_choices(s, item),
-        pick=PickRule(value=item.pick, label=PICK_LABELS[item.pick])
-        if item.type == "decision" and item.pick and item.status in UNFINISHED_STATUSES
-        else None,
+        pick=_pick_rule(item),
         options=options,
         tree=tree,
     )
