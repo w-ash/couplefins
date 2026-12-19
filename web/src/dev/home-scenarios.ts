@@ -22,6 +22,51 @@ export interface Scenario {
 }
 
 const primitives = () => import("./primitives");
+const records = () => import("./record-scenarios");
+
+/** Each record scenario with its baselines; it loads the export of its name in PascalCase. */
+const RECORD_SCENARIOS: Record<string, BaselineProject[]> = {
+  "tasks-panel-task": ["laptop", "wide", "phone"],
+  "tasks-panel-task-done": [],
+  "tasks-panel-task-missing": ["laptop"],
+  "tasks-panel-long-title": [],
+  "tasks-panel-more-open": ["laptop"],
+  "tasks-panel-decision-open": ["laptop"],
+  "tasks-panel-decision-picked": [],
+  "tasks-panel-decision-decided": [],
+  "tasks-panel-proposed": [],
+  "tasks-panel-project": ["laptop"],
+  "tasks-panel-party": [],
+  "tasks-panel-place": [],
+  "tasks-panel-phase": [],
+  "tasks-panel-back": ["laptop"],
+  "tasks-panel-history-open": [],
+  "tasks-panel-loading": ["laptop"],
+  "tasks-panel-error": [],
+  "tasks-panel-not-found": ["laptop"],
+  "record-page-project": ["laptop", "wide"],
+  "record-page-project-by-status": [],
+  "record-page-project-step-open": ["laptop"],
+  "record-page-project-empty": [],
+  "record-page-decision": ["laptop"],
+  "record-page-task": [],
+  "record-page-party": [],
+  "record-page-place": [],
+  "record-page-place-by-status": [],
+  "record-page-phase": [],
+  "record-page-loading": [],
+  "record-page-not-found": [],
+  "toast-done": ["laptop", "phone"],
+  "toast-undone": ["laptop"],
+  "toast-changed-since": [],
+  "toast-undo-error": [],
+  "toast-refused": [],
+  "toast-long-title": [],
+  "toast-over-panel": ["laptop"],
+};
+
+const pascal = (name: string) =>
+  name.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase());
 
 /** The states the browser draws only on a real focus, hover or press, one scenario each. */
 export const STATE_MARKS = [
@@ -108,6 +153,18 @@ export const SCENARIOS: Record<string, Scenario> = {
     load: () => primitives().then((m) => m.ComboboxScenario),
     baselines: ["laptop"],
   },
+  ...Object.fromEntries(
+    Object.entries(RECORD_SCENARIOS).map(([name, baselines]) => [
+      name,
+      {
+        load: () =>
+          records().then(
+            (m) => m[pascal(name) as keyof typeof m] as ComponentType,
+          ),
+        baselines,
+      } satisfies Scenario,
+    ]),
+  ),
   ...Object.fromEntries(
     STATE_MARKS.map((mark) => [
       `primitive-${mark}`,

@@ -12,25 +12,28 @@ import { useLocation } from "react-router";
 import { errorText } from "@/api/client";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
+import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
 import { cn } from "@/lib/cn";
+import { W } from "@/lib/home-words";
 import { HOME_ROOT } from "@/lib/navigation";
 
 /** Runs an undo; resolves to the words that replace the toast's message. */
 export type Undo = () => Promise<string>;
 
-type Show = (message: string, undo?: Undo) => void;
+/** Shows `message`, with Undo when given; `subject` heads the words of a failed undo. */
+type Show = (message: string, undo?: Undo, subject?: string) => void;
 
 interface Toast {
   id: number;
   message: string;
   undo?: Undo;
+  subject?: string;
   pending?: boolean;
   failed?: boolean;
 }
 
 const WITH_UNDO_MS = 20_000;
 const WITHOUT_UNDO_MS = 8_000;
-const FAILED = "Could not undo it.";
 
 const ShowContext = createContext<Show | null>(null);
 
@@ -44,17 +47,6 @@ export function useUndoToast(): Show {
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 // A fine pointer stands for a keyboard; a phone has neither.
 const HAS_KEYS = window.matchMedia("(pointer: fine)").matches;
-const SHORTCUT = `Press ${IS_MAC ? "⌘Z" : "Ctrl+Z"} to undo.`;
-
-/** Whether a keystroke here belongs to the field, for its own undo, or to a dialog. */
-function keyBelongsElsewhere(target: EventTarget | null): boolean {
-  if (document.querySelector("dialog[open]")) return true;
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  );
-}
 
 function lifetime(toast: Toast): number {
   if (toast.pending) return Number.POSITIVE_INFINITY;
@@ -79,9 +71,9 @@ function focusQuietly(element: HTMLElement) {
 /**
  * The shell's one toast, at the bottom centre of `children`, above the phone tabs:
  * what a change did, with Undo while it can run. A new toast replaces the one showing;
- * leaving Home closes it. Its Undo takes focus without a scroll; Cmd+Z or Ctrl+Z runs
- * it outside a field or a dialog. It stays 20 seconds with Undo, 8 without, and while
- * the pointer or focus is on it. Only the message is announced.
+ * leaving Home closes it. It never takes focus; Cmd+Z or Ctrl+Z runs its Undo outside a
+ * field or a dialog. It stays 20 seconds with Undo, 8 without, and while the pointer or
+ * focus is on it. Only the message is announced.
  */
 export function UndoToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
@@ -104,13 +96,13 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("click", onClick, true);
   }, []);
 
-  const show = useCallback<Show>((message, undo) => {
+  const show = useCallback<Show>((message, undo, subject) => {
     heading.current =
       lastClicked.current
         ?.closest("section")
         ?.querySelector<HTMLElement>("h2, h3") ?? null;
     counter.current += 1;
-    setToast({ id: counter.current, message, undo });
+    setToast({ id: counter.current, message, undo, subject });
   }, []);
 
   const dismiss = useCallback(() => {
@@ -133,9 +125,12 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
     if (!pathname.startsWith(HOME_ROOT)) dismiss();
   }, [pathname, dismiss]);
 
+  // A second press before the first settles would send a second undo.
+  const undoing = useRef(false);
   const runUndo = useCallback(async () => {
-    if (!toast?.undo || toast.pending) return;
-    const { id, undo } = toast;
+    if (!toast?.undo || undoing.current) return;
+    undoing.current = true;
+    const { id, undo, subject } = toast;
     const settle = (next: Partial<Toast>) =>
       setToast((t) => (t?.id === id ? { ...t, ...next } : t));
     settle({ pending: true });
@@ -148,22 +143,16 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
       });
     } catch (error) {
       settle({
-        message: errorText(error, FAILED),
+        message: W["toast.undo_failed"](subject, errorText(error, "") || null),
         pending: false,
         failed: true,
       });
+    } finally {
+      undoing.current = false;
     }
   }, [toast]);
 
-  // A new toast's Undo takes focus, without a scroll: the tap that made it often took
-  // its own control away.
-  const shownId = toast?.id;
-  useEffect(() => {
-    if (shownId !== undefined)
-      actionIn(box.current, "undo")?.focus({ preventScroll: true });
-  }, [shownId]);
-
-  // Undo is gone once it ran; focus on it moves to Dismiss.
+  // Undo is gone once it ran; focus on it moves to Close.
   const canUndo = Boolean(toast?.undo);
   useEffect(() => {
     if (!canUndo && focused)
@@ -183,17 +172,9 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
     };
   }, [toast, hovered, focused, dismiss]);
 
-  useEffect(() => {
-    if (!canUndo) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "z" || !(e.metaKey || e.ctrlKey)) return;
-      if (e.shiftKey || e.altKey || keyBelongsElsewhere(e.target)) return;
-      e.preventDefault();
-      void runUndo();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [canUndo, runUndo]);
+  useKeyboardShortcut(["cmd", "z"], () => void runUndo(), {
+    enabled: canUndo,
+  });
 
   return (
     <ShowContext.Provider value={show}>
@@ -219,19 +200,19 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
           }}
           className={cn(
             toast &&
-              "toast-enter pointer-events-auto flex w-full max-w-[min(560px,100%)] items-center gap-3 rounded-lg border border-border bg-card py-1 pr-1 pl-4 text-sm shadow-sm",
+              "toast-enter pointer-events-auto flex w-full max-w-[min(560px,100%)] items-center gap-3 rounded-lg bg-foreground py-1 pr-1 pl-4 text-sm text-background shadow-lg",
           )}
         >
           <p
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            className="line-clamp-2 min-w-0 flex-1 text-foreground"
+            className="line-clamp-2 min-w-0 flex-1"
             title={toast?.message}
           >
             {toast?.message}
             {toast?.undo && HAS_KEYS && (
-              <span className="sr-only"> {SHORTCUT}</span>
+              <span className="sr-only"> {W["toast.hint"](IS_MAC)}</span>
             )}
           </p>
           {toast?.undo && (
@@ -239,8 +220,8 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
             <Button
               data-action="undo"
               variant="quiet"
-              tone="primary"
-              className="shrink-0 px-2 font-medium"
+              tone="inverted"
+              className="h-8 shrink-0 px-2 font-semibold"
               icon={
                 toast.pending && (
                   <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -251,13 +232,15 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
               aria-busy={toast.pending || undefined}
               aria-keyshortcuts="Meta+Z Control+Z"
             >
-              {toast.failed ? "Try again" : "Undo"}
+              {toast.failed ? W["state.retry"] : W["toast.undo"]}
             </Button>
           )}
           {toast && (
             <IconButton
               data-action="dismiss"
-              label="Dismiss"
+              label={W["toast.close_name"]}
+              tooltip={W["toast.close_tip"]}
+              tone="inverted"
               icon={X}
               onClick={dismiss}
             />
