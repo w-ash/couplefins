@@ -25,11 +25,11 @@ from src.application.use_cases.home.cells import (
     Sheet,
     answers,
     ask_parts,
+    at_cell,
     decide_by_cell,
     decides_cell,
     doer_cell,
     due_cell,
-    initials,
     owner_cell,
     progress_cell,
     project_cell,
@@ -37,13 +37,13 @@ from src.application.use_cases.home.cells import (
     title_cell,
 )
 from src.application.use_cases.home.first_view import (
+    ANY_AGENT,
     Line,
     Words,
     count_of,
     decisions_for,
     dotted,
     needs_you_lines,
-    one_line,
     unchecked_imports,
     who_chose,
 )
@@ -61,11 +61,13 @@ from src.application.use_cases.home.lists import (
     status_col,
     task_spec,
 )
-from src.application.use_cases.home.reads import HomeRead, read_home
-from src.application.use_cases.home.record import open_item_choices
+from src.application.use_cases.home.reads import read_home
+from src.application.use_cases.home.record import item_of, open_item_choices
 from src.application.use_cases.home.record_lists import (
     Handled,
     capture_spec,
+    capture_title_cell,
+    chain_up,
     party_spec,
     party_work,
     place_spec,
@@ -73,6 +75,7 @@ from src.application.use_cases.home.record_lists import (
 )
 from src.application.use_cases.home.review import (
     AGENT,
+    agent_avatar,
     entry_of,
     review_list,
     run_group_key,
@@ -84,7 +87,6 @@ from src.application.use_cases.home.table import (
     NO_MATCHES,
     NONE_VALUE,
     Action,
-    Avatar,
     Cell,
     Color,
     Column,
@@ -113,7 +115,8 @@ from src.domain.entities.home import (
     Capture,
     Change,
     Item,
-    Party,
+    ItemType,
+    Place,
 )
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.home_runs import agent_runs, folded_runs
@@ -139,13 +142,6 @@ class Scope:
     phase: UUID | None = None
 
 
-def _item_of(read: HomeRead, item_id: UUID, kind: str) -> Item:
-    item = read.items.get(item_id)
-    if item is None or item.type != kind:
-        raise NotFoundError(f"No such {kind}")
-    return item
-
-
 def _in_order(s: Sheet, items: Sequence[Item]) -> list[Item]:
     return sorted(items, key=lambda i: s.order.get(i.id, len(s.order)))
 
@@ -155,20 +151,14 @@ def _tasks(s: Sheet, scope: Scope) -> list[Item]:
     read = s.read
     kinds = {"task", "decision"} if scope.project is not None else {"task"}
     tasks = [i for i in read.items.values() if i.type in kinds and i.status != "merged"]
-    if scope.project is not None:
-        under = {
-            i.id
-            for i in read.home.descendants(_item_of(read, scope.project, "project").id)
-        }
-        tasks = [t for t in tasks if t.id in under]
-    if scope.decision is not None:
-        under = {
-            i.id
-            for i in read.home.descendants(
-                _item_of(read, scope.decision, "decision").id
-            )
-        }
-        tasks = [t for t in tasks if t.id in under]
+    scopes: tuple[tuple[UUID | None, ItemType], ...] = (
+        (scope.project, "project"),
+        (scope.decision, "decision"),
+    )
+    for above, kind in scopes:
+        if above is not None:
+            under = {i.id for i in read.home.descendants(item_of(read, above, kind).id)}
+            tasks = [t for t in tasks if t.id in under]
     if scope.party is not None:
         if scope.party not in read.parties:
             raise NotFoundError("No such party")
@@ -181,21 +171,14 @@ def _tasks(s: Sheet, scope: Scope) -> list[Item]:
         tasks = [
             t
             for t in tasks
-            if any(_inside(s, p.id, scope.place) for p in s.places_of.get(t.id, ()))
+            if any(_inside(s, p, scope.place) for p in s.places_of.get(t.id, ()))
         ]
     return _in_order(s, tasks)
 
 
-def _inside(s: Sheet, place_id: UUID, within: UUID) -> bool:
+def _inside(s: Sheet, place: Place, within: UUID) -> bool:
     """Whether a place is ``within``, or inside it."""
-    seen: set[UUID] = set()
-    node = s.read.places.get(place_id)
-    while node is not None and node.id not in seen:
-        if node.id == within:
-            return True
-        seen.add(node.id)
-        node = s.read.places.get(node.part_of_id) if node.part_of_id else None
-    return False
+    return any(p.id == within for p in chain_up(place, s.read.places))
 
 
 def _check_scope(kind: ListKind, scope: Scope) -> None:
@@ -430,15 +413,13 @@ def _capture_row(s: Sheet, capture: Capture) -> Row:
         type="capture",
         group_key="captures_to_file",
         cells={
-            "title": Cell(
-                text=one_line(capture.text), value=capture.text, title=capture.text
-            ),
+            "title": capture_title_cell(capture),
             "who": Cell(
                 text=f"{s.name(capture.person_id)}'s",
                 value=str(capture.person_id),
                 avatar=s.person_avatar(capture.person_id),
             ),
-            "when": Cell(text=s.day(at), value=at.isoformat()),
+            "when": at_cell(s, at),
             "actions": Cell(
                 actions=(
                     Action(
@@ -465,7 +446,7 @@ async def _agent_section(uow: UnitOfWorkProtocol, s: Sheet) -> Section:
     rows: list[Row] = []
     for run in runs[:_RUN_ROWS]:
         first = run.writes[0][0]
-        token = first.token_name or "An agent"
+        token = first.token_name or ANY_AGENT
         rows.append(
             Row(
                 id=first.id,
@@ -474,8 +455,8 @@ async def _agent_section(uow: UnitOfWorkProtocol, s: Sheet) -> Section:
                 group_key="agent_changes",
                 cells={
                     "title": Cell(text=run_label(run), title=run.why),
-                    "who": Cell(text=token, avatar=Avatar(initials(token), "agent")),
-                    "when": Cell(text=s.day(run.at), value=run.at.isoformat()),
+                    "who": Cell(text=token, avatar=agent_avatar(token)),
+                    "when": at_cell(s, run.at),
                     "why": Cell(text=count_of(len(run.writes), "change", "changes")),
                 },
                 meta=run_label(run),
@@ -489,7 +470,6 @@ async def _agent_section(uow: UnitOfWorkProtocol, s: Sheet) -> Section:
         first = write[0]
         said = review_words(words, await agent_write(uow, write, read.items, now))
         item = read.items.get(first.record_id)
-        token = first.token_name or "An agent"
         rows.append(
             Row(
                 id=first.id,
@@ -502,9 +482,9 @@ async def _agent_section(uow: UnitOfWorkProtocol, s: Sheet) -> Section:
                         link=s.link(item) if item else None,
                     ),
                     "who": Cell(
-                        text=said.author, avatar=Avatar(initials(token), "agent")
+                        text=said.author, avatar=agent_avatar(first.token_name)
                     ),
-                    "when": Cell(text=s.day(first.at), value=first.at.isoformat()),
+                    "when": at_cell(s, first.at),
                     "why": Cell(text=said.words, title=said.words),
                     "project": project_cell(s, item) if item else Cell(),
                     "actions": undo_cell(
@@ -655,16 +635,6 @@ class Pickers:
     items: tuple[PickerChoice, ...]
 
 
-def _party_choice(s: Sheet, party: Party) -> PickerChoice:
-    return PickerChoice(
-        value=str(party.id),
-        label=party.name,
-        detail=party.trade,
-        kind=party.kind,
-        avatar=s.party_avatar(party),
-    )
-
-
 async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
     """The choices the Home pickers offer: people, parties with their kind, places,
     open projects, phases, priorities, and the open items that are not options. A
@@ -678,7 +648,13 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
             for p in sorted(read.names, key=s.person_rank.__getitem__)
         ),
         parties=tuple(
-            _party_choice(s, p)
+            PickerChoice(
+                value=str(p.id),
+                label=p.name,
+                detail=p.trade,
+                kind=p.kind,
+                avatar=s.party_avatar(p),
+            )
             for p in sorted(read.parties.values(), key=lambda p: p.name.casefold())
         ),
         places=tuple(

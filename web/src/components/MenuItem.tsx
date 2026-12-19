@@ -20,28 +20,19 @@ function typingNearby(item: HTMLElement): boolean {
  * `onSelect`. A mouse moves focus, so one highlight follows pointer and keyboard, and
  * leaving the item leaves none highlighted.
  * A radio item shows a check in its 16 px slot while `checked`. A disabled item keeps
- * focus and says why in `description`.
+ * focus.
  */
 export function MenuItem({
   children,
   onSelect,
   checked,
   disabled = false,
-  description,
-  detail,
-  size = "compact",
 }: {
   children: ReactNode;
   onSelect: () => void;
   /** Makes the item a `menuitemradio`, checked or not. */
   checked?: boolean;
   disabled?: boolean;
-  /** A line under the label, as a disabled item's reason. */
-  description?: ReactNode;
-  /** Words or a `Kbd` at the item's end. */
-  detail?: ReactNode;
-  /** "touch": 56 px rows at every width, for a phone's sheet. */
-  size?: "compact" | "touch";
 }) {
   const popover = usePopover();
   const radio = checked !== undefined;
@@ -67,8 +58,7 @@ export function MenuItem({
         onSelect();
       }}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm focus:bg-muted focus-visible:-outline-offset-2",
-        size === "touch" ? "min-h-14" : "min-h-11 md:min-h-8",
+        "flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm focus:bg-muted focus-visible:-outline-offset-2 md:min-h-8",
         // A menu with radio items keeps every label on the column after the check slot.
         !radio && "in-[[role=menu]:has([role=menuitemradio])]:pl-8",
         disabled
@@ -81,20 +71,12 @@ export function MenuItem({
           {checked && <Check className="size-4" />}
         </span>
       )}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span
-          className="truncate"
-          title={typeof children === "string" ? children : undefined}
-        >
-          {children}
-        </span>
-        {description && (
-          <span className="text-xs text-muted-foreground">{description}</span>
-        )}
+      <span
+        className="min-w-0 flex-1 truncate"
+        title={typeof children === "string" ? children : undefined}
+      >
+        {children}
       </span>
-      {detail && (
-        <span className="shrink-0 text-xs text-muted-foreground">{detail}</span>
-      )}
     </button>
   );
 }

@@ -210,7 +210,6 @@ if TYPE_CHECKING:
         read.attention
     for read in (Group, GroupOut):
         read.add_defaults
-    GroupOut.add_allowed
     for read in (ListRead, ListResponse):
         read.next_cursor
         read.is_order

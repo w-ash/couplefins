@@ -42,8 +42,11 @@ class HomeApi:
             f"/api/v1/home{path}", json={"why": WHY, **body}, auth=self.auth
         )
 
-    async def get(self, path: str) -> Any:
-        response = await self.client.get(f"/api/v1/home{path}", auth=self.auth)
+    async def get(self, path: str, **params: Any) -> Any:
+        # Given params replace a query in `path`, so with none it stays.
+        response = await self.client.get(
+            f"/api/v1/home{path}", params=params or None, auth=self.auth
+        )
         assert response.status_code == 200, response.text
         return response.json()
 
@@ -69,6 +72,18 @@ class HomeApi:
         )
         assert response.status_code == 201, response.text
         return response.json()
+
+    async def party(self, name: str, kind: str = "firm", **fields: object) -> str:
+        response = await self.post(
+            "/parties", {"name": name, "kind": kind, "fields": fields}
+        )
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+
+    async def place(self, name: str, **fields: object) -> str:
+        response = await self.post("/places", {"name": name, "fields": fields})
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
 
     async def add_blocker(self, item: str, blocker: str) -> Response:
         return await self.post(f"/items/{item}/blockers", {"blocker_id": blocker})
@@ -97,12 +112,9 @@ class HomeApi:
             f"/decisions/{decision}/choose", {"option_ids": list(options)}
         )
 
-    async def get_all(self) -> dict[str, Any]:
-        return await read_all()
-
     async def items(self) -> dict[str, dict[str, Any]]:
         """Every item in the home read, by id."""
-        return {i["id"]: i for i in (await self.get_all())["items"]}
+        return {i["id"]: i for i in (await read_all())["items"]}
 
     async def history(self, record_id: str) -> list[dict[str, Any]]:
         return await read_history(self.client, self.auth, record_id)

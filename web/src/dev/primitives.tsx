@@ -1,6 +1,7 @@
 /**
  * Fixture scenarios for the shared primitives: each draws every state of one primitive
- * with invented data. Controlled `open` props hold popovers and tooltips open for shots.
+ * with invented data. `Opened` popovers open once the page draws, and a controlled
+ * `open` holds a tooltip open, for shots.
  */
 import {
   ArrowUpDown,
@@ -14,13 +15,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import type { AvatarTone, Color } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { CheckList, type CheckListOption } from "@/components/CheckList";
 import { Combobox } from "@/components/Combobox";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { DoneCircle } from "@/components/home/table/DoneCircle";
 import {
-  type GroupColor,
   GroupLabel,
   groupColorClasses,
 } from "@/components/home/table/GroupLabel";
@@ -30,7 +31,7 @@ import { InlineError } from "@/components/InlineError";
 import { Kbd } from "@/components/Kbd";
 import { MenuItem, MenuLabel, MenuSeparator } from "@/components/MenuItem";
 import { InlineLoading, PageEmpty, PageError } from "@/components/PageStates";
-import { type AvatarTone, PersonAvatar } from "@/components/PersonAvatar";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import { ProgressBar } from "@/components/ProgressBar";
 import { ResponsivePopover } from "@/components/ResponsivePopover";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -40,6 +41,7 @@ import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { homeLinkClass, textLinkClass } from "@/lib/input-styles";
 import { DEV_MARKER, STATE_MARKS, type StateMark } from "./home-scenarios";
+import { useOnMount } from "./record-fixtures";
 
 function ScenarioPage({
   title,
@@ -83,18 +85,47 @@ function State({
   );
 }
 
+/**
+ * Holds popovers that open once the page has drawn, as a press on each trigger opens
+ * it: on a laptop, and on a phone too with `phone`.
+ */
+function Opened({
+  phone = false,
+  children,
+}: {
+  phone?: boolean;
+  children: ReactNode;
+}) {
+  const isMobile = useIsMobile();
+  return (
+    <div data-shot-open={phone || !isMobile || undefined} className="contents">
+      {children}
+    </div>
+  );
+}
+
+/** Opens the page's `Opened` popovers, by their triggers. */
+function useOpenTriggers() {
+  return useOnMount(() => {
+    for (const trigger of document.querySelectorAll<HTMLElement>(
+      "[data-shot-open] [aria-haspopup]",
+    )) {
+      trigger.click();
+    }
+  });
+}
+
 const GROUP_BYS = ["Project", "Status", "Who", "Due date"];
 
 const LONG_TITLE =
   "Replace the whole north fence with cedar boards and a gate that latches from both sides";
 
 /** A Group menu: a section label, radio items with the current one checked, then actions. */
-function GroupMenu({ open = true }: { open?: boolean }) {
+function GroupMenu() {
   const [group, setGroup] = useState("Project");
   return (
     <ResponsivePopover
       role="menu"
-      open={open}
       title="Group"
       triggerClassName={TOOLBAR_BUTTON}
       trigger={
@@ -126,203 +157,198 @@ function GroupMenu({ open = true }: { open?: boolean }) {
 }
 
 export function PopoverMenuScenario() {
-  const isMobile = useIsMobile();
+  const opening = useOpenTriggers();
   return (
     <ScenarioPage title="Popover: menus">
-      <State label="Row menu: shortcuts, a disabled item with its reason, the pointer on Open">
-        <ResponsivePopover
-          role="menu"
-          open={!isMobile}
-          title="Actions for Fix the gate"
-          triggerLabel="Actions for Fix the gate"
-          triggerClassName={TOOLBAR_BUTTON}
-          trigger={<Ellipsis className="size-4" aria-hidden />}
-        >
-          {() => (
-            <>
-              <MenuItem onSelect={() => {}} detail={<Kbd>Enter</Kbd>}>
-                <span data-shot-hover>Open</span>
-              </MenuItem>
-              <MenuItem onSelect={() => {}} detail={<Kbd>⌘ Enter</Kbd>}>
-                Open the page
-              </MenuItem>
-              <MenuSeparator />
-              <MenuItem
-                onSelect={() => {}}
-                disabled
-                description="Already first in Garden"
-                detail={<Kbd>⌥ ↑</Kbd>}
-              >
-                Move up
-              </MenuItem>
-              <MenuItem onSelect={() => {}} detail={<Kbd>⌥ ↓</Kbd>}>
-                Move down
-              </MenuItem>
-            </>
-          )}
-        </ResponsivePopover>
+      {opening}
+      <State label="Row menu: a disabled item, the pointer on Open">
+        <Opened>
+          <ResponsivePopover
+            role="menu"
+            title="Actions for Fix the gate"
+            triggerLabel="Actions for Fix the gate"
+            triggerClassName={TOOLBAR_BUTTON}
+            trigger={<Ellipsis className="size-4" aria-hidden />}
+          >
+            {() => (
+              <>
+                <MenuItem onSelect={() => {}}>
+                  <span data-shot-hover>Open</span>
+                </MenuItem>
+                <MenuItem onSelect={() => {}}>Open the page</MenuItem>
+                <MenuSeparator />
+                <MenuItem onSelect={() => {}} disabled>
+                  Move up
+                </MenuItem>
+                <MenuItem onSelect={() => {}}>Move down</MenuItem>
+              </>
+            )}
+          </ResponsivePopover>
+        </Opened>
       </State>
-      <State label="Density: radio items with sub-text">
-        <ResponsivePopover
-          role="menu"
-          open={!isMobile}
-          title="Row height"
-          triggerLabel="Row height: Compact"
-          triggerClassName="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground"
-          trigger={<Rows4 className="size-4" aria-hidden />}
-        >
-          {() => (
-            <>
-              <MenuItem checked onSelect={() => {}} detail="36 px rows">
-                Compact
-              </MenuItem>
-              <MenuItem checked={false} onSelect={() => {}} detail="44 px rows">
-                Comfortable
-              </MenuItem>
-            </>
-          )}
-        </ResponsivePopover>
+      {/* As wide as its menu, so the next menu starts clear of it. */}
+      <State label="Density: radio items" className="w-56">
+        <Opened>
+          <ResponsivePopover
+            role="menu"
+            title="Row height"
+            triggerLabel="Row height: Compact"
+            triggerClassName="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground"
+            trigger={<Rows4 className="size-4" aria-hidden />}
+          >
+            {() => (
+              <>
+                <MenuItem checked onSelect={() => {}}>
+                  Compact
+                </MenuItem>
+                <MenuItem checked={false} onSelect={() => {}}>
+                  Comfortable
+                </MenuItem>
+              </>
+            )}
+          </ResponsivePopover>
+        </Opened>
       </State>
       <State label="Group: radio items and actions on one label column">
-        <GroupMenu />
+        <Opened>
+          <GroupMenu />
+        </Opened>
       </State>
       <State label="A long label, cut at 320 px with its full words in a title">
-        <ResponsivePopover
-          role="menu"
-          open={!isMobile}
-          title="Move to project"
-          triggerClassName={TOOLBAR_BUTTON}
-          trigger="Move to"
-        >
-          {() => (
-            <>
-              <MenuItem onSelect={() => {}}>Garden</MenuItem>
-              <MenuItem onSelect={() => {}}>{LONG_TITLE}</MenuItem>
-            </>
-          )}
-        </ResponsivePopover>
+        <Opened>
+          <ResponsivePopover
+            role="menu"
+            title="Move to project"
+            triggerClassName={TOOLBAR_BUTTON}
+            trigger="Move to"
+          >
+            {() => (
+              <>
+                <MenuItem onSelect={() => {}}>Garden</MenuItem>
+                <MenuItem onSelect={() => {}}>{LONG_TITLE}</MenuItem>
+              </>
+            )}
+          </ResponsivePopover>
+        </Opened>
       </State>
     </ScenarioPage>
   );
 }
 
 export function PopoverDialogScenario() {
-  const isMobile = useIsMobile();
-  const cellRef = useRef<HTMLButtonElement>(null);
+  const opening = useOpenTriggers();
   const nameRef = useRef<HTMLInputElement>(null);
   return (
     <ScenarioPage title="Popover: dialogs">
+      {opening}
       <State
-        label="Anchored to a cell inside a clipping box"
+        label="Its trigger inside a clipping box"
         className="w-full md:w-96"
       >
         <div className="flex h-9 w-56 items-center overflow-hidden rounded-lg border border-border bg-card px-2">
-          <button
-            ref={cellRef}
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={!isMobile}
-            className="h-7 truncate rounded-md px-1 text-sm focus-visible:-outline-offset-2"
-          >
-            Due Dec 22
-          </button>
+          <Opened>
+            <ResponsivePopover
+              title="Change the date"
+              popoverClassName="w-72 p-3"
+              triggerClassName="h-7 truncate rounded-md px-1 text-sm focus-visible:-outline-offset-2"
+              trigger="Due Dec 22"
+            >
+              {() => (
+                <div className="space-y-2 text-sm">
+                  <p className="font-medium">Move Fix the gate</p>
+                  <p className="text-muted-foreground">
+                    Drawn outside its trigger's clipping box.
+                  </p>
+                </div>
+              )}
+            </ResponsivePopover>
+          </Opened>
         </div>
-        <ResponsivePopover
-          anchor={cellRef}
-          open={!isMobile}
-          title="Change the date"
-          popoverClassName="w-72 p-3"
-        >
-          {() => (
-            <div className="space-y-2 text-sm">
-              <p className="font-medium">Move Fix the gate</p>
-              <p className="text-muted-foreground">
-                Anchored to the cell's own button, drawn outside its clipping
-                box.
-              </p>
-            </div>
-          )}
-        </ResponsivePopover>
       </State>
-      <State label="Built-in trigger, focus on its initial field">
-        <ResponsivePopover
-          open
-          title="Rename the view"
-          initialFocus={nameRef}
-          triggerClassName={TOOLBAR_BUTTON}
-          trigger={
-            <>
-              <Columns3 className="size-4" aria-hidden />
-              Columns
-            </>
-          }
-          popoverClassName="w-72 p-3"
-        >
-          {(close) => (
-            <div className="space-y-3">
-              <label className="block space-y-1.5 text-sm">
-                <span className="font-medium">Name</span>
-                <input
-                  ref={nameRef}
-                  defaultValue="Garden work"
-                  className="block h-8 w-full rounded-lg border border-input bg-card px-2.5 text-sm"
-                />
-              </label>
-              <div className="flex justify-end gap-2">
-                <Button variant="secondary" size="compact" onClick={close}>
-                  Cancel
-                </Button>
-                <Button size="compact" onClick={close}>
-                  Rename the view
-                </Button>
+      <State label="Focus on its initial field">
+        <Opened phone>
+          <ResponsivePopover
+            title="Rename the view"
+            initialFocus={nameRef}
+            triggerClassName={TOOLBAR_BUTTON}
+            trigger={
+              <>
+                <Columns3 className="size-4" aria-hidden />
+                Columns
+              </>
+            }
+            popoverClassName="w-72 p-3"
+          >
+            {(close) => (
+              <div className="space-y-3">
+                <label className="block space-y-1.5 text-sm">
+                  <span className="font-medium">Name</span>
+                  <input
+                    ref={nameRef}
+                    defaultValue="Garden work"
+                    className="block h-8 w-full rounded-lg border border-input bg-card px-2.5 text-sm"
+                  />
+                </label>
+                <div className="flex justify-end gap-2">
+                  <Button variant="secondary" size="compact" onClick={close}>
+                    Cancel
+                  </Button>
+                  <Button size="compact" onClick={close}>
+                    Rename the view
+                  </Button>
+                </div>
               </div>
-            </div>
-          )}
-        </ResponsivePopover>
+            )}
+          </ResponsivePopover>
+        </Opened>
       </State>
     </ScenarioPage>
   );
 }
 
 export function PopoverFlipScenario() {
-  const isMobile = useIsMobile();
+  const opening = useOpenTriggers();
   return (
     <ScenarioPage title="Popover: flipping at the viewport's edges">
+      {opening}
       <p className="max-w-md text-sm text-muted-foreground">
         The trigger at the bottom opens below by default and flips above. The
         trigger at the right lines up with its start by default and flips to its
         end.
       </p>
       <div className="fixed bottom-6 left-8">
-        <GroupMenu open={!isMobile} />
+        <Opened>
+          <GroupMenu />
+        </Opened>
       </div>
       <div className="fixed top-24 right-8 hidden md:block">
-        <ResponsivePopover
-          role="menu"
-          open={!isMobile}
-          title="Sort"
-          triggerClassName={TOOLBAR_BUTTON}
-          trigger={
-            <>
-              <ArrowUpDown className="size-4" aria-hidden />
-              Sort: Order
-            </>
-          }
-        >
-          {() => (
-            <>
-              <MenuItem checked onSelect={() => {}}>
-                Order
-              </MenuItem>
-              <MenuItem checked={false} onSelect={() => {}}>
-                Due date
-              </MenuItem>
-              <MenuItem checked={false} onSelect={() => {}}>
-                Title
-              </MenuItem>
-            </>
-          )}
-        </ResponsivePopover>
+        <Opened>
+          <ResponsivePopover
+            role="menu"
+            title="Sort"
+            triggerClassName={TOOLBAR_BUTTON}
+            trigger={
+              <>
+                <ArrowUpDown className="size-4" aria-hidden />
+                Sort: Order
+              </>
+            }
+          >
+            {() => (
+              <>
+                <MenuItem checked onSelect={() => {}}>
+                  Order
+                </MenuItem>
+                <MenuItem checked={false} onSelect={() => {}}>
+                  Due date
+                </MenuItem>
+                <MenuItem checked={false} onSelect={() => {}}>
+                  Title
+                </MenuItem>
+              </>
+            )}
+          </ResponsivePopover>
+        </Opened>
       </div>
     </ScenarioPage>
   );
@@ -330,9 +356,13 @@ export function PopoverFlipScenario() {
 
 /** On a laptop the Group menu as a popover; on a phone the same menu as a bottom sheet. */
 export function PopoverSheetScenario() {
+  const opening = useOpenTriggers();
   return (
     <ScenarioPage title="Popover: a menu, as a sheet on a phone">
-      <GroupMenu />
+      {opening}
+      <Opened phone>
+        <GroupMenu />
+      </Opened>
     </ScenarioPage>
   );
 }
@@ -818,8 +848,8 @@ export function CheckListScenario() {
   );
 }
 
-const GROUP_COLORS: GroupColor[] = [
-  ...Array.from({ length: 12 }, (_, i) => `chart-${i}` as GroupColor),
+const GROUP_COLORS: Color[] = [
+  ...Array.from({ length: 12 }, (_, i) => `chart-${i}` as Color),
   "primary",
   "warning",
   "destructive",
@@ -837,7 +867,7 @@ function GroupHead({
 }: {
   label: string;
   count: number;
-  color: GroupColor;
+  color: Color;
   isNow?: boolean;
   meta?: string;
   open?: boolean;

@@ -44,23 +44,15 @@ async def _restamp(at: datetime) -> None:
     await execute_use_case(run)
 
 
-async def _party(home: HomeApi, name: str, kind: str, **fields: str) -> str:
-    response = await home.post(
-        "/parties", {"name": name, "kind": kind, "fields": fields}
-    )
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
-
-
 async def _seed(home: HomeApi) -> tuple[dict[str, str], Bearer]:
     """A fence project for Alice: a late task, a wait past its ask, a shared task, two
     decisions (one blocked), and a capture, all from Nov 1. On Dec 9 Alice adds a
     shared task, Bob marks the other shared task done, and an agent proposes a task.
     Return some items' ids by title, and the sync job's token."""
-    both = await _party(home, "Alice and Bob", "group")
-    await _party(home, "Alice", "person", person_id=home.alice_id, member_of_id=both)
-    await _party(home, "Bob", "person", person_id=home.bob_id, member_of_id=both)
-    oak = await _party(home, "Oak Fence Co", "firm")
+    both = await home.party("Alice and Bob", "group")
+    await home.party("Alice", "person", person_id=home.alice_id, member_of_id=both)
+    await home.party("Bob", "person", person_id=home.bob_id, member_of_id=both)
+    oak = await home.party("Oak Fence Co", "firm")
     fence = await home.create("project", "Fence")
     buy = await home.create("task", "Buy posts", fence)
     await home.set_date(buy, "finish", "2026-12-01")

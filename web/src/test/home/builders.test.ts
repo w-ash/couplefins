@@ -15,7 +15,6 @@ describe("the fixture's Tasks read, true to the server", () => {
       defaults: { status: "done" },
       expect_status: "open",
     });
-    expect(open?.can_complete).toBe(true);
     expect(rowOf("Get three roof quotes")?.toggle).toMatchObject({
       key: "reopen",
       label: "Reopen",
@@ -25,7 +24,6 @@ describe("the fixture's Tasks read, true to the server", () => {
       "Replace the range hood filter",
     ]) {
       expect(rowOf(title)?.toggle).toBeNull();
-      expect(rowOf(title)?.can_complete).toBe(false);
     }
     expect(listRead("decisions").rows.every((r) => !r.toggle)).toBe(true);
   });

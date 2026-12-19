@@ -24,9 +24,9 @@ import type { RecordType } from './recordType.ts';
 import type { TreeOut } from './treeOut.ts';
 
 /**
- * One record for its panel or page (``record.Record``): ``done`` and
- * ``can_complete`` draw an item's mark (``can_complete``: the reader may toggle its
- * done state, either way, by the write ``toggle``), ``avatar`` a party's or a
+ * One record for its panel or page (``record.Record``): ``done`` and ``toggle``
+ * draw an item's mark (``toggle``: the write that toggles its done state, either
+ * way, when the reader may), ``avatar`` a party's or a
  * place's, ``color`` a phase's; ``form`` holds the raw values the existing forms
  * edit; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
  * ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
@@ -38,7 +38,6 @@ export interface RecordResponse {
   type: RecordType;
   title: string;
   done: boolean;
-  can_complete: boolean;
   toggle: ActionOut | null;
   avatar: AvatarOut | null;
   color: Color | null;

@@ -74,13 +74,13 @@ from src.application.use_cases.home.first_view import (
     party_name,
     progress_of,
 )
+from src.application.use_cases.home.reads import SETTLED
 from src.application.use_cases.home.table import (
     NEUTRAL,
     NONE_VALUE,
     Cell,
     Color,
     Column,
-    Direction,
     Empty,
     Filter,
     Group,
@@ -105,9 +105,10 @@ from src.domain.entities.home import (
     Phase,
 )
 from src.domain.home_status import day_text, tasks_waiting_on
+from src.domain.months import month_of, shift_month
 
 if TYPE_CHECKING:
-    from _typeshed import SupportsRichComparison
+    pass
 
 # Between the two days of a range ("Jan 16 - Feb 28"): an en dash.
 DASH: Final = chr(0x2013)
@@ -172,41 +173,21 @@ def name_key(text: str | None) -> str | None:
     return text.casefold() if text else None
 
 
-def by(
-    key: str,
-    label: str,
-    value: Callable[[Item], SupportsRichComparison | None],
-    direction: Direction = "ascending",
-    *,
-    only_in_views: bool = False,
-) -> Sort[Item]:
-    """A sort of items."""
-    return Sort(
-        key=key,
-        label=label,
-        direction=direction,
-        value=value,
-        only_in_views=only_in_views,
-    )
-
-
-def options(
-    key: str, label: str, values: Callable[[Item], Iterable[Option]]
-) -> Filter[Item]:
-    """A filter of items."""
-    return Filter(key=key, label=label, values=values)
-
-
 # -- Groups, sorts, and filters the kinds share ---------------------------------
+
+
+def range_words(start: date, end: date, today: date) -> str:
+    """Two days as a range ("Jan 16 - Feb 28")."""
+    return f"{day_text(start, today)} {DASH} {day_text(end, today)}"
 
 
 def phase_words(phase: Phase, today: date) -> str | None:
     """A phase's dates in words ("Jan 16 - Feb 28", "From Jan 16")."""
-    start = day_text(phase.starts_on, today) if phase.starts_on else None
-    end = day_text(phase.ends_on, today) if phase.ends_on else None
-    if start and end:
-        return f"{start} {DASH} {end}"
-    return f"From {start}" if start else f"To {end}" if end else None
+    if phase.starts_on and phase.ends_on:
+        return range_words(phase.starts_on, phase.ends_on, today)
+    if phase.starts_on:
+        return f"From {day_text(phase.starts_on, today)}"
+    return f"To {day_text(phase.ends_on, today)}" if phase.ends_on else None
 
 
 def is_now(phase: Phase, today: date) -> bool:
@@ -356,11 +337,11 @@ def status_group_by(s: Sheet, order: Sequence[str]) -> GroupBy[Item]:
 
 
 def status_sort(s: Sheet, order: Sequence[str]) -> Sort[Item]:
-    return by("status", "Status", lambda i: rank(order, status_key(s, i)))
+    return Sort("status", "Status", lambda i: rank(order, status_key(s, i)))
 
 
 def status_filter(s: Sheet) -> Filter[Item]:
-    return options(
+    return Filter(
         "status",
         "Status",
         lambda i: [Option(status_key(s, i), s.state_words(i)[0])],
@@ -368,7 +349,7 @@ def status_filter(s: Sheet) -> Filter[Item]:
 
 
 def project_filter(s: Sheet) -> Filter[Item]:
-    return options(
+    return Filter(
         "project",
         "Project",
         lambda i: [Option(str(p.id), p.title)] if (p := s.project(i)) else [],
@@ -382,11 +363,11 @@ def phase_filter(s: Sheet) -> Filter[Item]:
             return [Option(NONE_VALUE, "No phase")]
         return [Option(str(phase.id), phase.name)]
 
-    return options("phase", "Phase", values)
+    return Filter("phase", "Phase", values)
 
 
 def place_filter(s: Sheet) -> Filter[Item]:
-    return options(
+    return Filter(
         "place",
         "Place",
         lambda i: [Option(str(p.id), p.name) for p in s.places_of.get(i.id, ())],
@@ -406,14 +387,14 @@ def party_filter(
             Option(str(found.id), found.name) if found else Option(NONE_VALUE, none)
         ]
 
-    return options(key, label, values)
+    return Filter(key, label, values)
 
 
 def common_sorts(s: Sheet, title: str) -> tuple[Sort[Item], ...]:
     """The sorts every item list has: order, and by title (``title`` its header)."""
     return (
-        by("order", "Order", lambda i: s.order.get(i.id)),
-        by("title", title, lambda i: i.title.casefold()),
+        Sort("order", "Order", lambda i: s.order.get(i.id)),
+        Sort("title", title, lambda i: i.title.casefold()),
     )
 
 
@@ -531,19 +512,13 @@ def _monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def _month_after(day: date, months: int) -> date:
-    """The first day of the month ``months`` after ``day``'s."""
-    n = day.year * 12 + day.month - 1 + months
-    return date(n // 12, n % 12 + 1, 1)
-
-
 def date_buckets(today: date) -> list[tuple[str, str, date, date]]:
     """The By date buckets after Late, each with its first and last day: this week
     and next (Monday to Sunday), the rest of next week's month, the two months after
     it, and later."""
     week_end = _monday(today) + timedelta(days=6)
     next_end = week_end + timedelta(days=7)
-    months = [_month_after(next_end, n) for n in (1, 2, 3)]
+    months = [date(*shift_month(month_of(next_end), n), 1) for n in (1, 2, 3)]
     one_day = timedelta(days=1)
     return [
         ("this_week", "This week", today, week_end),
@@ -581,11 +556,7 @@ def date_group_by(s: Sheet) -> GroupBy[Item]:
                 Group(
                     key=key,
                     label=label,
-                    meta=(
-                        f"{day_text(start, s.today)} {DASH} {day_text(end, s.today)}"
-                        if end != date.max
-                        else None
-                    ),
+                    meta=range_words(start, end, s.today) if end != date.max else None,
                     folded=key == "later",
                 )
                 for key, label, start, end in buckets
@@ -753,23 +724,23 @@ def task_spec(
         day = next_day(s, i)
         return is_open(i) and day is not None and day <= soon
 
-    sorts = (
+    sorts: tuple[Sort[Item], ...] = (
         *common_sorts(s, "Task"),
-        by("due", "Due", lambda i: next_day(s, i)),
-        by(
+        Sort("due", "Due", lambda i: next_day(s, i)),
+        Sort(
             "asked",
             "Asked",
             lambda i: (not read.views[i.id].flags, i.asked_on) if i.asked_on else None,
         ),
         status_sort(s, _TASK_STATES),
-        by("who", "Who", lambda i: name_key(party_name(read, i.doer_party_id))),
-        by(
+        Sort("who", "Who", lambda i: name_key(party_name(read, i.doer_party_id))),
+        Sort(
             "changed",
             "Changed",
             lambda i: read.home.last_changed.get(i.id),
             "descending",
         ),
-        by(
+        Sort(
             "closed",
             "Closed",
             lambda i: c.at if (c := closing(s.words, i)) else None,
@@ -883,7 +854,7 @@ def task_spec(
                 lambda i: i.waiting_on_party_id,
                 "Waits on no one",
             ),
-            options("dates", "Dates", lambda i: _dates_values(s, i)),
+            Filter("dates", "Dates", lambda i: _dates_values(s, i)),
         ),
         row=lambda i, g: step_row(s, i, g),
         search=lambda i: item_search(s, i),
@@ -980,16 +951,16 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
         done, total = progress_of(read, p)
         return done / total if total else None
 
-    sorts = (
+    sorts: tuple[Sort[Item], ...] = (
         *common_sorts(s, "Project"),
-        by("due", "Due", lambda p: p.target),
-        by("progress", "Progress", percent, "descending"),
-        by(
+        Sort("due", "Due", lambda p: p.target),
+        Sort("progress", "Progress", percent, "descending"),
+        Sort(
             "health",
             "Health",
             lambda p: rank(_HEALTHS, h) if (h := views_of[p.id].health) else None,
         ),
-        by(
+        Sort(
             "closed",
             "Closed",
             lambda p: c.at if (c := closing(s.words, p)) else None,
@@ -1071,14 +1042,14 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
         ),
         filters=(
             status_filter(s),
-            options(
+            Filter(
                 "health",
                 "Health",
                 lambda p: (
                     [Option(h, HEALTH[h][0])] if (h := views_of[p.id].health) else []
                 ),
             ),
-            options(
+            Filter(
                 "who",
                 "Who",
                 lambda p: [
@@ -1087,7 +1058,7 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
                     else Option(NONE_VALUE, _NO_ONE)
                 ],
             ),
-            options(
+            Filter(
                 "priority",
                 "Priority",
                 lambda p: [
@@ -1128,7 +1099,6 @@ _DECISION_B: Final = (
     col("project", "Project", "text", 150, 120, 3),
     col("phase", "Phase", "text", 110, 96, 1),
 )
-_SETTLED: Final = frozenset({"decided", "final"})
 
 
 def decision_row(s: Sheet, decision: Item, group: str) -> Row:
@@ -1165,16 +1135,16 @@ def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
     def who_label(key: str) -> str:
         return DECIDERS.get(key) or s.name(UUID(key))
 
-    sorts = (
+    sorts: tuple[Sort[Item], ...] = (
         *common_sorts(s, "Decision"),
-        by("due", "Due", lambda d: read.views[d.id].decide_by),
-        by(
+        Sort("due", "Due", lambda d: read.views[d.id].decide_by),
+        Sort(
             "waiting_work",
             "Tasks waiting",
             lambda d: tasks_waiting_on(read.home, d.id),
             "descending",
         ),
-        by(
+        Sort(
             "decided",
             "Decided",
             lambda d: x.at if (x := read.settled.get(d.id)) else None,
@@ -1195,7 +1165,7 @@ def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
         View(
             key="decided",
             label="Decided",
-            holds=lambda d: d.status in _SETTLED and is_settled(d),
+            holds=lambda d: d.status in SETTLED and is_settled(d),
             sort="decided",
             group="none",
             columns=_DECISION_B,
@@ -1245,7 +1215,7 @@ def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
         ),
         filters=(
             status_filter(s),
-            options(
+            Filter(
                 "who",
                 "Who",
                 lambda d: [Option(decider_key(d), who_label(decider_key(d)))],

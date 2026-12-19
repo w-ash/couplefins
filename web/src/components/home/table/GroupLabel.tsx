@@ -1,17 +1,10 @@
 import type { ReactNode } from "react";
+import type { Color } from "@/api/generated/model";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 
-/** A group's color, as the server names it. */
-export type GroupColor =
-  | `chart-${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11}`
-  | "primary"
-  | "warning"
-  | "destructive"
-  | "neutral";
-
 /** Each color's fill and border, written out in full so Tailwind finds every class. */
-const COLORS: Record<GroupColor, { fill: string; border: string }> = {
+const COLORS: Record<Color, { fill: string; border: string }> = {
   "chart-0": { fill: "bg-[var(--chart-0)]", border: "border-[var(--chart-0)]" },
   "chart-1": { fill: "bg-[var(--chart-1)]", border: "border-[var(--chart-1)]" },
   "chart-2": { fill: "bg-[var(--chart-2)]", border: "border-[var(--chart-2)]" },
@@ -41,7 +34,7 @@ export function groupColorClasses(color: string): {
   fill: string;
   border: string;
 } {
-  return COLORS[color as GroupColor] ?? COLORS.neutral;
+  return COLORS[color as Color] ?? COLORS.neutral;
 }
 
 /**

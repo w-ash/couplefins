@@ -8,35 +8,19 @@
  *   pnpm exec playwright test e2e/home-pages.fixture.spec.ts --project=laptop --project=wide --project=phone
  */
 import { expect, type Page, test } from "@playwright/test";
-import { expectInPlace } from "./helpers";
+import {
+  expectInPlace,
+  homeRow,
+  openRow,
+  openScenario,
+  recordPanel,
+  toast,
+} from "./helpers";
 
-/** The browser's clock, so dates the web words do not move between runs. */
-const NOW = "2026-12-17T10:00:00Z";
-
-/** Opens a scenario of the real shell in the light scheme and waits for what it shows. */
+/** Opens a scenario of the real shell and returns its list's pane. */
 async function open(page: Page, name: string) {
-  await page.clock.setFixedTime(NOW);
-  await page.goto(`/dev/home?scenario=${name}&theme=light`);
-  await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
-  await page.locator("[data-scenario-pending]").waitFor({ state: "detached" });
+  await openScenario(page, name);
   return page.locator("[data-home-pane]");
-}
-
-const panel = (page: Page) =>
-  page.getByRole("complementary", { name: "Details" });
-
-/** A row of the table by its title. */
-const row = (page: Page, title: string) =>
-  page.locator("tr[data-row-id]").filter({
-    has: page.locator("th[scope=row]", { hasText: title }),
-  });
-
-/** Opens a row's record in the panel by a click on its row, away from its controls. */
-async function openRow(page: Page, title: string) {
-  await row(page, title).locator("td").nth(2).click();
-  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(
-    title,
-  );
 }
 
 test.describe("the real Home pages", () => {
@@ -52,8 +36,8 @@ test.describe("the real Home pages", () => {
     await openRow(page, "Book a start date");
     const paneNode = await pane.elementHandle();
     const title = "Replace the smoke detectors";
-    const target = row(page, title);
-    const above = row(page, "Get the insurer's list of fixes");
+    const target = homeRow(page, title);
+    const above = homeRow(page, "Get the insurer's list of fixes");
     await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
     // Deep in the list, with room below, so the row's leaving cannot pull the view.
     const room = await pane.evaluate((el) => ({
@@ -71,9 +55,7 @@ test.describe("the real Home pages", () => {
         act: () => circle.press("Space"),
         done: async () => {
           await expect(target).toHaveCount(0);
-          await expect(
-            page.getByRole("status").filter({ hasText: `${title}: done` }),
-          ).toBeVisible();
+          await expect(toast(page, `${title}: done`)).toBeVisible();
         },
       },
     );
@@ -84,7 +66,7 @@ test.describe("the real Home pages", () => {
     page,
   }) => {
     await open(page, "home-tasks-panel");
-    const heading = panel(page).getByRole("heading", { level: 2 });
+    const heading = recordPanel(page).getByRole("heading", { level: 2 });
     const titles = () =>
       page
         .locator("tbody")
@@ -111,14 +93,16 @@ test.describe("the real Home pages", () => {
       .locator("tr[data-row-id]")
       .filter({ hasText: "Set up internet at the new place" });
     await shown.locator("td").nth(2).click();
-    await expect(panel(page)).toBeVisible();
+    await expect(recordPanel(page)).toBeVisible();
     expect(await top()).toBe(before);
-    await panel(page).getByRole("button", { name: "Close details" }).click();
-    await expect(panel(page)).toHaveCount(0);
+    await recordPanel(page)
+      .getByRole("button", { name: "Close details" })
+      .click();
+    await expect(recordPanel(page)).toHaveCount(0);
     expect(await top()).toBe(before);
   });
 
-  test("pages: the sidebar folds to a rail beside a panel under 1600 px, and the pane has the room the spec gives", async ({
+  test("pages: the sidebar folds to a rail beside a panel under 1600 px, and the pane keeps its room", async ({
     page,
   }, info) => {
     const wide = info.project.name === "wide";

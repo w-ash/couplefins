@@ -494,6 +494,61 @@ export function RecordHistory({ record }: { record: RecordResponse }) {
 }
 
 /**
+ * The record's mark, title, status and actions as one group: the panel's `h2`, or the
+ * phone's `h1` with the lead actions. On the phone a task's Done is its button, so it
+ * has no circle there.
+ */
+function RecordHead({
+  record,
+  titleRef,
+  picked,
+  phone,
+}: {
+  record: RecordResponse;
+  titleRef?: Ref<HTMLHeadingElement>;
+  picked: string[];
+  phone: boolean;
+}) {
+  const Title = phone ? "h1" : "h2";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-start gap-3">
+        {!(phone && record.type === "task") && (
+          <span
+            className={cn(
+              "flex items-center empty:hidden",
+              phone ? "h-8" : "h-7",
+            )}
+          >
+            <RecordMark record={record} />
+          </span>
+        )}
+        <Title
+          ref={titleRef}
+          tabIndex={-1}
+          className={cn(
+            "min-w-0 break-words text-foreground outline-none",
+            phone ? "text-2xl font-semibold" : "text-xl font-bold leading-snug",
+          )}
+        >
+          {record.title}
+        </Title>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+        <StatusBadges record={record} />
+      </div>
+      <div className="mt-1 empty:hidden">
+        <RecordActions
+          record={record}
+          picked={picked}
+          part={phone ? "lead" : undefined}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
  * One record, the same in the panel, on its page and on the phone. In the panel: mark,
  * title, status and actions as one group, then the fields, notes, options, related
  * lists and History. On a page (whose header holds the title and actions): the status
@@ -541,26 +596,12 @@ export function RecordBody({
   return (
     <div className="flex flex-col gap-5">
       {!page && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-start gap-3">
-            <span className="flex h-7 items-center empty:hidden">
-              <RecordMark record={record} />
-            </span>
-            <h2
-              ref={titleRef}
-              tabIndex={-1}
-              className="min-w-0 text-xl font-bold leading-snug break-words text-foreground outline-none"
-            >
-              {record.title}
-            </h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-            <StatusBadges record={record} />
-          </div>
-          <div className="mt-1 empty:hidden">
-            <RecordActions record={record} picked={picked} />
-          </div>
-        </div>
+        <RecordHead
+          record={record}
+          titleRef={titleRef}
+          picked={picked}
+          phone={false}
+        />
       )}
       <RecordFields record={record} frame={frame} />
       <div
@@ -614,29 +655,7 @@ function PhoneBody({
   const rest = empty.length > 0 || !!record.notes || record.history_count > 0;
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-start gap-3">
-          {/* A task's Done is its button, so it has no circle here. */}
-          {record.type !== "task" && (
-            <span className="flex h-8 items-center empty:hidden">
-              <RecordMark record={record} />
-            </span>
-          )}
-          <h1
-            ref={titleRef}
-            tabIndex={-1}
-            className="min-w-0 text-2xl font-semibold break-words text-foreground outline-none"
-          >
-            {record.title}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-          <StatusBadges record={record} />
-        </div>
-        <div className="mt-1 empty:hidden">
-          <RecordActions record={record} picked={picked} part="lead" />
-        </div>
-      </div>
+      <RecordHead record={record} titleRef={titleRef} picked={picked} phone />
       <RecordOptions
         record={record}
         frame="phone"

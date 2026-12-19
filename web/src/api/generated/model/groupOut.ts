@@ -25,5 +25,4 @@ export interface GroupOut {
   folded: boolean;
   add_label: string | null;
   add_defaults: GroupOutAddDefaults;
-  add_allowed: boolean;
 }

@@ -64,7 +64,7 @@ register_url_convertor("record_kind", _RecordKinds())
 @router.get("/home/outline", response_model_exclude_defaults=True)
 async def get_home_outline(user: CurrentUser) -> OutlineResponse:
     """The open projects by phase, then priority."""
-    return OutlineResponse.of(await execute_use_case(home_outline, user.id))
+    return OutlineResponse.model_validate(await execute_use_case(home_outline, user.id))
 
 
 @router.get("/home/needs-you", response_model_exclude_defaults=True)
@@ -72,13 +72,15 @@ async def get_needs_you(
     user: CurrentUser, q: Annotated[str | None, Query(max_length=200)] = None
 ) -> NeedsYouResponse:
     """What needs the reader now, in four sections of one table."""
-    return NeedsYouResponse.of(await execute_use_case(needs_you, user.id, q))
+    return NeedsYouResponse.model_validate(
+        await execute_use_case(needs_you, user.id, q)
+    )
 
 
 @router.get("/home/pickers")
 async def get_home_pickers(user: CurrentUser) -> PickersResponse:
     """The choices the Home pickers offer."""
-    return PickersResponse.of(await execute_use_case(home_pickers, user.id))
+    return PickersResponse.model_validate(await execute_use_case(home_pickers, user.id))
 
 
 @router.get("/home/counts")
@@ -96,7 +98,7 @@ async def get_home_list(
     read = await execute_use_case(
         home_list, user.id, kind, query.params(), query.scope()
     )
-    return ListResponse.of(read)
+    return ListResponse.model_validate(read)
 
 
 @router.get("/home/{kind:record_kind}/{record_id}")

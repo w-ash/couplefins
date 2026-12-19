@@ -1,16 +1,8 @@
+import type { AvatarTone } from "@/api/generated/model";
 import { cn } from "@/lib/cn";
 import { getPersonAccentColor } from "@/lib/persons";
 
 type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
-
-/** Who an avatar stands for, as the server names it. */
-export type AvatarTone =
-  | "person_0"
-  | "person_1"
-  | "both"
-  | "firm"
-  | "place"
-  | "agent";
 
 const sizes: Record<AvatarSize, string> = {
   xs: "size-5.5 text-[10px] font-bold",

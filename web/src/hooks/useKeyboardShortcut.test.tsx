@@ -1,28 +1,20 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { useKeyboardShortcut } from "./useKeyboardShortcut";
 
 function Shell({
   onSlash,
-  scoped = false,
   inFields = false,
   enabled = true,
 }: {
   onSlash: () => void;
-  scoped?: boolean;
   inFields?: boolean;
   enabled?: boolean;
 }) {
-  const scope = useRef<HTMLDivElement>(null);
-  useKeyboardShortcut(["/"], onSlash, {
-    enabled,
-    inFields,
-    scope: scoped ? scope : undefined,
-  });
+  useKeyboardShortcut(["/"], onSlash, { enabled, inFields });
   return (
     <>
-      <div ref={scope}>
+      <div>
         <button type="button">Inside</button>
         <input aria-label="Search this table" />
         <input type="checkbox" aria-label="Done" />
@@ -39,19 +31,6 @@ function Shell({
 function CmdK({ onK }: { onK: () => void }) {
   useKeyboardShortcut(["cmd", "k"], onK);
   return null;
-}
-
-/** A shortcut whose scope sits inside an open modal dialog. */
-function InDialog({ onEscape }: { onEscape: () => void }) {
-  const scope = useRef<HTMLDivElement>(null);
-  useKeyboardShortcut(["Escape"], onEscape, { scope });
-  return (
-    <dialog open>
-      <div ref={scope}>
-        <button type="button">Inside</button>
-      </div>
-    </dialog>
-  );
 }
 
 const press = (target: HTMLElement, key = "/") =>
@@ -102,13 +81,6 @@ describe("useKeyboardShortcut", () => {
     expect(onK).not.toHaveBeenCalled();
   });
 
-  it("acts in an open modal dialog when its scope is inside that dialog", () => {
-    const onEscape = vi.fn();
-    render(<InDialog onEscape={onEscape} />);
-    press(screen.getByRole("button", { name: "Inside" }), "Escape");
-    expect(onEscape).toHaveBeenCalledOnce();
-  });
-
   it("does nothing while disabled", () => {
     const onSlash = vi.fn();
     render(<Shell onSlash={onSlash} enabled={false} />);
@@ -131,16 +103,6 @@ describe("useKeyboardShortcut", () => {
     const onSlash = vi.fn();
     render(<Shell onSlash={onSlash} inFields />);
     press(screen.getByRole("textbox", { name: "Search this table" }));
-    expect(onSlash).toHaveBeenCalledOnce();
-  });
-
-  it("acts only inside its scope when given one", () => {
-    const onSlash = vi.fn();
-    render(<Shell onSlash={onSlash} scoped />);
-    press(screen.getByRole("button", { name: "Outside" }));
-    fireEvent.keyDown(window, { key: "/" });
-    expect(onSlash).not.toHaveBeenCalled();
-    press(screen.getByRole("button", { name: "Inside" }));
     expect(onSlash).toHaveBeenCalledOnce();
   });
 });

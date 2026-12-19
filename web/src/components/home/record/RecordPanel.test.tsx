@@ -278,7 +278,7 @@ describe("RecordPanel", () => {
   });
 
   it("never offers the circle for a record the read sends no toggle for", async () => {
-    const task = taskRecord({ can_complete: false, toggle: null });
+    const task = taskRecord({ toggle: null });
     serve([task]);
     setup();
     await heading(task.title);

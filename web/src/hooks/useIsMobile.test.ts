@@ -1,19 +1,13 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { mockMediaQueries } from "@/test/home-table/media-queries";
 import { useIsMobile } from "./useIsMobile";
 
 /** Answer each max-width query as a window this wide would. */
-function windowOf(width: number) {
-  vi.spyOn(window, "matchMedia").mockImplementation(
-    (query: string) =>
-      ({
-        matches: width <= Number(/max-width:\s*(\d+)px/.exec(query)?.[1]),
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }) as unknown as MediaQueryList,
+const windowOf = (width: number) =>
+  mockMediaQueries(
+    (query) => width <= Number(/max-width:\s*(\d+)px/.exec(query)?.[1]),
   );
-}
 
 describe("useIsMobile", () => {
   afterEach(() => {

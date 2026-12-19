@@ -3,8 +3,8 @@ counts, pickers, and the summary.
 
 In a list, the outline, and Needs you, a row, cell, picker, write, or action leaves
 out each field that holds its default (null, false, 0, or empty), so a phone
-downloads only what a cell says; a field left out reads as its default. A cell's ``title`` comes only where it differs from its
-``text``.
+downloads only what a cell says; a field left out reads as its default. A cell's
+``title`` comes only where it differs from its ``text``.
 
 Every figure, word, tone, and rule comes worded from the server; the web draws it. A
 list's rows share one row and cell shape; a cell says whether it can be edited, with
@@ -23,7 +23,7 @@ from uuid import UUID
 from attrs import asdict
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.application.use_cases.home.pages import NeedsYou, Outline, Pickers, Scope
+from src.application.use_cases.home.pages import Scope
 from src.application.use_cases.home.record import ItemForm, Record, RecordKind
 from src.application.use_cases.home.table import (
     DEFAULT_LIMIT,
@@ -36,7 +36,6 @@ from src.application.use_cases.home.table import (
     LinkKind,
     ListKind,
     ListParams,
-    ListRead,
     PickerKind,
     RecordType,
     RowType,
@@ -148,8 +147,8 @@ class FlagOut(Response):
 
 class RowOut(Response):
     """One record in a table; ``cells`` by column key; ``group_key`` names its leaf
-    group; ``meta`` is the phone's second line; ``can_complete`` says the reader may
-    toggle its done state, either way (done, or back to open)."""
+    group; ``meta`` is the phone's second line; ``toggle`` is the write that toggles
+    its done state, either way (done, or back to open), when the reader may."""
 
     id: UUID
     ref: str | None = None
@@ -159,7 +158,6 @@ class RowOut(Response):
     parent_id: UUID | None = None
     depth: int = 0
     done: bool = False
-    can_complete: bool = False
     toggle: ActionOut | None = None
     can_select: bool = False
     can_drag: bool = False
@@ -202,7 +200,6 @@ class GroupOut(Response):
     folded: bool
     add_label: str | None
     add_defaults: dict[str, str | None]
-    add_allowed: bool
 
 
 class EmptyOut(Response):
@@ -271,10 +268,6 @@ class ListResponse(Response):
     sorted_words: str | None
     empty: EmptyOut
 
-    @classmethod
-    def of(cls, read: ListRead) -> Self:
-        return cls.model_validate(read)
-
 
 class OutlineResponse(Response):
     """The open projects by phase, then priority, as nested groups and rows."""
@@ -283,10 +276,6 @@ class OutlineResponse(Response):
     groups: list[GroupOut]
     rows: list[RowOut]
     empty: EmptyOut
-
-    @classmethod
-    def of(cls, outline: Outline) -> Self:
-        return cls.model_validate(outline)
 
 
 class MoreOut(Response):
@@ -316,10 +305,6 @@ class NeedsYouResponse(Response):
     columns: list[ColumnOut]
     sections: list[SectionOut]
     empty: EmptyOut
-
-    @classmethod
-    def of(cls, view: NeedsYou) -> Self:
-        return cls.model_validate(view)
 
 
 class PageCountOut(Response):
@@ -356,10 +341,6 @@ class PickersResponse(Response):
     phases: list[PickerChoiceOut]
     priorities: list[PickerChoiceOut]
     items: list[PickerChoiceOut]
-
-    @classmethod
-    def of(cls, pickers: Pickers) -> Self:
-        return cls.model_validate(pickers)
 
 
 # -- Records ------------------------------------------------------------------------
@@ -480,9 +461,9 @@ def _form(record: Record) -> ItemFormOut | PartyFormOut | PlaceFormOut | None:
 
 
 class RecordResponse(BaseModel):
-    """One record for its panel or page (``record.Record``): ``done`` and
-    ``can_complete`` draw an item's mark (``can_complete``: the reader may toggle its
-    done state, either way, by the write ``toggle``), ``avatar`` a party's or a
+    """One record for its panel or page (``record.Record``): ``done`` and ``toggle``
+    draw an item's mark (``toggle``: the write that toggles its done state, either
+    way, when the reader may), ``avatar`` a party's or a
     place's, ``color`` a phase's; ``form`` holds the raw values the existing forms
     edit; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
     ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
@@ -493,7 +474,6 @@ class RecordResponse(BaseModel):
     type: RecordType
     title: str
     done: bool
-    can_complete: bool
     toggle: ActionOut | None
     avatar: AvatarOut | None
     color: Color | None
@@ -527,7 +507,6 @@ class RecordResponse(BaseModel):
             type=record.type,
             title=record.title,
             done=record.done,
-            can_complete=record.can_complete,
             toggle=ActionOut.model_validate(record.toggle) if record.toggle else None,
             avatar=AvatarOut.model_validate(record.avatar) if record.avatar else None,
             color=record.color,

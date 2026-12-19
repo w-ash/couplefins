@@ -1,10 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 /** The specs on the dev-only fixture route, which the laptop, wide and phone projects run. */
-const FIXTURE_SPECS = [
-  /home-.*\.fixture\.spec\.ts$/,
-  /home-table.*\.spec\.ts$/,
-];
+const FIXTURE_SPECS = /home-.*\.fixture\.spec\.ts$/;
 
 /** What every fixture project shares, so a shot does not depend on the machine. */
 const STABLE = {

@@ -26,7 +26,7 @@ import { isPlainClick } from "../record/record";
 import { DoneCircle } from "./DoneCircle";
 
 /** Where a cell renders: one line in a table row, or a wrapping value in a record's field. */
-export type CellFrame = "table" | "field";
+type CellFrame = "table" | "field";
 
 /** What a cell's controls do, given by the list around it. */
 export interface CellActions {
@@ -163,25 +163,37 @@ export function Diamond({ done, size }: { done: boolean; size: "sm" | "md" }) {
   );
 }
 
-/** A row's mark: a task's done circle, with its toggle as sent; a decision's diamond; else nothing. */
-function LeadMark({ row }: { row: RowOut }) {
+/** A task row's done circle, with its toggle as sent, run by the list around it. */
+export function RowDoneCircle({
+  row,
+  size,
+  hit,
+}: {
+  row: RowOut;
+  size: 18 | 24;
+  hit?: "slot" | "touch";
+}) {
   const actions = useCellActions();
-  if (row.type === "task") {
-    const toggle = row.toggle;
-    return (
-      <DoneCircle
-        size={18}
-        done={!!row.done}
-        title={rowTitle(row)}
-        pending={!!toggle && !!actions?.busy(row, toggle)}
-        toggle={
-          toggle && actions
-            ? { label: toggle.label, run: () => actions.onAction(row, toggle) }
-            : undefined
-        }
-      />
-    );
-  }
+  const toggle = row.toggle;
+  return (
+    <DoneCircle
+      size={size}
+      hit={hit}
+      done={!!row.done}
+      title={rowTitle(row)}
+      pending={!!toggle && !!actions?.busy(row, toggle)}
+      toggle={
+        toggle && actions
+          ? { label: toggle.label, run: () => actions.onAction(row, toggle) }
+          : undefined
+      }
+    />
+  );
+}
+
+/** A row's mark: a task's done circle; a decision's diamond; else nothing. */
+function LeadMark({ row }: { row: RowOut }) {
+  if (row.type === "task") return <RowDoneCircle row={row} size={18} />;
   if (row.type === "decision") {
     return (
       <span className="flex size-6 items-center justify-center">

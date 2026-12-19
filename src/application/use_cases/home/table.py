@@ -249,8 +249,8 @@ class Flag:
 class Row:
     """One record in a table. ``group_key`` names its leaf group; ``meta`` is the
     phone's second line; ``cells`` holds a cell for each column it shows anything
-    in; ``can_complete`` says the reader may toggle its done state, either way, and
-    ``toggle`` is that write."""
+    in; ``toggle`` is the write that toggles its done state, either way, when the
+    reader may."""
 
     id: UUID
     type: RowType
@@ -260,7 +260,6 @@ class Row:
     parent_id: UUID | None = None
     depth: int = 0
     done: bool = False
-    can_complete: bool = False
     toggle: Action | None = None
     can_select: bool = False
     can_drag: bool = False
@@ -330,11 +329,6 @@ class Group:
     add_label: str | None = None
     add_defaults: Mapping[str, str | None] = field(factory=dict[str, str | None])
 
-    @property
-    def add_allowed(self) -> bool:
-        """Whether the group has an Add row."""
-        return self.add_label is not None
-
 
 @define(frozen=True, slots=True, kw_only=True)
 class Empty:
@@ -358,15 +352,15 @@ class View[T]:
     groups: tuple[str, ...] | None = None
 
 
-@define(frozen=True, slots=True, kw_only=True)
+@define(frozen=True, slots=True)
 class Sort[T]:
     """A sort and the value it sorts by; a record with no value (None) goes last."""
 
     key: str
     label: str
-    direction: Direction
     value: Callable[[T], SupportsRichComparison | None]
-    only_in_views: bool = False
+    direction: Direction = "ascending"
+    only_in_views: bool = field(default=False, kw_only=True)
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -392,7 +386,7 @@ class Option:
     count: int = 0
 
 
-@define(frozen=True, slots=True, kw_only=True)
+@define(frozen=True, slots=True)
 class Filter[T]:
     """A filter and the options a record has for it."""
 

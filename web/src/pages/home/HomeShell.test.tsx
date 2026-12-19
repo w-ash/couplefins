@@ -354,7 +354,7 @@ describe("needsList", () => {
     expect(new Set(read.rows.map((r) => r.group_key))).toEqual(
       new Set(read.groups.map((g) => g.key)),
     );
-    expect(read.groups.every((g) => !g.add_allowed)).toBe(true);
+    expect(read.groups.every((g) => g.add_label === null)).toBe(true);
   });
 });
 

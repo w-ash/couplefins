@@ -15,7 +15,7 @@ const HIT = {
 } as const;
 
 /** The write of a done mark, as the read sends it: its words and how to run it. */
-export interface DoneToggle {
+interface DoneToggle {
   label: string;
   run: () => void;
 }

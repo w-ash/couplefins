@@ -1,8 +1,8 @@
 import { useCallback, useRef, useSyncExternalStore } from "react";
 
-export type StorageArea = "local" | "session";
+type StorageArea = "local" | "session";
 
-export interface StoredOptions<T> {
+interface StoredOptions<T> {
   storage?: StorageArea;
   /** Accepts a stored value; anything else reads as the default. By default, the default's type. */
   valid?: (value: unknown) => value is T;
@@ -95,16 +95,15 @@ export function writeStored<T>(
 }
 
 /**
- * State kept in the browser's local or session storage under `key`. Every reader of a
- * key in this tab stays in step. A missing or bad stored value reads as `defaultValue`.
+ * State kept in the browser's local storage under `key`. Every reader of a key in this
+ * tab stays in step. A missing or bad stored value reads as `defaultValue`.
  */
 export function useStoredState<T>(
   key: string,
   defaultValue: T,
-  options: StoredOptions<T> = {},
+  { valid }: Pick<StoredOptions<T>, "valid"> = {},
 ): [value: T, setValue: (next: T | ((prev: T) => T)) => void] {
-  const { storage = "local", valid } = options;
-  const id = slot(key, storage);
+  const id = slot(key, "local");
   const subscribe = useCallback(
     (onChange: () => void) => {
       const set = listeners.get(id) ?? new Set();
@@ -116,7 +115,7 @@ export function useStoredState<T>(
     },
     [id],
   );
-  const read = () => readStored(key, defaultValue, { storage, valid });
+  const read = () => readStored(key, defaultValue, { valid });
   const value = useSyncExternalStore(subscribe, read);
   // The setter reads the latest default and guard, so an inline object does not renew it.
   const readRef = useRef(read);
@@ -129,9 +128,8 @@ export function useStoredState<T>(
         typeof next === "function"
           ? (next as (prev: T) => T)(readRef.current())
           : next,
-        storage,
       ),
-    [key, storage],
+    [key],
   );
 
   return [value, setValue];

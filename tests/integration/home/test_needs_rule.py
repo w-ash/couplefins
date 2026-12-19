@@ -14,14 +14,6 @@ from tests.integration.home._home import WHY, HomeApi, first_view_of, sync_token
 EXT = "/api/ext/v1"
 
 
-async def _party(home: HomeApi, name: str, kind: str, **fields: str) -> str:
-    response = await home.post(
-        "/parties", {"name": name, "kind": kind, "fields": fields}
-    )
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
-
-
 async def _seed(home: HomeApi) -> dict[str, str]:
     """Alice's kitchen and Bob's garden, with work that needs each of them, work that
     needs no one, and an ask each of them made. Return the items' ids by title."""
@@ -30,10 +22,10 @@ async def _seed(home: HomeApi) -> dict[str, str]:
     def day(days: int) -> str:
         return (today + timedelta(days=days)).isoformat()
 
-    alice = await _party(home, "Alice", "person", person_id=home.alice_id)
-    oak = await _party(home, "Oak Fence Co", "firm")
-    ace = await _party(home, "Ace Roofing", "firm")
-    city = await _party(home, "City office", "agency")
+    alice = await home.party("Alice", "person", person_id=home.alice_id)
+    oak = await home.party("Oak Fence Co", "firm")
+    ace = await home.party("Ace Roofing", "firm")
+    city = await home.party("City office", "agency")
     kitchen = await home.create("project", "Kitchen")
     garden = await home.create("project", "Garden", owner_person_id=home.bob_id)
     tiles = await home.create("task", "Order tiles", kitchen)

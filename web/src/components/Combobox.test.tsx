@@ -72,10 +72,9 @@ describe("Combobox", () => {
         value=""
         onChange={() => {}}
         allowCreate={false}
-        noMatch="Nothing like that"
       />,
     );
     await userEvent.type(screen.getByRole("combobox"), "zz");
-    expect(screen.getByText("Nothing like that")).toBeInTheDocument();
+    expect(screen.getByText("No matches")).toBeInTheDocument();
   });
 });

@@ -55,13 +55,11 @@ const filterValue = (key: string, value: string) => `${key}:${value}`;
  */
 export function SearchBox({
   page,
-  scope,
   touch = false,
   focused = false,
   onClose,
 }: {
   page: string;
-  scope?: RefObject<HTMLElement | null>;
   touch?: boolean;
   focused?: boolean;
   onClose?: () => void;
@@ -86,7 +84,7 @@ export function SearchBox({
     }, SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [text, setQ]);
-  useKeyboardShortcut(["/"], () => inputRef.current?.focus(), { scope });
+  useKeyboardShortcut(["/"], () => inputRef.current?.focus());
   useEffect(() => {
     if (focused) inputRef.current?.focus();
   }, [focused]);
@@ -439,7 +437,6 @@ export function TableToolbar({
   kind,
   page,
   controls = ALL_CONTROLS,
-  shortcutScope,
   note,
 }: {
   read: ListResponse | undefined;
@@ -448,8 +445,6 @@ export function TableToolbar({
   /** The page's title in lowercase, which names the search box. */
   page: string;
   controls?: ToolbarControl[];
-  /** Where "/" focuses search: the Home page around the toolbar. */
-  shortcutScope?: RefObject<HTMLElement | null>;
   /** A line of the read's words that rides in the toolbar's row. */
   note?: ReactNode;
 }) {
@@ -460,7 +455,7 @@ export function TableToolbar({
   const groupBys = read?.controls.group_bys;
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-6 pb-2.5">
-      {has("search") && <SearchBox page={page} scope={shortcutScope} />}
+      {has("search") && <SearchBox page={page} />}
       {has("filter") && (!read || filters.length > 0) && (
         <>
           <div ref={filterRef} data-toolbar-control="filter">

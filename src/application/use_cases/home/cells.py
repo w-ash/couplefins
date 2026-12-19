@@ -303,7 +303,6 @@ class Sheet:
             parent_id=item.parent_id,
             depth=self.depth.get(item.id, 0),
             done=is_settled(item),
-            can_complete=toggle is not None,
             toggle=toggle,
             flags=self.flags(item),
             cells=cells,
@@ -584,19 +583,19 @@ def project_cell(s: Sheet, item: Item) -> Cell:
     return item_cell(s, s.project(item))
 
 
+def at_cell(s: Sheet, at: datetime | None) -> Cell:
+    """A time as a date cell, by the day it falls on."""
+    return Cell(text=s.day(at), value=at.isoformat()) if at else Cell()
+
+
 def changed_cell(s: Sheet, item: Item) -> Cell:
-    at = s.read.home.last_changed.get(item.id)
-    if at is None:
-        return Cell()
-    return Cell(text=s.day(at), value=at.isoformat())
+    return at_cell(s, s.read.home.last_changed.get(item.id))
 
 
 def closed_cell(s: Sheet, item: Item) -> Cell:
     """When a person or an agent closed or settled the item, if known."""
     change = closing(s.words, item) if item.is_resolved else None
-    return (
-        Cell(text=s.day(change.at), value=change.at.isoformat()) if change else Cell()
-    )
+    return at_cell(s, change.at if change else None)
 
 
 def waits_confirmation(decision: Item) -> bool:
@@ -734,13 +733,17 @@ def holds_cell(s: Sheet, project: Item) -> Cell:
 
 def decision_title_cell(s: Sheet, decision: Item) -> Cell:
     """A settled decision's title carries what it chose."""
-    settled = decision.status in {"decided", "final"}
+    settled = decision.status in SETTLED
     return title_cell(s, decision, chose(s.words, decision) if settled else None)
 
 
-def waiting_work_cell(s: Sheet, decision: Item) -> Cell:
-    n = tasks_waiting_on(s.read.home, decision.id)
+def count_cell(n: int) -> Cell:
+    """A count; blank at none."""
     return Cell(text=str(n) if n else None, value=n)
+
+
+def waiting_work_cell(s: Sheet, decision: Item) -> Cell:
+    return count_cell(tasks_waiting_on(s.read.home, decision.id))
 
 
 def decided_cell(s: Sheet, decision: Item) -> Cell:

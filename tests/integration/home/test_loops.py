@@ -20,7 +20,7 @@ from src.domain.entities.home import Blocker
 from src.domain.exceptions import LoopError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.infrastructure.persistence.repositories.unit_of_work import UnitOfWork
-from tests.integration.home._home import HomeApi, error_code
+from tests.integration.home._home import HomeApi, error_code, read_all
 
 
 async def test_loop_through_a_link_is_refused(home: HomeApi) -> None:
@@ -34,7 +34,7 @@ async def test_loop_through_a_link_is_refused(home: HomeApi) -> None:
     assert response.status_code == 422, response.text
     assert error_code(response) == "LOOP"
     assert "W-" in response.json()["error"]["message"]
-    assert len((await home.get_all())["blockers"]) == 1
+    assert len((await read_all())["blockers"]) == 1
 
 
 async def test_loop_through_a_parent_move_is_refused(home: HomeApi) -> None:
@@ -159,5 +159,5 @@ async def test_two_concurrent_writes_closing_a_loop_one_is_refused(
             assert (len(added), len(refused)) == (1, 1), results
     finally:
         await engine.dispose()
-    links = (await home.get_all())["blockers"]
+    links = (await read_all())["blockers"]
     assert len(links) == 3

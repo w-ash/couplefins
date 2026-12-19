@@ -17,23 +17,17 @@ import {
   expectInPlace,
   expectNoSideScroll,
   expectSatoshi,
+  openScenario,
+  toast,
 } from "./helpers";
 
 const SHOTS = process.env.E2E_SHOTS;
-/** The browser's clock, so dates the web words do not move between runs. */
-const NOW = "2026-12-17T10:00:00Z";
 
 for (const [name, scenario] of Object.entries(SCENARIOS)) {
   for (const scheme of ["light", "dark"] as const) {
     test(`${name} ${scheme}`, async ({ page }, info) => {
-      await page.clock.setFixedTime(NOW);
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(`/dev/home?scenario=${name}&theme=${scheme}`);
-      await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
-      // A scenario with steps after its first paint marks itself pending until they land.
-      await page
-        .locator("[data-scenario-pending]")
-        .waitFor({ state: "detached" });
+      await openScenario(page, name, scheme);
       await expect(page.locator("[data-scenario-error]")).toHaveCount(0);
       await expectSatoshi(page);
 
@@ -80,10 +74,7 @@ const HIDDEN_BY_DEFAULT = ["Owner", "Firm due", "Changed"];
 
 /** Opens a scenario in the light scheme and waits for its table. */
 async function open(page: Page, name: string) {
-  await page.clock.setFixedTime(NOW);
-  await page.goto(`/dev/home?scenario=${name}&theme=light`);
-  await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
-  await page.locator("[data-scenario-pending]").waitFor({ state: "detached" });
+  await openScenario(page, name);
   await page.locator("table").waitFor();
   return page.locator("[data-home-pane]");
 }
@@ -99,12 +90,10 @@ const box = async (page: Page, selector: string) =>
     });
 
 test.describe("the table", () => {
-  test("table: its sizes and first screen match the spec", async ({
-    page,
-  }, info) => {
+  test("table: its sizes and first screen", async ({ page }, info) => {
     test.skip(
       info.project.name === "phone",
-      "spec 10 gives these sizes for the laptop and wide panes only",
+      "these sizes hold for the laptop and wide panes only",
     );
     const pane = await open(page, "tasks-300");
     const content = await pane.evaluate((el) => el.clientWidth - 48);
@@ -336,9 +325,7 @@ test.describe("the table at every width", () => {
         act: () => circle.press("Space"),
         done: async () => {
           await expect(row).toHaveCount(0);
-          await expect(
-            page.getByRole("status").filter({ hasText: `${title}: done` }),
-          ).toBeVisible();
+          await expect(toast(page, `${title}: done`)).toBeVisible();
         },
       },
     );

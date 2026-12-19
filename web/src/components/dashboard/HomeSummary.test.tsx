@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { getGetHomeSummaryMockHandler } from "@/api/generated/home/home.msw";
-import { makeLine } from "@/test/home-fixtures";
 import { server } from "@/test/server";
 import { renderWithProviders, screen } from "@/test/test-utils";
 import { HomeSummary } from "./HomeSummary";
@@ -10,7 +9,11 @@ describe("HomeSummary", () => {
     server.use(
       getGetHomeSummaryMockHandler({
         needs_you: 3,
-        lead: makeLine({ late: true }),
+        lead: {
+          title: "Pour the pad",
+          meta: "Build the shed · Due Dec 20",
+          late: true,
+        },
       }),
     );
     renderWithProviders(<HomeSummary />);

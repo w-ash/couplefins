@@ -278,13 +278,41 @@ export async function shoot(page: Page, name: string, width: string) {
   await page.emulateMedia({ colorScheme: "light" });
 }
 
+// -- The dev fixture route --
+
+/**
+ * Opens a fixture scenario in `scheme` and waits until it has drawn and the steps it
+ * takes after its first paint (marked pending) have landed. The browser's clock is
+ * fixed, so dates the web words do not move between runs.
+ */
+export async function openScenario(
+  page: Page,
+  name: string,
+  scheme: "light" | "dark" = "light",
+) {
+  await page.clock.setFixedTime("2026-12-17T10:00:00Z");
+  await page.goto(`/dev/home?scenario=${name}&theme=${scheme}`);
+  await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
+  await page.locator("[data-scenario-pending]").waitFor({ state: "detached" });
+}
+
 // -- Home's table and record panel --
+
+/** The toast that holds `words`. */
+export function toast(page: Page, words: string): Locator {
+  return page.getByRole("status").filter({ hasText: words });
+}
 
 /** A Home table's row, by its title's exact words. */
 export function homeRow(page: Page, title: string): Locator {
   return page.locator("tr[data-row-id]").filter({
     has: page.locator("th[scope=row]").getByText(title, { exact: true }),
   });
+}
+
+/** A row of the phone's Home list, by words of its title. */
+export function phoneRow(page: Page, title: string): Locator {
+  return page.locator("li[data-row-id]").filter({ hasText: title });
 }
 
 /** A Home table's group header, by its label: the button that folds it. */
