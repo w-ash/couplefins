@@ -38,27 +38,7 @@ const PAGES: [string, ComponentType][] = [
     "ownership",
     lazyPage(() => import("./pages/OwnershipPage"), "OwnershipPage"),
   ],
-  [
-    "home",
-    lazyPage(() => import("./pages/HomeOverviewPage"), "HomeOverviewPage"),
-  ],
-  [
-    "home/projects/:id",
-    lazyPage(() => import("./pages/ProjectPage"), "ProjectPage"),
-  ],
-  [
-    "home/decisions/:id",
-    lazyPage(() => import("./pages/DecisionPage"), "DecisionPage"),
-  ],
-  [
-    "home/review",
-    lazyPage(() => import("./pages/AgentChangesPage"), "AgentChangesPage"),
-  ],
-  [
-    "home/records",
-    lazyPage(() => import("./pages/PartiesPage"), "PartiesPage"),
-  ],
-  ["home/places", lazyPage(() => import("./pages/PlacesPage"), "PlacesPage")],
+  ["home/*", lazyPage(() => import("./pages/home/HomeShell"), "HomeShell")],
   ["upload", UploadPage],
   ["settings", SettingsPage],
   ["ask", lazyPage(() => import("./pages/AskPage"), "AskPage")],

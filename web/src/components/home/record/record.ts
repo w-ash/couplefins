@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { Location } from "react-router";
 import {
   getGetHomeRecordQueryKey,
   useGetHomeRecord,
@@ -33,7 +34,8 @@ export function linkOf(record: { type: string; id: string }): RecordLink {
   return { kind: record.type as LinkKind, id: record.id };
 }
 
-const LIST_PAGES: Record<ListKind, string> = {
+/** Each list page's path under Home, by the kind of list it reads. */
+export const LIST_PAGES: Record<ListKind, string> = {
   tasks: "tasks",
   projects: "projects",
   decisions: "decisions",
@@ -67,6 +69,16 @@ export function recordPath(link: RecordLink): string | null {
   return page ? `${HOME_ROOT}/${page}/${link.id}` : null;
 }
 
+/** The record a record page's path names, or null for any other path. */
+export function linkOfPath(pathname: string): RecordLink | null {
+  const [page, id, ...rest] = pathname
+    .slice(HOME_ROOT.length + 1)
+    .split("/")
+    .filter(Boolean);
+  const kind = (Object.keys(PAGE) as LinkKind[]).find((k) => PAGE[k] === page);
+  return kind && id && rest.length === 0 ? { kind, id } : null;
+}
+
 /** The query key of the record read. */
 export function recordKey(link: RecordLink) {
   return getGetHomeRecordQueryKey(READ_KIND[link.kind] ?? "tasks", link.id);
@@ -77,8 +89,15 @@ export function useRecord(link: RecordLink) {
   return useGetHomeRecord(READ_KIND[link.kind] ?? "tasks", link.id);
 }
 
-/** The location state of a record opened from a link in the panel: its Back's words. */
-export type PanelState = { backTitle?: string } | null;
+/**
+ * The location state of a record open in the panel: the list under it, how many links
+ * deep it is, and its Back's words. A location with none shows the record's page.
+ */
+export type HomeState = {
+  background: Location;
+  depth: number;
+  backTitle?: string;
+} | null;
 
 /**
  * How a link inside a record opens another record: in the panel, through the panel's

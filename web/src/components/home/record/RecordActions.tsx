@@ -1,5 +1,5 @@
 import { Ellipsis, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { ActionOut, RecordResponse } from "@/api/generated/model";
 import { Button, buttonClass } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
@@ -34,6 +34,30 @@ const SHOWN = new Set<string>([
 ]);
 
 /**
+ * A button's words while its write is sent: a spinner over them, at their size. The
+ * button takes `relative` and `aria-busy`; it stays enabled, so it keeps focus.
+ */
+export function BusyLabel({
+  busy,
+  children,
+}: {
+  busy: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {busy && (
+        <Loader2
+          aria-hidden
+          className="absolute inset-0 m-auto size-4 animate-spin"
+        />
+      )}
+      <span className={cn(busy && "invisible")}>{children}</span>
+    </>
+  );
+}
+
+/**
  * A button that writes its action's status on the item `id` at once. While the write
  * is sent, a spinner covers its hidden label, so its width does not change.
  */
@@ -64,13 +88,7 @@ export function StatusButton({
       aria-busy={busy || undefined}
       onClick={() => void write.run({ action, id, title })}
     >
-      {busy && (
-        <Loader2
-          aria-hidden
-          className="absolute inset-0 m-auto size-4 animate-spin"
-        />
-      )}
-      <span className={cn(busy && "invisible")}>{action.label}</span>
+      <BusyLabel busy={busy}>{action.label}</BusyLabel>
     </Button>
   );
 }

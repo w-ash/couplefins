@@ -188,6 +188,13 @@ describe("useUndoableWrite", () => {
     expect(status).toBeEmptyDOMElement();
   });
 
+  it("shows a reply's own words with no Undo", async () => {
+    const { status } = setup(async () => ({ words: "Pour the pad: undone" }));
+    await run();
+    expect(status).toHaveTextContent("Pour the pad: undone");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
   it("says undone when the undo ran", async () => {
     const { status } = setup(async () => ({
       undo: async () => ({ undone: true }),

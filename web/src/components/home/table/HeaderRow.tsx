@@ -172,7 +172,7 @@ export function HeaderRow({
         const active = column.sortable && column.key === sort;
         const Arrow = direction === "descending" ? ArrowDown : ArrowUp;
         const label = (
-          <span className="truncate" title={column.label}>
+          <span className="block truncate" title={column.label}>
             {column.label}
           </span>
         );
@@ -204,7 +204,7 @@ export function HeaderRow({
                 )}
               </button>
             ) : (
-              <span className="flex min-w-0">{label}</span>
+              label
             )}
             {!isTitle(column) && (
               <ResizeHandle

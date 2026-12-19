@@ -433,7 +433,8 @@ function RecordOptions({
   );
 }
 
-function RecordHistory({ record }: { record: RecordResponse }) {
+/** A record's History, folded under its count; nothing with none. */
+export function RecordHistory({ record }: { record: RecordResponse }) {
   if (record.history_count === 0) return null;
   return (
     <div className="border-t border-border-muted pt-3">
@@ -449,8 +450,8 @@ function RecordHistory({ record }: { record: RecordResponse }) {
  * One record, the same in the panel and on its page. In the panel: mark, title, status
  * and actions as one group, then the fields, notes, options, related lists and
  * History. On a page (whose header holds the title and actions): the status and the
- * fields as one row of facts, then notes, options and lists sharing a wrapping row,
- * the page's `work`, and History.
+ * fields as one row of facts, then notes, options and lists sharing a wrapping row; its
+ * History goes after the page's work, so the page leaves it out here.
  */
 export function RecordBody({
   record,
@@ -459,7 +460,7 @@ export function RecordBody({
   picked,
   onPick,
   omitLists = [],
-  work,
+  history = true,
 }: {
   record: RecordResponse;
   frame: RecordFrame;
@@ -469,8 +470,7 @@ export function RecordBody({
   picked: string[];
   onPick: (picked: string[]) => void;
   omitLists?: string[];
-  /** The record's work on its page. */
-  work?: ReactNode;
+  history?: boolean;
 }) {
   const page = frame === "page";
   const lists = record.lists.filter((l) => !omitLists.includes(l.key));
@@ -522,8 +522,7 @@ export function RecordBody({
           />
         ))}
       </div>
-      {work}
-      <RecordHistory record={record} />
+      {history && <RecordHistory record={record} />}
     </div>
   );
 }

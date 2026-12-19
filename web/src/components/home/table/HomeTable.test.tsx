@@ -22,12 +22,7 @@ function Page({ read, ...props }: Props) {
   return (
     <AnnounceProvider>
       <h1 id="page-title">Tasks</h1>
-      <TableToolbar
-        read={read}
-        kind={KIND}
-        page="tasks"
-        defaultGroup="Project"
-      />
+      <TableToolbar read={read} kind={KIND} page="tasks" />
       <HomeTable
         read={read}
         kind={KIND}
@@ -124,7 +119,7 @@ describe("HomeTable columns", () => {
       "Firm due",
       "Changed",
     ]);
-    expect(cols(container)[1]).toBe("620px");
+    expect(cols(container)[1]).toBe("612px");
     expect(screen.getByRole("table")).toHaveStyle({ width: "1608px" });
   });
 
@@ -174,10 +169,10 @@ describe("HomeTable columns", () => {
     // Lead, Task, Status, Who, Due, Waits on, Place.
     expect(cols(container)).toEqual([
       "36px",
-      "336px",
+      "328px",
       "104px",
       "176px",
-      "120px",
+      "128px",
       "240px",
       "116px",
     ]);
@@ -186,7 +181,7 @@ describe("HomeTable columns", () => {
     fireEvent.pointerMove(handle, { clientX: 540, pointerId: 1 });
     expect(cols(container)[5]).toBe("280px");
     fireEvent.pointerUp(handle, { pointerId: 1 });
-    expect(cols(container)[1]).toBe("296px");
+    expect(cols(container)[1]).toBe("288px");
     expect(cols(container)[5]).toBe("280px");
   });
 
@@ -202,18 +197,18 @@ describe("HomeTable columns", () => {
   });
 
   it("never drops a column by widening it: the drag stops where the title reaches its least", () => {
-    // 1128: the title has 336, so Place (rank 2, the first to drop) may take 96 more.
+    // 1128: the title has 328, so Place (rank 2, the first to drop) may take 88 more.
     const { container } = setup({ read: house });
     const handle = screen.getByRole("separator", { name: "Resize Place" });
     fireEvent.pointerDown(handle, { button: 0, clientX: 500, pointerId: 1 });
     fireEvent.pointerMove(handle, { clientX: 600, pointerId: 1 });
     expect(headers()).toContain("Place");
     expect(cols(container)[1]).toBe("240px");
-    expect(cols(container)[6]).toBe("212px");
+    expect(cols(container)[6]).toBe("204px");
     fireEvent.pointerUp(handle, { pointerId: 1 });
     expect(stored("table:tasks")).toEqual({
       hidden: {},
-      widths: { place: 212 },
+      widths: { place: 204 },
     });
     expect(headers()).toContain("Place");
   });
@@ -306,11 +301,11 @@ describe("groups", () => {
     dated.unmount();
 
     const { user, container } = setup({ read: house });
-    await user.click(screen.getByRole("button", { name: "Group: Project" }));
+    await user.click(screen.getByRole("button", { name: "Group" }));
     await user.click(screen.getByRole("menuitem", { name: "Fold all" }));
     const table = within(within(container).getByRole("table"));
     expect(table.getAllByRole("button", { expanded: false })).toHaveLength(6);
-    await user.click(screen.getByRole("button", { name: "Group: Project" }));
+    await user.click(screen.getByRole("button", { name: "Group" }));
     await user.click(screen.getByRole("menuitem", { name: "Unfold all" }));
     expect(table.queryAllByRole("button", { expanded: false })).toHaveLength(0);
     expect(stored("folds:tasks")).toEqual({});
@@ -422,10 +417,9 @@ describe("rows", () => {
     );
     const waits = within(rowOf(long)).getAllByRole("cell")[4];
     expect(waits).toHaveTextContent("City building office · asked Dec 10");
-    expect(waits).toHaveAttribute(
-      "title",
-      "City building office · asked Dec 10",
-    );
+    expect(
+      within(waits).getByTitle("City building office · asked Dec 10"),
+    ).toBeInTheDocument();
   });
 
   it("render nothing for a missing value, and no doer as an empty avatar and the server's words", () => {
@@ -535,9 +529,7 @@ describe("states", () => {
     expect(screen.getByText("Loading")).toHaveClass("sr-only");
     expect(container.querySelector(".animate-pulse")).toBeNull();
     // Group holds its place, off, until the read lands.
-    expect(
-      screen.getByRole("button", { name: "Group: Project" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Group" })).toBeDisabled();
 
     rerenderWith({ read: house });
     rerenderWith({
@@ -716,6 +708,14 @@ describe("the toolbar", () => {
   it("hides Group where the read has one grouping", () => {
     setup({ read: listRead("tasks", { view: "by_date" }) });
     expect(screen.queryByRole("button", { name: /^Group/ })).toBeNull();
+  });
+
+  it("names Group alone, and its menu checks the grouping in use", async () => {
+    const { user } = setup({ read: house });
+    await user.click(screen.getByRole("button", { name: "Group" }));
+    expect(
+      screen.getByRole("menuitemradio", { name: "Project", checked: true }),
+    ).toBeInTheDocument();
   });
 
   it("goes back to order from the sorted line, focusing Group", async () => {

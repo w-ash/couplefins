@@ -465,7 +465,7 @@ describe("RecordBody", () => {
     const party = await screen.findByRole("dialog", { name: "Change" });
     expect(
       await within(party).findByRole("textbox", { name: "Name" }),
-    ).toHaveValue("Ridgeline Roofing");
+    ).toHaveValue("Summit Roofing");
   });
 
   it("opens PlaceForm with the place it is part of", async () => {

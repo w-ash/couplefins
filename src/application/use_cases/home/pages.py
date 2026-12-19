@@ -52,7 +52,6 @@ from src.application.use_cases.home.lists import (
     PROJECT_COLUMNS,
     TITLE_MIN,
     decision_spec,
-    due_col,
     key_of,
     phase_color,
     phase_group,
@@ -61,7 +60,6 @@ from src.application.use_cases.home.lists import (
     project_spec,
     status_col,
     task_spec,
-    who_col,
 )
 from src.application.use_cases.home.reads import HomeRead, read_home
 from src.application.use_cases.home.record import open_item_choices
@@ -341,9 +339,10 @@ _NEEDS_COLUMNS: Final = (
     col("check", "", "check", 36, 36),
     col("title", "What", "title", None, TITLE_MIN),
     status_col(),
-    who_col(drop_rank=2),
-    due_col("when", "When"),
-    col("why", "Why", "text", 200, 160),
+    # Narrower than a list's Who and Due, so Project keeps its place at 1440.
+    col("who", "Who", "who", 150, 120, 2),
+    col("when", "When", "date", 92, 80),
+    col("why", "Why", "text", 240, 160),
     col("project", "Project", "text", 150, 120, 1),
     col("actions", "", "actions", 112, 112, align="end"),
 )

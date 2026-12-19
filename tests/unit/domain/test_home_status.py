@@ -5,7 +5,7 @@ from attrs import evolve
 import pytest
 
 from src.domain.entities.home import Blocker, Item, ItemDate, Party
-from src.domain.home_status import build_home, decide_by, item_view
+from src.domain.home_status import build_home, day_text, decide_by, item_view
 from tests.fixtures.factories import ALICE, make_item
 
 NOW = datetime(2026, 12, 10, 9, tzinfo=UTC)
@@ -403,3 +403,24 @@ def test_an_open_option_under_a_decided_decision_is_not_open_work() -> None:
     held = item("task", parent=other.id)
     v = views([p, d, chosen, other, held])(p)
     assert v.health == "on_track"
+
+
+class TestDayText:
+    @pytest.mark.parametrize(
+        ("day", "text"),
+        [
+            (date(2027, 6, 18), "Jun 18"),
+            (date(2027, 6, 19), "Jun 19, 2027"),
+            (date(2026, 6, 18), "Jun 18"),
+            (date(2026, 6, 17), "Jun 17, 2026"),
+            (date(2027, 1, 6), "Jan 6"),
+            (date(2026, 12, 18), "Dec 18"),
+        ],
+    )
+    def test_names_the_year_only_more_than_six_months_from_today(
+        self, day: date, text: str
+    ) -> None:
+        assert day_text(day, date(2026, 12, 18)) == text
+
+    def test_across_a_years_end_a_near_date_has_no_year(self) -> None:
+        assert day_text(date(2026, 12, 31), date(2027, 1, 1)) == "Dec 31"

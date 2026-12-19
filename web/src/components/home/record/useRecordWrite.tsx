@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useCallback, useContext } from "react";
 import { undoDone, updateItem } from "@/api/generated/home/home";
 import type { ActionOut, ItemStatus } from "@/api/generated/model";
 import { useUndoableWrite } from "@/hooks/useUndoableWrite";
@@ -75,12 +75,13 @@ function useStatusWrite() {
     words: wordsOf,
     subject: subjectOf,
   });
-  return {
-    run,
-    /** Whether `action` on the item `id` is the write being sent. */
-    busy: (id: string, action: ActionOut) =>
+  /** Whether `action` on the item `id` is the write being sent. */
+  const busy = useCallback(
+    (id: string, action: ActionOut) =>
       sending?.id === id && sending.action.key === action.key,
-  };
+    [sending],
+  );
+  return { run, busy };
 }
 
 const RecordWrite = createContext<ReturnType<typeof useStatusWrite> | null>(

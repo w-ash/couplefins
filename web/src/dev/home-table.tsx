@@ -199,7 +199,6 @@ function TablePage({ setup }: { setup: Setup }) {
             )}
           </header>
           <TableToolbar
-            defaultGroup="Project"
             read={read}
             kind={KIND}
             page="tasks"
@@ -357,7 +356,7 @@ const SETUPS: Record<string, Setup> = {
         ...sorted.rows.slice(0, 5).filter((r) => r.id !== gutters.id),
         {
           ...gutters,
-          cells: { ...gutters.cells, due: { text: "Feb 10, 2027" } },
+          cells: { ...gutters.cells, due: { text: "Feb 10" } },
         },
         ...sorted.rows.slice(5).filter((r) => r.id !== gutters.id),
       ],
@@ -394,7 +393,7 @@ const SETUPS: Record<string, Setup> = {
           cells: {
             ...book.cells,
             status: { text: "Ready", tone: "primary" },
-            due: { text: "Jan 6, 2027" },
+            due: { text: "Jan 6" },
           },
         },
         ...house.rows.filter((r) => r.group_key !== book.group_key),

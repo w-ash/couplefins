@@ -7,15 +7,17 @@ import { useInvalidate } from "@/lib/query-keys";
 
 /**
  * What a write answers: the change it made, or the way to undo it. The `undo` form
- * serves today's reverse routes; an answer with neither changed nothing.
+ * serves today's reverse routes. `words`, the write's own result, shows with no Undo;
+ * an answer with none of them changed nothing.
  */
 export type Undoable = {
   change_id?: string | null;
   undo?: () => Promise<{ undone: boolean }>;
+  words?: string;
 };
 
 /** The words of an undo's result: undone, changed since, or the error thrown on. */
-async function undoWords(
+export async function undoWords(
   undo: () => Promise<{ undone: boolean }>,
   subject: string,
 ): Promise<string> {
@@ -64,7 +66,11 @@ export function useUndoableWrite<V>({
       try {
         const reply = await write(v);
         await invalidate();
-        const { change_id: changeId, undo: reverse } = reply;
+        const { change_id: changeId, undo: reverse, words: said } = reply;
+        if (said) {
+          toast(said);
+          return;
+        }
         const undo =
           reverse ?? (changeId ? () => undoChange(changeId) : undefined);
         if (!undo) return;

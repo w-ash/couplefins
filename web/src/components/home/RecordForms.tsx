@@ -18,7 +18,6 @@ import {
   Select,
   TextField,
 } from "@/components/form";
-import { useHomeData } from "@/hooks/useHomeData";
 import { PARTY_KIND_LABELS } from "@/lib/home";
 import { useSaved } from "@/lib/query-keys";
 import type { Named } from "./ItemForm";
@@ -61,27 +60,27 @@ function withoutKeys<T extends object, K extends keyof T>(
   return rest;
 }
 
-interface PartyFormProps {
-  party: PartyValues | null;
-  parties: Named[];
-  onDone: () => void;
-}
-
-/** `PartyFormBody` with the people of the whole-tracker read. */
-export function PartyForm(props: PartyFormProps) {
-  const { persons } = useHomeData();
-  return <PartyFormBody {...props} persons={persons} />;
-}
-
-/** Add or change a party: a person, firm, or agent that does, decides, or is waited on. */
-export function PartyFormBody({
+/**
+ * Add or change a party: a person, firm, or agent that does, decides, or is waited on.
+ * A new party starts as `kind`, else a firm.
+ */
+export function PartyForm({
   party,
+  kind: newKind,
   parties,
   persons,
   onDone,
-}: PartyFormProps & { persons: Named[] }) {
+}: {
+  party: PartyValues | null;
+  kind?: string | null;
+  parties: Named[];
+  persons: Named[];
+  onDone: () => void;
+}) {
   const [name, setName] = useState(party?.name ?? "");
-  const [kind, setKind] = useState<PartyKind>(party?.kind ?? "firm");
+  const [kind, setKind] = useState<PartyKind>(
+    party?.kind ?? (newKind as PartyKind | null) ?? "firm",
+  );
   const [trade, setTrade] = useState(party?.trade ?? "");
   const [license, setLicense] = useState(party?.license ?? "");
   const [others, setOthers] = useState(party?.other_names.join(", ") ?? "");

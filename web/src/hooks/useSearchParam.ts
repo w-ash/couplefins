@@ -1,5 +1,37 @@
-import { useCallback, useLayoutEffect, useMemo } from "react";
-import { type NavigateOptions, useSearchParams } from "react-router";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
+import {
+  type Location,
+  type NavigateOptions,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
+
+/**
+ * The address bar's location, where the routes render another: the list under an open
+ * record panel, whose location the address's state holds as `background`.
+ */
+const AddressLocation = createContext<Location | null>(null);
+
+/** Gives the hooks inside it the address bar's location. */
+export const AddressLocationProvider = AddressLocation.Provider;
+
+/** The address bar's location, as `AddressLocationProvider` gives it; null outside one. */
+export function useAddressLocation(): Location | null {
+  return useContext(AddressLocation);
+}
+
+/** The location a panel's address holds in its state, if it holds one. */
+export function backgroundOf(location: Location | null): Location | null {
+  const state = location?.state as { background?: Location } | null;
+  return state?.background ?? null;
+}
 
 /**
  * The search string as last written or rendered. The router's params, and a handler's
@@ -17,10 +49,15 @@ export type EditSearchParams = (
 /**
  * The URL's search params and the one writer of them. Each write builds on the params
  * as they are when it is called, so writes in one handler all land, in any order and
- * across an `await`. Every hook that writes the URL writes through this.
+ * across an `await`. Every hook that writes the URL writes through this. Under an open
+ * record panel the params are the list's: a write goes into the address's `background`,
+ * and the address and the panel stay.
  */
 export function useEditSearchParams(): [URLSearchParams, EditSearchParams] {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const address = useRef<Location | null>(null);
+  address.current = useAddressLocation();
 
   useLayoutEffect(() => {
     latest = searchParams.toString();
@@ -31,9 +68,24 @@ export function useEditSearchParams(): [URLSearchParams, EditSearchParams] {
       const next = new URLSearchParams(latest);
       edit(next);
       latest = next.toString();
-      setSearchParams(next, options);
+      const at = address.current;
+      const background = backgroundOf(at);
+      if (!at || !background) {
+        setSearchParams(next, options);
+        return;
+      }
+      navigate(
+        { pathname: at.pathname, search: at.search, hash: at.hash },
+        {
+          replace: true,
+          state: {
+            ...(at.state as object),
+            background: { ...background, search: latest ? `?${latest}` : "" },
+          },
+        },
+      );
     },
-    [setSearchParams],
+    [setSearchParams, navigate],
   );
 
   return [searchParams, editSearchParams];

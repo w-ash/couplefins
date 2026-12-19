@@ -1,13 +1,8 @@
+import { Plus } from "lucide-react";
 import { type MouseEvent, memo } from "react";
 import type { ColumnOut, GroupOut, RowOut } from "@/api/generated/model";
 import { cn } from "@/lib/cn";
-import {
-  AddMark,
-  cellWords,
-  INSET_FOCUS,
-  renderCell,
-  useCellActions,
-} from "./cells";
+import { INSET_FOCUS, renderCell, useCellActions } from "./cells";
 import type { Density } from "./useTableLayout";
 import { isLead, isTitle } from "./useTableLayout";
 
@@ -82,14 +77,9 @@ export const TableRow = memo(function TableRow({
             </th>
           );
         }
-        const words =
-          column.kind === "actions"
-            ? undefined
-            : cellWords(row.cells?.[column.key]);
         return (
           <td
             key={column.key}
-            title={words}
             className={cn(
               CELL,
               height,
@@ -106,7 +96,10 @@ export const TableRow = memo(function TableRow({
   );
 });
 
-/** A group's Add row: its words open the page's way to add one to the group. */
+/**
+ * A group's Add row: its words, at the title's left edge, open the page's way to add
+ * one to the group. A table with a lead column shows the Plus in it.
+ */
 export function AddRow({
   group,
   columns,
@@ -124,7 +117,9 @@ export function AddRow({
     <tr className="hover:[&>*]:bg-muted/50">
       {lead && (
         <td className={cn(CELL, height, "px-1.5")}>
-          <AddMark />
+          <span className="flex size-6 items-center justify-center">
+            <Plus aria-hidden className="size-4 text-muted-foreground" />
+          </span>
         </td>
       )}
       <td
@@ -135,12 +130,11 @@ export function AddRow({
           type="button"
           onClick={() => onAdd(group)}
           className={cn(
-            "flex w-full min-w-0 items-center gap-2 px-2 text-left text-sm text-muted-foreground hover:text-foreground",
+            "flex w-full min-w-0 items-center px-2 text-left text-sm text-muted-foreground hover:text-foreground",
             HEIGHT[density].addButton,
             INSET_FOCUS,
           )}
         >
-          {!lead && <AddMark />}
           <span className="truncate">{group.add_label}</span>
         </button>
       </td>

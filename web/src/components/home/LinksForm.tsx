@@ -6,59 +6,19 @@ import {
   useEndBlocker,
   useEndItemPlace,
 } from "@/api/generated/home/home";
-import type { HomeResponse, ItemResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { DialogActions } from "@/components/Dialog";
 import { FormError, NamedOptions, Select } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
-import { isClosed } from "@/lib/home";
 import { useSaved } from "@/lib/query-keys";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 /** A blocker of the item: the link's own id, the item it waits on, and that item's title. */
-export type BlockerLine = { id: string; blockerId: string; title: string };
+type BlockerLine = { id: string; blockerId: string; title: string };
 type Choice = { id: string; title: string };
 
-/** `LinksFormBody` from the whole-tracker read. */
-export function LinksForm({
-  item,
-  home,
-  names,
-  onDone,
-}: {
-  item: ItemResponse;
-  home: HomeResponse;
-  names: Map<string, string>;
-  onDone: () => void;
-}) {
-  return (
-    <LinksFormBody
-      itemId={item.id}
-      blockers={home.blockers
-        .filter((l) => l.item_id === item.id)
-        .map((l) => ({
-          id: l.id,
-          blockerId: l.blocker_id,
-          title: names.get(l.blocker_id) ?? "An item",
-        }))}
-      places={item.place_ids.map((id) => ({
-        id,
-        title: names.get(id) ?? "A place",
-      }))}
-      blockerChoices={home.items.filter(
-        (i) =>
-          i.id !== item.id && !isClosed(i) && !item.blocker_ids.includes(i.id),
-      )}
-      placeChoices={home.places
-        .filter((p) => !item.place_ids.includes(p.id))
-        .map((p) => ({ id: p.id, title: p.name }))}
-      onDone={onDone}
-    />
-  );
-}
-
 /** What blocks an item and where it happens: add or end each. */
-export function LinksFormBody({
+export function LinksForm({
   itemId,
   blockers: links,
   places,

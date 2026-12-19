@@ -25,7 +25,7 @@ function layoutAt(
 describe("layoutColumns", () => {
   it("at 1608 shows the hidden columns that fit past the title's cap, in the read's order", () => {
     const { keys, widths } = layoutAt(1608);
-    // 1608 - 792 = 816; Owner is the project's, so grouped: Firm due leaves 724 and Changed 620.
+    // 1608 - 800 = 808; Owner is the project's, so grouped: Firm due leaves 716 and Changed 612.
     expect(keys).toEqual([
       "check",
       "title",
@@ -39,10 +39,10 @@ describe("layoutColumns", () => {
     ]);
     expect(widths).toEqual({
       check: 36,
-      title: 620,
+      title: 612,
       status: 104,
       who: 176,
-      due: 120,
+      due: 128,
       waits: 240,
       place: 116,
       firm_due: 92,
@@ -54,7 +54,7 @@ describe("layoutColumns", () => {
     const choices = { hidden: {}, widths: { waits: 280 } };
     const { widths } = layoutAt(1128, { choices });
     expect(widths.waits).toBe(280);
-    expect(widths.title).toBe(296);
+    expect(widths.title).toBe(288);
     expect(Object.values(widths).reduce((a, b) => a + b, 0)).toBe(1128);
   });
 
@@ -69,7 +69,7 @@ describe("layoutColumns", () => {
       "waits",
       "place",
     ]);
-    expect(widths.title).toBe(336);
+    expect(widths.title).toBe(328);
     expect(dropped).toEqual([]);
   });
 
@@ -77,7 +77,7 @@ describe("layoutColumns", () => {
     const { keys, widths, dropped } = layoutAt(812);
     expect(keys).toEqual(["check", "title", "status", "who", "due"]);
     expect(dropped).toEqual(["waits", "place"]);
-    expect(widths.title).toBe(376);
+    expect(widths.title).toBe(368);
   });
 
   it("keeps a column the person hid hidden, and one they showed shown, at any width", () => {
@@ -119,9 +119,9 @@ describe("layoutColumns", () => {
   });
 
   it("returns a dropped column only with 16 px to spare", () => {
-    // With Place back the fixed columns are 792: it returns from 792 + 240 + 16 = 1048.
-    expect(layoutAt(1040, { dropped: ["place"] }).dropped).toEqual(["place"]);
-    expect(layoutAt(1048, { dropped: ["place"] }).dropped).toEqual([]);
+    // With Place back the fixed columns are 800: it returns from 800 + 240 + 16 = 1056.
+    expect(layoutAt(1048, { dropped: ["place"] }).dropped).toEqual(["place"]);
+    expect(layoutAt(1056, { dropped: ["place"] }).dropped).toEqual([]);
   });
 
   it("drops Phase, then Place, in By date, where Project shows", () => {
@@ -134,6 +134,6 @@ describe("layoutColumns", () => {
   it("drops Project before Who in By date, as the server ranks them", () => {
     const { keys, widths } = layoutAt(812, { view: "by_date" });
     expect(keys).toEqual(["check", "title", "status", "who", "due"]);
-    expect(widths.title).toBe(376);
+    expect(widths.title).toBe(368);
   });
 });

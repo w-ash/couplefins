@@ -4,7 +4,7 @@ import type { HistoryEntryResponse } from "@/api/generated/model";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { Loaded } from "@/components/Page";
 import { Pill } from "@/components/Pill";
-import { Section, SectionEmpty, SectionList } from "@/components/Section";
+import { SectionEmpty, SectionList } from "@/components/Section";
 import { formatDateTime } from "@/lib/format";
 
 /**
@@ -35,15 +35,6 @@ export function HistoryList({
         </div>
       )}
     </>
-  );
-}
-
-/** A page's own record's history, in a card at its foot. */
-export function HistorySection({ recordId }: { recordId: string }) {
-  return (
-    <Section id="home-history" title="History">
-      <HistoryList recordId={recordId} label="What changed, and why" />
-    </Section>
   );
 }
 

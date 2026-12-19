@@ -51,6 +51,7 @@ from src.domain.entities.home import (
     outline,
     survivor,
 )
+from src.domain.months import add_months
 
 type ItemState = Literal[
     "proposed",
@@ -89,9 +90,11 @@ _PLANNED: Final[Mapping[DateKind, str]] = {
 
 
 def day_text(day: date, today: date) -> str:
-    """A date in words, "Dec 3", with the year when it is not this year."""
+    """A date in words, "Dec 3". It has the year, "Dec 3, 2027", when it is more
+    than six months before or after today."""
     text = f"{day:%b} {day.day}"
-    return text if day.year == today.year else f"{text}, {day.year}"
+    near = add_months(today, -6) <= day <= add_months(today, 6)
+    return text if near else f"{text}, {day.year}"
 
 
 def ask_text(party: str, asked_on: date, today: date) -> str:
