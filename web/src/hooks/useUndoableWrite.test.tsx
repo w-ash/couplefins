@@ -7,24 +7,30 @@ import { UndoToastProvider } from "@/components/UndoToast";
 import { W } from "@/lib/home-words";
 import { type Undoable, useUndoableWrite } from "./useUndoableWrite";
 
-function Writer({ write }: { write: () => Promise<Undoable> }) {
+function Writer({ write }: { write: (title: string) => Promise<Undoable> }) {
   const { run, sending } = useUndoableWrite<string>({
     write,
     words: W["toast.done"],
     subject: (title) => title,
+    record: (title) => title,
   });
   return (
-    <button
-      type="button"
-      aria-busy={sending !== null}
-      onClick={() => void run("Pour the pad")}
-    >
-      Done
-    </button>
+    <>
+      <button
+        type="button"
+        aria-busy={sending.includes("Pour the pad")}
+        onClick={() => void run("Pour the pad")}
+      >
+        Done
+      </button>
+      <button type="button" onClick={() => void run("Seal the attic")}>
+        Done other
+      </button>
+    </>
   );
 }
 
-function setup(write: () => Promise<Undoable>) {
+function setup(write: (title: string) => Promise<Undoable>) {
   const client = new QueryClient();
   const refetch = vi.spyOn(client, "invalidateQueries");
   render(
@@ -128,6 +134,20 @@ describe("useUndoableWrite", () => {
     await run();
     await act(async () => finish({}));
     expect(sent).toBe(1);
+  });
+
+  it("sends a write for another record while the first is sent", async () => {
+    const sent: string[] = [];
+    setup((title) => {
+      sent.push(title);
+      return new Promise<Undoable>(() => {});
+    });
+    await run();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Done other" }));
+    });
+    await run();
+    expect(sent).toEqual(["Pour the pad", "Seal the attic"]);
   });
 
   it("refetches on a refusal and shows the server's words with no Undo", async () => {

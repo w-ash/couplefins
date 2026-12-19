@@ -399,7 +399,6 @@ def _item_actions(s: Sheet, item: Item) -> tuple[Action, ...]:
         ]
     if item.type == "decision":
         found.append(_add("add_option", item))
-    found.append(Action(key="history", label="History", target_id=item.id))
     return tuple(found)
 
 
@@ -735,7 +734,6 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
                 target_id=party.id,
                 defaults={"doer_party_id": str(party.id)},
             ),
-            Action(key="history", label="History", target_id=party.id),
         ),
         fields=_fields(
             _field("kind", "Kind", _text(PARTY_KINDS[party.kind])),
@@ -785,7 +783,6 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
                 target_id=place.id,
                 defaults={"part_of_id": str(place.id)},
             ),
-            Action(key="history", label="History", target_id=place.id),
         ),
         fields=_fields(
             _field("part_of", "Part of", place_cell(s, place.part_of_id)),
@@ -821,7 +818,7 @@ def phase_record(s: Sheet, phase: Phase, history: int) -> Record:
         crumbs=(),
         status=Cell(text="Now", tone="primary") if now else None,
         flags=(),
-        actions=(Action(key="history", label="History", target_id=phase.id),),
+        actions=(),
         fields=_fields(
             _field("starts_on", "Starts", day_cell(phase.starts_on, s.today)),
             _field("ends_on", "Ends", day_cell(phase.ends_on, s.today)),

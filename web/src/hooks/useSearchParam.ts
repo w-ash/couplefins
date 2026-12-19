@@ -41,7 +41,7 @@ export function backgroundOf(location: Location | null): Location | null {
 let latest = "";
 
 /** Changes the URL's search params; `edit` gets a copy of the latest to change in place. */
-export type EditSearchParams = (
+type EditSearchParams = (
   edit: (params: URLSearchParams) => void,
   options?: NavigateOptions,
 ) => void;

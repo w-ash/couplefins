@@ -264,7 +264,6 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
       { key: "change", label: "Change" },
       { key: "dates", label: "Dates" },
       { key: "links", label: "Comes after and places" },
-      { key: "history", label: "History" },
     ],
     fields: [
       field(

@@ -4,15 +4,25 @@
  * 224 px sidebar and the 40 px chat tab).
  */
 import { ListChecks } from "lucide-react";
-import { Profiler, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  Profiler,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useSearchParams } from "react-router";
-import type { ListResponse, RowOut } from "@/api/generated/model";
+import type { ListResponse } from "@/api/generated/model";
+import { ROW_TITLES, rowTitle } from "@/components/home/table/cells";
 import { HomeTable } from "@/components/home/table/HomeTable";
 import { TableToolbar } from "@/components/home/table/TableToolbar";
 import type { TableChoices } from "@/components/home/table/useTableLayout";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { UndoToastProvider, useUndoToast } from "@/components/UndoToast";
 import { AnnounceProvider } from "@/hooks/useAnnounce";
+import { useKeepFocusIn } from "@/hooks/useKeepFocus";
 import { useEditSearchParams } from "@/hooks/useSearchParam";
 import { writeStored } from "@/hooks/useStoredState";
 import { W } from "@/lib/home-words";
@@ -59,10 +69,6 @@ const commits: { phase: string; ms: number }[] = [];
 (window as unknown as { homeTableCommits: typeof commits }).homeTableCommits =
   commits;
 
-function titleOf(row: RowOut) {
-  return row.cells?.title?.text ?? "";
-}
-
 /** One value of a scenario's URL param. */
 const paramOf = (setup: Setup, key: string) =>
   [setup.params?.[key] ?? []].flat()[0] ?? null;
@@ -87,6 +93,23 @@ function readOf(
   return setup.empty ? emptyRead(read, setup.empty) : read;
 }
 
+/** The table's box, where focus stays as HomeList keeps it when a row leaves. */
+function Kept({
+  heading,
+  children,
+}: {
+  heading: RefObject<HTMLHeadingElement | null>;
+  children: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useKeepFocusIn(box, heading, ROW_TITLES);
+  return (
+    <div ref={box} className="flex min-h-0 flex-1">
+      {children}
+    </div>
+  );
+}
+
 /** The fixture page: a header, the toolbar, and the table, with local state for writes. */
 function TablePage({ setup }: { setup: Setup }) {
   const [ready, setReady] = useState(false);
@@ -96,7 +119,7 @@ function TablePage({ setup }: { setup: Setup }) {
     readOf(setup, paramOf(setup, "sort"), paramOf(setup, "group")),
   );
   const [openId, setOpenId] = useState<string | null>(
-    read?.rows.find((r) => titleOf(r) === setup.openTitle)?.id ?? null,
+    read?.rows.find((r) => rowTitle(r) === setup.openTitle)?.id ?? null,
   );
 
   // A header or the Group menu changes the URL: the list is read again with it. The
@@ -115,6 +138,7 @@ function TablePage({ setup }: { setup: Setup }) {
   }
   const [loadingMore, setLoadingMore] = useState(false);
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
 
   // What the person stored and asked for is in place before the table first draws.
   const placed = useRef(false);
@@ -164,7 +188,9 @@ function TablePage({ setup }: { setup: Setup }) {
           <header className="flex min-h-15 flex-wrap items-center gap-4 px-6 pt-3.5 pb-2.5">
             <h1
               id={headingId}
-              className="truncate text-2xl font-semibold text-foreground"
+              ref={heading}
+              tabIndex={-1}
+              className="truncate text-2xl font-semibold text-foreground outline-none"
             >
               Tasks
             </h1>
@@ -182,7 +208,7 @@ function TablePage({ setup }: { setup: Setup }) {
             )}
           </header>
           <TableToolbar read={read} kind={KIND} page="tasks" />
-          <div className="flex min-h-0 flex-1">
+          <Kept heading={heading}>
             <Profiler
               id="home-table"
               onRender={(_id, phase, ms) => commits.push({ phase, ms })}
@@ -207,7 +233,7 @@ function TablePage({ setup }: { setup: Setup }) {
                   toast(
                     (action.key === "reopen"
                       ? W["toast.reopened"]
-                      : W["toast.done"])(titleOf(row)),
+                      : W["toast.done"])(rowTitle(row)),
                   );
                 }}
                 onAdd={() => {}}
@@ -228,7 +254,7 @@ function TablePage({ setup }: { setup: Setup }) {
                 }}
               />
             </Profiler>
-          </div>
+          </Kept>
         </main>
         <div
           aria-hidden
@@ -254,10 +280,10 @@ const tasks = (pick: (t: TaskSpec) => TaskSpec | null) =>
   HOUSE_TASKS.map(pick).filter((t): t is TaskSpec => t !== null);
 
 const house = listRead("tasks");
-const book = house.rows.find((r) => titleOf(r) === "Book a start date");
+const book = house.rows.find((r) => rowTitle(r) === "Book a start date");
 const sorted = listRead("tasks", { sort: "due" });
 const gutters = sorted.rows.find(
-  (r) => titleOf(r) === "Clear the gutters before the crew arrives",
+  (r) => rowTitle(r) === "Clear the gutters before the crew arrives",
 );
 
 /** The statuses the filtered scenario shows: their words, and their filter values. */

@@ -33,30 +33,35 @@ export async function undoWords(
  * The one way Home writes: send the write while the control shows it pending, refetch
  * Home's reads (the old content stays until the new arrives), then show the toast with
  * Undo, so the toast and the new content show together. Undo does the same through the
- * write's `undo`. A refused write shows the server's words with no Undo. A second run while
- * one is sent does nothing. `sending` is the value being sent, until its refetch lands.
+ * write's `undo`. A refused write shows the server's words with no Undo. A second run for a
+ * record while one is sent for it does nothing; a run for another record is sent. `sending`
+ * holds the values being sent, each until its refetch lands.
  */
 export function useUndoableWrite<V>({
   write,
   words,
   subject,
+  record,
 }: {
   write: (v: V) => Promise<Undoable>;
   /** The toast's words for a saved write. */
   words: (v: V) => string;
   /** The subject of the undo's and refusal's words: the record's title. */
   subject: (v: V) => string;
-}): { run: (v: V) => Promise<void>; sending: V | null } {
+  /** The id of the record the write changes. */
+  record: (v: V) => string;
+}): { run: (v: V) => Promise<void>; sending: V[] } {
   const toast = useUndoToast();
   const invalidate = useInvalidate("home");
-  const busy = useRef(false);
-  const [sending, setSending] = useState<V | null>(null);
+  const busy = useRef(new Set<string>());
+  const [sending, setSending] = useState<V[]>([]);
 
   const run = useCallback(
     async (v: V) => {
-      if (busy.current) return;
-      busy.current = true;
-      setSending(() => v);
+      const id = record(v);
+      if (busy.current.has(id)) return;
+      busy.current.add(id);
+      setSending((all) => [...all, v]);
       try {
         const { undo, words: said } = await write(v);
         await invalidate();
@@ -81,11 +86,11 @@ export function useUndoableWrite<V>({
         await invalidate();
         toast(W["toast.refused"](subject(v), errorText(error, "") || null));
       } finally {
-        busy.current = false;
-        setSending(null);
+        busy.current.delete(id);
+        setSending((all) => all.filter((sent) => sent !== v));
       }
     },
-    [invalidate, subject, toast, words, write],
+    [invalidate, record, subject, toast, words, write],
   );
 
   return { run, sending };

@@ -25,8 +25,6 @@ export interface RowOut {
   depth?: number;
   done?: boolean;
   toggle?: ActionOut | null;
-  can_select?: boolean;
-  can_drag?: boolean;
   flags?: FlagOut[];
   cells?: RowOutCells;
   position?: number | null;

@@ -723,6 +723,51 @@ async def test_the_mark_offers_done_only_where_the_write_accepts_it(
             await write
 
 
+@pytest.mark.parametrize(("parent", "accepts"), [("open", True), ("merged", False)])
+async def test_a_done_task_offers_reopening_only_where_the_write_accepts_it(
+    parent: str, accepts: bool
+) -> None:
+    over = make_item(
+        title="Order the shingles",
+        parent_id=ROOF.id,
+        status=parent,
+        merged_into_id=LATE.id if parent == "merged" else None,
+    )
+    task = make_item(title="Count the bundles", parent_id=over.id, status="done")
+    items = (*ITEMS, over, task)
+    uow = _uow(items)
+    uow.items.get_by_id.side_effect = {i.id: i for i in items}.get
+    uow.items.save.side_effect = lambda i: i
+    s = Sheet(await read_home(uow, NOW), ALICE.id)
+    row, record = task_row(s, task, "g"), item_record(s, task, "tasks", 0)
+    assert (row.toggle is not None, record.toggle is not None) == (accepts, accepts)
+    for status in (row.cells["status"], record.status):
+        choices = {c.value for c in status.picker.choices} if status.picker else set()
+        assert ("open" in choices) is accepts
+    ctx = WriteContext(actor=Actor.person(ALICE.id), why="Reopen")
+    write = apply_item_changes(
+        uow, ChangeRecorder.start(ctx), task, {"status": "open"}, {}
+    )
+    if accepts:
+        assert (await write).status == "open"
+    else:
+        with pytest.raises(ValidationError, match="merged"):
+            await write
+
+
+async def test_a_record_sends_no_history_action_since_history_shows_as_its_own_part() -> (
+    None
+):
+    s = await _sheet()
+    party = next(iter(s.read.parties.values()))
+    for record in (
+        item_record(s, ROOF, "projects", 0),
+        item_record(s, LATE, "tasks", 0),
+        party_record(s, party, 0),
+    ):
+        assert "history" not in {a.key for a in record.actions}
+
+
 async def test_a_done_task_with_open_work_under_it_still_offers_reopening() -> None:
     task = make_item(title="Order the shingles", parent_id=ROOF.id, status="done")
     step = make_item(title="Count the bundles", parent_id=task.id)

@@ -1,11 +1,9 @@
 import type { LineGroupResponse } from "@/api/generated/model";
 import { useGetCostLines } from "@/api/generated/ownership/ownership";
 import { Pill } from "@/components/Pill";
-import { Section, SectionEmpty } from "@/components/Section";
+import { Section } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import { formatFullDate, formatMoney } from "@/lib/format";
-
-const NO_SNAPSHOT = "No figures from the plan model yet.";
 
 /** The label every plan figure carries: where it comes from and how old it is. */
 export function AsOf({ asOf }: { asOf: string }) {
@@ -39,34 +37,22 @@ function FigureCells({ figures }: { figures: Figures }) {
 
 /**
  * An item's cost lines from the newest snapshot: a decision's per option, a project's
- * per item under it. A line whose item is Dropped stays, marked. With no lines it says
- * `empty`, or shows nothing when that is left out.
+ * per item under it. A line whose item is Dropped stays, marked. With no lines it shows
+ * nothing.
  */
-export function CostLines({
-  itemId,
-  empty,
-}: {
-  itemId: string;
-  empty?: string;
-}) {
+export function CostLines({ itemId }: { itemId: string }) {
   const { data: view } = useGetCostLines(itemId);
-  if (!view) return null;
-  const none = !view.as_of || view.groups.length === 0;
-  if (none && !empty) return null;
+  if (!view?.as_of || view.groups.length === 0) return null;
   return (
     <Section
       id="home-costs"
       title="Costs"
-      meta={view.as_of && <AsOf asOf={view.as_of} />}
+      meta={<AsOf asOf={view.as_of} />}
       className="space-y-4"
     >
-      {none ? (
-        <SectionEmpty>{view.as_of ? empty : NO_SNAPSHOT}</SectionEmpty>
-      ) : (
-        view.groups.map((group) => (
-          <LineGroup key={group.item_id} group={group} />
-        ))
-      )}
+      {view.groups.map((group) => (
+        <LineGroup key={group.item_id} group={group} />
+      ))}
     </Section>
   );
 }

@@ -95,7 +95,6 @@ type ActionKey = Literal[
     "add_option",
     "add_task",
     "add_place",
-    "history",
     "file",
     "dismiss",
     "undo",
@@ -261,8 +260,6 @@ class Row:
     depth: int = 0
     done: bool = False
     toggle: Action | None = None
-    can_select: bool = False
-    can_drag: bool = False
     flags: tuple[Flag, ...] = ()
     cells: Mapping[str, Cell] = field(factory=dict[str, Cell], converter=shown_cells)
     position: int | None = None

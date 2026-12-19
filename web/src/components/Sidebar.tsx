@@ -1,35 +1,14 @@
-import { Link, useLocation } from "react-router";
-import { useGetPersons } from "@/api/generated/persons/persons";
+import { useLocation } from "react-router";
 import { useCurrentNav } from "@/hooks/useCurrentNav";
 import { useNeedsYouCount } from "@/hooks/useHomeCounts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { backgroundOf } from "@/hooks/useSearchParam";
 import { cn } from "@/lib/cn";
-import { useIdentityStore } from "@/lib/identity";
 import { HOME, NEEDS_YOU_ROUTE, SETTINGS_ROUTE } from "@/lib/navigation";
-import { usePersonMaps } from "@/lib/persons";
 import { CoupleFinsLogo } from "./CoupleFinsLogo";
 import { LoggedInUser } from "./LoggedInUser";
 import { NavItem } from "./NavItem";
-import { PersonAvatar } from "./PersonAvatar";
 import { TierSwitch } from "./TierSwitch";
-
-/** The signed-in person's avatar, a link to Settings: the rail's foot. */
-function RailPerson() {
-  const id = useIdentityStore((s) => s.currentPersonId);
-  const name = useIdentityStore((s) => s.currentPersonName);
-  const { getPersonIndex } = usePersonMaps(useGetPersons().data);
-  if (!name) return null;
-  return (
-    <Link
-      to={SETTINGS_ROUTE.to}
-      aria-label={name}
-      className="flex size-10 items-center justify-center rounded-lg hover:bg-muted"
-    >
-      <PersonAvatar name={name} index={getPersonIndex(id ?? "")} size="sm" />
-    </Link>
-  );
-}
 
 /**
  * The menu. With a record panel open under 1600 px it folds to a 60 px rail of icons,
@@ -99,7 +78,7 @@ export function Sidebar() {
           rail ? "flex justify-center px-2.5" : "px-4",
         )}
       >
-        {rail ? <RailPerson /> : <LoggedInUser compact />}
+        <LoggedInUser size={rail ? "rail" : "compact"} />
       </div>
     </aside>
   );

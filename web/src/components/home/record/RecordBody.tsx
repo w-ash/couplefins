@@ -26,7 +26,7 @@ import { listPath } from "./record";
 import { isStatusAction, useRecordWrite } from "./useRecordWrite";
 
 /** Where the body renders: beside a list, as a record's own page, or full screen on a phone. */
-type RecordFrame = "panel" | "page" | "phone";
+export type RecordFrame = "panel" | "page" | "phone";
 
 const FLAG_ICONS: Record<Tone, LucideIcon> = {
   destructive: AlertTriangle,

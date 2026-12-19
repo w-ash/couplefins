@@ -214,6 +214,28 @@ describe("HomeTable columns", () => {
   });
 });
 
+describe("a change of what the table shows", () => {
+  it("goes to the top on a list page, and keeps the place under a record's body", () => {
+    const was = Element.prototype.scrollTo;
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    try {
+      const sorted = { ...house, sort: "due" };
+      const list = setup({ read: house });
+      list.rerenderWith({ read: sorted });
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+      list.unmount();
+
+      scrollTo.mockClear();
+      const record = setup({ read: house, before: <p>The record</p> });
+      record.rerenderWith({ read: sorted, before: <p>The record</p> });
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollTo = was;
+    }
+  });
+});
+
 describe("the Columns menu", () => {
   it("shows its dot only once the person hid a column", async () => {
     const { user } = setup({ read: house });

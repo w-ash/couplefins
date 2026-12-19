@@ -246,21 +246,29 @@ def check_decider(item: Item, person_ids: Iterable[UUID]) -> None:
         )
 
 
-def check_parent(
-    item_type: ItemType, parent: Item | None, status: ItemStatus = "open"
-) -> None:
-    """Raise ValueError unless a project has no parent, any other item has one, an
-    option sits under a decision, and work not closed sits under no merged item."""
-    if (item_type == "project") != (parent is None):
-        raise ValueError("A project has no parent, and every other item has one")
-    if item_type == "option" and (parent is None or parent.type != "decision"):
-        raise ValueError("An option sits under a decision")
+def parent_refusal(parent: Item | None, status: ItemStatus) -> str | None:
+    """Why an item may not have ``status`` under ``parent``; None when it may. Work
+    not closed sits under no merged item."""
     if (
         parent is not None
         and parent.status == "merged"
         and status not in CLOSED_STATUSES
     ):
-        raise ValueError("That parent was merged into another item")
+        return "That parent was merged into another item"
+    return None
+
+
+def check_parent(
+    item_type: ItemType, parent: Item | None, status: ItemStatus = "open"
+) -> None:
+    """Raise ValueError unless a project has no parent, any other item has one, an
+    option sits under a decision, and the status suits the parent (``parent_refusal``)."""
+    if (item_type == "project") != (parent is None):
+        raise ValueError("A project has no parent, and every other item has one")
+    if item_type == "option" and (parent is None or parent.type != "decision"):
+        raise ValueError("An option sits under a decision")
+    if refusal := parent_refusal(parent, status):
+        raise ValueError(refusal)
 
 
 def check_order(item: Item) -> None:

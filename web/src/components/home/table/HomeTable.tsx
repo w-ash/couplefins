@@ -255,13 +255,16 @@ function LoadedTable({
       ? width
       : Math.min(width, widthShown(c) + widthShown(title) - title.min_width);
 
-  // A change of what the table shows starts at the top, and a search says how many rows it has.
+  // A change of what the table shows starts at the top, and a search says how many
+  // rows it has. Where the pane holds `before` (a record page, the toolbar under its
+  // body), the place stays, so the control in use stays in view.
   const shownKey = useRef(resetKey);
+  const keepsPlace = Boolean(before);
   useLayoutEffect(() => {
     if (shownKey.current === resetKey) return;
     shownKey.current = resetKey;
-    scrollerRef.current?.scrollTo({ top: 0 });
-  }, [resetKey]);
+    if (!keepsPlace) scrollerRef.current?.scrollTo({ top: 0 });
+  }, [resetKey, keepsPlace]);
 
   // A group a link asks for: unfolded, and brought up under the column header, once.
   const revealed = useRef(false);

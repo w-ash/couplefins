@@ -31,13 +31,19 @@ if (typeof Element.prototype.scrollIntoView !== "function") {
   Element.prototype.scrollIntoView = function scrollIntoView() {};
 }
 
-// Polyfill HTMLDialogElement for jsdom (no native <dialog> support)
+// Polyfill HTMLDialogElement for jsdom (no native <dialog> support). As in a browser,
+// closing returns focus to the element that had it when the dialog opened, if it is
+// still on the page.
+const openers = new WeakMap<HTMLDialogElement, Element | null>();
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  openers.set(this, document.activeElement);
   this.setAttribute("open", "");
   this.setAttribute("aria-modal", "true");
 };
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.removeAttribute("open");
+  const opener = openers.get(this);
+  if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
   this.dispatchEvent(new Event("close"));
 };
 

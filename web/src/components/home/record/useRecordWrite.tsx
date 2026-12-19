@@ -68,17 +68,19 @@ async function write({ action, id }: StatusChange) {
 
 const wordsOf = ({ action, title }: StatusChange) => WORDS[action.key](title);
 const subjectOf = ({ title }: StatusChange) => title;
+const recordOf = ({ id }: StatusChange) => id;
 
 function useStatusWrite() {
   const { run, sending } = useUndoableWrite<StatusChange>({
     write,
     words: wordsOf,
     subject: subjectOf,
+    record: recordOf,
   });
-  /** Whether `action` on the item `id` is the write being sent. */
+  /** Whether `action` on the item `id` is a write being sent. */
   const busy = useCallback(
     (id: string, action: ActionOut) =>
-      sending?.id === id && sending.action.key === action.key,
+      sending.some((s) => s.id === id && s.action.key === action.key),
     [sending],
   );
   return { run, busy };
@@ -89,8 +91,8 @@ const RecordWrite = createContext<ReturnType<typeof useStatusWrite> | null>(
 );
 
 /**
- * The shown record's one status write, shared by its circle, its actions and its
- * options' answers: while one is sent, no other is sent from that record.
+ * Home's one status write, shared by the rows and the record's circle, actions and
+ * options' answers: while one is sent for a record, no other is sent for it.
  */
 export function RecordWriteProvider({ children }: { children: ReactNode }) {
   return <RecordWrite value={useStatusWrite()}>{children}</RecordWrite>;

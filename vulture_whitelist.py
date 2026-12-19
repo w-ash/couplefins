@@ -200,8 +200,6 @@ if TYPE_CHECKING:
         read.target_id
         read.expect_status
     for read in (Row, RowOut):
-        read.can_select
-        read.can_drag
         read.has_children
     for read in (Column, ColumnOut):
         read.sortable

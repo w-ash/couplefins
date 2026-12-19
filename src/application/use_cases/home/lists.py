@@ -22,7 +22,7 @@ label is its column's header.
 
 from collections.abc import Callable, Iterable, Sequence
 from datetime import date, timedelta
-from typing import TYPE_CHECKING, Final
+from typing import Final
 from uuid import UUID
 
 from attrs import evolve
@@ -106,9 +106,6 @@ from src.domain.entities.home import (
 )
 from src.domain.home_status import day_text, tasks_waiting_on
 from src.domain.months import month_of, shift_month
-
-if TYPE_CHECKING:
-    pass
 
 # Between the two days of a range ("Jan 16 - Feb 28"): an en dash.
 DASH: Final = chr(0x2013)

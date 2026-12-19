@@ -29,7 +29,7 @@ export interface NavRoute {
   icon: LucideIcon;
 }
 
-export interface NavTier {
+interface NavTier {
   label: string;
   routes: NavRoute[];
 }

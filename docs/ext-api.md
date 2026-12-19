@@ -479,8 +479,9 @@ endpoint, frigg and muninn among them:
   other reply key changed.
 - Undo: an agent's change to an item's dates, blockers, or places, or to a party,
   place, or phase, is now on the review page with an Undo; the review list (`GET
-  /api/v1/work/agent-changes`; the review page reads `GET /api/v1/home/review` since
-  v1.20.2) gains those writes and an `undoable` key on each.
+  /api/v1/work/agent-changes`) gains those writes and an `undoable` key on each. Since
+  v1.20.2 the review page reads `GET /api/v1/home/review`, where a row has no
+  `undoable` key and shows Undo when it can be undone.
 
 Before and after v1.20.2, for the authors of the sync job and the agents on this
 endpoint: no route, scope, tool, input, or reply key changed. Two link values did, as
@@ -800,7 +801,7 @@ Both scopes are the `sync` role's.
 
 One notice per person, as of the start of `date` in the household's time zone
 (`HOUSEHOLD__TIME_ZONE`, an IANA name, default `UTC`); `date` defaults to today there. It
-is the person's first view, shorter: the rule that picks what needs them is the one the
+is the person's Needs you, shorter: the rule that picks what needs them is the one the
 Home pages' Needs you follows.
 
 `sections`, in this order, empty ones left out:
@@ -811,7 +812,8 @@ Home pages' Needs you follows.
   Changed). <who> is a person's name, or an agent's token name, followed by "(self-declared:
   <label>)" when the agent sent an `agent_label`. A big agent run is one line in place
   of its items' lines (below). A quiet day has no such section.
-- `Needs you`: the first view's Needs you, which the Dashboard's Home card also reads:
+- `Needs you`: the To do of the Home pages' Needs you, which the Dashboard's Home card
+  also reads (`GET /api/v1/home/summary`):
   the tasks that need the person now, then Proposed items for them to say yes or no to.
   A task needs its owner (its project's owner when it has none of its own) and the
   people its doer stands for when a date of it passed (it is late, or a planned date
