@@ -84,6 +84,30 @@ export const SCENARIOS: Record<string, Scenario> = {
     load: () => primitives().then((m) => m.ProgressScenario),
     baselines: ["laptop"],
   },
+  "primitive-segmented-underline": {
+    load: () => primitives().then((m) => m.SegmentedUnderlineScenario),
+    baselines: ["laptop", "phone"],
+  },
+  "primitive-icon-button": {
+    load: () => primitives().then((m) => m.IconButtonScenario),
+    baselines: ["laptop"],
+  },
+  "primitive-check-list": {
+    load: () => primitives().then((m) => m.CheckListScenario),
+    baselines: ["laptop", "phone"],
+  },
+  "primitive-group-label": {
+    load: () => primitives().then((m) => m.GroupLabelScenario),
+    baselines: ["laptop"],
+  },
+  "primitive-empty-retry": {
+    load: () => primitives().then((m) => m.EmptyRetryScenario),
+    baselines: ["laptop"],
+  },
+  "primitive-combobox": {
+    load: () => primitives().then((m) => m.ComboboxScenario),
+    baselines: ["laptop"],
+  },
   ...Object.fromEntries(
     STATE_MARKS.map((mark) => [
       `primitive-${mark}`,

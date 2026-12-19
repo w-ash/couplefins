@@ -21,7 +21,7 @@ describe("DoneCircle", () => {
       <DoneCircle size={18} done title="Fix the gate" onToggle={() => {}} />,
     );
     expect(
-      screen.getByRole("button", { name: "Open again: Fix the gate" }),
+      screen.getByRole("button", { name: "Reopen: Fix the gate" }),
     ).not.toHaveAttribute("aria-pressed");
   });
 
@@ -50,7 +50,7 @@ describe("DoneCircle", () => {
       />,
     );
     const button = screen.getByRole("button", {
-      name: "Open again: Fix the gate",
+      name: "Reopen: Fix the gate",
     });
     expect(button).toHaveAttribute("aria-busy", "true");
     expect(button.firstElementChild).toHaveClass(

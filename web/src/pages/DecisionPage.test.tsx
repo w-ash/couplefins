@@ -447,7 +447,7 @@ describe("DecisionPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the load error, then the decision after Try Again", async () => {
+  it("shows the load error, then the decision after Try again", async () => {
     serveHome();
     server.use(homeDown());
     renderDecision();
@@ -457,7 +457,7 @@ describe("DecisionPage", () => {
     serveHome();
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "Try Again" }));
+      .click(screen.getByRole("button", { name: "Try again" }));
     expect(
       await screen.findByRole("heading", { level: 1, name: "Shed roof" }),
     ).toBeInTheDocument();

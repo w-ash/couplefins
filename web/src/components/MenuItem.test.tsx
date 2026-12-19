@@ -157,3 +157,23 @@ describe("Kbd", () => {
     );
   });
 });
+
+describe("MenuItem size", () => {
+  it("is a compact row by default and 56 px tall at every width for touch", () => {
+    render(
+      <>
+        <MenuItem onSelect={() => {}}>Compact</MenuItem>
+        <MenuItem onSelect={() => {}} size="touch">
+          Touch
+        </MenuItem>
+      </>,
+    );
+    expect(screen.getByRole("menuitem", { name: "Compact" })).toHaveClass(
+      "min-h-11",
+      "md:min-h-8",
+    );
+    const touch = screen.getByRole("menuitem", { name: "Touch" });
+    expect(touch).toHaveClass("min-h-14");
+    expect(touch).not.toHaveClass("md:min-h-8");
+  });
+});

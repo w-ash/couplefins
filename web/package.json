@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "biome check src/ e2e/ && tsc --noEmit && tsc --noEmit -p e2e && node e2e/check-dev-route.ts src && vite build && node e2e/check-dev-route.ts dist",
+    "check": "biome check src/ e2e/ && tsc --noEmit && tsc --noEmit -p e2e && node e2e/check-dev-route.ts src && vite build --sourcemap hidden && node e2e/check-dev-route.ts dist",
     "format": "biome check --write src/ e2e/",
     "pregenerate": "cd .. && uv run python scripts/export_openapi.py",
     "generate": "orval",

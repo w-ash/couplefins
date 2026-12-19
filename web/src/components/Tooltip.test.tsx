@@ -53,7 +53,7 @@ describe("Tooltip", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("hides on Escape and keeps the key from anything else", () => {
+  it("hides on Escape and keeps that key from anything else", () => {
     const onOuterKey = vi.fn();
     render(
       // biome-ignore lint/a11y/noStaticElementInteractions: listens for a key that must not arrive.
@@ -67,9 +67,28 @@ describe("Tooltip", () => {
     act(() => button.focus());
     fireEvent.keyDown(button, { key: "Escape" });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
     expect(onOuterKey).not.toHaveBeenCalled();
     fireEvent.keyDown(button, { key: "Escape" });
     expect(onOuterKey).toHaveBeenCalledOnce();
+  });
+
+  it("shows one tooltip at a time", () => {
+    render(
+      <>
+        <Tooltip content="Rename the view">
+          <button type="button">Rename</button>
+        </Tooltip>
+        <Tooltip content="Delete the view">
+          <button type="button">Delete</button>
+        </Tooltip>
+      </>,
+    );
+    act(() => screen.getByRole("button", { name: "Rename" }).focus());
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "Delete" }));
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.getAllByRole("tooltip")).toHaveLength(1);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Delete the view");
   });
 
   it("names an icon-only control with `names`", () => {

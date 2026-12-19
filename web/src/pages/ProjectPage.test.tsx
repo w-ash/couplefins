@@ -632,7 +632,7 @@ describe("ProjectPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the load error, then the project after Try Again", async () => {
+  it("shows the load error, then the project after Try again", async () => {
     serveHome();
     server.use(homeDown());
     renderProject();
@@ -642,7 +642,7 @@ describe("ProjectPage", () => {
     serveHome();
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "Try Again" }));
+      .click(screen.getByRole("button", { name: "Try again" }));
     expect(
       await screen.findByRole("heading", { level: 1, name: "Build the shed" }),
     ).toBeInTheDocument();

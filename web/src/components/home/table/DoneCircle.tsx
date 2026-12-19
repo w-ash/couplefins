@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { W } from "@/lib/home-words";
 
 /** The circle and its check, per size in px. */
 const LOOK = {
@@ -15,7 +16,7 @@ const HIT = {
 
 /**
  * A task's done mark. As a button it toggles done, named "Mark done: {title}" while
- * open and "Open again: {title}" when done. Without `onToggle` it is the mark alone,
+ * open and "Reopen: {title}" when done. Without `onToggle` it is the mark alone,
  * dashed and hidden from assistive tech, for a task the reader cannot complete.
  */
 export function DoneCircle({
@@ -46,7 +47,7 @@ export function DoneCircle({
   return (
     <button
       type="button"
-      aria-label={`${done ? "Open again" : "Mark done"}: ${title}`}
+      aria-label={W[done ? "row.reopen_name" : "row.done_name"](title)}
       aria-busy={pending || undefined}
       onClick={onToggle}
       className={cn(

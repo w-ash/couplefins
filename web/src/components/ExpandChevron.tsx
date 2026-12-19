@@ -2,11 +2,13 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
+/** A chevron pointing right while folded and down while open. */
 export function ExpandChevron({ expanded }: { expanded: boolean }) {
   return (
     <ChevronDown
+      aria-hidden
       className={cn(
-        "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+        "size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
         !expanded && "-rotate-90",
       )}
     />

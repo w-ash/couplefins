@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useSearchParams } from "react-router";
+import { useEditSearchParams } from "@/hooks/useSearchParam";
 
 export const MONTHS = [
   "January",
@@ -277,19 +278,17 @@ export function useMonthYearParams(): { year?: number; month?: number } {
 
 /** Returns the one writer of the URL's `?year&month`; other params stay. */
 export function useSetMonthParams() {
-  const [, setSearchParams] = useSearchParams();
+  const [, edit] = useEditSearchParams();
   return useCallback(
     (
       period: { year: number; month: number },
       options?: { replace?: boolean },
     ) =>
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
+      edit((next) => {
         next.set("year", String(period.year));
         next.set("month", String(period.month));
-        return next;
       }, options),
-    [setSearchParams],
+    [edit],
   );
 }
 

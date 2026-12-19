@@ -1,20 +1,14 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { usePopover } from "@/components/ResponsivePopover";
+import { isTextField } from "@/hooks/useKeyboardShortcut";
 import { cn } from "@/lib/cn";
 
 /** Whether focus is in a text field in the same popover as `item`, which a mouse must not take away. */
 function typingNearby(item: HTMLElement): boolean {
   const active = document.activeElement;
-  const typing =
-    active instanceof HTMLTextAreaElement ||
-    (active instanceof HTMLInputElement &&
-      !["checkbox", "radio", "button", "submit", "reset"].includes(
-        active.type,
-      )) ||
-    (active instanceof HTMLElement && active.isContentEditable);
   return (
-    typing &&
+    isTextField(active) &&
     !!item
       .closest('[role="menu"], [role="dialog"], [role="listbox"]')
       ?.contains(active)
@@ -35,6 +29,7 @@ export function MenuItem({
   disabled = false,
   description,
   detail,
+  size = "compact",
 }: {
   children: ReactNode;
   onSelect: () => void;
@@ -45,6 +40,8 @@ export function MenuItem({
   description?: ReactNode;
   /** Words or a `Kbd` at the item's end. */
   detail?: ReactNode;
+  /** "touch": 56 px rows at every width, for a phone's sheet. */
+  size?: "compact" | "touch";
 }) {
   const popover = usePopover();
   const radio = checked !== undefined;
@@ -70,7 +67,8 @@ export function MenuItem({
         onSelect();
       }}
       className={cn(
-        "flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm focus:bg-muted focus-visible:-outline-offset-2 md:min-h-8",
+        "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm focus:bg-muted focus-visible:-outline-offset-2",
+        size === "touch" ? "min-h-14" : "min-h-11 md:min-h-8",
         // A menu with radio items keeps every label on the column after the check slot.
         !radio && "in-[[role=menu]:has([role=menuitemradio])]:pl-8",
         disabled

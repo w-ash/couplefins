@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useSearchParams } from "react-router";
+import { useEditSearchParams } from "@/hooks/useSearchParam";
 import { formatFullDate, formatMonthYear, localISODate } from "./format";
 
 export interface DateRange {
@@ -96,7 +96,7 @@ export function formatRangeLabel(startDate: string, endDate: string): string {
 }
 
 export function useDateRange() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, edit] = useEditSearchParams();
 
   const { startDate, endDate } = useMemo(() => {
     const sd = searchParams.get("startDate");
@@ -111,19 +111,17 @@ export function useDateRange() {
 
   const setDateRange = useCallback(
     (range: DateRange) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
+      edit(
+        (next) => {
           next.delete("year");
           next.delete("month");
           next.set("startDate", range.startDate);
           next.set("endDate", range.endDate);
-          return next;
         },
         { replace: true },
       );
     },
-    [setSearchParams],
+    [edit],
   );
 
   const singleMonth = useMemo(

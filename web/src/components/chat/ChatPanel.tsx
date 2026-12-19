@@ -185,7 +185,10 @@ export function ChatPanel({ fullScreen = false }: { fullScreen?: boolean }) {
   }, [abortController]);
 
   // Escape closes the panel (not on full-screen mobile)
-  useKeyboardShortcut(["Escape"], closePanel, !fullScreen);
+  useKeyboardShortcut(["Escape"], closePanel, {
+    enabled: !fullScreen,
+    inFields: true,
+  });
 
   // Abort streaming on unmount to avoid wasted network/CPU
   useEffect(() => {

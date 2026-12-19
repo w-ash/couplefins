@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
-import { useSearchParams } from "react-router";
 import type { TransactionResponse } from "@/api/generated/model";
+import { useEditSearchParams } from "@/hooks/useSearchParam";
 import { isZeroCurrency } from "@/lib/format";
 
 export const DISCUSS_TAG = "discuss";
@@ -382,7 +382,7 @@ export function useTransactionFilters(
   categoryGroups: Map<string, string>,
   currentPersonId: string | null,
 ) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, edit] = useEditSearchParams();
 
   const state: FilterState = useMemo(() => {
     return {
@@ -403,9 +403,8 @@ export function useTransactionFilters(
 
   const setFilter = useCallback(
     (updates: Partial<FilterState>) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
+      edit(
+        (next) => {
           const setStr = (k: string, v: string | null) =>
             v !== null ? next.set(k, v) : next.delete(k);
           const setMulti = (k: string, vs: readonly string[]) => {
@@ -446,13 +445,11 @@ export function useTransactionFilters(
               TX_FILTER_PARAMS.sort,
               serializeSort(updates.sort ?? DEFAULT_SORT),
             );
-
-          return next;
         },
         { replace: true },
       );
     },
-    [setSearchParams],
+    [edit],
   );
 
   const setScope = useCallback(

@@ -22,8 +22,8 @@ const sizes: Record<AvatarSize, string> = {
 
 /** Color and shape per tone: a firm and a place are square. */
 const tones: Record<AvatarTone, string> = {
-  person_0: "rounded-full bg-person-0-muted text-person-0-muted-foreground",
-  person_1: "rounded-full bg-person-1-muted text-person-1-muted-foreground",
+  person_0: cn("rounded-full", getPersonAccentColor(0)),
+  person_1: cn("rounded-full", getPersonAccentColor(1)),
   both: "rounded-full bg-household-muted text-household-muted-foreground",
   firm: "rounded-md bg-muted text-muted-foreground",
   place: "rounded-md bg-muted text-muted-foreground",

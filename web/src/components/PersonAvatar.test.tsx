@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { getPersonAccentColor } from "@/lib/persons";
 import { type AvatarTone, PersonAvatar } from "./PersonAvatar";
 
 function avatar(ui: Parameters<typeof PersonAvatar>[0]) {
@@ -54,5 +55,15 @@ describe("PersonAvatar", () => {
     expect(
       avatar({ avatar: { initials: "A+B", tone: "both" }, size: "sm" }),
     ).not.toHaveClass("tracking-tighter");
+  });
+
+  it("takes the server's two person tones from the person colors", () => {
+    for (const index of [0, 1]) {
+      const el = avatar({
+        avatar: { initials: "A", tone: index === 0 ? "person_0" : "person_1" },
+        size: "sm",
+      });
+      expect(el).toHaveClass(...getPersonAccentColor(index).split(" "));
+    }
   });
 });

@@ -19,7 +19,9 @@ import { createPortal } from "react-dom";
 import { BottomSheet } from "@/components/BottomSheet";
 import { IconButton } from "@/components/IconButton";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useRovingFocus } from "@/hooks/useRovingFocus";
 import { cn } from "@/lib/cn";
+import { W } from "@/lib/home-words";
 
 type SurfaceSide = "top" | "bottom" | "right";
 type SurfaceAlign = "start" | "center" | "end";
@@ -160,6 +162,8 @@ const CHOSEN = {
   menu: '[aria-checked="true"]',
   listbox: '[aria-selected="true"]',
 } as const;
+/** The container of a dialog, which has no items to move among. */
+const NO_ITEMS: RefObject<HTMLElement | null> = { current: null };
 const FOCUSABLE =
   "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]";
 
@@ -182,32 +186,6 @@ function tabbables(root: HTMLElement): HTMLElement[] {
     );
     return el === (group.find((o) => o.checked) ?? group[0]);
   });
-}
-
-/** Moves focus among a menu's or listbox's items: arrows (wrapping), Home, End, a letter. */
-function moveAmongItems(
-  e: ReactKeyboardEvent<HTMLElement>,
-  items: HTMLElement[],
-) {
-  const count = items.length;
-  const at = items.indexOf(document.activeElement as HTMLElement);
-  let next: number | undefined;
-  if (e.key === "ArrowDown") next = (at + 1) % count;
-  else if (e.key === "ArrowUp")
-    next = at < 0 ? count - 1 : (at - 1 + count) % count;
-  else if (e.key === "Home") next = 0;
-  else if (e.key === "End") next = count - 1;
-  else if (e.key.length === 1 && /\S/.test(e.key)) {
-    const letter = e.key.toLowerCase();
-    for (let step = 1; step <= count && next === undefined; step++) {
-      const i = (at + step) % count;
-      const text = items[i].textContent?.trim().toLowerCase() ?? "";
-      if (text.startsWith(letter)) next = i;
-    }
-  }
-  if (count === 0 || next === undefined) return;
-  e.preventDefault();
-  items[next].focus();
 }
 
 /**
@@ -285,6 +263,11 @@ export function ResponsivePopover({
     6,
   );
   const placed = position.visibility !== "hidden";
+  const moveAmongItems = useRovingFocus(
+    role === "dialog" ? NO_ITEMS : isMobile ? sheetMenuRef : surfaceRef,
+    role === "dialog" ? "" : ITEMS[role],
+    { typeahead: true },
+  );
 
   const setOpen = useCallback(
     (next: boolean) => {
@@ -366,10 +349,7 @@ export function ResponsivePopover({
       closeToTrigger();
     } else if (role !== "dialog") {
       if (e.key === "Tab") leave();
-      else
-        moveAmongItems(e, [
-          ...e.currentTarget.querySelectorAll<HTMLElement>(ITEMS[role]),
-        ]);
+      else moveAmongItems(e);
     } else if (e.key === "Tab") {
       const controls = tabbables(e.currentTarget);
       const edge = e.shiftKey ? controls[0] : controls.at(-1);
@@ -465,7 +445,11 @@ export function ResponsivePopover({
             <div className="flex h-full flex-col">
               <div className="flex items-center justify-between border-b border-border-muted py-1 pr-1 pl-4">
                 <h2 className="text-sm font-medium text-foreground">{title}</h2>
-                <IconButton label="Close" icon={X} onClick={close} />
+                <IconButton
+                  label={W["popover.close_name"]}
+                  icon={X}
+                  onClick={close}
+                />
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-1">
                 {sheetBody}

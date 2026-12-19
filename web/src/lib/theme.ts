@@ -1,36 +1,24 @@
 import type { ThemePreference } from "@/api/generated/model";
+import { readStored, writeStored } from "@/hooks/useStoredState";
 
 export type Theme = ThemePreference;
 
 // Mirrored in index.html FOIT-prevention script — update both together
 const STORAGE_KEY = "couplefins:theme";
 
+const isTheme = (value: unknown): value is Theme =>
+  value === "light" || value === "dark" || value === "system";
+
 export function getStoredTheme(): Theme {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "light" || stored === "dark" || stored === "system") {
-      return stored;
-    }
-  } catch {
-    // Private browsing or storage unavailable
-  }
-  return "system";
+  return readStored(STORAGE_KEY, "system", { valid: isTheme });
 }
 
 export function storeTheme(theme: Theme): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, theme);
-  } catch {
-    // Silently fail
-  }
+  writeStored(STORAGE_KEY, theme);
 }
 
 export function clearStoredTheme(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Silently fail
-  }
+  writeStored(STORAGE_KEY, null);
 }
 
 export function resolveIsDark(theme: Theme): boolean {

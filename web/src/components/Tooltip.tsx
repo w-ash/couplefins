@@ -1,6 +1,5 @@
 import {
   cloneElement,
-  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -17,6 +16,9 @@ import {
   useAnchoredPosition,
 } from "@/components/ResponsivePopover";
 
+/** Hides the tooltip shown now, so one shows at a time. */
+let hideShown: (() => void) | null = null;
+
 /** Hover this long before the tooltip shows. */
 const HOVER_DELAY_MS = 500;
 
@@ -26,7 +28,6 @@ type TriggerProps = {
   onPointerLeave?: (e: unknown) => void;
   onFocus?: (e: unknown) => void;
   onBlur?: (e: unknown) => void;
-  onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
 };
 
 /**
@@ -71,14 +72,23 @@ export function Tooltip({
     setShown(false);
   }, []);
 
-  // Escape also hides a tooltip shown by hover while focus is elsewhere.
+  // A shown tooltip is the topmost layer: Escape hides it and goes no further, and it
+  // hides any other shown tooltip.
   useEffect(() => {
     if (!shown) return;
+    hideShown?.();
+    hideShown = hide;
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") hide();
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      if (hideShown === hide) hideShown = null;
+    };
   }, [shown, hide]);
   const own = children.props;
 
@@ -110,14 +120,6 @@ export function Tooltip({
         onBlur: (e: unknown) => {
           own.onBlur?.(e);
           hide();
-        },
-        onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-          if (e.key === "Escape" && shown) {
-            e.stopPropagation();
-            hide();
-            return;
-          }
-          own.onKeyDown?.(e);
         },
       } as TriggerProps)}
       {createPortal(
