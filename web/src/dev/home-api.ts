@@ -15,6 +15,7 @@ import type {
 import { useIdentityStore } from "@/lib/identity";
 import {
   countsRead,
+  emptyRead,
   type ListOptions,
   listRead,
   needsRead,
@@ -35,8 +36,14 @@ export type Answer = RecordResponse | "pending" | 404 | 500;
 /** Record reads answered as set, by path, before the house's own. */
 export const answers = new Map<string, Answer>();
 
-/** What the scenario asks of the house: Needs you with nothing in it. */
-export const house = { nothingNeeded: false };
+/**
+ * What the scenario asks of the house: Needs you with nothing in it, or every list empty
+ * under these words.
+ */
+export const house: { nothingNeeded: boolean; empty: string | null } = {
+  nothingNeeded: false,
+  empty: null,
+};
 
 /** The status each item was set to since the page loaded, by id. */
 const statuses = new Map<string, ItemStatus>();
@@ -96,7 +103,8 @@ function listAnswer(kind: string, url: URL): ListResponse {
       }),
     ),
   };
-  const full = listRead(kind as ListKind, options);
+  const read = listRead(kind as ListKind, options);
+  const full = house.empty ? emptyRead(read, house.empty) : read;
   const doneView = full.view === "done";
   const shown = full.rows.flatMap((row) => {
     const status = statuses.get(row.id);

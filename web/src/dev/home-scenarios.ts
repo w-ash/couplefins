@@ -44,6 +44,16 @@ const SHELL_SCENARIOS: Record<string, BaselineProject[]> = {
   "record-page-project": ["laptop", "wide"],
   "record-page-project-step-open": ["laptop"],
   "record-page-decision": ["laptop"],
+  "phone-tasks": ["phone"],
+  "phone-tasks-empty": ["phone"],
+  "phone-projects": ["phone"],
+  "phone-needs-you": ["phone"],
+  "phone-captures": ["phone"],
+  "phone-shell-more": ["phone"],
+  "phone-record": ["phone"],
+  "phone-record-details-open": ["phone"],
+  "phone-record-decision": ["phone"],
+  "phone-record-project": ["phone"],
 };
 
 /** Each record scenario with its baselines; it loads the export of its name in PascalCase. */

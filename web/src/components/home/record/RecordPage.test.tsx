@@ -1,8 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { type InitialEntry, MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RecordResponse } from "@/api/generated/model";
 import { UndoToastProvider } from "@/components/UndoToast";
 import { listRead } from "@/test/home/builders";
@@ -19,7 +20,17 @@ import { RecordPage } from "./RecordPage";
 import type { RecordLink } from "./record";
 import { RecordWriteProvider } from "./useRecordWrite";
 
-function setup(record: RecordResponse | null, link: RecordLink) {
+const layout = vi.hoisted(() => ({ phone: false }));
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => layout.phone }));
+afterEach(() => {
+  layout.phone = false;
+});
+
+function setup(
+  record: RecordResponse | null,
+  link: RecordLink,
+  entry: InitialEntry = "/",
+) {
   server.use(
     http.get("/api/v1/home/tasks", ({ request }) =>
       HttpResponse.json(
@@ -42,7 +53,7 @@ function setup(record: RecordResponse | null, link: RecordLink) {
   );
   render(
     <QueryClientProvider client={createTestQueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <UndoToastProvider>
           <RecordWriteProvider>
             <RecordPage link={link} />
@@ -165,5 +176,126 @@ describe("RecordPage", () => {
       await screen.findByRole("heading", { name: "Not found" }),
     ).toBeVisible();
     expect(within(crumb()).queryByRole("link")).toBeNull();
+  });
+});
+
+describe("RecordPage on the phone", () => {
+  const TASK = `/home/tasks/${IDS.task}`;
+  const back = () => screen.getByRole("link", { name: /^Back to / });
+
+  it("shows a late task in order: title, status, Mark done, its action, the fields that hold a value, its lists, Show details, More", async () => {
+    layout.phone = true;
+    const user = userEvent.setup();
+    setup(
+      taskRecord({
+        fields: [
+          ...taskRecord().fields,
+          { key: "firm_due", label: "Firm due", kind: "date", cell: {} },
+        ],
+      }),
+      { kind: "task", id: IDS.task },
+      TASK,
+    );
+    const title = await screen.findByRole("heading", { level: 1 });
+    expect(title).toHaveFocus();
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Mark done: / })).toBeNull();
+    const done = screen.getByRole("button", { name: "Mark done" });
+    const action = screen.getByRole("button", { name: "Chased today" });
+    expect(done).toHaveClass("bg-primary");
+    expect(action).not.toHaveClass("bg-primary");
+    const order = [
+      title,
+      screen.getByText("Late"),
+      done,
+      action,
+      screen.getByText("Who"),
+      screen.getByText("Project"),
+      screen.getByRole("heading", { name: "Comes after" }),
+      screen.getByRole("button", { name: "Show details" }),
+      screen.getByRole("button", { name: /^More: / }),
+    ];
+    for (const [i, el] of order.slice(1).entries()) {
+      expect(
+        order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    // A field with no value waits under Show details, with the notes and History.
+    expect(screen.queryByText("Firm due")).toBeNull();
+    expect(screen.queryByText(/They asked for photos/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show details" }));
+    expect(screen.getByText("Firm due")).toBeVisible();
+    expect(screen.getByText(/They asked for photos/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "History 4" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Hide details" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("reads Back from the page it was opened from", async () => {
+    layout.phone = true;
+    setup(
+      taskRecord(),
+      { kind: "task", id: IDS.task },
+      { pathname: TASK, state: { backTitle: "Tasks" } },
+    );
+    await screen.findByRole("heading", { level: 1 });
+    expect(
+      screen.getByRole("button", { name: "Back to Tasks" }),
+    ).toHaveTextContent("Tasks");
+  });
+
+  it("goes Back from a pasted link to the last crumb, else to the menu's page", async () => {
+    layout.phone = true;
+    setup(taskRecord(), { kind: "task", id: IDS.task }, TASK);
+    await screen.findByRole("heading", { level: 1 });
+    expect(back()).toHaveAccessibleName("Back to Roof");
+    expect(back()).toHaveAttribute("href", `/home/projects/${IDS.project}`);
+  });
+
+  it("puts a decision's options right under Choose, each a row whose words pick it", async () => {
+    layout.phone = true;
+    const user = userEvent.setup();
+    setup(
+      decisionRecord(),
+      { kind: "decision", id: IDS.decision },
+      `/home/decisions/${IDS.decision}`,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    const choose = screen.getByRole("button", { name: "Choose" });
+    const options = screen.getByRole("heading", { name: "Options" });
+    const firstField = screen.getByText(decisionRecord().fields[0].label);
+    expect(
+      choose.compareDocumentPosition(options) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      options.compareDocumentPosition(firstField) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const option = decisionRecord().options[0].title;
+    await user.click(screen.getByText(option, { selector: ".line-clamp-2" }));
+    expect(screen.getByRole("radio", { name: option })).toBeChecked();
+  });
+
+  it("shows a project's steps as rows, added from their Add row, not a button", async () => {
+    layout.phone = true;
+    setup(
+      projectRecord(),
+      { kind: "project", id: IDS.project },
+      `/home/projects/${IDS.project}`,
+    );
+    await screen.findByRole("heading", { level: 1, name: "Roof" });
+    expect(back()).toHaveAccessibleName("Back to Projects");
+    expect(back()).toHaveAttribute("href", "/home/projects");
+    const step = await screen.findByText("Book a start date", {
+      selector: ".line-clamp-2",
+    });
+    expect(step.closest("li")).toHaveAttribute("data-row-id");
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add step" })).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Add task" }).length,
+    ).toBeGreaterThan(0);
   });
 });

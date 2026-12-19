@@ -379,7 +379,9 @@ for (const vp of DESKTOP) {
       await page.keyboard.press("Escape");
       await expect(recordPanel(page)).toHaveCount(0);
       await expect(page).toHaveURL(/\/home\/tasks$/);
-      await expect(homeRow(page, title).locator(":focus")).toHaveCount(1);
+      await expect(
+        homeRow(page, title).locator("th[scope=row] a[href]"),
+      ).toBeFocused();
 
       // Open page shows the record's own page at the same URL.
       await openRow(page, title);

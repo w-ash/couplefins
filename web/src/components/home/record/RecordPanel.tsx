@@ -32,9 +32,8 @@ if (typeof window !== "undefined") {
  */
 function focusAfterClose() {
   const control =
-    document.querySelector<HTMLElement>(
-      '[aria-current="true"] :is(a[href], button)',
-    ) ?? document.querySelector<HTMLElement>("main table th a[href]");
+    document.querySelector<HTMLElement>('[aria-current="true"] th a[href]') ??
+    document.querySelector<HTMLElement>("main table th a[href]");
   const heading = document.querySelector<HTMLElement>("main h1");
   if (!control) heading?.setAttribute("tabindex", "-1");
   (control ?? heading)?.focus({ preventScroll: true });

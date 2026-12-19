@@ -1,8 +1,20 @@
+import { ChevronLeft } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
-import type { ActionKey, LinkKind, ListKind } from "@/api/generated/model";
+import { Link, useLocation, useNavigate } from "react-router";
+import { errorText } from "@/api/client";
+import type {
+  ActionKey,
+  LinkKind,
+  ListKind,
+  RecordResponse,
+} from "@/api/generated/model";
 import { CostLines } from "@/components/home/PlanFigures";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { MainScroll } from "@/components/home/phone/MainScroll";
+import { InlineError } from "@/components/InlineError";
+import { InlineLoading, PageError, PageLoading } from "@/components/PageStates";
+import { useCurrentNav } from "@/hooks/useCurrentNav";
 import { type ListScope, useHomeList } from "@/hooks/useHomeList";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { useKeepFocusIn } from "@/hooks/useKeepFocus";
 import { W } from "@/lib/home-words";
 import { HOME_ROOT } from "@/lib/navigation";
@@ -14,7 +26,16 @@ import { RecordActions } from "./RecordActions";
 import { RecordBody, RecordHistory, RecordMark, usePicked } from "./RecordBody";
 import { RecordLinkText } from "./RecordLinkText";
 import { isNotFound, RecordNotFound, shownRecord } from "./RecordMissing";
-import { LIST_PAGES, listWordKey, type RecordLink, useRecord } from "./record";
+import {
+  type HomeState,
+  LIST_PAGES,
+  listWordKey,
+  OpenRecord,
+  type RecordLink,
+  recordPath,
+  useOpenPage,
+  useRecord,
+} from "./record";
 
 /**
  * Each kind's work on its page: the list read beside the record and the scope that
@@ -55,9 +76,9 @@ function RecordWork({
   link: RecordLink;
   work: NonNullable<(typeof WORK)[LinkKind]>;
   /** The id of the page's heading, which names the table. */
-  labelledBy: string;
-  before: ReactNode;
-  after: ReactNode;
+  labelledBy?: string;
+  before?: ReactNode;
+  after?: ReactNode;
 }) {
   const { label, icon: Icon } = pageRoute(
     `${HOME_ROOT}/${LIST_PAGES[work.list]}`,
@@ -77,20 +98,67 @@ function RecordWork({
 }
 
 /**
+ * The phone's Back, over the record: to the page or record it was opened from, else to
+ * its last crumb, else to its menu entry's page.
+ */
+function BackRow({ record }: { record: RecordResponse | undefined }) {
+  const back = (useLocation().state as HomeState)?.backTitle;
+  const navigate = useNavigate();
+  const { active } = useCurrentNav();
+  const crumb = record?.crumbs.at(-1);
+  const to = crumb ? recordPath(crumb.link) : active;
+  const words = back ?? crumb?.words ?? (active && pageRoute(active).label);
+  if (!words || (!back && !to)) return null;
+  const look =
+    "inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
+  const content = (
+    <>
+      <ChevronLeft aria-hidden className="size-4 shrink-0" />
+      <span className="truncate">{words}</span>
+    </>
+  );
+  return (
+    <div className="sticky top-0 z-10 bg-background px-2 pt-2">
+      {back ? (
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          aria-label={W["record.back_name"](words)}
+          className={look}
+        >
+          {content}
+        </button>
+      ) : (
+        <Link
+          to={to ?? ""}
+          aria-label={W["record.back_name"](words)}
+          className={look}
+        >
+          {content}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/**
  * A record's own page: the crumb, then the title with the record's actions at its right
  * end, over one scroller: the record body at full width (its status and fields one
  * wrapping row of facts), its work's toolbar and table where it has work, then its
  * costs and History. A decision's page shows its options with their work. A row of the
- * work opens in the panel beside the scroller.
+ * work opens in the panel beside the scroller. On the phone: Back, then the body with
+ * its work as rows, in `<main>`; a link opens its record's page.
  */
 export function RecordPage({ link }: { link: RecordLink }) {
   const query = useRecord(link);
   const record = shownRecord(query);
+  const phone = useIsMobile();
   const page = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   useKeepFocusIn(page, title);
   const [picked, setPicked] = usePicked(link.id);
+  const openPage = useOpenPage(record?.title);
   const shown = record?.id;
   useEffect(() => {
     if (shown) title.current?.focus({ preventScroll: true });
@@ -98,6 +166,54 @@ export function RecordPage({ link }: { link: RecordLink }) {
 
   const kind = link.kind;
   const work = WORK[kind];
+  const omitLists = record?.lists
+    .map((l) => l.key)
+    .filter((key) => work && !work.shows(key));
+  // The work's Add rows stand for the record's own Add.
+  const acting = record && {
+    ...record,
+    actions: record.actions.filter((a) => a.key !== work?.adds),
+  };
+  const missing =
+    query.isError && isNotFound(query.error) ? (
+      <RecordNotFound kind={kind} size={phone ? "compact" : "default"} />
+    ) : null;
+
+  if (phone) {
+    return (
+      <div ref={page}>
+        <MainScroll ready={!!record} />
+        <BackRow record={record} />
+        <div className="px-4 pt-2 pb-8">
+          {acting ? (
+            <OpenRecord value={openPage}>
+              <RecordBody
+                record={acting}
+                frame="phone"
+                titleRef={title}
+                picked={picked}
+                onPick={setPicked}
+                omitLists={omitLists}
+                work={work && <RecordWork link={link} work={work} />}
+              />
+            </OpenRecord>
+          ) : (
+            (missing ??
+            (query.isError ? (
+              <InlineError onRetry={() => void query.refetch()}>
+                {errorText(query.error, W["state.error"])}
+              </InlineError>
+            ) : (
+              <div className="py-12">
+                <InlineLoading quiet label={W["state.loading_name"]} />
+              </div>
+            )))
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const body = record ? (
     <RecordBody
       record={record}
@@ -105,12 +221,10 @@ export function RecordPage({ link }: { link: RecordLink }) {
       picked={picked}
       onPick={setPicked}
       history={false}
-      omitLists={record.lists
-        .map((l) => l.key)
-        .filter((key) => work && !work.shows(key))}
+      omitLists={omitLists}
     />
-  ) : query.isError && isNotFound(query.error) ? (
-    <RecordNotFound kind={kind} />
+  ) : missing ? (
+    missing
   ) : query.isError ? (
     <PageError
       error={query.error}
@@ -151,15 +265,9 @@ export function RecordPage({ link }: { link: RecordLink }) {
         titleRef={title}
         titleId={titleId}
         right={
-          record && (
+          acting && (
             <div className="ml-auto shrink-0">
-              <RecordActions
-                record={{
-                  ...record,
-                  actions: record.actions.filter((a) => a.key !== work?.adds),
-                }}
-                picked={picked}
-              />
+              <RecordActions record={acting} picked={picked} />
             </div>
           )
         }

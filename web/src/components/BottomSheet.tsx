@@ -5,11 +5,14 @@ export function BottomSheet({
   open,
   onClose,
   variant = "sheet",
+  label,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   variant?: "sheet" | "fullscreen";
+  /** The sheet's name, where it shows no title. */
+  label?: string;
   children: ReactNode;
 }) {
   const dialogRef = useDialogSync(open);
@@ -22,6 +25,7 @@ export function BottomSheet({
     <dialog
       ref={dialogRef}
       onClose={onClose}
+      aria-label={label}
       className={
         isFullscreen
           ? `fixed inset-0 h-full max-h-full ${shared}`

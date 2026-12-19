@@ -1,4 +1,7 @@
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { countsRead } from "@/test/home/builders";
+import { server } from "@/test/server";
 import {
   renderWithProviders,
   screen,
@@ -110,5 +113,21 @@ describe("BottomNav", () => {
         .filter((link) => link.getAttribute("aria-current") === "page")
         .map((link) => link.textContent),
     ).toEqual(["Ownership"]);
+  });
+
+  it("puts the Needs you figure on its tab alone, named with it, once the counts load", async () => {
+    server.use(
+      http.get("/api/v1/home/counts", () => HttpResponse.json(countsRead(4))),
+    );
+    renderWithProviders(<BottomNav />, {
+      routerProps: { initialEntries: ["/home/tasks"] },
+    });
+    const tab = await screen.findByRole("link", { name: "Needs you, 4" });
+    expect(tab.querySelector("[data-count]")).toHaveAttribute(
+      "data-count",
+      "4",
+    );
+    const nav = screen.getByRole("navigation", { name: "Mobile navigation" });
+    expect(nav.querySelectorAll("[data-count]")).toHaveLength(1);
   });
 });

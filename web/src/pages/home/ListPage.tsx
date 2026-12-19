@@ -1,8 +1,15 @@
 import { useId } from "react";
 import type { ListKind } from "@/api/generated/model";
-import { LIST_PAGES } from "@/components/home/record/record";
+import { MainScroll } from "@/components/home/phone/MainScroll";
+import { PhoneSearch } from "@/components/home/phone/PhoneSearch";
+import {
+  LIST_PAGES,
+  OpenRecord,
+  useOpenPage,
+} from "@/components/home/record/record";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useHomeList } from "@/hooks/useHomeList";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { useEditSearchParams } from "@/hooks/useSearchParam";
 import { W } from "@/lib/home-words";
 import { HOME, HOME_ROOT } from "@/lib/navigation";
@@ -27,46 +34,49 @@ export function pageRoute(to: string) {
 
 /**
  * A Home list page: its title and the read's views as tabs, then the list. A view
- * change goes back to that view's own sort and grouping.
+ * change goes back to that view's own sort and grouping. On the phone the head holds
+ * the search, and the views are a strip under it.
  */
 export function ListPage({ kind }: { kind: ListKind }) {
   const { label, icon: Icon } = pageRoute(`${HOME_ROOT}/${LIST_PAGES[kind]}`);
   const headingId = useId();
+  const phone = useIsMobile();
   const [, edit] = useEditSearchParams();
   const list = useHomeList(kind);
   const read = list.read;
+  const views = read && read.controls.views.length > 0 && (
+    <SegmentedControl
+      label={W["shell.views_name"]}
+      variant={phone ? "underline" : "fill"}
+      value={read.view}
+      onChange={(view) =>
+        edit(
+          (params) => {
+            if (view === read.controls.views[0].key) {
+              params.delete("view");
+            } else params.set("view", view);
+            params.delete("sort");
+            params.delete("group");
+          },
+          { replace: true },
+        )
+      }
+      options={read.controls.views.map((v) => ({
+        value: v.key,
+        label: v.label,
+        count: v.count ?? undefined,
+      }))}
+    />
+  );
   return (
-    <>
+    <OpenRecord value={useOpenPage(label)}>
+      <MainScroll ready={!!read} />
       <HomeHeader
         titleId={headingId}
         title={label}
-        right={
-          read &&
-          read.controls.views.length > 0 && (
-            <SegmentedControl
-              label={W["shell.views_name"]}
-              value={read.view}
-              onChange={(view) =>
-                edit(
-                  (params) => {
-                    if (view === read.controls.views[0].key) {
-                      params.delete("view");
-                    } else params.set("view", view);
-                    params.delete("sort");
-                    params.delete("group");
-                  },
-                  { replace: true },
-                )
-              }
-              options={read.controls.views.map((v) => ({
-                value: v.key,
-                label: v.label,
-                count: v.count ?? undefined,
-              }))}
-            />
-          )
-        }
+        right={phone ? <PhoneSearch page={label.toLowerCase()} /> : views}
       />
+      {phone && views && <div className="px-4 pb-2">{views}</div>}
       <HomeList
         list={list}
         kind={kind}
@@ -75,6 +85,6 @@ export function ListPage({ kind }: { kind: ListKind }) {
         emptyIcon={<Icon aria-hidden />}
         adds={ADDS[kind]}
       />
-    </>
+    </OpenRecord>
   );
 }

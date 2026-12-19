@@ -16,7 +16,7 @@ import {
   MemoryRouter,
   RouterProvider,
 } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListKind } from "@/api/generated/model";
 import { Sidebar } from "@/components/Sidebar";
 import { UndoToastProvider } from "@/components/UndoToast";
@@ -39,6 +39,12 @@ vi.mock("@/lib/event-source", () => ({
     };
   },
 }));
+
+const layout = vi.hoisted(() => ({ phone: false }));
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => layout.phone }));
+afterEach(() => {
+  layout.phone = false;
+});
 
 // jsdom has no scrolling; a change of what the list shows scrolls its pane to the top.
 Element.prototype.scrollTo ??= () => {};
@@ -86,7 +92,10 @@ function renderAt(path: string) {
         path: "home/*",
         element: (
           <UndoToastProvider>
-            <HomeShell />
+            {/* As in AppLayout: the phone's one scroller. */}
+            <main id="main-content">
+              <HomeShell />
+            </main>
           </UndoToastProvider>
         ),
       },
@@ -282,6 +291,54 @@ describe("row actions and Add", () => {
       name: /^Sort the tracker into phases, 1/,
     });
     await waitFor(() => expect(fold).toHaveAttribute("aria-expanded", "true"));
+  });
+});
+
+describe("on the phone", () => {
+  it("/home lands on Projects", async () => {
+    layout.phone = true;
+    const router = renderAt("/home");
+    await screen.findByRole("heading", { level: 1, name: "Projects" });
+    expect(router.state.location.pathname).toBe("/home/projects");
+  });
+
+  it("Needs you lists To do and To decide, then Also with a row per other section", async () => {
+    layout.phone = true;
+    renderAt("/home/needs-you");
+    expect(await screen.findByRole("list", { name: "To do" })).toBeVisible();
+    expect(screen.getByRole("list", { name: "To decide" })).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Captures to file" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Also" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: /^Captures to file ?1$/ }),
+    ).toHaveAttribute("href", "/home/captures");
+    expect(
+      screen.getByRole("link", { name: /^Agent changes ?7$/ }),
+    ).toHaveAttribute("href", "/home/review");
+  });
+
+  it("a row opens its record's page, with no list under it, and Back reads the list with focus on its heading", async () => {
+    layout.phone = true;
+    const router = renderAt("/home/tasks");
+    const title = await screen.findByText("Book a start date", {
+      selector: ".line-clamp-2",
+    });
+    fireEvent.click(title);
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Book a start date",
+      }),
+    ).toBeVisible();
+    expect(router.state.location.pathname).toBe(`/home/tasks/${IDS.task}`);
+    expect(screen.queryByRole("complementary", { name: "Details" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Tasks" }));
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Tasks",
+    });
+    expect(heading).toBeVisible();
+    expect(heading).toHaveFocus();
   });
 });
 

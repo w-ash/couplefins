@@ -9,6 +9,7 @@ import type {
 } from "@/api/generated/model";
 import { Dialog } from "@/components/Dialog";
 import { DismissForm, FileForm } from "@/components/home/CaptureForms";
+import { PhoneList } from "@/components/home/phone/PhoneList";
 import { RecordDialog } from "@/components/home/record/RecordDialog";
 import { listPath, recordPath } from "@/components/home/record/record";
 import {
@@ -23,6 +24,7 @@ import {
   TableToolbar,
   type ToolbarControl,
 } from "@/components/home/table/TableToolbar";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { undoWords, useUndoableWrite } from "@/hooks/useUndoableWrite";
 import { W } from "@/lib/home-words";
 import { HomeBody, usePanel } from "./HomeBody";
@@ -67,9 +69,10 @@ function addAction(type: AddType, group: GroupOut | null): ActionOut {
 
 /**
  * A Home list: the toolbar and the table in the page's body, with the record panel
- * beside it. A row opens its record in the panel; a run's row opens Agent changes at
- * its group. Its circle and its Yes and No write through the one status write, Undo
- * through the undo route; File, Dismiss and Add open their dialog.
+ * beside it; on the phone the list of rows alone. A row opens its record in the panel
+ * (on the phone, its page); a run's row opens Agent changes at its group. Its circle
+ * and its Yes and No write through the one status write, Undo through the undo route;
+ * File, Dismiss and Add open their dialog.
  */
 export function HomeList({
   list,
@@ -84,6 +87,7 @@ export function HomeList({
   after,
   groupFoot,
 }: HomeListProps) {
+  const phone = useIsMobile();
   const panel = usePanel();
   const navigate = useNavigate();
   const reveal = (useLocation().state as { reveal?: string } | null)?.reveal;
@@ -126,6 +130,30 @@ export function HomeList({
   };
   const close = () => setOpened(null);
 
+  const shared = {
+    read: list.read,
+    kind,
+    error: list.error,
+    onRetry: list.refetch,
+    changing: list.changing,
+    hrefOf: (link: LinkOut) =>
+      recordPath(link) ??
+      (link.kind === "review" ? listPath("review", {}) : ""),
+    onOpen,
+    onAction,
+    busy,
+    onAdd:
+      adds &&
+      ((group: GroupOut | null) =>
+        setOpened({ action: addAction(adds, group), row: null })),
+    addType: adds && W["shell.add_type"][adds],
+    emptyIcon,
+    onLoadMore: list.loadMore,
+    loadingMore: list.loadingMore,
+    loadMoreError: list.loadMoreError,
+    after,
+    groupFoot,
+  };
   const toolbar = (
     <TableToolbar
       read={list.read}
@@ -137,46 +165,29 @@ export function HomeList({
   );
   return (
     <>
-      {!before && toolbar}
-      <HomeBody>
-        <HomeTable
-          read={list.read}
-          kind={kind}
-          error={list.error}
-          onRetry={list.refetch}
-          changing={list.changing}
-          openId={panel.link?.id ?? null}
-          hrefOf={(link) =>
-            recordPath(link) ??
-            (link.kind === "review" ? listPath("review", {}) : "")
-          }
-          onOpen={onOpen}
-          onAction={onAction}
-          busy={busy}
-          onAdd={
-            adds &&
-            ((group) =>
-              setOpened({ action: addAction(adds, group), row: null }))
-          }
-          addType={adds && W["shell.add_type"][adds]}
-          emptyIcon={emptyIcon}
-          labelledBy={labelledBy}
-          onLoadMore={list.loadMore}
-          loadingMore={list.loadingMore}
-          loadMoreError={list.loadMoreError}
-          before={
-            before && (
-              <>
-                {before}
-                <div className="-mx-6 mt-2">{toolbar}</div>
-              </>
-            )
-          }
-          after={after}
-          groupFoot={groupFoot}
-          reveal={reveal}
-        />
-      </HomeBody>
+      {phone ? (
+        <PhoneList {...shared} note={note} />
+      ) : (
+        <>
+          {!before && toolbar}
+          <HomeBody>
+            <HomeTable
+              {...shared}
+              openId={panel.link?.id ?? null}
+              labelledBy={labelledBy}
+              before={
+                before && (
+                  <>
+                    {before}
+                    <div className="-mx-6 mt-2">{toolbar}</div>
+                  </>
+                )
+              }
+              reveal={reveal}
+            />
+          </HomeBody>
+        </>
+      )}
       <Dialog
         open={opened !== null}
         onClose={close}

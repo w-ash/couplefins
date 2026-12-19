@@ -67,6 +67,7 @@ export function StatusButton({
   title,
   variant,
   label,
+  className,
 }: {
   action: StatusAction;
   id: string;
@@ -75,6 +76,7 @@ export function StatusButton({
   variant: "primary" | "secondary";
   /** The accessible name, where the label alone does not name the item. */
   label?: string;
+  className?: string;
 }) {
   const write = useRecordWrite();
   const busy = write.busy(id, action);
@@ -82,7 +84,7 @@ export function StatusButton({
     <Button
       size="compact"
       variant={variant}
-      className="relative"
+      className={cn("relative", className)}
       aria-label={label}
       // Not disabled while it is sent: a disabled button drops focus.
       aria-busy={busy || undefined}
@@ -96,27 +98,39 @@ export function StatusButton({
 /**
  * The record's one action button (a proposal's Yes and No as one pair), then More with
  * the rest, in the server's order. `picked` are a decision's chosen options, which
- * `choose` needs before it can run.
+ * `choose` needs before it can run. On the phone the buttons fill the width in two
+ * `part`s: the lead (a task's Done first, labelled by its toggle, and the action then
+ * secondary), and More.
  */
 export function RecordActions({
   record,
   picked,
+  part,
 }: {
   record: RecordResponse;
   picked: string[];
+  part?: "lead" | "more";
 }) {
   const [open, setOpen] = useState<ActionOut | null>(null);
   const write = useRecordWrite();
   const actions = record.actions.filter((a) => SHOWN.has(a.key));
   const primary = actions.find((a) => a.primary);
-  const pair =
+  const lead =
     primary?.key === "yes" || primary?.key === "no"
       ? actions.filter((a) => a.key === "yes" || a.key === "no")
       : primary
         ? [primary]
         : [];
-  const more = actions.filter((a) => !pair.includes(a));
-  if (actions.length === 0) return null;
+  const pair = part === "more" ? [] : lead;
+  const more = part === "lead" ? [] : actions.filter((a) => !lead.includes(a));
+  const done =
+    part === "lead" &&
+    record.type === "task" &&
+    record.toggle &&
+    isStatusAction(record.toggle)
+      ? record.toggle
+      : null;
+  if (!done && pair.length === 0 && more.length === 0) return null;
 
   const choose = (action: ActionOut) => {
     if (isStatusAction(action)) {
@@ -128,38 +142,56 @@ export function RecordActions({
   const needsPick = (action: ActionOut) =>
     action.key === "choose" && record.options.length > 0 && picked.length === 0;
 
+  const buttons = pair.map((action) => {
+    const variant = !done && action === pair[0] ? "primary" : "secondary";
+    return isStatusAction(action) ? (
+      <StatusButton
+        key={action.key}
+        action={action}
+        id={record.id}
+        title={record.title}
+        variant={variant}
+      />
+    ) : (
+      <Button
+        key={action.key}
+        size="compact"
+        variant={variant}
+        disabled={needsPick(action)}
+        onClick={() => choose(action)}
+      >
+        {action.label}
+      </Button>
+    );
+  });
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {pair.map((action) => {
-        const variant = action === pair[0] ? "primary" : "secondary";
-        return isStatusAction(action) ? (
-          <StatusButton
-            key={action.key}
-            action={action}
-            id={record.id}
-            title={record.title}
-            variant={variant}
-          />
-        ) : (
-          <Button
-            key={action.key}
-            size="compact"
-            variant={variant}
-            disabled={needsPick(action)}
-            onClick={() => choose(action)}
-          >
-            {action.label}
-          </Button>
-        );
-      })}
+    <div
+      className={
+        part ? "flex flex-col gap-2" : "flex flex-wrap items-center gap-2"
+      }
+    >
+      {done && (
+        <StatusButton
+          action={done}
+          id={record.id}
+          title={record.title}
+          variant={record.done ? "secondary" : "primary"}
+          className="min-h-12"
+        />
+      )}
+      {part && buttons.length > 0 ? (
+        <div className="flex gap-2 [&>*]:flex-1">{buttons}</div>
+      ) : (
+        buttons
+      )}
       {more.length > 0 && (
         <ResponsivePopover
           role="menu"
-          title={W["record.more_name"](record.title)}
           triggerLabel={W["record.more_name"](record.title)}
           triggerClassName={cn(
             buttonClass({ variant: "secondary", size: "compact" }),
             "aria-expanded:bg-muted",
+            part && "w-full",
           )}
           trigger={
             <>

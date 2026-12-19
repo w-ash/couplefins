@@ -33,12 +33,17 @@ export const W = {
   "nav.rail_tip": (label: string, count: number | null) =>
     count ? `${label} ${count}` : label,
   "nav.tasks": "Tasks",
+  "phone.also": "Also",
+  "phone.more_sheet_name": "More pages",
+  "phone.more_tab": "More",
   "popover.close_name": "Close",
   "record.back_name": (title: string) => `Back to ${title}`,
   "record.close_name": "Close details",
   "record.close_tip": "Close",
   /** The separator between a record page's crumbs. */
   "record.crumb": " › ",
+  "record.details_hide": "Hide details",
+  "record.details_show": "Show details",
   /** The separator before a value's detail. */
   "record.detail": " · ",
   "record.empty_value": "—",

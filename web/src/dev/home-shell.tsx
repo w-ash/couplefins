@@ -31,20 +31,33 @@ function panelOver(list: string, path: string): InitialEntry[] {
   return [list, { pathname: path, state: { background, depth: 0 } }];
 }
 
+/** A list's rows, in the table or on the phone. */
+const ROWS = "[data-row-id]";
+/** A record the phone shows full screen, loaded. */
+const PHONE_RECORD = 'main:has([aria-label^="Back to"]) h1';
 /**
- * The shell at the last of `entries`, pending until all of `ready` show and two
- * frames have passed.
+ * A record open in the panel, loaded with the list under it; the phone shows the
+ * record alone, full screen.
+ */
+const OPEN = [`${ROWS}, ${PHONE_RECORD}`, `aside h2, ${PHONE_RECORD}`];
+
+/**
+ * The shell at the last of `entries`, pending until all of `ready` show, `act` has run,
+ * and two frames have passed.
  */
 function Shell({
   entries,
-  ready = ["table"],
+  ready = [ROWS],
   setup,
+  act,
 }: {
   entries: InitialEntry[];
-  /** Selectors of what the scenario shows once loaded, each of them. */
+  /** Selectors of what the scenario shows once loaded, each of them; a list of selectors is any one. */
   ready?: string[];
   /** Sets the house or the shell's state before the first draw. */
   setup?: () => void;
+  /** What the person does once it has loaded, as a press. */
+  act?: () => void;
 }) {
   const [router] = useState(() => {
     installApi();
@@ -60,15 +73,16 @@ function Shell({
     );
   });
   const [pending, setPending] = useState(true);
-  const wanted = ready.join(", ");
+  const wanted = ready.join("\n");
   useEffect(() => {
     let live = true;
     void (async () => {
       const shown = () =>
-        wanted.split(", ").every((r) => document.querySelector(r));
+        wanted.split("\n").every((r) => document.querySelector(r));
       while (live && !shown()) {
         await frame();
       }
+      if (live) act?.();
       await frame();
       await frame();
       if (live) setPending(false);
@@ -76,7 +90,7 @@ function Shell({
     return () => {
       live = false;
     };
-  }, [wanted]);
+  }, [wanted, act]);
   return (
     <>
       <RouterProvider router={router} />
@@ -93,9 +107,7 @@ const page = (path: string) => () => (
 );
 
 export const HomeTasks = page("tasks");
-export const HomeTasksPanel = () => (
-  <Shell entries={TASK_PANEL} ready={["table", "aside h2"]} />
-);
+export const HomeTasksPanel = () => <Shell entries={TASK_PANEL} ready={OPEN} />;
 export const HomeProjects = page("projects");
 export const HomeDecisions = page("decisions");
 export const HomePeople = page("people");
@@ -106,7 +118,7 @@ export const HomeNeedsYou = page("needs-you");
 export const HomeNeedsYouEmpty = () => (
   <Shell
     entries={[`${HOME_ROOT}/needs-you`]}
-    ready={["table td"]}
+    ready={["main h2"]}
     setup={() => {
       house.nothingNeeded = true;
     }}
@@ -115,10 +127,7 @@ export const HomeNeedsYouEmpty = () => (
 const ROOF = `${HOME_ROOT}/projects/${IDS.project}`;
 export const RecordPageProject = () => <Shell entries={[ROOF]} />;
 export const RecordPageProjectStepOpen = () => (
-  <Shell
-    entries={panelOver(ROOF, `${TASKS}/${IDS.task}`)}
-    ready={["table", "aside h2"]}
-  />
+  <Shell entries={panelOver(ROOF, `${TASKS}/${IDS.task}`)} ready={OPEN} />
 );
 export const RecordPageDecision = () => (
   <Shell entries={[`${HOME_ROOT}/decisions/${IDS.decision}`]} ready={["h1"]} />
@@ -126,7 +135,70 @@ export const RecordPageDecision = () => (
 export const HomeChatOpen = () => (
   <Shell
     entries={TASK_PANEL}
-    ready={["table", "aside h2", "textarea"]}
+    ready={[...OPEN, "textarea"]}
     setup={() => useChatStore.setState({ isPanelOpen: true })}
+  />
+);
+
+// -- The phone's scenarios; at a laptop's width each draws the laptop's page --
+
+/**
+ * Presses the phone's button named `name` and brings it to the middle of the view;
+ * nothing where the phone's layout is not shown.
+ */
+const press = (name: string) => () => {
+  if (!window.matchMedia("(max-width: 767px)").matches) return;
+  const button = [...document.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === name,
+  );
+  button?.click();
+  button?.scrollIntoView({ block: "center" });
+};
+
+/** The page at `path` under Home, opened from `from`'s page so Back reads its title. */
+const from = (title: string, path: string): InitialEntry[] => [
+  `${HOME_ROOT}/${path.split("/")[0]}`,
+  { pathname: `${HOME_ROOT}/${path}`, state: { backTitle: title } },
+];
+
+export const PhoneTasks = () => (
+  <Shell entries={[`${HOME_ROOT}/tasks`]} ready={[ROWS]} />
+);
+export const PhoneTasksEmpty = () => (
+  <Shell
+    entries={[`${HOME_ROOT}/tasks`]}
+    ready={["main h2"]}
+    setup={() => {
+      house.empty = "No open tasks";
+    }}
+  />
+);
+export const PhoneProjects = () => (
+  <Shell entries={[`${HOME_ROOT}/projects`]} ready={[ROWS]} />
+);
+export const PhoneNeedsYou = () => (
+  <Shell entries={[`${HOME_ROOT}/needs-you`]} ready={[ROWS]} />
+);
+export const PhoneCaptures = () => (
+  <Shell entries={[`${HOME_ROOT}/captures`]} ready={[ROWS]} />
+);
+export const PhoneShellMore = () => (
+  <Shell entries={[`${HOME_ROOT}/tasks`]} ready={[ROWS]} act={press("More")} />
+);
+const TASK = from("Tasks", `tasks/${IDS.task}`);
+export const PhoneRecord = () => <Shell entries={TASK} ready={["main h1"]} />;
+export const PhoneRecordDetailsOpen = () => (
+  <Shell entries={TASK} ready={["main h1"]} act={press("Show details")} />
+);
+export const PhoneRecordDecision = () => (
+  <Shell
+    entries={from("Decisions", `decisions/${IDS.decision}`)}
+    ready={["main h1"]}
+  />
+);
+export const PhoneRecordProject = () => (
+  <Shell
+    entries={from("Projects", `projects/${IDS.project}`)}
+    ready={["main h1", ROWS]}
   />
 );

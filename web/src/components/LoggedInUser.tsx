@@ -30,7 +30,7 @@ export function LoggedInUser({
         to="/settings"
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2 rounded-lg transition-colors hover:bg-muted",
-          compact ? "-mx-1 px-1 py-1" : "py-0.5",
+          compact ? "-mx-1 px-1 py-1" : "min-h-11",
         )}
       >
         <PersonAvatar
