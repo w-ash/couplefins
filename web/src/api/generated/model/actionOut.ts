@@ -6,6 +6,7 @@
  */
 import type { ActionKey } from './actionKey.ts';
 import type { ActionOutDefaults } from './actionOutDefaults.ts';
+import type { ItemStatus } from './itemStatus.ts';
 
 /**
  * A button: ``key`` is from a fixed list the web maps to a write, on
@@ -17,4 +18,5 @@ export interface ActionOut {
   target_id?: string | null;
   primary?: boolean;
   defaults?: ActionOutDefaults;
+  expect_status?: ItemStatus | null;
 }

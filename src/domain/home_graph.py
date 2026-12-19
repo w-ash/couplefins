@@ -85,6 +85,26 @@ def loop_in(
     )
 
 
+def looping_blockers(
+    items: Mapping[UUID, Item], blocks: Iterable[tuple[UUID, UUID]], item_id: UUID
+) -> set[UUID]:
+    """The items that may not block ``item_id``: a link from any of them would close
+    a loop (``loop_in``). They are the items whose finish its start reaches: itself,
+    what is under it, what is above it, and what waits on it."""
+    edges = _edges(
+        {i: x.parent_id for i, x in items.items()},
+        [(i, survivor(b, items)) for i, b in blocks],
+    )
+    seen: set[Node] = set()
+    stack: list[Node] = [(item_id, "start")]
+    while stack:
+        node = stack.pop()
+        if node not in seen:
+            seen.add(node)
+            stack.extend(edges.get(node, []))
+    return {i for i, end in seen if end == "finish"}
+
+
 def _dedupe(ids: list[UUID]) -> list[UUID]:
     seen: list[UUID] = []
     for i in ids:

@@ -19,7 +19,7 @@ from uuid import UUID
 
 from attrs import define, evolve, field
 
-from src.domain.entities.home import DateKind, ItemType
+from src.domain.entities.home import DateKind, ItemStatus, ItemType
 from src.domain.exceptions import ValidationError
 
 if TYPE_CHECKING:
@@ -79,6 +79,7 @@ type Color = _ColorValues
 _CHARTS: Final[tuple[Color, ...]] = get_args(_ColorValues)[:12]
 # The actions the web maps to a write or a link.
 type ActionKey = Literal[
+    "done",
     "reopen",
     "yes",
     "no",
@@ -159,6 +160,18 @@ class Choice:
 
 
 @define(frozen=True, slots=True, kw_only=True)
+class PickerChoice:
+    """One choice: its value, words, and what helps tell it apart."""
+
+    value: str
+    label: str
+    detail: str | None = None
+    kind: str | None = None
+    color: Color | None = None
+    avatar: Avatar | None = None
+
+
+@define(frozen=True, slots=True, kw_only=True)
 class Write:
     """The write that saves a cell: ``item`` is PATCH /home/items/{id} with ``field``
     in its changes; ``item_date`` is PUT /home/items/{id}/dates/{date_kind}."""
@@ -185,13 +198,15 @@ class Picker:
 class Action:
     """A button on a row or a record. ``key`` is from a fixed list the web maps to a
     write; ``target_id`` is what the write names; ``defaults`` are values the write
-    starts from."""
+    starts from (``status``, for one that sets a status); ``expect_status`` is the
+    status that write expects to find (the PATCH's ``expect``)."""
 
     key: ActionKey
     label: str
     target_id: UUID | None = None
     primary: bool = False
     defaults: Mapping[str, str | None] = field(factory=dict[str, str | None])
+    expect_status: ItemStatus | None = None
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -234,7 +249,8 @@ class Flag:
 class Row:
     """One record in a table. ``group_key`` names its leaf group; ``meta`` is the
     phone's second line; ``cells`` holds a cell for each column it shows anything
-    in; ``can_complete`` says the reader may toggle its done state, either way."""
+    in; ``can_complete`` says the reader may toggle its done state, either way, and
+    ``toggle`` is that write."""
 
     id: UUID
     type: RowType
@@ -245,6 +261,7 @@ class Row:
     depth: int = 0
     done: bool = False
     can_complete: bool = False
+    toggle: Action | None = None
     can_select: bool = False
     can_drag: bool = False
     flags: tuple[Flag, ...] = ()

@@ -4,6 +4,7 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { ActionOut } from './actionOut.ts';
 import type { FlagOut } from './flagOut.ts';
 import type { LinkOut } from './linkOut.ts';
 import type { RowOutCells } from './rowOutCells.ts';
@@ -24,6 +25,7 @@ export interface RowOut {
   depth?: number;
   done?: boolean;
   can_complete?: boolean;
+  toggle?: ActionOut | null;
   can_select?: boolean;
   can_drag?: boolean;
   flags?: FlagOut[];

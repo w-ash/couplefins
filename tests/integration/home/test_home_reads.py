@@ -394,9 +394,9 @@ async def test_a_tasks_record(house: House) -> None:
 
 async def test_a_decisions_record_has_its_options_and_tree(house: House) -> None:
     record = await _ok(house.home, f"/decisions/{house.ids['Colour']}")
-    assert record["pick"] == "One"
+    assert record["pick"] == {"value": "one", "label": "One"}
     assert [o["title"] for o in record["options"]] == ["White", "Grey"]
-    assert not any(o["can_answer"] for o in record["options"]), "none is proposed"
+    assert not any(o.get("actions") for o in record["options"]), "none is proposed"
     assert {n["title"] for n in record["tree"]["nodes"]} == {"Colour", "White", "Grey"}
     assert record["actions"][0]["key"] == "choose"
 
@@ -479,9 +479,7 @@ async def test_pickers_offer_each_choice(house: House) -> None:
         "could",
         "wont",
     ]
-    titles = {i["title"] for i in pickers["items"]}
-    assert {"Roof", "Fix the drip", "Colour", "White"} <= titles
-    assert all(i["ref"].startswith("W-") for i in pickers["items"])
+    assert "items" not in pickers, "a blocker's choices are its record's"
 
 
 async def test_the_summary_is_the_needs_you_count_and_its_lead(house: House) -> None:
@@ -675,11 +673,9 @@ async def test_only_a_proposed_option_is_answered(house: House) -> None:
     home = house.home
     await home.create("option", "Green", house.ids["Colour"], status="proposed")
     record = await _ok(home, f"/decisions/{house.ids['Colour']}")
-    assert {o["title"]: o["can_answer"] for o in record["options"]} == {
-        "White": False,
-        "Grey": False,
-        "Green": True,
-    }
+    assert {
+        o["title"]: [a["key"] for a in o["actions"]] for o in record["options"]
+    } == {"White": [], "Grey": [], "Green": ["yes", "no"]}
 
 
 async def test_a_record_leads_with_what_the_circle_cannot_do(house: House) -> None:
@@ -1266,7 +1262,11 @@ async def test_project_scope_lists_open_steps_then_folded_done(house: House) -> 
         "Colour": ("decision", roof),
         LONG: ("task", "done"),
     }
-    assert {c["key"] for c in read["columns"] if c["grouped"]} == {"project", "phase"}
+    assert {c["key"] for c in read["columns"] if c["grouped"]} == {
+        "project",
+        "phase",
+        "owner",
+    }
     by_status = await _ok(home, "/tasks", project=roof, group="status")
     assert by_status["view"] == "steps"
 

@@ -167,7 +167,6 @@ def _first_asked(work: PartyWork) -> date | None:
 def party_row(s: Sheet, work: PartyWork, group: str) -> Row:
     party = work.party
     waited = _longest_waited(work)
-    late = waited is not None and s.read.views[waited.id].state == "late"
     asked = waited.asked_on if waited else None
     n = len(work.open_work)
     projects = [p.title for i in work.open_work if (p := s.project(i)) is not None]
@@ -193,7 +192,6 @@ def party_row(s: Sheet, work: PartyWork, group: str) -> Row:
                 value=str(waited.id),
                 title=waited.title,
                 link=s.link(waited),
-                tone="destructive" if late else None,
                 detail=f"asked {day_text(asked, s.today)}" if asked else None,
             )
             if waited

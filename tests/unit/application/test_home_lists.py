@@ -17,7 +17,7 @@ from src.application.use_cases.home.lists import (
     task_row,
     task_spec,
 )
-from src.application.use_cases.home.pages import home_pickers, needs_you
+from src.application.use_cases.home.pages import needs_you
 from src.application.use_cases.home.reads import read_home
 from src.application.use_cases.home.record import item_record, party_record
 from src.application.use_cases.home.record_lists import (
@@ -37,7 +37,15 @@ from src.application.use_cases.home.table import (
     run_list,
 )
 from src.application.use_cases.home.undo import AgentWrite, Moved
-from src.domain.entities.home import Item, ItemDate, ItemPlace, Party, Phase, Place
+from src.domain.entities.home import (
+    Blocker,
+    Item,
+    ItemDate,
+    ItemPlace,
+    Party,
+    Phase,
+    Place,
+)
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import ALICE, BOB, make_agent_change, make_item
 from tests.fixtures.mocks import make_mock_uow
@@ -98,7 +106,7 @@ CHOSEN = make_item(
 ITEMS = (ROOF, LATE, WAITING, COLOUR, CHOSEN)
 
 
-def _uow(items: Sequence[Item] = ITEMS) -> AsyncMock:
+def _uow(items: Sequence[Item] = ITEMS, blockers: Sequence[Blocker] = ()) -> AsyncMock:
     uow = make_mock_uow(persons=[ALICE, BOB])
     uow.items.list_all.return_value = list(items)
     uow.item_dates.list_all.return_value = [
@@ -115,7 +123,7 @@ def _uow(items: Sequence[Item] = ITEMS) -> AsyncMock:
     uow.parties.list_all.return_value = [SUMMIT]
     uow.places.list_all.return_value = [KITCHEN, SINK]
     uow.captures.list_all.return_value = []
-    uow.item_blockers.list_active.return_value = []
+    uow.item_blockers.list_active.return_value = list(blockers)
     uow.item_places.list_active.return_value = [
         ItemPlace(id=uuid4(), item_id=WAITING.id, place_id=SINK.id)
     ]
@@ -125,8 +133,10 @@ def _uow(items: Sequence[Item] = ITEMS) -> AsyncMock:
     return uow
 
 
-async def _sheet(items: Sequence[Item] = ITEMS) -> Sheet:
-    return Sheet(await read_home(_uow(items), NOW), ALICE.id)
+async def _sheet(
+    items: Sequence[Item] = ITEMS, blockers: Sequence[Blocker] = ()
+) -> Sheet:
+    return Sheet(await read_home(_uow(items, blockers), NOW), ALICE.id)
 
 
 async def _specs(s: Sheet) -> dict[str, tuple[ListSpec[Any], Sequence[Any]]]:
@@ -248,7 +258,6 @@ async def test_tasks_columns_sorts_and_labels_match_spec_12() -> None:
     assert _labels(_read(spec, records, view="done").columns)["closed"] == "Closed"
     assert {g.key: g.label for g in read.controls.group_bys}["who"] == "Who"
     assert {f.key: f.label for f in read.controls.filters}["who"] == "Who"
-    assert {c.key for c in read.columns if c.grouped} == {"project", "phase"}
     [group] = read.groups
     assert group.meta == "Move-in · Must · 1 late"
     by_who = _read(spec, records, group="who")
@@ -461,23 +470,6 @@ async def test_a_done_tasks_mark_reopens_it_and_its_record_sends_no_reopen() -> 
     assert "reopen" not in {a.key for a in record.actions}
 
 
-async def test_pickers_offer_only_open_items_as_blockers() -> None:
-    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
-    final = make_item(
-        type="decision",
-        title="Gutters",
-        parent_id=ROOF.id,
-        pick="one",
-        status="final",
-        decided_by=str(ALICE.id),
-        owner_person_id=ALICE.id,
-    )
-    pickers = await home_pickers(_uow((*ITEMS, done, final)), ALICE.id)
-    titles = {i.title for i in pickers.items}
-    assert {"Roof", "Book a start date", "Colour", "Contractor"} <= titles
-    assert not {"Get quotes", "Gutters"} & titles
-
-
 async def test_who_status_due_and_waits_columns_have_one_width_on_every_list() -> None:
     s = await _sheet()
     specs = await _specs(s)
@@ -557,3 +549,185 @@ async def test_a_project_row_names_the_party_its_task_waits_on() -> None:
     spec, records = (await _specs(s))["projects"]
     waits = _row(_read(spec, records), "Shed").cells["waits"]
     assert (waits.text, waits.detail) == ("Summit Roofing", "asked Dec 15")
+
+
+def _blocker(item: Item, blocker: Item) -> Blocker:
+    return Blocker(
+        id=uuid4(),
+        item_id=item.id,
+        blocker_id=blocker.id,
+        added_change_id=None,
+        ended_change_id=None,
+    )
+
+
+async def test_owner_is_grouped_under_the_project_grouping() -> None:
+    spec, records = (await _specs(await _sheet()))["tasks"]
+    grouped = {c.key for c in _read(spec, records).columns if c.grouped}
+    assert grouped == {"project", "phase", "owner"}
+
+
+async def test_blocker_choices_are_open_items_that_close_no_loop() -> None:
+    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
+    s = await _sheet((*ITEMS, done), [_blocker(WAITING, LATE)])
+    late = {c.label for c in item_record(s, LATE, "tasks", 0).blocker_choices}
+    assert "Book a start date" not in late, "never itself"
+    assert "Roof" not in late, "the project above it would loop"
+    assert "Fix the drip" not in late, "it waits on this one: a loop"
+    assert "Get quotes" not in late, "done work is no choice"
+    assert {"Colour", "Contractor"} <= late
+    waiting = item_record(s, WAITING, "tasks", 0).blocker_choices
+    assert "Book a start date" not in {c.label for c in waiting}, "blocks it already"
+    [colour] = [c for c in waiting if c.label == "Colour"]
+    assert (colour.value, colour.kind, colour.detail) == (
+        str(COLOUR.id),
+        "decision",
+        "Roof",
+    )
+
+
+async def test_status_actions_carry_the_status_they_set_and_expect() -> None:
+    proposed = make_item(title="Insulate", parent_id=ROOF.id, status="proposed")
+    porch = make_item(
+        type="project",
+        title="Porch",
+        parent_id=None,
+        status="done",
+        owner_person_id=ALICE.id,
+    )
+    s = await _sheet((*ITEMS, proposed, porch))
+
+    def writes(item: Item) -> dict[str, tuple[str | None, str | None]]:
+        return {
+            a.key: (a.defaults.get("status"), a.expect_status)
+            for a in item_record(s, item, "tasks", 0).actions
+            if a.expect_status
+        }
+
+    assert writes(proposed) == {
+        "yes": ("open", "proposed"),
+        "no": ("dropped", "proposed"),
+    }
+    assert writes(porch) == {"reopen": ("open", "done")}
+
+
+async def test_the_mark_writes_done_from_open_and_open_from_done() -> None:
+    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
+    s = await _sheet((*ITEMS, done))
+    for item, to, expect in ((LATE, "done", "open"), (done, "open", "done")):
+        row = task_row(s, item, "g")
+        record = item_record(s, item, "tasks", 0)
+        for toggle in (row.toggle, record.toggle):
+            assert toggle is not None
+            assert (toggle.defaults["status"], toggle.expect_status) == (to, expect)
+        assert row.can_complete is record.can_complete is True
+    assert task_row(s, COLOUR, "g").toggle is None
+
+
+async def test_an_options_answers_are_its_actions() -> None:
+    asked = make_item(
+        type="option", title="Grey", parent_id=COLOUR.id, status="proposed"
+    )
+    white = make_item(type="option", title="White", parent_id=COLOUR.id)
+    s = await _sheet((*ITEMS, asked, white))
+    options = {o.title: o for o in item_record(s, COLOUR, "decisions", 0).options}
+    assert [
+        (a.key, a.defaults["status"], a.expect_status) for a in options["Grey"].actions
+    ] == [("yes", "open", "proposed"), ("no", "dropped", "proposed")]
+    assert options["White"].actions == ()
+
+
+async def test_a_decisions_pick_is_sent_only_while_its_pick_is_open() -> None:
+    s = await _sheet()
+    pick = item_record(s, COLOUR, "decisions", 0).pick
+    assert pick is not None
+    assert (pick.value, pick.label) == ("one", "One")
+    assert item_record(s, CHOSEN, "decisions", 0).pick is None
+
+
+async def test_tree_nodes_say_done_gone_and_broken_links() -> None:
+    white = make_item(
+        type="option", title="White", parent_id=COLOUR.id, status="decided"
+    )
+    grey = make_item(type="option", title="Grey", parent_id=COLOUR.id, status="dropped")
+    paint = make_item(title="Paint it white", parent_id=white.id)
+    stain = make_item(title="Stain it grey", parent_id=grey.id)
+    s = await _sheet((*ITEMS, white, grey, paint, stain), [_blocker(paint, stain)])
+    tree = item_record(s, COLOUR, "decisions", 0).tree
+    assert tree is not None
+    nodes = {n.title: (n.done, n.gone, n.parent_broken) for n in tree.nodes}
+    assert nodes["White"] == (True, False, False)
+    assert nodes["Grey"] == (True, True, False)
+    assert nodes["Paint it white"] == (False, False, False)
+    assert nodes["Stain it grey"] == (False, True, True)
+    [link] = tree.blockers
+    assert (link.resolved, link.broken) == (False, True)
+
+
+async def test_every_record_field_names_its_kind() -> None:
+    target = make_item(
+        type="project",
+        title="Porch",
+        parent_id=None,
+        owner_person_id=ALICE.id,
+        target=date(2027, 2, 1),
+    )
+    s = await _sheet((*ITEMS, target))
+    records = [
+        item_record(s, LATE, "tasks", 0),
+        item_record(s, WAITING, "tasks", 0),
+        item_record(s, COLOUR, "decisions", 0),
+        item_record(s, target, "projects", 0),
+        party_record(s, SUMMIT, 0),
+    ]
+    kinds = {f.key: f.kind for r in records for f in r.fields}
+    assert all(kinds.values())
+    assert kinds["health"] == "status"
+    assert kinds["due"] == kinds["target"] == kinds["finish"] == "date"
+    assert kinds["who"] == "who"
+    assert kinds["places"] == kinds["kind"] == "text"
+
+
+async def test_waits_on_carries_no_tone() -> None:
+    overdue = make_item(
+        title="Quote the gutters",
+        parent_id=ROOF.id,
+        waiting_on_party_id=SUMMIT.id,
+        asked_on=date(2026, 11, 20),
+    )
+    s = await _sheet((*ITEMS, overdue))
+    specs = await _specs(s)
+    for kind, title in (
+        ("tasks", "Quote the gutters"),
+        ("projects", "Roof"),
+        ("parties", "Summit Roofing"),
+    ):
+        spec, records = specs[kind]
+        waits = _row(_read(spec, records), title).cells["waits"]
+        assert waits.text, kind
+        assert waits.tone is None, kind
+
+
+async def test_waits_on_names_the_step_alone_when_the_status_says_after_a_step() -> (
+    None
+):
+    patch = make_item(title="Patch the holes", parent_id=ROOF.id)
+    paint = make_item(title="Paint the trim", parent_id=ROOF.id)
+    held = make_item(title="Sand the deck", parent_id=ROOF.id, status="on_hold")
+    s = await _sheet(
+        (*ITEMS, patch, paint, held), [_blocker(paint, patch), _blocker(held, patch)]
+    )
+    spec, records = (await _specs(s))["tasks"]
+    read = _read(spec, records)
+    behind = _row(read, "Paint the trim")
+    assert behind.cells["status"].text == "After a step"
+    assert behind.cells["waits"].text == "Patch the holes"
+    on_hold = _row(read, "Sand the deck")
+    assert on_hold.cells["status"].text == "On hold"
+    assert on_hold.cells["waits"].text == "After: Patch the holes"
+
+
+async def test_by_date_drops_project_before_who() -> None:
+    spec, _records = (await _specs(await _sheet()))["tasks"]
+    ranks = {c.key: c.drop_rank for c in spec.view("by_date").columns}
+    assert (ranks["project"], ranks["who"]) == (4, 5)

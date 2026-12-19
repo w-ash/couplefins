@@ -36,6 +36,8 @@ from src.application.use_cases.home.first_view import (
 from src.application.use_cases.home.history import STATUS_LABELS, dotted
 from src.application.use_cases.home.reads import SETTLED, HomeRead
 from src.application.use_cases.home.table import (
+    Action,
+    ActionKey,
     Avatar,
     Cell,
     Choice,
@@ -54,6 +56,7 @@ from src.domain.entities.home import (
     UNFINISHED_STATUSES,
     DateKind,
     Item,
+    ItemStatus,
     Party,
     PartyKind,
     Phase,
@@ -68,13 +71,15 @@ from src.domain.home_status import Health, ItemState, day_text, tasks_waiting_on
 from src.domain.home_tiers import may_move
 
 _MUTED: Final = "muted"
+# The state of an item behind an unfinished step; its words say so.
+AFTER_A_STEP: Final = "blocked"
 # A task's or option's state in words, with its tone.
 _TASK_STATES: Final[Mapping[ItemState, tuple[str, Tone]]] = {
     "ready": ("Ready", "primary"),
     "underway": ("Underway", "primary"),
     "waiting": ("Waiting", "warning"),
     "late": ("Late", "destructive"),
-    "blocked": ("After a step", _MUTED),
+    AFTER_A_STEP: ("After a step", _MUTED),
     "inactive": ("Waits on a choice", _MUTED),
     "decided": ("Chosen", "primary"),
 }
@@ -85,7 +90,7 @@ _PROJECT_STATES: Final[Mapping[ItemState, tuple[str, Tone]]] = {
 _DECISION_STATES: Final[Mapping[ItemState, tuple[str, Tone]]] = {
     "open": ("To decide", "warning"),
     "late": ("Late", "destructive"),
-    "blocked": ("After a step", _MUTED),
+    AFTER_A_STEP: ("After a step", _MUTED),
     "final": ("Decided", "primary"),
 }
 YOUR_MOVE: Final = "Your move"
@@ -283,9 +288,11 @@ class Sheet:
         *,
         completes: bool | None = None,
     ) -> Row:
-        """An item's row: its place in the outline, flags, and a phone line."""
+        """An item's row: its place in the outline, flags, its mark's write (none with
+        ``completes`` False), and a phone line."""
         who = cells.get("who")
         when = cells.get("due") or cells.get("when")
+        toggle = None if completes is False else toggle_action(item)
         return Row(
             id=item.id,
             type=item.type,
@@ -295,7 +302,8 @@ class Sheet:
             parent_id=item.parent_id,
             depth=self.depth.get(item.id, 0),
             done=is_settled(item),
-            can_complete=can_complete(item) if completes is None else completes,
+            can_complete=toggle is not None,
+            toggle=toggle,
             flags=self.flags(item),
             cells=cells,
             position=item.position,
@@ -335,9 +343,7 @@ def party_cell(s: Sheet, party_id: UUID | None, detail: str | None = None) -> Ce
     )
 
 
-def item_cell(
-    s: Sheet, item: Item | None, tone: Tone | None = None, *, after: bool = False
-) -> Cell:
+def item_cell(s: Sheet, item: Item | None, *, after: bool = False) -> Cell:
     """An item by its title; with ``after``, as what the row comes after
     ("After: Book a start date")."""
     if item is None:
@@ -347,7 +353,6 @@ def item_cell(
         value=str(item.id),
         title=item.title,
         link=s.link(item),
-        tone=tone,
     )
 
 
@@ -544,7 +549,9 @@ def waits_cell(s: Sheet, item: Item, who: UUID | None) -> Cell:
     the row's Who cell shows). Never empty while it waits."""
     after = s.words.after(item)
     if after is not None:
-        return item_cell(s, after, after=True)
+        # The status of a row behind a step says so ("After a step"): the cell then
+        # names the step alone.
+        return item_cell(s, after, after=s.read.views[item.id].state != AFTER_A_STEP)
     if item.waiting_on_party_id is None:
         return Cell()
     shown, asked = ask_parts(s, item, who)
@@ -590,7 +597,11 @@ def closed_cell(s: Sheet, item: Item) -> Cell:
 
 def waits_confirmation(decision: Item) -> bool:
     """A Decided decision with a decider waits on a confirmation (Final)."""
-    return decision.status == "decided" and decision.decided_by != NOT_RECORDED
+    return (
+        decision.type == "decision"
+        and decision.status == "decided"
+        and decision.decided_by != NOT_RECORDED
+    )
 
 
 def is_settled(item: Item) -> bool:
@@ -599,10 +610,44 @@ def is_settled(item: Item) -> bool:
     return item.is_resolved and not waits_confirmation(item)
 
 
+def status_action(
+    key: ActionKey, label: str, item: Item, to: ItemStatus, *, primary: bool = False
+) -> Action:
+    """An action that sets the item's status ``to``, expecting the one it has."""
+    return Action(
+        key=key,
+        label=label,
+        target_id=item.id,
+        primary=primary,
+        defaults={"status": to},
+        expect_status=item.status,
+    )
+
+
+def answers(item: Item) -> tuple[Action, ...]:
+    """Yes and No to a Proposed item: Yes opens it, No drops it; none otherwise."""
+    if item.status != "proposed":
+        return ()
+    return (
+        status_action("yes", "Yes", item, "open", primary=True),
+        status_action("no", "No", item, "dropped"),
+    )
+
+
+def toggle_action(item: Item) -> Action | None:
+    """The write of the item's mark, when the reader may toggle its done state: an
+    open task to done, a done task back to open."""
+    if item.type != "task" or item.status not in {"open", "done"}:
+        return None
+    if item.status == "open":
+        return status_action("done", "Done", item, "done")
+    return status_action("reopen", "Reopen", item, "open")
+
+
 def can_complete(item: Item) -> bool:
-    """Whether the reader may toggle the item's done state from its mark, either way:
-    an open task to done, a done task back to open."""
-    return item.type == "task" and item.status in {"open", "done"}
+    """Whether the reader may toggle the item's done state from its mark, either way
+    (``toggle_action``)."""
+    return toggle_action(item) is not None
 
 
 def progress_cell(s: Sheet, *projects: Item) -> Cell:
@@ -662,19 +707,19 @@ def next_step_cell(s: Sheet, project: Item) -> Cell:
 
 
 def project_waits_cell(s: Sheet, project: Item) -> Cell:
-    """What a project waits on: its first late step, else its first decision to
-    make, else the first party its work waits on."""
+    """What a project waits on, in plain words: its first late step, else its first
+    decision to make, else the first party its work waits on."""
     live = s.live_under(project)
     views = s.read.views
     late = next((i for i in live if views[i.id].state == "late"), None)
     if late is not None:
-        return item_cell(s, late, "destructive")
+        return item_cell(s, late)
     decision = next(
         (i for i in live if i.type == "decision" and views[i.id].state == "open"),
         None,
     )
     if decision is not None:
-        return item_cell(s, decision, "warning")
+        return item_cell(s, decision)
     waiting = next((i for i in live if i.waiting_on_party_id), None)
     return waits_cell(s, waiting, None) if waiting else Cell()
 

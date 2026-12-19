@@ -15,6 +15,8 @@ import type { ItemFormOut } from './itemFormOut.ts';
 import type { LinkedOut } from './linkedOut.ts';
 import type { OptionOut } from './optionOut.ts';
 import type { PartyFormOut } from './partyFormOut.ts';
+import type { PickerChoiceOut } from './pickerChoiceOut.ts';
+import type { PickOut } from './pickOut.ts';
 import type { PlaceFormOut } from './placeFormOut.ts';
 import type { RecordKind } from './recordKind.ts';
 import type { RecordListOut } from './recordListOut.ts';
@@ -24,8 +26,11 @@ import type { TreeOut } from './treeOut.ts';
 /**
  * One record for its panel or page (``record.Record``): ``done`` and
  * ``can_complete`` draw an item's mark (``can_complete``: the reader may toggle its
- * done state, either way), ``avatar`` a party's or a place's, ``color`` a phase's; ``form`` holds the raw values the existing forms edit; ``blockers`` and
- * ``places`` an item's links, with the record ids LinksForm ends.
+ * done state, either way, by the write ``toggle``), ``avatar`` a party's or a
+ * place's, ``color`` a phase's; ``form`` holds the raw values the existing forms
+ * edit; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
+ * ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
+ * open pick, null when none is open.
  */
 export interface RecordResponse {
   id: string;
@@ -34,6 +39,7 @@ export interface RecordResponse {
   title: string;
   done: boolean;
   can_complete: boolean;
+  toggle: ActionOut | null;
   avatar: AvatarOut | null;
   color: Color | null;
   crumbs: CrumbOut[];
@@ -47,7 +53,8 @@ export interface RecordResponse {
   form: ItemFormOut | PartyFormOut | PlaceFormOut | null;
   blockers: LinkedOut[];
   places: LinkedOut[];
-  pick: string | null;
+  blocker_choices: PickerChoiceOut[];
+  pick: PickOut | null;
   options: OptionOut[];
   tree: TreeOut | null;
 }

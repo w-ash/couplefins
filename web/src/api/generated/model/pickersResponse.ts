@@ -5,7 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PickerChoiceOut } from './pickerChoiceOut.ts';
-import type { PickerItemOut } from './pickerItemOut.ts';
 
 export interface PickersResponse {
   people: PickerChoiceOut[];
@@ -14,5 +13,4 @@ export interface PickersResponse {
   projects: PickerChoiceOut[];
   phases: PickerChoiceOut[];
   priorities: PickerChoiceOut[];
-  items: PickerItemOut[];
 }

@@ -4,13 +4,17 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { ActionOut } from './actionOut.ts';
 import type { CellOut } from './cellOut.ts';
 
+/**
+ * An option; ``actions`` are its Yes and No while it is Proposed, else empty.
+ */
 export interface OptionOut {
   id: string;
   title: string;
   status: CellOut;
   fallback: boolean;
   work_words: string | null;
-  can_answer: boolean;
+  actions: ActionOut[];
 }
