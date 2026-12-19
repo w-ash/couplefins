@@ -933,7 +933,8 @@ class TestArguments:
             ),
             (
                 "update_item",
-                {"changes": {"miss_cost": ["a"]}},
+                # A field items no longer have.
+                {"changes": {"miss_cost": "a late fee"}},
                 "changes.miss_cost",
             ),
             (
@@ -1206,16 +1207,12 @@ class TestUndo:
         "changes",
         [
             {"waiting_on_party_id": "<party>", "asked_on": "2026-12-01"},
-            {
-                "firm_due": "2027-02-01",
-                "firm_due_set_by_party_id": "<party>",
-                "miss_cost": "a late fee",
-            },
+            {"firm_due": "2027-02-01", "firm_due_set_by_party_id": "<party>"},
         ],
     )
     async def test_undo_takes_back_fields_set_together(self, changes: dict) -> None:
-        """A wait and its date asked, or a firm due with its setter and miss cost, set
-        in one write, are one change to review and to undo."""
+        """A wait and its date asked, or a firm due and who set it, set in one write,
+        are one change to review and to undo."""
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             _, task = await _project_with_task(client, auth, persons[0]["id"])

@@ -6,11 +6,11 @@ today's date, so it stays true with no one keeping it.
 
 - A task (or option) takes the first state that is true of it, in this order: its
   status when done, dropped, merged, or Proposed; inactive while the option above it is
-  pending or not chosen; late once its firm due passed (a firm due is set outside and a
-  miss costs, so nothing hides it); on hold; blocked while a blocker on it or above it
-  is unresolved; late once its finish date passed (blocked work slips its own plan, and
-  its ``not_confirmed`` flag names the date); waiting while it waits on a party;
-  underway once it has a started date; else ready.
+  pending or not chosen; late once its firm due passed (someone outside set it, so
+  nothing hides it); on hold; blocked while a blocker on it or above it is unresolved;
+  late once its finish date passed (blocked work slips its own plan, and its
+  ``not_confirmed`` flag names the date); waiting while it waits on a party; underway
+  once it has a started date; else ready.
 - An open decision is late once its firm due passed, else blocked while a blocker on it
   or above it is unresolved, else open.
 - A project is not started, underway, or done (done only by its status, which needs

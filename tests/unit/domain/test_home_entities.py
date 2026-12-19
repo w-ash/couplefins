@@ -17,6 +17,7 @@ from src.domain.entities.home import (
     check_fallback,
     check_parent,
     descendants,
+    finished_phases,
     format_ref,
     makes_record,
     named_record,
@@ -62,7 +63,6 @@ def test_decision_with_firm_due_needs_fallback() -> None:
             owner_person_id=uuid4(),
             firm_due=date(2027, 1, 1),
             firm_due_set_by_party_id=uuid4(),
-            miss_cost="the slot",
         )
 
 
@@ -432,3 +432,31 @@ class TestOrder:
                 starts_on=day,
                 ends_on=date(2027, 2, 28),
             )
+
+
+@pytest.mark.parametrize(
+    ("statuses", "finished"),
+    [
+        (("done",), True),
+        (("done", "dropped"), True),
+        (("done", "on_hold"), False),
+        (("done", "proposed"), False),
+        (("open",), False),
+    ],
+)
+def test_a_phase_is_finished_when_each_of_its_projects_is_closed(
+    statuses: tuple[str, ...], finished: bool
+) -> None:
+    phase = uuid4()
+    projects = [
+        make_item(
+            type="project", parent_id=None, phase_id=phase, status=status,
+            owner_person_id=uuid4(),
+        )
+        for status in statuses
+    ]  # fmt: skip
+    assert (phase in finished_phases(projects)) is finished
+
+
+def test_a_phase_no_project_names_is_not_finished() -> None:
+    assert finished_phases([make_item()]) == frozenset()

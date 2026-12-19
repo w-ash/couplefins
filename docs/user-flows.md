@@ -820,7 +820,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 - Given a project page, when I add a task or a decision, or change an item's title, status, owner or doer, waits, target, firm due, lead time, or notes, then the change saves at once; a form is a dialog on a laptop and a bottom sheet on a phone
 - Given I move a date (a dated field, or a start, finish, booked, or started date with its source), then the form asks why and cannot be saved without one
-- Given a change the rules refuse, such as a firm due without who set it and what a miss costs, then the form shows the reason in plain words; a loop through blockers names no refs (loop: component test)
+- Given a change the rules refuse, such as a firm due without who set it, then the form shows the reason in plain words; a loop through blockers names no refs (loop: component test)
 - Given an item, when I add or end a blocker or a place, then the project page shows it
 
 **US-WORK-6** (v1.17.5): As a partner, I want to add and change parties and places, so that work names who does it and where.
@@ -848,7 +848,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given someone changed a field the agent set since (a Yes or No on an item it added among them), then the page shows both values, the agent's and the current one, and no Undo; an undo sent anyway writes nothing
 - Given an agent change on an item Bob owns, when I try to undo it, then it is refused: the item's owner undoes it (either of us, when no one owns the item)
 - Given an agent's write moved an item I owned, or changed its owner, so that it is now Bob's, then the write is on my review page too, and I can undo it (v1.19.0)
-- Given an agent set fields that go together in one write (a wait and the date asked; a firm due, who set it, and what a miss costs), when I undo it, then all of them come back as one change
+- Given an agent set fields that go together in one write (a wait and the date asked; a firm due and who set it), when I undo it, then all of them come back as one change
 - Given a Proposed item for me (one a person proposed, or one an agent made before v1.19.0), then Yes and No show where it does: Needs you, its project page, its decision page, and Proposed for you on `/work/review`; one tap opens it (an unowned project or decision becomes mine) or drops it, and the page offers Undo, which makes it Proposed again (v1.20.0: `/work/review` is `/home/review`) (v1.20.2: Needs you and the item's record, in the panel or on its page; Agent changes shows no proposals)
 - (Superseded v1.19.0) Given my agent's change held on an item Bob owns, then that item's page shows it to Bob: what it asks against the value now, what the agent read when that differs, and that it is held for Alice; Alice applies or refuses it there or on `/work/review`, and Bob cannot (v1.20.0: `/work/review` is `/home/review`)
 - (Superseded v1.19.0) Given a held change was settled, then the item's history shows it applied or refused, by whom
@@ -969,6 +969,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 **US-HOME-6** (v1.20.3): As a partner, I want Home to open on the phases, so that I see the work in the order we will do it.
 
 - Given I open Home, then it shows the phases outline: phase, then priority (Must, Should, Could, Won't), then position (v1.20.2: Home opens on Projects, grouped by phase; priority and the steps come to the same page)
+- Given a phase whose projects are all done or dropped, then a list grouped by phase (Projects, or Tasks and Decisions grouped by phase) leaves it out unless a row of the view is in it, so Done still lists it with its projects; a phase with no project yet still shows, to add one to
 - Given a project in the outline, when I expand it, then its steps show
 - Given Board, then it shows the same order, with phases as columns (deferred: the Board is not built until the maintainer asks for it)
 

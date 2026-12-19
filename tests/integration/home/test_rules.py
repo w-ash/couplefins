@@ -263,3 +263,29 @@ async def test_a_decider_is_a_person_both_or_none(home: HomeApi) -> None:
             auth=home.auth,
         )
         assert response.status_code == (422 if decider == "nobody" else 200), decider
+
+
+async def test_a_write_naming_a_field_items_do_not_have_is_refused(
+    home: HomeApi,
+) -> None:
+    project = await home.create("project", "Fence")
+    task = await home.create("task", "Set posts", project)
+    made = await home.post(
+        "/items",
+        {"type": "task", "title": "Hang rails", "parent_id": project,
+         "fields": {"miss_cost": "a late fee"}},
+    )  # fmt: skip
+    changed = await home.client.patch(
+        f"/api/v1/home/items/{task}",
+        json={"why": WHY, "changes": {"notes": "Oak", "miss_cost": "a late fee"}},
+        auth=home.auth,
+    )
+    for response, path in ((made, "fields"), (changed, "changes")):
+        assert response.status_code == 422, response.text
+        assert error_code(response) == "VALIDATION_ERROR"
+        assert response.json()["error"]["message"] == (
+            f"{path}.miss_cost: Extra inputs are not permitted"
+        )
+    items = await home.items()
+    assert "Hang rails" not in {i["title"] for i in items.values()}
+    assert not items[task]["notes"]

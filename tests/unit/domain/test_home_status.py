@@ -58,7 +58,6 @@ def firm_decision(parent: UUID, due: date) -> Item:
         parent=parent,
         firm_due=due,
         firm_due_set_by_party_id=OAK.id,
-        miss_cost="a fee",
         fallback_option_id=uuid4(),
     )
 
@@ -137,7 +136,6 @@ class TestTaskState:
             parent=p.id,
             firm_due=TODAY - timedelta(days=1),
             firm_due_set_by_party_id=uuid4(),
-            miss_cost="a fee",
         )
         assert views([p, t])(t).state == "late"
 
@@ -151,7 +149,6 @@ class TestTaskState:
             asked_on=TODAY - timedelta(days=3),
             firm_due=due,
             firm_due_set_by_party_id=OAK.id,
-            miss_cost="a fee",
         )
         for found in (t, evolve(t, status="on_hold")):
             view = views([p, blocker, found], [link(found, blocker)])(found)
@@ -166,7 +163,6 @@ class TestTaskState:
             parent=p.id,
             firm_due=TODAY - timedelta(days=1),
             firm_due_set_by_party_id=OAK.id,
-            miss_cost="a fee",
             fallback_option_id=uuid4(),
         )
         assert views([p, blocker, d], [link(d, blocker)])(d).state == "late"

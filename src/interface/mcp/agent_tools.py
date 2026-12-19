@@ -150,7 +150,6 @@ class _Write(_Said):
 class AgentFields(ItemFields):
     """An item's fields as an agent sends them; a field not named here is refused."""
 
-    model_config = ConfigDict(extra="forbid")
     replaces_id: UUID | None = None
 
 
@@ -496,8 +495,8 @@ _UNDO_LINK: Final = (
 _WRITE: Final = f"{_SAY_FIRST} {_SOURCE} {_REFUSED} {_UNDO_LINK}"
 _NO_FIGURES: Final = "Put no amount in a title or field: Home keeps no figures."
 _DUE_AND_TARGET: Final = (
-    "A firm due is a date an outside party set, with who set it and what a miss "
-    "costs; a target is the owners' own date, and a missed target is never late."
+    "A firm due is a date an outside party set, with who set it; a target is the "
+    "owners' own date, and a missed target is never late."
 )
 
 

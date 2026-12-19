@@ -4,8 +4,31 @@ import { DisclosureButton } from "@/components/ExpandChevron";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 
-/** A text taller than this many lines folds; up to it, it shows whole. */
+/** A text of more than this many lines folds; up to it, it shows whole. */
 const FOLD_OVER = 12;
+/** The lines a folded text shows. */
+const SHOWN = 10;
+
+/**
+ * Where the first `SHOWN` lines of `el`'s text end, in px from its top, for a text of
+ * more than `FOLD_OVER` lines; null for a shorter one. Lines count in each paragraph's
+ * own height, so the space between paragraphs is no line, and the end is never inside
+ * a line.
+ */
+function foldOf(el: HTMLElement): number | null {
+  const line = Number.parseFloat(getComputedStyle(el).lineHeight);
+  const top = el.getBoundingClientRect().top;
+  let lines = 0;
+  let end: number | null = null;
+  for (const p of el.children as HTMLCollectionOf<HTMLElement>) {
+    const own = Math.round(p.offsetHeight / line);
+    if (end === null && lines + own >= SHOWN) {
+      end = p.getBoundingClientRect().top - top + (SHOWN - lines) * line;
+    }
+    lines += own;
+  }
+  return lines > FOLD_OVER ? end : null;
+}
 
 /** The scroller `el` sits in, or none where the page itself scrolls. */
 function scrollerOf(el: HTMLElement): HTMLElement | null {
@@ -25,14 +48,14 @@ function keepStartInView(el: HTMLElement) {
 }
 
 /**
- * A free text in its box, a paragraph per line. A text taller than 12 lines shows its
- * first 10, faded at the cut, with a button that shows the rest and hides it again.
+ * A free text in its box, a paragraph per line. A text of more than 12 lines shows its
+ * first 10, the last one faded, with a button that shows the rest and hides it again.
  */
 export function LongText({ text }: { text: string }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const [long, setLong] = useState(false);
+  const [fold, setFold] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const paragraphs = text.split(/\n+/).filter((line) => line.trim());
 
@@ -41,10 +64,7 @@ export function LongText({ text }: { text: string }) {
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
-    const measure = () => {
-      const line = Number.parseFloat(getComputedStyle(el).lineHeight);
-      setLong(el.scrollHeight > FOLD_OVER * line);
-    };
+    const measure = () => setFold(foldOf(el));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -52,7 +72,7 @@ export function LongText({ text }: { text: string }) {
     return () => observer.disconnect();
   }, [text]);
 
-  const folded = long && !open;
+  const folded = fold !== null && !open;
   const toggle = () => {
     flushSync(() => setOpen(!open));
     if (open && box.current) keepStartInView(box.current);
@@ -66,10 +86,11 @@ export function LongText({ text }: { text: string }) {
         ref={body}
         id={id}
         className={cn(
-          "space-y-[0.75em] text-sm text-foreground [overflow-wrap:anywhere]",
+          "space-y-4 text-sm text-foreground wrap-anywhere",
           folded &&
-            "max-h-[10lh] overflow-hidden [mask-image:linear-gradient(to_bottom,black_calc(100%-2lh),transparent)]",
+            "overflow-hidden [mask-image:linear-gradient(to_bottom,black_calc(100%-1lh),transparent)]",
         )}
+        style={folded ? { maxHeight: fold } : undefined}
       >
         {paragraphs.map((paragraph, i) => (
           // A paragraph's place is its identity: the text is never reordered.
@@ -77,7 +98,7 @@ export function LongText({ text }: { text: string }) {
           <p key={i}>{paragraph}</p>
         ))}
       </div>
-      {long && (
+      {fold !== null && (
         <DisclosureButton
           expanded={open}
           onToggle={toggle}

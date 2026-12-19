@@ -97,7 +97,7 @@ _CONSTRAINT_MESSAGES: dict[str, str] = {
     "ck_items_parent": "A project has no parent, and every other item has one",
     "ck_items_owner": "An open project or decision needs an owner",
     "ck_items_owner_kind": "Only projects and decisions have an owner",
-    "ck_items_firm_due": "A firm due names who set it and what a miss costs",
+    "ck_items_firm_due": "A firm due names who set it",
     "ck_items_waiting": "Waiting on someone needs the date they were asked",
     "ck_items_fallback": "A decision with a firm due needs a fallback option",
     "ck_items_pick": "A decision is pick one or pick any, and only a decision",

@@ -103,6 +103,7 @@ from src.domain.entities.home import (
     UNFINISHED_STATUSES,
     Item,
     Phase,
+    finished_phases,
 )
 from src.domain.home_status import day_text, tasks_waiting_on
 from src.domain.months import month_of, shift_month
@@ -215,7 +216,14 @@ def phase_group(s: Sheet, phase: Phase | None, *, adds: bool) -> Group:
 
 def phase_group_by(s: Sheet, *, adds: bool = False) -> GroupBy[Item]:
     """Group by phase: every phase in order, rows or not, then No phase when a row
-    has none."""
+    has none. A finished phase (``finished_phases``) shows only with rows."""
+    finished = finished_phases(s.read.items.values())
+
+    def shown(phase: Phase | None, keys: set[str]) -> bool:
+        if phase is None:
+            return NONE_VALUE in keys
+        return phase.id not in finished or key_of(phase.id) in keys
+
     return GroupBy(
         key="phase",
         label="Phase",
@@ -223,7 +231,7 @@ def phase_group_by(s: Sheet, *, adds: bool = False) -> GroupBy[Item]:
         groups=lambda keys: [
             phase_group(s, p, adds=adds)
             for p in (*s.read.phases, None)
-            if p is not None or NONE_VALUE in keys
+            if shown(p, keys)
         ],
         keep_empty=True,
     )

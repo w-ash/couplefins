@@ -5,7 +5,7 @@ export const LINE = 20;
 
 /**
  * Gives each test of the file a layout jsdom lacks: a 20 px line on every `div`, and a
- * scroll height of `lines()` lines on every element.
+ * height of `lines()` lines on every paragraph.
  */
 export function fakeTextLines(lines: () => number) {
   let height: MockInstance | undefined;
@@ -13,8 +13,10 @@ export function fakeTextLines(lines: () => number) {
   style.textContent = `div { line-height: ${LINE}px; }`;
   beforeEach(() => {
     height = vi
-      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
-      .mockImplementation(() => lines() * LINE);
+      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this instanceof HTMLParagraphElement ? lines() * LINE : 0;
+      });
     document.head.append(style);
   });
   afterEach(() => {

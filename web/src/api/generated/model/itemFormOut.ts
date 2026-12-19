@@ -26,7 +26,6 @@ export interface ItemFormOut {
   target?: string | null;
   firm_due?: string | null;
   firm_due_set_by_party_id?: string | null;
-  miss_cost?: string | null;
   lead_time_days?: number | null;
   area_key?: string | null;
   shared_with?: SharedWith | null;

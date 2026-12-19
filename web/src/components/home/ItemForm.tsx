@@ -40,7 +40,6 @@ const FIELDS = [
   "target",
   "firm_due",
   "firm_due_set_by_party_id",
-  "miss_cost",
   "lead_time_days",
   "notes",
   "pick",
@@ -57,7 +56,6 @@ const MORE_FIELDS: readonly FormField[] = [
   "expect_by",
   "firm_due",
   "firm_due_set_by_party_id",
-  "miss_cost",
   "notes",
 ];
 /** The form's fields, all as text; "" is none. */
@@ -97,7 +95,6 @@ function draftOf(
     target: text(item?.target),
     firm_due: text(item?.firm_due),
     firm_due_set_by_party_id: text(item?.firm_due_set_by_party_id),
-    miss_cost: text(item?.miss_cost),
     lead_time_days: text(item?.lead_time_days),
     notes: item?.notes ?? "",
     pick: item?.pick ?? (type === "decision" ? "one" : ""),
@@ -352,11 +349,6 @@ export function ItemForm({
               >
                 {partyOptions}
               </Select>
-              <TextField
-                label="A miss costs"
-                value={draft.miss_cost}
-                onChange={set("miss_cost")}
-              />
             </FieldGroup>
             <TextField
               label="Notes"

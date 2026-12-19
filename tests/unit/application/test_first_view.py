@@ -353,7 +353,7 @@ async def _needs(
 
 
 async def test_the_needs_rule_its_clauses_its_people_and_what_needs_no_one() -> None:
-    due = {"firm_due_set_by_party_id": OAK.id, "miss_cost": "a fee"}
+    due = {"firm_due_set_by_party_id": OAK.id}
     wait = {"waiting_on_party_id": OAK.id, "asked_on": date(2026, 10, 1)}
     dated = {
         "Finish passed": ("finish", date(2026, 12, 9)),
@@ -430,7 +430,7 @@ async def test_a_blocked_task_past_its_firm_due_is_late_for_both_people() -> Non
     insure = make_item(
         id=uuid4(), title="Renew the cover", parent_id=PROJECT.id, created_at=MADE,
         doer_party_id=BOB_P.id, firm_due=date(2026, 12, 3),
-        firm_due_set_by_party_id=OAK.id, miss_cost="a lapse",
+        firm_due_set_by_party_id=OAK.id,
     )  # fmt: skip
     link = Blocker(
         id=uuid4(), item_id=insure.id, blocker_id=first.id,

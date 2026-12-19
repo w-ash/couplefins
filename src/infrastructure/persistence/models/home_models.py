@@ -75,7 +75,6 @@ class ItemModel(Base):
     target: Mapped[str | None] = mapped_column(String)
     firm_due: Mapped[str | None] = mapped_column(String)
     firm_due_set_by_party_id: Mapped[str | None] = mapped_column(String, _fk("parties"))
-    miss_cost: Mapped[str | None] = mapped_column(String)
     lead_time_days: Mapped[int | None] = mapped_column(Integer)
     area_key: Mapped[str | None] = mapped_column(String)
     shared_with: Mapped[str | None] = mapped_column(String)

@@ -36,7 +36,7 @@ type Waits = { after: string } | { party: string; asked?: string };
 
 /**
  * The Waits on cell as the server words it, with no tone: the step alone (the status
- * says "After a step"), else the party and "asked Dec 2", or "Asked Dec 2" alone when
+ * says "Blocked"), else the party and "asked Dec 2", or "Asked Dec 2" alone when
  * the party is the row's Who.
  */
 function waitsCell(
@@ -177,7 +177,7 @@ export interface TaskSpec {
 const READY: [string, Tone] = ["Ready", "primary"];
 const LATE: [string, Tone] = ["Late", "destructive"];
 const WAITING: [string, Tone] = ["Waiting", "warning"];
-const AFTER: [string, Tone] = ["After a step", "muted"];
+const AFTER: [string, Tone] = ["Blocked", "muted"];
 const UNDERWAY: [string, Tone] = ["Underway", "primary"];
 const ON_HOLD: [string, Tone] = ["On hold", "muted"];
 const DONE: [string, Tone] = ["Done", "muted"];
@@ -571,7 +571,7 @@ const STATE_KEYS: Record<string, string> = {
   Ready: "ready",
   Late: "late",
   Waiting: "waiting",
-  "After a step": "blocked",
+  Blocked: "blocked",
   Underway: "underway",
   "On hold": "on_hold",
   Done: "done",

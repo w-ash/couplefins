@@ -83,11 +83,7 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
     ("ck_items_owner", "items", _project(status="open")),
     ("ck_items_owner", "items", _decision(status="on_hold")),
     ("ck_items_firm_due", "items", _task(firm_due="2027-01-01")),
-    (
-        "ck_items_firm_due",
-        "items",
-        _task(firm_due="2027-01-01", firm_due_set_by_party_id=str(uuid4())),
-    ),
+    ("ck_items_firm_due", "items", _task(firm_due_set_by_party_id=str(uuid4()))),
     ("ck_items_waiting", "items", _task(asked_on="2026-11-01")),
     (
         "ck_items_waiting",
@@ -100,11 +96,7 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
     (
         "ck_items_fallback",
         "items",
-        _decision(
-            firm_due="2027-01-01",
-            firm_due_set_by_party_id=str(uuid4()),
-            miss_cost="The quote lapses",
-        ),
+        _decision(firm_due="2027-01-01", firm_due_set_by_party_id=str(uuid4())),
     ),
     ("ck_items_decision_status", "items", _task(status="final")),
     ("ck_items_decision_status", "items", _task(status="decided")),

@@ -147,19 +147,26 @@ test.describe("the real Home pages", () => {
     const text = panel.locator(
       `[id="${await more.getAttribute("aria-controls")}"]`,
     );
+    // The lines of text above the cut, each paragraph's in whole lines, and the gap.
     const measured = () =>
       text.evaluate((el) => {
-        const style = getComputedStyle(el);
-        const [first, second] = el.querySelectorAll("p");
+        const line = Number.parseFloat(getComputedStyle(el).lineHeight);
+        const end = el.getBoundingClientRect().top + el.clientHeight;
+        const paragraphs = [...el.querySelectorAll("p")];
+        const shown = paragraphs.map((p) => {
+          const { top, bottom } = p.getBoundingClientRect();
+          return Math.max(0, Math.min(end, bottom) - top) / line;
+        });
+        const [first, second] = paragraphs;
         return {
-          height: el.clientHeight / Number.parseFloat(style.lineHeight),
+          lines: shown.reduce((sum, n) => sum + n, 0),
+          whole: shown.every(Number.isInteger),
           gap:
-            (second.getBoundingClientRect().top -
-              first.getBoundingClientRect().bottom) /
-            Number.parseFloat(style.fontSize),
+            second.getBoundingClientRect().top -
+            first.getBoundingClientRect().bottom,
         };
       });
-    expect(await measured()).toEqual({ height: 10, gap: 0.75 });
+    expect(await measured()).toEqual({ lines: 10, whole: true, gap: 16 });
 
     const scroller = panel.locator(".overflow-y-auto");
     const box = text.locator("..");

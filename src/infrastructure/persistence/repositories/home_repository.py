@@ -157,7 +157,6 @@ class ItemRepository(_HomeRepository[Item, ItemModel]):
             target=optional_date(model.target),
             firm_due=optional_date(model.firm_due),
             firm_due_set_by_party_id=optional_uuid(model.firm_due_set_by_party_id),
-            miss_cost=model.miss_cost,
             lead_time_days=model.lead_time_days,
             area_key=model.area_key,
             shared_with=_maybe(model.shared_with, SHARED_WITH, "sharing"),
@@ -191,7 +190,6 @@ class ItemRepository(_HomeRepository[Item, ItemModel]):
             target=optional_iso(entity.target),
             firm_due=optional_iso(entity.firm_due),
             firm_due_set_by_party_id=optional_str(entity.firm_due_set_by_party_id),
-            miss_cost=entity.miss_cost,
             lead_time_days=entity.lead_time_days,
             area_key=entity.area_key,
             shared_with=entity.shared_with,
@@ -667,8 +665,10 @@ class ChangeRepository(_HomeRepository[Change, ChangeModel]):
         )
 
     async def last_change_times(self) -> dict[UUID, datetime]:
-        stmt = select(ChangeModel.record_id, func.max(ChangeModel.at)).group_by(
-            ChangeModel.record_id
+        stmt = (
+            select(ChangeModel.record_id, func.max(ChangeModel.at))
+            .where(ChangeModel.channel != "migration")
+            .group_by(ChangeModel.record_id)
         )
         rows = (await self._session.execute(stmt)).all()
         return {UUID(r[0]): datetime.fromisoformat(r[1]) for r in rows}

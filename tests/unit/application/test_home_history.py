@@ -158,13 +158,27 @@ def test_fields_that_go_together_read_as_one_sentence() -> None:
     assert _said(
         _change("firm_due", None, "2026-12-20"),
         _change("firm_due_set_by_party_id", None, str(OAK)),
-        _change("miss_cost", None, "a late fee"),
-    ) == [("Firm due set to Dec 20, set by Oak Fence Co; a miss costs a late fee",)]
+    ) == [("Firm due set to Dec 20, set by Oak Fence Co",)]
     assert _said(
         _change("firm_due", "2026-12-20", None),
         _change("firm_due_set_by_party_id", str(OAK), None),
-        _change("miss_cost", "a late fee", None),
     ) == [("Firm due removed (was Dec 20)",)]
+
+
+def test_a_past_change_to_a_field_items_no_longer_have_reads_as_plain_words() -> None:
+    assert _said(
+        _change("firm_due", None, "2026-12-20"),
+        _change("firm_due_set_by_party_id", None, str(OAK)),
+        _change("miss_cost", None, "a late fee"),
+    ) == [("Firm due set to Dec 20, set by Oak Fence Co", "If missed: a late fee")]
+    assert _said(_change("miss_cost", "a late fee", None)) == [
+        ("If missed: none (was a late fee)",)
+    ]
+    reviewed = review_words(
+        WORDS,
+        AgentWrite((_agent("miss_cost", None, "a late fee"),), made=False, moved=()),
+    )
+    assert reviewed.words == "If missed: a late fee"
 
 
 @pytest.mark.parametrize(

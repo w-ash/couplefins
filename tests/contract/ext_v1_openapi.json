@@ -183,7 +183,8 @@
           "chat",
           "mcp",
           "notice",
-          "import"
+          "import",
+          "migration"
         ],
         "type": "string"
       },
@@ -847,17 +848,6 @@
               }
             ]
           },
-          "miss_cost": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Miss Cost"
-          },
           "notes": {
             "title": "Notes",
             "type": "string"
@@ -1052,7 +1042,6 @@
           "target",
           "firm_due",
           "firm_due_set_by",
-          "miss_cost",
           "lead_time_days",
           "start",
           "finish",

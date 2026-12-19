@@ -14,4 +14,5 @@ export const Channel = {
   mcp: 'mcp',
   notice: 'notice',
   import: 'import',
+  migration: 'migration',
 } as const;

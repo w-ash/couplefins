@@ -81,7 +81,8 @@ _ActorKindValues = Literal["person", "agent", "import", "system"]
 type ActorKind = _ActorKindValues
 ACTOR_KINDS: tuple[ActorKind, ...] = get_args(_ActorKindValues)
 
-_ChannelValues = Literal["web", "chat", "mcp", "notice", "import"]
+# ``migration``: a change a migration made.
+_ChannelValues = Literal["web", "chat", "mcp", "notice", "import", "migration"]
 type Channel = _ChannelValues
 CHANNELS: tuple[Channel, ...] = get_args(_ChannelValues)
 
@@ -118,8 +119,8 @@ def parse_ref(text: str) -> int | None:
 # Fields set and cleared together (rule 5), each set with the rule it keeps.
 TIED_FIELDS: Final[tuple[tuple[tuple[str, ...], str], ...]] = (
     (
-        ("firm_due", "firm_due_set_by_party_id", "miss_cost"),
-        "A firm due names who set it and what a miss costs",
+        ("firm_due", "firm_due_set_by_party_id"),
+        "A firm due names who set it",
     ),
     (
         ("waiting_on_party_id", "asked_on"),
@@ -134,8 +135,8 @@ class Item:
 
     A project has no parent and every other item has one, so every chain ends at a
     project (rule 3). Only projects and decisions have an owner; tasks and options take
-    their parent's. A firm due names who set it and what a miss costs, and waiting names
-    the date asked (rule 5). A decision with a firm due has a fallback option (rule 6).
+    their parent's. A firm due names who set it, and waiting names the date asked
+    (rule 5). A decision with a firm due has a fallback option (rule 6).
     """
 
     id: UUID
@@ -152,7 +153,6 @@ class Item:
     target: date | None = None
     firm_due: date | None = None
     firm_due_set_by_party_id: UUID | None = None
-    miss_cost: str | None = None
     lead_time_days: int | None = None
     area_key: str | None = None
     shared_with: SharedWith | None = None
@@ -472,6 +472,18 @@ class Phase:
             raise ValueError(f"A position is 0 to {POSITION_MAX}")
         if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
             raise ValueError("A phase ends on or after the day it starts")
+
+
+def finished_phases(items: Iterable[Item]) -> frozenset[UUID]:
+    """The phases done with: a project names each, and each project in it is closed
+    (``CLOSED_STATUSES``). A phase no project names is not finished."""
+    closed: dict[UUID, bool] = {}
+    for i in items:
+        if i.phase_id is not None:
+            closed[i.phase_id] = closed.get(i.phase_id, True) and (
+                i.status in CLOSED_STATUSES
+            )
+    return frozenset(phase for phase, done in closed.items() if done)
 
 
 def fold_name(name: str) -> str:

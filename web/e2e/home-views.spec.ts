@@ -172,7 +172,7 @@ for (const vp of DESKTOP) {
       await page.getByRole("menuitemradio", { name: "Status" }).click();
       const group = (label: string) =>
         page.locator("tbody", { has: groupHeader(page, label) });
-      await expect(group("After a step")).toContainText(t("Pour the pad"));
+      await expect(group("Blocked")).toContainText(t("Pour the pad"));
       await expect(group("Ready")).toContainText(t("Fence quote"));
       await shoot(page, "place", vp.name);
 

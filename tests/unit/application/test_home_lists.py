@@ -113,7 +113,11 @@ CHOSEN = make_item(
 ITEMS = (ROOF, LATE, WAITING, COLOUR, CHOSEN)
 
 
-def _uow(items: Sequence[Item] = ITEMS, blockers: Sequence[Blocker] = ()) -> AsyncMock:
+def _uow(
+    items: Sequence[Item] = ITEMS,
+    blockers: Sequence[Blocker] = (),
+    phases: Sequence[Phase] = (MOVE_IN, LATER),
+) -> AsyncMock:
     return make_home_uow(
         [ALICE, BOB],
         NOW,
@@ -129,7 +133,7 @@ def _uow(items: Sequence[Item] = ITEMS, blockers: Sequence[Blocker] = ()) -> Asy
             )
         ],
         blockers=blockers,
-        phases=[MOVE_IN, LATER],
+        phases=list(phases),
         parties=[SUMMIT],
         places=[KITCHEN, SINK],
         item_places=[ItemPlace(id=uuid4(), item_id=WAITING.id, place_id=SINK.id)],
@@ -137,9 +141,11 @@ def _uow(items: Sequence[Item] = ITEMS, blockers: Sequence[Blocker] = ()) -> Asy
 
 
 async def _sheet(
-    items: Sequence[Item] = ITEMS, blockers: Sequence[Blocker] = ()
+    items: Sequence[Item] = ITEMS,
+    blockers: Sequence[Blocker] = (),
+    phases: Sequence[Phase] = (MOVE_IN, LATER),
 ) -> Sheet:
-    return Sheet(await read_home(_uow(items, blockers), NOW), ALICE.id)
+    return Sheet(await read_home(_uow(items, blockers, phases), NOW), ALICE.id)
 
 
 async def _specs(s: Sheet) -> dict[str, tuple[ListSpec[Any], Sequence[Any]]]:
@@ -228,6 +234,64 @@ async def test_phase_groups_meta_is_dates_and_no_phase_only_with_rows() -> None:
         "Move-in",
         "Later",
         "No phase",
+    ]
+
+
+SOMEDAY = Phase(id=uuid4(), name="Someday", position=2)
+
+
+def _in_later(title: str, status: str, **fields: Any) -> Item:
+    return make_item(
+        type="project",
+        title=title,
+        parent_id=None,
+        phase_id=LATER.id,
+        status=status,
+        owner_person_id=BOB.id,
+        created_at=MADE,
+        **fields,
+    )
+
+
+async def test_a_finished_phase_shows_only_with_rows() -> None:
+    """Later's projects are all done or dropped: it leaves Open and Mine, and shows on
+    Done with its project. Someday has no project, so it shows for one to be added."""
+    shed = _in_later("Shed", "done")
+    path = _in_later("Path", "dropped")
+    gate = make_item(title="Hang the gate", parent_id=shed.id, status="done")
+    s = await _sheet((*ITEMS, shed, path, gate), phases=(MOVE_IN, LATER, SOMEDAY))
+    specs = await _specs(s)
+
+    def groups(kind: str, **params: str) -> list[tuple[str, int, str | None]]:
+        spec, records = specs[kind]
+        read = _read(spec, records, **params)
+        return [(g.label, g.count, g.add_label) for g in read.groups]
+
+    shown = [("Move-in", 1, "Add project"), ("Someday", 0, "Add project")]
+    assert groups("projects") == shown
+    assert groups("projects", view="mine") == shown
+    assert groups("projects", view="done", group="phase") == [
+        ("Move-in", 0, "Add project"),
+        ("Later", 1, "Add project"),
+        ("Someday", 0, "Add project"),
+    ]
+    assert [g[0] for g in groups("tasks", group="phase")] == ["Move-in", "Someday"]
+    assert [g[:2] for g in groups("tasks", view="done", group="phase")] == [
+        ("Move-in", 0),
+        ("Later", 1),
+        ("Someday", 0),
+    ]
+
+
+async def test_a_phase_with_a_project_still_to_do_shows_without_rows() -> None:
+    """Later holds a done project and one on hold, Bob's: Alice's Mine view has no row
+    in it, and it still shows."""
+    held = _in_later("Pond", "on_hold")
+    s = await _sheet((*ITEMS, _in_later("Shed", "done"), held))
+    spec, records = (await _specs(s))["projects"]
+    assert [(g.label, g.count) for g in _read(spec, records, view="mine").groups] == [
+        ("Move-in", 1),
+        ("Later", 0),
     ]
 
 
@@ -951,7 +1015,7 @@ async def test_waits_on_names_the_step_alone_when_the_status_says_after_a_step()
     spec, records = (await _specs(s))["tasks"]
     read = _read(spec, records)
     behind = _row(read, "Paint the trim")
-    assert behind.cells["status"].text == "After a step"
+    assert behind.cells["status"].text == "Blocked"
     assert behind.cells["waits"].text == "Patch the holes"
     on_hold = _row(read, "Sand the deck")
     assert on_hold.cells["status"].text == "On hold"

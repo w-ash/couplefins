@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from src.application.use_cases.home.first_view import Line
 from src.application.use_cases.home.history import History
@@ -107,7 +107,6 @@ class ItemValues(BaseModel):
     target: date | None = None
     firm_due: date | None = None
     firm_due_set_by_party_id: UUID | None = None
-    miss_cost: str | None = None
     lead_time_days: int | None = None
     area_key: str | None = None
     shared_with: SharedWith | None = None
@@ -122,7 +121,10 @@ class ItemValues(BaseModel):
 
 
 class ItemFields(ItemValues):
-    """Fields a form may set, within their limits; only those sent change."""
+    """Fields a form may set, within their limits; only those sent change. Any other
+    field is refused."""
+
+    model_config = ConfigDict(extra="forbid")
 
     title: str | None = Field(default=None, min_length=1, max_length=300)
     lead_time_days: int | None = Field(default=None, ge=0)

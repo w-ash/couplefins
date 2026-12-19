@@ -385,7 +385,6 @@ def _item_tree(seed: Seed, n_items: int) -> None:
             fields |= {
                 "firm_due": seed.day(0, 90),
                 "firm_due_set_by_party_id": rng.choice(parties),
-                "miss_cost": "We lose the booking",
             }
         fields |= {
             "expect_by": seed.day(-20, 60) if seed.chance(0.3) else None,
@@ -409,7 +408,6 @@ def _item_tree(seed: Seed, n_items: int) -> None:
             made.row |= {
                 "firm_due": seed.day(5, 60),
                 "firm_due_set_by_party_id": rng.choice(parties),
-                "miss_cost": "The crew moves on",
                 "fallback_option_id": made.children[0].id,
             }
 

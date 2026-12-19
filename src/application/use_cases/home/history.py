@@ -44,7 +44,8 @@ _FIELD_LABELS: Final[Mapping[str, str]] = {
     "waiting_on_party_id": "Waiting on",
     "expect_by": "Expected by",
     "firm_due_set_by_party_id": "Firm due set by",
-    "miss_cost": "A miss costs",
+    # Items no longer have it: past changes to it read as plain words.
+    "miss_cost": "If missed",
     "lead_time_days": "Lead time (days)",
     "area_key": "Area",
     "decided_by": "Who decides",
@@ -133,7 +134,6 @@ _CARRIED: Final[Mapping[str, str]] = {
     "asked_on": "waiting_on_party_id",
     "status": "merged_into_id",
     "firm_due_set_by_party_id": "firm_due",
-    "miss_cost": "firm_due",
 } | {
     f"{kind}{suffix}": kind
     for kind in DATE_KINDS
@@ -266,8 +266,7 @@ class LogWords:
 
     def _beside(self, field: str, write: Mapping[str, Change]) -> str:
         """What the write's other changes add to a field's sentence (``_CARRIED``): the
-        day an ask was made, who set a firm due and what a miss costs, or a date's
-        source."""
+        day an ask was made, who set a firm due, or a date's source."""
 
         def also(other: str) -> str | None:
             change = write.get(other)
@@ -281,10 +280,8 @@ class LogWords:
             asked = also("asked_on")
             return f", asked {asked}" if asked else ""
         if field == "firm_due":
-            by, cost = also("firm_due_set_by_party_id"), also("miss_cost")
-            return (f", set by {by}" if by else "") + (
-                f"; a miss costs {cost}" if cost else ""
-            )
+            by = also("firm_due_set_by_party_id")
+            return f", set by {by}" if by else ""
         source = also(f"{field}_source")
         return f" ({source})" if source else ""
 
@@ -297,7 +294,7 @@ _SENTENCES: Final[Mapping[str, tuple[str, str]]] = {
     "place": ("Place added: {}", "Place removed: {}"),
     "capture": ("Filed from the Inbox: {}", "Filing undone: {}"),
     "firm_due_set_by_party_id": ("Firm due now set by {}", "Firm due set by no one"),
-    "miss_cost": ("A miss now costs {}", "A miss no longer costs {}"),
+    "miss_cost": ("If missed: {}", "If missed: none (was {})"),
     "merged_into_id": ("Merged into {}", "No longer merged into {}"),
 }
 

@@ -99,7 +99,7 @@ function setup({
   };
 }
 
-// Every text is 30 lines tall, so every notes folds.
+// Every paragraph is 30 lines tall, so every notes folds.
 fakeTextLines(() => 30);
 
 const heading = (name: string) =>

@@ -305,6 +305,11 @@ git checkout v1.19.3 && fly deploy --ha=false
 The downgrade reverses 0032 and brings back the priority-list tables empty. It loses
 only the priority-list change rows, which 0031 already removed.
 
+Downgrading past 0034 (v1.20.2.1) puts each `miss_cost` back from the changes 0034
+wrote, takes its line out of the notes, and deletes those changes. An item whose firm due
+was cleared since keeps the line in its notes, and an item with a firm due and no value
+gets an empty one, so v1.20.2 reads every item with nothing set by hand.
+
 ## Configuration reference
 
 Non-secret values live in `fly.toml`'s `[env]` and are versioned with the code:

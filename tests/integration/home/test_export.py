@@ -18,7 +18,7 @@ from tests.integration.home._home import HomeApi, agent_changes, sync_token
 ITEM_KEYS = [
     "ref", "former_ids", "title", "type", "status", "state", "flags", "owner", "parent",
     "blocked_by", "places", "doer", "waiting_on", "asked_on", "expect_by", "target",
-    "firm_due", "firm_due_set_by", "miss_cost", "lead_time_days", "start", "finish",
+    "firm_due", "firm_due_set_by", "lead_time_days", "start", "finish",
     "booked", "started", "starts_after", "forecast", "health", "undated", "decide_by",
     "area", "area_key", "shared_with", "pick", "decided_by", "outcome", "merged_into",
     "phase", "priority", "position", "notes", "created_at",

@@ -76,6 +76,7 @@ _FIELD_ORDER: Final = (*fields_dict(Item), "capture", "former_ids")
 # Changes an undo of the write does not set back: a filing reopens its capture, and
 # former IDs move back only with the unmerge of the item merged in.
 _NOT_RESTORED: Final = frozenset({"capture", "former_ids"})
+_GONE_FIELD: Final = "This change set a field items no longer have: it cannot be undone"
 
 
 def parse_field(field: str, text: str | None) -> object:
@@ -130,6 +131,12 @@ class _Undo:
     filed: tuple[Change, Capture] | None
     moved: tuple[Moved, ...]
     refile: tuple[Change, Capture] | None = None
+
+
+def _sets_gone_field(write: tuple[Change, ...]) -> bool:
+    """Whether the write changed a field items no longer have, which no undo sets back.
+    A write that made its item undoes by dropping it, so it never does."""
+    return not makes_record(write) and any(c.field not in _FIELD_ORDER for c in write)
 
 
 def _restore(
@@ -363,6 +370,8 @@ async def undo_change(
     item = await require_item_for_update(uow, change.record_id)
     items = {i.id: i for i in await uow.items.list_all()}
     write = await _write_of(uow, item, change)
+    if _sets_gone_field(write):
+        raise ValidationError(_GONE_FIELD)
     undo = await _undo_of(uow, write, item)
     person = ctx.actor.person_id
     only_filed = undo.filed[1] if undo.filed and not undo.restore else None
@@ -491,8 +500,18 @@ def handling(changes: Iterable[Change]) -> Change | None:
 
 
 def in_field_order(write: Iterable[Change]) -> tuple[Change, ...]:
-    """A write to an item, its fields in the order the item declares them."""
-    return tuple(sorted(write, key=lambda c: _FIELD_ORDER.index(c.field)))
+    """A write to an item, its fields in the order the item declares them; a field
+    items no longer have comes last."""
+    return tuple(
+        sorted(
+            write,
+            key=lambda c: (
+                _FIELD_ORDER.index(c.field)
+                if c.field in _FIELD_ORDER
+                else len(_FIELD_ORDER)
+            ),
+        )
+    )
 
 
 def reviews_agent_write(
@@ -537,6 +556,8 @@ async def agent_write(
     """An agent's write, with what it set that changed since (``moved``)."""
     first = write[0]
     if first.record_kind == ITEM and first.record_id in items:
+        if _sets_gone_field(write):
+            return AgentWrite(write, made=False, moved=(), undoable=False)
         item = items[first.record_id]
         return AgentWrite(
             write, makes_record(write), (await _undo_of(uow, write, item)).moved

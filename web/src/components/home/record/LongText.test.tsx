@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { fakeTextLines } from "@/test/home/text-lines";
+import { fakeTextLines, LINE } from "@/test/home/text-lines";
 import { LongText } from "./LongText";
 
 let lines = 0;
@@ -26,7 +26,13 @@ describe("LongText", () => {
     expect(button()).toBeNull();
   });
 
-  it("folds a text over 12 lines, its button collapsed and naming the text", () => {
+  it("counts the lines of text, not the space between paragraphs: 10 lines in 5 paragraphs show whole", () => {
+    lines = 2;
+    render(<LongText text={"One.\nTwo.\nThree.\nFour.\nFive."} />);
+    expect(button()).toBeNull();
+  });
+
+  it("folds a text over 12 lines to its first 10, its button collapsed and naming the text", () => {
     lines = 13;
     const { container } = render(<LongText text="Thirteen lines." />);
     const toggle = button();
@@ -36,7 +42,8 @@ describe("LongText", () => {
       `[id="${toggle?.getAttribute("aria-controls")}"]`,
     );
     expect(text).toHaveTextContent("Thirteen lines.");
-    expect(text).toHaveClass("max-h-[10lh]", "overflow-hidden");
+    expect(text).toHaveClass("overflow-hidden");
+    expect(text).toHaveStyle({ maxHeight: `${10 * LINE}px` });
   });
 
   it("shows all on Show more and folds again on Show less, the focus left on the button", () => {
@@ -50,13 +57,14 @@ describe("LongText", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(toggle).toHaveTextContent("Show less");
-    expect(text).not.toHaveClass("max-h-[10lh]");
+    expect(text).not.toHaveClass("overflow-hidden");
+    expect(text).not.toHaveStyle({ maxHeight: `${10 * LINE}px` });
     expect(toggle).toHaveFocus();
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveTextContent("Show more");
-    expect(text).toHaveClass("max-h-[10lh]");
+    expect(text).toHaveStyle({ maxHeight: `${10 * LINE}px` });
     expect(toggle).toHaveFocus();
   });
 });

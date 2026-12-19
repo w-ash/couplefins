@@ -67,7 +67,6 @@ UPDATABLE: Final = frozenset({
     "target",
     "firm_due",
     "firm_due_set_by_party_id",
-    "miss_cost",
     "lead_time_days",
     "area_key",
     "shared_with",

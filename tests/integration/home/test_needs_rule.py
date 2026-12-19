@@ -33,7 +33,7 @@ async def _seed(home: HomeApi) -> dict[str, str]:
     sink = await home.create(
         "task", "Fit the sink", kitchen, doer_party_id=ace,
         waiting_on_party_id=ace, asked_on=day(-3),
-        firm_due=day(-7), firm_due_set_by_party_id=ace, miss_cost="a fee",
+        firm_due=day(-7), firm_due_set_by_party_id=ace,
     )  # fmt: skip
     assert (await home.add_blocker(sink, tiles)).status_code == 201
     await home.create("task", "Paint the walls", kitchen)

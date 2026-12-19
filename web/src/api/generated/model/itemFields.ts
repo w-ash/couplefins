@@ -10,7 +10,8 @@ import type { Priority } from './priority.ts';
 import type { SharedWith } from './sharedWith.ts';
 
 /**
- * Fields a form may set, within their limits; only those sent change.
+ * Fields a form may set, within their limits; only those sent change. Any other
+ * field is refused.
  */
 export interface ItemFields {
   title?: string | null;
@@ -23,7 +24,6 @@ export interface ItemFields {
   target?: string | null;
   firm_due?: string | null;
   firm_due_set_by_party_id?: string | null;
-  miss_cost?: string | null;
   lead_time_days?: number | null;
   area_key?: string | null;
   shared_with?: SharedWith | null;

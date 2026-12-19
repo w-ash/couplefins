@@ -29,7 +29,6 @@ export interface ExportItem {
   target: string | null;
   firm_due: string | null;
   firm_due_set_by: PartyRef | null;
-  miss_cost: string | null;
   lead_time_days: number | null;
   start: ExportDate | null;
   finish: ExportDate | null;

@@ -6,8 +6,8 @@ plain write may move it to (``may_move``); who does a task takes a party; a proj
 owner a person, its phase a phase, its priority a priority; a title takes text. A date
 on an item (a target) needs a why; one of its dates (start, finish, booked) needs a why
 and a source. A value the record takes from elsewhere (a task's project, owner, or
-phase), or that is not one value (a firm due names who set it and what a miss costs;
-a decision's decide-by is computed), is not edited in the cell.
+phase), or that is not one value (a firm due names who set it; a decision's decide-by
+is computed), is not edited in the cell.
 """
 
 from collections.abc import Mapping, Sequence
@@ -80,7 +80,7 @@ _TASK_STATES: Final[Mapping[ItemState, tuple[str, Tone]]] = {
     "underway": ("Underway", "primary"),
     "waiting": ("Waiting", "warning"),
     "late": ("Late", "destructive"),
-    AFTER_A_STEP: ("After a step", _MUTED),
+    AFTER_A_STEP: ("Blocked", _MUTED),
     "inactive": ("Waits on a choice", _MUTED),
     "decided": ("Chosen", "primary"),
 }
@@ -91,7 +91,7 @@ _PROJECT_STATES: Final[Mapping[ItemState, tuple[str, Tone]]] = {
 _DECISION_STATES: Final[Mapping[ItemState, tuple[str, Tone]]] = {
     "open": ("To decide", "warning"),
     "late": ("Late", "destructive"),
-    AFTER_A_STEP: ("After a step", _MUTED),
+    AFTER_A_STEP: ("Blocked", _MUTED),
     "final": ("Decided", "primary"),
 }
 YOUR_MOVE: Final = "Your move"
@@ -542,7 +542,7 @@ def firm_due_cell(s: Sheet, item: Item) -> Cell:
     setter = party_name(s.read, item.firm_due_set_by_party_id)
     return evolve(
         day_cell(item.firm_due, s.today, late=passed(s, item, item.firm_due)),
-        title=f"Set by {setter}; a miss costs {item.miss_cost}",
+        title=f"Set by {setter}",
     )
 
 
@@ -552,8 +552,8 @@ def waits_cell(s: Sheet, item: Item, who: UUID | None) -> Cell:
     the row's Who cell shows). Never empty while it waits."""
     after = s.words.after(item)
     if after is not None:
-        # The status of a row behind a step says so ("After a step"): the cell then
-        # names the step alone.
+        # The status of a row behind a step says so ("Blocked"): the cell then names
+        # the step alone.
         return item_cell(s, after, after=s.read.views[item.id].state != AFTER_A_STEP)
     if item.waiting_on_party_id is None:
         return Cell()

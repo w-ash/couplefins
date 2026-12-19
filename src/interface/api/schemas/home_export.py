@@ -4,9 +4,9 @@ Every record has fixed keys in a fixed order; a key is null when unset, never le
 Records are sorted by ref (items) or by id (the rest), so a copy diffs cleanly. Linked
 items are ref plus name, so one line of the copy answers a search. History is only in
 ``changes``; current records hold no old values. The home records have no money field and no
-item whose job is to hold a number. Free text (a decision's outcome, a miss cost, notes,
-a change's old and new values) is kept as written and may quote an amount: that is
-history, never a source for a figure.
+item whose job is to hold a number. Free text (a decision's outcome, notes, a change's
+old and new values) is kept as written and may quote an amount: that is history, never a
+source for a figure.
 """
 
 from datetime import date, datetime
@@ -91,7 +91,6 @@ class ExportItem(BaseModel):
     target: date | None
     firm_due: date | None
     firm_due_set_by: PartyRef | None
-    miss_cost: str | None
     lead_time_days: int | None
     start: ExportDate | None
     finish: ExportDate | None
@@ -268,7 +267,6 @@ class _Builder:
             target=item.target,
             firm_due=item.firm_due,
             firm_due_set_by=self.party(item.firm_due_set_by_party_id),
-            miss_cost=item.miss_cost,
             lead_time_days=item.lead_time_days,
             start=self.date(item.id, "start"),
             finish=self.date(item.id, "finish"),

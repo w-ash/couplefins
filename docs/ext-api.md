@@ -222,9 +222,9 @@ every write but `file_capture` needs `source`; `item` is a ref (`W-12`) or a for
 `fields.title`; `fields.status` too). `fields` and `changes`
 take these fields: `title`, `status`, `owner_person_id`, `doer_party_id`,
 `waiting_on_party_id`, `asked_on`, `expect_by`, `target`, `firm_due`,
-`firm_due_set_by_party_id`, `miss_cost`, `lead_time_days`, `area_key`, `shared_with`,
-`notes`, `pick`, `decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, `phase_id`,
-`priority`, `position`. A type or a parent moves with `move_item`; a merge is not a
+`firm_due_set_by_party_id`, `lead_time_days`, `area_key`, `shared_with`, `notes`, `pick`,
+`decided_by`, `outcome`, `fallback_option_id`, `replaces_id`, `phase_id`, `priority`,
+`position`. A type or a parent moves with `move_item`; a merge is not a
 field here, and any other name is refused as unknown.
 
 `agent_label` is optional: a short name the agent gives itself, 1 to 40 letters, digits,
@@ -499,6 +499,23 @@ A project's, decision's, or option's `url` and every `undo_url` are as before. D
 in tool replies and the export stay ISO (`YYYY-MM-DD`), as before. A client that took a
 task's project from its `url` follows its `parent` up instead.
 
+Before and after v1.20.2.1, for the authors of the sync job and the agents on this
+endpoint (none sends or reads the field in code):
+
+- Before: an item had `miss_cost`, what missing its firm due costs: in the export's
+  items, as a field of `add_item`'s `fields` and `update_item`'s `changes`, and in a
+  write's reply when the write set it. A firm due needed who set it and what a miss
+  costs.
+- After: the field is gone from the export and every reply, and a write that names it
+  is refused as unknown (`VALIDATION_ERROR`, path `changes.miss_cost` or
+  `fields.miss_cost`). A firm due needs who set it. Each value an item held was
+  appended to its notes on a new line, "If the firm due is missed: …", recorded as a
+  notes change by the system (actor kind `system`, channel `migration`), so the version
+  moved once. A past change to the field stays in the log and the export as written.
+- Added: a change's `channel` can be `migration`, a change a migration made; the export
+  and the OpenAPI document list it. A client that checks the channel against a fixed
+  set adds it.
+
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,
 `on_hold`, `done`, and `dropped`, and a new item starts `proposed`, `open`, or `on_hold`
@@ -537,8 +554,8 @@ hold"), `state`, `flags`, `owner` (`{person_id, name}`, inherited from the item'
 or decision), `parent` (`{ref, name}`), `blocked_by` (`[{ref, name}]`), `places`
 (`[{id, name}]`), `doer` and `waiting_on` (`{id, name, person_ids}`), `asked_on`,
 `expect_by`, `target`, `firm_due`, `firm_due_set_by` (`{id, name, person_ids}`),
-`miss_cost`, `lead_time_days`, `start`, `finish`, `booked`, `started` (each `{value,
-source, confirmed_on}`), `starts_after`, `forecast`, `health`, `undated`, `decide_by`,
+`lead_time_days`, `start`, `finish`, `booked`, `started` (each `{value, source,
+confirmed_on}`), `starts_after`, `forecast`, `health`, `undated`, `decide_by`,
 `area` (inherited), `area_key` (its own), `shared_with`, `pick`, `decided_by`, `outcome`,
 `merged_into` (`{ref, name}`), `phase` (`{id, name}`, a project's), `priority`,
 `position`, `notes`, `created_at`.
@@ -583,8 +600,8 @@ sets, listed in the OpenAPI document. `record_kind` is what `record_id` names: `
 `blocker`, `item_date`, `item_place`, `party`, `place`, `phase`, or `capture`.
 
 Home has no money field and no item whose job is to hold a number. Free text (a
-decision's outcome, a miss cost, notes, a change's old and new values) is kept as
-written and may quote an amount: that is history, never a source for a figure.
+decision's outcome, notes, a change's old and new values) is kept as written and may
+quote an amount: that is history, never a source for a figure.
 
 Differences from the sync client's assumed shapes:
 
@@ -592,9 +609,8 @@ Differences from the sync client's assumed shapes:
   it, not capitalized words.
 - A party reference is `{id, name, person_ids}`: parties have ids, not refs.
 - Extra keys beyond the assumed ones: `flags`, `blocked_by`, `places`, `firm_due_set_by`,
-  `miss_cost`, `lead_time_days`, `starts_after`, `forecast`, `health`, `undated`,
-  `decide_by`, `area`, `area_key`, `pick`, `decided_by`, `outcome`, `merged_into`, `notes`,
-  `created_at`.
+  `lead_time_days`, `starts_after`, `forecast`, `health`, `undated`, `decide_by`, `area`,
+  `area_key`, `pick`, `decided_by`, `outcome`, `merged_into`, `notes`, `created_at`.
 
 ## Read API v1 (v1.17.6)
 
