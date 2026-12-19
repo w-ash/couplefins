@@ -3,11 +3,22 @@
 from typing import Any
 from uuid import UUID
 
+from attrs import asdict
 from httpx import AsyncClient, Response
+from pydantic_core import to_jsonable_python
 
 from src.application.chat.pending_actions import PendingAction, pending_action_store
 from src.application.chat.protocols import ToolContext
 from src.application.runner import execute_use_case
+from src.application.use_cases.home.first_view import FirstView, first_view
+from src.application.use_cases.home.history import (
+    ReviewedWrite,
+    log_words,
+    review_words,
+)
+from src.application.use_cases.home.reads import HomeRead, read_home
+from src.application.use_cases.home.undo import agent_changes_for
+from src.domain.entities.home import Item
 from src.domain.entities.person import Person
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from tests.fixtures.fake_llm_client import make_tool_context
@@ -87,7 +98,7 @@ class HomeApi:
         )
 
     async def get_all(self) -> dict[str, Any]:
-        return await self.get("/all")
+        return await read_all()
 
     async def items(self) -> dict[str, dict[str, Any]]:
         """Every item in the home read, by id."""
@@ -100,6 +111,74 @@ class HomeApi:
         """An item's ref, from the change that gave it one (pages never show it)."""
         found = [c for c in await self.history(item_id) if c["field"] == "ref"]
         return found[0]["new_value"]
+
+
+def _item(read: HomeRead, item: Item) -> dict[str, Any]:
+    """The item's stored fields, its computed state, its dates, and its links."""
+    view = read.views[item.id]
+    settled = read.settled.get(item.id)
+    return asdict(item) | {
+        "state": view.state,
+        "flag": view.note,
+        "health": view.health,
+        "forecast": view.forecast,
+        "undated": view.undated,
+        "decide_by": view.decide_by,
+        "starts_after": view.starts_after,
+        "resolved": item.is_resolved,
+        "settled_by": settled.settled_by if settled else [],
+        "dates": [
+            asdict(d, filter=lambda a, _: a.name not in {"id", "item_id"})
+            for d in read.home.dates.get(item.id, {}).values()
+        ],
+        "blocker_ids": [b.blocker_id for b in read.blockers if b.item_id == item.id],
+        "place_ids": [p.place_id for p in read.item_places if p.item_id == item.id],
+    }
+
+
+async def read_all() -> dict[str, Any]:
+    """Every current item with its computed state, and the active blockers, parties,
+    and places, as JSON values, from the read every Home page builds on."""
+    read = await execute_use_case(read_home)
+    return to_jsonable_python(
+        {
+            "items": [_item(read, i) for i in read.items.values()],
+            "blockers": read.blockers,
+            "parties": list(read.parties.values()),
+            "places": list(read.places.values()),
+        },
+        fallback=asdict,
+    )
+
+
+async def agent_changes(person_id: str) -> list[dict[str, Any]]:
+    """The agent writes the person reviews, newest first, as JSON values: ``id`` is the
+    first change's, the one its undo names."""
+
+    async def reviewed(uow: UnitOfWorkProtocol) -> list[ReviewedWrite]:
+        words = await log_words(uow)
+        writes = await agent_changes_for(uow, UUID(person_id))
+        return [review_words(words, w) for w in writes]
+
+    return to_jsonable_python(
+        [
+            {
+                "id": r.write.changes[0].id,
+                "made": r.write.made,
+                "undoable": r.write.undoable,
+                "words": r.words,
+                "author": r.author,
+                "changes": r.write.changes,
+                "moved": r.moved,
+            }
+            for r in await execute_use_case(reviewed)
+        ],
+        fallback=asdict,
+    )
+
+
+async def first_view_of(person_id: str) -> FirstView:
+    return await execute_use_case(first_view, UUID(person_id))
 
 
 async def read_history(

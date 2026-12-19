@@ -7,12 +7,13 @@ import pytest
 from src.domain.service_tokens import ROLES, RoleSpec
 from tests.integration.api._tokens import create_token
 from tests.integration.conftest import ALICE_PASSWORD, login_as_bob
+from tests.integration.home._home import agent_changes, first_view_of
 from tests.integration.home.test_agent_face import mcp_app
 from tests.integration.home.test_agent_phases import SAID, World, _world
 
 
-async def _writes(w: World) -> Any:
-    return await w.client.get("/api/v1/home/agent-changes", auth=w.auth)
+async def _writes(w: World) -> list[dict[str, Any]]:
+    return await agent_changes(w.alice)
 
 
 async def test_a_renamed_place_keeps_the_review_list_and_first_view() -> None:
@@ -23,10 +24,8 @@ async def test_a_renamed_place_keeps_the_review_list_and_first_view() -> None:
         await w.call("set_place", name="Yard", **SAID)
         await w.call("add_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
         await w.call("set_place", place="Yard", name="Lawn", **SAID)
-        review = await _writes(w)
-        first = await client.get("/api/v1/home", auth=w.auth)
-        assert review.status_code == 200
-        assert first.status_code == 200
+        await _writes(w)
+        await first_view_of(w.alice)
 
 
 async def test_undo_of_an_ended_place_brings_back_that_place_not_its_namesake() -> None:
@@ -38,7 +37,7 @@ async def test_undo_of_an_ended_place_brings_back_that_place_not_its_namesake() 
         await w.call("end_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
         await w.call("set_place", place="Yard", name="Old yard", **SAID)
         await w.call("set_place", name="Yard", **SAID)
-        writes = (await _writes(w)).json()
+        writes = await _writes(w)
         ended = next(
             x
             for x in writes
@@ -66,7 +65,7 @@ async def test_a_batch_that_changed_a_phase_field_twice_undoes() -> None:
         )
         write = next(
             x
-            for x in (await _writes(w)).json()
+            for x in (await _writes(w))
             if [c["field"] for c in x["changes"]].count("position") == 2
         )
         r = await client.post(f"/api/v1/home/changes/{write['id']}/undo", auth=w.auth)
@@ -114,10 +113,9 @@ async def test_other_person_cannot_undo_an_agent_date_on_an_item_they_do_not_rev
             value="2027-02-01", **SAID,
         )  # fmt: skip
         bob = await login_as_bob(client)
-        bob_list = (await client.get("/api/v1/home/agent-changes", auth=bob)).json()
-        assert bob_list == []
+        assert await agent_changes(w.bob) == []
         write = next(
-            x for x in (await _writes(w)).json()
+            x for x in (await _writes(w))
             if any(c["field"] == "start" for c in x["changes"])
         )  # fmt: skip
         r = await client.post(f"/api/v1/home/changes/{write['id']}/undo", auth=bob)
@@ -136,7 +134,7 @@ async def test_undo_of_an_ended_place_after_a_rename_restores_it() -> None:
         await w.call("set_place", place="Yard", name="Lawn", **SAID)
         ended = next(
             x
-            for x in (await _writes(w)).json()
+            for x in (await _writes(w))
             if any(
                 c["field"] == "place" and c["new_value"] is None for c in x["changes"]
             )

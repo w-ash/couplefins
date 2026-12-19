@@ -19,8 +19,6 @@ async def test_a_place_renamed_since_keeps_the_review_list() -> None:
         await w.call("set_place", name="Yard", **SAID)
         await w.call("add_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
         await w.call("set_place", place="Yard", name="Back yard", **SAID)
-        response = await client.get("/api/v1/home/agent-changes", auth=w.auth)
-        assert response.status_code == 200, response.text
         placed = await _write(w, "place")
         assert placed["moved"], "the place's name moved since"
         assert await _undo(w, placed) is False

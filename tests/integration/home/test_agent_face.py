@@ -33,7 +33,12 @@ from tests.integration.conftest import (
     login_as_bob,
     setup_and_login,
 )
-from tests.integration.home._home import read_history
+from tests.integration.home._home import (
+    agent_changes,
+    first_view_of,
+    read_all,
+    read_history,
+)
 
 MODERN = "2026-07-28"
 NOW = datetime.now(UTC).isoformat()
@@ -183,8 +188,8 @@ async def _ref(client: AsyncClient, auth: Bearer, title: str) -> str:
     return next(i["ref"] for i in found["items"] if i["title"] == title)
 
 
-async def _item(client: AsyncClient, auth: CookieAuth, item_id: str) -> dict:
-    whole = (await client.get("/api/v1/home/all", auth=auth)).json()
+async def _item(item_id: str) -> dict:
+    whole = await read_all()
     return next(i for i in whole["items"] if i["id"] == item_id)
 
 
@@ -552,7 +557,7 @@ class TestChangeRecordsAndTiers:
             )
             assert out["fields"][0]["outcome"] == "would apply"
             assert len(await read_history(client, auth, task)) == before
-            assert (await _item(client, auth, task))["status"] == "open"
+            assert (await _item(task))["status"] == "open"
 
     @pytest.mark.parametrize(
         "changes",
@@ -586,7 +591,7 @@ class TestChangeRecordsAndTiers:
             )
             assert [f["outcome"] for f in out["fields"]] == ["applied"]
             [(field, value)] = changes.items()
-            assert (await _item(client, auth, task))[field] == value
+            assert (await _item(task))[field] == value
 
     @pytest.mark.parametrize(
         "changes",
@@ -628,7 +633,7 @@ class TestChangeRecordsAndTiers:
                 dry_run=False,
             )
             assert out["fields"][0]["outcome"] == "applied"
-            stored = await _item(client, auth, project)
+            stored = await _item(project)
             assert stored["owner_person_id"] == persons[1]["id"]
             assert (await client.get("/api/v1/home/held", auth=auth)).status_code == 404
 
@@ -833,7 +838,7 @@ class TestStatusMoves:
             ):
                 applied = await move(title, status)
                 assert applied["fields"][0]["outcome"] == "applied", (title, applied)
-            whole = (await client.get("/api/v1/home/all", auth=auth)).json()
+            whole = await read_all()
             assert {i["title"]: i["status"] for i in whole["items"]} == {
                 "Shed": "open",
                 "Level the base": "dropped",
@@ -905,7 +910,7 @@ class TestStatusMoves:
                 auth=sync,
             )
             assert ticked.status_code == 422, ticked.text
-            assert (await _item(client, auth, decision))["status"] == "open"
+            assert (await _item(decision))["status"] == "open"
 
 
 class TestArguments:
@@ -1026,7 +1031,7 @@ class TestDryRuns:
             _, task = await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
             shed = await _ref(client, writer, "Shed")
-            before = await client.get("/api/v1/home/all", auth=auth)
+            before = await read_all()
             history = await read_history(client, auth, task)
             dry = await call(
                 client, writer, "add_item", type="project", title="Gutters",
@@ -1046,8 +1051,8 @@ class TestDryRuns:
             ):
                 out = await call(client, writer, tool, why="w", source="s", **arguments)
                 assert out["dry_run"] is True, out
-            after = await client.get("/api/v1/home/all", auth=auth)
-            assert after.json()["items"] == before.json()["items"]
+            after = await read_all()
+            assert after["items"] == before["items"]
             assert await read_history(client, auth, task) == history
 
 
@@ -1084,7 +1089,7 @@ class TestStaleWrites:
                     "new": "done",
                 }
             ]
-            assert (await _item(client, auth, task))["status"] == "done"
+            assert (await _item(task))["status"] == "done"
             agents = next(
                 c
                 for c in await read_history(client, auth, task)
@@ -1131,7 +1136,7 @@ class TestStaleWrites:
                 None,
                 "2027-02-01",
             )
-            dates = (await _item(client, auth, task))["dates"]
+            dates = (await _item(task))["dates"]
             assert dates == [
                 {
                     "kind": "booked",
@@ -1165,14 +1170,12 @@ class TestUndo:
                 source="text",
                 dry_run=False,
             )
-            [agent_change] = (
-                await client.get("/api/v1/home/agent-changes", auth=auth)
-            ).json()
+            [agent_change] = await agent_changes(persons[0]["id"])
             undone = await client.post(
                 f"/api/v1/home/changes/{agent_change['id']}/undo", auth=auth
             )
             assert undone.json()["undone"] is True
-            assert (await _item(client, auth, task))["status"] == "open"
+            assert (await _item(task))["status"] == "open"
             await call(
                 client,
                 writer,
@@ -1183,14 +1186,14 @@ class TestUndo:
                 source="quote",
                 dry_run=False,
             )
-            [later] = (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
+            [later] = await agent_changes(persons[0]["id"])
             assert later["moved"] == []
             await client.patch(
                 f"/api/v1/home/items/{task}",
                 json={"changes": {"lead_time_days": 9}, "why": "phoned"},
                 auth=auth,
             )
-            [moved] = (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
+            [moved] = await agent_changes(persons[0]["id"])
             assert moved["moved"] == [
                 {"field": "lead_time_days", "agent_value": "3", "current_value": "9"}
             ]
@@ -1198,7 +1201,7 @@ class TestUndo:
                 f"/api/v1/home/changes/{later['id']}/undo", auth=auth
             )
             assert kept.json() == {"undone": False}
-            assert (await _item(client, auth, task))["lead_time_days"] == 9
+            assert (await _item(task))["lead_time_days"] == 9
 
     @pytest.mark.parametrize(
         "changes",
@@ -1232,18 +1235,16 @@ class TestUndo:
                 item=await _ref(client, writer, "Level the base"), changes=changes,
                 why="asked", source="mail", dry_run=False,
             )  # fmt: skip
-            [write] = (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
+            [write] = await agent_changes(persons[0]["id"])
             assert {c["field"] for c in write["changes"]} == set(changes)
             undone = await client.post(
                 f"/api/v1/home/changes/{write['id']}/undo", auth=auth
             )
             assert undone.status_code == 200, undone.text
             assert undone.json()["undone"] is True
-            item = await _item(client, auth, task)
+            item = await _item(task)
             assert {k: item[k] for k in changes} == dict.fromkeys(changes)
-            assert (
-                await client.get("/api/v1/home/agent-changes", auth=auth)
-            ).json() == []
+            assert await agent_changes(persons[0]["id"]) == []
             again = await client.post(
                 f"/api/v1/home/changes/{write['changes'][-1]['id']}/undo", auth=auth
             )
@@ -1260,12 +1261,8 @@ class TestUndo:
                 item=await _ref(client, writer, "Level the base"),
                 changes={"lead_time_days": 4}, why="w", source="s", dry_run=False,
             )  # fmt: skip
-            [change] = (
-                await client.get("/api/v1/home/agent-changes", auth=alice)
-            ).json()
-            assert (
-                await client.get("/api/v1/home/agent-changes", auth=bob)
-            ).json() == []
+            [change] = await agent_changes(persons[0]["id"])
+            assert await agent_changes(persons[1]["id"]) == []
             refused = await client.post(
                 f"/api/v1/home/changes/{change['id']}/undo", auth=bob
             )
@@ -1285,7 +1282,7 @@ class TestUndo:
                 fields={"lead_time_days": 3}, why="list", source="mail", dry_run=False,
             )  # fmt: skip
             assert out["status"] == "open"
-            [made] = (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
+            [made] = await agent_changes(persons[0]["id"])
             assert (made["made"], made["moved"]) == (True, [])
             assert {
                 "ref",
@@ -1295,19 +1292,15 @@ class TestUndo:
                 "status",
                 "lead_time_days",
             } <= {c["field"] for c in made["changes"]}
-            assert (await client.get("/api/v1/home", auth=auth)).json()[
-                "agent_changes"
-            ] == 1
+            assert (await first_view_of(persons[0]["id"])).agent_changes == 1
             undone = await client.post(
                 f"/api/v1/home/changes/{made['id']}/undo", auth=auth
             )
             assert undone.json() == {"undone": True}
-            whole = (await client.get("/api/v1/home/all", auth=auth)).json()
+            whole = await read_all()
             item = next(i for i in whole["items"] if i["title"] == "Haul debris")
             assert (item["status"], item["lead_time_days"]) == ("dropped", 3)
-            assert (
-                await client.get("/api/v1/home/agent-changes", auth=auth)
-            ).json() == []
+            assert await agent_changes(persons[0]["id"]) == []
             history = await read_history(client, auth, item["id"])
             assert {c["state"] for c in history if c["actor_kind"] == "agent"} == {
                 "undone"
@@ -1331,7 +1324,7 @@ class TestUndo:
                 parent=await _ref(client, writer, "Shed"),
                 why="list", source="mail", dry_run=False,
             )  # fmt: skip
-            [made] = (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
+            [made] = await agent_changes(persons[0]["id"])
             item = made["changes"][0]["record_id"]
             done = await client.patch(
                 f"/api/v1/home/items/{item}",
@@ -1339,7 +1332,7 @@ class TestUndo:
                 auth=auth,
             )
             assert done.status_code == 200, done.text
-            [moved] = (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
+            [moved] = await agent_changes(persons[0]["id"])
             assert moved["moved"] == [
                 {"field": "status", "agent_value": "Open", "current_value": "Done"}
             ]
@@ -1347,7 +1340,7 @@ class TestUndo:
                 f"/api/v1/home/changes/{made['id']}/undo", auth=auth
             )
             assert kept.json() == {"undone": False}
-            assert (await _item(client, auth, item))["status"] == "done"
+            assert (await _item(item))["status"] == "done"
 
     async def test_an_agents_proposal_is_a_proposal_not_an_agent_change(
         self,
@@ -1361,28 +1354,22 @@ class TestUndo:
             made = await _legacy_proposal(
                 persons[0]["id"], "task", "Haul debris", project
             )
-            view = (await client.get("/api/v1/home", auth=auth)).json()
+            view = await first_view_of(persons[0]["id"])
             [line] = [
-                line for line in view["needs_you"] if line["title"] == "Haul debris"
+                line for line in view.needs_you if line.item.title == "Haul debris"
             ]
-            assert line["id"] == made
-            assert line["can_answer"] is True
-            assert view["agent_changes"] == 0
-            assert (
-                await client.get("/api/v1/home/agent-changes", auth=auth)
-            ).json() == []
+            assert str(line.item.id) == made
+            assert line.can_answer is True
+            assert view.agent_changes == 0
+            assert await agent_changes(persons[0]["id"]) == []
             yes = await client.patch(
-                f"/api/v1/home/items/{line['id']}",
+                f"/api/v1/home/items/{made}",
                 json={"changes": {"status": "open"}, "why": "Yes"},
                 auth=auth,
             )
             assert yes.status_code == 200, yes.text
-            assert (
-                await client.get("/api/v1/home/agent-changes", auth=auth)
-            ).json() == []
-            assert (await client.get("/api/v1/home", auth=auth)).json()[
-                "agent_changes"
-            ] == 0
+            assert await agent_changes(persons[0]["id"]) == []
+            assert (await first_view_of(persons[0]["id"])).agent_changes == 0
 
     @pytest.mark.parametrize(("status", "owned"), [("open", True), ("dropped", False)])
     async def test_an_agent_answers_a_proposal_at_once(
@@ -1401,7 +1388,7 @@ class TestUndo:
                 dry_run=False,
             )  # fmt: skip
             assert out["fields"][0]["outcome"] == "applied", out
-            stored = await _item(client, auth, made)
+            stored = await _item(made)
             assert stored["status"] == status
             assert stored["owner_person_id"] == (persons[1]["id"] if owned else None)
 
@@ -1420,9 +1407,9 @@ class TestUndo:
                 title="Paint the shed", parent=await _ref(client, writer, "Shed"),
                 why="From the notice", dry_run=False,
             )  # fmt: skip
-            [write] = (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
+            [write] = await agent_changes(persons[0]["id"])
             assert write["made"] is True
-            whole = (await client.get("/api/v1/home/all", auth=auth)).json()
+            whole = await read_all()
             item = next(i for i in whole["items"] if i["title"] == "Paint the shed")
             assert item["status"] == "open"
             filing = next(
@@ -1435,7 +1422,7 @@ class TestUndo:
             )
             assert undone.json() == {"undone": True}
             assert await _filed_as(client, auth, capture) is None
-            assert (await _item(client, auth, item["id"]))["status"] == "dropped"
+            assert (await _item(item["id"]))["status"] == "dropped"
 
     async def test_no_to_a_filed_proposal_puts_the_capture_back(self) -> None:
         """A No to an item an agent filed from Alice's capture drops the item and
@@ -1451,10 +1438,10 @@ class TestUndo:
                 f"/api/v1/home/items/{item}", json=no, auth=await login_as_bob(client)
             )
             assert answered.status_code == 200, answered.text
-            assert (await _item(client, auth, item))["status"] == "dropped"
+            assert (await _item(item))["status"] == "dropped"
             assert await _filed_as(client, auth, capture) is None
-            view = (await client.get("/api/v1/home", auth=auth)).json()
-            assert [c["text"] for c in view["captures"]] == ["Paint the shed"]
+            view = await first_view_of(persons[0]["id"])
+            assert [c.text for c in view.captures] == ["Paint the shed"]
             history = await read_history(client, auth, item)
             assert {
                 (c["field"], c["new_value"])
@@ -1481,8 +1468,8 @@ class TestUndo:
             )
             assert yes.status_code == 200, yes.text
             assert await _filed_as(client, auth, capture) is not None
-            view = (await client.get("/api/v1/home", auth=auth)).json()
-            assert view["captures"] == []
+            view = await first_view_of(persons[0]["id"])
+            assert view.captures == ()
 
     async def test_one_write_to_two_fields_is_one_change(self) -> None:
         async with mcp_app() as client:
@@ -1495,7 +1482,7 @@ class TestUndo:
                 changes={"lead_time_days": 4, "status": "on_hold"},
                 why="w", source="s", dry_run=False,
             )  # fmt: skip
-            [write] = (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
+            [write] = await agent_changes(persons[0]["id"])
             assert write["made"] is False
             assert {c["field"] for c in write["changes"]} == {
                 "lead_time_days",
@@ -1505,7 +1492,7 @@ class TestUndo:
                 f"/api/v1/home/changes/{write['id']}/undo", auth=auth
             )
             assert undone.json() == {"undone": True}
-            item = await _item(client, auth, task)
+            item = await _item(task)
             assert (item["status"], item["lead_time_days"]) == ("open", None)
 
 
@@ -1535,9 +1522,7 @@ async def _file_as_agent(
         why="From the notice", dry_run=False,
     )  # fmt: skip
     item = next(
-        i
-        for i in (await client.get("/api/v1/home/all", auth=auth)).json()["items"]
-        if i["title"] == "Paint the shed"
+        i for i in (await read_all())["items"] if i["title"] == "Paint the shed"
     )
     assert item["status"] == "open"
     proposed = await client.patch(
@@ -1673,7 +1658,7 @@ class TestCaptures:
             )
             assert change["new_value"] == "Base needs more gravel"
             assert change["source"].startswith("Captured on the daily notice")
-            assert (await _item(client, auth, task))["status"] == "open"
+            assert (await _item(task))["status"] == "open"
             again = await call(
                 client,
                 writer,
@@ -1687,17 +1672,15 @@ class TestCaptures:
                 "error": "This capture was already filed or dismissed",
                 "code": "VALIDATION_ERROR",
             }
-            [filing] = (
-                await client.get("/api/v1/home/agent-changes", auth=auth)
-            ).json()
+            [filing] = await agent_changes(persons[0]["id"])
             assert [c["field"] for c in filing["changes"]] == ["capture"]
             undone = await client.post(
                 f"/api/v1/home/changes/{filing['id']}/undo", auth=auth
             )
             assert undone.json()["undone"] is True
             assert await _filed_as(client, auth, capture) is None
-            view = (await client.get("/api/v1/home", auth=auth)).json()
-            assert [c["text"] for c in view["captures"]] == ["Base needs more gravel"]
+            view = await first_view_of(persons[0]["id"])
+            assert [c.text for c in view.captures] == ["Base needs more gravel"]
 
     async def test_another_persons_capture_is_refused(self) -> None:
         async with mcp_app() as client:
@@ -1761,9 +1744,9 @@ class TestOnTheOtherOwnersItem:
                 why="photo of the base", source="photo", dry_run=False,
             )  # fmt: skip
             assert [f["outcome"] for f in out["fields"]] == ["applied", "applied"]
-            item = await _item(client, bob, task)
+            item = await _item(task)
             assert (item["status"], item["title"]) == ("done", "Level the pad")
-            [change] = (await client.get("/api/v1/home/agent-changes", auth=bob)).json()
+            [change] = await agent_changes(persons[1]["id"])
             assert {c["field"] for c in change["changes"]} == {"status", "title"}
 
     async def test_bob_undoes_an_agent_change_on_his_item(self) -> None:
@@ -1779,15 +1762,13 @@ class TestOnTheOtherOwnersItem:
                 changes={"status": "on_hold"}, why="rain", source="text",
                 dry_run=False,
             )  # fmt: skip
-            assert (
-                await client.get("/api/v1/home/agent-changes", auth=alice)
-            ).json() == []
-            [change] = (await client.get("/api/v1/home/agent-changes", auth=bob)).json()
+            assert await agent_changes(persons[0]["id"]) == []
+            [change] = await agent_changes(persons[1]["id"])
             undone = await client.post(
                 f"/api/v1/home/changes/{change['id']}/undo", auth=bob
             )
             assert undone.json()["undone"] is True
-            assert (await _item(client, bob, task))["status"] == "open"
+            assert (await _item(task))["status"] == "open"
 
 
 class TestAnswers:
@@ -1802,13 +1783,13 @@ class TestAnswers:
             made = {}
             for title in ("Gutters", "Skylight"):
                 made[title] = await _legacy_proposal(alice_id, "project", title, None)
-            whole = (await client.get("/api/v1/home/all", auth=bob)).json()
+            whole = await read_all()
             ids = {i["title"]: i["id"] for i in whole["items"]}
-            view = (await client.get("/api/v1/home", auth=bob)).json()
+            view = await first_view_of(bob_id)
             assert {
-                x["title"]: x["can_answer"]
-                for x in view["needs_you"]
-                if x["title"] in ids
+                x.item.title: x.can_answer
+                for x in view.needs_you
+                if x.item.title in ids
             } == {"Gutters": True, "Skylight": True}
             for title, status in (("Gutters", "open"), ("Skylight", "dropped")):
                 said = await client.patch(
@@ -1821,9 +1802,9 @@ class TestAnswers:
                     auth=bob,
                 )
                 assert said.status_code == 200, said.text
-            gutters = await _item(client, bob, ids["Gutters"])
+            gutters = await _item(ids["Gutters"])
             assert (gutters["status"], gutters["owner_person_id"]) == ("open", bob_id)
-            skylight = await _item(client, bob, ids["Skylight"])
+            skylight = await _item(ids["Skylight"])
             assert (skylight["status"], skylight["owner_person_id"]) == (
                 "dropped",
                 None,

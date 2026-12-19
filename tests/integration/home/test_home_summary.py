@@ -1,7 +1,8 @@
 """The Home page's Work entry: the first view's Needs you, counted, with its lead line."""
 
+from src.interface.api.schemas.home import FirstViewLine
 from tests.integration.conftest import login_as_bob
-from tests.integration.home._home import HomeApi
+from tests.integration.home._home import HomeApi, first_view_of
 
 
 async def test_summary_counts_needs_you_and_leads_with_its_first_line(
@@ -13,11 +14,12 @@ async def test_summary_counts_needs_you_and_leads_with_its_first_line(
     await home.set_date(late, "finish", "2026-01-05")
     await home.create("task", "Paint the trim", roof, status="proposed")
 
-    view = await home.get("")
+    view = await first_view_of(home.alice_id)
     summary = await home.get("/summary")
     # A ready task with no date needs no one.
-    assert summary["needs_you"] == len(view["needs_you"]) == 2
-    assert summary["lead"] == view["needs_you"][0]
+    assert summary["needs_you"] == len(view.needs_you) == 2
+    lead = FirstViewLine.from_domain(view.needs_you[0]).model_dump(mode="json")
+    assert summary["lead"] == lead
     assert summary["lead"]["title"] == "Book the roofer"
 
 

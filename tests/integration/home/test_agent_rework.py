@@ -9,6 +9,7 @@ import pytest
 
 from tests.integration.api._tokens import Bearer
 from tests.integration.conftest import CookieAuth, login_as_bob
+from tests.integration.home._home import agent_changes, first_view_of, read_all
 from tests.integration.home.test_agent_face import (
     _capture,
     agent_token,
@@ -24,15 +25,14 @@ async def _update(
     return await call(client, writer, "update_item", item=ref, changes=changes, **SAID)
 
 
-async def _writes(client: AsyncClient, auth: CookieAuth) -> list[dict[str, Any]]:
-    return (await client.get("/api/v1/home/agent-changes", auth=auth)).json()
-
-
-async def _undo_write(client: AsyncClient, auth: CookieAuth, record_id: str) -> bool:
-    """Undo, as the reader, the agent's newest write to the item."""
+async def _undo_write(
+    client: AsyncClient, auth: CookieAuth, person: str, record_id: str
+) -> bool:
+    """Undo, as the reader (``auth``, ``person``), the agent's newest write to the
+    item."""
     write = next(
         x
-        for x in await _writes(client, auth)
+        for x in await agent_changes(person)
         if x["changes"][0]["record_id"] == record_id
     )
     response = await client.post(f"/api/v1/home/changes/{write['id']}/undo", auth=auth)
@@ -42,7 +42,7 @@ async def _undo_write(client: AsyncClient, auth: CookieAuth, record_id: str) -> 
 
 async def _undo_merge(w: World, title: str) -> bool:
     """Undo, as Alice, the agent's merge of the item."""
-    writes = (await w.client.get("/api/v1/home/agent-changes", auth=w.auth)).json()
+    writes = await agent_changes(w.alice)
     merge = next(
         x
         for x in writes
@@ -119,7 +119,7 @@ class TestOwnerMoves:
             moved = await w.item("Porch")
             assert (moved["type"], moved["parent_id"]) == ("task", w.ids["Fence"])
             bob = await login_as_bob(client)
-            assert await _undo_write(client, bob, w.ids["Porch"]) is True
+            assert await _undo_write(client, bob, w.bob, w.ids["Porch"]) is True
             back = await w.item("Porch")
             assert (back["type"], back["parent_id"], back["owner_person_id"]) == (
                 "project",
@@ -160,9 +160,7 @@ class TestMerges:
                     "merged",
                     w.ids["Set posts"],
                 )
-            writes = (
-                await client.get("/api/v1/home/agent-changes", auth=w.auth)
-            ).json()
+            writes = await agent_changes(w.alice)
             assert w.ids["Set posts"] not in {
                 x["changes"][0]["record_id"] for x in writes
             }
@@ -212,7 +210,9 @@ class TestMerges:
             assert out["changes"][0]["outcome"] == "applied"
             assert (await w.item("Paint the porch"))["status"] == "merged"
             bob = await login_as_bob(client)
-            assert await _undo_write(client, bob, w.ids["Paint the porch"]) is True
+            assert (
+                await _undo_write(client, bob, w.bob, w.ids["Paint the porch"]) is True
+            )
             assert (await w.item("Paint the porch"))["status"] == "open"
 
 
@@ -237,7 +237,7 @@ class TestNotes:
                 **SAID,
             )
             assert made["status"] == "open"
-            assert await _undo_write(client, w.auth, w.ids["Fence"]) is True
+            assert await _undo_write(client, w.auth, w.alice, w.ids["Fence"]) is True
             assert not (await w.item("Fence"))["notes"]
 
 
@@ -288,12 +288,8 @@ class TestApplyAtOnceReview:
             )
             dropped = await _update(client, w.writer, ref, status="dropped")
             assert "error" not in dropped, dropped
-            changes = await client.get("/api/v1/home/agent-changes", auth=w.auth)
-            first = await client.get("/api/v1/home", auth=w.auth)
-            assert (changes.status_code, first.status_code) == (200, 200), (
-                changes.text,
-                first.text,
-            )
+            await agent_changes(w.alice)
+            await first_view_of(w.alice)
 
     async def test_the_other_persons_agent_opening_an_unowned_proposal_reaches_alice(
         self,
@@ -311,13 +307,7 @@ class TestApplyAtOnceReview:
             )  # fmt: skip
             assert made.status_code == 201, made.text
             deck = made.json()
-            item = next(
-                i
-                for i in (await client.get("/api/v1/home/all", auth=w.auth)).json()[
-                    "items"
-                ]
-                if i["id"] == deck
-            )
+            item = next(i for i in (await read_all())["items"] if i["id"] == deck)
             assert (item["status"], item["owner_person_id"]) == ("proposed", None)
             bobs = await agent_token(client, w.auth, w.bob, write=True, name="bobs")
             ref = next(
@@ -328,13 +318,9 @@ class TestApplyAtOnceReview:
             )
             opened = await _update(client, bobs, ref, status="open")
             assert "error" not in opened, opened
-            bob_view = await client.get(
-                "/api/v1/home/agent-changes", auth=await login_as_bob(client)
-            )
-            assert any(x["changes"][0]["record_id"] == deck for x in bob_view.json())
-            alice_view = (
-                await client.get("/api/v1/home/agent-changes", auth=w.auth)
-            ).json()
+            bob_view = await agent_changes(w.bob)
+            assert any(x["changes"][0]["record_id"] == deck for x in bob_view)
+            alice_view = await agent_changes(w.alice)
             assert any(x["changes"][0]["record_id"] == deck for x in alice_view)
 
     async def test_the_other_persons_agent_may_drop_a_proposed_filed_item(self) -> None:
@@ -407,7 +393,7 @@ class TestChoose:
                 "Cedar": "dropped",
                 "Order cedar": "dropped",
             }
-            whole = (await client.get("/api/v1/home/all", auth=w.auth)).json()
+            whole = await read_all()
             decided = next(i for i in whole["items"] if i["title"] == "Which wood")
             assert decided["settled_by"] == [w.alice]
             assert await w.undo_last("Which wood") is True

@@ -13,7 +13,7 @@ from src.infrastructure.events.home_version import home_version
 from src.infrastructure.persistence.database.db_connection import _get_engine
 from tests.fixtures.factories import make_agent_context, make_person
 from tests.integration.api._tokens import Bearer, create_token, effective_routes
-from tests.integration.home._home import HomeApi, sync_token
+from tests.integration.home._home import HomeApi, agent_changes, sync_token
 
 ITEM_KEYS = [
     "ref", "former_ids", "title", "type", "status", "state", "flags", "owner", "parent",
@@ -156,7 +156,7 @@ async def test_version_names_the_exports_newest_change_after_an_undo(
 
     await execute_use_case(agent_update_item, ctx, UUID(task), {"lead_time_days": 2})
     await same()
-    [applied] = await home.get("/agent-changes")
+    [applied] = await agent_changes(home.alice_id)
     undone = await home.post(f"/changes/{applied['id']}/undo", {})
     assert undone.status_code == 200, undone.text
     await same()

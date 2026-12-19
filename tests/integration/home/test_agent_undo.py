@@ -3,13 +3,14 @@ move and merge, each found by review before its fix."""
 
 from typing import Any
 
+from tests.integration.home._home import agent_changes, read_all
 from tests.integration.home.test_agent_face import _capture, call, mcp_app
 from tests.integration.home.test_agent_phases import SAID, World, _world
 from tests.integration.home.test_agent_rework import _decision, _update
 
 
 async def _writes(w: World) -> list[dict[str, Any]]:
-    return (await w.client.get("/api/v1/home/agent-changes", auth=w.auth)).json()
+    return await agent_changes(w.alice)
 
 
 async def _undo(w: World, change_id: str) -> bool:
@@ -91,7 +92,7 @@ async def test_undo_of_an_agents_no_leaves_the_capture_open() -> None:
         assert "error" not in await _update(client, w.writer, ref, status="proposed")
         assert "error" not in await _update(client, w.writer, ref, status="dropped")
         assert len((await call(client, w.writer, "list_captures"))["captures"]) == 1
-        whole = (await client.get("/api/v1/home/all", auth=w.auth)).json()
+        whole = await read_all()
         item = next(i for i in whole["items"] if i["title"] == "Paint the shed")
         no = next(
             x
@@ -100,7 +101,7 @@ async def test_undo_of_an_agents_no_leaves_the_capture_open() -> None:
             and any(c["new_value"] == "dropped" for c in x["changes"])
         )
         assert await _undo(w, no["id"]) is True
-        whole = (await client.get("/api/v1/home/all", auth=w.auth)).json()
+        whole = await read_all()
         status = next(i for i in whole["items"] if i["id"] == item["id"])["status"]
         still_open = (await call(client, w.writer, "list_captures"))["captures"]
         assert (status, len(still_open)) == ("proposed", 0)
@@ -166,7 +167,7 @@ async def test_bob_undoes_the_move_of_his_task_to_alices_project() -> None:
         )  # fmt: skip
         assert "error" not in out, out
         bob = await login_as_bob(client)
-        writes = (await client.get("/api/v1/home/agent-changes", auth=bob)).json()
+        writes = await agent_changes(w.bob)
         write = next(
             x for x in writes if x["changes"][0]["record_id"] == w.ids["Sand the porch"]
         )

@@ -9,7 +9,7 @@ from src.application.use_cases._shared.household_clock import household_date
 from src.domain.home_status import day_text
 from tests.integration.api._tokens import Bearer
 from tests.integration.conftest import login_as_bob
-from tests.integration.home._home import WHY, HomeApi, sync_token
+from tests.integration.home._home import WHY, HomeApi, first_view_of, sync_token
 
 EXT = "/api/ext/v1"
 
@@ -73,9 +73,9 @@ async def _seed(home: HomeApi) -> dict[str, str]:
 async def _four_ways(
     home: HomeApi, bearer: Bearer, person: str, auth: Any
 ) -> tuple[list[str], int, list[str], list[str]]:
-    """Needs you on the page, the Home count, the notice's Needs you, and the phone
+    """The first view's Needs you, the Home count, the notice's Needs you, and the phone
     list's texts, for one person."""
-    view = (await home.client.get("/api/v1/home", auth=auth)).json()
+    view = await first_view_of(person)
     summary = (await home.client.get("/api/v1/home/summary", auth=auth)).json()
     notices = (await home.client.get(f"{EXT}/notices", auth=bearer)).json()
     notice = next(n for n in notices["notices"] if n["person_id"] == person)
@@ -83,7 +83,7 @@ async def _four_ways(
         (s["lines"] for s in notice["sections"] if s["heading"] == "Needs you"), []
     )
     return (
-        [line["title"] for line in view["needs_you"]],
+        [line.item.title for line in view.needs_you],
         summary["needs_you"],
         section,
         [r["text"] for r in notice["reminders"]],

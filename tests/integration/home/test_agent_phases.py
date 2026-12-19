@@ -10,7 +10,7 @@ import pytest
 
 from tests.integration.api._tokens import Bearer, create_token
 from tests.integration.conftest import CookieAuth, setup_and_login
-from tests.integration.home._home import read_history
+from tests.integration.home._home import agent_changes, read_all, read_history
 from tests.integration.home.test_agent_face import agent_token, call, mcp_app
 
 SAID = {
@@ -44,7 +44,7 @@ class World:
         return await call(self.client, self.writer, tool, **arguments)
 
     async def item(self, title: str) -> dict[str, Any]:
-        whole = (await self.client.get("/api/v1/home/all", auth=self.auth)).json()
+        whole = await read_all()
         return next(i for i in whole["items"] if i["id"] == self.ids[title])
 
     async def read(self, title: str) -> dict[str, Any]:
@@ -71,9 +71,7 @@ class World:
 
     async def undo_last(self, title: str) -> bool:
         """Undo, as Alice on the review page, the newest agent write to the item."""
-        writes = (
-            await self.client.get("/api/v1/home/agent-changes", auth=self.auth)
-        ).json()
+        writes = await agent_changes(self.alice)
         write = next(
             w for w in writes if w["changes"][0]["record_id"] == self.ids[title]
         )
@@ -382,9 +380,7 @@ class TestMoves:
                 changes={"position": 4},
                 **SAID,
             )
-            writes = (
-                await client.get("/api/v1/home/agent-changes", auth=w.auth)
-            ).json()
+            writes = await agent_changes(w.alice)
             move = next(
                 x
                 for x in writes

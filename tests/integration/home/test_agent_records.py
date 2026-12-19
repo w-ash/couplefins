@@ -20,7 +20,7 @@ from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.exceptions import ValidationError
 from tests.integration.api._tokens import Bearer
 from tests.integration.conftest import CookieAuth, setup_and_login
-from tests.integration.home._home import read_history
+from tests.integration.home._home import read_all, read_history
 from tests.integration.home.test_agent_face import agent_token, call, mcp_app
 
 SAID = {"why": "Named in the quote", "source": "email 42", "dry_run": False}
@@ -56,13 +56,6 @@ async def _setup(client: AsyncClient) -> tuple[CookieAuth, Bearer, str]:
     return auth, writer, found["items"][0]["ref"]
 
 
-async def _read_all(client: AsyncClient, auth: CookieAuth) -> dict[str, Any]:
-    """The home records as the Home pages read them, without the time it was read."""
-    read = (await client.get("/api/v1/home/all", auth=auth)).json()
-    read.pop("as_of")
-    return read
-
-
 class TestParties:
     async def test_adds_a_party_at_once_with_its_change_record(self) -> None:
         async with mcp_app() as client:
@@ -83,7 +76,7 @@ class TestParties:
                 "id": group["party"]["id"],
                 "name": "Builders",
             }
-            stored = {p["id"]: p for p in (await _read_all(client, auth))["parties"]}
+            stored = {p["id"]: p for p in (await read_all())["parties"]}
             assert stored[party["id"]]["kind"] == "firm"
             history = await read_history(client, auth, party["id"])
             assert {c["field"] for c in history} >= {"name", "kind", "member_of_id"}
@@ -115,7 +108,7 @@ class TestParties:
 
     async def test_a_name_in_use_is_refused_with_its_id(self) -> None:
         async with mcp_app() as client:
-            auth, writer, _ = await _setup(client)
+            _, writer, _ = await _setup(client)
             first = await call(
                 client, writer, "set_party", name="Oak Fence Co", kind="firm",
                 other_names=["Oak Fencing"], **SAID,
@@ -134,7 +127,7 @@ class TestParties:
                 other_names=["Oak Fence Co"], **SAID,
             )  # fmt: skip
             assert renamed["code"] == "VALIDATION_ERROR"
-            assert len((await _read_all(client, auth))["parties"]) == 2
+            assert len((await read_all())["parties"]) == 2
 
     async def test_a_group_inside_itself_is_refused(self) -> None:
         async with mcp_app() as client:
@@ -201,7 +194,7 @@ class TestRecordFields:
                                  trade="", reach_by=None, **SAID)  # fmt: skip
             assert cleared["party"]["trade"] is None
             assert cleared["party"]["reach_by"] is None
-            stored = {p["name"]: p for p in (await _read_all(client, auth))["parties"]}
+            stored = {p["name"]: p for p in (await read_all())["parties"]}
             assert stored["Oak Fence Co"]["license"] == "L-1"
             assert stored["Dana"]["person_id"] == alice
             history = await read_history(client, auth, party["id"])
@@ -220,21 +213,21 @@ class TestRecordFields:
 
     async def test_sets_a_places_area_at_once(self) -> None:
         async with mcp_app() as client:
-            auth, writer, _ = await _setup(client)
+            _, writer, _ = await _setup(client)
             added = await call(client, writer, "set_place", name="Yard",
                                area_key=" yard ", **SAID)  # fmt: skip
             assert added["place"]["area_key"] == "yard"
             cleared = await call(client, writer, "set_place", place="Yard",
                                  area_key="", **SAID)  # fmt: skip
             assert cleared["place"]["area_key"] is None
-            stored = (await _read_all(client, auth))["places"]
+            stored = (await read_all())["places"]
             assert stored[0]["area_key"] is None
 
 
 class TestPlaces:
     async def test_adds_and_changes_a_place(self) -> None:
         async with mcp_app() as client:
-            auth, writer, _ = await _setup(client)
+            _, writer, _ = await _setup(client)
             house = await call(client, writer, "set_place", name="House", **SAID)
             kitchen = await call(
                 client, writer, "set_place", name="Kitchen", part_of="House",
@@ -250,7 +243,7 @@ class TestPlaces:
             )  # fmt: skip
             assert moved["place"]["part_of"] is None
             assert moved["place"]["other_names"] == ["Galley"]
-            stored = {p["name"]: p for p in (await _read_all(client, auth))["places"]}
+            stored = {p["name"]: p for p in (await read_all())["places"]}
             assert stored["Kitchen"]["part_of_id"] is None
             looped = await call(
                 client, writer, "set_place", place="House", part_of="House",
@@ -260,7 +253,7 @@ class TestPlaces:
 
     async def test_a_dry_run_keeps_nothing(self) -> None:
         async with mcp_app() as client:
-            auth, writer, _ = await _setup(client)
+            _, writer, _ = await _setup(client)
             said = {**SAID, "dry_run": True}
             dry = await call(client, writer, "set_place", name="Attic", **said)
             assert dry == {
@@ -274,7 +267,7 @@ class TestPlaces:
                     "part_of": None,
                 },
             }
-            assert (await _read_all(client, auth))["places"] == []
+            assert (await read_all())["places"] == []
 
     @pytest.mark.parametrize(
         ("tool", "arguments", "message"),
@@ -348,7 +341,7 @@ class TestItemPlaces:
             ]
             task_id = next(
                 i["id"]
-                for i in (await _read_all(client, auth))["items"]
+                for i in (await read_all())["items"]
                 if i["title"] == "Level the base"
             )
             logged = [
