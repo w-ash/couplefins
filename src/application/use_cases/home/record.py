@@ -131,7 +131,9 @@ class Field:
 
 # Each field's cell kind, by its key; any other field is text.
 _FIELD_KINDS: Final[Mapping[str, CellKind]] = {
-    **dict.fromkeys(("who", "owner", "member_of", "reach_by", "referred_by"), "who"),
+    **dict.fromkeys(
+        ("who", "owner", "member_of", "reach_by", "referred_by", "merged_into"), "who"
+    ),
     **dict.fromkeys(
         (
             "due",
@@ -713,7 +715,7 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
         for i in open_work(read.items.values())
         if party.id in {i.doer_party_id, i.waiting_on_party_id}
     ]
-    members = _by_name(p for p in read.parties.values() if p.member_of_id == party.id)
+    members = _by_name(p for p in read.live_parties if p.member_of_id == party.id)
     person = read.names.get(party.person_id) if party.person_id else None
     return Record(
         id=party.id,
@@ -726,6 +728,7 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
         ),
         status=None,
         flags=(),
+        # A merged party is kept for its history: it changes no more and takes no work.
         actions=(
             Action(key="change", label="Change", target_id=party.id, primary=True),
             Action(
@@ -734,8 +737,11 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
                 target_id=party.id,
                 defaults={"doer_party_id": str(party.id)},
             ),
-        ),
+        )
+        if party.merged_into_id is None
+        else (),
         fields=_fields(
+            _field("merged_into", "Merged into", party_cell(s, party.merged_into_id)),
             _field("kind", "Kind", _text(PARTY_KINDS[party.kind])),
             _field("trade", "Trade", _text(party.trade)),
             _field("other_names", "Other names", _text(", ".join(party.other_names))),

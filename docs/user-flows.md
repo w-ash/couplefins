@@ -877,6 +877,10 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given the agent puts an item at a place, or ends it there, then the item's places show it at once and its history records the change
 - Given an `agent-read` token, then each of these is refused and nothing changes (v1.19.1: the tracker is always open)
 - Given a source states a party's trade, license, who to reach it through, who referred it, or that it is one of us, or a place's plan area, when the agent sets it, then it applies at once and its change record names the agent, the source, and the why (v1.19.0)
+- Given two entries of one person or firm, when the agent merges the duplicate into the one to keep, then everything that named the duplicate names the kept one, which takes the duplicate's names as other names and its value for each blank field; where both have a value the kept one's stays, and the reply lists the other (v1.20.2.2)
+- Given a dry run of a merge, then it lists what would move and what would not carry over, and nothing changes (v1.20.2.2)
+- Given a merged duplicate, then it is in no list or picker, its page keeps its history and says what it was merged into, and no write can name it (v1.20.2.2)
+- Given a merge, when either of us taps Undo on any line of it, then the whole merge is taken back; given something it moved has changed since, then nothing is (v1.20.2.2)
 
 **US-WORK-11** (v1.19.0): As a partner, I want my agent to put our projects in phases with a priority and the steps under each in order, so that each project's list reads in the order we will do it.
 

@@ -31,9 +31,11 @@ type PartyValues = Omit<
 /** A place's values as the form edits them. */
 type PlaceValues = Omit<PlaceFormOut, "form_kind">;
 
+/** Other names in one line. A firm's name can hold a comma ("Oak Fencing, Inc."). */
+const NAME_BREAK = ";";
 const names = (text: string) =>
   text
-    .split(",")
+    .split(NAME_BREAK)
     .map((n) => n.trim())
     .filter(Boolean);
 
@@ -83,7 +85,9 @@ export function PartyForm({
   );
   const [trade, setTrade] = useState(party?.trade ?? "");
   const [license, setLicense] = useState(party?.license ?? "");
-  const [others, setOthers] = useState(party?.other_names.join(", ") ?? "");
+  const [others, setOthers] = useState(
+    party?.other_names.join(`${NAME_BREAK} `) ?? "",
+  );
   const [memberOf, setMemberOf] = useState(party?.member_of_id ?? "");
   const [personId, setPersonId] = useState(party?.person_id ?? "");
   const [why, setWhy] = useState("");
@@ -152,7 +156,7 @@ export function PartyForm({
         </Select>
       </FieldGroup>
       <TextField
-        label="Other names (comma between)"
+        label="Other names (semicolon between)"
         value={others}
         onChange={setOthers}
       />
@@ -175,7 +179,9 @@ export function PlaceForm({
   onDone: () => void;
 }) {
   const [name, setName] = useState(place?.name ?? "");
-  const [others, setOthers] = useState(place?.other_names.join(", ") ?? "");
+  const [others, setOthers] = useState(
+    place?.other_names.join(`${NAME_BREAK} `) ?? "",
+  );
   const [partOf, setPartOf] = useState(place?.part_of_id ?? partOfId ?? "");
   const [area, setArea] = useState(place?.area_key ?? "");
   const [why, setWhy] = useState("");
@@ -227,7 +233,7 @@ export function PlaceForm({
         </Select>
         <TextField label="Area key" value={area} onChange={setArea} />
         <TextField
-          label="Other names (comma between)"
+          label="Other names (semicolon between)"
           value={others}
           onChange={setOthers}
         />

@@ -313,7 +313,7 @@ class _Builder:
                     license=p.license,
                     person_ids=self.person_ids(p),
                 )
-                for p in sorted(read.parties.values(), key=lambda p: str(p.id))
+                for p in sorted(read.live_parties, key=lambda p: str(p.id))
             ],
             places=[
                 ExportPlace(

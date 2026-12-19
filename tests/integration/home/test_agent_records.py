@@ -369,6 +369,7 @@ class TestItemPlaces:
 
 TOOLS: dict[str, Callable[[str], dict[str, object]]] = {
     "set_party": lambda _: {"name": "Oak Fence Co", "kind": "firm"},
+    "merge_party": lambda _: {"party": "Oak Fencing", "into": "Oak Fence Co"},
     "set_place": lambda _: {"name": "Garden"},
     "add_item_place": lambda ref: {"item": ref, "place": "Garden"},
     "end_item_place": lambda ref: {"item": ref, "place": "Garden"},

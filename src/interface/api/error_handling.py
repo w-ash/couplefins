@@ -101,6 +101,7 @@ _CONSTRAINT_MESSAGES: dict[str, str] = {
     "ck_items_waiting": "Waiting on someone needs the date they were asked",
     "ck_items_fallback": "A decision with a firm due needs a fallback option",
     "ck_items_pick": "A decision is pick one or pick any, and only a decision",
+    "ck_parties_merged_into": "A party merges into another party",
     "ck_changes_why": "Every change says why",
     "ck_changes_agent_source": "An agent's change names its source",
     "uq_item_blockers_active": "That blocker already exists",

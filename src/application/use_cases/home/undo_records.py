@@ -4,25 +4,36 @@ and places, and parties, places, and phases.
 Each undoes in one step, through the write a person would make: a date comes back
 with its source, a blocker or a place the agent added ends (one it ended comes back),
 and a party's, place's, or phase's fields get back the values the write replaced.
+A party merge undoes whole, from any part of it (``undo_merge``).
 Nothing is written when what the write set changed since. A party, place, or phase the
 agent added has no undo: nothing is deleted (rule 7).
 """
 
+from collections.abc import Mapping
 from datetime import date
 from typing import Final
 from uuid import UUID
 
 from attrs import evolve
 
+from src.application.use_cases._shared.command_validators import as_validation_error
 from src.application.use_cases._shared.home_writes import (
     BLOCKER,
+    ITEM,
     ITEM_DATE,
+    ITEM_PARTY_FIELDS,
     ITEM_PLACE,
     PARTY,
+    PARTY_PARTY_FIELDS,
     PHASE,
     PLACE,
+    ChangeRecorder,
     WriteContext,
     as_text,
+    field_value,
+    patched,
+    require_item_for_update,
+    standing_party,
 )
 from src.application.use_cases.home.blockers import add_blocker, end_blocker
 from src.application.use_cases.home.item_dates import SetDateCommand, set_date
@@ -38,9 +49,12 @@ from src.domain.entities.home import (
     Blocker,
     Change,
     DateKind,
+    Item,
     ItemDate,
     ItemPlace,
     Place,
+    by_write,
+    check_not_inside_itself,
     fold_name,
     names_of,
 )
@@ -228,7 +242,26 @@ async def moved_since(
         value = await _held_now(now, c)
         if value != c.new_value:
             moved.append((c.field, c.new_value, value))
+    # A merged party changes no more: an older write to it no longer undoes.
+    if write[0].record_kind == PARTY and "merged_into_id" not in newest:
+        party = await now.record(PARTY, write[0].record_id)
+        if (into := as_text(getattr(party, "merged_into_id", None))) is not None:
+            moved.append(("merged_into_id", None, into))
     return moved
+
+
+async def standing_values(
+    uow: UnitOfWorkProtocol, record_id: UUID, values: Mapping[str, object]
+) -> dict[str, object]:
+    """The values an undo restores to the record, with the party that stands for a
+    merged one; none where that is the record itself."""
+    found = dict(values)
+    for field in (*ITEM_PARTY_FIELDS, *PARTY_PARTY_FIELDS):
+        if isinstance(party_id := found.get(field), UUID):
+            party = await standing_party(uow, party_id)
+            stands = party.id if party else party_id
+            found[field] = None if stands == record_id else stands
+    return found
 
 
 async def undo_write(
@@ -267,11 +300,85 @@ async def undo_write(
     elif record_kind == ITEM_PLACE:
         await _undo_place(now, ctx, record_id, by_field["place"])
     else:
-        values = {c.field: _record_value(c.field, c.old_value) for c in write}
+        values = await standing_values(
+            uow,
+            record_id,
+            {c.field: _record_value(c.field, c.old_value) for c in write},
+        )
         update = {PARTY: update_party, PLACE: update_place, PHASE: update_phase}
         await update[record_kind](uow, ctx, record_id, values)
     await _name_reversed(uow, ctx, write)
     for c in write:
+        await uow.changes.save(evolve(c, state="undone"))
+    await uow.commit()
+    return True
+
+
+async def merge_of(uow: UnitOfWorkProtocol, change: Change) -> tuple[Change, ...]:
+    """Every applied change of the party merge that made the change; none when no party
+    merge did. One agent call makes its changes at one time."""
+    if change.record_kind not in {ITEM, PARTY}:
+        return ()
+    made = tuple(
+        c
+        for c in await uow.changes.list_by_actor_between(
+            change.actor_kind, change.at, change.at
+        )
+        if c.token_name == change.token_name and c.state == "applied"
+    )
+    merges = any(c.record_kind == PARTY and c.field == "merged_into_id" for c in made)
+    return made if merges else ()
+
+
+async def undo_merge(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, merge: tuple[Change, ...]
+) -> bool:
+    """Undo a party merge whole: every field it set gets back the value it held, so the
+    duplicate is a party again and what named it names it again. False, and nothing
+    written, when any of those fields changed since or the kept party was merged on.
+    """
+    recorder = ChangeRecorder.start(ctx)
+    into = next(c for c in merge if c.field == "merged_into_id")
+    parties = {p.id: p for p in await uow.parties.list_all()}
+    if parties[UUID(into.new_value or "")].merged_into_id is not None:
+        return False
+    # The duplicate last: its household person is free once the kept party is saved.
+    writes = sorted(by_write(merge), key=lambda w: w[0].record_id == into.record_id)
+    held = [
+        await require_item_for_update(uow, w[0].record_id)
+        if w[0].record_kind == ITEM
+        else parties[w[0].record_id]
+        for w in writes
+    ]
+    if any(
+        as_text(field_value(record, c.field)) != c.new_value
+        for write, record in zip(writes, held, strict=True)
+        for c in write
+    ):
+        return False
+    for write, record in zip(writes, held, strict=True):
+        values = {c.field: _record_value(c.field, c.old_value) for c in write}
+        if isinstance(record, Item):
+            await uow.items.save(patched(record, values))
+        else:
+            parties[record.id] = await uow.parties.save(patched(record, values))
+        for c in write:
+            recorder.record(
+                c.record_kind,
+                c.record_id,
+                c.field,
+                c.new_value,
+                c.old_value,
+                reverses=c.id,
+            )
+    as_validation_error(
+        check_not_inside_itself,
+        into.record_id,
+        {p.id: p.member_of_id for p in parties.values()},
+        "party",
+    )
+    await recorder.save(uow)
+    for c in merge:
         await uow.changes.save(evolve(c, state="undone"))
     await uow.commit()
     return True

@@ -45,9 +45,11 @@ from src.application.use_cases.home.items import (
 )
 from src.application.use_cases.home.reads import find_item
 from src.application.use_cases.home.records import (
+    PartyMerge,
     create_party,
     create_phase,
     create_place,
+    merge_parties,
     update_party,
     update_phase,
     update_place,
@@ -300,6 +302,60 @@ async def agent_set_party(
         saved = await update_party(uow, command.ctx, target.id, changes)
     return AgentRecordResult(
         saved, _linked(parties, saved, PARTY_LINKS), target is None
+    )
+
+
+@define(frozen=True, slots=True)
+class AgentMergePartyCommand:
+    """Merge ``party`` into ``into``, each an id, name, or other name: ``into`` stays,
+    ``party`` is retired."""
+
+    party: str
+    into: str
+
+
+@define(frozen=True, slots=True)
+class FieldDiffered:
+    """A field both parties held: the value kept, and the duplicate's, not carried."""
+
+    field: str
+    kept: str
+    dropped: str
+
+
+@define(frozen=True, slots=True)
+class AgentMergePartyResult:
+    """The kept party as saved, the merge, and the fields where the two differed."""
+
+    kept: AgentRecordResult[Party]
+    merge: PartyMerge
+    differed: tuple[FieldDiffered, ...]
+
+
+async def agent_merge_party(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, command: AgentMergePartyCommand
+) -> AgentMergePartyResult:
+    """Merge one party into another at once (``merge_parties``). Its undo is
+    ``undo_merge``."""
+    _require_agent(ctx)
+    await uow.parties.lock_names()
+    parties = await uow.parties.list_all()
+    duplicate = named_record(parties, command.party, "party")
+    kept = named_record(parties, command.into, "party")
+    merge = await merge_parties(uow, ctx, duplicate.id, kept.id)
+    names = {p.id: p.name for p in parties}
+    links = {id_field: name for name, id_field in PARTY_LINKS.items()}
+
+    def said(value: object) -> str:
+        return names.get(value, str(value)) if isinstance(value, UUID) else str(value)
+
+    return AgentMergePartyResult(
+        AgentRecordResult(merge.kept, _linked(parties, merge.kept, PARTY_LINKS), False),
+        merge,
+        tuple(
+            FieldDiffered(links.get(field, field), said(own), said(other))
+            for field, (own, other) in merge.differed.items()
+        ),
     )
 
 

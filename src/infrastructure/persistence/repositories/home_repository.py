@@ -18,6 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.domain.entities.home import (
     ACTOR_KINDS,
@@ -393,6 +394,7 @@ class PartyRepository(_HomeRepository[Party, PartyModel]):
             license=model.license,
             referred_by_id=optional_uuid(model.referred_by_id),
             person_id=optional_uuid(model.person_id),
+            merged_into_id=optional_uuid(model.merged_into_id),
         )
 
     @staticmethod
@@ -408,6 +410,7 @@ class PartyRepository(_HomeRepository[Party, PartyModel]):
             license=entity.license,
             referred_by_id=optional_str(entity.referred_by_id),
             person_id=optional_str(entity.person_id),
+            merged_into_id=optional_str(entity.merged_into_id),
         )
 
     async def list_all(self) -> list[Party]:
@@ -483,6 +486,15 @@ class PhaseRepository(_HomeRepository[Phase, PhaseModel]):
 # A literal, not a bind parameter, so a cached generic plan still matches the partial
 # index ``ix_changes_newest``.
 _APPLIED: Final = ChangeModel.state == literal_column("'applied'")
+
+# Not a change of a party merge or of its undo. Each makes its changes at one time,
+# one of them to the merged party's ``merged_into_id``.
+_merge = aliased(ChangeModel)
+_NOT_A_PARTY_MERGE: Final = ChangeModel.at.not_in(
+    select(_merge.at).where(
+        _merge.record_kind == "party", _merge.field == "merged_into_id"
+    )
+)
 
 
 class ChangeRepository(_HomeRepository[Change, ChangeModel]):
@@ -597,7 +609,7 @@ class ChangeRepository(_HomeRepository[Change, ChangeModel]):
         # then those rows.
         newest = (
             select(ChangeModel.seq)
-            .where(ChangeModel.field.in_(fields), _APPLIED)
+            .where(ChangeModel.field.in_(fields), _APPLIED, _NOT_A_PARTY_MERGE)
             .ext(distinct_on(ChangeModel.field, ChangeModel.record_id))
             .order_by(
                 ChangeModel.field,
@@ -667,7 +679,7 @@ class ChangeRepository(_HomeRepository[Change, ChangeModel]):
     async def last_change_times(self) -> dict[UUID, datetime]:
         stmt = (
             select(ChangeModel.record_id, func.max(ChangeModel.at))
-            .where(ChangeModel.channel != "migration")
+            .where(ChangeModel.channel != "migration", _NOT_A_PARTY_MERGE)
             .group_by(ChangeModel.record_id)
         )
         rows = (await self._session.execute(stmt)).all()

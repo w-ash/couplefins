@@ -12,6 +12,7 @@ from src.application.use_cases._shared.home_writes import (
     CAPTURE,
     CAPTURE_NOT_YOURS,
     ITEM,
+    ITEM_PARTY_FIELDS,
     Actor,
     ChangeRecorder,
     CreateItemCommand,
@@ -72,6 +73,9 @@ async def update_item(
     capture back on its person's Captured list.
     """
     recorder = ChangeRecorder.start(ctx)
+    if changes.keys() & set(ITEM_PARTY_FIELDS):
+        # Before the item's row, the order in which a party merge takes them.
+        await uow.parties.lock_names()
     item = await require_item_for_update(uow, item_id)
     saved = await apply_item_changes(
         uow, recorder, item, _owned_on_yes(ctx, item, changes), expect

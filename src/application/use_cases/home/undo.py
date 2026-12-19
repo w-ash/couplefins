@@ -50,7 +50,10 @@ from src.application.use_cases.home.undo_records import (
     RECORDS,
     RecordsNow,
     adds_record,
+    merge_of,
     moved_since,
+    standing_values,
+    undo_merge,
     undo_write,
 )
 from src.domain.entities.home import (
@@ -219,7 +222,9 @@ async def _apply_undo(
     """Write the planned undo: False, and nothing written, when anything moved since."""
     if undo.moved:
         return False
-    values = {f: value for f, (_, value) in undo.restore.items()}
+    values = await standing_values(
+        uow, item.id, {f: value for f, (_, value) in undo.restore.items()}
+    )
     reverses = {f: c.id for f, (c, _) in undo.restore.items()}
     if values.keys() & {"type", "parent_id"}:
         item_type = values.pop("type", item.type)
@@ -352,7 +357,8 @@ async def undo_change(
     """Undo the write that made the change, as one change: False, and nothing written,
     when anything it set changed since. An agent's write: the item's owner undoes it,
     or its owner before the write (``reviews_write``); the capture's person may also
-    undo a write that only filed their capture. A
+    undo a write that only filed their capture. A party merge undoes whole, from any
+    change it made, by either person (``undo_merge``). A
     person's filing or dismissal of a capture (the change on the capture): as
     ``check_capture_actor`` allows."""
     if ctx.actor.kind != "person":
@@ -363,8 +369,13 @@ async def undo_change(
     recorder = ChangeRecorder.start(ctx)
     if change.actor_kind != "agent" or change.state != "applied":
         raise ValidationError("Only an agent's applied change can be undone")
-    if change.record_kind in ON_ITEM | RECORDS:
-        return await _undo_other(uow, ctx, change)
+    # No party merges from here on. Before any row, the order in which a merge locks.
+    await uow.parties.lock_names()
+    merge = await merge_of(uow, change)
+    if merge or change.record_kind in ON_ITEM | RECORDS:
+        return await (
+            undo_merge(uow, ctx, merge) if merge else _undo_other(uow, ctx, change)
+        )
     if change.record_kind != ITEM:
         raise ValidationError("This change cannot be undone here")
     item = await require_item_for_update(uow, change.record_id)

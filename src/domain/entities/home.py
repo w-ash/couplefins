@@ -403,7 +403,8 @@ class Party:
     """A person, firm, agency, group, or agent: one record whatever part it plays.
 
     ``person_id`` links a party to one of the two people who use the app, so a task
-    whose doer is that party reaches their list.
+    whose doer is that party reaches their list. ``merged_into_id`` names the party a
+    duplicate was merged into: the duplicate is retired, and nothing names it.
     """
 
     id: UUID
@@ -416,10 +417,13 @@ class Party:
     license: str | None = None
     referred_by_id: UUID | None = None
     person_id: UUID | None = None
+    merged_into_id: UUID | None = None
 
     def __attrs_post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("A party needs a name")
+        if self.merged_into_id == self.id:
+            raise ValueError("A party merges into another party")
 
 
 def people_of(party: Party, parties: Iterable[Party]) -> list[UUID]:
@@ -492,7 +496,10 @@ def fold_name(name: str) -> str:
 
 
 def names_of(record: Party | Place | Phase) -> set[str]:
-    """A record's name and, for a party or place, its other names, folded."""
+    """A record's name and, for a party or place, its other names, folded. A merged
+    party holds none: the party it was merged into has them."""
+    if isinstance(record, Party) and record.merged_into_id is not None:
+        return set()
     others = () if isinstance(record, Phase) else record.other_names
     return {fold_name(n) for n in (record.name, *others)}
 

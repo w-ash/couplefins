@@ -5,7 +5,7 @@ who, why, source, and the value read (rule 8), and, for writes that change the g
 lock and runs the loop check (rule 1).
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from types import MappingProxyType
 from typing import Final, cast
@@ -28,6 +28,7 @@ from src.domain.entities.home import (
     ItemPlace,
     ItemStatus,
     ItemType,
+    Party,
     Pick,
     Place,
     check_decider,
@@ -53,6 +54,14 @@ PLACE: Final = "place"
 PHASE: Final = "phase"
 CAPTURE: Final = "capture"
 CAPTURE_NOT_YOURS: Final = "This capture is another person's"
+
+# The fields of an item, and of a party, that name a party.
+ITEM_PARTY_FIELDS: Final = (
+    "doer_party_id",
+    "waiting_on_party_id",
+    "firm_due_set_by_party_id",
+)
+PARTY_PARTY_FIELDS: Final = ("member_of_id", "reach_by_id", "referred_by_id")
 
 # Fields a plain update may change. Type and parent move with move_item, merging with
 # merge_items, and a decision's choice with choose_options.
@@ -314,6 +323,7 @@ async def insert_item(
         **with_fields(named, {"pick": pick, **command.fields}),  # pyright: ignore[reportArgumentType]
     )
     await require_references(uow, item)
+    await check_parties_live(uow, parties_named(item, ITEM_PARTY_FIELDS))
     saved = await uow.items.save(item)
     recorder.record_entity(ITEM, None, saved, saved.id)
     return saved
@@ -390,6 +400,36 @@ async def _check_done(uow: UnitOfWorkProtocol, item: Item) -> None:
         raise ValidationError(refusal)
 
 
+def parties_named(record: Item | Party, fields: Iterable[str]) -> list[UUID]:
+    """The parties the record names in these fields."""
+    values = (field_value(record, f) for f in fields)
+    return [v for v in values if isinstance(v, UUID)]
+
+
+async def standing_party(uow: UnitOfWorkProtocol, party_id: UUID) -> Party | None:
+    """The party that stands for this one now: the one it was merged into, through every
+    merge, else itself. No party merges from here until the transaction ends."""
+    await uow.parties.lock_names()
+    party = await uow.parties.get_by_id(party_id)
+    while party is not None and party.merged_into_id is not None:
+        party = await uow.parties.get_by_id(party.merged_into_id)
+    return party
+
+
+async def check_parties_live(
+    uow: UnitOfWorkProtocol, party_ids: Iterable[UUID]
+) -> None:
+    """Raise ValidationError when one of the parties was merged into another, naming
+    the party that stands for it now."""
+    for party_id in dict.fromkeys(party_ids):
+        kept = await standing_party(uow, party_id)
+        merged = await uow.parties.get_by_id(party_id)
+        if merged is not None and kept is not None and kept.id != merged.id:
+            raise ValidationError(
+                f"{merged.name} was merged into {kept.name}: use that one ({kept.id})"
+            )
+
+
 async def require_references(uow: UnitOfWorkProtocol, item: Item) -> None:
     """Raise ValidationError unless the item's fallback is one of its own options, its
     decider is a person of the household (``check_decider``), and its phase exists."""
@@ -443,6 +483,8 @@ async def apply_item_changes(
     if updated.status == "done" and item.status != "done":
         await _check_done(uow, updated)
     await require_references(uow, updated)
+    named = [f for f in ITEM_PARTY_FIELDS if f in changes]
+    await check_parties_live(uow, parties_named(updated, named))
     saved = await uow.items.save(updated)
     for name in changes:
         recorder.record(

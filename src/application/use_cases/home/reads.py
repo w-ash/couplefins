@@ -7,9 +7,7 @@ from uuid import UUID
 
 from attrs import define
 
-from src.application.use_cases._shared.home_writes import (
-    require_item,
-)
+from src.application.use_cases._shared.home_writes import require_item
 from src.application.use_cases._shared.household_clock import household_time
 from src.domain.entities.home import (
     Blocker,
@@ -93,6 +91,7 @@ class HomeRead:
     blockers: tuple[Blocker, ...]
     dates: tuple[ItemDate, ...]
     item_places: tuple[ItemPlace, ...]
+    # Every party, the merged ones too: the history names them.
     parties: Mapping[UUID, Party]
     places: Mapping[UUID, Place]
     former_ids: Mapping[UUID, list[str]]
@@ -113,15 +112,20 @@ class HomeRead:
     def items(self) -> Mapping[UUID, Item]:
         return self.home.items
 
+    @property
+    def live_parties(self) -> list[Party]:
+        """The parties not merged into another, by name."""
+        return [p for p in self.parties.values() if p.merged_into_id is None]
+
 
 async def read_home(uow: UnitOfWorkProtocol, now: datetime | None = None) -> HomeRead:
     now = now or household_time()
     items = await uow.items.list_all()
     blockers = await uow.item_blockers.list_active()
     dates = await uow.item_dates.list_all()
-    parties = await uow.parties.list_all()
+    parties = {p.id: p for p in await uow.parties.list_all()}
     home = build_home(
-        items, blockers, dates, await uow.changes.last_change_times(), parties
+        items, blockers, dates, await uow.changes.last_change_times(), parties.values()
     )
     item_places = await uow.item_places.list_active()
     places = {p.id: p for p in await uow.places.list_all()}
@@ -149,7 +153,7 @@ async def read_home(uow: UnitOfWorkProtocol, now: datetime | None = None) -> Hom
         blockers=tuple(blockers),
         dates=tuple(dates),
         item_places=tuple(item_places),
-        parties={p.id: p for p in parties},
+        parties=parties,
         places=places,
         former_ids={i: f for i, f in former_ids.items() if f},
         areas=areas(home, place_areas),

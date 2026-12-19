@@ -655,7 +655,7 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
                 kind=p.kind,
                 avatar=s.party_avatar(p),
             )
-            for p in sorted(read.parties.values(), key=lambda p: p.name.casefold())
+            for p in sorted(read.live_parties, key=lambda p: p.name.casefold())
         ),
         places=tuple(
             PickerChoice(

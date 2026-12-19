@@ -16,6 +16,7 @@ CHANGES = {
     "set_item_date",
     "choose_option",
     "set_party",
+    "merge_party",
     "set_place",
     "end_item_place",
     "set_phase",

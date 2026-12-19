@@ -676,6 +676,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "end_item_place",
             "create_party",
             "update_party",
+            "merge_parties",
             "create_place",
             "update_place",
             "move_item",
@@ -760,6 +761,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "agent_create_item",
             "agent_set_date",
             "agent_set_party",
+            "agent_merge_party",
             "agent_set_place",
             "agent_place_item",
             "agent_set_phase",
@@ -772,7 +774,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
         "Agents' writes, on the remote MCP endpoint only.",
     ),
     **dict.fromkeys(
-        ("moved_since", "undo_write"),
+        ("moved_since", "undo_write", "merge_of", "undo_merge", "standing_values"),
         "Undo of an agent's non-item change, reached through undo_change on the Home"
         " page; chat changes an item's fields with update_item.",
     ),

@@ -67,7 +67,7 @@ class ItemFormerIdRepositoryProtocol(Protocol):
 
 
 class PartyRepositoryProtocol(Protocol):
-    # Hold the agents' name check until the transaction ends.
+    # Hold the agents' name check, and every party merge, until the transaction ends.
     async def lock_names(self) -> None: ...
     async def get_by_id(self, id: UUID) -> Party | None: ...
     async def list_all(self) -> list[Party]: ...
@@ -102,6 +102,8 @@ class ChangeRepositoryProtocol(Protocol):
     # Oldest first.
     async def list_all(self) -> list[Change]: ...
     # The newest applied change per record and field, for these fields; oldest first.
+    # A merge of two parties, or its undo, is no news of the items it moves: this and
+    # ``last_change_times`` leave its changes out.
     async def newest_applied(self, fields: Collection[str]) -> list[Change]: ...
     # The applied changes to one field of these records, oldest first.
     async def list_applied(

@@ -133,10 +133,15 @@ def _mock_change_log(changes: AsyncMock) -> None:
         return sorted(cast(Sequence[Change], found), key=lambda c: c.at)
 
     def newest_applied(fields: Collection[str]) -> list[Change]:
+        merges = {
+            c.at
+            for c in log()
+            if c.record_kind == "party" and c.field == "merged_into_id"
+        }
         newest = {
             (c.record_id, c.field): c
             for c in log()
-            if c.field in fields and c.state == "applied"
+            if c.field in fields and c.state == "applied" and c.at not in merges
         }
         return [c for c in log() if newest.get((c.record_id, c.field)) is c]
 

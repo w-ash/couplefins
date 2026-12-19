@@ -30,6 +30,7 @@ class PartyModel(Base):
     license: Mapped[str | None] = mapped_column(String)
     referred_by_id: Mapped[str | None] = mapped_column(String, _self_fk("parties"))
     person_id: Mapped[str | None] = mapped_column(String, _fk("persons"), unique=True)
+    merged_into_id: Mapped[str | None] = mapped_column(String, _self_fk("parties"))
 
 
 class PlaceModel(Base):

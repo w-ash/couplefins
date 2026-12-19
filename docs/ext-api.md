@@ -186,6 +186,7 @@ when, put no amount in a title or field, and report each field's outcome.
 | `add_blocker` | `home:write` | `{item, blocker, why, source, agent_label, dry_run}` |
 | `file_capture` | `home:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands open |
 | `set_party` | `home:write` | `{party, name, kind, other_names, member_of, trade, license, reach_by, referred_by, person_id, why, source, agent_label, dry_run}`; adds a party (no `party`) or changes the one named; applies at once (v1.18.0; the last five v1.19.0) |
+| `merge_party` | `home:write` | `{party, into, why, source, agent_label, dry_run}`; retires `party`, a duplicate, into `into`, which stays; applies at once (v1.20.2.2) |
 | `set_place` | `home:write` | `{place, name, other_names, part_of, area_key, why, source, agent_label, dry_run}`; adds a place (no `place`) or changes the one named; applies at once (v1.18.0; `area_key` v1.19.0) |
 | `add_item_place` | `home:write` | `{item, place, why, source, agent_label, dry_run}`; puts the item at the place; applies at once (v1.18.0) |
 | `end_item_place` | `home:write` | `{item, place, why, source, agent_label, dry_run}`; ends the item at the place; applies at once (v1.18.0) |
@@ -195,7 +196,7 @@ when, put no amount in a title or field, and report each field's outcome.
 | `apply_batch` | `home:write` | `{changes, why, source, agent_label, dry_run}`; phases, moves, merges, and items' phase, priority, and position, all kept or none (v1.19.0) |
 
 A token sees only the tools its scopes allow: `agent-read` the four read tools,
-`agent-write` all seventeen. A write tool called with an `agent-read` token answers
+`agent-write` all eighteen. A write tool called with an `agent-read` token answers
 `FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`. The server names
 itself `couplefins-home`.
 
@@ -289,6 +290,33 @@ or place with the agent, its label, the why, and the source; an item's place is 
 on the item (field `place`), as `get_item`'s history shows. Each change undoes
 on the review page (v1.19.1), as below; a party or place the agent added has no undo,
 since nothing is deleted.
+
+Merging parties (v1.20.2.2). `merge_party` makes two entries of one person or firm one:
+`party`, the duplicate, is retired into `into`, which stays. Each is an id, name, or
+other name. In one transaction:
+
+- Every item that names the duplicate (`doer_party_id`, `waiting_on_party_id`,
+  `firm_due_set_by_party_id`), done work included, and every party that does
+  (`member_of`, `reach_by`, `referred_by`) names the kept party. A link from one of the
+  two to the other is dropped.
+- The kept party takes the duplicate's name and other names as other names, and its
+  value for each field the kept party has blank. Where both have a value, the kept
+  party's stays, and `not_carried` lists the duplicate's.
+- The duplicate stays in the database, merged into the kept party, with its history and
+  its page (`/home/people/<id>`, "Merged into"). It leaves the lists, the pickers, and
+  the export's `parties`; its id can still be in the export's `changes`. A write that
+  names its id is refused with the kept party's id.
+
+Refused: a party into itself or one already merged, two parties that are each a person of
+the household, and a group that would be inside itself. Reply: `{"dry_run", "outcome",
+"party", "merged": {"id", "name"}, "moved": {"items": [{"ref", "title", "fields"}],
+"parties": [{"id", "name", "fields"}]}, "not_carried": [{"field", "kept", "dropped"}]}`,
+`party` the kept party as `set_party` answers it and `outcome` `applied` (`would apply`
+on a dry run).
+
+Each field moved is a change on its own record. One Undo takes back the whole merge, from
+any of its lines on either person's review page. It writes nothing when a field the merge
+set has changed since, or when the kept party was itself merged on.
 
 `file_capture` files one open capture of the person the token acts for, in one write:
 onto an existing item (`item`, a ref or former ID), or as a new item (`type`, `title`,
@@ -515,6 +543,16 @@ endpoint (none sends or reads the field in code):
 - Added: a change's `channel` can be `migration`, a change a migration made; the export
   and the OpenAPI document list it. A client that checks the channel against a fixed
   set adds it.
+
+Before and after v1.20.2.2, for the authors of the sync job and the agents on this
+endpoint:
+
+- Before: no tool merged two parties; `merge_item` in `apply_batch` takes items only.
+- After: one new tool, `merge_party`, above. Every other tool keeps its inputs and
+  replies. An `agent-write` token lists eighteen tools instead of seventeen; a client that
+  checks the list for an exact set adds the one.
+- A party can leave the export's `parties`: once merged, only `changes` names its id. The
+  items and parties that named it name the kept party.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,

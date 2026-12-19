@@ -41,6 +41,7 @@ from src.application.use_cases.home.agent_writes import (
     AgentCreateCommand,
     AgentDateCommand,
     AgentMergeCommand,
+    AgentMergePartyCommand,
     AgentMergeResult,
     AgentMoveCommand,
     AgentMoveResult,
@@ -53,6 +54,7 @@ from src.application.use_cases.home.agent_writes import (
     agent_apply_batch,
     agent_choose,
     agent_create_item,
+    agent_merge_party,
     agent_move_item,
     agent_place_item,
     agent_set_date,
@@ -270,6 +272,14 @@ class PartyArgs(_RecordArgs):
     def _adds_or_changes(self) -> Self:
         _check_record_args(self, self.party, ("name", "kind"))
         return self
+
+
+class MergePartyArgs(_Write):
+    party: RecordKey = Field(description="The duplicate, which is retired.")
+    into: RecordKey = Field(description="The party it merges into, which stays.")
+
+    def command(self) -> AgentMergePartyCommand:
+        return AgentMergePartyCommand(self.party, self.into)
 
 
 class PlaceArgs(_RecordArgs):
@@ -749,6 +759,42 @@ async def _set_party(
     }
 
 
+async def _merge_party(
+    args: MergePartyArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    result = await _run(args, agent_merge_party, _ctx(args, principal), args.command())
+    merge = result.merge
+    return {
+        "dry_run": args.dry_run,
+        "outcome": _outcome(args.dry_run),
+        "party": _record(result.kept, args.dry_run),
+        "merged": {"id": str(merge.merged.id), "name": merge.merged.name},
+        "moved": {
+            "items": [
+                {
+                    "ref": format_ref(item.ref),
+                    "title": UserData(item.title),
+                    "fields": list(fields),
+                }
+                for item, fields in merge.items
+            ],
+            "parties": [
+                {
+                    "id": str(party.id),
+                    "name": party.name,
+                    "fields": [f.removesuffix("_id") for f in fields],
+                }
+                for party, fields in merge.parties
+            ],
+        },
+        "not_carried": [
+            {"field": d.field, "kept": d.kept, "dropped": d.dropped}
+            for d in result.differed
+        ],
+        **await _links(args.dry_run, path=party_path(merge.kept.id)),
+    }
+
+
 async def _set_place(
     args: PlaceArgs, principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
@@ -1059,6 +1105,22 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         PartyArgs,
         _set_party,
+        effect="changes",
+    ),
+    _tool(
+        "merge_party",
+        "Merge two entries of one person or firm: party, the duplicate, is retired into "
+        "into, which stays. Every item and party that names the duplicate (doer, "
+        "waiting on, firm due set by, member of, reach by, referred by) names the kept "
+        "one, done work included. The kept one takes the duplicate's names as other "
+        "names, and its value for each field it has blank; where both have a value, the "
+        "kept one's stays and not_carried lists the other. Two people of the household "
+        "are refused, as is a group that would be inside itself. A dry run lists what "
+        "would move: show it to the person first. Applies at once; one Undo takes the "
+        f"whole merge back, unless something it moved has changed since. {_WRITE}",
+        WRITE,
+        MergePartyArgs,
+        _merge_party,
         effect="changes",
     ),
     _tool(

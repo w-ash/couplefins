@@ -474,6 +474,21 @@ describe("RecordBody", () => {
     ).toHaveValue("Summit Roofing");
   });
 
+  it("keeps a comma in another name when the party changes", async () => {
+    const record = partyRecord();
+    if (record.form?.form_kind !== "party") throw new Error("not a party");
+    record.form.other_names = ["Ridgeline, Inc.", "Ridge"];
+    setup(() => record);
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    const party = await screen.findByRole("dialog", { name: "Change" });
+    expect(
+      await within(party).findByRole("textbox", { name: /Other names/ }),
+    ).toHaveValue("Ridgeline, Inc.; Ridge");
+    expect(
+      within(party).getByRole("button", { name: "Save changes" }),
+    ).toBeDisabled();
+  });
+
   it("opens PlaceForm with the place it is part of", async () => {
     setup(() => placeRecord());
     fireEvent.click(screen.getByRole("button", { name: "Change" }));

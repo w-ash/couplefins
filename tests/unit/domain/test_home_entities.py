@@ -460,3 +460,9 @@ def test_a_phase_is_finished_when_each_of_its_projects_is_closed(
 
 def test_a_phase_no_project_names_is_not_finished() -> None:
     assert finished_phases([make_item()]) == frozenset()
+
+
+def test_a_party_does_not_merge_into_itself() -> None:
+    party_id = uuid4()
+    with pytest.raises(ValueError, match="into another party"):
+        Party(id=party_id, name="Oak", kind="firm", merged_into_id=party_id)

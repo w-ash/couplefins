@@ -127,7 +127,7 @@ class PartyWork:
 
 def party_work(s: Sheet) -> list[PartyWork]:
     """Every party, by name, with its open work, in outline order."""
-    found = {p.id: PartyWork(p) for p in s.read.parties.values()}
+    found = {p.id: PartyWork(p) for p in s.read.live_parties}
     for item in sorted(
         open_work(s.read.items.values()), key=lambda i: s.order.get(i.id, 0)
     ):

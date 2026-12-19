@@ -70,7 +70,7 @@ async def _insert_project(session: AsyncSession) -> None:
     await _insert(session, "items", _project(id=PROJECT_ID))
 
 
-_PLACE_ID = str(uuid4())
+_OWN_ID = str(uuid4())
 
 # (constraint, table, bad row)
 CASES: list[tuple[str, str, dict[str, Any]]] = [
@@ -114,11 +114,21 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
         "parties",
         {"id": str(uuid4()), "name": "Bob's Paints", "kind": "robot"},
     ),
+    (
+        "ck_parties_merged_into",
+        "parties",
+        {
+            "id": _OWN_ID,
+            "name": "Bob's Paints",
+            "kind": "firm",
+            "merged_into_id": _OWN_ID,
+        },
+    ),
     ("ck_places_name", "places", {"id": str(uuid4()), "name": ""}),
     (
         "ck_places_not_own_part",
         "places",
-        {"id": _PLACE_ID, "name": "Garden", "part_of_id": _PLACE_ID},
+        {"id": _OWN_ID, "name": "Garden", "part_of_id": _OWN_ID},
     ),
     ("ck_changes_actor_kind", "changes", _change(actor_kind="robot")),
     ("ck_changes_channel", "changes", _change(channel="fax")),
