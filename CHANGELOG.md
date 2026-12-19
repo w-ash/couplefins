@@ -10,6 +10,21 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.2.2] - 2026-12-19
+
+### Added
+
+- `merge_party`, an agent tool that makes two entries of one person or firm one. Everything that names the duplicate names the kept entry, done work included. The kept entry takes the duplicate's names as other names and its value for each blank field; where both have a value, the kept one's stays. A dry run lists what would move. One Undo on Agent changes, by either person, takes the whole merge back unless something it set has changed since (migration 0035).
+- A merged entry's page says what it was merged into and keeps its history. The entry is in no list, picker, or export, and a write that names it is refused with the kept entry's id. `docs/ext-api.md` lists this under "Before and after v1.20.2.2".
+
+### Changed
+
+- In the person, firm, and place forms, other names are separated by semicolons, not commas.
+
+### Fixed
+
+- Saving a person, firm, or place whose other name holds a comma ("Oak Fencing, Inc.") no longer splits that name in two.
+
 ## [1.20.2.1] - 2026-12-19
 
 ### Changed
