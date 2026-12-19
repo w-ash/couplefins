@@ -1,12 +1,12 @@
 /**
- * The Home views (places, decision tree) and Plan by area on the Ownership
- * page end to end, at phone width and laptop width, against a running app.
+ * Plan by area on the Ownership page, and a place's page grouped by status, end to end
+ * at laptop and wide widths, against a running app.
  *
  * Needs:
  *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 \
  *                AUTH__LOGIN_ATTEMPTS_PER_ADDRESS=1000 \
  *                AUTH__LOGIN_ATTEMPTS_PER_NAME_EVERYWHERE=1000 uv run uvicorn src.interface.api.app:app --port 8061
- *   2. Vite:     VITE_API_TARGET=http://localhost:8061 pnpm --prefix web exec vite --port 5261
+ *   2. Vite:     BROWSER=none VITE_API_TARGET=http://localhost:8061 pnpm --prefix web exec vite --port 5261
  *   3. Run:      E2E_BASE_URL=http://localhost:5261 E2E_API_URL=http://localhost:8061 \
  *                  pnpm --prefix web exec playwright test e2e/home-views.spec.ts
  * Set E2E_SHOTS to a folder to also save screenshots of each view, light and dark.
@@ -22,15 +22,15 @@ import {
   test,
 } from "@playwright/test";
 import {
+  DESKTOP,
   daysFromNow,
-  escapeRegExp,
+  groupHeader,
   login,
-  PASSWORD,
   post,
   setupCouple,
   shoot,
   signedIn,
-  VIEWPORTS,
+  tokenSecret,
 } from "./helpers";
 
 const WHY = { why: "Seeded for the test" };
@@ -43,19 +43,14 @@ test.beforeAll(async () => {
   alice = await login("Alice");
 
   // The plan model's push: the yard drifts to 7% over its budget.
-  const issued = await post<{ secret: string }>(alice, "/tokens", {
-    current_password: PASSWORD,
-    name: `plan-model-${Date.now()}`,
-    role: "sync",
-    expires: "365d",
-  });
+  const sync = await tokenSecret(alice, "sync");
   for (const [asOf, committed, forecast] of [
     [daysFromNow(-28), "1000.00", "9800.00"],
     [daysFromNow(-14), "2500.00", "10300.00"],
     [daysFromNow(0), "4000.00", "10700.00"],
   ]) {
     const res = await anon.put("/api/ext/v1/money/snapshots", {
-      headers: { Authorization: `Bearer ${issued.secret}` },
+      headers: { Authorization: `Bearer ${sync}` },
       data: {
         as_of: asOf,
         areas: [
@@ -84,12 +79,12 @@ test.beforeAll(async () => {
 });
 
 interface Seeded {
-  shed: string;
-  beds: string;
+  yard: string;
+  garage: string;
   t: (title: string) => string;
 }
 
-/** A shed waiting on a fence, a dropped blocker, a decision, and places. */
+/** A back yard holding a task blocked by a fence and a ready one; an empty garage. */
 async function seed(width: string): Promise<Seeded> {
   // A rerun seeds new items; the run's mark keeps each title unique.
   const t = (title: string) => `${title} (${width} ${RUN})`;
@@ -118,64 +113,28 @@ async function seed(width: string): Promise<Seeded> {
     title: t("Pour the pad"),
     parent_id: shed,
   });
-  // The first finish is the baseline; the second moves it.
   await post(alice, `/home/items/${pad}/blockers`, {
     ...WHY,
     blocker_id: fence,
   });
-  const oldPaint = await item({
-    type: "task",
-    title: t("Order the old paint"),
-    parent_id: shed,
-  });
-  const paint = await item({
-    type: "task",
-    title: t("Paint the shed"),
-    parent_id: shed,
-  });
-  await post(alice, `/home/items/${paint}/blockers`, {
-    ...WHY,
-    blocker_id: oldPaint,
-  });
-  const dropped = await alice.patch(`/api/v1/home/items/${oldPaint}`, {
-    data: { ...WHY, changes: { status: "dropped" } },
-  });
-  expect(dropped.ok(), await dropped.text()).toBe(true);
-  await item({ type: "task", title: t("Sort the screws"), parent_id: shed });
-
-  const beds = await item({
-    type: "decision",
-    title: t("Garden beds"),
-    parent_id: shed,
-    fields: { owner_person_id: me.id, pick: "any" },
-  });
-  for (const [option, work] of [
-    ["Raised beds", "Build the beds"],
-    ["Herb spiral", "Gather stones"],
-  ]) {
-    const id = await item({
-      type: "option",
-      title: t(option),
-      parent_id: beds,
-    });
-    await item({ type: "task", title: t(work), parent_id: id });
-  }
-
   const yard = await post<{ id: string }>(alice, "/home/places", {
     ...WHY,
     name: t("Back yard"),
   });
-  await post(alice, "/home/places", { ...WHY, name: t("Garage") });
+  const garage = await post<{ id: string }>(alice, "/home/places", {
+    ...WHY,
+    name: t("Garage"),
+  });
   for (const id of [pad, quote]) {
     await post(alice, `/home/items/${id}/places`, {
       ...WHY,
       place_id: yard.id,
     });
   }
-  return { shed, beds, t };
+  return { yard: yard.id, garage: garage.id, t };
 }
 
-for (const vp of VIEWPORTS) {
+for (const vp of DESKTOP) {
   test.describe(`Home views at ${vp.name} width`, () => {
     test.describe.configure({ mode: "serial" });
     let data: Seeded;
@@ -203,44 +162,24 @@ for (const vp of VIEWPORTS) {
       await shoot(page, "areas", vp.name);
     });
 
-    test("the places show open items by state, and an empty place as clear", async () => {
-      await page.goto("/home/places");
-      const yard = page.getByRole("region", { name: data.t("Back yard") });
-      await expect(
-        yard.getByRole("listitem", { name: "Blocked: 1" }),
-      ).toContainText(data.t("Pour the pad"));
-      await expect(
-        yard.getByRole("listitem", { name: "Ready: 1" }),
-      ).toContainText(data.t("Fence quote"));
-      await expect(
-        page.getByRole("region", { name: data.t("Garage") }),
-      ).toContainText("Clear");
-      await shoot(page, "places", vp.name);
-    });
-
-    test("a decision draws as a tree of its options and their work", async () => {
-      await page.goto(`/home/decisions/${data.beds}`);
-      const tree = page.getByRole("figure", {
-        name: `Tree of ${data.t("Garden beds")}`,
-      });
-      await expect(tree).toBeVisible();
-      for (const title of [
-        "Raised beds",
-        "Herb spiral",
-        "Build the beds",
-        "Gather stones",
-      ]) {
-        await expect(
-          tree.getByRole("link", {
-            name: new RegExp(`: ${escapeRegExp(data.t(title))},`),
-          }),
-        ).toBeAttached();
-      }
-      await expect(tree.locator('[data-edge][data-kind="option"]')).toHaveCount(
-        2,
+    test("a place's page groups its open work by status; an empty place lists none", async () => {
+      const { t } = data;
+      await page.goto(`/home/places/${data.yard}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        t("Back yard"),
       );
-      await tree.scrollIntoViewIfNeeded();
-      await shoot(page, "decision-tree", vp.name);
+      await page.getByRole("button", { name: "Group" }).click();
+      await page.getByRole("menuitemradio", { name: "Status" }).click();
+      const group = (label: string) =>
+        page.locator("tbody", { has: groupHeader(page, label) });
+      await expect(group("After a step")).toContainText(t("Pour the pad"));
+      await expect(group("Ready")).toContainText(t("Fence quote"));
+      await shoot(page, "place", vp.name);
+
+      await page.goto(`/home/places/${data.garage}`);
+      const table = page.getByRole("table", { name: t("Garage") });
+      await expect(table.getByRole("heading", { level: 2 })).toBeVisible();
+      await expect(table.locator("tr[data-row-id]")).toHaveCount(0);
     });
   });
 }
