@@ -6,12 +6,10 @@ that need the reader now, then proposals to answer), To decide (the reader's
 decisions, theirs alone first, then shared ones; blocked ones are counted, not
 listed), Captures to file (both people's, the reader's first), and Agent changes (the
 reader's agent writes of the last ``RECENT`` days: folded runs, newest first, then
-single writes, five rows in all).
+single writes, five rows in all). A row's Why says only what its other cells do not.
 
-The menu counts what each page's first view holds: Needs you its To do and To decide,
-Projects and Tasks their Open view, Decisions Mine to decide, Captures To file, and
-Agent changes the reader's agent writes of the last ``RECENT`` days. Needs you,
-Decisions, Captures, and Agent changes ask for attention while they hold any.
+The menu counts Needs you (its To do and To decide), and asks for attention while it
+holds any; no other page has a count.
 """
 
 from collections.abc import Sequence
@@ -25,11 +23,13 @@ from src.application.use_cases._shared.home_writes import CAPTURE
 from src.application.use_cases.home.cells import (
     PRIORITY_LABELS,
     Sheet,
+    decide_by_cell,
     decides_cell,
     doer_cell,
     due_cell,
     initials,
     owner_cell,
+    progress_cell,
     project_cell,
     status_cell,
     title_cell,
@@ -38,20 +38,18 @@ from src.application.use_cases.home.first_view import (
     Line,
     Words,
     count_of,
-    decision_details,
     decisions_for,
     dotted,
-    imported_line,
     needs_you_lines,
-    next_date_for,
     one_line,
-    progress_of,
-    run_line,
+    party_name,
+    unchecked_imports,
     who_chose,
 )
 from src.application.use_cases.home.history import read_words, review_words
 from src.application.use_cases.home.lists import (
     PROJECT_COLUMNS,
+    TITLE_MIN,
     decision_spec,
     key_of,
     phase_color,
@@ -74,9 +72,13 @@ from src.application.use_cases.home.review import (
     AGENT,
     entry_of,
     review_list,
+    run_group_key,
+    run_label,
     undo_cell,
+    whole_runs,
 )
 from src.application.use_cases.home.table import (
+    NO_MATCHES,
     NONE_VALUE,
     Action,
     Avatar,
@@ -93,7 +95,6 @@ from src.application.use_cases.home.table import (
     Row,
     col,
     folded,
-    progress,
     run_list,
 )
 from src.application.use_cases.home.undo import (
@@ -114,9 +115,10 @@ from src.domain.entities.home import (
 )
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.home_runs import agent_runs, folded_runs
+from src.domain.home_status import tasks_waiting_on
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
-# How far back the agent changes Needs you and the menu count reach.
+# How far back the agent changes Needs you shows go.
 RECENT: Final = timedelta(days=7)
 # The rows the Agent changes section shows, and the folded runs among them.
 _AGENT_ROWS: Final = 5
@@ -147,11 +149,10 @@ def _in_order(s: Sheet, items: Sequence[Item]) -> list[Item]:
 
 
 def _tasks(s: Sheet, scope: Scope) -> list[Item]:
-    """The tasks of the scope, in order."""
+    """The tasks of the scope, in order; a project's decisions too."""
     read = s.read
-    tasks = [
-        i for i in read.items.values() if i.type == "task" and i.status != "merged"
-    ]
+    kinds = {"task", "decision"} if scope.project is not None else {"task"}
+    tasks = [i for i in read.items.values() if i.type in kinds and i.status != "merged"]
     if scope.project is not None:
         under = {
             i.id
@@ -232,7 +233,12 @@ def _list(s: Sheet, kind: ListKind, scope: Scope, params: ListParams) -> ListRea
     match kind:
         case "tasks":
             tasks = _tasks(s, scope)
-            spec = task_spec(s, tasks, in_decision=scope.decision is not None)
+            spec = task_spec(
+                s,
+                tasks,
+                in_decision=scope.decision is not None,
+                steps_of=s.read.items[scope.project] if scope.project else None,
+            )
             return run_list(spec, tasks, params)
         case "projects":
             if scope.phase is not None and scope.phase not in s.phases:
@@ -249,8 +255,7 @@ def _list(s: Sheet, kind: ListKind, scope: Scope, params: ListParams) -> ListRea
         case "parties":
             return run_list(party_spec(s), party_work(s), params)
         case _:
-            works = place_work(s)
-            return run_list(place_spec(s, works), works, params)
+            return run_list(place_spec(s), place_work(s), params)
 
 
 async def home_list(
@@ -302,8 +307,6 @@ async def home_outline(uow: UnitOfWorkProtocol, reader: UUID) -> Outline:
     for phase in phases:
         key = key_of(phase.id if phase else None)
         mine = [p for p in projects if key_of(p.phase_id) == key]
-        bars = [progress_of(read, p) for p in mine]
-        done, total = sum(b[0] for b in bars), sum(b[1] for b in bars)
         nested = priority_groups(phase, nested=True)
         counts: dict[str, int] = {}
         for p in mine:
@@ -312,13 +315,9 @@ async def home_outline(uow: UnitOfWorkProtocol, reader: UUID) -> Outline:
             rows.append(project_row(s, p, leaf))
         groups.append(
             evolve(
-                phase_group(s, phase, len(mine), adds=True),
+                phase_group(s, phase, adds=True),
                 count=len(mine),
-                progress=progress(
-                    done, total, f"{done} of {count_of(total, 'task', 'tasks')} done"
-                )
-                if total
-                else None,
+                progress=progress_cell(s, *mine).progress,
             )
         )
         groups.extend(evolve(g, count=counts.get(g.key, 0)) for g in nested)
@@ -327,9 +326,7 @@ async def home_outline(uow: UnitOfWorkProtocol, reader: UUID) -> Outline:
         columns=PROJECT_COLUMNS,
         groups=tuple(groups),
         rows=tuple(sorted(rows, key=lambda r: order[r.group_key])),
-        empty=Empty(
-            title="No open projects.", hint="Add a project, then put it in a phase."
-        ),
+        empty=Empty(title="No open projects"),
     )
 
 
@@ -338,13 +335,13 @@ async def home_outline(uow: UnitOfWorkProtocol, reader: UUID) -> Outline:
 
 _NEEDS_COLUMNS: Final = (
     col("check", "", "check", 36, 36),
-    col("title", "What", "title", None, 280),
-    col("status", "Status", "status", 112, 96, 3),
+    col("title", "What", "title", None, TITLE_MIN),
+    col("status", "Status", "status", 112, 96),
     col("who", "Who", "who", 150, 120, 2),
     col("when", "When", "date", 92, 80),
-    col("why", "Why now", "text", 240, 160),
-    col("project", "Project", "link", 150, 120, 1),
-    col("actions", "", "actions", 136, 136, align="end"),
+    col("why", "Why", "text", 200, 160),
+    col("project", "Project", "text", 150, 120, 1),
+    col("actions", "", "actions", 112, 112, align="end"),
 )
 
 
@@ -361,7 +358,6 @@ class Section:
 
 @define(frozen=True, slots=True, kw_only=True)
 class NeedsYou:
-    lead: str
     imported: str | None
     q: str | None
     columns: tuple[Column, ...]
@@ -373,6 +369,12 @@ def _who(s: Sheet, item: Item) -> Cell:
     if item.type == "task":
         return doer_cell(s, item)
     return decides_cell(s, item) if item.type == "decision" else owner_cell(s, item)
+
+
+def _when(s: Sheet, item: Item) -> Cell:
+    if item.type == "task":
+        return due_cell(s, item)
+    return decide_by_cell(s, item) if item.type == "decision" else Cell()
 
 
 def _line_row(s: Sheet, line: Line, group: str, why: str | None) -> Row:
@@ -393,7 +395,7 @@ def _line_row(s: Sheet, line: Line, group: str, why: str | None) -> Row:
             "title": title_cell(s, item),
             "status": status_cell(s, item),
             "who": _who(s, item),
-            "when": due_cell(s, item) if item.type == "task" else Cell(),
+            "when": _when(s, item),
             "why": Cell(text=why, title=why),
             "project": project_cell(s, item) if item.type != "project" else Cell(),
             "actions": Cell(actions=answer),
@@ -403,18 +405,32 @@ def _line_row(s: Sheet, line: Line, group: str, why: str | None) -> Row:
 
 
 def _to_do_why(s: Sheet, line: Line) -> str | None:
-    """Why a task needs the reader now: its flag, what it comes after, its ask, or
-    its date; a proposal waits for a yes or no."""
+    """What a task to do comes after, else its ask ("Asked Dec 2"), naming the party
+    asked when it is not the doer ("City building office · asked Dec 10"); a proposal
+    has none (its buttons say it)."""
+    item = line.item
     if line.can_answer:
-        return "Say yes or no"
-    return line.flag or line.waits or line.asked or s.words.dated(line.item)
+        return None
+    if line.waits:
+        return line.waits
+    party = item.waiting_on_party_id
+    if party is None:
+        return None
+    day = s.day(item.asked_on) if item.asked_on else None
+    if party == item.doer_party_id:
+        return f"Asked {day}" if day else None
+    return dotted(party_name(s.read, party), f"asked {day}" if day else None)
 
 
 def _decide_why(s: Sheet, decision: Item) -> str | None:
-    """What a decision to make says: who chose what, when it is the reader's move,
-    then its decide-by and the tasks that wait on it."""
+    """Who chose what, when it is the reader's move, and how many tasks wait on the
+    decision ("Bob chose White", "2 tasks wait")."""
     said = who_chose(s.words, decision) if decision.status == "decided" else None
-    return dotted(said, *decision_details(s.words, decision)) or None
+    waiting = tasks_waiting_on(s.read.home, decision.id)
+    return (
+        dotted(said, count_of(waiting, "task waits", "tasks wait") if waiting else None)
+        or None
+    )
 
 
 def _capture_row(s: Sheet, capture: Capture) -> Row:
@@ -428,12 +444,11 @@ def _capture_row(s: Sheet, capture: Capture) -> Row:
                 text=one_line(capture.text), value=capture.text, title=capture.text
             ),
             "who": Cell(
-                text=s.name(capture.person_id),
+                text=f"{s.name(capture.person_id)}'s",
                 value=str(capture.person_id),
                 avatar=s.person_avatar(capture.person_id),
             ),
             "when": Cell(text=s.day(at), value=at.isoformat()),
-            "why": Cell(text="From the daily notice"),
             "actions": Cell(
                 actions=(
                     Action(
@@ -446,20 +461,15 @@ def _capture_row(s: Sheet, capture: Capture) -> Row:
     )
 
 
-async def recent_agent_writes(
-    uow: UnitOfWorkProtocol, read: HomeRead, reader: UUID
-) -> tuple[list[tuple[Change, ...]], list[Change]]:
-    """The reader's agent writes of the last ``RECENT`` days, newest first, and every
-    agent change of those days."""
-    since = await uow.changes.list_since(read.now - RECENT, actor_kind=AGENT)
-    agents = since[::-1]
-    return reviewed_writes(reader, agents, read.items), agents
-
-
 async def _agent_section(uow: UnitOfWorkProtocol, s: Sheet) -> Section:
-    """The folded runs, newest first, then single writes, five rows in all."""
+    """The reader's agent writes of the last ``RECENT`` days, each run among them
+    whole (counted and folded as Agent changes does), newest first: the folded runs,
+    then single writes, five rows in all."""
     read = s.read
-    writes, agents = await recent_agent_writes(uow, read, s.reader)
+    agents = await whole_runs(
+        uow, await uow.changes.list_since(read.now - RECENT, actor_kind=AGENT)
+    )
+    writes = reviewed_writes(s.reader, agents, read.items)
     runs = folded_runs(writes, agent_runs(agents))
     in_runs = {cid for r in runs for cid in r.change_ids}
     rows: list[Row] = []
@@ -470,27 +480,15 @@ async def _agent_section(uow: UnitOfWorkProtocol, s: Sheet) -> Section:
             Row(
                 id=first.id,
                 type="run",
+                link=Link("review", first.id, group=run_group_key(run)),
                 group_key="agent_changes",
                 cells={
-                    "title": Cell(text=run.why or token, title=run.why),
+                    "title": Cell(text=run_label(run), title=run.why),
                     "who": Cell(text=token, avatar=Avatar(initials(token), "agent")),
                     "when": Cell(text=s.day(run.at), value=run.at.isoformat()),
-                    "why": Cell(
-                        text=count_of(len(run.writes), "change", "changes")
-                        + f" by {token}"
-                    ),
-                    "actions": Cell(
-                        actions=(
-                            Action(
-                                key="look",
-                                label="Look",
-                                link=Link("review", first.id),
-                                group=f"run:{run.key.token_name}:{run.key.start.isoformat()}",
-                            ),
-                        )
-                    ),
+                    "why": Cell(text=count_of(len(run.writes), "change", "changes")),
                 },
-                meta=run_line(run),
+                meta=run_label(run),
             )
         )
     words = read_words(read)
@@ -535,9 +533,7 @@ async def _agent_section(uow: UnitOfWorkProtocol, s: Sheet) -> Section:
         count=len(writes),
         rows=tuple(rows),
         color="neutral",
-        more=More(label=f"All {len(writes)} on Agent changes", list="review")
-        if len(writes) > len(rows)
-        else None,
+        more=More(label="See all", list="review") if len(writes) > len(rows) else None,
     )
 
 
@@ -551,6 +547,16 @@ def _searched(section: Section, q: str) -> Section:
         if folded(q) in folded(*(c.text for c in r.cells.values()))
     )
     return evolve(section, rows=rows, count=len(rows))
+
+
+def _imported(words: Words) -> str | None:
+    """The open statuses still the import's, in one line, for the pages; the
+    notice's words are ``first_view.imported_line``."""
+    found = unchecked_imports(words)
+    if found is None:
+        return None
+    n, on = found
+    return f"{count_of(n, 'status', 'statuses')} unchecked since the {on} import"
 
 
 async def needs_you(
@@ -598,30 +604,14 @@ async def needs_you(
         await _agent_section(uow, s),
     ]
     shown = tuple(_searched(x, text) for x in sections)
-    name = s.name(reader)
-    next_day = next_date_for(words)
-    lead = (
-        f"{len(lines)} to do and {len(decide)} to decide. The rest waits under its project."
-        if lines or decide
-        else "Nothing to do now."
-        + (f" {name}'s next date is {s.day(next_day)}." if next_day else "")
-    )
     return NeedsYou(
-        lead=lead,
-        imported=imported_line(words),
+        imported=_imported(words),
         q=text or None,
         columns=_NEEDS_COLUMNS,
         sections=tuple(x for x in shown if x.rows),
-        empty=Empty(
-            title=f'Nothing here matches "{text}".',
-            hint="Search Tasks or Decisions for all open work.",
-        )
+        empty=NO_MATCHES
         if text
-        else Empty(
-            title=f"Nothing needs {name} now.",
-            hint="Tasks show here when a date comes within 14 days or an ask needs "
-            f"chasing; decisions, when they are {name}'s to make.",
-        ),
+        else Empty(title=f"Nothing needs {s.name(reader)} now"),
     )
 
 
@@ -635,32 +625,27 @@ class PageCount:
     attention: bool
 
 
+# The menu's pages, in order.
+_PAGES: Final = (
+    "needs_you",
+    "projects",
+    "tasks",
+    "decisions",
+    "people",
+    "places",
+    "captures",
+    "review",
+)
+
+
 async def home_counts(uow: UnitOfWorkProtocol, reader: UUID) -> tuple[PageCount, ...]:
     """Each Home page's count for the menu, as the module's docstring gives it."""
-    s = Sheet(await read_home(uow), reader)
-    read = s.read
-    lines = needs_you_lines(s.words)
-    mine, ours, _ = decisions_for(s.words)
-    projects, tasks, decisions = (
-        _of_type(s, kind) for kind in ("project", "task", "decision")
-    )
-    to_file = sum(1 for c in await uow.captures.list_all() if c.is_open)
-    agents = len((await recent_agent_writes(uow, read, reader))[0])
-    needs = len(lines) + len(mine) + len(ours)
-    to_decide = decision_spec(s, decisions).view_count("mine", decisions)
-
-    def counted(page: str, count: int | None, *, attention: bool = False) -> PageCount:
-        return PageCount(page=page, count=count, attention=attention and bool(count))
-
+    words = Words(await read_home(uow), reader)
+    mine, ours, _ = decisions_for(words)
+    needs = len(needs_you_lines(words)) + len(mine) + len(ours)
     return (
-        counted("needs_you", needs, attention=True),
-        counted("projects", project_spec(s).view_count("open", projects)),
-        counted("tasks", task_spec(s, tasks).view_count("open", tasks)),
-        counted("decisions", to_decide, attention=True),
-        counted("people", None),
-        counted("places", None),
-        counted("captures", to_file, attention=True),
-        counted("review", agents, attention=True),
+        PageCount(page="needs_you", count=needs, attention=bool(needs)),
+        *(PageCount(page=p, count=None, attention=False) for p in _PAGES[1:]),
     )
 
 

@@ -311,23 +311,12 @@ def ancestors(item: Item, items: Mapping[UUID, Item]) -> list[Item]:
     return chain
 
 
-def item_path(item: Item, items: Mapping[UUID, Item]) -> str:
-    """Where the item opens on the Home pages: a project or decision on its own page;
-    an option, and work under an option not chosen (it waits on the choice, or was
-    dropped with it), on its decision's page; any other item on its row of the project
-    above it; else the Home page."""
-    if item.type in {"project", "decision"}:
-        return f"/home/{item.type}s/{item.id}"
-    above = ancestors(item, items)
-    if item.type == "option" and above and above[0].type == "decision":
-        return f"/home/decisions/{above[0].id}"
-    option = next(
-        (a for a in above if a.type == "option" and a.status != "decided"), None
-    )
-    if option is not None and option.parent_id is not None:
-        return f"/home/decisions/{option.parent_id}"
-    project = next((a for a in above if a.type == "project"), None)
-    return f"/home/projects/{project.id}#item-{item.id}" if project else "/home"
+def item_path(item: Item) -> str:
+    """Where the item opens on the Home pages: its own page; an option, which has
+    none, on its decision's."""
+    if item.type == "option" and item.parent_id is not None:
+        return f"/home/decisions/{item.parent_id}"
+    return f"/home/{item.type}s/{item.id}"
 
 
 def owner_source(item: Item, items: Mapping[UUID, Item]) -> Item | None:

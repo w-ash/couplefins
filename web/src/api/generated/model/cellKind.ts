@@ -14,7 +14,6 @@ export const CellKind = {
   status: 'status',
   who: 'who',
   date: 'date',
-  link: 'link',
   text: 'text',
   count: 'count',
   progress: 'progress',

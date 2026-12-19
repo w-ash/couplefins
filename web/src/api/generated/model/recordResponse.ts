@@ -5,7 +5,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ActionOut } from './actionOut.ts';
+import type { AvatarOut } from './avatarOut.ts';
 import type { CellOut } from './cellOut.ts';
+import type { Color } from './color.ts';
 import type { CrumbOut } from './crumbOut.ts';
 import type { FieldOut } from './fieldOut.ts';
 import type { FlagOut } from './flagOut.ts';
@@ -20,16 +22,20 @@ import type { RecordType } from './recordType.ts';
 import type { TreeOut } from './treeOut.ts';
 
 /**
- * One record for its panel or page (``record.Record``): ``form`` holds the raw
- * values the existing forms edit; ``blockers`` and ``places`` an item's links,
- * with the record ids LinksForm ends.
+ * One record for its panel or page (``record.Record``): ``done`` and
+ * ``can_complete`` draw an item's mark, ``avatar`` a party's or a place's, ``color``
+ * a phase's; ``form`` holds the raw values the existing forms edit; ``blockers`` and
+ * ``places`` an item's links, with the record ids LinksForm ends.
  */
 export interface RecordResponse {
   id: string;
   kind: RecordKind;
   type: RecordType;
   title: string;
-  context: string;
+  done: boolean;
+  can_complete: boolean;
+  avatar: AvatarOut | null;
+  color: Color | null;
   crumbs: CrumbOut[];
   status: CellOut | null;
   flags: FlagOut[];

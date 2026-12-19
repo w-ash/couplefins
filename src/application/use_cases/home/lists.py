@@ -8,15 +8,16 @@ The views hold what the Home pages hold:
   Mine: open ones the reader is needed by (``needed_by``). Next 14 days: open ones
   whose next date is within 14 days, passed ones included. Waiting on others: open
   ones that wait on a party. By date: open ones in date buckets. Done: done or dropped.
-- Projects. Open: open or on hold. Mine: open ones the reader owns. Must: open ones of
-  priority Must. On hold. Done.
+- Projects. Open: open or on hold. Mine: open ones the reader owns. Done.
 - Decisions. To decide: open or on hold, and Decided ones that wait on a confirmation.
-  Mine to decide: the reader's decisions Needs you lists (``decisions_for``): open
-  ones they decide alone, both decide, or either decides, not behind other work, and
-  Decided ones that are their move. Decided: Decided or Final. All: not merged.
+  Decided: Decided or Final. All: not merged.
+
+A project's tasks (``?project=``) open on Steps: its tasks and decisions in order, the
+open ones in the project's group and the settled ones in a folded Done group.
 
 A list's default order (``order``) is the outline: projects by phase, priority,
-underway first, forecast, and title; each one's steps by position under it.
+underway first, forecast, and title; each one's steps by position under it. A sort's
+label is its column's header.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -45,8 +46,8 @@ from src.application.use_cases.home.cells import (
     firm_due_cell,
     health_cell,
     holds_cell,
+    is_settled,
     next_step_cell,
-    open_count,
     owner_cell,
     passed,
     phase_cell,
@@ -61,14 +62,13 @@ from src.application.use_cases.home.cells import (
     title_cell,
     waiting_work_cell,
     waits_cell,
+    waits_confirmation,
 )
 from src.application.use_cases.home.first_view import (
     NEEDS_YOU_WITHIN,
     behind_a_choice,
     chooser,
     closing,
-    count_of,
-    decisions_for,
     dotted,
     needed_by,
     party_name,
@@ -102,7 +102,6 @@ from src.domain.entities.home import (
     UNFINISHED_STATUSES,
     Item,
     Phase,
-    owner_of,
 )
 from src.domain.home_status import day_text, tasks_waiting_on
 
@@ -153,6 +152,10 @@ _HEALTHS: Final = ("late", "at_risk", "not_known", "on_track")
 # States whose group starts folded.
 _FOLDED_STATES: Final = frozenset({"done", "dropped", "decided", "final"})
 _OPEN_TASK: Final = frozenset({"open", "on_hold", "proposed"})
+# The group of a project's settled steps.
+_DONE: Final = "done"
+# The groupings of every task view but By date.
+_GROUPS: Final = ("project", "phase", "status", "who", "waits", "none")
 
 
 def key_of(record_id: UUID | None) -> str:
@@ -217,54 +220,32 @@ def phase_color(s: Sheet, phase_id: UUID | None) -> Color:
     return chart(s.read.phases.index(phase)) if phase else NEUTRAL
 
 
-def open_projects(s: Sheet) -> list[Item]:
-    """The open projects, in order."""
-    return sorted(
-        (
-            i
-            for i in s.read.items.values()
-            if i.type == "project" and i.status in UNFINISHED_STATUSES
-        ),
-        key=lambda p: s.order[p.id],
-    )
-
-
-def phase_group(s: Sheet, phase: Phase | None, projects: int, *, adds: bool) -> Group:
-    """A phase's group: its dates and how many open projects it has, its color, and
-    whether it is now; with ``adds``, an Add row for a project in it."""
-    name = phase.name if phase else "No phase"
+def phase_group(s: Sheet, phase: Phase | None, *, adds: bool) -> Group:
+    """A phase's group: its dates, its color, and whether it is now; with ``adds``, an
+    Add row for a project in it."""
     return Group(
         key=key_of(phase.id if phase else None),
-        label=name,
+        label=phase.name if phase else "No phase",
         color=phase_color(s, phase.id if phase else None),
-        meta=dotted(
-            phase_words(phase, s.today) if phase else None,
-            count_of(projects, "project", "projects") if projects else None,
-        )
-        or None,
+        meta=phase_words(phase, s.today) if phase else None,
         is_now=phase is not None and is_now(phase, s.today),
-        add_label=f"Add a project to {name}" if adds else None,
+        add_label="Add project" if adds else None,
         add_defaults={"phase_id": str(phase.id) if phase else None} if adds else {},
     )
 
 
-def phase_groups(s: Sheet, *, adds: bool) -> list[Group]:
-    """The phases in order, then No phase."""
-    counts: dict[str, int] = {}
-    for p in open_projects(s):
-        counts[key_of(p.phase_id)] = counts.get(key_of(p.phase_id), 0) + 1
-    return [
-        phase_group(s, p, counts.get(key_of(p.id if p else None), 0), adds=adds)
-        for p in (*s.read.phases, None)
-    ]
-
-
 def phase_group_by(s: Sheet, *, adds: bool = False) -> GroupBy[Item]:
+    """Group by phase: every phase in order, rows or not, then No phase when a row
+    has none."""
     return GroupBy(
         key="phase",
         label="Phase",
         of=lambda i: key_of(p.id if (p := s.phase(i)) else None),
-        groups=lambda _keys: phase_groups(s, adds=adds),
+        groups=lambda keys: [
+            phase_group(s, p, adds=adds)
+            for p in (*s.read.phases, None)
+            if p is not None or NONE_VALUE in keys
+        ],
         keep_empty=True,
     )
 
@@ -274,10 +255,42 @@ def late_words(s: Sheet, project: Item) -> str | None:
     return f"{late} late" if late else None
 
 
-def project_group_by(s: Sheet, what: str, scope: Iterable[Item]) -> GroupBy[Item]:
+def project_group(
+    s: Sheet, project: Item, add_label: str, meta: Callable[[Item], str | None]
+) -> Group:
+    """A project's group: its phase's color, its ``meta``, and an Add row for a step
+    in it."""
+    return Group(
+        key=str(project.id),
+        label=project.title,
+        color=phase_color(s, project.phase_id),
+        meta=meta(project),
+        add_label=add_label,
+        add_defaults={"parent_id": str(project.id)},
+    )
+
+
+def task_project_meta(s: Sheet, project: Item) -> str | None:
+    """A project's phase, priority, and late work, in words."""
+    return (
+        dotted(
+            phase.name if (phase := s.phase(project)) else None,
+            PRIORITY_LABELS[project.priority] if project.priority else None,
+            late_words(s, project),
+        )
+        or None
+    )
+
+
+def project_group_by(
+    s: Sheet,
+    add_label: str,
+    scope: Iterable[Item],
+    meta: Callable[[Item], str | None],
+) -> GroupBy[Item]:
     """Group by project: every open project of ``scope`` and every project a row is
-    in, in order, each with its phase, priority, and late work in words, and an Add
-    row for a ``what`` in it."""
+    in, in order, each with its ``meta`` and an Add row. The phase is the project's, so
+    its column is the same in every group."""
     projects = {p.id: p for i in scope if (p := s.project(i)) is not None}
 
     def groups(keys: set[str]) -> list[Group]:
@@ -287,19 +300,7 @@ def project_group_by(s: Sheet, what: str, scope: Iterable[Item]) -> GroupBy[Item
             if str(p.id) in keys or p.status in UNFINISHED_STATUSES
         ]
         return [
-            Group(
-                key=str(p.id),
-                label=p.title,
-                color=phase_color(s, p.phase_id),
-                meta=dotted(
-                    phase.name if (phase := s.phase(p)) else None,
-                    PRIORITY_LABELS[p.priority] if p.priority else None,
-                    late_words(s, p),
-                )
-                or None,
-                add_label=f"Add a {what} to {p.title}",
-                add_defaults={"parent_id": str(p.id)},
-            )
+            project_group(s, p, add_label, meta)
             for p in sorted(shown, key=lambda p: s.order.get(p.id, 0))
         ]
 
@@ -309,6 +310,7 @@ def project_group_by(s: Sheet, what: str, scope: Iterable[Item]) -> GroupBy[Item
         of=lambda i: key_of(p.id if (p := s.project(i)) else None),
         groups=groups,
         keep_empty=True,
+        hides=("phase",),
     )
 
 
@@ -405,30 +407,11 @@ def party_filter(
     return options(key, label, values)
 
 
-def common_sorts(s: Sheet) -> tuple[Sort[Item], ...]:
-    """The sorts every item list has: order, title, last change, and phase."""
+def common_sorts(s: Sheet, title: str) -> tuple[Sort[Item], ...]:
+    """The sorts every item list has: order, and by title (``title`` its header)."""
     return (
         by("order", "Order", lambda i: s.order.get(i.id)),
-        by("title", "Title", lambda i: i.title.casefold()),
-        by(
-            "changed",
-            "Last change",
-            lambda i: s.read.home.last_changed.get(i.id),
-            "descending",
-        ),
-        by(
-            "phase",
-            "Phase",
-            lambda i: s.read.phases.index(p) if (p := s.phase(i)) else None,
-        ),
-    )
-
-
-def project_sort(s: Sheet) -> Sort[Item]:
-    return by(
-        "project",
-        "Project",
-        lambda i: s.order.get(p.id) if (p := s.project(i)) else None,
+        by("title", title, lambda i: i.title.casefold()),
     )
 
 
@@ -444,48 +427,39 @@ def item_search(s: Sheet, item: Item) -> str:
     )
 
 
-def searched(noun: str) -> Empty:
-    return Empty(
-        title=f'No {noun} matches "{{q}}" in {{view}}.',
-        hint="Check the words, or clear the search.",
-    )
-
-
-def person_groups(
-    s: Sheet, add: Callable[[str], tuple[str, str]] | None = None
-) -> list[Group]:
+def person_groups(s: Sheet, add: tuple[str, str] | None = None) -> list[Group]:
     """A group per person; with ``add``, the Add row's words and the field a new
     record in the group takes the person in."""
-    found: list[Group] = []
-    for p in sorted(s.read.names, key=s.person_rank.__getitem__):
-        words, field = add(s.name(p)) if add else (None, None)
-        found.append(
-            Group(
-                key=str(p),
-                label=s.name(p),
-                add_label=words,
-                add_defaults={field: str(p)} if field else {},
-            )
+    words, field = add or (None, None)
+    return [
+        Group(
+            key=str(p),
+            label=s.name(p),
+            add_label=words,
+            add_defaults={field: str(p)} if field else {},
         )
-    return found
+        for p in sorted(s.read.names, key=s.person_rank.__getitem__)
+    ]
 
 
 # -- Tasks ----------------------------------------------------------------------
 
 
+# The title column's least width on every list.
+TITLE_MIN: Final = 240
 _TASK_A: Final = (
     col("check", "", "check", 36, 36),
-    col("title", "Task", "title", None, 280),
+    col("title", "Task", "title", None, TITLE_MIN),
     col("status", "Status", "status", 112, 96),
-    col("who", "Who does it", "who", 150, 120, 5),
+    col("who", "Who", "who", 150, 120, 5),
     col("due", "Due", "date", 92, 80),
-    col("waits", "Waits on", "link", 210, 160, 3),
-    col("place", "Place", "link", 116, 96, 2),
-    col("project", "Project", "link", 150, 120, 4),
-    col("phase", "Phase", "link", 110, 96, 1),
+    col("waits", "Waits on", "text", 210, 160, 3),
+    col("place", "Place", "text", 116, 96, 2),
+    col("project", "Project", "text", 150, 120, 4),
+    col("phase", "Phase", "text", 110, 96, 1),
     col("owner", "Owner", "who", 150, 120, 6, hidden=True),
     col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
-    col("changed", "Last change", "date", 104, 92, 8, hidden=True),
+    col("changed", "Changed", "date", 104, 92, 8, hidden=True),
 )
 # By date keeps the project longer than who does it: in a date list, the project is
 # the row's context.
@@ -495,17 +469,17 @@ _TASK_B: Final = tuple(
 )
 _TASK_C: Final = (
     col("check", "", "check", 36, 36),
-    col("title", "Task", "title", None, 280),
+    col("title", "Task", "title", None, TITLE_MIN),
     col("status", "Status", "status", 112, 96),
-    col("who", "Who does it", "who", 150, 120, 2),
-    col("closed", "Done on", "date", 92, 80),
-    col("project", "Project", "link", 150, 120, 3),
-    col("phase", "Phase", "link", 110, 96, 1),
-    col("waits", "Waits on", "link", 210, 160, 4, hidden=True),
-    col("place", "Place", "link", 116, 96, 5, hidden=True),
+    col("who", "Who", "who", 150, 120, 2),
+    col("closed", "Closed", "date", 92, 80),
+    col("project", "Project", "text", 150, 120, 3),
+    col("phase", "Phase", "text", 110, 96, 1),
+    col("waits", "Waits on", "text", 210, 160, 4, hidden=True),
+    col("place", "Place", "text", 116, 96, 5, hidden=True),
     col("owner", "Owner", "who", 150, 120, 6, hidden=True),
     col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
-    col("changed", "Last change", "date", 104, 92, 8, hidden=True),
+    col("changed", "Changed", "date", 104, 92, 8, hidden=True),
 )
 
 
@@ -610,7 +584,7 @@ def party_groups(
                     label=p.name,
                     color=color,
                     meta=p.trade,
-                    add_label=f"Add a task for {p.name}" if adds else None,
+                    add_label="Add task" if adds else None,
                     add_defaults={"doer_party_id": str(p.id)} if adds else {},
                 )
                 for p in parties
@@ -651,7 +625,7 @@ def waits_groups(
 
 
 def _dates_values(s: Sheet, item: Item) -> list[Option]:
-    found = [Option("firm_due", "Has a firm due")] if item.firm_due else []
+    found = [Option("firm_due", "Firm due")] if item.firm_due else []
     if is_late(s, item):
         found.append(Option("late", "Late"))
     if next_day(s, item) is None:
@@ -681,11 +655,61 @@ def task_row(s: Sheet, item: Item, group: str) -> Row:
     )
 
 
+def step_row(s: Sheet, item: Item, group: str) -> Row:
+    """A row of a project's steps: a decision's as Decisions show it, else a task's."""
+    return (decision_row if item.type == "decision" else task_row)(s, item, group)
+
+
+def is_step(s: Sheet, item: Item) -> bool:
+    """A task or decision a project's steps show: open work as the Open and To decide
+    views show it (not behind a pending choice), and settled work."""
+    if item.status == "merged":
+        return False
+    return is_settled(item) or (
+        (item.status in _OPEN_TASK or waits_confirmation(item))
+        and not behind_a_choice(s.read, item)
+    )
+
+
+def project_steps(s: Sheet, project: Item) -> list[Item]:
+    """The project's steps (``is_step``), in order."""
+    return sorted(
+        (
+            i
+            for i in s.read.home.descendants(project.id)
+            if i.type in {"task", "decision"} and is_step(s, i)
+        ),
+        key=lambda i: s.order.get(i.id, 0),
+    )
+
+
+def steps_group_by(s: Sheet, project: Item) -> GroupBy[Item]:
+    """A project's steps: the open ones in the project's group, with its Add row, then
+    the settled ones in a folded Done group."""
+    return GroupBy(
+        key="steps",
+        label="Steps",
+        of=lambda i: _DONE if is_settled(i) else str(project.id),
+        groups=lambda keys: [
+            project_group(s, project, "Add task", lambda _p: None),
+            *([Group(key=_DONE, label="Done", folded=True)] if _DONE in keys else []),
+        ],
+        keep_empty=True,
+        only_in_views=True,
+        hides=("project", "phase"),
+    )
+
+
 def task_spec(
-    s: Sheet, scope: Sequence[Item], *, in_decision: bool = False
+    s: Sheet,
+    scope: Sequence[Item],
+    *,
+    in_decision: bool = False,
+    steps_of: Item | None = None,
 ) -> ListSpec[Item]:
     """Tasks, over ``scope``: the tasks of a project, party, place, or decision, or
-    every task. In a decision's list, work behind its choice is open work."""
+    every task. In a decision's list, work behind its choice is open work. A project's
+    list (``steps_of``) is its Steps alone, its decisions among them."""
     read, reader = s.read, s.reader
     name = s.name(reader)
     soon = s.today + NEEDS_YOU_WITHIN
@@ -698,8 +722,7 @@ def task_spec(
         return is_open(i) and day is not None and day <= soon
 
     sorts = (
-        *common_sorts(s),
-        project_sort(s),
+        *common_sorts(s, "Task"),
         by("due", "Due", lambda i: next_day(s, i)),
         by(
             "asked",
@@ -707,22 +730,30 @@ def task_spec(
             lambda i: (not read.views[i.id].flags, i.asked_on) if i.asked_on else None,
         ),
         status_sort(s, _TASK_STATES),
-        by("who", "Who does it", lambda i: name_key(party_name(read, i.doer_party_id))),
+        by("who", "Who", lambda i: name_key(party_name(read, i.doer_party_id))),
         by(
-            "owner",
-            "Owner",
-            lambda i: (
-                name_key(read.names.get(o)) if (o := owner_of(i, read.items)) else None
-            ),
+            "changed",
+            "Changed",
+            lambda i: read.home.last_changed.get(i.id),
+            "descending",
         ),
-        by("firm_due", "Firm due", lambda i: i.firm_due),
         by(
             "closed",
-            "Done on",
+            "Closed",
             lambda i: c.at if (c := closing(s.words, i)) else None,
             "descending",
             only_in_views=True,
         ),
+    )
+    steps: View[Item] = View(
+        key="steps",
+        label="Steps",
+        holds=lambda i: is_step(s, i),
+        sort="order",
+        group="steps",
+        columns=_TASK_A,
+        empty=Empty(title="No steps"),
+        groups=("steps", *_GROUPS),
     )
     views: tuple[View[Item], ...] = (
         View(
@@ -732,10 +763,7 @@ def task_spec(
             sort="order",
             group="project",
             columns=_TASK_A,
-            empty=Empty(
-                title="No open tasks.",
-                hint="Add a task to a project, or file a capture as one.",
-            ),
+            empty=Empty(title="No open tasks"),
         ),
         View(
             key="mine",
@@ -744,10 +772,7 @@ def task_spec(
             sort="order",
             group="project",
             columns=_TASK_A,
-            empty=Empty(
-                title=f"Nothing for {name} to do.",
-                hint=f"Tasks {name} does, or that sit in {name}'s projects, show here.",
-            ),
+            empty=Empty(title=f"Nothing for {name}"),
         ),
         View(
             key="soon",
@@ -756,11 +781,7 @@ def task_spec(
             sort="due",
             group="project",
             columns=_TASK_A,
-            empty=Empty(
-                title="Nothing is due in the next 14 days.",
-                hint=f"Open tasks with a date before {day_text(soon, s.today)} show "
-                "here. See By date for later work.",
-            ),
+            empty=Empty(title="Nothing due in 14 days"),
         ),
         View(
             key="waiting",
@@ -769,11 +790,7 @@ def task_spec(
             sort="asked",
             group="waits",
             columns=_TASK_A,
-            empty=Empty(
-                title="We wait on no one.",
-                hint="A task shows here once it waits on a firm or a person, with the "
-                "day you asked.",
-            ),
+            empty=Empty(title="We wait on no one"),
         ),
         View(
             key="by_date",
@@ -782,10 +799,7 @@ def task_spec(
             sort="due",
             group="date",
             columns=_TASK_B,
-            empty=Empty(
-                title="No open tasks.",
-                hint="Add a task, then give it a date to see it here.",
-            ),
+            empty=Empty(title="No open tasks"),
             sorts=("due",),
             groups=("date",),
         ),
@@ -796,24 +810,21 @@ def task_spec(
             sort="closed",
             group="none",
             columns=_TASK_C,
-            empty=Empty(
-                title="No task is done yet.",
-                hint="Mark a task done with its circle, and it moves here.",
-            ),
+            empty=Empty(title="No done tasks"),
             sorts=tuple(x.key for x in sorts),
         ),
     )
     return ListSpec(
         kind="tasks",
-        views=views,
+        views=(steps,) if steps_of else views,
         sorts=sorts,
         group_bys=(
-            project_group_by(s, "task", scope),
+            project_group_by(s, "Add task", scope, lambda p: task_project_meta(s, p)),
             phase_group_by(s),
             status_group_by(s, _TASK_STATES),
             GroupBy(
                 key="who",
-                label="Who does it",
+                label="Who",
                 of=lambda i: key_of(i.doer_party_id),
                 groups=party_groups(s, adds=True, color=NEUTRAL, none=NOBODY),
             ),
@@ -823,12 +834,13 @@ def task_spec(
                 of=lambda i: key_of(i.waiting_on_party_id),
                 groups=waits_groups(s, scope),
             ),
-            ungrouped("Tasks", "Add a task"),
+            ungrouped("Tasks", "Add task"),
             date_group_by(s),
+            *((steps_group_by(s, steps_of),) if steps_of else ()),
         ),
         filters=(
             status_filter(s),
-            party_filter(s, "who", "Who does it", lambda i: i.doer_party_id, NOBODY),
+            party_filter(s, "who", "Who", lambda i: i.doer_party_id, NOBODY),
             project_filter(s),
             phase_filter(s),
             place_filter(s),
@@ -841,9 +853,8 @@ def task_spec(
             ),
             options("dates", "Dates", lambda i: _dates_values(s, i)),
         ),
-        row=lambda i, g: task_row(s, i, g),
+        row=lambda i, g: step_row(s, i, g),
         search=lambda i: item_search(s, i),
-        searched=searched("task"),
     )
 
 
@@ -851,43 +862,42 @@ def task_spec(
 
 
 PROJECT_COLUMNS: Final = (
-    col("title", "Project", "title", None, 280),
+    col("title", "Project", "title", None, TITLE_MIN),
     col("status", "Status", "status", 112, 96),
     col("health", "Health", "status", 104, 96, 3),
-    col("owner", "Owner", "who", 150, 120),
-    col("target", "Target", "date", 92, 80),
-    col("waits", "Waits on", "link", 210, 160, 2),
-    col("place", "Place", "link", 116, 96, 1),
+    col("who", "Who", "who", 150, 120),
+    col("due", "Due", "date", 92, 80),
+    col("waits", "Waits on", "text", 210, 160, 2),
+    col("place", "Place", "text", 116, 96, 1),
     col("priority", "Priority", "text", 96, 80, 4),
-    col("phase", "Phase", "link", 110, 96, 5),
+    col("phase", "Phase", "text", 110, 96, 5),
     col("progress", "Progress", "progress", 116, 104),
-    col("next", "Next", "link", 210, 160, 6, hidden=True),
+    col("next", "Next", "text", 210, 160, 6, hidden=True),
     col("forecast", "Forecast", "date", 92, 80, 7, hidden=True),
 )
 _PROJECT_B: Final = (
-    col("title", "Project", "title", None, 280),
+    col("title", "Project", "title", None, TITLE_MIN),
     col("status", "Status", "status", 112, 96),
-    col("owner", "Owner", "who", 150, 120),
+    col("who", "Who", "who", 150, 120),
     col("closed", "Closed", "date", 92, 80),
-    col("holds", "Holds", "text", 200, 120, 2),
-    col("phase", "Phase", "link", 110, 96, 1),
+    col("holds", "Holds", "text", 200, 140, 2),
+    col("phase", "Phase", "text", 110, 96, 1),
 )
+# The words for a project with no owner, as a group and a filter option.
+_NO_ONE: Final = "No one"
 
 
 def project_row(s: Sheet, project: Item, group: str) -> Row:
     """A project's row: every cell a table, an outline, or a board card draws."""
-    open_tasks = open_count(s, project)
     return s.row(
         project,
         group,
         {
-            "title": title_cell(
-                s, project, f"{open_tasks} open" if open_tasks else None
-            ),
+            "title": title_cell(s, project),
             "status": status_cell(s, project),
             "health": health_cell(s, project),
-            "owner": owner_cell(s, project),
-            "target": target_cell(s, project),
+            "who": owner_cell(s, project),
+            "due": target_cell(s, project),
             "waits": project_waits_cell(s, project),
             "place": places_cell(s, project),
             "priority": priority_cell(project),
@@ -908,7 +918,6 @@ def priority_groups(phase: Phase | None = None, *, nested: bool = False) -> list
     parent = key_of(phase.id if phase else None) if nested else None
     found: list[Group] = []
     for priority in (*PRIORITIES, None):
-        label = PRIORITY_LABELS[priority] if priority else "No priority"
         defaults: dict[str, str | None] = {"priority": priority}
         if nested:
             defaults["phase_id"] = str(phase.id) if phase else None
@@ -916,9 +925,9 @@ def priority_groups(phase: Phase | None = None, *, nested: bool = False) -> list
         found.append(
             Group(
                 key=f"{parent}/{key}" if parent else key,
-                label=label,
+                label=PRIORITY_LABELS[priority] if priority else "No priority",
                 parent_key=parent,
-                add_label=f"Add a {label} project" if priority else "Add a project",
+                add_label="Add project",
                 add_defaults=defaults,
             )
         )
@@ -939,26 +948,14 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
         return done / total if total else None
 
     sorts = (
-        *common_sorts(s),
-        by("target", "Target", lambda p: p.target),
+        *common_sorts(s, "Project"),
+        by("due", "Due", lambda p: p.target),
         by("progress", "Progress", percent, "descending"),
         by(
             "health",
             "Health",
             lambda p: rank(_HEALTHS, h) if (h := views_of[p.id].health) else None,
         ),
-        status_sort(s, _PROJECT_STATES),
-        by(
-            "owner",
-            "Owner",
-            lambda p: name_key(read.names.get(o)) if (o := p.owner_person_id) else None,
-        ),
-        by(
-            "priority",
-            "Priority",
-            lambda p: PRIORITIES.index(p.priority) if p.priority else None,
-        ),
-        by("forecast", "Forecast", lambda p: views_of[p.id].forecast),
         by(
             "closed",
             "Closed",
@@ -969,7 +966,7 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
     )
 
     def view(
-        key: str, label: str, holds: Callable[[Item], bool], empty: Empty
+        key: str, label: str, holds: Callable[[Item], bool], empty: str
     ) -> View[Item]:
         return View(
             key=key,
@@ -978,41 +975,16 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
             sort="order",
             group="phase",
             columns=PROJECT_COLUMNS,
-            empty=empty,
+            empty=Empty(title=empty),
         )
 
     views: tuple[View[Item], ...] = (
-        view(
-            "open",
-            "Open",
-            is_open,
-            Empty(
-                title="No open projects.", hint="Add a project, then put it in a phase."
-            ),
-        ),
+        view("open", "Open", is_open, "No open projects"),
         view(
             "mine",
             "Mine",
             lambda p: is_open(p) and p.owner_person_id == reader,
-            Empty(
-                title=f"{name} owns no open project.",
-                hint=f"Projects {name} owns show here.",
-            ),
-        ),
-        view(
-            "must",
-            "Must",
-            lambda p: is_open(p) and p.priority == "must",
-            Empty(
-                title="No open project is a Must.",
-                hint="Give a project the priority Must in its panel.",
-            ),
-        ),
-        view(
-            "on_hold",
-            "On hold",
-            lambda p: p.status == "on_hold",
-            Empty(title="No project is on hold."),
+            f"{name} owns no open project",
         ),
         View(
             key="done",
@@ -1021,10 +993,7 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
             sort="closed",
             group="none",
             columns=_PROJECT_B,
-            empty=Empty(
-                title="No project is done yet.",
-                hint="A project is done once nothing under it is open.",
-            ),
+            empty=Empty(title="No done projects"),
             sorts=tuple(x.key for x in sorts),
         ),
     )
@@ -1043,14 +1012,12 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
             ),
             status_group_by(s, _PROJECT_STATES),
             GroupBy(
-                key="owner",
-                label="Owner",
+                key="who",
+                label="Who",
                 of=lambda p: key_of(p.owner_person_id),
                 groups=lambda _keys: [
-                    *person_groups(
-                        s, lambda who: (f"Add a project for {who}", "owner_person_id")
-                    ),
-                    Group(key=NONE_VALUE, label="No owner"),
+                    *person_groups(s, ("Add project", "owner_person_id")),
+                    Group(key=NONE_VALUE, label=_NO_ONE),
                 ],
             ),
             GroupBy(
@@ -1067,7 +1034,7 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
                     Group(key=NONE_VALUE, label="Closed"),
                 ],
             ),
-            ungrouped("Projects", "Add a project"),
+            ungrouped("Projects", "Add project"),
         ),
         filters=(
             status_filter(s),
@@ -1079,12 +1046,12 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
                 ),
             ),
             options(
-                "owner",
-                "Owner",
+                "who",
+                "Who",
                 lambda p: [
                     Option(str(o), s.name(o))
                     if (o := p.owner_person_id)
-                    else Option(NONE_VALUE, "No owner")
+                    else Option(NONE_VALUE, _NO_ONE)
                 ],
             ),
             options(
@@ -1100,7 +1067,6 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
         ),
         row=lambda p, g: project_row(s, p, g),
         search=lambda p: item_search(s, p),
-        searched=searched("project"),
     )
 
 
@@ -1109,25 +1075,25 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
 
 _DECISION_A: Final = (
     col("check", "", "check", 36, 36),
-    col("title", "Decision", "title", None, 280),
+    col("title", "Decision", "title", None, TITLE_MIN),
     col("status", "Status", "status", 112, 96),
-    col("who", "Who decides", "who", 150, 120),
-    col("due", "Decide by", "date", 92, 80),
+    col("who", "Who", "who", 150, 120),
+    col("due", "Due", "date", 92, 80),
     col("waiting_work", "Tasks waiting", "count", 104, 88, align="end"),
-    col("waits", "Waits on", "link", 210, 160, 3),
-    col("place", "Place", "link", 116, 96, 2),
-    col("project", "Project", "link", 150, 120, 4),
-    col("phase", "Phase", "link", 110, 96, 1),
+    col("waits", "Waits on", "text", 210, 160, 3),
+    col("place", "Place", "text", 116, 96, 2),
+    col("project", "Project", "text", 150, 120, 4),
+    col("phase", "Phase", "text", 110, 96, 1),
     col("pick", "Pick", "text", 96, 80, 5, hidden=True),
 )
 _DECISION_B: Final = (
     col("check", "", "check", 36, 36),
-    col("title", "Decision", "title", None, 280),
+    col("title", "Decision", "title", None, TITLE_MIN),
     col("status", "Status", "status", 112, 96),
     col("decided", "Decided", "text", 220, 160),
-    col("place", "Place", "link", 116, 96, 2),
-    col("project", "Project", "link", 150, 120, 3),
-    col("phase", "Phase", "link", 110, 96, 1),
+    col("place", "Place", "text", 116, 96, 2),
+    col("project", "Project", "text", 150, 120, 3),
+    col("phase", "Phase", "text", 110, 96, 1),
 )
 _SETTLED: Final = frozenset({"decided", "final"})
 
@@ -1159,34 +1125,22 @@ def decider_key(decision: Item) -> str:
     return EITHER if rule is None or rule == NOT_RECORDED else rule
 
 
-def waits_confirmation(decision: Item) -> bool:
-    """A Decided decision with a decider waits on a confirmation (Final)."""
-    return decision.status == "decided" and decision.decided_by != NOT_RECORDED
-
-
 def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
     """Decisions, over ``scope``: a project's decisions, or every decision."""
     read = s.read
-    name = s.name(s.reader)
-    # The reader's decisions to make now, as Needs you lists them.
-    alone, shared, _ = decisions_for(s.words)
-    mine = {line.item.id for line in (*alone, *shared)}
 
     def who_label(key: str) -> str:
         return DECIDERS.get(key) or s.name(UUID(key))
 
     sorts = (
-        *common_sorts(s),
-        project_sort(s),
-        by("due", "Decide by", lambda d: read.views[d.id].decide_by),
+        *common_sorts(s, "Decision"),
+        by("due", "Due", lambda d: read.views[d.id].decide_by),
         by(
             "waiting_work",
             "Tasks waiting",
             lambda d: tasks_waiting_on(read.home, d.id),
             "descending",
         ),
-        status_sort(s, _DECISION_STATES),
-        by("who", "Who decides", lambda d: who_label(decider_key(d)).casefold()),
         by(
             "decided",
             "Decided",
@@ -1203,34 +1157,16 @@ def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
             sort="order",
             group="project",
             columns=_DECISION_A,
-            empty=Empty(
-                title="Nothing is left to decide.",
-                hint="Add a decision to a project when a question comes up.",
-            ),
-        ),
-        View(
-            key="mine",
-            label="Mine to decide",
-            holds=lambda d: d.id in mine,
-            sort="order",
-            group="project",
-            columns=_DECISION_A,
-            empty=Empty(
-                title=f"Nothing for {name} to decide.",
-                hint=f"Decisions {name} decides, or both of you decide, show here.",
-            ),
+            empty=Empty(title="Nothing to decide"),
         ),
         View(
             key="decided",
             label="Decided",
-            holds=lambda d: d.status in _SETTLED,
+            holds=lambda d: d.status in _SETTLED and is_settled(d),
             sort="decided",
             group="none",
             columns=_DECISION_B,
-            empty=Empty(
-                title="No decision is made yet.",
-                hint="Record a choice in a decision's panel, and it moves here.",
-            ),
+            empty=Empty(title="No decisions made"),
             sorts=tuple(x.key for x in sorts),
         ),
         View(
@@ -1240,18 +1176,18 @@ def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
             sort="order",
             group="status",
             columns=_DECISION_A,
-            empty=Empty(title="No decisions yet.", hint="Add a decision to a project."),
+            empty=Empty(title="No decisions"),
         ),
     )
 
     def who_groups(_keys: set[str]) -> list[Group]:
         return [
-            *person_groups(s, lambda who: (f"Add a decision for {who}", "decided_by")),
+            *person_groups(s, ("Add decision", "decided_by")),
             *(
                 Group(
                     key=key,
                     label=label,
-                    add_label=f"Add a decision for {label.lower()}",
+                    add_label="Add decision",
                     add_defaults={"decided_by": BOTH if key == BOTH else None},
                 )
                 for key, label in DECIDERS.items()
@@ -1263,17 +1199,22 @@ def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
         views=views,
         sorts=sorts,
         group_bys=(
-            project_group_by(s, "decision", scope),
+            project_group_by(
+                s,
+                "Add decision",
+                scope,
+                lambda p: phase.name if (phase := s.phase(p)) else None,
+            ),
             phase_group_by(s),
             status_group_by(s, _DECISION_STATES),
-            GroupBy(key="who", label="Who decides", of=decider_key, groups=who_groups),
-            ungrouped("Decisions", "Add a decision"),
+            GroupBy(key="who", label="Who", of=decider_key, groups=who_groups),
+            ungrouped("Decisions", "Add decision"),
         ),
         filters=(
             status_filter(s),
             options(
                 "who",
-                "Who decides",
+                "Who",
                 lambda d: [Option(decider_key(d), who_label(decider_key(d)))],
             ),
             project_filter(s),
@@ -1282,5 +1223,4 @@ def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
         ),
         row=lambda d, g: decision_row(s, d, g),
         search=lambda d: item_search(s, d),
-        searched=searched("decision"),
     )

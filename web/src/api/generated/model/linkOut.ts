@@ -7,9 +7,11 @@
 import type { LinkKind } from './linkKind.ts';
 
 /**
- * A record a cell, row, or list entry opens.
+ * A record a cell, row, or list entry opens; a list link (kind ``review``)
+ * names the ``group`` it opens unfolded.
  */
 export interface LinkOut {
   kind: LinkKind;
   id: string;
+  group?: string | null;
 }

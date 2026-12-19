@@ -1,0 +1,448 @@
+"""The Home lists' words, keys, sorts, and groups, as the list screens draw them."""
+
+from collections.abc import Sequence
+from datetime import UTC, date, datetime
+from typing import Any
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+import pytest
+
+from src.application.use_cases.home.cells import HEALTH, Sheet, day_cell
+from src.application.use_cases.home.history import ReviewedWrite, read_words
+from src.application.use_cases.home.lists import (
+    DASH,
+    decision_spec,
+    project_spec,
+    task_spec,
+)
+from src.application.use_cases.home.pages import needs_you
+from src.application.use_cases.home.reads import read_home
+from src.application.use_cases.home.record import item_record, party_record
+from src.application.use_cases.home.record_lists import (
+    capture_spec,
+    party_spec,
+    party_work,
+    place_spec,
+    place_work,
+)
+from src.application.use_cases.home.review import Entry, review_spec, undo_cell
+from src.application.use_cases.home.table import (
+    Column,
+    ListParams,
+    ListRead,
+    ListSpec,
+    Row,
+    run_list,
+)
+from src.application.use_cases.home.undo import AgentWrite, Moved
+from src.domain.entities.home import Item, ItemDate, ItemPlace, Party, Phase, Place
+from src.domain.exceptions import ValidationError
+from tests.fixtures.factories import ALICE, BOB, make_agent_change, make_item
+from tests.fixtures.mocks import make_mock_uow
+
+NOW = datetime(2026, 12, 17, 9, tzinfo=UTC)
+MADE = datetime(2026, 12, 1, tzinfo=UTC)
+MOVE_IN = Phase(
+    id=uuid4(),
+    name="Move-in",
+    position=0,
+    starts_on=date(2026, 12, 7),
+    ends_on=date(2027, 1, 19),
+)
+LATER = Phase(id=uuid4(), name="Later", position=1)
+SUMMIT = Party(id=uuid4(), name="Summit Roofing", kind="firm", trade="Roofing")
+KITCHEN = Place(id=uuid4(), name="Kitchen")
+SINK = Place(id=uuid4(), name="Sink", part_of_id=KITCHEN.id)
+ROOF = make_item(
+    type="project",
+    title="Roof",
+    parent_id=None,
+    phase_id=MOVE_IN.id,
+    priority="must",
+    owner_person_id=ALICE.id,
+    created_at=MADE,
+)
+LATE = make_item(
+    title="Book a start date",
+    parent_id=ROOF.id,
+    doer_party_id=SUMMIT.id,
+    created_at=MADE,
+)
+WAITING = make_item(
+    title="Fix the drip",
+    parent_id=ROOF.id,
+    waiting_on_party_id=SUMMIT.id,
+    asked_on=date(2026, 12, 15),
+    created_at=MADE,
+)
+COLOUR = make_item(
+    type="decision",
+    title="Colour",
+    parent_id=ROOF.id,
+    pick="one",
+    owner_person_id=ALICE.id,
+    created_at=MADE,
+)
+CHOSEN = make_item(
+    type="decision",
+    title="Contractor",
+    parent_id=ROOF.id,
+    pick="any",
+    status="decided",
+    decided_by=str(ALICE.id),
+    owner_person_id=ALICE.id,
+    created_at=MADE,
+)
+ITEMS = (ROOF, LATE, WAITING, COLOUR, CHOSEN)
+
+
+def _uow(items: Sequence[Item] = ITEMS) -> AsyncMock:
+    uow = make_mock_uow(persons=[ALICE, BOB])
+    uow.items.list_all.return_value = list(items)
+    uow.item_dates.list_all.return_value = [
+        ItemDate(
+            id=uuid4(),
+            item_id=LATE.id,
+            kind="finish",
+            value=date(2026, 12, 15),
+            source="mail",
+            confirmed_on=None,
+        )
+    ]
+    uow.phases.list_all.return_value = [MOVE_IN, LATER]
+    uow.parties.list_all.return_value = [SUMMIT]
+    uow.places.list_all.return_value = [KITCHEN, SINK]
+    uow.captures.list_all.return_value = []
+    uow.item_blockers.list_active.return_value = []
+    uow.item_places.list_active.return_value = [
+        ItemPlace(id=uuid4(), item_id=WAITING.id, place_id=SINK.id)
+    ]
+    uow.item_former_ids.list_all.return_value = {}
+    uow.changes.last_change_times.return_value = {i.id: NOW for i in items}
+    uow.changes.list_since.return_value = []
+    return uow
+
+
+async def _sheet(items: Sequence[Item] = ITEMS) -> Sheet:
+    return Sheet(await read_home(_uow(items), NOW), ALICE.id)
+
+
+async def _specs(s: Sheet) -> dict[str, tuple[ListSpec[Any], Sequence[Any]]]:
+    """Every list's spec with its records."""
+    items = list(s.read.items.values())
+    tasks = [i for i in items if i.type == "task"]
+    decisions = [i for i in items if i.type == "decision"]
+    projects = [i for i in items if i.type == "project"]
+    return {
+        "tasks": (task_spec(s, tasks), tasks),
+        "projects": (project_spec(s), projects),
+        "decisions": (decision_spec(s, decisions), decisions),
+        "parties": (party_spec(s), party_work(s)),
+        "places": (place_spec(s), place_work(s)),
+        "captures": (capture_spec(s), []),
+        "review": (review_spec(read_words(s.read), s.read.items, {}, {}, "Alice"), []),
+    }
+
+
+def _read(spec: ListSpec[Any], records: Sequence[Any], **params: str) -> ListRead:
+    return run_list(spec, records, ListParams(**params))
+
+
+def _labels(columns: Sequence[Column]) -> dict[str, str]:
+    return {c.key: c.label for c in columns}
+
+
+async def test_every_list_title_min_width_is_240_and_no_column_is_a_link() -> None:
+    s = await _sheet()
+    columns: list[Column] = []
+    for spec, _records in (await _specs(s)).values():
+        columns += [c for v in spec.views for c in v.columns]
+    columns += (await needs_you(_uow(), ALICE.id)).columns
+    assert {c.min_width for c in columns if c.key == "title"} == {240}
+    assert "link" not in {c.kind for c in columns}
+
+
+def test_health_unknown_and_late_date_has_tone_only() -> None:
+    assert HEALTH["not_known"][0] == "Unknown"
+    late = day_cell(date(2026, 12, 9), NOW.date(), late=True)
+    assert (late.text, late.tone, late.detail) == ("Dec 9", "destructive", None)
+    booked = day_cell(date(2026, 12, 20), NOW.date(), detail="booked")
+    assert booked.detail == "booked"
+
+
+async def test_add_labels_are_add_and_type() -> None:
+    specs = await _specs(await _sheet())
+
+    def adds(kind: str, group: str, view: str | None = None) -> set[str | None]:
+        spec, records = specs[kind]
+        params = {"group": group} | ({"view": view} if view else {})
+        return {g.add_label for g in _read(spec, records, **params).groups}
+
+    assert adds("tasks", "project") == {"Add task"}
+    assert adds("tasks", "who") == {"Add task", None}, "Nobody yet takes no Add"
+    assert adds("tasks", "none") == {"Add task"}
+    assert adds("projects", "phase") == adds("projects", "priority") == {"Add project"}
+    assert adds("projects", "who") == {"Add project"}
+    assert adds("decisions", "project") == adds("decisions", "who") == {"Add decision"}
+    spec, records = specs["parties"]
+    kinds = run_list(spec, records, ListParams()).groups
+    assert [g.add_label for g in kinds] == ["Add firm"]
+    assert {
+        g.add_label for g in spec.group_bys[0].groups(set()) if g.key != "firm"
+    } == {"Add person", "Add agency", "Add group", "Add agent", "Add person or firm"}
+    assert adds("parties", "none") == {"Add person or firm"}
+    assert adds("places", "part_of") == adds("places", "none") == {"Add place"}
+
+
+async def test_phase_groups_meta_is_dates_and_no_phase_only_with_rows() -> None:
+    spec, records = (await _specs(await _sheet()))["projects"]
+    read = _read(spec, records)
+    assert [(g.label, g.meta, g.count) for g in read.groups] == [
+        ("Move-in", f"Dec 7 {DASH} Jan 19, 2027", 1),
+        ("Later", None, 0),
+    ]
+    loose = make_item(
+        type="project",
+        title="Shed",
+        parent_id=None,
+        owner_person_id=BOB.id,
+        created_at=MADE,
+    )
+    spec, records = (await _specs(await _sheet((*ITEMS, loose))))["projects"]
+    assert [g.label for g in _read(spec, records).groups] == [
+        "Move-in",
+        "Later",
+        "No phase",
+    ]
+
+
+async def test_tasks_columns_sorts_and_labels_match_spec_12() -> None:
+    spec, records = (await _specs(await _sheet()))["tasks"]
+    read = _read(spec, records)
+    assert _labels(read.columns) == {
+        "check": "",
+        "title": "Task",
+        "status": "Status",
+        "who": "Who",
+        "due": "Due",
+        "waits": "Waits on",
+        "place": "Place",
+        "project": "Project",
+        "phase": "Phase",
+        "owner": "Owner",
+        "firm_due": "Firm due",
+        "changed": "Changed",
+    }
+    assert [(x.key, x.label) for x in spec.sorts] == [
+        ("order", "Order"),
+        ("title", "Task"),
+        ("due", "Due"),
+        ("asked", "Asked"),
+        ("status", "Status"),
+        ("who", "Who"),
+        ("changed", "Changed"),
+        ("closed", "Closed"),
+    ]
+    assert _labels(_read(spec, records, view="done").columns)["closed"] == "Closed"
+    assert {g.key: g.label for g in read.controls.group_bys}["who"] == "Who"
+    assert {f.key: f.label for f in read.controls.filters}["who"] == "Who"
+    assert {c.key for c in read.columns if c.grouped} == {"project", "phase"}
+    [group] = read.groups
+    assert group.meta == "Move-in · Must · 1 late"
+    by_who = _read(spec, records, group="who")
+    assert {c.key for c in by_who.columns if c.grouped} == {"who"}
+    sorted_ = _read(spec, records, sort="who")
+    assert sorted_.sorted_words == "Sorted by Who"
+
+
+async def test_decisions_views_sorts_meta_and_words() -> None:
+    spec, records = (await _specs(await _sheet()))["decisions"]
+    read = _read(spec, records)
+    assert [v.key for v in read.controls.views] == ["to_decide", "decided", "all"]
+    assert [x.key for x in spec.sorts] == [
+        "order",
+        "title",
+        "due",
+        "waiting_work",
+        "decided",
+    ]
+    labels = _labels(read.columns)
+    assert (labels["who"], labels["due"]) == ("Who", "Due")
+    [group] = read.groups
+    assert (group.label, group.meta) == ("Roof", "Move-in")
+    assert {c.key for c in read.columns if c.grouped} == {"project", "phase"}
+    assert read.rows[0].cells["pick"].text == "One"
+    assert "decided" not in read.rows[0].cells
+    final = make_item(
+        type="decision",
+        title="Gutters",
+        parent_id=ROOF.id,
+        pick="one",
+        status="final",
+        decided_by=str(ALICE.id),
+        owner_person_id=ALICE.id,
+        created_at=MADE,
+    )
+    spec, records = (await _specs(await _sheet((*ITEMS, final))))["decisions"]
+    [row] = _read(spec, records, view="decided").rows
+    assert row.cells["decided"].text == "Alice"
+
+
+async def test_parties_list_headers_sorts_and_views() -> None:
+    spec, records = (await _specs(await _sheet()))["parties"]
+    read = _read(spec, records)
+    labels = _labels(read.columns)
+    assert (labels["waits"], labels["reach_by"]) == ("Waiting", "Reach by")
+    assert [x.key for x in spec.sorts] == ["title", "open_work", "asked"]
+    assert {v.key: v.label for v in read.controls.views}["working"] == "With work"
+
+
+async def test_places_list_words_sorts_and_place_tone() -> None:
+    spec, records = (await _specs(await _sheet()))["places"]
+    read = _read(spec, records)
+    assert _labels(read.columns)["firms"] == "Firms"
+    assert [x.key for x in spec.sorts] == ["title", "open_work"]
+    assert {v.key: v.label for v in read.controls.views}["with_work"] == "With work"
+    assert [g.meta for g in read.groups] == [None, None]
+    avatar = read.rows[0].cells["title"].avatar
+    assert avatar is not None
+    assert avatar.tone == "place"
+
+
+async def test_captures_sorts_and_whose_groups() -> None:
+    spec, _records = (await _specs(await _sheet()))["captures"]
+    assert [x.key for x in spec.sorts] == ["newest", "handled"]
+    whose = spec.group_bys[0].groups(set())
+    assert [(g.label, g.meta, g.folded) for g in whose] == [
+        ("Alice", None, False),
+        ("Bob", None, True),
+    ]
+
+
+async def test_undo_cell_words() -> None:
+    s = await _sheet()
+    words = read_words(s.read)
+    change = make_agent_change(record_id=CHOSEN.id, field="title")
+
+    def cell(write: AgentWrite, *, mine: bool) -> tuple[str | None, int]:
+        found = undo_cell(
+            words,
+            Entry((change,), mine, "Title"),
+            ReviewedWrite(write=write, words="Title", author="planner", moved=()),
+            s.read.items,
+        )
+        return found.text, len(found.actions)
+
+    plain = AgentWrite((change,), made=False, moved=())
+    moved = AgentWrite((change,), made=False, moved=(Moved("title", "Paint", "Stain"),))
+    added = AgentWrite((change,), made=True, moved=(), undoable=False)
+    assert cell(plain, mine=True) == (None, 1)
+    assert cell(moved, mine=True) == (None, 0)
+    assert cell(plain, mine=False) == ("Alice's", 0)
+    found = undo_cell(
+        words,
+        Entry((change,), True, "Title"),
+        ReviewedWrite(write=added, words="Title", author="planner", moved=()),
+        s.read.items,
+    )
+    assert (found.text, found.title) == ("Added", None)
+
+
+async def test_empty_words_are_one_line_with_the_readers_name() -> None:
+    specs = await _specs(await _sheet())
+    empty = {
+        kind: {v.key: v.empty.title for v in spec.views}
+        for kind, (spec, _records) in specs.items()
+    }
+    assert empty["tasks"]["mine"] == "Nothing for Alice"
+    assert empty["projects"] == {
+        "open": "No open projects",
+        "mine": "Alice owns no open project",
+        "done": "No done projects",
+    }
+    assert empty["review"] == {
+        "mine": "No agent changes on Alice's items",
+        "all": "No agent changes",
+    }
+    assert not any("." in t for e in empty.values() for t in e.values())
+
+
+def _steps(s: Sheet) -> ListSpec[Item]:
+    under = [i for i in s.read.items.values() if i.parent_id == ROOF.id]
+    return task_spec(s, under, steps_of=ROOF)
+
+
+def _row(read: ListRead, title: str) -> Row:
+    return next(r for r in read.rows if r.cells["title"].text == title)
+
+
+async def test_a_decision_awaiting_confirmation_is_open_work() -> None:
+    s = await _sheet()
+    under = [i for i in ITEMS if i.parent_id == ROOF.id]
+    steps = run_list(_steps(s), under, ListParams())
+    waiting = _row(steps, "Contractor")
+    assert (waiting.group_key, waiting.done) == (str(ROOF.id), False)
+    spec, records = (await _specs(s))["decisions"]
+    assert "Contractor" in {r.cells["title"].text for r in _read(spec, records).rows}
+    assert _read(spec, records, view="decided").rows == ()
+    record = item_record(s, CHOSEN, "decisions", 0)
+    assert record.done is False
+    assert [a.key for a in record.actions if a.primary] == ["confirm"]
+
+
+async def test_a_project_scope_offers_only_steps_and_hides_work_behind_a_choice() -> (
+    None
+):
+    white = make_item(
+        type="option", title="White", parent_id=COLOUR.id, created_at=MADE
+    )
+    paint = make_item(title="Paint it white", parent_id=white.id, created_at=MADE)
+    s = await _sheet((*ITEMS, white, paint))
+    scoped = [LATE, WAITING, COLOUR, CHOSEN, paint]
+    read = run_list(_steps(s), scoped, ListParams())
+    assert [v.key for v in read.controls.views] == ["steps"]
+    assert "Paint it white" not in {r.cells["title"].text for r in read.rows}
+    with pytest.raises(ValidationError):
+        run_list(_steps(s), scoped, ListParams(view="open"))
+    tasks, _records = (await _specs(s))["tasks"]
+    assert next(v.key for v in tasks.views) == "open"
+
+
+async def test_a_records_list_is_whole_unless_see_all_returns_the_rest() -> None:
+    loose = [make_item(title=f"Loose {n}", doer_party_id=SUMMIT.id) for n in range(12)]
+    s = await _sheet((*ITEMS, *loose))
+    record = party_record(s, SUMMIT, 0)
+    none = next(x for x in record.lists if x.title == "No project")
+    assert (len(none.entries), none.more) == (12, None)
+    steps = [
+        make_item(title=f"Step {n}", parent_id=ROOF.id, position=n) for n in range(8)
+    ]
+    s = await _sheet((*ITEMS, *steps))
+    [listed] = [
+        x for x in item_record(s, ROOF, "projects", 0).lists if x.key == "steps"
+    ]
+    assert len(listed.entries) == 7
+    assert listed.more is not None
+    assert (listed.more.list, dict(listed.more.query)) == (
+        "tasks",
+        {"project": str(ROOF.id)},
+    )
+
+
+async def test_a_done_projects_primary_action_is_reopen() -> None:
+    done = make_item(
+        type="project",
+        title="Porch",
+        parent_id=None,
+        status="done",
+        owner_person_id=ALICE.id,
+        created_at=MADE,
+    )
+    s = await _sheet((*ITEMS, done))
+    assert [
+        a.key for a in item_record(s, done, "projects", 0).actions if a.primary
+    ] == ["reopen"]
+    assert [
+        a.key for a in item_record(s, ROOF, "projects", 0).actions if a.primary
+    ] == ["add_step"]

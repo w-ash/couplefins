@@ -9,11 +9,10 @@ import type { EmptyOut } from './emptyOut.ts';
 import type { SectionOut } from './sectionOut.ts';
 
 /**
- * Needs you: its lead line, the import line, one set of columns, and the
- * sections with rows, in order.
+ * Needs you: the import line, one set of columns, and the sections with rows,
+ * in order.
  */
 export interface NeedsYouResponse {
-  lead: string;
   imported: string | null;
   q: string | null;
   columns: ColumnOut[];

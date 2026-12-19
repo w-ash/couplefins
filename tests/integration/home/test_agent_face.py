@@ -1660,7 +1660,7 @@ class TestCaptures:
                 "url": out["url"],
                 "undo_url": "/home/review",
             }
-            assert out["url"].startswith("/home/projects/")
+            assert out["url"] == f"/home/tasks/{task}"
             [change] = [
                 c
                 for c in await read_history(client, auth, task)

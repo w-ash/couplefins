@@ -10,9 +10,7 @@ class TestLinks:
             w = await _world(client)
             found = await w.call("search_items", query="Set posts")
             [item] = found["items"]
-            assert item["url"] == (
-                f"/home/projects/{w.ids['Fence']}#item-{w.ids['Set posts']}"
-            )
+            assert item["url"] == f"/home/tasks/{w.ids['Set posts']}"
             full = await w.call("get_item", item=w.refs["Fence"])
             assert full["url"] == f"/home/projects/{w.ids['Fence']}"
 
@@ -33,9 +31,7 @@ class TestLinks:
                 changes={"lead_time_days": 3},
                 **SAID,
             )
-            assert out["url"] == (
-                f"/home/projects/{w.ids['Fence']}#item-{w.ids['Set posts']}"
-            )
+            assert out["url"] == f"/home/tasks/{w.ids['Set posts']}"
             assert out["undo_url"] == "/home/review"
             date = await w.call(
                 "set_item_date",
@@ -47,9 +43,11 @@ class TestLinks:
             assert date["url"] == f"/home/projects/{w.ids['Fence']}"
             place = await w.call("set_place", name="Yard", **SAID)
             assert (place["url"], place["undo_url"]) == (
-                "/home/records",
+                f"/home/places/{place['place']['id']}",
                 "/home/review",
             )
+            party = await w.call("set_party", name="Oak Fence Co", kind="firm", **SAID)
+            assert party["url"] == f"/home/people/{party['party']['id']}"
             phase = await w.call("set_phase", name="Phase A", position=0, **SAID)
             assert "url" not in phase
             assert phase["undo_url"] == "/home/review"

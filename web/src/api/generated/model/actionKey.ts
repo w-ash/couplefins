@@ -19,9 +19,8 @@ export const ActionKey = {
   change: 'change',
   dates: 'dates',
   links: 'links',
-  move: 'move',
-  merge: 'merge',
   add_step: 'add_step',
+  add_decision: 'add_decision',
   add_option: 'add_option',
   add_task: 'add_task',
   add_place: 'add_place',
@@ -29,5 +28,4 @@ export const ActionKey = {
   file: 'file',
   dismiss: 'dismiss',
   undo: 'undo',
-  look: 'look',
 } as const;

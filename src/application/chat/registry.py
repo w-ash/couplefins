@@ -720,7 +720,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "home_pickers",
             "needs_you",
             "review_list",
-            "recent_agent_writes",
+            "whole_runs",
             "area_view",
             "area_trends",
             "cost_lines_for",

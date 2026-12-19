@@ -172,7 +172,7 @@ if TYPE_CHECKING:
 
     # --- The Home reads: worded on the server, read by Pydantic from attributes ---
 
-    from src.application.use_cases.home.pages import PickerChoice, Pickers
+    from src.application.use_cases.home.pages import PageCount, PickerChoice, Pickers
     from src.application.use_cases.home.record import ListEntry, OptionLine
     from src.application.use_cases.home.table import (
         Action,
@@ -194,6 +194,7 @@ if TYPE_CHECKING:
         ListEntryOut,
         ListResponse,
         OptionOut,
+        PageCountOut,
         PartyFormOut,
         PickerChoiceOut,
         PickerOut,
@@ -219,6 +220,9 @@ if TYPE_CHECKING:
         read.has_children
     for read in (Column, ColumnOut):
         read.sortable
+        read.grouped
+    for read in (PageCount, PageCountOut):
+        read.attention
     for read in (Group, GroupOut):
         read.add_defaults
     GroupOut.add_allowed

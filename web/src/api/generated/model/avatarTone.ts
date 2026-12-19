@@ -14,4 +14,5 @@ export const AvatarTone = {
   both: 'both',
   firm: 'firm',
   agent: 'agent',
+  place: 'place',
 } as const;

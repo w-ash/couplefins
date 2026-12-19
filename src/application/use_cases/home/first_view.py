@@ -343,22 +343,37 @@ def decider(read: HomeRead, decision: Item, settled: Settlement | None) -> str:
         if rule is None or rule == NOT_RECORDED:
             return "Either of us decides"
         return f"{names.get(UUID(rule), 'One of us')} decides"
+    found = decided_by(read, decision, settled)
+    if found is None:
+        return "Decider not recorded"
+    person, day = found
+    who = names.get(person, "one of us") if person else "both of us"
+    return dotted(f"Decided by {who}", day)
+
+
+def decided_by(
+    read: HomeRead, decision: Item, settled: Settlement | None
+) -> tuple[UUID | None, str | None] | None:
+    """Who decided a settled decision, the one person (None for both of us): the
+    people who settled it, else its recorded decider; and the newest day a person
+    settled it, in words. None when neither names anyone."""
+    rule = decision.decided_by
     people = settled.settled_by if settled else ()
     if len(people) > 1 or (not people and rule == BOTH):
-        who = "both of us"
+        person = None
     elif people:
-        who = names.get(people[0], "one of us")
+        person = people[0]
     elif rule is not None and rule != NOT_RECORDED:
-        who = names.get(UUID(rule), "one of us")
+        person = UUID(rule)
     else:
-        return "Decider not recorded"
+        return None
     when = settled.at if settled else None
-    return dotted(
-        f"Decided by {who}",
+    day = (
         day_text(when.astimezone(read.now.tzinfo).date(), read.now.date())
         if when
-        else None,
+        else None
     )
+    return person, day
 
 
 def _open_of(captures: Iterable[Capture], person_id: UUID) -> tuple[Capture, ...]:
@@ -675,20 +690,33 @@ def progress_of(read: HomeRead, project: Item) -> tuple[int, int]:
     return sum(1 for t in tasks if t.status == "done"), len(tasks)
 
 
-def health_words(words: Words, project: Item) -> str | None:
-    """The project's health in words, with its reason where it has one ("Not known: 3
-    tasks have no date", "At risk: the target is Feb 20"). None when late (the badge
-    says it) or closed."""
+def health_reason(words: Words, project: Item) -> str | None:
+    """Why the project's health is not known ("3 tasks have no date") or at risk ("the
+    target is Feb 20"); None for any other health."""
     view = words.read.views[project.id]
     if view.health == "not_known":
-        return "Not known: " + (
+        return (
             count_of(view.undated, "task has no date", "tasks have no date")
             if view.undated
             else "no finish dates yet"
         )
     if view.health == "at_risk" and view.forecast and project.target:
-        return f"At risk: the target is {words.day(project.target)}"
-    return _HEALTH.get(view.health or "")
+        return f"the target is {words.day(project.target)}"
+    return None
+
+
+def health_words(words: Words, project: Item) -> str | None:
+    """The project's health in words, with its reason where it has one ("Not known: 3
+    tasks have no date", "At risk: the target is Feb 20"), as the first view and the
+    notice say it; the pages' words are ``cells.health_cell``. None when late (the
+    badge says it) or closed."""
+    health = words.read.views[project.id].health
+    reason = health_reason(words, project)
+    if health == "not_known":
+        return f"Not known: {reason}"
+    if reason:
+        return f"At risk: {reason}"
+    return _HEALTH.get(health or "")
 
 
 def _project_line(words: Words, project: Item) -> ProjectLine:
@@ -743,8 +771,9 @@ def _projects(words: Words) -> tuple[ProjectLine, ...]:
     return tuple(_project_line(words, p) for p in projects)
 
 
-def imported_line(words: Words) -> str | None:
-    """One line for the open items whose status is still the import's."""
+def unchecked_imports(words: Words) -> tuple[int, str] | None:
+    """How many open items have a status that is still the import's, and the day of
+    the newest such import in words; None when none has."""
     stamps = [
         c
         for item_id, c in words.last_status.items()
@@ -754,9 +783,18 @@ def imported_line(words: Words) -> str | None:
     ]
     if not stamps:
         return None
-    on = words.day(max(c.at for c in stamps))
+    return len(stamps), words.day(max(c.at for c in stamps))
+
+
+def imported_line(words: Words) -> str | None:
+    """One line for the open items whose status is still the import's, as the first
+    view and the notice say it; the pages' words are ``pages._imported``."""
+    found = unchecked_imports(words)
+    if found is None:
+        return None
+    n, on = found
     return (
-        f"{count_of(len(stamps), 'status comes', 'statuses come')} from the import "
+        f"{count_of(n, 'status comes', 'statuses come')} from the import "
         f"of {on}, not yet checked."
     )
 

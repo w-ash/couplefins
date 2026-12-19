@@ -29,9 +29,10 @@ from src.application.chat.protocols import ToolContext
 from src.application.chat.user_data import UserData
 from src.application.runner import UseCase, dry_run_use_case, execute_use_case
 from src.application.use_cases._shared.app_links import (
-    RECORDS_PATH,
     REVIEW_PATH,
     app_url,
+    party_path,
+    place_path,
 )
 from src.application.use_cases._shared.home_writes import Actor, WriteContext
 from src.application.use_cases.home.agent_writes import (
@@ -745,7 +746,7 @@ async def _set_party(
         "dry_run": args.dry_run,
         "added": result.added,
         "party": _record(result, args.dry_run),
-        **await _links(args.dry_run, path=RECORDS_PATH),
+        **await _links(args.dry_run, path=party_path(result.record.id)),
     }
 
 
@@ -758,7 +759,7 @@ async def _set_place(
         "dry_run": args.dry_run,
         "added": result.added,
         "place": _record(result, args.dry_run),
-        **await _links(args.dry_run, path=RECORDS_PATH),
+        **await _links(args.dry_run, path=place_path(result.record.id)),
     }
 
 

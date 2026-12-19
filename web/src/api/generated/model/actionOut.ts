@@ -6,19 +6,15 @@
  */
 import type { ActionKey } from './actionKey.ts';
 import type { ActionOutDefaults } from './actionOutDefaults.ts';
-import type { LinkOut } from './linkOut.ts';
 
 /**
  * A button: ``key`` is from a fixed list the web maps to a write, on
- * ``target_id``, starting from ``defaults``; ``link`` and ``group`` are where a Look
- * goes and the group it opens.
+ * ``target_id``, starting from ``defaults``.
  */
 export interface ActionOut {
   key: ActionKey;
   label: string;
   target_id?: string | null;
-  link?: LinkOut | null;
-  group?: string | null;
   primary?: boolean;
   defaults?: ActionOutDefaults;
 }
