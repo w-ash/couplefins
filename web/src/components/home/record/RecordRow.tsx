@@ -90,8 +90,14 @@ export function RecordRow({
       {mark}
     </span>
   );
+  // Focus comes here by script, when a row's action takes the row before it away.
   const plainBody = (
-    <span className={bodyLook} title={touch ? undefined : full}>
+    <span
+      data-row-title
+      tabIndex={-1}
+      className={bodyLook}
+      title={touch ? undefined : full}
+    >
       {body}
     </span>
   );

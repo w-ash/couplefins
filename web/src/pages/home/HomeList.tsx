@@ -1,4 +1,11 @@
-import { type ReactNode, useCallback, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation, useNavigate } from "react-router";
 import { undoChange } from "@/api/generated/home/home";
 import type {
@@ -16,6 +23,7 @@ import {
   isStatusAction,
   useRecordWrite,
 } from "@/components/home/record/useRecordWrite";
+import { ROW_TITLES, rowTitle } from "@/components/home/table/cells";
 import {
   HomeTable,
   type HomeTableProps,
@@ -25,6 +33,7 @@ import {
   type ToolbarControl,
 } from "@/components/home/table/TableToolbar";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useKeepFocusIn } from "@/hooks/useKeepFocus";
 import { undoWords, useUndoableWrite } from "@/hooks/useUndoableWrite";
 import { W } from "@/lib/home-words";
 import { HomeBody, usePanel } from "./HomeBody";
@@ -52,9 +61,6 @@ interface HomeListProps
   after?: ReactNode;
 }
 
-/** A row's title, as its writes' subject. */
-const titleOf = (row: RowOut) => row.cells?.title?.text ?? "";
-
 /** What a dialog opened from the list acts on: an action of a row, or an Add. */
 type Opened = { action: ActionOut; row: RowOut | null };
 
@@ -72,7 +78,8 @@ function addAction(type: AddType, group: GroupOut | null): ActionOut {
  * beside it; on the phone the list of rows alone. A row opens its record in the panel
  * (on the phone, its page); a run's row opens Agent changes at its group. Its circle
  * and its Yes and No write through the one status write, Undo through the undo route;
- * File, Dismiss and Add open their dialog.
+ * File, Dismiss and Add open their dialog. When a row's action takes the row away,
+ * focus goes to the next row's title, else the previous row's, else the list's heading.
  */
 export function HomeList({
   list,
@@ -90,15 +97,35 @@ export function HomeList({
   const phone = useIsMobile();
   const panel = usePanel();
   const navigate = useNavigate();
-  const reveal = (useLocation().state as { reveal?: string } | null)?.reveal;
+  const location = useLocation();
+  // A run's row asks for its group once: the entry's state drops the ask, so Back or a
+  // reload returns to the saved place.
+  const asked = (location.state as { reveal?: string } | null)?.reveal;
+  const [reveal] = useState(asked);
+  useEffect(() => {
+    if (!asked) return;
+    const state = { ...(location.state as object), reveal: undefined };
+    navigate(location, { replace: true, state });
+  }, [asked, location, navigate]);
   const write = useRecordWrite();
+  const box = useRef<HTMLDivElement>(null);
+  const heading = useMemo(
+    () => ({
+      get current() {
+        return labelledBy ? document.getElementById(labelledBy) : null;
+      },
+    }),
+    [labelledBy],
+  );
+  useKeepFocusIn(box, heading, ROW_TITLES);
   const [opened, setOpened] = useState<Opened | null>(null);
   const undo = useUndoableWrite<{ row: RowOut; id: string }>({
     write: async ({ row, id }) => ({
-      words: await undoWords(() => undoChange(id), titleOf(row)),
+      words: await undoWords(() => undoChange(id), rowTitle(row)),
     }),
-    words: ({ row }) => titleOf(row),
-    subject: ({ row }) => titleOf(row),
+    words: ({ row }) => rowTitle(row),
+    subject: ({ row }) => rowTitle(row),
+    record: ({ id }) => id,
   });
 
   const { busy: statusBusy } = write;
@@ -106,14 +133,14 @@ export function HomeList({
   const busy = useCallback(
     (row: RowOut, action: ActionOut) =>
       action.key === "undo"
-        ? undoing?.id === action.target_id
+        ? undoing.some((u) => u.id === action.target_id)
         : statusBusy(action.target_id ?? row.id, action),
     [statusBusy, undoing],
   );
   const onAction = (row: RowOut, action: ActionOut) => {
     const id = action.target_id ?? row.id;
     if (isStatusAction(action)) {
-      void write.run({ action, id, title: titleOf(row) });
+      void write.run({ action, id, title: rowTitle(row) });
     } else if (action.key === "undo") {
       void undo.run({ row, id });
     } else {
@@ -126,7 +153,7 @@ export function HomeList({
   };
   const capture = opened?.row && {
     id: opened.action.target_id ?? opened.row.id,
-    text: opened.row.cells?.title?.title ?? titleOf(opened.row),
+    text: opened.row.cells?.title?.title ?? rowTitle(opened.row),
   };
   const close = () => setOpened(null);
 
@@ -136,10 +163,6 @@ export function HomeList({
     error: list.error,
     onRetry: list.refetch,
     changing: list.changing,
-    hrefOf: (link: LinkOut) =>
-      recordPath(link) ??
-      (link.kind === "review" ? listPath("review", {}) : ""),
-    onOpen,
     onAction,
     busy,
     onAdd:
@@ -163,31 +186,10 @@ export function HomeList({
       note={note}
     />
   );
-  return (
-    <>
-      {phone ? (
-        <PhoneList {...shared} note={note} />
-      ) : (
-        <>
-          {!before && toolbar}
-          <HomeBody>
-            <HomeTable
-              {...shared}
-              openId={panel.link?.id ?? null}
-              labelledBy={labelledBy}
-              before={
-                before && (
-                  <>
-                    {before}
-                    <div className="-mx-6 mt-2">{toolbar}</div>
-                  </>
-                )
-              }
-              reveal={reveal}
-            />
-          </HomeBody>
-        </>
-      )}
+  // The rows and their dialog, in the box whose focus is kept; the panel is outside it.
+  const kept = (rows: ReactNode) => (
+    <div ref={box} className="contents">
+      {rows}
       <Dialog
         open={opened !== null}
         onClose={close}
@@ -202,6 +204,35 @@ export function HomeList({
             <RecordDialog record={null} action={opened.action} onDone={close} />
           ))}
       </Dialog>
+    </div>
+  );
+  if (phone) return kept(<PhoneList {...shared} note={note} />);
+  return (
+    <>
+      {!before && toolbar}
+      <HomeBody>
+        {kept(
+          <HomeTable
+            {...shared}
+            hrefOf={(link) =>
+              recordPath(link) ??
+              (link.kind === "review" ? listPath("review", {}) : "")
+            }
+            onOpen={onOpen}
+            openId={panel.link?.id ?? null}
+            labelledBy={labelledBy}
+            before={
+              before && (
+                <>
+                  {before}
+                  <div className="-mx-6 mt-2">{toolbar}</div>
+                </>
+              )
+            }
+            reveal={reveal}
+          />,
+        )}
+      </HomeBody>
     </>
   );
 }

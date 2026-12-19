@@ -1,7 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { errorText } from "@/api/client";
 import type {
   ActionKey,
   LinkKind,
@@ -10,8 +9,6 @@ import type {
 } from "@/api/generated/model";
 import { CostLines } from "@/components/home/PlanFigures";
 import { MainScroll } from "@/components/home/phone/MainScroll";
-import { InlineError } from "@/components/InlineError";
-import { InlineLoading, PageError, PageLoading } from "@/components/PageStates";
 import { useCurrentNav } from "@/hooks/useCurrentNav";
 import { type ListScope, useHomeList } from "@/hooks/useHomeList";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -25,7 +22,7 @@ import { LIST_ADDS, pageRoute } from "@/pages/home/ListPage";
 import { RecordActions } from "./RecordActions";
 import { RecordBody, RecordHistory, RecordMark, usePicked } from "./RecordBody";
 import { RecordLinkText } from "./RecordLinkText";
-import { isNotFound, RecordNotFound, shownRecord } from "./RecordMissing";
+import { RecordState, shownRecord } from "./RecordMissing";
 import {
   type HomeState,
   LIST_PAGES,
@@ -174,65 +171,45 @@ export function RecordPage({ link }: { link: RecordLink }) {
     ...record,
     actions: record.actions.filter((a) => a.key !== work?.adds),
   };
-  const missing =
-    query.isError && isNotFound(query.error) ? (
-      <RecordNotFound kind={kind} size={phone ? "compact" : "default"} />
-    ) : null;
-
   if (phone) {
     return (
       <div ref={page}>
         <MainScroll ready={!!record} />
         <BackRow record={record} />
         <div className="px-4 pt-2 pb-8">
-          {acting ? (
-            <OpenRecord value={openPage}>
-              <RecordBody
-                record={acting}
-                frame="phone"
-                titleRef={title}
-                picked={picked}
-                onPick={setPicked}
-                omitLists={omitLists}
-                work={work && <RecordWork link={link} work={work} />}
-              />
-            </OpenRecord>
-          ) : (
-            (missing ??
-            (query.isError ? (
-              <InlineError onRetry={() => void query.refetch()}>
-                {errorText(query.error, W["state.error"])}
-              </InlineError>
-            ) : (
-              <div className="py-12">
-                <InlineLoading quiet label={W["state.loading_name"]} />
-              </div>
-            )))
-          )}
+          <RecordState query={query} kind={kind} frame="phone">
+            {acting && (
+              <OpenRecord value={openPage}>
+                <RecordBody
+                  record={acting}
+                  frame="phone"
+                  titleRef={title}
+                  picked={picked}
+                  onPick={setPicked}
+                  omitLists={omitLists}
+                  work={work && <RecordWork link={link} work={work} />}
+                />
+              </OpenRecord>
+            )}
+          </RecordState>
         </div>
       </div>
     );
   }
 
-  const body = record ? (
-    <RecordBody
-      record={record}
-      frame="page"
-      picked={picked}
-      onPick={setPicked}
-      history={false}
-      omitLists={omitLists}
-    />
-  ) : missing ? (
-    missing
-  ) : query.isError ? (
-    <PageError
-      error={query.error}
-      fallback={W["state.error"]}
-      onRetry={() => void query.refetch()}
-    />
-  ) : (
-    <PageLoading quiet label={W["state.loading_name"]} />
+  const body = (
+    <RecordState query={query} kind={kind} frame="page">
+      {record && (
+        <RecordBody
+          record={record}
+          frame="page"
+          picked={picked}
+          onPick={setPicked}
+          history={false}
+          omitLists={omitLists}
+        />
+      )}
+    </RecordState>
   );
   const after = record && (
     <div className="mt-5 flex flex-col gap-5 empty:hidden">

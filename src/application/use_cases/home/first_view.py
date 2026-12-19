@@ -38,8 +38,10 @@ from src.domain.entities.home import (
     Change,
     DateKind,
     Item,
+    ItemStatus,
     ancestors,
     owner_of,
+    parent_refusal,
     people_of,
 )
 from src.domain.home_runs import AgentRun, RunKey, agent_runs, folded_runs
@@ -69,7 +71,7 @@ class Line:
     ``meta`` is its project and dates; ``waits`` the item it comes after; ``asked`` its
     ask ("Waits on <party>, asked <date>") unless its flag says it; ``flag`` its flags
     in words; ``reminds`` whether the reader is needed on it, an open task (``Words.reminds``);
-    ``can_mark_done`` whether the reader also marks it done here (``may_be_done``);
+    ``can_mark_done`` whether the reader also marks it done here (``may_set``);
     ``can_answer`` whether it is a proposal to say yes or no to.
     """
 
@@ -310,7 +312,7 @@ class Words:
             waits=f"After: {after.title}" if after else None,
             asked=self.asked(item),
             flag=view.note,
-            can_mark_done=reminds and may_be_done(self.read, item),
+            can_mark_done=reminds and may_set(self.read, item, "done"),
             reminds=reminds,
             can_answer=item.status == "proposed",
         )
@@ -582,10 +584,14 @@ DATE_LABELS: Final[Mapping[DateKind, str]] = {
 }
 
 
-def may_be_done(read: HomeRead, item: Item) -> bool:
-    """Whether a write may set the item done now (``done_refusal``): what the pages
-    offer, as the mark, an action, or a status choice."""
-    return done_refusal(read.home.descendants(item.id)) is None
+def may_set(read: HomeRead, item: Item, status: ItemStatus) -> bool:
+    """Whether a write may set the item to ``status`` now: done with nothing open
+    under it (``done_refusal``), and a status its parent allows (``parent_refusal``).
+    What the pages offer, as the mark, an action, or a status choice."""
+    if status == "done" and done_refusal(read.home.descendants(item.id)):
+        return False
+    parent = read.items.get(item.parent_id) if item.parent_id else None
+    return parent_refusal(parent, status) is None
 
 
 def behind_a_choice(read: HomeRead, item: Item) -> bool:

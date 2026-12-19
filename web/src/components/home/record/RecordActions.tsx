@@ -14,25 +14,6 @@ import {
   useRecordWrite,
 } from "./useRecordWrite";
 
-/** The keys shown as actions; any other key the server sends is left out. */
-const SHOWN = new Set<string>([
-  "yes",
-  "no",
-  "reopen",
-  "chased",
-  "choose",
-  "confirm",
-  "reopen_choice",
-  "change",
-  "dates",
-  "links",
-  "add_step",
-  "add_decision",
-  "add_option",
-  "add_task",
-  "add_place",
-]);
-
 /**
  * A button's words while its write is sent: a spinner over them, at their size. The
  * button takes `relative` and `aria-busy`; it stays enabled, so it keeps focus.
@@ -113,7 +94,7 @@ export function RecordActions({
 }) {
   const [open, setOpen] = useState<ActionOut | null>(null);
   const write = useRecordWrite();
-  const actions = record.actions.filter((a) => SHOWN.has(a.key));
+  const { actions } = record;
   const primary = actions.find((a) => a.primary);
   const lead =
     primary?.key === "yes" || primary?.key === "no"

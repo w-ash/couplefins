@@ -10,11 +10,11 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
-## [1.20.2] - 2026-12-18
+## [1.20.2] - 2026-12-19
 
 ### Added
 
-- Every Home page is a full-width table: Projects, Needs you, Tasks, Decisions, People and firms, Places, Captures, and Agent changes. Each has views as tabs with counts, search, Filter, Group, and Columns (hide, resize, compact or comfortable rows); a header click sorts, and "Back to order" returns. Groups fold, and the columns, rows, and folds you choose are kept in this browser.
+- Every Home page is a full-width table: Projects, Needs you, Tasks, Decisions, People and firms, Places, Captures, and Agent changes. Each but Needs you has views as tabs (with counts, except on Agent changes), search, Filter, Group, and Columns (hide, resize, compact or comfortable rows); Needs you has search alone. A header click sorts, and "Back to order" returns. Groups fold, and the columns, rows, and folds you choose are kept in this browser.
 - A row opens its record in a panel beside the list, at the record's own URL, with Back for a record opened from a field, and "Open page" for its own page. A project's, phase's, person's or firm's, and place's page lists its work in the same table.
 - On a phone, Home lists rows under the tabs Projects, Needs you, Tasks, Decisions, and More, and a record opens full screen.
 
@@ -23,6 +23,8 @@ Versions before 1.14.0 predate this file. Their scope is recorded per series in
 - Home opens on Projects, grouped by phase. Only Needs you shows a count in the menu.
 - A task's link is its own page, `/home/tasks/<id>`, in the app and in the agent's replies.
 - A late decision makes its project late.
+- A date shows its year only when it is more than six months away, on the Home pages and in the daily notice.
+- An agent's reply after it adds or changes a person, firm, or place links that record's own page.
 
 ### Removed
 

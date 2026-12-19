@@ -1,15 +1,12 @@
 import { ChevronLeft, Maximize2, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router";
-import { errorText } from "@/api/client";
 import type { RecordResponse } from "@/api/generated/model";
 import { IconButton } from "@/components/IconButton";
-import { InlineError } from "@/components/InlineError";
-import { InlineLoading } from "@/components/PageStates";
 import { useKeepFocusIn } from "@/hooks/useKeepFocus";
 import { W } from "@/lib/home-words";
 import { RecordBody, usePicked } from "./RecordBody";
-import { isNotFound, RecordNotFound, shownRecord } from "./RecordMissing";
+import { RecordState, shownRecord } from "./RecordMissing";
 import {
   isPlainClick,
   OpenRecord,
@@ -17,7 +14,6 @@ import {
   recordPath,
   useRecord,
 } from "./record";
-import { RecordWriteProvider } from "./useRecordWrite";
 
 /** Whether the last thing the person did was a key, not a pointer. */
 let keyed = false;
@@ -190,10 +186,10 @@ function PanelContent({
   picked: string[];
   onPick: (picked: string[]) => void;
 }) {
-  if (record) {
-    return (
-      <OpenRecord value={onOpen}>
-        <RecordWriteProvider key={record.id}>
+  return (
+    <RecordState query={query} kind={kind} frame="panel">
+      {record && (
+        <OpenRecord key={record.id} value={onOpen}>
           <RecordBody
             record={record}
             frame="panel"
@@ -201,19 +197,8 @@ function PanelContent({
             picked={picked}
             onPick={onPick}
           />
-        </RecordWriteProvider>
-      </OpenRecord>
-    );
-  }
-  if (query.isError && isNotFound(query.error)) {
-    return <RecordNotFound kind={kind} size="compact" />;
-  }
-  if (query.isError) {
-    return (
-      <InlineError onRetry={() => void query.refetch()}>
-        {errorText(query.error, W["state.error"])}
-      </InlineError>
-    );
-  }
-  return <InlineLoading quiet label={W["state.loading_name"]} />;
+        </OpenRecord>
+      )}
+    </RecordState>
+  );
 }

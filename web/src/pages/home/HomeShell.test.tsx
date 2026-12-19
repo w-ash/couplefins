@@ -181,6 +181,29 @@ describe("HomeShell", () => {
     await panelTitle();
   });
 
+  it("a row's circle and the panel's circle send one write for their one record", async () => {
+    serve();
+    const sent: string[] = [];
+    server.use(
+      http.patch("/api/v1/home/items/:id", async ({ params }) => {
+        sent.push(String(params.id));
+        await new Promise(() => {});
+      }),
+    );
+    renderPanel("");
+    await panelTitle();
+    const name = "Mark done: Book a start date";
+    const panel = screen.getByRole("complementary", { name: "Details" });
+    const row = (await screen.findAllByRole("button", { name })).find(
+      (b) => !panel.contains(b),
+    ) as HTMLElement;
+    fireEvent.click(row);
+    await waitFor(() => expect(sent).toEqual([IDS.task]));
+    fireEvent.click(within(panel).getByRole("button", { name }));
+    await act(async () => {});
+    expect(sent).toEqual([IDS.task]);
+  });
+
   it("a home event refetches the list, the counts and an open record once", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -263,6 +286,46 @@ describe("row actions and Add", () => {
     await screen.findByText(`${text}: dismissed`);
   });
 
+  it("a row's action that takes its row away leaves focus on the nearest row's title", async () => {
+    const text = "Ask Summit if they haul away the old shingles";
+    let dismissed = false;
+    renderAt("/home/captures");
+    server.use(
+      http.post("/api/v1/home/captures/:id/dismiss", () => {
+        dismissed = true;
+        return HttpResponse.json({});
+      }),
+      http.get("/api/v1/home/captures", () => {
+        const read = listRead("captures");
+        if (!dismissed) return HttpResponse.json(read);
+        const kept = read.rows.filter((r) => r.cells?.title?.text !== text);
+        return HttpResponse.json({ ...read, rows: kept });
+      }),
+    );
+    const gone = await rowOf(text);
+    const titles = [...document.querySelectorAll("tr [data-row-title]")];
+    const at = titles.findIndex((t) => gone.contains(t));
+    // The next row's title, else the previous row's.
+    const next = titles[at + 1] ?? titles[at - 1];
+    expect(next).toBeDefined();
+    const button = within(gone).getByRole("button", {
+      name: `Dismiss: ${text}`,
+    });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = await screen.findByRole("dialog", { name: "Dismiss" });
+    fireEvent.change(within(dialog).getByLabelText("Reason (needed)"), {
+      target: { value: "Asked already" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Dismiss" }));
+    await screen.findByText(`${text}: dismissed`);
+    expect(screen.queryByText(text)).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toHaveTextContent(next.textContent ?? ""),
+    );
+    expect(document.activeElement?.matches("[data-row-title]")).toBe(true);
+  });
+
   it("Undo on an agent change says what happened, with no Undo", async () => {
     let undone = "";
     server.use(
@@ -281,7 +344,7 @@ describe("row actions and Add", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
-  it("a run's row opens Agent changes with its group unfolded", async () => {
+  it("a run's row opens Agent changes with its group unfolded, once: the entry keeps no reveal for Back or a reload", async () => {
     const router = renderAt("/home/needs-you");
     fireEvent.click(await screen.findByText("Sort the tracker into phases"));
     await waitFor(() =>
@@ -291,6 +354,16 @@ describe("row actions and Add", () => {
       name: /^Sort the tracker into phases, 1/,
     });
     await waitFor(() => expect(fold).toHaveAttribute("aria-expanded", "true"));
+    expect(router.state.location.state).toEqual({ reveal: undefined });
+  });
+});
+
+describe("a Home path", () => {
+  it("that names no record shows Not found, not a blank page", async () => {
+    renderAt("/home/needs-you/x");
+    expect(
+      await screen.findByRole("heading", { name: "Not found" }),
+    ).toBeVisible();
   });
 });
 

@@ -26,6 +26,7 @@ import {
 import { server } from "@/test/server";
 import { RecordPanel } from "./RecordPanel";
 import { linkOf, recordKey } from "./record";
+import { RecordWriteProvider } from "./useRecordWrite";
 
 /** The writes the panel sent, as method and path. */
 let sent: string[] = [];
@@ -69,11 +70,13 @@ function setup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/home/tasks"]}>
         <UndoToastProvider>
-          <RecordPanel
-            link={linkOf(shown)}
-            onClose={() => {}}
-            onOpen={() => {}}
-          />
+          <RecordWriteProvider>
+            <RecordPanel
+              link={linkOf(shown)}
+              onClose={() => {}}
+              onOpen={() => {}}
+            />
+          </RecordWriteProvider>
         </UndoToastProvider>
       </MemoryRouter>
     </QueryClientProvider>
@@ -238,21 +241,24 @@ describe("RecordBody", () => {
     });
     fireEvent.click(yesC);
     await waitFor(() => expect(yesC).toHaveAttribute("aria-busy", "true"));
-    fireEvent.click(
-      screen.getByRole("button", { name: "No: Standing-seam metal" }),
-    );
-    fireEvent.click(yesB);
+    const noC = screen.getByRole("button", { name: "No: Cedar shakes" });
+    fireEvent.click(noC);
+    expect(noC).not.toHaveAttribute("aria-busy");
     expect(yesB).not.toHaveAttribute("aria-busy");
-    expect(
-      screen.getByRole("button", { name: "No: Cedar shakes" }),
-    ).not.toHaveAttribute("aria-busy");
     // The spinner covers the hidden label, so no button changes width.
     expect(within(yesC).getByText("Yes")).toHaveClass("invisible");
     expect(yesC.querySelector("svg")).toHaveClass("absolute");
     expect(within(yesB).getByText("Yes")).not.toHaveClass("invisible");
+    // Another option is another record: its write is sent at once.
+    fireEvent.click(yesB);
+    await waitFor(() => expect(yesB).toHaveAttribute("aria-busy", "true"));
     await act(async () => release());
+    // Both writes are released at once; the first one's toast shows last.
     await waitFor(() => expect(toast()).toHaveTextContent("Cedar shakes: yes"));
-    expect(sent).toEqual([`PATCH /api/v1/home/items/${IDS.optionC}`]);
+    expect(sent).toEqual([
+      `PATCH /api/v1/home/items/${IDS.optionC}`,
+      `PATCH /api/v1/home/items/${IDS.optionB}`,
+    ]);
   });
 
   it("reopens a done task by its toggle, and Undo marks it done again", async () => {

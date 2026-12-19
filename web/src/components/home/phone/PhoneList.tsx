@@ -15,6 +15,7 @@ import {
   Diamond,
   RowDoneCircle,
   renderCell,
+  rowTitle,
 } from "@/components/home/table/cells";
 import {
   SUB_GROUP_CLASS,
@@ -50,8 +51,6 @@ type PhoneListProps = Pick<
   | "error"
   | "onRetry"
   | "changing"
-  | "hrefOf"
-  | "onOpen"
   | "onAction"
   | "busy"
   | "onAdd"
@@ -93,8 +92,6 @@ function LoadedList({
   error,
   onRetry,
   changing = false,
-  hrefOf,
-  onOpen,
   onAction,
   busy = NEVER_BUSY,
   onAdd,
@@ -119,7 +116,7 @@ function LoadedList({
     onLoadMore,
   );
 
-  const actions: CellActions = { hrefOf, onOpen, onAction, busy };
+  const actions: CellActions = { onAction, busy };
 
   const row = (r: RowOut) => <PhoneRow key={r.id} row={r} />;
   const addRow = (group: GroupOut, adds: boolean) =>
@@ -161,7 +158,7 @@ function LoadedList({
         {read.sorted_words && (
           <SortedLine words={read.sorted_words} className="mx-4 mb-2" />
         )}
-        {filters.length > 0 && (
+        {filters.length > 0 && order.rows.length > 0 && (
           <Button
             variant="quiet"
             onClick={() => setFilters([])}
@@ -317,7 +314,7 @@ function PhoneRow({ row }: { row: RowOut }) {
       rowId={row.id}
       link={row.link ?? undefined}
       mark={<PhoneMark row={row} />}
-      title={cells.title?.text ?? ""}
+      title={rowTitle(row)}
       done={!!row.done}
       bold={row.type === "project"}
       meta={row.meta}

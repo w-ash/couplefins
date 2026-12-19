@@ -131,6 +131,7 @@ function ToastWrite({
     },
     words: W["toast.done"],
     subject: (t) => t,
+    record: (t) => t,
   });
   return useOnMount(async () => {
     await write.run(title);

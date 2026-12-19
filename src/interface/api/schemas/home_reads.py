@@ -159,8 +159,6 @@ class RowOut(Response):
     depth: int = 0
     done: bool = False
     toggle: ActionOut | None = None
-    can_select: bool = False
-    can_drag: bool = False
     flags: list[FlagOut] = Field(default_factory=list[FlagOut])
     cells: dict[str, CellOut] = Field(default_factory=dict[str, CellOut])
     position: int | None = None

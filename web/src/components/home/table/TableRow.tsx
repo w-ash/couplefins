@@ -50,7 +50,7 @@ export const TableRow = memo(function TableRow({
     if (!link || e.button !== 0) return;
     if ((e.target as Element).closest(CONTROLS)) return;
     if (window.getSelection()?.toString()) return;
-    actions?.onOpen(link);
+    actions?.onOpen?.(link);
   };
   const height = HEIGHT[density].row;
   return (

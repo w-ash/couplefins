@@ -25,7 +25,6 @@ export const ActionKey = {
   add_option: 'add_option',
   add_task: 'add_task',
   add_place: 'add_place',
-  history: 'history',
   file: 'file',
   dismiss: 'dismiss',
   undo: 'undo',

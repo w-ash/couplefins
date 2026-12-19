@@ -223,9 +223,9 @@ pnpm --prefix web check && pnpm --prefix web test
 | v1.19.3 | A calm project page — closed work is one line, each fact shows once, and history reads in plain words behind a tap, worded by the server ([spec](v1.19.x.md)) | Completed (2026-12-15) | M |
 | v1.20.0 | The clean break — one noun per concept in tables, code, both APIs, the agent tools, and the export ("work" and "tracker" retired); Money and Home tiers in the menu; Ownership; priority lists, Map, and Timeline retired; Settings is Account and Tokens ([spec](v1.20.x.md)) | Completed (2026-12-18) | L |
 | v1.20.1 | Fast pages — one lean read of the graph without the change log, per-kind paged reads, record reads, and one read per page, measured on a seeded benchmark ([spec](v1.20.x.md)) | Completed (2026-12-18) | L |
-| v1.20.2 | The table — tasks that look like tasks in a full-width table with groups, views, and a side panel; record pages ([spec](v1.20.x.md)) | Not Started | L |
-| v1.20.3 | Phases first, and drag to prioritize — Home opens on the phases outline and board; drag or keyboard sets the order ([spec](v1.20.x.md)) | Not Started | M |
-| v1.20.4 | Edit where you read — cells edit in place, and a bulk bar changes selected rows in one write ([spec](v1.20.x.md)) | Not Started | L |
+| v1.20.2 | The table — tasks that look like tasks in a full-width table with groups, views, and a side panel; record pages ([spec](v1.20.x.md)) | Completed (2026-12-19) | L |
+| v1.20.3 | Phases first, and drag to prioritize — Projects opens on the phases outline, and drag or keyboard sets the order ([spec](v1.20.x.md)) | Not Started | M |
+| v1.20.4 | Edit where you read — cells and the panel's fields edit in place, and Add is one inline row ([spec](v1.20.x.md)) | Not Started | L |
 
 ## Infrastructure Readiness
 

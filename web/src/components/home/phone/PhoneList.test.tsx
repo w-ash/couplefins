@@ -25,8 +25,6 @@ function setup(props: Props = {}) {
         <PhoneList
           read={next.read}
           kind="tasks"
-          hrefOf={(link) => `/home/${link.kind}/${link.id}`}
-          onOpen={() => {}}
           emptyIcon={<ListChecks />}
           addType="task"
           {...calls}
@@ -177,8 +175,6 @@ describe("PhoneList", () => {
           <PhoneList
             read={house}
             kind="tasks"
-            hrefOf={() => ""}
-            onOpen={() => {}}
             onAction={() => {}}
             emptyIcon={<ListChecks />}
           />
@@ -186,5 +182,31 @@ describe("PhoneList", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeVisible();
+  });
+
+  it("shows Clear filters once on an empty filtered list", () => {
+    const empty = emptyRead(house, "No tasks match");
+    const filtered = {
+      ...empty,
+      controls: {
+        ...empty.controls,
+        filters: [{ key: "who", label: "Who", options: [], active: ["alice"] }],
+      },
+    };
+    render(
+      <MemoryRouter initialEntries={["/home/tasks?filter=who:alice"]}>
+        <AnnounceProvider>
+          <PhoneList
+            read={filtered}
+            kind="tasks"
+            onAction={() => {}}
+            emptyIcon={<ListChecks />}
+          />
+        </AnnounceProvider>
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getAllByRole("button", { name: "Clear filters" }),
+    ).toHaveLength(1);
   });
 });

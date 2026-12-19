@@ -15,7 +15,7 @@ import { useSaved } from "@/lib/query-keys";
 const TITLE_MAX = 300;
 
 /** A capture as its forms take it: its id and its full words. */
-export type Capture = { id: string; text: string };
+type Capture = { id: string; text: string };
 
 /** Saves, closes the dialog, and says what happened to the capture. */
 function useHandled(

@@ -12,7 +12,7 @@ Open work is work not resolved and past Proposed (``UNFINISHED_STATUSES``).
 
 from collections.abc import Iterable, Mapping
 from datetime import date
-from typing import TYPE_CHECKING, Final
+from typing import Final
 from uuid import UUID
 
 from attrs import define, evolve, field
@@ -56,9 +56,6 @@ from src.domain.entities.home import (
     Place,
 )
 from src.domain.home_status import day_text
-
-if TYPE_CHECKING:
-    pass
 
 # The Add row's words for a party of no one kind.
 _ADD_PARTY: Final = "Add person or firm"

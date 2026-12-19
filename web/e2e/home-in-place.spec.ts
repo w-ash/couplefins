@@ -256,7 +256,7 @@ test.describe("Home writes in place", () => {
         await expect(homeRow(page, task(30))).toHaveCount(0);
       },
     });
-    await inPlace("Undo from the toast", held, "left", {
+    await inPlace("Undo from the toast", held, "own", {
       act: () =>
         page.getByRole("button", { name: "Undo", exact: true }).click(),
       done: async () => {
@@ -264,6 +264,10 @@ test.describe("Home writes in place", () => {
         await expect(homeRow(page, task(30))).toBeVisible();
       },
     });
+    // Undo gone, the toast keeps focus on its Close.
+    await expect(
+      page.getByRole("button", { name: "Close", exact: true }),
+    ).toBeFocused();
 
     await homeRow(page, task(31))
       .getByRole("button", { name: `Mark done: ${task(31)}` })
@@ -365,7 +369,7 @@ test.describe("Home writes in place", () => {
         await expect(homeRow(page, idea(25))).toHaveCount(0);
       },
     });
-    await inPlace("Undo of Yes", held, "left", {
+    await inPlace("Undo of Yes", held, "own", {
       act: () =>
         page.getByRole("button", { name: "Undo", exact: true }).click(),
       done: async () => {
@@ -373,6 +377,9 @@ test.describe("Home writes in place", () => {
         await expect(homeRow(page, idea(25))).toBeVisible();
       },
     });
+    await expect(
+      page.getByRole("button", { name: "Close", exact: true }),
+    ).toBeFocused();
   });
 
   test("File on Captures, and a filed capture's Undo", async () => {

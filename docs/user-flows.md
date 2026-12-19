@@ -79,7 +79,7 @@ Two tiers, Money and Home, each with its own menu, plus Settings and a chat assi
 | **Captures** | The captures from the daily notice: To file, Filed, Dismissed (`/home/captures`) | v1.20.2 |
 | **Agent changes** | The review of agent changes, with undo; a run of ten or more is one group (`/home/review`) | v1.17.5 |
 
-Every Home page is a table, with search, Filter, Group, and Columns over it. A row opens its record in a panel beside the list, at the record's own URL (`/home/tasks/<id>`, `/home/projects/<id>`, and so on); "Open page" shows the record as a page, and a project's, phase's, person's or firm's, or place's page lists its work in the same table (v1.20.2).
+Every Home page is a table with a search over it, and views, Filter, Group, and Columns on all but Needs you, which has search alone. A row opens its record in a panel beside the list, at the record's own URL (`/home/tasks/<id>`, `/home/projects/<id>`, and so on); "Open page" shows the record as a page, and a project's, phase's, person's or firm's, or place's page lists its work in the same table (v1.20.2).
 
 **In neither tier:**
 
@@ -839,8 +839,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - (Superseded v1.19.0) Given `/work/review`, then Held for you lists each change an agent asked for, with the record, the change, the agent, its source, the date, and its why (v1.20.0: `/work/review` is `/home/review`)
 - (Superseded v1.19.0) Given a held change that was stale when the agent wrote it, then it shows both values: what the agent read and what the field holds now
 - (Superseded v1.19.0) Given I apply a held change, then it takes effect and records me as the settler; given I refuse it, then nothing changes
-- Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved; an item it added as Proposed is a proposal, not an agent change: it shows once, under Proposed for you, and no count takes it as an agent change (v1.20.2: a proposal shows on Needs you and in its record, with Yes and No; Agent changes has no Proposed for you)
-- Given an agent run of ten or more writes on my items (one run: one token, no gap over ten minutes; a batch is always one run) (v1.19.2), then my daily notice's New since shows it as one line, by its why when one why covers it ("Sort the tracker into phases · 40 changes by planner"), else "planner made 40 changes", and the count of agent changes on the notice and the first view names it by that line (the newest three runs, the rest counted); a smaller run, and Bob's changes, keep a line per item
+- Given an agent wrote to my items, then Agent changes on your items lists each write once, and the first view counts each once: an item it added reads "Added with" the fields it was made with, and a change lists the fields that write moved; an item it added as Proposed is a proposal, not an agent change: it shows once, under Proposed for you, and no count takes it as an agent change (v1.20.2: a proposal shows on Needs you and in its record, with Yes and No; Agent changes has no Proposed for you; the first view is gone, and Needs you's Agent changes group counts each write once)
+- Given an agent run of ten or more writes on my items (one run: one token, no gap over ten minutes; a batch is always one run) (v1.19.2), then my daily notice's New since shows it as one line, by its why when one why covers it ("Sort the tracker into phases · 40 changes by planner"), else "planner made 40 changes", and the count of agent changes on the notice and the first view names it by that line (the newest three runs, the rest counted; v1.20.2: on Needs you, a big run is one row, by that line, that opens its group on Agent changes); a smaller run, and Bob's changes, keep a line per item
 - Given an agent change on my items, when I undo it and the agent's values are still there, then the values it replaced come back
 - Given an open item an agent added, when I undo it under Agent changes, then it is dropped as a No drops it, with the change recorded
 - Given a Proposed item an agent added from one of my captures before v1.19.0, when I (or Bob) answer No under Proposed for you (v1.20.2: on Needs you, or in its record), then it is dropped and the capture goes back to my Captured list in the same write, with both recorded; when I answer Yes, then the capture stays filed
@@ -944,7 +944,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 **US-HOME-3** (v1.20.1): As a partner, I want every Home page to open fast, so that the tool keeps up with me.
 
 - Given the seeded benchmark of 600 items and 20,000 changes, then each Home read takes under 150 ms
-- Given any Home page, then it makes one read for what it shows (v1.20.2: the pages built on the v1.20.1 reads; today's pages keep the whole read, now fast, until they are replaced) (v1.20.2, as built: no page reads the whole tracker, and no read waits for another to start; a record's page reads the record and its work side by side, and the menu's count is a read of its own)
+- Given any Home page, then it makes one read for what it shows (v1.20.2: no page reads the whole tracker, and no read waits for another to start; a record's page reads the record and its work side by side, and the menu's count is a read of its own)
 - Given I change a task, or the other partner or an agent changes one, then the page stays where I am: no reload, no jump to the top, the row I was looking at stays in place, and Undo shows at the bottom (v1.20.1)
 - Given a live change from another tab, the other partner, or an agent, then each open page updates in place within about a second, with no reload, and every figure on it is current: it rereads what it shows, since each read is fast (v1.20.1; the maintainer chose every number right over the least data)
 - Given a burst of changes, such as an agent run of forty writes, then an open page refreshes once or twice, not once per change
@@ -995,7 +995,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 - Given a list, then it is rows, not cards
 - Given an open task, when I tap its circle once, then it is done
 - Given a row, when I tap it, then its record opens full screen
-- Given a project's step, then Move up and Move down are in the row's menu
+- Given a project's step, then Move up and Move down are in the row's menu (v1.20.3, with drag; v1.20.2 has no Move up or Move down)
 - Given any sub-release, then the phone layout ships with the desktop feature it covers, and no desktop feature is cut or limited to suit the phone (the maintainer's ruling of 2026-12-18)
 
 ### Asking Questions (v1.5.x)

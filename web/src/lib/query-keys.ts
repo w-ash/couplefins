@@ -170,13 +170,16 @@ export function useInvalidate(entity: Entity): () => Promise<void> {
   return useCallback(() => invalidateEntity(client, entity), [client, entity]);
 }
 
-/** Mutation options that refetch `entity`'s queries, then call `onDone`. */
+/**
+ * Mutation options that refetch `entity`'s queries and call `onDone` when the
+ * refetch has landed. The mutation stays pending until then.
+ */
 export function useSaved(entity: Entity, onDone?: () => void) {
   const invalidate = useInvalidate(entity);
   return {
     mutation: {
-      onSuccess: () => {
-        void invalidate();
+      onSuccess: async () => {
+        await invalidate();
         onDone?.();
       },
     },

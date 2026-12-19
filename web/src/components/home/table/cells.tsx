@@ -30,9 +30,9 @@ type CellFrame = "table" | "field";
 
 /** What a cell's controls do, given by the list around it. */
 export interface CellActions {
-  /** The address of a row's record, for its title link. */
-  hrefOf: (link: LinkOut) => string;
-  onOpen: (link: LinkOut) => void;
+  /** The address of a row's record, for its title link; the phone's rows open by their own link. */
+  hrefOf?: (link: LinkOut) => string;
+  onOpen?: (link: LinkOut) => void;
   /** Runs an action the read sends: a row's toggle, or an action cell's button. */
   onAction: (row: RowOut, action: ActionOut) => void;
   /** Whether a row's action is being sent. */
@@ -64,8 +64,15 @@ function cellWords(cell: CellOut): string | undefined {
   );
 }
 
-/** The row's title, as the object in its controls' names. */
-function rowTitle(row: RowOut): string {
+/**
+ * A row's title on the page, in the table and on the phone: its link, or its words where
+ * it has no record to open. Focus goes to the nearest one when a row is taken away.
+ */
+export const ROW_TITLES =
+  "[data-row-id] [data-row-title], li[data-row-id] > a[href]";
+
+/** The row's title, as the object in its controls' names and its writes' subject. */
+export function rowTitle(row: RowOut): string {
   return row.cells?.title?.text ?? "";
 }
 
@@ -219,14 +226,16 @@ function Title({ cell, row }: { cell: CellOut; row: RowOut }) {
   const open = (e: MouseEvent) => {
     if (!link || !isPlainClick(e)) return;
     e.preventDefault();
-    actions?.onOpen(link);
+    actions?.onOpen?.(link);
   };
+  const href = link && actions?.hrefOf?.(link);
   return (
     <span className="flex min-w-0 items-center gap-2">
       {cell.avatar && <PersonAvatar size="xs" avatar={cell.avatar} />}
-      {link && actions ? (
+      {href ? (
         <a
-          href={actions.hrefOf(link)}
+          data-row-title
+          href={href}
           onClick={open}
           title={words}
           className={cn(
@@ -238,7 +247,8 @@ function Title({ cell, row }: { cell: CellOut; row: RowOut }) {
           {cell.text}
         </a>
       ) : (
-        <span title={words} className={look}>
+        // Focus comes here by script, when a row's action takes the row before it away.
+        <span data-row-title tabIndex={-1} title={words} className={look}>
           {cell.text}
         </span>
       )}

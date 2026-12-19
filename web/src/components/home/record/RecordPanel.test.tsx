@@ -17,6 +17,7 @@ import { server } from "@/test/server";
 import { createTestQueryClient } from "@/test/test-utils";
 import { RecordPanel } from "./RecordPanel";
 import { type RecordLink, recordKey } from "./record";
+import { RecordWriteProvider } from "./useRecordWrite";
 
 const TASK: RecordLink = { kind: "task", id: IDS.task };
 const FIRM: RecordLink = { kind: "party", id: IDS.firm };
@@ -69,13 +70,15 @@ function setup({
               </tbody>
             </table>
           </main>
-          <RecordPanel
-            link={l}
-            depth={d}
-            backTitle={backTitle}
-            onClose={onClose}
-            onOpen={onOpen}
-          />
+          <RecordWriteProvider>
+            <RecordPanel
+              link={l}
+              depth={d}
+              backTitle={backTitle}
+              onClose={onClose}
+              onOpen={onOpen}
+            />
+          </RecordWriteProvider>
         </UndoToastProvider>
       </MemoryRouter>
     </QueryClientProvider>
@@ -190,6 +193,28 @@ describe("RecordPanel", () => {
     expect(await heading("Book it soon")).toBeVisible();
   });
 
+  it("keeps a record's opened History through its refetch, and starts the next record's closed", async () => {
+    const other = taskRecord({ id: IDS.attic, title: "Seal the attic" });
+    serve([taskRecord(), other]);
+    const { client, show } = setup();
+    const title = await heading(taskRecord().title);
+    fireEvent.click(screen.getByRole("button", { name: /^History 4/ }));
+    const history = screen.getByRole("button", { name: /^History 4/ });
+    expect(history).toHaveAttribute("aria-expanded", "true");
+
+    await act(() => client.invalidateQueries());
+    expect(screen.getByRole("heading", { level: 2 })).toBe(title);
+    expect(history).toHaveAttribute("aria-expanded", "true");
+
+    client.setQueryData(recordKey({ kind: "task", id: IDS.attic }), other);
+    show({ kind: "task", id: IDS.attic });
+    await heading(other.title);
+    expect(screen.getByRole("button", { name: /^History 4/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
   it("shows a spinner on the first load only, then Not found for a missing record", async () => {
     serve([], async () => {
       await delay(20);
@@ -263,7 +288,6 @@ describe("RecordPanel", () => {
       actions: [
         { key: "reopen", label: "Reopen" },
         { key: "change", label: "Change" },
-        { key: "history", label: "History" },
       ],
     });
     serve([done]);

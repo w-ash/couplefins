@@ -28,7 +28,7 @@ from src.application.use_cases.home.first_view import (
     health_reason,
     holds_words,
     is_next,
-    may_be_done,
+    may_set,
     party_name,
     progress_of,
     project_key,
@@ -400,7 +400,7 @@ def status_cell(s: Sheet, item: Item) -> Cell:
         for status in ITEM_STATUSES
         if status != item.status
         and may_move(item.type, item.status, status)
-        and (status != "done" or may_be_done(s.read, item))
+        and may_set(s.read, item, status)
     ]
     return Cell(
         text=words,
@@ -638,18 +638,17 @@ def answers(item: Item) -> tuple[Action, ...]:
 
 
 def toggle_action(s: Sheet, item: Item) -> Action | None:
-    """The write of the item's mark, when the reader may toggle its done state: an
-    open task to done when the write accepts it (``may_be_done``), a done task back
-    to open."""
+    """The write of the item's mark, when the reader may toggle its done state and
+    the write accepts it (``may_set``): an open task to done, a done task back to
+    open."""
     if item.type != "task" or item.status not in {"open", "done"}:
         return None
-    if item.status == "done":
-        return status_action("reopen", "Reopen", item, "open")
-    return (
-        status_action("done", "Mark done", item, "done")
-        if may_be_done(s.read, item)
-        else None
-    )
+    to = "open" if item.status == "done" else "done"
+    if not may_set(s.read, item, to):
+        return None
+    if to == "open":
+        return status_action("reopen", "Reopen", item, to)
+    return status_action("done", "Mark done", item, to)
 
 
 def progress_cell(s: Sheet, *projects: Item) -> Cell:
