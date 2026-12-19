@@ -54,7 +54,7 @@ uv run alembic upgrade head
 
 ### Test database
 
-Integration tests use a separate `TEST_DATABASE__URL` (never `DATABASE__URL`) and TRUNCATE all tables on teardown. The `.env.example` defaults to a local Postgres 18 container defined in `docker-compose.yml`:
+Integration tests use a separate `TEST_DATABASE__URL` (never `DATABASE__URL`) and empty all tables on teardown. With `-n`, each worker makes and drops a database of its own, so the user must be able to create databases. The `.env.example` defaults to a local Postgres 18 container defined in `docker-compose.yml`:
 
 ```bash
 docker compose up -d                   # Start Postgres 18 on :5433
@@ -94,7 +94,7 @@ pnpm dev
 ```bash
 # Backend
 uv run pytest                           # Fast tests (skips slow/diagnostic)
-uv run pytest -m ""                     # All tests
+uv run pytest -m "" -n 8 --dist loadscope  # All tests, on 8 workers with a database each
 uv run pytest tests/unit/ -x            # Unit tests, stop on first failure
 uv run ruff check . --fix               # Lint + autofix
 uv run ruff format .                    # Format
