@@ -338,6 +338,8 @@ async def _session_version(name: str) -> int:
     return await execute_use_case(read)
 
 
+# The two requests overlap only while the password change is hashing.
+@pytest.mark.usefixtures("shipped_hasher")
 async def test_concurrent_session_ends_are_never_lost(client: AsyncClient) -> None:
     await setup_couple(client)
     password = _PW_BOB

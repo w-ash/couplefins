@@ -1,9 +1,13 @@
+import pytest
+
 from src.infrastructure.auth.password import (
     hash_password,
     hash_password_async,
     verify_password,
     verify_password_async,
 )
+
+pytestmark = pytest.mark.usefixtures("shipped_hasher")
 
 
 def test_hash_and_verify_roundtrip() -> None:
@@ -19,7 +23,7 @@ def test_wrong_password_returns_false() -> None:
 def test_hash_is_not_plaintext() -> None:
     hashed = hash_password("mysecretpassword")
     assert hashed != "mysecretpassword"
-    assert hashed.startswith("$argon2")
+    assert hashed.startswith("$argon2id$v=19$m=65536,t=3,p=4$")
 
 
 def test_different_hashes_for_same_password() -> None:
