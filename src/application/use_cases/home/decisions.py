@@ -75,6 +75,7 @@ async def choose_options(
 ) -> Item:
     """Choose a decision's options: the chosen ones turn on, the rest and their
     unstarted work drop."""
+    await uow.parties.lock_names()  # a party merge waits: these save whole items
     recorder = ChangeRecorder.start(ctx)
     chooser = _person(ctx)
     decision = await require_item(uow, decision_id)
@@ -119,6 +120,7 @@ async def confirm_decision(
     uow: UnitOfWorkProtocol, ctx: WriteContext, decision_id: UUID
 ) -> Item:
     """The other person agrees: a Decided decision becomes Final."""
+    await uow.parties.lock_names()  # a party merge waits: these save whole items
     recorder = ChangeRecorder.start(ctx)
     confirmer = _person(ctx)
     decision = await require_item(uow, decision_id)
@@ -141,6 +143,7 @@ async def reopen_decision(
     uow: UnitOfWorkProtocol, ctx: WriteContext, decision_id: UUID
 ) -> Item:
     """Return a decision and its options to pending; unstarted work waits again."""
+    await uow.parties.lock_names()  # a party merge waits: these save whole items
     recorder = ChangeRecorder.start(ctx)
     decision = await require_item(uow, decision_id)
     if decision.status not in {"decided", "final"}:

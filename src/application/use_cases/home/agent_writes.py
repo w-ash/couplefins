@@ -510,6 +510,8 @@ async def agent_choose(
     (``choose_options``): the chosen options are decided, the rest and their unstarted
     work drop, and the decision lands Final whatever its decider rule."""
     _require_agent(ctx)
+    # Before the items are read, as ``choose_options`` locks.
+    await uow.parties.lock_names()
     decision = await find_item(uow, command.decision)
     options = [(await find_item(uow, o)).id for o in command.options]
     return await choose_options(uow, ctx, decision.id, options, command.outcome)

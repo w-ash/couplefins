@@ -2,15 +2,24 @@
 merge back."""
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
 from src.application.runner import execute_use_case
+from src.application.use_cases._shared.home_writes import Actor, WriteContext
+from src.application.use_cases.home.agent_writes import (
+    AgentMergePartyCommand,
+    agent_merge_party,
+)
 from src.application.use_cases.home.first_view import asker
 from src.application.use_cases.home.reads import read_home
+from src.application.use_cases.service_tokens import ServicePrincipal
+from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.infrastructure.persistence.database.db_connection import get_session
 from tests.integration.api._tokens import create_token
 from tests.integration.conftest import login_as_bob
 from tests.integration.home._home import agent_changes, read_all, read_history
@@ -83,6 +92,18 @@ async def _writes_of_only(w: World, field: str) -> list[dict[str, Any]]:
         for x in await agent_changes(w.alice)
         if [c["field"] for c in x["changes"]] == [field]
     ]
+
+
+async def _a_session_waits_for_a_lock() -> None:
+    """Return once a session of this database waits for a lock another holds."""
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity "
+        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    async with asyncio.timeout(10), get_session() as session:
+        while not (await session.execute(waiting)).scalar_one():
+            await session.rollback()
+            await asyncio.sleep(0.02)
 
 
 class TestMerge:
@@ -336,6 +357,49 @@ class TestAfterwards:
             named = {i["doer_party_id"] for i in (await read_all())["items"]}
             assert duplicate not in named
 
+    async def test_a_choice_at_the_same_time_never_names_the_retired_one(self) -> None:
+        """The merge commits while the choice waits for a row the merge's transaction
+        holds, so a choice that had read its items already would save them stale."""
+        async with mcp_app() as client:
+            w = await _world(client)
+            kept, duplicate = await _duplicates(w)
+            await w.add("Which wood", "decision", "Fence")
+            await w.add("Cedar", "option", "Which wood")
+            await w.add("Pine", "option", "Which wood")
+            await w.add("Buy pine", "task", "Pine")
+            await _update(w, "Buy pine", doer_party_id=duplicate)
+            principal = ServicePrincipal(
+                name="checker",
+                role="agent-write",
+                for_person_id=UUID(w.alice),
+                expires_at=datetime.now(UTC),
+                expiring_soon=False,
+            )
+            ctx = WriteContext(Actor.agent(principal, None), why="w", source="s")
+            choice = w.call(
+                "choose_option",
+                decision=w.refs["Which wood"],
+                options=[w.refs["Cedar"]],
+                **SAID,
+            )
+
+            async def merge_meanwhile(
+                uow: UnitOfWorkProtocol,
+            ) -> asyncio.Task[dict[str, Any]]:
+                await uow.parties.lock_names()
+                await uow.items.get_for_update(UUID(w.ids["Cedar"]))
+                choosing = asyncio.create_task(choice)
+                await _a_session_waits_for_a_lock()
+                await agent_merge_party(
+                    uow, ctx, AgentMergePartyCommand("Oak Fencing", "Oak Fence Co")
+                )
+                return choosing
+
+            chosen = await (await execute_use_case(merge_meanwhile))
+            assert chosen["outcome"] == "applied", chosen
+            item = await w.item("Buy pine")
+            assert (item["status"], item["doer_party_id"]) == ("dropped", kept)
+
 
 class TestUndo:
     @pytest.mark.parametrize("part", ["merged_into_id", "doer_party_id", "other_names"])
@@ -443,3 +507,17 @@ class TestUndo:
             assert (await w.item("Which wood"))["firm_due_set_by_party_id"] == kept
             assert await _undo(w, (await _merge_write(w))["id"]) is True
             assert (await w.item("Which wood"))["firm_due_set_by_party_id"] == duplicate
+
+    async def test_two_undos_at_once_undo_once(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await _duplicates(w)
+            before = await read_all()
+            await _merge(w)
+            path = f"/api/v1/home/changes/{(await _merge_write(w))['id']}/undo"
+            bob = await login_as_bob(client)
+            replies = await asyncio.gather(
+                *(client.post(path, auth=auth) for auth in (w.auth, bob))
+            )
+            assert sorted(r.status_code for r in replies) == [200, 422]
+            assert await read_all() == before

@@ -363,14 +363,15 @@ async def undo_change(
     ``check_capture_actor`` allows."""
     if ctx.actor.kind != "person":
         raise ForbiddenError("A person undoes a change")
+    # No party merges, or has its merge undone, from here on. Before any row, the order
+    # in which a merge locks.
+    await uow.parties.lock_names()
     change = await _change(uow, change_id)
     if change.record_kind == CAPTURE and change.actor_kind == "person":
         return await _undo_handling(uow, ctx, change)
     recorder = ChangeRecorder.start(ctx)
     if change.actor_kind != "agent" or change.state != "applied":
         raise ValidationError("Only an agent's applied change can be undone")
-    # No party merges from here on. Before any row, the order in which a merge locks.
-    await uow.parties.lock_names()
     merge = await merge_of(uow, change)
     if merge or change.record_kind in ON_ITEM | RECORDS:
         return await (
