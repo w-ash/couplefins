@@ -253,6 +253,31 @@ describe("RecordPage on the phone", () => {
     expect(back()).toHaveAttribute("href", `/home/projects/${IDS.project}`);
   });
 
+  it("puts a decision's options right under Choose, each a row whose words pick it", async () => {
+    layout.phone = true;
+    const user = userEvent.setup();
+    setup(
+      decisionRecord(),
+      { kind: "decision", id: IDS.decision },
+      `/home/decisions/${IDS.decision}`,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    const choose = screen.getByRole("button", { name: "Choose" });
+    const options = screen.getByRole("heading", { name: "Options" });
+    const firstField = screen.getByText(decisionRecord().fields[0].label);
+    expect(
+      choose.compareDocumentPosition(options) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      options.compareDocumentPosition(firstField) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const option = decisionRecord().options[0].title;
+    await user.click(screen.getByText(option, { selector: ".line-clamp-2" }));
+    expect(screen.getByRole("radio", { name: option })).toBeChecked();
+  });
+
   it("shows a project's steps as rows, added from their Add row, not a button", async () => {
     layout.phone = true;
     setup(

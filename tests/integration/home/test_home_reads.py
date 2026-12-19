@@ -494,11 +494,6 @@ async def test_the_summary_is_the_needs_you_count_and_its_lead(house: House) -> 
     assert summary["lead"]["title"] == to_do["rows"][0]["cells"]["title"]["text"]
 
 
-async def test_the_old_project_page_moved_under_page(house: House) -> None:
-    page = await _ok(house.home, f"/projects/{house.ids['Roof']}/page")
-    assert page["project"]["title"] == "Roof"
-
-
 # -- Agent changes ------------------------------------------------------------------
 
 

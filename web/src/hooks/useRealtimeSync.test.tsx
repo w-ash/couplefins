@@ -34,8 +34,8 @@ describe("useRealtimeSync", () => {
   it("refetches every Home query, each record's history and the plan figures too, on a home event", () => {
     const client = new QueryClient();
     const keys = [
-      ["/api/v1/home"],
-      ["/api/v1/home/all"],
+      ["/api/v1/home/needs-you"],
+      ["/api/v1/home/tasks"],
       ["/api/v1/home/records/abc/history"],
       ["/api/v1/ownership/areas"],
       ["/api/v1/ownership/items/abc/cost-lines"],
@@ -61,7 +61,7 @@ describe("useRealtimeSync entity sets", () => {
     const keys = [
       ["/api/v1/category-groups"],
       ["/api/v1/dashboard"],
-      ["/api/v1/home/all"],
+      ["/api/v1/home/tasks"],
     ];
     for (const key of keys) client.setQueryData(key, { ok: true });
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -84,8 +84,8 @@ describe("useRealtimeSync home events that name what they touched", () => {
   it("refetches every home and ownership read, whatever the event names", () => {
     const client = new QueryClient();
     const keys = [
-      ["/api/v1/home/all"],
-      ["/api/v1/home/agent-changes"],
+      ["/api/v1/home/tasks"],
+      ["/api/v1/home/review"],
       ["/api/v1/home/records/other/history"],
       ["/api/v1/ownership/areas"],
       ["/api/v1/house"],
@@ -157,7 +157,7 @@ describe("useRealtimeSync home bursts", () => {
 
   it("keeps a stale query's data while its refetch runs", () => {
     const { client, send } = mounted();
-    const key = ["/api/v1/home/all"];
+    const key = ["/api/v1/home/tasks"];
     client.setQueryData(key, { ok: true });
     const observer = new QueryObserver(client, {
       queryKey: key,

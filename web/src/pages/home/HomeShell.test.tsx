@@ -92,7 +92,10 @@ function renderAt(path: string) {
         path: "home/*",
         element: (
           <UndoToastProvider>
-            <HomeShell />
+            {/* As in AppLayout: the phone's one scroller. */}
+            <main id="main-content">
+              <HomeShell />
+            </main>
           </UndoToastProvider>
         ),
       },
@@ -314,7 +317,7 @@ describe("on the phone", () => {
     ).toHaveAttribute("href", "/home/review");
   });
 
-  it("a row opens its record's page, with no list under it, and Back reads the list", async () => {
+  it("a row opens its record's page, with no list under it, and Back reads the list with focus on its heading", async () => {
     layout.phone = true;
     const router = renderAt("/home/tasks");
     const title = await screen.findByText("Book a start date", {
@@ -330,9 +333,12 @@ describe("on the phone", () => {
     expect(router.state.location.pathname).toBe(`/home/tasks/${IDS.task}`);
     expect(screen.queryByRole("complementary", { name: "Details" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back to Tasks" }));
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Tasks" }),
-    ).toBeVisible();
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Tasks",
+    });
+    expect(heading).toBeVisible();
+    expect(heading).toHaveFocus();
   });
 });
 

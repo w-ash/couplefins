@@ -12,6 +12,7 @@ import {
   useSearchParam,
   useSearchParamList,
 } from "@/hooks/useSearchParam";
+import { useStableOrder } from "@/hooks/useStableOrder";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 
@@ -40,7 +41,7 @@ export function listKey(read: ListResponse): string {
 }
 
 /** A group as shown: its place in the read, its rows, and whether its Add row shows. */
-export interface ShownGroup {
+interface ShownGroup {
   group: GroupOut;
   /** Its index in the read's groups. */
   at: number;
@@ -55,12 +56,14 @@ export interface TopGroup extends ShownGroup {
 }
 
 /**
- * The first-level groups to show, in the read's order, each with its rows in the order
- * shown and the group a shown row keeps (`groupOf`). A group shows once a row of it has
- * loaded, or in turn when it is empty; its Add row once all its rows have loaded.
+ * The first-level groups to show, in the order shown (`groups`), each with its rows in
+ * the order shown and the group a shown row keeps (`groupOf`). A group's place in the
+ * read decides when it shows: once a row of it has loaded, or in turn when it is empty;
+ * its Add row once all its rows have loaded.
  */
-export function shownGroups(
+function shownGroups(
   read: ListResponse,
+  groups: GroupOut[],
   rows: RowOut[],
   groupOf: (id: string) => string,
 ): TopGroup[] {
@@ -81,11 +84,11 @@ export function shownGroups(
   const adds = (group: GroupOut, last: number) =>
     group.add_allowed && !!group.add_label && (allLoaded || last < loaded);
 
-  return read.groups
+  return groups
     .filter((g) => !g.parent_key)
     .flatMap((group) => {
       const at = index.get(group.key) ?? 0;
-      const kids = read.groups.filter((g) => g.parent_key === group.key);
+      const kids = groups.filter((g) => g.parent_key === group.key);
       const last = kids.reduce(
         (m, k) => Math.max(m, index.get(k.key) ?? m),
         at,
@@ -120,11 +123,48 @@ export function shownGroups(
     });
 }
 
+const rowId = (row: RowOut) => row.id;
+const rowGroup = (row: RowOut) => row.group_key;
+const groupKey = (group: GroupOut) => group.key;
+
+/**
+ * A list read in the order shown: a write can move a row or a group, and each keeps its
+ * place while the page is open. `stale` when the server's order differs; `sortAgain`
+ * takes it. A change of the list's subject (`listKey`) takes it too.
+ */
+export function useListOrder(read: ListResponse): {
+  rows: RowOut[];
+  groups: TopGroup[];
+  stale: boolean;
+  sortAgain: () => void;
+} {
+  const announce = useAnnounce();
+  const resetKey = listKey(read);
+  const rows = useStableOrder(read.rows, {
+    id: rowId,
+    resetKey,
+    group: rowGroup,
+  });
+  const groups = useStableOrder(read.groups, { id: groupKey, resetKey });
+  const stale = rows.stale || groups.stale;
+  useListAnnounce(read, stale);
+  return {
+    rows: rows.rows,
+    groups: shownGroups(read, groups.rows, rows.rows, rows.groupOf),
+    stale,
+    sortAgain: () => {
+      rows.sortAgain();
+      groups.sortAgain();
+      announce(W["say.sorted_again"]);
+    },
+  };
+}
+
 /**
  * What a list says as it changes: how many rows a search found, and that the server's
  * order differs from the order shown, once as it starts to.
  */
-export function useListAnnounce(read: ListResponse, stale: boolean) {
+function useListAnnounce(read: ListResponse, stale: boolean) {
   const announce = useAnnounce();
   const searched = useRef(read.q);
   useEffect(() => {

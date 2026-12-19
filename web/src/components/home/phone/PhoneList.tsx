@@ -25,24 +25,21 @@ import type { HomeTableProps } from "@/components/home/table/HomeTable";
 import {
   ListEmpty,
   LoadMore,
-  listKey,
   RefreshBanner,
   SortedLine,
-  shownGroups,
-  useListAnnounce,
+  useListOrder,
   useLoadOnReach,
 } from "@/components/home/table/listParts";
 import { useTableLayout } from "@/components/home/table/useTableLayout";
 import { InlineError } from "@/components/InlineError";
 import { InlineLoading } from "@/components/PageStates";
 import { PersonAvatar } from "@/components/PersonAvatar";
-import { useAnnounce } from "@/hooks/useAnnounce";
 import { useSearchParamList } from "@/hooks/useSearchParam";
-import { SORT_AGAIN, useStableOrder } from "@/hooks/useStableOrder";
+import { SORT_AGAIN } from "@/hooks/useStableOrder";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 
-export type PhoneListProps = Pick<
+type PhoneListProps = Pick<
   HomeTableProps,
   | "read"
   | "kind"
@@ -66,8 +63,6 @@ export type PhoneListProps = Pick<
   note?: ReactNode;
 };
 
-const rowId = (row: RowOut) => row.id;
-const rowGroup = (row: RowOut) => row.group_key;
 const NEVER_BUSY = () => false;
 
 /**
@@ -110,16 +105,10 @@ function LoadedList({
   groupFoot,
   note,
 }: PhoneListProps & { read: ListResponse }) {
-  const announce = useAnnounce();
   const layout = useTableLayout(kind);
   const bodyId = useId();
   const [filters, setFilters] = useSearchParamList("filter");
-  const order = useStableOrder(read.rows, {
-    id: rowId,
-    resetKey: listKey(read),
-    group: rowGroup,
-  });
-  useListAnnounce(read, order.stale);
+  const order = useListOrder(read);
   const footRef = useRef<HTMLDivElement>(null);
   useLoadOnReach(
     footRef,
@@ -141,7 +130,7 @@ function LoadedList({
         <button
           type="button"
           onClick={() => onAdd(group)}
-          className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm text-left text-base text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+          className="flex min-w-0 flex-1 items-center self-stretch rounded-sm text-left text-base text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
         >
           <span className="truncate">{group.add_label}</span>
         </button>
@@ -183,10 +172,7 @@ function LoadedList({
           <Button
             variant="quiet"
             icon={<ArrowDownUp aria-hidden className="size-4" />}
-            onClick={() => {
-              order.sortAgain();
-              announce(W["say.sorted_again"]);
-            }}
+            onClick={order.sortAgain}
             className="mx-4 mb-2 min-h-11 gap-2"
           >
             {SORT_AGAIN}
@@ -202,52 +188,50 @@ function LoadedList({
             />
           </div>
         ) : (
-          shownGroups(read, order.rows, order.groupOf).map(
-            ({ group, at, rows, adds, kids }) => {
-              const folded = layout.isFolded(read.group, group);
-              const id = `${bodyId}-${at}`;
-              const foot = groupFoot?.(group);
-              return (
-                <section key={group.key}>
-                  <PhoneGroupHeader
-                    group={group}
-                    folded={folded}
-                    controls={id}
-                    onToggle={() =>
-                      layout.setFolded(read.group, [group], !folded)
-                    }
-                  />
-                  {!folded && (
-                    <div id={id}>
-                      {kids ? (
-                        kids.map((kid) => (
-                          <Fragment key={kid.group.key}>
-                            <p className="px-4 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                              {kid.group.label}
-                              <span className="ml-2 font-medium tracking-normal tabular-nums">
-                                {kid.group.count}
-                              </span>
-                            </p>
-                            <ul aria-label={kid.group.label}>
-                              {kid.rows.map(row)}
-                              {addRow(kid.group, kid.adds)}
-                            </ul>
-                          </Fragment>
-                        ))
-                      ) : (
-                        <ul aria-label={group.label}>
-                          {rows.map(row)}
-                          {addRow(group, adds)}
-                        </ul>
-                      )}
-                      {kids && adds && <ul>{addRow(group, adds)}</ul>}
-                      {foot && <p className="px-4 py-3 text-sm">{foot}</p>}
-                    </div>
-                  )}
-                </section>
-              );
-            },
-          )
+          order.groups.map(({ group, at, rows, adds, kids }) => {
+            const folded = layout.isFolded(read.group, group);
+            const id = `${bodyId}-${at}`;
+            const foot = groupFoot?.(group);
+            return (
+              <section key={group.key}>
+                <PhoneGroupHeader
+                  group={group}
+                  folded={folded}
+                  controls={id}
+                  onToggle={() =>
+                    layout.setFolded(read.group, [group], !folded)
+                  }
+                />
+                {!folded && (
+                  <div id={id}>
+                    {kids ? (
+                      kids.map((kid) => (
+                        <Fragment key={kid.group.key}>
+                          <p className="px-4 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                            {kid.group.label}
+                            <span className="ml-2 font-medium tracking-normal tabular-nums">
+                              {kid.group.count}
+                            </span>
+                          </p>
+                          <ul aria-label={kid.group.label}>
+                            {kid.rows.map(row)}
+                            {addRow(kid.group, kid.adds)}
+                          </ul>
+                        </Fragment>
+                      ))
+                    ) : (
+                      <ul aria-label={group.label}>
+                        {rows.map(row)}
+                        {addRow(group, adds)}
+                      </ul>
+                    )}
+                    {kids && adds && <ul>{addRow(group, adds)}</ul>}
+                    {foot && <p className="px-4 py-3 text-sm">{foot}</p>}
+                  </div>
+                )}
+              </section>
+            );
+          })
         )}
         {read.next_cursor && (
           <div
@@ -268,7 +252,7 @@ function LoadedList({
   );
 }
 
-/** A group's header: one full-width fold button with its name and count, then its meta. */
+/** A group's header: the whole band is the fold button, its name and count over its meta. */
 function PhoneGroupHeader({
   group,
   folded,
@@ -281,19 +265,17 @@ function PhoneGroupHeader({
   onToggle: () => void;
 }) {
   return (
-    <div
+    <button
+      type="button"
+      aria-expanded={!folded}
+      aria-controls={folded ? undefined : controls}
+      onClick={onToggle}
       className={cn(
-        "border-b-2 px-4 pt-4 pb-2",
+        "flex min-h-12 w-full min-w-0 flex-col border-b-2 px-4 pt-4 pb-2 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
         groupColorClasses(group.color).border,
       )}
     >
-      <button
-        type="button"
-        aria-expanded={!folded}
-        aria-controls={folded ? undefined : controls}
-        onClick={onToggle}
-        className="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md text-left"
-      >
+      <span className="flex min-h-8 min-w-0 items-center gap-2">
         <ExpandChevron expanded={!folded} />
         <GroupLabel
           label={group.label}
@@ -301,11 +283,13 @@ function PhoneGroupHeader({
           color={group.color}
           isNow={group.is_now}
         />
-      </button>
+      </span>
       {group.meta && (
-        <p className="truncate text-sm text-muted-foreground">{group.meta}</p>
+        <span className="truncate text-sm text-muted-foreground">
+          {group.meta}
+        </span>
       )}
-    </div>
+    </button>
   );
 }
 

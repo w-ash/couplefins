@@ -5,18 +5,20 @@ import { cn } from "@/lib/cn";
 import { RecordLinkText } from "./RecordLinkText";
 import type { RecordLink } from "./record";
 
-/** A phone row's box: 56 px, its mark, body and trail 12 px apart. */
+/** A phone row's box: 56 px, its mark, body and trail 12 px apart; its body is the whole height. */
 export const TOUCH_ROW =
-  "flex min-h-14 items-center gap-3 border-b border-border-muted bg-card px-4 py-2";
-/** A phone row's mark slot: 44 px, pulled 8 px into the row's padding. */
-export const TOUCH_MARK = "-ml-2 flex w-11 shrink-0 justify-center";
+  "flex min-h-14 items-center gap-3 border-b border-border-muted bg-card px-4";
+/** A phone row's mark slot: 44 px, pulled 8 px into the row's padding; none without a mark. */
+export const TOUCH_MARK =
+  "-ml-2 flex w-11 shrink-0 justify-center empty:hidden";
 
 /**
  * One record in a list: its mark in one column (empty when it has none, so every title
  * starts at one x), the title (a link to the record when `link` is given), meta words,
  * its status, and a trailing control. A cut title keeps its words in `title`. The
  * phone's `touch` row is 56 px: its title wraps to two lines over one muted line, the
- * meta or else the status, in the status's late tone; the two are the link.
+ * meta or else the status, in the status's late tone; the two are the link, else the
+ * label of a control in the mark slot (an option's radio).
  */
 export function RecordRow({
   link,
@@ -77,8 +79,24 @@ export function RecordRow({
     title
   );
   const bodyLook = touch
-    ? "flex min-w-0 flex-1 flex-col self-stretch justify-center rounded-sm"
+    ? "flex min-w-0 flex-1 flex-col self-stretch justify-center rounded-sm py-1.5"
     : words;
+  const markSlot = (
+    <span
+      className={
+        touch
+          ? TOUCH_MARK
+          : "inline-flex w-[22px] shrink-0 self-stretch items-center justify-center"
+      }
+    >
+      {mark}
+    </span>
+  );
+  const plainBody = (
+    <span className={bodyLook} title={touch ? undefined : full}>
+      {body}
+    </span>
+  );
   return (
     <li
       data-row-id={rowId}
@@ -92,31 +110,33 @@ export function RecordRow({
         className,
       )}
     >
-      <span
-        className={
-          touch ? TOUCH_MARK : "inline-flex w-[22px] shrink-0 justify-center"
-        }
-      >
-        {mark}
-      </span>
-      {link ? (
-        <RecordLinkText
-          link={link}
-          plain
-          title={touch ? undefined : full}
-          className={cn(
-            bodyLook,
-            touch
-              ? "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-              : "rounded-xs decoration-input underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          )}
-        >
-          {body}
-        </RecordLinkText>
+      {touch && !link ? (
+        // biome-ignore lint/a11y/noLabelWithoutControl: a control in the mark slot (an option's radio) takes a tap on the words.
+        <label className="flex min-w-0 flex-1 items-center gap-3 self-stretch">
+          {markSlot}
+          {plainBody}
+        </label>
       ) : (
-        <span className={bodyLook} title={touch ? undefined : full}>
-          {body}
-        </span>
+        <>
+          {markSlot}
+          {link ? (
+            <RecordLinkText
+              link={link}
+              plain
+              title={touch ? undefined : full}
+              className={cn(
+                bodyLook,
+                touch
+                  ? "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                  : "rounded-xs decoration-input underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              )}
+            >
+              {body}
+            </RecordLinkText>
+          ) : (
+            plainBody
+          )}
+        </>
       )}
       {!touch && meta && (
         <span className="shrink-0 text-xs text-muted-foreground">{meta}</span>

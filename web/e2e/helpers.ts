@@ -22,12 +22,18 @@ import {
 } from "@playwright/test";
 
 export const API = process.env.E2E_API_URL ?? "http://localhost:8021";
-export const PASSWORD = "password";
+const PASSWORD = "password";
 const SHOTS = process.env.E2E_SHOTS;
 
 export const VIEWPORTS = [
   { name: "phone", width: 390, height: 844 },
   { name: "laptop", width: 1280, height: 800 },
+] as const;
+
+/** The desktop widths Home is checked at: a laptop, where an open panel folds the sidebar, and wide. */
+export const DESKTOP = [
+  { name: "laptop", width: 1440, height: 900 },
+  { name: "wide", width: 1920, height: 1080 },
 ] as const;
 
 export function daysFromNow(days: number): string {
@@ -80,6 +86,82 @@ export async function post<T = string>(
   return res.json();
 }
 
+/**
+ * A new service token's secret, issued by the context's person. An agent token acts for
+ * `forPersonId`. Each call names its token anew, so reruns and workers never clash.
+ */
+export async function tokenSecret(
+  api: APIRequestContext,
+  role: "agent-write" | "sync",
+  forPersonId?: string,
+): Promise<string> {
+  const { secret } = await post<{ secret: string }>(api, "/tokens", {
+    current_password: PASSWORD,
+    name: `${role}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+    role,
+    for_person_id: forPersonId,
+  });
+  return secret;
+}
+
+const MCP_VERSION = "2026-07-28";
+
+/** One MCP tool call under an agent token; fails on an error result. Returns its payload. */
+export async function agentTool<T = Record<string, unknown>>(
+  api: APIRequestContext,
+  secret: string,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<T> {
+  const res = await api.post("/mcp", {
+    headers: {
+      Authorization: `Bearer ${secret}`,
+      "MCP-Protocol-Version": MCP_VERSION,
+      "Mcp-Method": "tools/call",
+      "Mcp-Name": name,
+      Accept: "application/json, text/event-stream",
+    },
+    data: {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name,
+        arguments: args,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": MCP_VERSION,
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  const body = await res.json();
+  const payload = JSON.parse(body.result.content[0].text);
+  expect(body.result.isError ?? false, JSON.stringify(payload)).toBe(false);
+  return payload;
+}
+
+/** A capture the sync job sends for a person; returns its id. */
+export async function sendCapture(
+  api: APIRequestContext,
+  syncSecret: string,
+  personId: string,
+  text: string,
+): Promise<string> {
+  const res = await api.post("/api/ext/v1/notices/captures", {
+    headers: { Authorization: `Bearer ${syncSecret}` },
+    data: {
+      person_id: personId,
+      event_id: `${text}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+      text,
+      at: new Date().toISOString(),
+    },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  return (await res.json()).id;
+}
+
 /** Uploads a Monarch CSV as the context's person. */
 export async function uploadCsv(
   api: APIRequestContext,
@@ -103,16 +185,12 @@ export async function signedIn(
   });
 }
 
-export function section(page: Page, name: string) {
-  return page.getByRole("region", { name });
-}
-
 export function cells(row: ReturnType<Page["getByRole"]>) {
   return row.getByRole("cell");
 }
 
 /** A title as a literal inside a regular expression. */
-export function escapeRegExp(text: string): string {
+function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
@@ -152,7 +230,7 @@ export async function blockingViolations(page: Page): Promise<string[]> {
  * Fails, without stopping the test, on each serious or critical axe violation on the
  * page in the color scheme it shows.
  */
-export async function expectAccessible(page: Page, name: string) {
+async function expectAccessible(page: Page, name: string) {
   expect
     .soft(await blockingViolations(page), `${name} accessibility`)
     .toEqual([]);
@@ -198,6 +276,38 @@ export async function shoot(page: Page, name: string, width: string) {
     await style.evaluate((el) => (el as Element).remove());
   }
   await page.emulateMedia({ colorScheme: "light" });
+}
+
+// -- Home's table and record panel --
+
+/** A Home table's row, by its title's exact words. */
+export function homeRow(page: Page, title: string): Locator {
+  return page.locator("tr[data-row-id]").filter({
+    has: page.locator("th[scope=row]").getByText(title, { exact: true }),
+  });
+}
+
+/** A Home table's group header, by its label: the button that folds it. */
+export function groupHeader(page: Page, label: string): Locator {
+  return page.getByRole("button", {
+    name: new RegExp(`^${escapeRegExp(label)}, \\d+$`),
+  });
+}
+
+/** The record panel beside a Home list. */
+export function recordPanel(page: Page): Locator {
+  return page.getByRole("complementary", { name: "Details" });
+}
+
+/** Opens a row's record in the panel by a click on the row, away from its controls. */
+export async function openRow(page: Page, title: string) {
+  await homeRow(page, title)
+    .locator("td")
+    .last()
+    .click({ position: { x: 2, y: 2 } });
+  await expect(recordPanel(page).getByRole("heading", { level: 2 })).toHaveText(
+    title,
+  );
 }
 
 // -- A change shown in place --

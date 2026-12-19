@@ -22,7 +22,7 @@ import { PageError, PageLoading } from "@/components/PageStates";
 import { useAnnounce } from "@/hooks/useAnnounce";
 import { useScrollRestore } from "@/hooks/useScrollRestore";
 import { useSearchParam } from "@/hooks/useSearchParam";
-import { SORT_AGAIN, useStableOrder } from "@/hooks/useStableOrder";
+import { SORT_AGAIN } from "@/hooks/useStableOrder";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { type CellActions, CellActionsProvider } from "./cells";
@@ -34,9 +34,8 @@ import {
   listKey,
   RefreshBanner,
   SortedLine,
-  shownGroups,
   type TopGroup,
-  useListAnnounce,
+  useListOrder,
   useLoadOnReach,
 } from "./listParts";
 import { AddRow, TableRow } from "./TableRow";
@@ -90,7 +89,6 @@ export interface HomeTableProps {
 
 const rowId = (row: RowOut) => row.id;
 const NEVER_BUSY = () => false;
-const rowGroup = (row: RowOut) => row.group_key;
 
 /** The column header's height, which the level-one group headers stick under. */
 const HEADER_PX = 32;
@@ -144,9 +142,9 @@ function useContentWidth(ref: RefObject<HTMLElement | null>): number | null {
 }
 
 /**
- * A Home list read as a table: the column header, groups that fold, rows in the order
- * first shown, the Add rows, and the next page. It fits its columns to the pane, and
- * shows the read's empty, loading and failed states in place of rows.
+ * A Home list read as a table: the column header, groups that fold, groups and rows in
+ * the order first shown, the Add rows, and the next page. It fits its columns to the
+ * pane, and shows the read's empty, loading and failed states in place of rows.
  */
 export function HomeTable(props: HomeTableProps) {
   if (props.read) return <LoadedTable {...props} read={props.read} />;
@@ -214,11 +212,7 @@ function LoadedTable({
   );
 
   const resetKey = listKey(read);
-  const order = useStableOrder(read.rows, {
-    id: rowId,
-    resetKey,
-    group: rowGroup,
-  });
+  const order = useListOrder(read);
 
   // The columns shown at this width and their widths, a drag's width among them; a
   // column dropped before returns only with room to spare.
@@ -268,7 +262,6 @@ function LoadedTable({
     shownKey.current = resetKey;
     scrollerRef.current?.scrollTo({ top: 0 });
   }, [resetKey]);
-  useListAnnounce(read, order.stale);
 
   // A group a link asks for: unfolded, and brought up under the column header, once.
   const revealed = useRef(false);
@@ -334,7 +327,6 @@ function LoadedTable({
   const sortAgain = () => {
     refocus.current = document.activeElement === pillRef.current;
     order.sortAgain();
-    announce(W["say.sorted_again"]);
   };
 
   // The next page loads once each time the foot scrolls near; while the foot stays in
@@ -454,7 +446,7 @@ function LoadedTable({
               </tbody>
             ) : (
               <Groups
-                groups={shownGroups(read, order.rows, order.groupOf)}
+                groups={order.groups}
                 columns={visible}
                 lead={lead}
                 density={density}

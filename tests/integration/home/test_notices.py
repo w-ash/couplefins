@@ -517,8 +517,12 @@ async def test_either_person_undoes_the_others_filing_or_dismissal(
             f"/api/v1/home{path}", json={"why": "Sorting", **body}, auth=bob
         )
         assert response.status_code in {200, 201}, response.text
-    bobs = await first_view_of(home.bob_id)
-    handled = {str(h.capture.id): h.change.id for h in bobs.handled_captures}
+    handled = {
+        row["id"]: action["target_id"]
+        for view in ("filed", "dismissed")
+        for row in (await home.get(f"/captures?view={view}"))["rows"]
+        for action in row["cells"]["actions"]["actions"]
+    }
     undo = await home.post(f"/changes/{handled[ids[0]]}/undo", {})
     assert undo.json() == {"undone": True}
     undo = await home.client.post(

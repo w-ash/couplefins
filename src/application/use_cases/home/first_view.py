@@ -1,53 +1,34 @@
-"""The first view: what needs one person, then where each project stands.
-
-The rule, in order; the page shows it as served:
+"""The first view: what needs one person, in lines the daily notice reads.
 
 1. Needs you. The tasks that need the reader now (``needs``: a date of theirs passed
    or is near, or an ask is due to be chased), late first, then flagged, then by date;
    then Proposed items for the reader to say yes or no to (theirs, or with no owner).
-   Other ready or underway work needs no one and shows under its project. The page
-   shows five lines and a count of the rest. The reader marks their open task done from
-   its line. The Dashboard's Home card and the daily notice read this section.
+   The Dashboard's Home card, the Needs you page, and the daily notice read this
+   section.
 2. To decide. Open decisions the reader can make now, those that most tasks wait on
    first: the ones the reader decides alone, and decided ones that wait on the reader's
-   confirmation ("Your move"). Shared open decisions (either or both decide) are one
-   "Ours to decide" line that opens to the list; blocked decisions are a count.
-3. Projects. Every open project with its status, its forecast, and a bar of its tasks
-   done, in order of phase, then priority (must, should, could, won't), then underway
-   first, then by forecast. A project with no phase or no priority comes after those
-   with one.
-   A project with no done task shows no bar: closed work may not have been imported.
-4. Waiting on others, and firm dues, for both people.
-5. Finished and agreed: the Done projects, each with when it was closed (when a person
-   or an agent closed it) and what it holds.
+   confirmation ("Your move"). Shared open decisions (either or both decide) come
+   apart, as "Ours to decide".
+3. The reader's agent changes to review, and their open captures, each in one line.
 
-An item shows in one section only, the first of these that takes it. A section with
-nothing recorded is named in one closing line, "None recorded". A line says what it
-waits on ("After: <item>", "Waits on <party>, asked <date>"), a flag names the date that
-passed and the next step, and statuses from the import are one page line, not a stamp on
-every line.
-
-A project page (``project_page``) uses the same lines: the project's own line and its
-work as Next, Waiting, and settled.
+A line says what it waits on ("After: <item>", "Waits on <party>, asked <date>"), and a
+flag names the date that passed and the next step.
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from operator import itemgetter
 from typing import Final
 from uuid import UUID
 
-from attrs import define, evolve
+from attrs import define
 
-from src.application.use_cases._shared.home_writes import CAPTURE
-from src.application.use_cases.home.history import day_of, dotted, given_reason
+from src.application.use_cases.home.history import day_of, dotted
 from src.application.use_cases.home.reads import (
-    SETTLED,
     HomeRead,
     Settlement,
-    read_home,
 )
-from src.application.use_cases.home.undo import agent_changes_for, handling
+from src.application.use_cases.home.undo import agent_changes_for
 from src.domain.entities.home import (
     BOTH,
     NOT_RECORDED,
@@ -61,7 +42,6 @@ from src.domain.entities.home import (
     owner_of,
     people_of,
 )
-from src.domain.exceptions import NotFoundError
 from src.domain.home_runs import AgentRun, RunKey, agent_runs, folded_runs
 from src.domain.home_status import (
     day_text,
@@ -78,118 +58,40 @@ NOTICE_LINES: Final = 3
 ONE_LINE: Final = 60
 # How far ahead a task's date needs its people now.
 NEEDS_YOU_WITHIN: Final = timedelta(days=14)
-# How long one person's filing or dismissal of the other's capture shows, with Undo.
-HANDLED_WITHIN: Final = timedelta(days=7)
-_BADGES: Final = {
-    "late": "Late",
-    "underway": "Underway",
-    "on_hold": "On hold",
-    "proposed": "Proposed",
-}
-_PROJECT_STATES: Final = {
-    "not_started": "Not started",
-    "underway": "Underway",
-    "on_hold": "On hold",
-}
-# Late shows as the project's badge, so not in its words too.
-_HEALTH: Final = {"on_track": "On track", "at_risk": "At risk"}
 
 
 @define(frozen=True, slots=True)
 class Line:
     """One item on the first view, in words.
 
-    ``meta`` is its project and dates; ``badge`` a state its section does not already
-    say; ``waits`` the item it comes after, ``after`` (and ``after_project`` its
-    project), or whose confirmation it waits on; ``asked`` its ask ("Waits on <party>,
-    asked <date>") unless its flag says it; ``flag`` its flags in words;
-    ``status_note`` who set its status, when that was not the reader or the import;
-    ``reminds`` whether the reader is needed on it, an open task (``Words.reminds``);
+    ``meta`` is its project and dates; ``waits`` the item it comes after; ``asked`` its
+    ask ("Waits on <party>, asked <date>") unless its flag says it; ``flag`` its flags
+    in words; ``reminds`` whether the reader is needed on it, an open task (``Words.reminds``);
     ``can_mark_done`` whether the reader also marks it done here (``may_be_done``);
     ``can_answer`` whether it is a proposal to say yes or no to.
     """
 
     item: Item
-    project: Item | None
     meta: str
     late: bool = False
-    badge: str | None = None
     waits: str | None = None
-    after: Item | None = None
-    after_project: Item | None = None
     asked: str | None = None
     flag: str | None = None
-    status_note: str | None = None
     can_mark_done: bool = False
     can_answer: bool = False
     reminds: bool = False
 
 
 @define(frozen=True, slots=True)
-class ProjectLine:
-    """An open project: its status and forecast in words, and its tasks done of all.
-    ``progress`` words the tasks done, and is None until a task is done."""
-
-    project: Item
-    meta: str
-    late: bool
-    done: int
-    total: int
-    progress: str | None
-    flag: str | None
-
-
-@define(frozen=True, slots=True)
-class FinishedLine:
-    """A Done project: when it was closed, if known, and what it holds, in words."""
-
-    project: Item
-    meta: str
-
-
-@define(frozen=True, slots=True)
-class OthersCaptures:
-    """The other person's open captures behind one line ("3 of Bob's to file");
-    ``whose`` marks each of them ("Bob's")."""
-
-    line: str
-    whose: str
-    captures: tuple[Capture, ...]
-
-
-@define(frozen=True, slots=True)
-class HandledCapture:
-    """A capture one person filed or dismissed for the other within
-    ``HANDLED_WITHIN``: the change that did it, which either of them undoes, and what
-    was done in words."""
-
-    capture: Capture
-    change: Change
-    words: str
-
-
-@define(frozen=True, slots=True)
 class FirstView:
-    as_of: datetime
     needs_you: tuple[Line, ...]
     to_decide: tuple[Line, ...]
     ours_to_decide: tuple[Line, ...]
-    # The decisions left out because they wait on other items, in words.
-    blocked_decisions: str | None
-    projects: tuple[ProjectLine, ...]
-    waiting: tuple[Line, ...]
-    firm_dues: tuple[Line, ...]
-    finished: tuple[FinishedLine, ...]
-    none_recorded: str | None
-    imported: str | None
     agent_changes: int
     # The agent changes to review in words (``agent_line``); None when there are none.
     agent_line: str | None
-    # The Captured section: the reader's open captures, the other person's, and the
-    # captures one of them filed or dismissed for the other.
+    # The reader's open captures.
     captures: tuple[Capture, ...]
-    others_captures: OthersCaptures | None
-    handled_captures: tuple[HandledCapture, ...]
 
 
 def count_of(n: int, one: str, many: str) -> str:
@@ -304,54 +206,9 @@ def proposals_for(read: HomeRead, person_id: UUID) -> list[Item]:
     ]
 
 
-def firm_dues(read: HomeRead) -> list[Item]:
-    """Open items with a firm due, soonest first."""
-    return sorted(
-        (
-            i
-            for i in read.items.values()
-            if i.status in UNFINISHED_STATUSES and i.firm_due
-        ),
-        key=lambda i: (i.firm_due or date.max, i.title),
-    )
-
-
-def waiting_on_others(read: HomeRead) -> list[Item]:
-    """Open items waiting on a party: flagged ones first, then the longest asked."""
-    return sorted(
-        (
-            i
-            for i in read.items.values()
-            if i.status in UNFINISHED_STATUSES and i.waiting_on_party_id is not None
-        ),
-        key=lambda i: (not read.views[i.id].flags, i.asked_on or date.max, i.title),
-    )
-
-
 def party_name(read: HomeRead, party_id: UUID | None) -> str | None:
     party = read.parties.get(party_id) if party_id else None
     return party.name if party else None
-
-
-def decider(read: HomeRead, decision: Item, settled: Settlement | None) -> str:
-    """Who decides a decision not yet settled, by its rule ("Either of us decides",
-    "Bob decides", "Both of us decide"). Who decided a settled one: the people who
-    settled it, else its recorded decider ("Decided by Alice · Dec 3", "Decided by both
-    of us"); "Decider not recorded" when neither names anyone. The date is the newest
-    settling by a person, never the import's."""
-    names, rule = read.names, decision.decided_by
-    if decision.status not in SETTLED:
-        if rule == BOTH:
-            return "Both of us decide"
-        if rule is None or rule == NOT_RECORDED:
-            return "Either of us decides"
-        return f"{names.get(UUID(rule), 'One of us')} decides"
-    found = decided_by(read, decision, settled)
-    if found is None:
-        return "Decider not recorded"
-    person, day = found
-    who = names.get(person, "one of us") if person else "both of us"
-    return dotted(f"Decided by {who}", day)
 
 
 def decided_by(
@@ -379,77 +236,21 @@ def decided_by(
     return person, day
 
 
-def _open_of(captures: Iterable[Capture], person_id: UUID) -> tuple[Capture, ...]:
-    return tuple(c for c in captures if c.person_id == person_id and c.is_open)
-
-
 async def open_captures(
     uow: UnitOfWorkProtocol, person_id: UUID
 ) -> tuple[Capture, ...]:
     """One person's captures from the daily notice that wait to be filed or dismissed."""
-    return _open_of(await uow.captures.list_all(), person_id)
-
-
-def _others_captures(
-    words: Words, captures: Sequence[Capture]
-) -> OthersCaptures | None:
-    """The other person's open captures, behind one line."""
-    other = next((p for p in words.names if p != words.reader), None)
-    others = _open_of(captures, other) if other else ()
-    if not others:
-        return None
-    whose = f"{words.name(other)}'s"
-    return OthersCaptures(f"{len(others)} of {whose} to file", whose, others)
-
-
-def _handled_captures(
-    words: Words, captures: Iterable[Capture], recent: Sequence[Change]
-) -> tuple[HandledCapture, ...]:
-    """The captures one person filed or dismissed for the other, where the reader is
-    one of the two, newest first. ``recent`` holds every change (oldest first) since
-    ``HANDLED_WITHIN`` before the read to a capture: a capture handled before that
-    does not show."""
-    read = words.read
-    newest_first: dict[UUID, list[Change]] = {}
-    for c in reversed(recent):
-        newest_first.setdefault(c.record_id, []).append(c)
-    found: list[HandledCapture] = []
-    for capture in captures:
-        done = None if capture.is_open else handling(newest_first.get(capture.id, ()))
-        if (
-            done is None
-            or done.at < read.now - HANDLED_WITHIN
-            or done.actor_kind != "person"
-            or words.reader not in {capture.person_id, done.person_id}
-            or done.person_id == capture.person_id
-        ):
-            continue
-        item = read.items.get(capture.filed_item_id) if capture.filed_item_id else None
-        what = (
-            f"filed it onto {item.title}"
-            if item
-            else f"dismissed it: {capture.dismissed_reason}"
-        )
-        said = (
-            dotted(f"{words.name(capture.person_id)}'s", f"You {what}")
-            if done.person_id == words.reader
-            else f"{words.name(done.person_id)} {what}"
-        )
-        found.append(HandledCapture(capture, done, dotted(said, words.day(done.at))))
-    return tuple(sorted(found, key=lambda h: h.change.at, reverse=True))
+    captures = await uow.captures.list_all()
+    return tuple(c for c in captures if c.person_id == person_id and c.is_open)
 
 
 class Words:
-    """Words for one reader's lines, as of the read; ``within`` is the project a page
-    shows, which its lines then leave unnamed."""
+    """Words for one reader's lines, as of the read."""
 
-    def __init__(
-        self, read: HomeRead, reader: UUID, within: UUID | None = None
-    ) -> None:
+    def __init__(self, read: HomeRead, reader: UUID) -> None:
         self.read = read
         self.names = read.names
         self.reader = reader
-        self.within = within
         self.today = read.now.date()
         self.settled = read.settled
         self.last_status = read.last_status
@@ -465,22 +266,6 @@ class Words:
     def project_of(self, item: Item) -> Item | None:
         chain = [item, *ancestors(item, self.read.items)]
         return next((n for n in chain if n.type == "project"), None)
-
-    def status_note(self, item: Item) -> str | None:
-        """Who last set the status, from what, and when: an agent's change, or the other
-        person's change of the status. Nothing for the reader's own, a plain creation,
-        or the import (the page says the import once)."""
-        change = self.last_status.get(item.id)
-        if change is None or change.actor_kind not in {"agent", "person"}:
-            return None
-        if change.actor_kind == "person" and (
-            change.person_id == self.reader
-            or change.field != "status"
-            or change.old_value is None
-        ):
-            return None
-        name = self.names.get(change.person_id) if change.person_id else None
-        return dotted(change.author(name), change.source, self.day(change.at))
 
     def after(self, item: Item) -> Item | None:
         """The first unresolved item the item comes after."""
@@ -508,28 +293,21 @@ class Words:
             and self.reader in needed_by(self.read, item)
         )
 
-    def line(self, item: Item, *details: str | None, badge: str | None = None) -> Line:
+    def line(self, item: Item, *details: str | None) -> Line:
         view = self.read.views[item.id]
         project = self.project_of(item)
         after = self.after(item)
         reminds = self.reminds(item)
         return Line(
             item=item,
-            project=project,
             meta=dotted(
-                project.title
-                if project and project != item and project.id != self.within
-                else None,
+                project.title if project and project != item else None,
                 *details,
             ),
             late=view.state == "late",
-            badge=badge or _BADGES.get(view.state),
             waits=f"After: {after.title}" if after else None,
-            after=after,
-            after_project=self.project_of(after) if after else None,
             asked=self.asked(item),
             flag=view.note,
-            status_note=self.status_note(item),
             can_mark_done=reminds and may_be_done(self.read, item),
             reminds=reminds,
             can_answer=item.status == "proposed",
@@ -641,7 +419,7 @@ def _your_move(words: Words, decision: Item) -> Line | None:
     if said is None:
         return None
     details = decision_details(words, decision)
-    return words.line(decision, said or None, *details, badge="Your move")
+    return words.line(decision, said or None, *details)
 
 
 def decisions_for(words: Words) -> tuple[list[Line], list[Line], int]:
@@ -712,38 +490,6 @@ def health_reason(words: Words, project: Item) -> str | None:
     return None
 
 
-def health_words(words: Words, project: Item) -> str | None:
-    """The project's health in words, with its reason where it has one ("Not known: 3
-    tasks have no date", "At risk: the target is Feb 20"), as the first view and the
-    notice say it; the pages' words are ``cells.health_cell``. None when late (the
-    badge says it) or closed."""
-    health = words.read.views[project.id].health
-    reason = health_reason(words, project)
-    if health == "not_known":
-        return f"Not known: {reason}"
-    if reason:
-        return f"At risk: {reason}"
-    return _HEALTH.get(health or "")
-
-
-def _project_line(words: Words, project: Item) -> ProjectLine:
-    view = words.read.views[project.id]
-    done, total = progress_of(words.read, project)
-    return ProjectLine(
-        project=project,
-        meta=dotted(
-            _PROJECT_STATES.get(view.state),
-            health_words(words, project),
-            f"Forecast {words.day(view.forecast)}" if view.forecast else None,
-        ),
-        late=view.health == "late",
-        done=done,
-        total=total,
-        progress=f"{done} of {count_of(total, 'task', 'tasks')} done" if done else None,
-        flag=view.note,
-    )
-
-
 def project_key(read: HomeRead) -> Callable[[Item], tuple[object, ...]]:
     """Where a project sits among the projects: by phase, then priority, then underway
     first, then forecast, then title. One with no phase or no priority comes after
@@ -764,20 +510,6 @@ def project_key(read: HomeRead) -> Callable[[Item], tuple[object, ...]]:
     return key
 
 
-def _projects(words: Words) -> tuple[ProjectLine, ...]:
-    """The open projects by phase, then priority, then underway first, then forecast."""
-    read = words.read
-    projects = sorted(
-        (
-            i
-            for i in read.items.values()
-            if i.type == "project" and i.status in UNFINISHED_STATUSES
-        ),
-        key=project_key(read),
-    )
-    return tuple(_project_line(words, p) for p in projects)
-
-
 def unchecked_imports(words: Words) -> tuple[int, str] | None:
     """How many open items have a status that is still the import's, and the day of
     the newest such import in words; None when none has."""
@@ -791,19 +523,6 @@ def unchecked_imports(words: Words) -> tuple[int, str] | None:
     if not stamps:
         return None
     return len(stamps), words.day(max(c.at for c in stamps))
-
-
-def imported_line(words: Words) -> str | None:
-    """One line for the open items whose status is still the import's, as the first
-    view and the notice say it; the pages' words are ``pages._imported``."""
-    found = unchecked_imports(words)
-    if found is None:
-        return None
-    n, on = found
-    return (
-        f"{count_of(n, 'status comes', 'statuses come')} from the import "
-        f"of {on}, not yet checked."
-    )
 
 
 def closing(words: Words, item: Item) -> Change | None:
@@ -835,156 +554,24 @@ def holds_words(read: HomeRead, project: Item) -> str:
     )
 
 
-def _finished(words: Words) -> tuple[FinishedLine, ...]:
-    """The Done projects, newest closed first: when a person or an agent closed each,
-    and how many decisions and tasks it holds."""
-    read = words.read
-    lines: list[tuple[tuple[bool, float, str], FinishedLine]] = []
-    for project in read.items.values():
-        if project.type != "project" or project.status != "done":
-            continue
-        change = closing(words, project)
-        closed = change.at if change else None
-        meta = dotted(
-            f"Closed {words.day(closed)}" if closed else None,
-            holds_words(read, project),
-        )
-        key = (closed is None, -closed.timestamp() if closed else 0, project.title)
-        lines.append((key, FinishedLine(project, meta)))
-    return tuple(line for _, line in sorted(lines, key=itemgetter(0)))
-
-
-def _none_recorded(empty: Iterable[tuple[bool, str]]) -> str | None:
-    named = [what for is_empty, what in empty if is_empty]
-    return f"None recorded: {', '.join(named)}." if named else None
-
-
-def next_date_for(words: Words) -> date | None:
-    """The next date, today or later, on any open task the reader is needed by."""
-    upcoming = [
-        found[1]
-        for item in words.read.items.values()
-        if item.type == "task"
-        and item.status in UNFINISHED_STATUSES
-        and words.reader in needed_by(words.read, item)
-        and (found := words.next_date(item)) is not None
-        and found[1] >= words.today
-    ]
-    return min(upcoming, default=None)
-
-
-def next_for(words: Words) -> str:
-    """Work for the reader, with the next date on any of their open tasks."""
-    day = next_date_for(words)
-    return (
-        f"work for you (your next date is {words.day(day)})" if day else "work for you"
-    )
-
-
-def _lines(
-    words: Words, items: Iterable[Item], details: Callable[[Item], str | None]
-) -> tuple[Line, ...]:
-    return tuple(words.line(i, details(i)) for i in items)
-
-
 async def first_view(
-    uow: UnitOfWorkProtocol, person_id: UUID, read: HomeRead | None = None
+    uow: UnitOfWorkProtocol, person_id: UUID, read: HomeRead
 ) -> FirstView:
-    """The first view for one person; ``read`` is a home read the caller holds."""
-    read = read or await read_home(uow)
+    """The first view for one person, from a home read the caller holds."""
     words = Words(read, person_id)
-    captures = await uow.captures.list_all()
-    needs_you = needs_you_lines(words)
-    mine, ours, blocked = decisions_for(words)
-    shown = {line.item.id for line in (*needs_you, *mine, *ours)}
-    waits = waiting_on_others(read)
-    waiting = _lines(
-        words,
-        [i for i in waits if i.id not in shown],
-        lambda i: f"Expected {words.day(i.expect_by)}" if i.expect_by else None,
-    )
-    shown |= {line.item.id for line in waiting}
-    due = firm_dues(read)
+    mine, ours, _ = decisions_for(words)
     agents = await uow.changes.list_by_actor("agent")
     reviewed = await agent_changes_for(uow, person_id, agents, read.items)
-    dues = _lines(
-        words,
-        [i for i in due if i.id not in shown],
-        lambda i: (
-            f"Due {words.day(i.firm_due)}, set by "
-            f"{party_name(read, i.firm_due_set_by_party_id)}; a miss costs {i.miss_cost}"
-            if i.firm_due
-            else None
-        ),
-    )
     return FirstView(
-        as_of=read.now,
-        needs_you=tuple(needs_you),
+        needs_you=tuple(needs_you_lines(words)),
         to_decide=tuple(mine),
         ours_to_decide=tuple(ours),
-        blocked_decisions=(
-            count_of(blocked, "more waits on other items", "more wait on other items")
-            if blocked
-            else None
-        ),
-        projects=_projects(words),
-        waiting=waiting,
-        firm_dues=dues,
-        finished=_finished(words),
-        none_recorded=_none_recorded(
-            (
-                (not needs_you, next_for(words)),
-                (not (mine or ours or blocked), "decisions for you"),
-                (not waits, "waits on others"),
-                (not due, "firm dues"),
-            ),
-        ),
-        imported=imported_line(words),
         agent_changes=len(reviewed),
         agent_line=agent_line([w.changes for w in reviewed], agent_runs(agents)),
-        captures=_open_of(captures, person_id),
-        others_captures=_others_captures(words, captures),
-        handled_captures=_handled_captures(
-            words,
-            captures,
-            await uow.changes.list_since(read.now - HANDLED_WITHIN, CAPTURE),
-        ),
+        captures=await open_captures(uow, person_id),
     )
 
 
-@define(frozen=True, slots=True)
-class ProjectRow:
-    """One item on its project's page: its line, and what an opened task adds to it.
-
-    ``facts`` are labels and values that add to the line; ``reason`` is why a closed
-    task closed, when someone gave a reason. The line carries no status note: the
-    item's history says who set its status.
-    """
-
-    line: Line
-    facts: tuple[tuple[str, str], ...] = ()
-    reason: str | None = None
-
-
-@define(frozen=True, slots=True)
-class ProjectPage:
-    """One project for one reader: its line, owner and target in words, and the work
-    under it as Next, Waiting, and settled (``settled_heading`` names that group)."""
-
-    project: ProjectLine
-    facts: str
-    next: tuple[ProjectRow, ...]
-    waiting: tuple[ProjectRow, ...]
-    settled: tuple[ProjectRow, ...]
-    settled_heading: str
-
-
-_CLOSED_WORDS: Final = {
-    "done": "Done",
-    "dropped": "Dropped",
-    "decided": "Decided",
-    "final": "Decided",
-}
 DATE_LABELS: Final[Mapping[DateKind, str]] = {
     "start": "Start",
     "finish": "Finish",
@@ -1008,167 +595,8 @@ def behind_a_choice(read: HomeRead, item: Item) -> bool:
     )
 
 
-def _facts(words: Words, item: Item) -> tuple[tuple[str, str], ...]:
-    """An open task's facts beyond its line, each with a label. A date the line names
-    comes again only with its source, or with who set it and what a miss costs."""
-    read = words.read
-    blockers = [
-        read.items[b].title
-        for b in unresolved_blockers(read.home, item)
-        if b in read.items
-    ]
-    places = [
-        read.places[p.place_id].name for p in read.item_places if p.item_id == item.id
-    ]
-    dates = read.home.dates.get(item.id, {})
-    starts_after = read.views[item.id].starts_after
-    found = (
-        ("Who", party_name(read, item.doer_party_id)),
-        # The line names the first one.
-        ("Also after", ", ".join(blockers[1:])),
-        (
-            "Expected",
-            words.day(item.expect_by)
-            if item.expect_by and "waiting_overdue" not in read.views[item.id].flags
-            else None,
-        ),
-        ("Where", ", ".join(places)),
-        *(
-            (label, f"{words.day(d.value)} ({d.source})")
-            for kind, label in DATE_LABELS.items()
-            if (d := dates.get(kind)) is not None and d.value
-        ),
-        ("Target", words.day(item.target) if item.target else None),
-        (
-            "Firm due",
-            f"{words.day(item.firm_due)}, set by "
-            f"{party_name(read, item.firm_due_set_by_party_id)}; "
-            f"a miss costs {item.miss_cost}"
-            if item.firm_due
-            else None,
-        ),
-        (
-            "Can start",
-            f"After {words.day(starts_after)}"
-            if starts_after and starts_after >= words.today
-            else None,
-        ),
-    )
-    return tuple((label, value) for label, value in found if value)
-
-
-def _open_row(words: Words, line: Line) -> ProjectRow:
-    return ProjectRow(
-        evolve(line, status_note=None),
-        _facts(words, line.item) if line.item.type == "task" else (),
-    )
-
-
-def _closed_row(words: Words, item: Item) -> ProjectRow:
-    """A settled item as its title and one line: what was chosen, then how and when it
-    closed. The import does not know when, so its items carry no day."""
-    change = closing(words, item)
-    closed = _CLOSED_WORDS[item.status]
-    return ProjectRow(
-        Line(
-            item=item,
-            project=words.project_of(item),
-            meta=dotted(
-                chose(words, item) if item.type == "decision" else None,
-                f"{closed} {words.day(change.at)}" if change else closed,
-            ),
-            flag=words.read.views[item.id].note,
-        ),
-        reason=given_reason(change.why) if change else None,
-    )
-
-
-def _settled_heading(settled: list[Item]) -> str:
-    kinds = {i.type == "decision" for i in settled}
-    if kinds == {True}:
-        return "Decided"
-    return "Done" if kinds == {False} else "Decided and done"
-
-
-type _Place = tuple[bool, _Key, Line]
-
-
-def _open_decision(words: Words, item: Item) -> _Place:
-    """Where an open or Decided decision sits: next (``True``) or waiting."""
-    view = words.read.views[item.id]
-    details = decision_details(words, item)
-    when = view.decide_by or date.max
-    soon = when <= words.today + NEEDS_YOU_WITHIN or item.status == "decided"
-    waiting = tasks_waiting_on(words.read.home, item.id)
-    key = (_SOON if soon else _OTHER, -waiting, when, item.created_at, item.title)
-    if item.status == "decided" and chooser(words, item) == words.reader:
-        other = next((n for p, n in words.names.items() if p != words.reader), "")
-        line = words.line(item, chose(words, item), *details)
-        return False, key, evolve(line, waits=f"Waits on {other} to confirm")
-    if item.status == "decided":
-        move = _your_move(words, item) or words.line(
-            item, chose(words, item), *details, badge="Your move"
-        )
-        return True, key, move
-    return view.state not in {"blocked", "on_hold"}, key, words.line(item, *details)
-
-
-def open_task(words: Words, item: Item) -> _Place:
-    """Where a task sits: next, in the first view's order, or waiting, by date."""
-    view = words.read.views[item.id]
-    line = evolve(
-        words.line(item, words.dated(item)),
-        can_mark_done=item.status == "open" and may_be_done(words.read, item),
-    )
-    if view.state not in {"blocked", "waiting", "on_hold"} or view.flags:
-        return True, task_key(words, item), line
-    when = (words.next_date(item) or ("", date.max))[1]
-    return False, (_OTHER, 0, when, item.created_at, item.title), line
-
-
-def project_page(read: HomeRead, reader: UUID, project_id: UUID) -> ProjectPage:
-    """The project page's rule: proposals, open decisions, and live tasks the reader
-    can move now are Next, in the first view's order; blocked, waiting, and on-hold
-    work, and decisions that wait on the other's confirmation, are Waiting; settled
-    work is last, newest first. Options and work behind a pending choice show on their
-    decision's page."""
-    project = read.items.get(project_id)
-    if project is None or project.type != "project":
-        raise NotFoundError("No such project")
-    words = Words(read, reader, project_id)
-    places: list[_Place] = []
-    settled: list[Item] = []
-    for item in read.home.descendants(project_id):
-        if (
-            item.type == "option"
-            or item.status == "merged"
-            or behind_a_choice(read, item)
-        ):
-            continue
-        if item.status == "proposed":
-            places.append((True, *_proposal(words, item)))
-        elif item.status in _CLOSED_WORDS and (
-            item.status != "decided" or item.decided_by == NOT_RECORDED
-        ):
-            settled.append(item)
-        elif item.type == "decision":
-            places.append(_open_decision(words, item))
-        else:
-            places.append(open_task(words, item))
-    places.sort(key=itemgetter(1))
-    last = words.last_status
-    settled.sort(
-        key=lambda i: last[i.id].at if i.id in last else i.created_at, reverse=True
-    )
-    owner = project.owner_person_id
-    return ProjectPage(
-        project=_project_line(words, project),
-        facts=dotted(
-            f"Owner {read.names.get(owner, 'not known')}" if owner else None,
-            f"Target {words.day(project.target)}" if project.target else None,
-        ),
-        next=tuple(_open_row(words, line) for ahead, _, line in places if ahead),
-        waiting=tuple(_open_row(words, line) for ahead, _, line in places if not ahead),
-        settled=tuple(_closed_row(words, i) for i in settled),
-        settled_heading=_settled_heading(settled),
-    )
+def is_next(read: HomeRead, item: Item) -> bool:
+    """Whether a task is one to do next: not blocked, waiting, or on hold, unless a
+    flag asks for it."""
+    view = read.views[item.id]
+    return view.state not in {"blocked", "waiting", "on_hold"} or bool(view.flags)

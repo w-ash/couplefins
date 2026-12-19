@@ -86,13 +86,6 @@ if TYPE_CHECKING:
 
     TokenResponse.long_lived
 
-    # --- Home response fields: serialized by FastAPI ---
-
-    from src.interface.api.schemas.home import ItemResponse
-
-    ItemResponse.blocker_ids
-    ItemResponse.place_ids
-
     # --- Home export fields: serialized by FastAPI for the read-only copy ---
 
     from src.interface.api.schemas.home_export import (
@@ -103,7 +96,6 @@ if TYPE_CHECKING:
         ExportResponse,
     )
 
-    ExportItem.blocked_by
     ExportItem.booked
     ExportCapture.filed_as
     ExportResponse.exported_at
@@ -139,7 +131,6 @@ if TYPE_CHECKING:
     from src.application.use_cases.home.history import (
         History,
         HistoryEntry,
-        MovedWords,
     )
     from src.application.use_cases.home.notices import NoticeSection
     from src.application.use_cases.read_api import PersonShare
@@ -159,8 +150,6 @@ if TYPE_CHECKING:
     PreviewCsvResult.removed_transactions
     UploadCsvResult.new_count
     UploadCsvResult.removed_count
-    MovedWords.agent_value
-    MovedWords.current_value
     HistoryEntry.headline
     History.agents_note
     NoticeSection.heading  # also NoticeSectionOut.heading, by name
@@ -172,11 +161,10 @@ if TYPE_CHECKING:
 
     # --- The Home reads: worded on the server, read by Pydantic from attributes ---
 
-    from src.application.use_cases.home.pages import PageCount, PickerChoice, Pickers
-    from src.application.use_cases.home.record import ListEntry, OptionLine, TreeBlocker
+    from src.application.use_cases.home.pages import PageCount, Pickers
+    from src.application.use_cases.home.record import OptionLine
     from src.application.use_cases.home.table import (
         Action,
-        Cell,
         Column,
         Group,
         ListRead,
@@ -187,21 +175,17 @@ if TYPE_CHECKING:
     from src.interface.api.routes.home_reads import _Words
     from src.interface.api.schemas.home_reads import (
         ActionOut,
-        CellOut,
         ColumnOut,
         GroupOut,
         ItemFormOut,
-        ListEntryOut,
         ListResponse,
         OptionOut,
         PageCountOut,
         PartyFormOut,
-        PickerChoiceOut,
         PickerOut,
         PickersResponse,
         PlaceFormOut,
         RowOut,
-        TreeBlockerOut,
         WriteOut,
     )
 
@@ -214,10 +198,7 @@ if TYPE_CHECKING:
         read.source_required
     for read in (Action, ActionOut):
         read.target_id
-        read.primary
         read.expect_status
-    for read in (TreeBlocker, TreeBlockerOut):
-        read.broken
     for read in (Row, RowOut):
         read.can_select
         read.can_drag
@@ -240,6 +221,4 @@ if TYPE_CHECKING:
         read.work_words
     for form in (ItemFormOut, PartyFormOut, PlaceFormOut):
         form.form_kind
-    for read in (Cell, CellOut, ListEntry, ListEntryOut, PickerChoice, PickerChoiceOut):
-        read.avatar
     _Words.regex  # Starlette matches a path part by it

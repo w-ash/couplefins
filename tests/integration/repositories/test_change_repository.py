@@ -110,7 +110,6 @@ async def test_list_applied_and_list_since(db_session: AsyncSession) -> None:
     assert [c.id for c in await repo.list_since(since)] == [
         undone.id, title.id, other.id, capture.id,
     ]  # fmt: skip
-    assert [c.id for c in await repo.list_since(since, "capture")] == [capture.id]
 
 
 async def test_newest_applied_of_no_fields_is_none(db_session: AsyncSession) -> None:

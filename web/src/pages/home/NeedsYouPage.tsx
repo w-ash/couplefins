@@ -84,7 +84,7 @@ function Also({ sections }: { sections: SectionOut[] }) {
   if (rows.length === 0) return null;
   return (
     <>
-      <h2 className="px-4 pt-3.5 pb-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+      <h2 className="px-4 pt-3.5 pb-1.5 text-xs font-semibold text-muted-foreground">
         {W["phone.also"]}
       </h2>
       <ul>

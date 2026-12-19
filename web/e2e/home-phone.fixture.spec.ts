@@ -267,12 +267,69 @@ test.describe("the phone", () => {
     await expect(page.getByRole("list", { name: "To decide" })).toBeAttached();
     const also = page.getByRole("heading", { name: "Also" });
     await expect(also).toBeAttached();
+    // The record's list-title look, not an uppercase label.
+    await expect(also).toHaveCSS("text-transform", "none");
     const rows = page.getByRole("link", {
       name: /^(Captures to file|Agent changes) \d+$/,
     });
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveAttribute("href", /\/home\/captures/);
     await expect(rows.last()).toHaveAttribute("href", /\/home\/review/);
+  });
+
+  for (const name of [
+    "phone-tasks",
+    "phone-projects",
+    "phone-needs-you",
+    "phone-captures",
+    "phone-record",
+    "phone-record-details-open",
+    "phone-record-decision",
+    "phone-record-project",
+    "phone-shell-more",
+  ]) {
+    test(`phone: ${name}: every control is a target of 44 px or more`, async ({
+      page,
+    }) => {
+      await open(page, name);
+      const short = await page
+        .locator("main, [role=dialog]")
+        .locator("a[href], button, label")
+        .evaluateAll((els) =>
+          els.flatMap((el) => {
+            const { width, height } = el.getBoundingClientRect();
+            return width > 0 && height < 44
+              ? [`${el.textContent?.trim()}: ${Math.round(height)}`]
+              : [];
+          }),
+        );
+      expect(short).toEqual([]);
+    });
+  }
+
+  test("phone: a row with no mark gives its title the mark's room", async ({
+    page,
+  }) => {
+    await open(page, "phone-captures");
+    const words = page.locator("li[data-row-id] .line-clamp-2").first();
+    expect((await words.boundingBox())?.x).toBe(16);
+  });
+
+  test("phone: a record's lists mark a task at the phone list's 24 px", async ({
+    page,
+  }) => {
+    await open(page, "phone-record");
+    const marks = page
+      .locator("section", {
+        has: page.getByRole("heading", { name: "Comes after" }),
+      })
+      .locator("li .rounded-full");
+    expect(await marks.count()).toBeGreaterThan(0);
+    for (const box of await marks.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().width),
+    )) {
+      expect(box).toBe(24);
+    }
   });
 
   test("phone: an empty list shows its words and Add under the head", async ({

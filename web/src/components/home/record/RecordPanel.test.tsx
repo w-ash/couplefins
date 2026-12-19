@@ -59,6 +59,9 @@ function setup({
             <table>
               <tbody>
                 <tr aria-current="true">
+                  <td>
+                    <button type="button">Mark done: Open row</button>
+                  </td>
                   <th>
                     <a href="/home/tasks/1">Open row</a>
                   </th>

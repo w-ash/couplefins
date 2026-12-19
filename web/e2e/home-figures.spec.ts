@@ -1,7 +1,7 @@
 /**
- * Plan figures on the Home pages end to end, at phone width and laptop width: a snapshot
- * pushed with the sync job's token shows in Plan by area on the Ownership page and on a
- * decision's options.
+ * Plan figures end to end, at laptop and wide widths: a snapshot pushed with the sync
+ * job's token shows in Plan by area on the Ownership page, and as cost lines on a
+ * decision's page and a project's page.
  *
  * Needs a fresh database, the API, and Vite, as `home.spec.ts` describes; run with
  * E2E_BASE_URL and E2E_API_URL set.
@@ -23,14 +23,14 @@ import {
 import {
   API,
   cells,
+  DESKTOP,
   login,
-  PASSWORD,
   personId,
   post,
   setupCouple,
   shoot,
   signedIn,
-  VIEWPORTS,
+  tokenSecret,
 } from "./helpers";
 
 const AS_OF = new Date().toISOString().slice(0, 10);
@@ -43,25 +43,17 @@ let alice: APIRequestContext;
 let sync: APIRequestContext;
 let aliceId: string;
 
-/** A context that sends a service token on every request. */
-async function bearer(role: string): Promise<APIRequestContext> {
-  const { secret } = await post<{ secret: string }>(alice, "/tokens", {
-    current_password: PASSWORD,
-    name: `${role}-e2e-${Date.now()}`,
-    role,
-  });
-  return request.newContext({
-    baseURL: API,
-    extraHTTPHeaders: { Authorization: `Bearer ${secret}` },
-  });
-}
-
 test.beforeAll(async () => {
   await setupCouple();
   alice = await login("Alice");
   aliceId = await personId(alice, "Alice");
   // One sync token reads the export and pushes the plan figures.
-  sync = await bearer("sync");
+  sync = await request.newContext({
+    baseURL: API,
+    extraHTTPHeaders: {
+      Authorization: `Bearer ${await tokenSecret(alice, "sync")}`,
+    },
+  });
 });
 
 // -- Fixtures: invented work and plan figures for Alice and Bob --
@@ -177,7 +169,7 @@ async function push(data: Seeded, tag: string) {
   expect((await res.json()).unmatched).toEqual([]);
 }
 
-for (const vp of VIEWPORTS) {
+for (const vp of DESKTOP) {
   test.describe(`Plan figures at ${vp.name} width`, () => {
     test.describe.configure({ mode: "serial" });
     let data: Seeded;

@@ -49,24 +49,34 @@ export function usePicked(recordId: string) {
   return [picked, setPicked] as const;
 }
 
-/** A list entry's mark, drawn only: the entry's own record takes its changes. */
+/**
+ * A list entry's mark, drawn only: the entry's own record takes its changes. On the
+ * phone's rows it is the size of the phone list's marks.
+ */
 function EntryMark({
   type,
   done,
   avatar,
+  touch = false,
 }: {
   type: string;
   done: boolean;
   avatar?: RecordResponse["avatar"];
+  touch?: boolean;
 }) {
-  if (avatar) return <PersonAvatar size="xs" avatar={avatar} />;
-  if (type === "decision") return <Diamond done={done} size="sm" />;
+  if (avatar) {
+    return <PersonAvatar size={touch ? "sm" : "xs"} avatar={avatar} />;
+  }
+  if (type === "decision") {
+    return <Diamond done={done} size={touch ? "md" : "sm"} />;
+  }
   if (type !== "task") return null;
   return (
     <span
       aria-hidden
       className={cn(
-        "size-3.5 shrink-0 rounded-full border-[1.5px]",
+        "shrink-0 rounded-full border-[1.5px]",
+        touch ? "size-6" : "size-3.5",
         done ? "border-primary bg-primary" : "border-muted-foreground",
       )}
     />
@@ -170,12 +180,13 @@ function RecordFields({
           {fields.map((field) => (
             <div
               key={field.key}
-              className="flex min-h-11 items-center gap-3 border-b border-border-muted px-3 py-2 last:border-b-0"
+              className="flex min-h-11 items-center gap-3 border-b border-border-muted px-3 last:border-b-0"
             >
               <dt className="w-23 shrink-0 text-muted-foreground">
                 {field.label}
               </dt>
-              <dd className="min-w-0 flex-1 text-foreground">
+              {/* A link fills the row's height: a 44 px target. */}
+              <dd className="min-w-0 flex-1 text-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
                 {renderCell(field.cell, null, "field", { kind: field.kind })}
               </dd>
             </div>
@@ -285,6 +296,7 @@ function RecordList({
                   type={entry.type}
                   done={entry.done}
                   avatar={entry.avatar}
+                  touch={touch}
                 />
               }
               title={entry.title}
@@ -313,8 +325,11 @@ function OptionRow({
   group,
   picked,
   onPick,
+  touch,
 }: {
   option: OptionOut;
+  /** The phone's 56 px row, its control and words one label. */
+  touch: boolean;
   /** The pick control, while the decision takes a pick. */
   input: "radio" | "checkbox" | null;
   /** The name of the decision's radio group. */
@@ -325,6 +340,7 @@ function OptionRow({
   const answers = option.actions.filter(isStatusAction);
   return (
     <RecordRow
+      size={touch ? "touch" : "default"}
       mark={
         input && (
           <input
@@ -441,7 +457,7 @@ function RecordOptions({
     );
   return (
     <Part title={W["record.options"]} className={className}>
-      <ul>
+      <ul className={cn(frame === "phone" && "-mx-4")}>
         {record.options.map((option) => (
           <Fragment key={option.id}>
             <OptionRow
@@ -449,6 +465,7 @@ function RecordOptions({
               option={
                 work.has(option.id) ? { ...option, work_words: null } : option
               }
+              touch={frame === "phone"}
               input={input}
               group={group}
               picked={picked.includes(option.id)}
@@ -482,8 +499,8 @@ export function RecordHistory({ record }: { record: RecordResponse }) {
  * lists and History. On a page (whose header holds the title and actions): the status
  * and the fields as one row of facts, then notes, options and lists sharing a wrapping
  * row; its History goes after the page's work, so the page leaves it out here. On the
- * phone: the title, status and lead actions, the fields that hold a value, the options,
- * the `work` and lists, then "Show details" for the rest and More last.
+ * phone: the title, status and lead actions, the options (under Choose), the fields that
+ * hold a value, the `work` and lists, then "Show details" for the rest and More last.
  */
 export function RecordBody({
   record,
@@ -620,16 +637,16 @@ function PhoneBody({
           <RecordActions record={record} picked={picked} part="lead" />
         </div>
       </div>
-      <RecordFields
-        record={record}
-        frame="phone"
-        fields={record.fields.filter(filled)}
-      />
       <RecordOptions
         record={record}
         frame="phone"
         picked={picked}
         onPick={onPick}
+      />
+      <RecordFields
+        record={record}
+        frame="phone"
+        fields={record.fields.filter(filled)}
       />
       {work && <div className="-mx-4">{work}</div>}
       {lists.map((list) => (

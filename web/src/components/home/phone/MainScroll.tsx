@@ -12,8 +12,9 @@ const MAIN: RefObject<HTMLElement | null> = {
 
 /**
  * On the phone, `<main>` scrolls the page: each history entry starts at its top, and
- * Back or a reload returns it to its place once `ready`. Put it first in its page, so
- * the place is kept before the page's content goes.
+ * Back or a reload returns it to its place once `ready`; focus lost with the page left
+ * goes to the page's heading. Put it first in its page, so the place is kept before the
+ * page's content goes.
  */
 export function MainScroll({ ready }: { ready: boolean }) {
   const phone = useIsMobile();
@@ -28,6 +29,12 @@ function Place({ ready }: { ready: boolean }) {
     if (started.current || !MAIN.current) return;
     started.current = true;
     MAIN.current.scrollTop = 0;
+    // Focus that left with the page before (Back from a record) goes to this page's heading.
+    if (document.activeElement === document.body) {
+      MAIN.current
+        .querySelector<HTMLElement>("h1")
+        ?.focus({ preventScroll: true });
+    }
   }, []);
   useScrollRestore(MAIN, "main", ready);
   return null;

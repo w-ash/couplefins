@@ -34,8 +34,8 @@ async def test_seeds_a_small_household_and_times_each_read(empty_database: str) 
     for read in result["reads"]:
         assert read["status"] == 200, read
         assert read["statements"] > 0, read
-    assert "first view" in table(result)
-    assert "agent changes" in compare(result, result)
+    assert "summary" in table(result)
+    assert "review" in compare(result, result)
 
 
 async def test_refuses_a_migrated_database() -> None:

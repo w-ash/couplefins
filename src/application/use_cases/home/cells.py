@@ -13,7 +13,6 @@ a decision's decide-by is computed), is not edited in the cell.
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from itertools import starmap
-from operator import itemgetter
 from typing import Final
 from uuid import UUID
 
@@ -28,11 +27,12 @@ from src.application.use_cases.home.first_view import (
     decided_by,
     health_reason,
     holds_words,
+    is_next,
     may_be_done,
-    open_task,
     party_name,
     progress_of,
     project_key,
+    task_key,
 )
 from src.application.use_cases.home.history import STATUS_LABELS, dotted
 from src.application.use_cases.home.reads import SETTLED, HomeRead
@@ -664,8 +664,7 @@ def progress_cell(s: Sheet, *projects: Item) -> Cell:
 
 
 def health_cell(s: Sheet, project: Item) -> Cell:
-    """A project's health for the pages ("Unknown: 3 tasks have no date"); the
-    notice's words are ``first_view.health_words``."""
+    """A project's health for the pages ("Unknown: 3 tasks have no date")."""
     health = s.read.views[project.id].health
     if health is None:
         return Cell()
@@ -696,17 +695,16 @@ def priority_cell(project: Item) -> Cell:
 
 
 def next_step_cell(s: Sheet, project: Item) -> Cell:
-    """The project's next step: the first task its page puts under Next."""
+    """The project's next step: of its tasks to do next (``is_next``), the first in
+    the order of Needs you (``task_key``)."""
     ahead = [
-        (key, item)
+        item
         for item in s.live_under(project)
-        if item.type == "task"
-        for is_ahead, key, _ in (open_task(s.words, item),)
-        if is_ahead
+        if item.type == "task" and is_next(s.read, item)
     ]
     if not ahead:
         return Cell()
-    return item_cell(s, min(ahead, key=itemgetter(0))[1])
+    return item_cell(s, min(ahead, key=lambda i: task_key(s.words, i)))
 
 
 def project_waits_cell(s: Sheet, project: Item) -> Cell:
