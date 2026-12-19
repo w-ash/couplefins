@@ -17,8 +17,8 @@ event id so a retried send lands once with the same reply:
 - an untick reopens an item that is still done, to the status it had before that
   person's tick, and changes nothing otherwise (an Undo after Done on the Home page
   runs the same rule);
-- a capture records a thought in plain words, which waits on that person's first view
-  until it is filed (onto an item, or as a new one) or dismissed with a reason. Either
+- a capture records a thought in plain words, which waits on the Captures page until
+  it is filed (onto an item, or as a new one) or dismissed with a reason. Either
   person files or dismisses it; an agent files only the captures of the person it acts
   for (``check_capture_actor``).
 

@@ -10,7 +10,7 @@ describe("HomeSummary", () => {
     server.use(
       getGetHomeSummaryMockHandler({
         needs_you: 3,
-        lead: makeLine({ late: true, badge: "Late" }),
+        lead: makeLine({ late: true }),
       }),
     );
     renderWithProviders(<HomeSummary />);

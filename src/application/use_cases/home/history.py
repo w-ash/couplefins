@@ -19,7 +19,7 @@ from attrs import define
 
 from src.application.use_cases._shared.household_clock import household_time
 from src.application.use_cases.home.reads import HomeRead
-from src.application.use_cases.home.undo import AgentWrite, agent_changes_for
+from src.application.use_cases.home.undo import AgentWrite
 from src.application.use_cases.home.undo_records import adds_record
 from src.domain.entities.home import (
     BOTH,
@@ -529,11 +529,3 @@ def review_words(words: LogWords, write: AgentWrite) -> ReviewedWrite:
             for m in write.moved
         ),
     )
-
-
-async def agent_changes_in_words(
-    uow: UnitOfWorkProtocol, person_id: UUID
-) -> list[ReviewedWrite]:
-    """The agent writes this person reviews (``agent_changes_for``), in words."""
-    words = await log_words(uow)
-    return [review_words(words, w) for w in await agent_changes_for(uow, person_id)]

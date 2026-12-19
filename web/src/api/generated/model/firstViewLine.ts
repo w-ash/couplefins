@@ -4,28 +4,13 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
-import type { ItemStatus } from './itemStatus.ts';
-import type { ItemType } from './itemType.ts';
-import type { LineItem } from './lineItem.ts';
 
 /**
- * One line, worded on the server: see ``first_view.Line``. ``status`` is what a
- * Done on the line replaces.
+ * The line that leads Needs you, as the Dashboard's Home card shows it: see
+ * ``first_view.Line``.
  */
 export interface FirstViewLine {
-  id: string;
-  type: ItemType;
   title: string;
-  project_id: string | null;
-  status: ItemStatus;
   meta: string;
   late: boolean;
-  badge: string | null;
-  waits: string | null;
-  after: LineItem | null;
-  asked: string | null;
-  flag: string | null;
-  status_note: string | null;
-  can_mark_done: boolean;
-  can_answer: boolean;
 }

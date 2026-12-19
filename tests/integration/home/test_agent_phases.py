@@ -50,6 +50,14 @@ class World:
     async def read(self, title: str) -> dict[str, Any]:
         return await self.call("get_item", item=self.refs[title])
 
+    async def review(self) -> dict[str, Any]:
+        """Alice's review page, every agent change on it."""
+        response = await self.client.get(
+            "/api/v1/home/review", params={"view": "all"}, auth=self.auth
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
     async def phases(self) -> list[dict[str, Any]]:
         return (await self.call("list_phases"))["phases"]
 

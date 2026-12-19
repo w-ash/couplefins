@@ -335,7 +335,7 @@ Fontshare and Google Fonts. A new external origin in `web/index.html` needs a
 matching entry in `src/interface/api/security_headers.py`.
 
 `HOUSEHOLD__TIME_ZONE` is the household's IANA time zone name. It sets the
-household's "today" (late and due-soon work, flags, the first view, the daily notice's
+household's "today" (late and due-soon work, flags, Needs you, the daily notice's
 date and its "New since" day, the Ownership page, the default month of Budget, Insights,
 and the dashboard, the month a payment with no named months covers, and a token's
 expiry date). It defaults to `UTC`, which in a US evening reads as tomorrow, so set it

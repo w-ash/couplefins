@@ -818,18 +818,12 @@ class Read:
     name: str
     path: str
     reader: str = "person"
-    # Whether the read may be gone (404 or 405) once the reads are rewritten.
-    may_go: bool = False
 
 
 HOME: Final = "/api/v1/home"
 READS: Final = (
-    Read("first view", HOME, may_go=True),
-    Read("whole read", f"{HOME}/all", may_go=True),
     Read("summary", f"{HOME}/summary"),
-    Read("project page", f"{HOME}/projects/{{project}}/page", may_go=True),
     Read("record history", f"{HOME}/records/{{record}}/history"),
-    Read("agent changes", f"{HOME}/agent-changes", may_go=True),
     Read("outline", f"{HOME}/outline"),
     Read("needs you", f"{HOME}/needs-you"),
     Read("counts", f"{HOME}/counts"),
@@ -878,9 +872,6 @@ class BenchError(Exception):
     """The benchmark cannot run, or a read failed."""
 
 
-GONE: Final = frozenset({HTTPStatus.NOT_FOUND, HTTPStatus.METHOD_NOT_ALLOWED})
-
-
 async def _send(
     client: AsyncClient, read: Read, headers: dict[str, str], targets: dict[str, str]
 ) -> Response:
@@ -910,13 +901,10 @@ async def _time(
     runs: int,
 ) -> dict[str, Any]:
     """The read once to warm up, then ``runs`` times. Only the request is timed; each
-    response is checked after it (``_check``). A read that may go and is gone is
-    reported with its status and no times."""
+    response is checked after it (``_check``)."""
     request = f"{'POST' if read.reader == 'agent' else 'GET'} {read.path}"
     found: dict[str, Any] = {"name": read.name, "request": request}
     response = await _send(client, read, headers, targets)
-    if read.may_go and response.status_code in GONE:
-        return found | {"status": response.status_code}
     _check(read, response)
     times: list[float] = []
     for _ in range(runs):
@@ -1072,14 +1060,14 @@ async def run_bench(
 def _cell(read: dict[str, Any] | None, key: str) -> str:
     if read is None:
         return "-"
-    return "gone" if key not in read else f"{read[key]:g}"
+    return f"{read[key]:g}"
 
 
 def table(result: dict[str, Any]) -> str:
     """The reads as a table: median and p95 in ms, SQL statements, and KB."""
     lines = [f"{'read':<18} {'median ms':>10} {'p95 ms':>8} {'SQL':>6} {'KB':>8}"]
     for read in result["reads"]:
-        kb = f"{read['bytes'] / 1024:.0f}" if "bytes" in read else "-"
+        kb = f"{read['bytes'] / 1024:.0f}"
         lines.append(
             f"{read['name']:<18} {_cell(read, 'median_ms'):>10}"
             f" {_cell(read, 'p95_ms'):>8} {_cell(read, 'statements'):>6} {kb:>8}"

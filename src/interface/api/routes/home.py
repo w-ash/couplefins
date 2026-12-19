@@ -23,13 +23,8 @@ from src.application.use_cases.home import (
     records,
     undo,
 )
-from src.application.use_cases.home.first_view import first_view, project_page
-from src.application.use_cases.home.history import (
-    agent_changes_in_words,
-    history_in_words,
-)
+from src.application.use_cases.home.history import history_in_words
 from src.application.use_cases.home.pages import home_summary
-from src.application.use_cases.home.reads import read_home
 from src.domain.entities.home import DateKind
 from src.domain.entities.person import Person
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -37,16 +32,13 @@ from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import CurrentUser
 from src.interface.api.schemas.home import (
     AddBlockerRequest,
-    AgentChangeResponse,
     ChooseRequest,
     CreateItemRequest,
     CreatePartyRequest,
     CreatePlaceRequest,
     DismissCaptureRequest,
     FileCaptureRequest,
-    FirstViewResponse,
     HistoryResponse,
-    HomeResponse,
     HomeSummaryResponse,
     ItemDateResponse,
     ItemPlaceRequest,
@@ -54,7 +46,6 @@ from src.interface.api.schemas.home import (
     MoveItemRequest,
     PartyResponse,
     PlaceResponse,
-    ProjectPageResponse,
     SetDateRequest,
     UndoDoneResponse,
     UndoResponse,
@@ -92,33 +83,12 @@ async def run_and_broadcast[**P, T](
     return result
 
 
-@router.get("/home")
-async def get_first_view(user: CurrentUser) -> FirstViewResponse:
-    """The first view for the person reading it, with every line of each section."""
-    view = await execute_use_case(first_view, user.id)
-    return FirstViewResponse.from_domain(view)
-
-
 @router.get("/home/summary")
 async def get_home_summary(user: CurrentUser) -> HomeSummaryResponse:
     """The reader's Needs you, for the Dashboard's Home card: its count and its first
     line."""
     lines = await execute_use_case(home_summary, user.id)
     return HomeSummaryResponse.from_domain(lines)
-
-
-@router.get("/home/projects/{project_id}/page")
-async def get_project_page(project_id: UUID, user: CurrentUser) -> ProjectPageResponse:
-    """One project for the person reading it: its line, then its work as Next,
-    Waiting, and settled."""
-    read = await execute_use_case(read_home)
-    return ProjectPageResponse.from_domain(project_page(read, user.id, project_id))
-
-
-@router.get("/home/all")
-async def get_all(_user: CurrentUser) -> HomeResponse:
-    """Every current item with its computed state, blockers, parties, and places."""
-    return HomeResponse.from_read(await execute_use_case(read_home))
 
 
 @router.get("/home/records/{record_id}/history")
@@ -303,13 +273,6 @@ async def update_place(
         records.update_place, ctx, place_id, _sent(body.changes)
     )
     return PlaceResponse.model_validate(place)
-
-
-@router.get("/home/agent-changes")
-async def get_agent_changes(user: CurrentUser) -> list[AgentChangeResponse]:
-    """Agent writes applied to items this person owns, newest first, each one change."""
-    writes = await execute_use_case(agent_changes_in_words, user.id)
-    return [AgentChangeResponse.of(w) for w in writes]
 
 
 @router.post("/home/changes/{change_id}/undo")

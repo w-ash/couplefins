@@ -157,7 +157,9 @@ async def agent_changes(person_id: str) -> list[dict[str, Any]]:
 
     async def reviewed(uow: UnitOfWorkProtocol) -> list[ReviewedWrite]:
         words = await log_words(uow)
-        writes = await agent_changes_for(uow, UUID(person_id))
+        agents = await uow.changes.list_by_actor("agent")
+        items = {i.id: i for i in await uow.items.list_all()}
+        writes = await agent_changes_for(uow, UUID(person_id), agents, items)
         return [review_words(words, w) for w in writes]
 
     return to_jsonable_python(
@@ -178,7 +180,10 @@ async def agent_changes(person_id: str) -> list[dict[str, Any]]:
 
 
 async def first_view_of(person_id: str) -> FirstView:
-    return await execute_use_case(first_view, UUID(person_id))
+    async def view(uow: UnitOfWorkProtocol) -> FirstView:
+        return await first_view(uow, UUID(person_id), await read_home(uow))
+
+    return await execute_use_case(view)
 
 
 async def read_history(
