@@ -25,7 +25,7 @@ from src.application.use_cases.home.cells import (
     some_names,
 )
 from src.application.use_cases.home.first_view import count_of, one_line
-from src.application.use_cases.home.lists import TITLE_MIN, person_groups
+from src.application.use_cases.home.lists import TITLE_MIN, person_groups, who_col
 from src.application.use_cases.home.table import (
     Action,
     Avatar,
@@ -468,13 +468,13 @@ class Handled:
 
 _CAPTURE_A: Final = (
     col("title", "Capture", "title", None, TITLE_MIN),
-    col("whose", "Whose", "who", 150, 120, 2),
+    who_col("whose", "Whose", 2),
     col("captured", "Captured", "date", 92, 80, 1),
     col("actions", "", "actions", 168, 168, align="end"),
 )
 _CAPTURE_B: Final = (
     col("title", "Capture", "title", None, TITLE_MIN),
-    col("whose", "Whose", "who", 150, 120, 3),
+    who_col("whose", "Whose", 3),
     col("filed_onto", "Filed onto", "text", 240, 160),
     col("handled", "Filed", "text", 200, 140, 2),
     col("captured", "Captured", "date", 92, 80, 1),
@@ -482,7 +482,7 @@ _CAPTURE_B: Final = (
 )
 _CAPTURE_C: Final = (
     col("title", "Capture", "title", None, TITLE_MIN),
-    col("whose", "Whose", "who", 150, 120, 3),
+    who_col("whose", "Whose", 3),
     col("reason", "Reason", "text", 280, 160),
     col("handled", "Dismissed", "text", 200, 140, 2),
     col("captured", "Captured", "date", 92, 80, 1),

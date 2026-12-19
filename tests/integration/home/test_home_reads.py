@@ -1110,7 +1110,7 @@ async def test_record_sends_its_mark(house: House) -> None:
     assert (task["done"], task["can_complete"], task["avatar"]) == (False, True, None)
     await _patch(home, house.ids[LONG], status="done")
     done = await _ok(home, f"/tasks/{house.ids[LONG]}")
-    assert (done["done"], done["can_complete"]) == (True, False)
+    assert (done["done"], done["can_complete"]) == (True, True), "its mark reopens it"
     party = await _ok(home, f"/parties/{house.ids['Summit Roofing']}")
     assert party["avatar"] == {"initials": "S", "tone": "firm"}
     place = await _ok(home, f"/places/{house.ids['Sink']}")

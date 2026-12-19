@@ -184,8 +184,9 @@ class ItemForm:
 
 @define(frozen=True, slots=True, kw_only=True)
 class Record:
-    """One record. ``done`` and ``can_complete`` draw an item's mark, ``avatar`` a
-    party's or a place's, ``color`` a phase's."""
+    """One record. ``done`` and ``can_complete`` (the reader may toggle its done
+    state, either way) draw an item's mark, ``avatar`` a party's or a place's,
+    ``color`` a phase's."""
 
     id: UUID
     kind: RecordKind
@@ -315,14 +316,9 @@ def _item_actions(s: Sheet, item: Item) -> tuple[Action, ...]:
             Action(key="yes", label="Yes", target_id=item.id, primary=True),
             Action(key="no", label="No", target_id=item.id),
         ]
-    if item.type in {"task", "project"} and item.status in {"done", "dropped"}:
+    if item.type == "project" and item.status in {"done", "dropped"}:
         found.append(
-            Action(
-                key="reopen",
-                label="Reopen",
-                target_id=item.id,
-                primary=item.type == "project",
-            )
+            Action(key="reopen", label="Reopen", target_id=item.id, primary=True)
         )
     if item.type == "decision" and item.status in UNFINISHED_STATUSES:
         found.append(
@@ -406,7 +402,7 @@ def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
             _field("owner", "Owner", owner_cell(s, item)),
             _field("decide_by", "Due", decide_by_cell(s, item)),
             _field("waiting_work", "Tasks waiting", waiting_work_cell(s, item)),
-            _field("waits", "Waits on", waits_cell(s, item)),
+            _field("waits", "Waits on", waits_cell(s, item, item.doer_party_id)),
             places,
             project,
             phase,
@@ -428,7 +424,7 @@ def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
         _field("owner", "Owner", owner_cell(s, item)),
         _field("due", "Due", due_cell(s, item)),
         _field("firm_due", "Firm due", firm_due_cell(s, item)),
-        _field("waits", "Waits on", waits_cell(s, item)),
+        _field("waits", "Waits on", waits_cell(s, item, item.doer_party_id)),
         _field("expect_by", "Expected", expected),
         *_date_fields(s, item),
         _field("target", "Target", day_cell(item.target, s.today)),

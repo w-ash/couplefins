@@ -234,7 +234,7 @@ class Flag:
 class Row:
     """One record in a table. ``group_key`` names its leaf group; ``meta`` is the
     phone's second line; ``cells`` holds a cell for each column it shows anything
-    in."""
+    in; ``can_complete`` says the reader may toggle its done state, either way."""
 
     id: UUID
     type: RowType

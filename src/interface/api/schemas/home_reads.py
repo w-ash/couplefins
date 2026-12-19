@@ -139,7 +139,8 @@ class FlagOut(Response):
 
 class RowOut(Response):
     """One record in a table; ``cells`` by column key; ``group_key`` names its leaf
-    group; ``meta`` is the phone's second line."""
+    group; ``meta`` is the phone's second line; ``can_complete`` says the reader may
+    toggle its done state, either way (done, or back to open)."""
 
     id: UUID
     ref: str | None = None
@@ -466,8 +467,8 @@ def _form(record: Record) -> ItemFormOut | PartyFormOut | PlaceFormOut | None:
 
 class RecordResponse(BaseModel):
     """One record for its panel or page (``record.Record``): ``done`` and
-    ``can_complete`` draw an item's mark, ``avatar`` a party's or a place's, ``color``
-    a phase's; ``form`` holds the raw values the existing forms edit; ``blockers`` and
+    ``can_complete`` draw an item's mark (``can_complete``: the reader may toggle its
+    done state, either way), ``avatar`` a party's or a place's, ``color`` a phase's; ``form`` holds the raw values the existing forms edit; ``blockers`` and
     ``places`` an item's links, with the record ids LinksForm ends."""
 
     id: UUID

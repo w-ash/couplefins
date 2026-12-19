@@ -23,11 +23,13 @@ from src.application.use_cases._shared.home_writes import CAPTURE
 from src.application.use_cases.home.cells import (
     PRIORITY_LABELS,
     Sheet,
+    ask_parts,
     decide_by_cell,
     decides_cell,
     doer_cell,
     due_cell,
     initials,
+    is_settled,
     owner_cell,
     progress_cell,
     project_cell,
@@ -42,7 +44,6 @@ from src.application.use_cases.home.first_view import (
     dotted,
     needs_you_lines,
     one_line,
-    party_name,
     unchecked_imports,
     who_chose,
 )
@@ -51,13 +52,16 @@ from src.application.use_cases.home.lists import (
     PROJECT_COLUMNS,
     TITLE_MIN,
     decision_spec,
+    due_col,
     key_of,
     phase_color,
     phase_group,
     priority_groups,
     project_row,
     project_spec,
+    status_col,
     task_spec,
+    who_col,
 )
 from src.application.use_cases.home.reads import HomeRead, read_home
 from src.application.use_cases.home.record_lists import (
@@ -336,9 +340,9 @@ async def home_outline(uow: UnitOfWorkProtocol, reader: UUID) -> Outline:
 _NEEDS_COLUMNS: Final = (
     col("check", "", "check", 36, 36),
     col("title", "What", "title", None, TITLE_MIN),
-    col("status", "Status", "status", 112, 96),
-    col("who", "Who", "who", 150, 120, 2),
-    col("when", "When", "date", 92, 80),
+    status_col(),
+    who_col(drop_rank=2),
+    due_col("when", "When"),
     col("why", "Why", "text", 200, 160),
     col("project", "Project", "text", 150, 120, 1),
     col("actions", "", "actions", 112, 112, align="end"),
@@ -413,13 +417,8 @@ def _to_do_why(s: Sheet, line: Line) -> str | None:
         return None
     if line.waits:
         return line.waits
-    party = item.waiting_on_party_id
-    if party is None:
-        return None
-    day = s.day(item.asked_on) if item.asked_on else None
-    if party == item.doer_party_id:
-        return f"Asked {day}" if day else None
-    return dotted(party_name(s.read, party), f"asked {day}" if day else None)
+    shown, asked = ask_parts(s, item, item.doer_party_id)
+    return dotted(shown.name if shown else None, asked) or None
 
 
 def _decide_why(s: Sheet, decision: Item) -> str | None:
@@ -699,7 +698,7 @@ def _party_choice(s: Sheet, party: Party) -> PickerChoice:
 
 async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
     """The choices the Home pickers offer: people, parties with their kind, places,
-    open projects, phases, priorities, and the items a blocker may name."""
+    open projects, phases, priorities, and the open items a blocker may name."""
     s = Sheet(await read_home(uow), reader)
     read = s.read
     live = _in_order(s, [i for i in read.items.values() if i.status != "merged"])
@@ -743,5 +742,6 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
                 project_id=p.id if (p := s.project(i)) else None,
             )
             for i in live
+            if not is_settled(i)
         ),
     )

@@ -538,20 +538,35 @@ def firm_due_cell(s: Sheet, item: Item) -> Cell:
     )
 
 
-def waits_cell(s: Sheet, item: Item) -> Cell:
+def waits_cell(s: Sheet, item: Item, who: UUID | None) -> Cell:
     """What a task or decision waits on: the first item it comes after, else the
-    party it waits on, with when that was asked."""
+    party it waits on, with when that was asked (``ask_parts``; ``who`` is the party
+    the row's Who cell shows). Never empty while it waits."""
     after = s.words.after(item)
     if after is not None:
         return item_cell(s, after, after=True)
     if item.waiting_on_party_id is None:
         return Cell()
-    asked = f"asked {s.day(item.asked_on)}" if item.asked_on else None
-    overdue = "waiting_overdue" in s.read.views[item.id].flags
-    return evolve(
-        party_cell(s, item.waiting_on_party_id, asked),
-        tone="warning" if overdue else None,
-    )
+    shown, asked = ask_parts(s, item, who)
+    if shown is not None:
+        return party_cell(s, shown.id, asked)
+    party = item.waiting_on_party_id
+    return Cell(text=asked, value=str(party), link=Link("party", party))
+
+
+def ask_parts(
+    s: Sheet, item: Item, who: UUID | None
+) -> tuple[Party | None, str | None]:
+    """A wait on a party, in words beside the row's Who (``who``, the party that cell
+    shows): the party, and when it was asked ("asked Dec 2"). The party is left out
+    only when the Who cell names it and there is an ask day to say ("Asked Dec 2").
+    Lateness is the status's and the date's to show."""
+    pid = item.waiting_on_party_id
+    party = s.read.parties.get(pid) if pid else None
+    day = s.day(item.asked_on) if item.asked_on else None
+    if day is not None and (party is None or party.id == who):
+        return None, f"Asked {day}"
+    return party, f"asked {day}" if day else None
 
 
 def project_cell(s: Sheet, item: Item) -> Cell:
@@ -585,8 +600,9 @@ def is_settled(item: Item) -> bool:
 
 
 def can_complete(item: Item) -> bool:
-    """An open task is marked done from its row."""
-    return item.type == "task" and item.status == "open"
+    """Whether the reader may toggle the item's done state from its mark, either way:
+    an open task to done, a done task back to open."""
+    return item.type == "task" and item.status in {"open", "done"}
 
 
 def progress_cell(s: Sheet, *projects: Item) -> Cell:
@@ -660,7 +676,7 @@ def project_waits_cell(s: Sheet, project: Item) -> Cell:
     if decision is not None:
         return item_cell(s, decision, "warning")
     waiting = next((i for i in live if i.waiting_on_party_id), None)
-    return waits_cell(s, waiting) if waiting else Cell()
+    return waits_cell(s, waiting, None) if waiting else Cell()
 
 
 def holds_cell(s: Sheet, project: Item) -> Cell:

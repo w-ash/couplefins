@@ -14,9 +14,10 @@ from src.application.use_cases.home.lists import (
     DASH,
     decision_spec,
     project_spec,
+    task_row,
     task_spec,
 )
-from src.application.use_cases.home.pages import needs_you
+from src.application.use_cases.home.pages import home_pickers, needs_you
 from src.application.use_cases.home.reads import read_home
 from src.application.use_cases.home.record import item_record, party_record
 from src.application.use_cases.home.record_lists import (
@@ -446,3 +447,113 @@ async def test_a_done_projects_primary_action_is_reopen() -> None:
     assert [
         a.key for a in item_record(s, ROOF, "projects", 0).actions if a.primary
     ] == ["add_step"]
+
+
+async def test_a_done_tasks_mark_reopens_it_and_its_record_sends_no_reopen() -> None:
+    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
+    dropped = make_item(title="Ask twice", parent_id=ROOF.id, status="dropped")
+    s = await _sheet((*ITEMS, done, dropped))
+    assert task_row(s, done, "done").can_complete is True
+    assert task_row(s, dropped, "done").can_complete is False
+    assert task_row(s, LATE, "done").can_complete is True
+    record = item_record(s, done, "tasks", 0)
+    assert record.can_complete is True
+    assert "reopen" not in {a.key for a in record.actions}
+
+
+async def test_pickers_offer_only_open_items_as_blockers() -> None:
+    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
+    final = make_item(
+        type="decision",
+        title="Gutters",
+        parent_id=ROOF.id,
+        pick="one",
+        status="final",
+        decided_by=str(ALICE.id),
+        owner_person_id=ALICE.id,
+    )
+    pickers = await home_pickers(_uow((*ITEMS, done, final)), ALICE.id)
+    titles = {i.title for i in pickers.items}
+    assert {"Roof", "Book a start date", "Colour", "Contractor"} <= titles
+    assert not {"Get quotes", "Gutters"} & titles
+
+
+async def test_who_status_due_and_waits_columns_have_one_width_on_every_list() -> None:
+    s = await _sheet()
+    specs = await _specs(s)
+    columns = [c for spec, _r in specs.values() for v in spec.views for c in v.columns]
+    columns += (await needs_you(_uow(), ALICE.id)).columns
+    widths = {(c.key, c.width) for c in columns if c.kind == "who"}
+    assert {w for _k, w in widths} == {176}
+    assert {c.width for c in columns if c.key == "status"} == {104}
+    assert {c.width for c in columns if c.key == "due"} == {120}
+    needs = {c.key: c.width for c in (await needs_you(_uow(), ALICE.id)).columns}
+    assert needs["when"] == 120, "Needs you's When holds the same days as Due"
+    tasks = _labels_widths(specs["tasks"][0].views[0].columns)
+    assert (tasks["status"], tasks["who"], tasks["due"], tasks["waits"]) == (
+        104,
+        176,
+        120,
+        240,
+    )
+
+
+def _labels_widths(columns: Sequence[Column]) -> dict[str, int | None]:
+    return {c.key: c.width for c in columns}
+
+
+async def test_a_task_done_by_and_waiting_on_one_firm_says_only_when_it_was_asked() -> (
+    None
+):
+    own = make_item(
+        title="Chase the quote",
+        parent_id=ROOF.id,
+        doer_party_id=SUMMIT.id,
+        waiting_on_party_id=SUMMIT.id,
+        asked_on=date(2026, 12, 15),
+        created_at=MADE,
+    )
+    s = await _sheet((*ITEMS, own))
+    spec, records = (await _specs(s))["tasks"]
+    read = _read(spec, records)
+    mine = _row(read, "Chase the quote").cells["waits"]
+    assert (mine.text, mine.detail, mine.avatar) == ("Asked Dec 15", None, None)
+    other = _row(read, "Fix the drip").cells["waits"]
+    assert (other.text, other.detail) == ("Summit Roofing", "asked Dec 15")
+
+
+async def test_waits_on_takes_no_tone_for_a_late_reply() -> None:
+    overdue = make_item(
+        title="Quote the gutters",
+        parent_id=ROOF.id,
+        waiting_on_party_id=SUMMIT.id,
+        asked_on=date(2026, 11, 20),
+        created_at=MADE,
+    )
+    s = await _sheet((*ITEMS, overdue))
+    spec, records = (await _specs(s))["tasks"]
+    row = _row(_read(spec, records), "Quote the gutters")
+    assert row.flags, "the overdue reply keeps its flag"
+    assert row.cells["waits"].tone is None
+
+
+async def test_a_project_row_names_the_party_its_task_waits_on() -> None:
+    shed = make_item(
+        type="project",
+        title="Shed",
+        parent_id=None,
+        owner_person_id=ALICE.id,
+        created_at=MADE,
+    )
+    quote = make_item(
+        title="Quote the shed",
+        parent_id=shed.id,
+        doer_party_id=SUMMIT.id,
+        waiting_on_party_id=SUMMIT.id,
+        asked_on=date(2026, 12, 15),
+        created_at=MADE,
+    )
+    s = await _sheet((*ITEMS, shed, quote))
+    spec, records = (await _specs(s))["projects"]
+    waits = _row(_read(spec, records), "Shed").cells["waits"]
+    assert (waits.text, waits.detail) == ("Summit Roofing", "asked Dec 15")
