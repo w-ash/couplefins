@@ -1,13 +1,22 @@
 """Full links to the app's pages, for replies read outside it (agents, chat)."""
 
 from typing import Final
+from uuid import UUID
 
 from src.config.settings import get_settings
 
 # The review page, where a person undoes an agent's change.
 REVIEW_PATH: Final = "/home/review"
-# The page that lists the parties and places.
-RECORDS_PATH: Final = "/home/records"
+
+
+def party_path(party_id: UUID) -> str:
+    """The party's page."""
+    return f"/home/people/{party_id}"
+
+
+def place_path(place_id: UUID) -> str:
+    """The place's page."""
+    return f"/home/places/{place_id}"
 
 
 def app_url(path: str) -> str:

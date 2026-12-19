@@ -53,10 +53,12 @@ from src.interface.api.schemas.types import Response
 
 
 class LinkOut(Response):
-    """A record a cell, row, or list entry opens."""
+    """A record a cell, row, or list entry opens; a list link (kind ``review``)
+    names the ``group`` it opens unfolded."""
 
     kind: LinkKind
     id: UUID
+    group: str | None = None
 
 
 class AvatarOut(Response):
@@ -103,14 +105,11 @@ class PickerOut(Response):
 
 class ActionOut(Response):
     """A button: ``key`` is from a fixed list the web maps to a write, on
-    ``target_id``, starting from ``defaults``; ``link`` and ``group`` are where a Look
-    goes and the group it opens."""
+    ``target_id``, starting from ``defaults``."""
 
     key: ActionKey
     label: str
     target_id: UUID | None = None
-    link: LinkOut | None = None
-    group: str | None = None
     primary: bool = False
     defaults: dict[str, str | None] = Field(default_factory=dict[str, str | None])
 
@@ -161,7 +160,8 @@ class RowOut(Response):
 
 
 class ColumnOut(Response):
-    """A column; ``width`` null takes the rest."""
+    """A column; ``width`` null takes the rest; ``grouped`` marks a column the
+    active grouping makes the same in every group."""
 
     key: str
     label: str
@@ -172,6 +172,7 @@ class ColumnOut(Response):
     hidden: bool
     sortable: bool
     drop_rank: int | None
+    grouped: bool
 
 
 class GroupOut(Response):
@@ -195,7 +196,6 @@ class GroupOut(Response):
 
 class EmptyOut(Response):
     title: str
-    hint: str | None
 
 
 class ViewOut(Response):
@@ -297,10 +297,9 @@ class SectionOut(Response):
 
 
 class NeedsYouResponse(Response):
-    """Needs you: its lead line, the import line, one set of columns, and the
-    sections with rows, in order."""
+    """Needs you: the import line, one set of columns, and the sections with rows,
+    in order."""
 
-    lead: str
     imported: str | None
     q: str | None
     columns: list[ColumnOut]
@@ -466,15 +465,19 @@ def _form(record: Record) -> ItemFormOut | PartyFormOut | PlaceFormOut | None:
 
 
 class RecordResponse(BaseModel):
-    """One record for its panel or page (``record.Record``): ``form`` holds the raw
-    values the existing forms edit; ``blockers`` and ``places`` an item's links,
-    with the record ids LinksForm ends."""
+    """One record for its panel or page (``record.Record``): ``done`` and
+    ``can_complete`` draw an item's mark, ``avatar`` a party's or a place's, ``color``
+    a phase's; ``form`` holds the raw values the existing forms edit; ``blockers`` and
+    ``places`` an item's links, with the record ids LinksForm ends."""
 
     id: UUID
     kind: RecordKind
     type: RecordType
     title: str
-    context: str
+    done: bool
+    can_complete: bool
+    avatar: AvatarOut | None
+    color: Color | None
     crumbs: list[CrumbOut]
     status: CellOut | None
     flags: list[FlagOut]
@@ -503,7 +506,10 @@ class RecordResponse(BaseModel):
             kind=record.kind,
             type=record.type,
             title=record.title,
-            context=record.context,
+            done=record.done,
+            can_complete=record.can_complete,
+            avatar=AvatarOut.model_validate(record.avatar) if record.avatar else None,
+            color=record.color,
             crumbs=[CrumbOut.model_validate(c) for c in record.crumbs],
             status=CellOut.model_validate(record.status) if record.status else None,
             flags=[FlagOut.model_validate(f) for f in record.flags],

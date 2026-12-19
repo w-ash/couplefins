@@ -1,17 +1,18 @@
 """The Agent changes list (``/home/review``): agents' writes, one page at a time.
 
 A row is one agent write (``by_write``), worded as the review words it
-(``review_words``). On your items holds the applied writes the reader reviews
+(``review_words``). Mine holds the applied writes the reader reviews
 (``reviews_agent_write``); All holds every agent write: applied, undone, or held
 before writes applied at once. A row offers Undo when the reader reviews it and
-nothing it set changed since; else it says why not: Changed since, Added (a party,
-place, or phase is never removed), Undone, or whose it is to undo.
+nothing it set changed since (the Now column then shows what it is); else it says
+why not where no other cell does: Added (a party, place, or phase is never removed),
+Undone, or whose it is to undo.
 
-The log of agent changes is long, so a page reads only its own writes: the write
-times from the cursor on, a chunk at a time, until the page is full, then the writes
-past each edge that share an agent run (``agent_runs``), so a run that folds is whole.
-Group counts and filter options cover the page; a view's count and the total are not
-given.
+The log of agent changes is long, so a page reads only its own writes, newest first:
+the write times from the cursor on, a chunk at a time, until the page is full, then
+the writes past each edge that share an agent run (``agent_runs``), so a run that
+folds is whole. Group counts and filter options cover the page; a view's count and
+the total are not given.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -23,7 +24,7 @@ from attrs import define, evolve, field
 
 from src.application.use_cases._shared.home_writes import ITEM
 from src.application.use_cases.home.cells import initials
-from src.application.use_cases.home.first_view import dotted, run_line
+from src.application.use_cases.home.first_view import dotted, one_line
 from src.application.use_cases.home.history import (
     LogWords,
     ReviewedWrite,
@@ -32,7 +33,7 @@ from src.application.use_cases.home.history import (
     log_words,
     review_words,
 )
-from src.application.use_cases.home.lists import DASH
+from src.application.use_cases.home.lists import DASH, TITLE_MIN
 from src.application.use_cases.home.table import (
     Action,
     Avatar,
@@ -76,8 +77,8 @@ AGENT: Final = "agent"
 # Write times read at once while a page fills.
 _CHUNK: Final = 200
 _COLUMNS: Final = (
-    col("title", "Record", "title", None, 280),
-    col("what", "What changed", "text", 240, 180),
+    col("title", "Record", "title", None, TITLE_MIN),
+    col("what", "Change", "text", 240, 180),
     col("now", "Now", "text", 140, 100),
     col("who", "By", "who", 150, 120, 3),
     col("source", "Source", "text", 180, 120, 1),
@@ -116,20 +117,19 @@ class Entry:
 
 @define(frozen=True, slots=True)
 class _Cursor:
-    """Where a page starts: after the write time ``at``, less the ``skip`` writes at
+    """Where a page starts: before the write time ``at``, less the ``skip`` writes at
     that time already shown. Written as ``<time>~<skip>``."""
 
-    newest_first: bool
     at: datetime | None = None
     skip: int = 0
 
     @classmethod
-    def parse(cls, text: str | None, newest_first: bool) -> _Cursor:
+    def parse(cls, text: str | None) -> _Cursor:
         if text is None:
-            return cls(newest_first)
+            return cls()
         at, _, skip = text.rpartition("~")
         try:
-            found = cls(newest_first, datetime.fromisoformat(at), int(skip))
+            found = cls(datetime.fromisoformat(at), int(skip))
         except ValueError:
             raise ValidationError(f"No cursor {text!r}") from None
         if found.at is None or found.at.tzinfo is None:
@@ -143,9 +143,7 @@ class _Cursor:
         seen = 0
         for e in kept:
             at = e.first.at
-            if self.at is not None and (
-                at > self.at if self.newest_first else at < self.at
-            ):
+            if self.at is not None and at > self.at:
                 continue
             if at == self.at:
                 seen += 1
@@ -163,10 +161,9 @@ class _Cursor:
 
 @define
 class _Window:
-    """The agent changes read for a page, by id."""
+    """The agent changes read for a page, newest first, by id."""
 
     uow: UnitOfWorkProtocol
-    newest_first: bool
     changes: dict[UUID, Change] = field(factory=dict[UUID, Change])
     # The farthest write time read so far.
     read_to: datetime | None = None
@@ -184,7 +181,7 @@ class _Window:
         changes; a time already read is not read again. The farthest time read, or
         None once the log ran out."""
         times = await self.uow.changes.change_times(
-            AGENT, bound, _CHUNK, newest_first=self.newest_first
+            AGENT, bound, _CHUNK, newest_first=True
         )
         fresh = [t for t in times if t != self.read_to]
         if not fresh:
@@ -193,34 +190,66 @@ class _Window:
         self.read_to = fresh[-1]
         return fresh[-1] if len(times) == _CHUNK else None
 
-    def _edge(self, far: bool) -> datetime:
+    def _edge(self, *, oldest: bool) -> datetime:
         times = [c.at for c in self.changes.values()]
-        return max(times) if far != self.newest_first else min(times)
+        return min(times) if oldest else max(times)
 
-    async def run_edges(self, cursor_at: datetime | None) -> None:
-        """Read past the far edge, and past the cursor, while an agent change lies
-        within ``RUN_GAP``, so every run that reaches the page is whole."""
+    async def run_edges(self, *, newer: bool) -> None:
+        """Read past the oldest change, and with ``newer`` past the newest, while an
+        agent change lies within ``RUN_GAP``, so every run that reaches the changes
+        read is whole."""
         if not self.changes:
             return
-        step = -RUN_GAP if self.newest_first else RUN_GAP
-        while await self._between(self._edge(far=True), self._edge(far=True) + step):
+        while await self._between(
+            self._edge(oldest=True), self._edge(oldest=True) - RUN_GAP
+        ):
             pass
-        if cursor_at is not None:
-            while await self._between(
-                self._edge(far=False), self._edge(far=False) - step
-            ):
-                pass
+        while newer and await self._between(
+            self._edge(oldest=False), self._edge(oldest=False) + RUN_GAP
+        ):
+            pass
 
     def writes(self) -> list[tuple[Change, ...]]:
         """The writes read to items, their dates, blockers, and places, and to
         parties, places, and phases, in the page's order. A capture's own change
         shows with the item it filed."""
-        ordered = sorted(
-            (c for c in self.changes.values() if c.record_kind in _REVIEWED),
-            key=lambda c: (c.at, str(c.record_id), str(c.id)),
-            reverse=self.newest_first,
+        return by_write(
+            _newest_first(
+                c for c in self.changes.values() if c.record_kind in _REVIEWED
+            )
         )
-        return by_write(ordered)
+
+
+def _newest_first(changes: Iterable[Change]) -> list[Change]:
+    """Changes newest first, one record's changes of one time together."""
+    return sorted(
+        changes, key=lambda c: (c.at, str(c.record_id), str(c.id)), reverse=True
+    )
+
+
+async def whole_runs(
+    uow: UnitOfWorkProtocol, changes: Iterable[Change]
+) -> list[Change]:
+    """``changes`` and the rest of every agent run among them, read past their edges
+    while a run goes on, newest first: each run whole, as Agent changes reads it."""
+    given = {c.id: c for c in changes}
+    window = _Window(uow, dict(given))
+    await window.run_edges(newer=True)
+    runs = agent_runs(window.changes.values())
+    touched = {runs[c] for c in given if c in runs}
+    return _newest_first(
+        c for c in window.changes.values() if c.id in given or runs.get(c.id) in touched
+    )
+
+
+def run_label(run: AgentRun) -> str:
+    """A folded run in words: its reason, else its token."""
+    return one_line(run.why) if run.why else run.key.token_name or _ANY_AGENT
+
+
+def run_group_key(run: AgentRun) -> str:
+    """The key of a run's group on Agent changes."""
+    return f"run:{run.key.token_name}:{run.key.start.isoformat()}"
 
 
 def _record(
@@ -263,19 +292,13 @@ def undo_cell(
     if reviewed is None:
         return Cell()
     if not reviewed.write.undoable:
-        return Cell(
-            text="Added",
-            tone="muted",
-            title="A record is never removed. Change it in its panel.",
-        )
+        return Cell(text="Added", tone="muted")
     if reviewed.write.moved:
-        return Cell(text="Changed since", tone="warning")
+        return Cell()
     if not entry.mine:
         item = items.get(first.record_id)
         owner = owner_of(item, items) if item else None
-        return Cell(
-            text=f"{words.person(owner) or 'The other'}'s to undo", tone="muted"
-        )
+        return Cell(text=f"{words.person(owner) or 'The other'}'s", tone="muted")
     return Cell(actions=(Action(key="undo", label="Undo", target_id=first.id),))
 
 
@@ -311,8 +334,8 @@ def when_groups(
         run = in_run.get(entry.first.id)
         if run is not None:
             found[entry.first.id] = Group(
-                key=f"run:{run.key.token_name}:{run.key.start.isoformat()}",
-                label=run_line(run),
+                key=run_group_key(run),
+                label=run_label(run),
                 color="warning",
                 meta=_run_meta(words, run),
                 folded=True,
@@ -336,10 +359,11 @@ def review_spec(
     items: Mapping[UUID, Item],
     reviewed: Mapping[UUID, ReviewedWrite],
     when: Mapping[UUID, Group],
+    reader: str,
 ) -> ListSpec[Entry]:
-    """Agent changes over the writes read. ``reviewed`` holds the page's writes in
-    words, with what each set that changed since; ``when`` each write's group by
-    when."""
+    """Agent changes over the writes read, for the reader (by name). ``reviewed``
+    holds the page's writes in words, with what each set that changed since; ``when``
+    each write's group by when."""
 
     def name_of(entry: Entry) -> str:
         return _record(words, items, entry.first)[0]
@@ -380,7 +404,7 @@ def review_spec(
             meta=dotted(entry.words, day_of(first.at, words.now)),
         )
 
-    def view(key: str, label: str, mine: bool, empty: Empty) -> View[Entry]:
+    def view(key: str, label: str, mine: bool, empty: str) -> View[Entry]:
         return View(
             key=key,
             label=label,
@@ -388,43 +412,20 @@ def review_spec(
             sort="newest",
             group="when",
             columns=_COLUMNS,
-            empty=empty,
+            empty=Empty(title=empty),
         )
 
     return ListSpec(
         kind="review",
         views=(
-            view(
-                "mine",
-                "On your items",
-                True,
-                Empty(
-                    title="No agent has changed your items.",
-                    hint="Agents' changes apply at once and show here, each with an "
-                    "Undo.",
-                ),
-            ),
-            view(
-                "all",
-                "All",
-                False,
-                Empty(
-                    title="No agent has made a change yet.",
-                    hint="Give an agent a token in Settings, and its changes show here.",
-                ),
-            ),
+            view("mine", "Mine", True, f"No agent changes on {reader}'s items"),
+            view("all", "All", False, "No agent changes"),
         ),
         sorts=(
             Sort(
                 key="newest",
                 label="Newest first",
                 direction="descending",
-                value=lambda e: e.first.at,
-            ),
-            Sort(
-                key="oldest",
-                label="Oldest first",
-                direction="ascending",
                 value=lambda e: e.first.at,
             ),
         ),
@@ -439,7 +440,7 @@ def review_spec(
             ),
             GroupBy(
                 key="who",
-                label="Agent",
+                label="By",
                 of=lambda e: e.first.token_name or _ANY_AGENT,
                 groups=_named_groups,
             ),
@@ -449,7 +450,7 @@ def review_spec(
         filters=(
             Filter(
                 key="who",
-                label="Agent",
+                label="By",
                 values=lambda e: [Option(t, t)] if (t := e.first.token_name) else [],
             ),
             Filter(
@@ -464,11 +465,6 @@ def review_spec(
         row=row,
         search=lambda e: folded(
             name_of(e), e.words, e.first.token_name, e.first.source, e.first.why
-        ),
-        searched=Empty(
-            title='No change matches "{q}".',
-            hint="Search looks at the record, what changed, the agent, the source and "
-            "the why.",
         ),
     )
 
@@ -489,11 +485,12 @@ async def review_list(
 ) -> ListRead:
     """One page of agent changes for the reader, by the rule in the module's
     docstring."""
-    cursor = _Cursor.parse(params.cursor, (params.sort or "newest") != "oldest")
+    cursor = _Cursor.parse(params.cursor)
     items = {i.id: i for i in await uow.items.list_all()}
     words = await log_words(uow, list(items.values()))
-    probe = review_spec(words, items, {}, {})
-    window = _Window(uow, cursor.newest_first)
+    name = words.person(reader) or "The other"
+    probe = review_spec(words, items, {}, {}, name)
+    window = _Window(uow)
 
     def shown() -> tuple[list[Entry], list[Entry]]:
         """Every write read, and those of the page on that the request keeps."""
@@ -504,7 +501,7 @@ async def review_list(
     while (bound := await window.read_on(bound)) is not None:
         if len(shown()[1]) > params.limit:
             break
-    await window.run_edges(cursor.at)
+    await window.run_edges(newer=cursor.at is not None)
     entries, kept = shown()
     page = kept[: params.limit]
     now = RecordsNow(uow, batch=True)
@@ -515,7 +512,11 @@ async def review_list(
     }
     in_view = matching(probe, entries, evolve(params, q=None, filters=()))
     spec = review_spec(
-        words, items, reviewed, when_groups(words, in_view, window.changes.values())
+        words,
+        items,
+        reviewed,
+        when_groups(words, in_view, window.changes.values()),
+        name,
     )
     read = run_list(spec, page, evolve(params, cursor=None, limit=max(len(page), 1)))
     return evolve(

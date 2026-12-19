@@ -255,7 +255,7 @@ class TestMoves:
                 "parent": w.refs["Shed"],
                 "was": {"type": "task", "parent": w.refs["Fence"]},
                 "cleared": {"position": "3"},
-                "url": f"/home/projects/{w.ids['Shed']}#item-{w.ids['Set posts']}",
+                "url": f"/home/tasks/{w.ids['Set posts']}",
                 "undo_url": "/home/review",
             }
             assert (await w.item("Set posts"))["parent_id"] == w.ids["Shed"]

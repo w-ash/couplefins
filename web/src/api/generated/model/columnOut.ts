@@ -8,7 +8,8 @@ import type { CellKind } from './cellKind.ts';
 import type { ColumnOutAlign } from './columnOutAlign.ts';
 
 /**
- * A column; ``width`` null takes the rest.
+ * A column; ``width`` null takes the rest; ``grouped`` marks a column the
+ * active grouping makes the same in every group.
  */
 export interface ColumnOut {
   key: string;
@@ -20,4 +21,5 @@ export interface ColumnOut {
   hidden: boolean;
   sortable: boolean;
   drop_rank: number | null;
+  grouped: boolean;
 }

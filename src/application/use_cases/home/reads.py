@@ -163,8 +163,7 @@ async def read_home(uow: UnitOfWorkProtocol, now: datetime | None = None) -> Hom
 
 async def item_link(uow: UnitOfWorkProtocol, item_id: UUID) -> str:
     """The path where the item opens on the Home pages (``item_path``)."""
-    items = {i.id: i for i in await uow.items.list_all()}
-    return item_path(items[item_id], items)
+    return item_path(await require_item(uow, item_id))
 
 
 async def find_item(uow: UnitOfWorkProtocol, key: str) -> Item:

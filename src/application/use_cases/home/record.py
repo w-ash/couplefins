@@ -1,20 +1,21 @@
 """One record for its panel or page (``GET /home/{kind}/{id}``): an item, a party, a
 place, or a phase, in words.
 
-A record carries its breadcrumb (from the general to the specific: an item's phase,
-project, and the items above it; a party's or a place's chain of what it is part of),
-its title, a line that says what kind of record it is and where, its status and flags,
-the actions a person takes on it, its fields as cells, its notes, its lists of related
-records, how many entries its history holds, and the raw values the forms edit. A
-decision adds its pick, its options, and the tree of the work under it.
+A record carries its breadcrumb (from the general to the specific, the record left
+out: the items above an item; a party's or a place's chain of what it is part of), its
+title, its mark (whether it is done and can be marked done, its avatar, its color), its
+status and flags, the actions a person takes on it, its fields as cells, its notes, its
+lists of related records, how many entries its history holds, and the raw values the
+forms edit. A decision adds its pick, its options, and the tree of the work under it.
 
-The actions are keys from a fixed list the web maps to a write: ``reopen``,
-``yes``, ``no``, ``chased`` (the ask was made again today), ``choose``, ``confirm``,
-``reopen_choice``, ``change``, ``dates``, ``links``, ``move``, ``merge``,
-``add_step``, ``add_option``, ``add_task``, ``add_place``, and ``history``.
+The actions are keys from a fixed list the web maps to a write: ``reopen``, ``yes``,
+``no``, ``chased`` (the ask was made again today), ``choose``, ``confirm``,
+``reopen_choice``, ``change``, ``dates``, ``links``, ``add_step``, ``add_decision``,
+``add_option``, ``add_task``, ``add_place``, and ``history``. One action is primary:
+the answer to a proposal (Yes, with No beside it), else the likeliest next step.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Final, Literal, get_args
 from uuid import UUID
 
@@ -24,6 +25,7 @@ from src.application.use_cases.home.cells import (
     PARTY_KINDS,
     PICK_LABELS,
     Sheet,
+    can_complete,
     changed_cell,
     day_cell,
     decide_by_cell,
@@ -33,36 +35,39 @@ from src.application.use_cases.home.cells import (
     due_cell,
     firm_due_cell,
     health_cell,
+    is_settled,
+    next_step_cell,
     owner_cell,
     party_cell,
     passed,
     phase_cell,
+    places_cell,
     priority_cell,
     progress_cell,
+    project_cell,
     status_cell,
     target_cell,
     waiting_work_cell,
     waits_cell,
 )
-from src.application.use_cases.home.first_view import DATE_LABELS, count_of, dotted
-from src.application.use_cases.home.history import (
-    TYPE_WORDS,
-    read_words,
-    word_history,
-)
+from src.application.use_cases.home.first_view import DATE_LABELS, chose, count_of
+from src.application.use_cases.home.history import read_words, word_history
 from src.application.use_cases.home.lists import (
     is_now,
-    phase_words,
+    key_of,
+    phase_color,
+    project_steps,
     status_key,
 )
-from src.application.use_cases.home.reads import read_home
+from src.application.use_cases.home.reads import SETTLED, read_home
+from src.application.use_cases.home.record_lists import place_avatar
 from src.application.use_cases.home.table import (
     Action,
     Avatar,
     Cell,
+    Color,
     Flag,
     Link,
-    ListKind,
     More,
     RecordType,
     Tone,
@@ -93,8 +98,8 @@ _ITEM_TYPES: Final = {
     "decisions": "decision",
     "options": "option",
 }
-# The rows a record's list shows before it links to the rest.
-LIST_MAX: Final = 10
+# The steps a project's record shows before it links to the rest.
+_STEPS_MAX: Final = 7
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -122,8 +127,8 @@ class ListEntry:
 
 @define(frozen=True, slots=True, kw_only=True)
 class RecordList:
-    """Related records, cut at ``LIST_MAX`` with a link to the rest (``more``), and
-    the words for none (``empty``)."""
+    """Related records, cut with a link to the rest (``more``), and the words for
+    none (``empty``)."""
 
     key: str
     title: str
@@ -179,11 +184,13 @@ class ItemForm:
 
 @define(frozen=True, slots=True, kw_only=True)
 class Record:
+    """One record. ``done`` and ``can_complete`` draw an item's mark, ``avatar`` a
+    party's or a place's, ``color`` a phase's."""
+
     id: UUID
     kind: RecordKind
     type: RecordType
     title: str
-    context: str
     crumbs: tuple[Crumb, ...]
     status: Cell | None
     flags: tuple[Flag, ...]
@@ -193,6 +200,10 @@ class Record:
     lists: tuple[RecordList, ...]
     history_count: int
     form: ItemForm | Party | Place | None
+    done: bool = False
+    can_complete: bool = False
+    avatar: Avatar | None = None
+    color: Color | None = None
     blockers: tuple[Linked, ...] = ()
     places: tuple[Linked, ...] = ()
     pick: str | None = None
@@ -220,57 +231,79 @@ def entry(s: Sheet, item: Item) -> ListEntry:
         link=s.link(item),
         title=item.title,
         type=item.type,
-        done=item.is_resolved,
+        done=is_settled(item),
         status=status_cell(s, item),
     )
 
 
-def cut(
-    key: str,
-    title: str,
-    entries: Sequence[ListEntry],
-    empty: str | None,
-    more: tuple[ListKind, str, UUID] | None = None,
+def listed(
+    key: str, title: str, entries: Sequence[ListEntry], empty: str | None = None
 ) -> RecordList:
-    """A list, cut at ``LIST_MAX``; the rest open as the Home list ``more`` names
-    (its kind, and the record its query names)."""
-    rest = len(entries) - LIST_MAX
-    return RecordList(
-        key=key,
-        title=title,
-        entries=tuple(entries[:LIST_MAX]),
-        more=More(
-            label=f"All {len(entries)}", list=more[0], query={more[1]: str(more[2])}
-        )
-        if more and rest > 0
-        else None,
-        empty=empty,
+    """A list, whole: one is cut only where a Home list returns exactly the rest."""
+    return RecordList(key=key, title=title, entries=tuple(entries), empty=empty)
+
+
+def shown(*lists: RecordList) -> tuple[RecordList, ...]:
+    """The lists with entries, or with words for none."""
+    return tuple(x for x in lists if x.entries or x.empty)
+
+
+def party_entry(s: Sheet, party: Party) -> ListEntry:
+    return ListEntry(
+        link=Link("party", party.id),
+        title=party.name,
+        type="party",
+        avatar=s.party_avatar(party),
     )
+
+
+def place_entry(place: Place) -> ListEntry:
+    return ListEntry(
+        link=Link("place", place.id),
+        title=place.name,
+        type="place",
+        avatar=place_avatar(place),
+    )
+
+
+def by_project(s: Sheet, items: Iterable[Item]) -> list[RecordList]:
+    """The items in one list per project, keyed by the project's id, in order."""
+    found: dict[Item | None, list[Item]] = {}
+    for item in sorted(items, key=lambda i: s.order.get(i.id, 0)):
+        found.setdefault(s.project(item), []).append(item)
+    return [
+        listed(
+            key_of(project.id if project else None),
+            project.title if project else "No project",
+            [entry(s, i) for i in work],
+        )
+        for project, work in found.items()
+    ]
 
 
 # -- Items --------------------------------------------------------------------------
 
 
 def _crumbs(s: Sheet, item: Item) -> tuple[Crumb, ...]:
-    """The item's phase, then the items above it, from the top."""
-    above = list(reversed(ancestors(item, s.read.items)))
-    phase = s.phase(item)
-    return (
-        *((Crumb(words=phase.name, link=Link("phase", phase.id)),) if phase else ()),
-        *(Crumb(words=a.title, link=s.link(a)) for a in above),
-    )
+    """The items above the item, from the top."""
+    above = reversed(ancestors(item, s.read.items))
+    return tuple(Crumb(words=a.title, link=s.link(a)) for a in above)
 
 
-def _context(s: Sheet, item: Item) -> str:
-    """What kind of item it is, and where: "Task in Roof · Move-in"."""
-    project = s.project(item)
-    phase = s.phase(item)
-    where = (
-        f"{TYPE_WORDS[item.type]} in {project.title}"
-        if project and project != item
-        else TYPE_WORDS[item.type]
+def _add(key: Literal["add_step", "add_decision", "add_option"], item: Item) -> Action:
+    """An Add of a step of the item, of the type the key names."""
+    label, kind = {
+        "add_step": ("Add step", "task"),
+        "add_decision": ("Add decision", "decision"),
+        "add_option": ("Add option", "option"),
+    }[key]
+    return Action(
+        key=key,
+        label=label,
+        target_id=item.id,
+        primary=key == "add_step" and item.status in UNFINISHED_STATUSES,
+        defaults={"parent_id": str(item.id), "type": kind},
     )
-    return dotted(where, phase.name if phase else None)
 
 
 def _item_actions(s: Sheet, item: Item) -> tuple[Action, ...]:
@@ -279,63 +312,50 @@ def _item_actions(s: Sheet, item: Item) -> tuple[Action, ...]:
     key = status_key(s, item)
     if item.status == "proposed":
         found += [
-            Action(key="yes", label="Say yes", target_id=item.id, primary=True),
-            Action(key="no", label="Say no", target_id=item.id),
+            Action(key="yes", label="Yes", target_id=item.id, primary=True),
+            Action(key="no", label="No", target_id=item.id),
         ]
-    elif item.type == "task" and item.status in {"done", "dropped"}:
-        found.append(Action(key="reopen", label="Reopen", target_id=item.id))
-    if item.type == "decision" and item.status in UNFINISHED_STATUSES:
+    if item.type in {"task", "project"} and item.status in {"done", "dropped"}:
         found.append(
             Action(
-                key="choose", label="Record a choice", target_id=item.id, primary=True
+                key="reopen",
+                label="Reopen",
+                target_id=item.id,
+                primary=item.type == "project",
             )
+        )
+    if item.type == "decision" and item.status in UNFINISHED_STATUSES:
+        found.append(
+            Action(key="choose", label="Choose", target_id=item.id, primary=True)
         )
     if key == "your_move":
         found.append(
             Action(key="confirm", label="Confirm", target_id=item.id, primary=True)
         )
-    if item.type == "decision" and item.status in {"decided", "final"}:
-        found.append(
-            Action(key="reopen_choice", label="Reopen the choice", target_id=item.id)
-        )
+    if item.type == "decision" and item.status in SETTLED:
+        found.append(Action(key="reopen_choice", label="Reopen", target_id=item.id))
     if item.waiting_on_party_id and item.status in UNFINISHED_STATUSES:
         found.append(
             Action(
                 key="chased",
                 label="Chased today",
                 target_id=item.id,
+                primary=item.type == "task"
+                and "waiting_overdue" in s.read.views[item.id].flags,
                 defaults={"asked_on": s.today.isoformat()},
             )
         )
+    if item.type == "project":
+        found += [_add("add_step", item), _add("add_decision", item)]
     found.append(Action(key="change", label="Change", target_id=item.id))
     if item.type != "option":
         found += [
             Action(key="dates", label="Dates", target_id=item.id),
             Action(key="links", label="Comes after and places", target_id=item.id),
         ]
-    if item.type == "project":
-        found.append(
-            Action(
-                key="add_step",
-                label="Add a step",
-                target_id=item.id,
-                defaults={"parent_id": str(item.id), "type": "task"},
-            )
-        )
     if item.type == "decision":
-        found.append(
-            Action(
-                key="add_option",
-                label="Add an option",
-                target_id=item.id,
-                defaults={"parent_id": str(item.id), "type": "option"},
-            )
-        )
-    found += [
-        Action(key="move", label="Move", target_id=item.id),
-        Action(key="merge", label="Merge into...", target_id=item.id),
-        Action(key="history", label="History", target_id=item.id),
-    ]
+        found.append(_add("add_option", item))
+    found.append(Action(key="history", label="History", target_id=item.id))
     return tuple(found)
 
 
@@ -353,39 +373,45 @@ def _date_fields(s: Sheet, item: Item) -> list[Field | None]:
 
 def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
     view = s.read.views[item.id]
-    places = s.places_of.get(item.id, [])
-    common = (
-        _field("places", "Places", _text(", ".join(p.name for p in places))),
-        _field(
-            "phase", "Phase", phase_cell(s.phase(item), editable=item.type == "project")
-        ),
-        _field("changed", "Last change", changed_cell(s, item)),
+    places = _field("places", "Places", places_cell(s, item))
+    project = _field("project", "Project", project_cell(s, item))
+    phase = _field(
+        "phase", "Phase", phase_cell(s.phase(item), editable=item.type == "project")
     )
+    changed = _field("changed", "Changed", changed_cell(s, item))
     if item.type == "project":
         return _fields(
-            _field("owner", "Owner", owner_cell(s, item)),
+            _field("owner", "Who", owner_cell(s, item)),
+            phase,
             _field("priority", "Priority", priority_cell(item)),
-            _field("target", "Target", target_cell(s, item)),
+            _field("target", "Due", target_cell(s, item)),
+            _field("progress", "Progress", progress_cell(s, item)),
+            _field("next", "Next", next_step_cell(s, item)),
             _field("forecast", "Forecast", day_cell(view.forecast, s.today)),
             _field("health", "Health", health_cell(s, item)),
-            _field("progress", "Progress", progress_cell(s, item)),
-            *common,
+            places,
+            changed,
         )
     if item.type == "decision":
+        answer = chose(s.words, item) if item.status in SETTLED else None
         return _fields(
-            _field("who", "Who decides", decides_cell(s, item)),
-            _field("owner", "Owner", owner_cell(s, item)),
-            _field("decide_by", "Decide by", decide_by_cell(s, item)),
+            _field("answer", "Chosen", _text(answer)),
             _field(
-                "decided",
-                "Decided",
-                decided_cell(s, item) if item.is_resolved else Cell(),
+                "outcome",
+                "Outcome",
+                _text(item.outcome if item.outcome != answer else None),
             ),
-            _field("pick", "Pick", _text(PICK_LABELS.get(item.pick or ""))),
-            _field("outcome", "Outcome", _text(item.outcome)),
+            _field("decided", "Decided", decided_cell(s, item)),
+            _field("who", "Who", decides_cell(s, item)),
+            _field("owner", "Owner", owner_cell(s, item)),
+            _field("decide_by", "Due", decide_by_cell(s, item)),
             _field("waiting_work", "Tasks waiting", waiting_work_cell(s, item)),
-            _field("waits", "Comes after", waits_cell(s, item)),
-            *common,
+            _field("waits", "Waits on", waits_cell(s, item)),
+            places,
+            project,
+            phase,
+            _field("pick", "Pick", _text(PICK_LABELS.get(item.pick or ""))),
+            changed,
         )
     expected = (
         day_cell(item.expect_by, s.today, late=passed(s, item, item.expect_by))
@@ -398,7 +424,7 @@ def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
         else Cell()
     )
     return _fields(
-        _field("who", "Who does it", doer_cell(s, item)),
+        _field("who", "Who", doer_cell(s, item)),
         _field("owner", "Owner", owner_cell(s, item)),
         _field("due", "Due", due_cell(s, item)),
         _field("firm_due", "Firm due", firm_due_cell(s, item)),
@@ -416,8 +442,47 @@ def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
                 else None
             ),
         ),
-        *common,
+        places,
+        project,
+        phase,
+        changed,
     )
+
+
+def _project_lists(s: Sheet, project: Item) -> tuple[RecordList, ...]:
+    """A project's steps, the first few with the rest on its tasks list, then the
+    people and firms and the places of its open work."""
+    read = s.read
+    steps = project_steps(s, project)
+    work = [project, *s.live_under(project)]
+    parties = {
+        p.id: p
+        for i in work
+        for pid in (i.doer_party_id, i.waiting_on_party_id)
+        if pid and (p := read.parties.get(pid)) is not None
+    }
+    places = {p.id: p for i in work for p in s.places_of.get(i.id, ())}
+    return (
+        RecordList(
+            key="steps",
+            title="Steps",
+            entries=tuple(entry(s, i) for i in steps[:_STEPS_MAX]),
+            more=More(label="See all", list="tasks", query={"project": str(project.id)})
+            if len(steps) > _STEPS_MAX
+            else None,
+            empty="No steps",
+        ),
+        listed(
+            "parties",
+            "People and firms",
+            [party_entry(s, p) for p in _by_name(parties.values())],
+        ),
+        listed("places", "Places", [place_entry(p) for p in _by_name(places.values())]),
+    )
+
+
+def _by_name[R: (Party, Place)](records: Iterable[R]) -> list[R]:
+    return sorted(records, key=lambda r: r.name.casefold())
 
 
 def _item_lists(s: Sheet, item: Item) -> tuple[RecordList, ...]:
@@ -432,26 +497,19 @@ def _item_lists(s: Sheet, item: Item) -> tuple[RecordList, ...]:
         for b in home.blocked_by(item.id)
         if b.item_id in s.read.items
     ]
-    found: list[RecordList] = []
-    if item.type == "project":
-        steps = sorted(
-            (i for i in home.children(item.id) if i.status != "merged"),
-            key=lambda i: s.order.get(i.id, 0),
-        )
-        found.append(
-            cut(
-                "steps",
-                "Steps",
-                [entry(s, i) for i in steps],
-                "No steps yet.",
-                ("tasks", "project", item.id),
-            )
-        )
-    found += [
-        cut("after", "Comes after", [entry(s, i) for i in after], None),
-        cut("blocks", "Blocks", [entry(s, i) for i in blocks], None),
-    ]
-    return tuple(f for f in found if f.entries or f.empty)
+    places = s.places_of.get(item.id, [])
+    return shown(
+        *(_project_lists(s, item) if item.type == "project" else ()),
+        listed("after", "Comes after", [entry(s, i) for i in after]),
+        listed("blocks", "Blocks", [entry(s, i) for i in blocks]),
+        listed(
+            "places",
+            "Places",
+            [place_entry(p) for p in places]
+            if item.type == "task" and len(places) > 1
+            else [],
+        ),
+    )
 
 
 def _decision_parts(s: Sheet, decision: Item) -> tuple[tuple[OptionLine, ...], Tree]:
@@ -500,7 +558,6 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
         kind=kind,
         type=item.type,
         title=item.title,
-        context=_context(s, item),
         crumbs=_crumbs(s, item),
         status=status_cell(s, item),
         flags=s.flags(item),
@@ -512,6 +569,8 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
         form=ItemForm(
             item=item, dates=tuple(read.home.dates.get(item.id, {}).values())
         ),
+        done=is_settled(item),
+        can_complete=can_complete(item),
         blockers=tuple(
             Linked(
                 record_id=b.id,
@@ -558,33 +617,27 @@ def _parent(record: Party | Place) -> UUID:
     return found or record.id
 
 
-def party_record(s: Sheet, party: Party, history: int) -> Record:
-    read = s.read
-    open_items = [
+def _open_work(s: Sheet) -> list[Item]:
+    return [
         i
-        for i in read.items.values()
+        for i in s.read.items.values()
         if i.status in UNFINISHED_STATUSES and i.type != "option"
     ]
-    does = sorted(
-        (i for i in open_items if i.doer_party_id == party.id),
-        key=lambda i: s.order.get(i.id, 0),
-    )
-    waits = sorted(
-        (i for i in open_items if i.waiting_on_party_id == party.id),
-        key=lambda i: s.order.get(i.id, 0),
-    )
+
+
+def party_record(s: Sheet, party: Party, history: int) -> Record:
+    read = s.read
+    work = [
+        i for i in _open_work(s) if party.id in {i.doer_party_id, i.waiting_on_party_id}
+    ]
     parties = dict(read.parties)
-    members = sorted(
-        (p for p in parties.values() if p.member_of_id == party.id),
-        key=lambda p: p.name.casefold(),
-    )
+    members = _by_name(p for p in parties.values() if p.member_of_id == party.id)
     person = read.names.get(party.person_id) if party.person_id else None
     return Record(
         id=party.id,
         kind="parties",
         type="party",
         title=party.name,
-        context=dotted(PARTY_KINDS[party.kind], party.trade),
         crumbs=tuple(
             Crumb(words=p.name, link=Link("party", p.id))
             for p in _chain(party, parties, party.member_of_id)
@@ -595,7 +648,7 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
             Action(key="change", label="Change", target_id=party.id, primary=True),
             Action(
                 key="add_task",
-                label="Add a task for them",
+                label="Add task",
                 target_id=party.id,
                 defaults={"doer_party_id": str(party.id)},
             ),
@@ -606,78 +659,37 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
             _field("trade", "Trade", _text(party.trade)),
             _field("other_names", "Other names", _text(", ".join(party.other_names))),
             _field("member_of", "Part of", party_cell(s, party.member_of_id)),
-            _field("reach_by", "Reach them through", party_cell(s, party.reach_by_id)),
+            _field("reach_by", "Reach by", party_cell(s, party.reach_by_id)),
             _field("referred_by", "Referred by", party_cell(s, party.referred_by_id)),
             _field("license", "License", _text(party.license)),
             _field("person", "Is one of us", _text(person)),
         ),
         notes=None,
-        lists=tuple(
-            x
-            for x in (
-                cut(
-                    "does",
-                    "Does",
-                    [entry(s, i) for i in does],
-                    "No open work.",
-                    ("tasks", "party", party.id),
-                ),
-                cut(
-                    "waits",
-                    "We wait on them for",
-                    [entry(s, i) for i in waits],
-                    None,
-                    ("tasks", "party", party.id),
-                ),
-                cut(
-                    "members",
-                    "Members",
-                    [
-                        ListEntry(
-                            link=Link("party", p.id),
-                            title=p.name,
-                            type="party",
-                            avatar=s.party_avatar(p),
-                        )
-                        for p in members
-                    ],
-                    None,
-                ),
-            )
-            if x.entries or x.empty
+        lists=shown(
+            *by_project(s, work),
+            listed("members", "Members", [party_entry(s, p) for p in members]),
         ),
         history_count=history,
         form=party,
+        avatar=s.party_avatar(party),
     )
 
 
 def place_record(s: Sheet, place: Place, history: int) -> Record:
     read = s.read
     places = dict(read.places)
-    inside = sorted(
-        (p for p in places.values() if p.part_of_id == place.id),
-        key=lambda p: p.name.casefold(),
-    )
-    here = sorted(
-        (
-            i
-            for i in read.items.values()
-            if i.status in UNFINISHED_STATUSES
-            and any(p.id == place.id for p in s.places_of.get(i.id, ()))
-        ),
-        key=lambda i: s.order.get(i.id, 0),
-    )
+    inside = _by_name(p for p in places.values() if p.part_of_id == place.id)
+    here = [
+        i
+        for i in _open_work(s)
+        if any(p.id == place.id for p in s.places_of.get(i.id, ()))
+    ]
+    parent = places.get(place.part_of_id) if place.part_of_id else None
     return Record(
         id=place.id,
         kind="places",
         type="place",
         title=place.name,
-        context=dotted(
-            "Place",
-            parent.name
-            if place.part_of_id and (parent := places.get(place.part_of_id))
-            else None,
-        ),
         crumbs=tuple(
             Crumb(words=p.name, link=Link("place", p.id))
             for p in _chain(place, places, place.part_of_id)
@@ -688,7 +700,7 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
             Action(key="change", label="Change", target_id=place.id, primary=True),
             Action(
                 key="add_place",
-                label="Add a place inside it",
+                label="Add place",
                 target_id=place.id,
                 defaults={"part_of_id": str(place.id)},
             ),
@@ -703,36 +715,20 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
                     value=str(parent.id),
                     link=Link("place", parent.id),
                 )
-                if place.part_of_id and (parent := places.get(place.part_of_id))
+                if parent
                 else Cell(),
             ),
             _field("other_names", "Other names", _text(", ".join(place.other_names))),
+            _field("area", "Area", _text(place.area_key)),
         ),
         notes=None,
-        lists=tuple(
-            x
-            for x in (
-                cut(
-                    "work",
-                    "Work here",
-                    [entry(s, i) for i in here],
-                    "No open work here.",
-                    ("tasks", "place", place.id),
-                ),
-                cut(
-                    "inside",
-                    "Inside it",
-                    [
-                        ListEntry(link=Link("place", p.id), title=p.name, type="place")
-                        for p in inside
-                    ],
-                    None,
-                ),
-            )
-            if x.entries or x.empty
+        lists=shown(
+            listed("inside", "Inside it", [place_entry(p) for p in inside]),
+            *by_project(s, here),
         ),
         history_count=history,
         form=place,
+        avatar=place_avatar(place),
     )
 
 
@@ -751,7 +747,6 @@ def phase_record(s: Sheet, phase: Phase, history: int) -> Record:
         kind="phases",
         type="phase",
         title=phase.name,
-        context=dotted("Phase", phase_words(phase, s.today)),
         crumbs=(),
         status=Cell(text="Now", tone="primary") if now else None,
         flags=(),
@@ -759,19 +754,17 @@ def phase_record(s: Sheet, phase: Phase, history: int) -> Record:
         fields=_fields(
             _field("starts_on", "Starts", day_cell(phase.starts_on, s.today)),
             _field("ends_on", "Ends", day_cell(phase.ends_on, s.today)),
+            _field("progress", "Progress", progress_cell(s, *projects)),
         ),
         notes=None,
         lists=(
-            cut(
-                "projects",
-                "Projects",
-                [entry(s, p) for p in projects],
-                "No project is in this phase.",
-                ("projects", "phase", phase.id),
+            listed(
+                "projects", "Projects", [entry(s, p) for p in projects], "No projects"
             ),
         ),
         history_count=history,
         form=None,
+        color=phase_color(s, phase.id),
     )
 
 

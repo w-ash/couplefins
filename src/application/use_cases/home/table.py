@@ -27,14 +27,13 @@ if TYPE_CHECKING:
 
 # A cell's tone, as the web's ToneBadge draws it.
 type Tone = Literal["primary", "warning", "destructive", "muted"]
-type AvatarTone = Literal["person_0", "person_1", "both", "firm", "agent"]
+type AvatarTone = Literal["person_0", "person_1", "both", "firm", "agent", "place"]
 type CellKind = Literal[
     "check",
     "title",
     "status",
     "who",
     "date",
-    "link",
     "text",
     "count",
     "progress",
@@ -90,9 +89,8 @@ type ActionKey = Literal[
     "change",
     "dates",
     "links",
-    "move",
-    "merge",
     "add_step",
+    "add_decision",
     "add_option",
     "add_task",
     "add_place",
@@ -100,7 +98,6 @@ type ActionKey = Literal[
     "file",
     "dismiss",
     "undo",
-    "look",
 ]
 
 NEUTRAL: Final = "neutral"
@@ -121,10 +118,12 @@ def chart(n: int) -> Color:
 
 @define(frozen=True, slots=True)
 class Link:
-    """A record a cell or row opens."""
+    """A record a cell or row opens; a list link (kind ``review``) names the
+    ``group`` it opens unfolded."""
 
     kind: LinkKind
     id: UUID
+    group: str | None = None
 
 
 @define(frozen=True, slots=True)
@@ -143,8 +142,11 @@ class Progress:
     words: str
 
 
-def progress(done: int, total: int, words: str) -> Progress:
-    return Progress(done, total, round(100 * done / total) if total else 0, words)
+def progress(done: int, total: int) -> Progress:
+    """Work done of all, in figures ("2/7")."""
+    return Progress(
+        done, total, round(100 * done / total) if total else 0, f"{done}/{total}"
+    )
 
 
 @define(frozen=True, slots=True)
@@ -183,13 +185,11 @@ class Picker:
 class Action:
     """A button on a row or a record. ``key`` is from a fixed list the web maps to a
     write; ``target_id`` is what the write names; ``defaults`` are values the write
-    starts from; ``group`` is the group a link opens unfolded."""
+    starts from."""
 
     key: ActionKey
     label: str
     target_id: UUID | None = None
-    link: Link | None = None
-    group: str | None = None
     primary: bool = False
     defaults: Mapping[str, str | None] = field(factory=dict[str, str | None])
 
@@ -257,7 +257,8 @@ class Row:
 @define(frozen=True, slots=True, kw_only=True)
 class Column:
     """A table column. ``width`` None takes the rest; ``drop_rank`` orders which
-    columns hide first when the table is narrow (lowest first), and None never hides."""
+    columns hide first when the table is narrow (lowest first), and None never hides;
+    ``grouped`` marks a column the active grouping makes the same in every group."""
 
     key: str
     label: str
@@ -268,6 +269,7 @@ class Column:
     hidden: bool = False
     sortable: bool = False
     drop_rank: int | None = None
+    grouped: bool = False
 
 
 def col(  # ruff: ignore[too-many-arguments] (a column has these parts)
@@ -320,7 +322,6 @@ class Group:
 @define(frozen=True, slots=True, kw_only=True)
 class Empty:
     title: str
-    hint: str | None = None
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -355,7 +356,8 @@ class Sort[T]:
 class GroupBy[T]:
     """A grouping: the group a record falls in, and the groups in order, given the
     keys the records fall in. ``keep_empty`` keeps every group it names, rows or not,
-    unless a search or a filter on the grouping narrows the list."""
+    unless a search or a filter on the grouping narrows the list. ``hides`` names the
+    columns besides its own that are the same in every group."""
 
     key: str
     label: str
@@ -363,6 +365,7 @@ class GroupBy[T]:
     groups: Callable[[set[str]], Sequence[Group]]
     keep_empty: bool = False
     only_in_views: bool = False
+    hides: tuple[str, ...] = ()
 
 
 @define(frozen=True, slots=True)
@@ -384,8 +387,7 @@ class Filter[T]:
 @define(frozen=True, slots=True, kw_only=True)
 class ListSpec[T]:
     """A kind's list: its views, sorts, group-bys, and filters, how a record becomes a
-    row in a group, its search text (folded), and its empty words with a search
-    ({q}, {view})."""
+    row in a group, and its search text (folded)."""
 
     kind: ListKind
     views: tuple[View[T], ...]
@@ -394,19 +396,13 @@ class ListSpec[T]:
     filters: tuple[Filter[T], ...]
     row: Callable[[T, str], Row]
     search: Callable[[T], str]
-    searched: Empty
 
     def view(self, key: str) -> View[T]:
         return _named(self.views, key, "view")
 
-    def view_count(self, key: str, records: Iterable[T]) -> int:
-        holds = self.view(key).holds
-        return sum(1 for r in records if holds(r))
 
-
-FILTERED: Final = Empty(
-    title="Nothing matches these filters.", hint="Clear a filter to see more."
-)
+# The empty words of a list a search or a filter narrows.
+NO_MATCHES: Final = Empty(title="No matches")
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -661,7 +657,14 @@ def run_list[T](
         q=q or None,
         sort=sort.key,
         group=group_by.key,
-        columns=tuple(evolve(c, sortable=c.key in sorts) for c in view.columns),
+        columns=tuple(
+            evolve(
+                c,
+                sortable=c.key in sorts,
+                grouped=c.key in {group_by.key, *group_by.hides},
+            )
+            for c in view.columns
+        ),
         groups=tuple(groups),
         rows=tuple(spec.row(r, key) for key, r in page),
         total=len(keyed),
@@ -691,28 +694,15 @@ def run_list[T](
         ),
         is_order=sort.key == "order",
         sorted_words=None if sort.key == view.sort else f"Sorted by {sort.label}",
-        empty=_empty(spec, view, q, active),
+        empty=NO_MATCHES if q or active else view.empty,
     )
-
-
-def _empty[T](
-    spec: ListSpec[T], view: View[T], q: str, active: Mapping[str, set[str]]
-) -> Empty:
-    """The words for no rows: for the search, else the filters, else the view."""
-    if q:
-        hint = spec.searched.hint
-        return Empty(
-            title=spec.searched.title.format(q=q, view=view.label),
-            hint=hint.format(q=q, view=view.label) if hint else None,
-        )
-    return FILTERED if active else view.empty
 
 
 def ungrouped[T](label: str, add_label: str | None = None) -> GroupBy[T]:
     """No grouping: every row in one group named for the view, with one Add row."""
     return GroupBy(
         key=NO_GROUP,
-        label="No grouping",
+        label="None",
         of=lambda _r: NO_GROUP,
         groups=lambda _keys: [Group(key=NO_GROUP, label=label, add_label=add_label)],
         keep_empty=True,

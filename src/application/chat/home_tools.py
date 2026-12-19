@@ -161,7 +161,7 @@ def item_summary(
         ),
         "priority": item.priority,
         "position": item.position,
-        "url": app_url(item_path(item, read.items)),
+        "url": app_url(item_path(item)),
     }
 
 

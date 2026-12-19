@@ -45,9 +45,10 @@ JOBS = [
     Job(5, "Paint the shed", "Bob", "red", due=5),
 ]
 COLUMNS = (
-    col("title", "Job", "title", None, 280),
+    col("title", "Job", "title", None, 240),
     col("due", "Due", "date", 92, 80),
     col("who", "Who", "who", 150, 120, 1),
+    col("color", "Color", "text", 96, 80, 2),
 )
 
 
@@ -98,6 +99,7 @@ def _spec(keep_empty: bool = False) -> ListSpec[Job]:
                 of=lambda j: j.color,
                 groups=colors,
                 keep_empty=keep_empty,
+                hides=("who",),
             ),
             ungrouped("Jobs", "Add a job"),
         ),
@@ -115,7 +117,6 @@ def _spec(keep_empty: bool = False) -> ListSpec[Job]:
         ),
         row=lambda j, g: Row(id=_id(j.n), type="job", group_key=g),
         search=lambda j: j.title.casefold(),
-        searched=Empty(title='No job matches "{q}" in {view}.'),
     )
 
 
@@ -161,7 +162,7 @@ def test_values_of_one_filter_add_up_and_filters_narrow_each_other() -> None:
     assert sorted(_ids(both.rows)) == [1, 3]
     narrowed = run_list(spec, JOBS, ListParams(filters=("who:Alice", "color:blue")))
     assert _ids(narrowed.rows) == []
-    assert narrowed.empty.title == "Nothing matches these filters."
+    assert narrowed.empty == Empty(title="No matches")
 
 
 def test_a_filters_options_count_what_the_other_filters_keep() -> None:
@@ -207,11 +208,20 @@ def test_a_column_is_sortable_when_its_key_is_an_offered_sort() -> None:
     assert [s.key for s in all_view.controls.sorts] == ["order", "due", "late"]
 
 
-def test_the_search_words_name_the_search_and_the_view() -> None:
-    read = run_list(_spec(), JOBS, ListParams(q="zzz"))
-    assert read.empty.title == 'No job matches "zzz" in Open.'
-    assert read.q == "zzz"
-    assert read.rows == ()
+def test_empty_is_one_line_and_no_matches_when_narrowed() -> None:
+    searched = run_list(_spec(), JOBS, ListParams(q="zzz"))
+    assert searched.empty == Empty(title="No matches")
+    assert searched.q == "zzz"
+    assert searched.rows == ()
+    nothing = run_list(_spec(), [], ListParams())
+    assert nothing.empty == Empty(title="No open jobs.")
+
+
+def test_grouped_marks_the_group_column_and_its_extras() -> None:
+    by_color = run_list(_spec(), JOBS, ListParams())
+    assert {c.key for c in by_color.columns if c.grouped} == {"color", "who"}
+    ungrouped_read = run_list(_spec(), JOBS, ListParams(view="all"))
+    assert not any(c.grouped for c in ungrouped_read.columns)
 
 
 def test_no_grouping_is_one_group_with_an_add_row() -> None:
@@ -223,6 +233,7 @@ def test_no_grouping_is_one_group_with_an_add_row() -> None:
         5,
         "Add a job",
     )
+    assert [g.label for g in read.controls.group_bys] == ["Color", "None"]
 
 
 def test_matching_keeps_the_given_order() -> None:

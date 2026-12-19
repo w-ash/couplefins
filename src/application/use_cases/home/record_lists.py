@@ -1,16 +1,16 @@
 """The tables of records that are not items: People and firms, Places, and Captures.
 
-- People and firms. All. Waiting on: parties an open item waits on. With open work:
+- People and firms. All. Waiting on: parties an open item waits on. With work:
   parties that do an open item, or that one waits on.
-- Places. All. With open work: places with an open item at them, or at a place
-  inside them.
+- Places. All. With work: places with an open item at them, or at a place inside
+  them.
 - Captures. To file: open captures of both people. Filed. Dismissed. A Filed or
   Dismissed one a person handled offers Undo of that change while it stands.
 
 Open work is work not resolved and past Proposed (``UNFINISHED_STATUSES``).
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
@@ -25,7 +25,7 @@ from src.application.use_cases.home.cells import (
     some_names,
 )
 from src.application.use_cases.home.first_view import count_of, one_line
-from src.application.use_cases.home.lists import person_groups
+from src.application.use_cases.home.lists import TITLE_MIN, person_groups
 from src.application.use_cases.home.table import (
     Action,
     Avatar,
@@ -59,14 +59,16 @@ from src.domain.home_status import day_text
 if TYPE_CHECKING:
     from _typeshed import SupportsRichComparison
 
+# The Add row's words for a party of no one kind.
+_ADD_PARTY: Final = "Add person or firm"
 # Each party kind as a group heading, and the Add row's words for one.
 _KIND_GROUPS: Final[Mapping[PartyKind, tuple[str, str]]] = {
-    "person": ("People", "Add a person"),
-    "firm": ("Firms", "Add a firm"),
-    "agency": ("Agencies", "Add an agency"),
-    "group": ("Groups", "Add a group"),
-    "agent": ("Agents", "Add an agent"),
-    "other": ("Other", "Add another party"),
+    "person": ("People", "Add person"),
+    "firm": ("Firms", "Add firm"),
+    "agency": ("Agencies", "Add agency"),
+    "group": ("Groups", "Add group"),
+    "agent": ("Agents", "Add agent"),
+    "other": ("Other", _ADD_PARTY),
 }
 
 
@@ -135,15 +137,15 @@ def party_work(s: Sheet) -> list[PartyWork]:
 
 
 _PARTY_A: Final = (
-    col("title", "Name", "title", None, 280),
+    col("title", "Name", "title", None, TITLE_MIN),
     col("kind", "Kind", "text", 96, 80, 4),
     col("trade", "Trade", "text", 160, 120, 3),
     col("open_work", "Open work", "count", 96, 80, align="end"),
-    col("waits", "We wait on them for", "link", 240, 160, 2),
+    col("waits", "Waiting", "text", 240, 160, 2),
     col("projects", "Projects", "text", 240, 160, 1),
-    col("reach_by", "Reach them through", "link", 180, 120, 5, hidden=True),
-    col("member_of", "Part of", "link", 160, 120, 6, hidden=True),
-    col("referred_by", "Referred by", "link", 160, 120, 7, hidden=True),
+    col("reach_by", "Reach by", "text", 180, 120, 5, hidden=True),
+    col("member_of", "Part of", "text", 160, 120, 6, hidden=True),
+    col("referred_by", "Referred by", "text", 160, 120, 7, hidden=True),
     col("license", "License", "text", 160, 120, 8, hidden=True),
 )
 _WAITING_RANKS: Final = {"projects": 1, "trade": 2, "kind": 3}
@@ -215,12 +217,6 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
         sort("title", "Name", lambda w: w.party.name.casefold()),
         sort("open_work", "Open work", lambda w: len(w.open_work), "descending"),
         sort("asked", "Asked", _first_asked, only_in_views=True),
-        sort("kind", "Kind", lambda w: list(PARTY_KINDS).index(w.party.kind)),
-        sort(
-            "trade",
-            "Trade",
-            lambda w: w.party.trade.casefold() if w.party.trade else None,
-        ),
     )
     every = tuple(x.key for x in sorts if not x.only_in_views)
     views: tuple[View[PartyWork], ...] = (
@@ -231,11 +227,7 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
             sort="title",
             group="kind",
             columns=_PARTY_A,
-            empty=Empty(
-                title="No people or firms yet.",
-                hint="Add a firm when you get a quote, or let an agent add the ones your "
-                "email names.",
-            ),
+            empty=Empty(title="No people or firms"),
         ),
         View(
             key="waiting",
@@ -244,23 +236,17 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
             sort="asked",
             group="none",
             columns=_PARTY_B,
-            empty=Empty(
-                title="We wait on no one.",
-                hint="A party shows here once a task waits on it.",
-            ),
+            empty=Empty(title="We wait on no one"),
             sorts=(*every, "asked"),
         ),
         View(
             key="working",
-            label="With open work",
+            label="With work",
             holds=lambda w: bool(w.open_work),
             sort="title",
             group="kind",
             columns=_PARTY_A,
-            empty=Empty(
-                title="No one has open work.",
-                hint="Name who does a task, and they show here.",
-            ),
+            empty=Empty(title="No one has open work"),
         ),
     )
     return ListSpec(
@@ -277,7 +263,7 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
                     for k, (label, add) in _KIND_GROUPS.items()
                 ],
             ),
-            ungrouped("People and firms", "Add a person or firm"),
+            ungrouped("People and firms", _ADD_PARTY),
         ),
         filters=(
             Filter(
@@ -296,10 +282,6 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
         ),
         row=lambda w, g: party_row(s, w, g),
         search=lambda w: folded(w.party.name, *w.party.other_names, w.party.trade),
-        searched=Empty(
-            title='No one matches "{q}".',
-            hint="Search looks at names, other names and trades.",
-        ),
     )
 
 
@@ -342,14 +324,19 @@ def place_work(s: Sheet) -> list[PlaceWork]:
 
 
 _PLACE_COLUMNS: Final = (
-    col("title", "Place", "title", None, 280),
-    col("part_of", "Part of", "link", 160, 120, 3),
-    col("firms", "Firms working here", "text", 240, 160, 2),
+    col("title", "Place", "title", None, TITLE_MIN),
+    col("part_of", "Part of", "text", 160, 120, 3),
+    col("firms", "Firms", "text", 240, 160, 2),
     col("open_work", "Open work", "count", 96, 80, align="end"),
     col("projects", "Projects", "text", 240, 160, 1),
     col("other_names", "Other names", "text", 180, 120, 4, hidden=True),
 )
 TOP: Final = "top"
+_ADD_PLACE: Final = "Add place"
+
+
+def place_avatar(place: Place) -> Avatar:
+    return Avatar(initials(place.name), "place")
 
 
 def place_row(s: Sheet, work: PlaceWork, group: str) -> Row:
@@ -373,7 +360,7 @@ def place_row(s: Sheet, work: PlaceWork, group: str) -> Row:
                 text=place.name,
                 value=place.name,
                 title=place.name,
-                avatar=Avatar(initials(place.name), "firm"),
+                avatar=place_avatar(place),
                 link=Link("place", place.id),
             ),
             "part_of": Cell(
@@ -392,9 +379,8 @@ def place_row(s: Sheet, work: PlaceWork, group: str) -> Row:
     )
 
 
-def place_spec(s: Sheet, works: Sequence[PlaceWork]) -> ListSpec[PlaceWork]:
+def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
     places = s.read.places
-    open_at = {w.place.id: len(w.work) for w in works}
 
     def parent_key(w: PlaceWork) -> str:
         return str(w.place.part_of_id) if w.place.part_of_id else TOP
@@ -405,13 +391,12 @@ def place_spec(s: Sheet, works: Sequence[PlaceWork]) -> ListSpec[PlaceWork]:
             key=lambda p: p.name.casefold(),
         )
         return [
-            Group(key=TOP, label="Not part of another place", add_label="Add a place"),
+            Group(key=TOP, label="Not part of another place", add_label=_ADD_PLACE),
             *(
                 Group(
                     key=str(p.id),
                     label=p.name,
-                    meta=f"{open_at[p.id]} open" if open_at.get(p.id) else None,
-                    add_label=f"Add a place in {p.name}",
+                    add_label=_ADD_PLACE,
                     add_defaults={"part_of_id": str(p.id)},
                 )
                 for p in parents
@@ -429,18 +414,8 @@ def place_spec(s: Sheet, works: Sequence[PlaceWork]) -> ListSpec[PlaceWork]:
         return [Option(str(parent.id), parent.name)]
 
     sorts: tuple[Sort[PlaceWork], ...] = (
-        sort("title", "Name", lambda w: w.place.name.casefold()),
+        sort("title", "Place", lambda w: w.place.name.casefold()),
         sort("open_work", "Open work", lambda w: len(w.work), "descending"),
-        sort(
-            "part_of",
-            "Part of",
-            lambda w: (
-                p.name.casefold()
-                if (p := places.get(w.place.part_of_id or w.place.id))
-                and w.place.part_of_id
-                else None
-            ),
-        ),
     )
     return ListSpec(
         kind="places",
@@ -452,22 +427,16 @@ def place_spec(s: Sheet, works: Sequence[PlaceWork]) -> ListSpec[PlaceWork]:
                 sort="title",
                 group="part_of",
                 columns=_PLACE_COLUMNS,
-                empty=Empty(
-                    title="No places yet.",
-                    hint="Add the rooms and parts of the house where work happens.",
-                ),
+                empty=Empty(title="No places"),
             ),
             View(
                 key="with_work",
-                label="With open work",
+                label="With work",
                 holds=lambda w: bool(w.work),
                 sort="title",
                 group="part_of",
                 columns=_PLACE_COLUMNS,
-                empty=Empty(
-                    title="No place has open work.",
-                    hint="Put a task at a place in its panel, and the place shows here.",
-                ),
+                empty=Empty(title="No place has open work"),
             ),
         ),
         sorts=sorts,
@@ -475,7 +444,7 @@ def place_spec(s: Sheet, works: Sequence[PlaceWork]) -> ListSpec[PlaceWork]:
             GroupBy(
                 key="part_of", label="Part of", of=parent_key, groups=part_of_groups
             ),
-            ungrouped("Places", "Add a place"),
+            ungrouped("Places", _ADD_PLACE),
         ),
         filters=(
             Filter(key="part_of", label="Part of", values=part_of_option),
@@ -483,10 +452,6 @@ def place_spec(s: Sheet, works: Sequence[PlaceWork]) -> ListSpec[PlaceWork]:
         ),
         row=lambda w, g: place_row(s, w, g),
         search=lambda w: folded(w.place.name, *w.place.other_names),
-        searched=Empty(
-            title='No place matches "{q}".',
-            hint="Search looks at names and other names.",
-        ),
     )
 
 
@@ -502,21 +467,21 @@ class Handled:
 
 
 _CAPTURE_A: Final = (
-    col("title", "Capture", "title", None, 280),
+    col("title", "Capture", "title", None, TITLE_MIN),
     col("whose", "Whose", "who", 150, 120, 2),
     col("captured", "Captured", "date", 92, 80, 1),
     col("actions", "", "actions", 168, 168, align="end"),
 )
 _CAPTURE_B: Final = (
-    col("title", "Capture", "title", None, 280),
+    col("title", "Capture", "title", None, TITLE_MIN),
     col("whose", "Whose", "who", 150, 120, 3),
-    col("filed_onto", "Filed onto", "link", 240, 160),
+    col("filed_onto", "Filed onto", "text", 240, 160),
     col("handled", "Filed", "text", 200, 140, 2),
     col("captured", "Captured", "date", 92, 80, 1),
     col("actions", "", "actions", 96, 96, align="end"),
 )
 _CAPTURE_C: Final = (
-    col("title", "Capture", "title", None, 280),
+    col("title", "Capture", "title", None, TITLE_MIN),
     col("whose", "Whose", "who", 150, 120, 3),
     col("reason", "Reason", "text", 280, 160),
     col("handled", "Dismissed", "text", 200, 140, 2),
@@ -586,29 +551,22 @@ def capture_spec(s: Sheet) -> ListSpec[Handled]:
     reader = s.reader
 
     def whose_groups(_keys: set[str]) -> list[Group]:
-        groups = person_groups(s)
         return [
-            Group(
-                key=g.key,
-                label=g.label,
-                meta="From the daily notice",
-                folded=g.key != str(reader),
-            )
-            for g in sorted(groups, key=lambda g: g.key != str(reader))
+            evolve(g, folded=g.key != str(reader))
+            for g in sorted(person_groups(s), key=lambda g: g.key != str(reader))
         ]
 
     sorts: tuple[Sort[Handled], ...] = (
         sort("newest", "Newest first", lambda h: h.capture.captured_at, "descending"),
-        sort("oldest", "Oldest first", lambda h: h.capture.captured_at),
         sort(
             "handled",
-            "Filed or dismissed",
+            "Handled",
             lambda h: h.change.at if h.change else None,
             "descending",
             only_in_views=True,
         ),
     )
-    handled_sorts = ("newest", "oldest", "handled")
+    handled_sorts = ("handled",)
     return ListSpec(
         kind="captures",
         views=(
@@ -619,11 +577,7 @@ def capture_spec(s: Sheet) -> ListSpec[Handled]:
                 sort="newest",
                 group="whose",
                 columns=_CAPTURE_A,
-                empty=Empty(
-                    title="Nothing to file.",
-                    hint="Thoughts you reply to the daily notice land here, to file as a "
-                    "task or dismiss.",
-                ),
+                empty=Empty(title="Nothing to file"),
             ),
             View(
                 key="filed",
@@ -632,10 +586,7 @@ def capture_spec(s: Sheet) -> ListSpec[Handled]:
                 sort="handled",
                 group="none",
                 columns=_CAPTURE_B,
-                empty=Empty(
-                    title="No capture is filed yet.",
-                    hint="File a capture from To file as a new task or onto an item.",
-                ),
+                empty=Empty(title="None filed"),
                 sorts=handled_sorts,
             ),
             View(
@@ -645,7 +596,7 @@ def capture_spec(s: Sheet) -> ListSpec[Handled]:
                 sort="handled",
                 group="none",
                 columns=_CAPTURE_C,
-                empty=Empty(title="No capture is dismissed."),
+                empty=Empty(title="None dismissed"),
                 sorts=handled_sorts,
             ),
         ),
@@ -670,8 +621,4 @@ def capture_spec(s: Sheet) -> ListSpec[Handled]:
         ),
         row=lambda h, g: capture_row(s, h, g),
         search=lambda h: folded(h.capture.text, h.capture.dismissed_reason),
-        searched=Empty(
-            title='No capture matches "{q}" in {view}.',
-            hint="Check the words, or clear the search.",
-        ),
     )

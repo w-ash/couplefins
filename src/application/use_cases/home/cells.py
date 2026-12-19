@@ -25,8 +25,8 @@ from src.application.use_cases.home.first_view import (
     chooser,
     chose,
     closing,
-    decider,
-    health_words,
+    decided_by,
+    health_reason,
     holds_words,
     open_task,
     party_name,
@@ -34,7 +34,7 @@ from src.application.use_cases.home.first_view import (
     project_key,
 )
 from src.application.use_cases.home.history import STATUS_LABELS, dotted
-from src.application.use_cases.home.reads import HomeRead
+from src.application.use_cases.home.reads import SETTLED, HomeRead
 from src.application.use_cases.home.table import (
     Avatar,
     Cell,
@@ -51,7 +51,6 @@ from src.domain.entities.home import (
     BOTH,
     ITEM_STATUSES,
     NOT_RECORDED,
-    RESOLVED_STATUSES,
     UNFINISHED_STATUSES,
     DateKind,
     Item,
@@ -96,7 +95,7 @@ DECIDERS: Final = {BOTH: "Both of us", EITHER: "Either of us"}
 HEALTH: Final[Mapping[Health, tuple[str, Tone]]] = {
     "late": ("Late", "destructive"),
     "at_risk": ("At risk", "warning"),
-    "not_known": ("Not known", _MUTED),
+    "not_known": ("Unknown", _MUTED),
     "on_track": ("On track", "primary"),
 }
 PRIORITY_LABELS: Final[Mapping[Priority, str]] = {
@@ -105,7 +104,7 @@ PRIORITY_LABELS: Final[Mapping[Priority, str]] = {
     "could": "Could",
     "wont": "Won't",
 }
-PICK_LABELS: Final = {"one": "Pick one", "any": "Pick any"}
+PICK_LABELS: Final = {"one": "One", "any": "Any"}
 PARTY_KINDS: Final[Mapping[PartyKind, str]] = {
     "person": "Person",
     "firm": "Firm",
@@ -141,14 +140,14 @@ def some_names(found: Sequence[str]) -> str | None:
 def day_cell(
     day: date | None, today: date, *, late: bool = False, detail: str | None = None
 ) -> Cell:
-    """A day as a date cell: late in the destructive tone, with "late" after it."""
+    """A day as a date cell, late in the destructive tone (the status says Late)."""
     if day is None:
         return Cell()
     return Cell(
         text=day_text(day, today),
         value=day.isoformat(),
         tone="destructive" if late else None,
-        detail=dotted(detail, "late" if late else None) or None,
+        detail=detail,
     )
 
 
@@ -286,7 +285,7 @@ class Sheet:
     ) -> Row:
         """An item's row: its place in the outline, flags, and a phone line."""
         who = cells.get("who")
-        when = cells.get("due") or cells.get("when") or cells.get("target")
+        when = cells.get("due") or cells.get("when")
         return Row(
             id=item.id,
             type=item.type,
@@ -295,7 +294,7 @@ class Sheet:
             group_key=group_key,
             parent_id=item.parent_id,
             depth=self.depth.get(item.id, 0),
-            done=item.status in RESOLVED_STATUSES,
+            done=is_settled(item),
             can_complete=can_complete(item) if completes is None else completes,
             flags=self.flags(item),
             cells=cells,
@@ -337,19 +336,17 @@ def party_cell(s: Sheet, party_id: UUID | None, detail: str | None = None) -> Ce
 
 
 def item_cell(
-    s: Sheet,
-    item: Item | None,
-    detail: str | None = None,
-    tone: Tone | None = None,
+    s: Sheet, item: Item | None, tone: Tone | None = None, *, after: bool = False
 ) -> Cell:
+    """An item by its title; with ``after``, as what the row comes after
+    ("After: Book a start date")."""
     if item is None:
         return Cell()
     return Cell(
-        text=item.title,
+        text=f"After: {item.title}" if after else item.title,
         value=str(item.id),
         title=item.title,
         link=s.link(item),
-        detail=detail,
         tone=tone,
     )
 
@@ -546,7 +543,7 @@ def waits_cell(s: Sheet, item: Item) -> Cell:
     party it waits on, with when that was asked."""
     after = s.words.after(item)
     if after is not None:
-        return item_cell(s, after, detail="after")
+        return item_cell(s, after, after=True)
     if item.waiting_on_party_id is None:
         return Cell()
     asked = f"asked {s.day(item.asked_on)}" if item.asked_on else None
@@ -576,30 +573,45 @@ def closed_cell(s: Sheet, item: Item) -> Cell:
     )
 
 
+def waits_confirmation(decision: Item) -> bool:
+    """A Decided decision with a decider waits on a confirmation (Final)."""
+    return decision.status == "decided" and decision.decided_by != NOT_RECORDED
+
+
+def is_settled(item: Item) -> bool:
+    """Nothing is left to do or decide: the item is resolved, and not a decision that
+    waits on a confirmation, which is open work."""
+    return item.is_resolved and not waits_confirmation(item)
+
+
 def can_complete(item: Item) -> bool:
     """An open task is marked done from its row."""
     return item.type == "task" and item.status == "open"
 
 
-def progress_cell(s: Sheet, project: Item) -> Cell:
-    """Tasks done of all, as a bar; blank until one is done."""
-    done, total = progress_of(s.read, project)
+def progress_cell(s: Sheet, *projects: Item) -> Cell:
+    """The projects' tasks done of all, as a bar; blank until one is done."""
+    bars = [progress_of(s.read, p) for p in projects]
+    done, total = sum(b[0] for b in bars), sum(b[1] for b in bars)
     if not done:
         return Cell()
-    words = f"{done} of {total}"
-    return Cell(text=words, progress=progress(done, total, words))
+    bar = progress(done, total)
+    return Cell(text=bar.words, progress=bar)
 
 
 def health_cell(s: Sheet, project: Item) -> Cell:
+    """A project's health for the pages ("Unknown: 3 tasks have no date"); the
+    notice's words are ``first_view.health_words``."""
     health = s.read.views[project.id].health
     if health is None:
         return Cell()
     words, tone = HEALTH[health]
+    reason = health_reason(s.words, project)
     return Cell(
         text=words,
         value=health,
         tone=tone,
-        title=health_words(s.words, project) or words,
+        title=f"{words}: {reason}" if reason else words,
     )
 
 
@@ -640,13 +652,13 @@ def project_waits_cell(s: Sheet, project: Item) -> Cell:
     views = s.read.views
     late = next((i for i in live if views[i.id].state == "late"), None)
     if late is not None:
-        return item_cell(s, late, detail="late", tone="destructive")
+        return item_cell(s, late, "destructive")
     decision = next(
         (i for i in live if i.type == "decision" and views[i.id].state == "open"),
         None,
     )
     if decision is not None:
-        return item_cell(s, decision, detail="to decide", tone="warning")
+        return item_cell(s, decision, "warning")
     waiting = next((i for i in live if i.waiting_on_party_id), None)
     return waits_cell(s, waiting) if waiting else Cell()
 
@@ -656,10 +668,6 @@ def holds_cell(s: Sheet, project: Item) -> Cell:
     if project.status != "done":
         return Cell()
     return Cell(text=holds_words(s.read, project) or None)
-
-
-def open_count(s: Sheet, project: Item) -> int:
-    return sum(1 for i in s.live_under(project) if i.type == "task")
 
 
 def decision_title_cell(s: Sheet, decision: Item) -> Cell:
@@ -674,7 +682,16 @@ def waiting_work_cell(s: Sheet, decision: Item) -> Cell:
 
 
 def decided_cell(s: Sheet, decision: Item) -> Cell:
-    return Cell(text=decider(s.read, decision, s.read.settled.get(decision.id)))
+    """Who decided a settled decision, and when ("Alice · Dec 3")."""
+    found = (
+        decided_by(s.read, decision, s.read.settled.get(decision.id))
+        if decision.status in SETTLED
+        else None
+    )
+    if found is None:
+        return Cell()
+    person, day = found
+    return Cell(text=dotted(s.name(person) if person else DECIDERS[BOTH], day))
 
 
 def pick_cell(decision: Item) -> Cell:

@@ -318,12 +318,12 @@ and every agent write undoes in one step on the review page (`/home/review`):
   deleted.
 - Undo writes nothing when what the write set changed since; the page shows both values.
 
-Links (v1.19.1). Each item `search_items` lists, and the item `get_item` reads,
-carries `url`, the full link to its page in couplefins: a project or decision on its
-own page; an option, and work under an option not chosen, on its decision's page; any
-other item on its row of the project above it (`/home/projects/<id>#item-<id>`); else
-the Home page. Every write that is not a dry run answers `url`, the page of what it
-changed (the item's page; `/home/records` for a party or place; none for a phase or a
+Links (v1.19.1; v1.20.2 below). Each item `search_items` lists, and the item `get_item`
+reads, carries `url`, the full link to its page in couplefins: a task, project, or
+decision on its own page (`/home/tasks/<id>`, `/home/projects/<id>`,
+`/home/decisions/<id>`); an option, which has no page, on its decision's. Every write
+that is not a dry run answers `url`, the page of what it changed (the item's page;
+`/home/people/<id>` for a party, `/home/places/<id>` for a place; none for a phase or a
 batch), and `undo_url`, the review page that lists the change, with an Undo unless the
 write added a party, place, or phase. Links use the canonical host
 (`https://couplefins.com/...`).
@@ -479,6 +479,19 @@ endpoint, frigg and muninn among them:
 - Undo: an agent's change to an item's dates, blockers, or places, or to a party,
   place, or phase, is now on the review page with an Undo; the review list (`GET
   /api/v1/work/agent-changes`, now `/api/v1/home/agent-changes`) gains those writes and an `undoable` key on each.
+
+Before and after v1.20.2, for the authors of the sync job and the agents on this
+endpoint: no route, scope, tool, input, or reply key changed. Two link values did, as
+the Home pages gained a page per record:
+
+| Link | Before | After |
+|---|---|---|
+| A task's `url` (`search_items`, `get_item`, item writes, chat) | `/home/projects/<project>#item-<id>`; under an option not chosen, `/home/decisions/<decision>` | `/home/tasks/<id>` |
+| The `url` of a `set_party` or `set_place` reply | `/home/records` | `/home/people/<id>` or `/home/places/<id>` |
+
+A project's, decision's, or option's `url`, every `undo_url`, the notice, and the
+export are as before. A client that took a task's project from its `url` follows its
+`parent` up instead.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,

@@ -7,5 +7,4 @@
 
 export interface EmptyOut {
   title: string;
-  hint: string | null;
 }
