@@ -549,16 +549,12 @@ async def agent_write(
 async def agent_changes_for(
     uow: UnitOfWorkProtocol,
     person_id: UUID,
-    agents: Sequence[Change] | None = None,
-    items: Mapping[UUID, Item] | None = None,
+    agents: Sequence[Change],
+    items: Mapping[UUID, Item],
 ) -> list[AgentWrite]:
     """The agent writes this person reviews (``reviewed_writes``), newest first, with
-    what each set that changed since. A caller that holds every agent change (newest
-    first) or every item passes them in."""
-    if items is None:
-        items = {i.id: i for i in await uow.items.list_all()}
-    if agents is None:
-        agents = await uow.changes.list_by_actor("agent")
+    what each set that changed since, from every agent change (newest first) and every
+    item."""
     now = RecordsNow(uow, batch=True)
     return [
         await agent_write(uow, w, items, now)

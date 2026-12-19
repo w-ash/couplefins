@@ -9,7 +9,7 @@ import pytest
 
 from tests.integration.api._tokens import Bearer
 from tests.integration.conftest import CookieAuth, login_as_bob
-from tests.integration.home._home import agent_changes, first_view_of, read_all
+from tests.integration.home._home import agent_changes, read_all
 from tests.integration.home.test_agent_face import (
     _capture,
     agent_token,
@@ -273,8 +273,7 @@ class TestApplyAtOnceReview:
         self,
     ) -> None:
         """An agent files a capture as a task, makes it Proposed, then drops it (a No):
-        the No reopens the capture, and the reviewer's agent changes and first view must
-        still load."""
+        the No reopens the capture, and the reviewer's review page must still load."""
         async with mcp_app() as client:
             w = await _world(client)
             capture = await _capture(client, w.auth, w.alice, "Paint the shed")
@@ -288,8 +287,7 @@ class TestApplyAtOnceReview:
             )
             dropped = await _update(client, w.writer, ref, status="dropped")
             assert "error" not in dropped, dropped
-            await agent_changes(w.alice)
-            await first_view_of(w.alice)
+            assert (await w.review())["rows"]
 
     async def test_the_other_persons_agent_opening_an_unowned_proposal_reaches_alice(
         self,

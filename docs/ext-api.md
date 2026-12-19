@@ -297,7 +297,8 @@ project or decision belongs to the capture's person. It
 takes no `source`: the capture is the source of every change it records, as "Captured
 on the daily notice, YYYY-MM-DD". It records the capture's words on the item (field
 `capture`, with the capture's id as `value_read`) and the item on the capture (field
-`filed_as`), and the capture leaves `list_captures` and the person's first view. It
+`filed_as`), and the capture leaves `list_captures` and the To file view of the Home
+pages' Captures. It
 answers `{"dry_run", "capture", "ref", "new", "status"}`; on a dry run for a new item
 `ref` is null and `status` is the one it would land at. Filing onto an item changes none
 of its fields. A capture already filed or dismissed, or another person's, is refused.
@@ -478,20 +479,24 @@ endpoint, frigg and muninn among them:
   other reply key changed.
 - Undo: an agent's change to an item's dates, blockers, or places, or to a party,
   place, or phase, is now on the review page with an Undo; the review list (`GET
-  /api/v1/work/agent-changes`, now `/api/v1/home/agent-changes`) gains those writes and an `undoable` key on each.
+  /api/v1/work/agent-changes`; the review page reads `GET /api/v1/home/review` since
+  v1.20.2) gains those writes and an `undoable` key on each.
 
 Before and after v1.20.2, for the authors of the sync job and the agents on this
 endpoint: no route, scope, tool, input, or reply key changed. Two link values did, as
-the Home pages gained a page per record:
+the Home pages gained a page per record, and so did a date's words in the notice and
+when a project is late:
 
-| Link | Before | After |
+| What | Before | After |
 |---|---|---|
 | A task's `url` (`search_items`, `get_item`, item writes, chat) | `/home/projects/<project>#item-<id>`; under an option not chosen, `/home/decisions/<decision>` | `/home/tasks/<id>` |
 | The `url` of a `set_party` or `set_place` reply | `/home/records` | `/home/people/<id>` or `/home/places/<id>` |
+| A date in a notice line | "Dec 15", with the year when it falls in another year than the notice's day | "Dec 15", with the year ("Jan 5, 2028") only when it is more than six months before or after the notice's day |
+| A project's `health` | `late` when the project or a live task under it is late | also `late` when a live decision under it is late |
 
-A project's, decision's, or option's `url`, every `undo_url`, the notice, and the
-export are as before. A client that took a task's project from its `url` follows its
-`parent` up instead.
+A project's, decision's, or option's `url` and every `undo_url` are as before. Dates
+in tool replies and the export stay ISO (`YYYY-MM-DD`), as before. A client that took a
+task's project from its `url` follows its `parent` up instead.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,
@@ -795,8 +800,8 @@ Both scopes are the `sync` role's.
 
 One notice per person, as of the start of `date` in the household's time zone
 (`HOUSEHOLD__TIME_ZONE`, an IANA name, default `UTC`); `date` defaults to today there. It
-is the person's first view, shorter: the same rule picks what needs them, in the same
-words.
+is the person's first view, shorter: the rule that picks what needs them is the one the
+Home pages' Needs you follows.
 
 `sections`, in this order, empty ones left out:
 
@@ -820,8 +825,7 @@ words.
   more"), captures to file, agent changes on their items ("8 agent changes on your
   items"; when a big run is among them, "Agent changes on your items: <run line>; and
   <n> more", naming the newest three big runs, with each run past those and each other
-  change counting as one in <n>). The first view (`GET /api/v1/home`) serves
-  the same line as `agent_line`.
+  change counting as one in <n>).
 - `Tokens expiring`: "<name>: rotate it on the Settings page".
 
 An agent run is one token's writes with no more than 10 minutes between one and the
@@ -836,8 +840,9 @@ the run's writes the person reviews, of any day (proposals left out; parties, pl
 and phases in).
 
 A section shows three lines, then "and n more". A title longer than one line on a phone
-is cut at a word with "…". Dates are month names ("Dec 15"; the year only when it is not
-the notice's year). Lines carry no ref. A notice with no sections has nothing to send.
+is cut at a word with "…". Dates are month names ("Dec 15"; the year only when the date
+is more than six months before or after the notice's day, v1.20.2). Lines carry no ref.
+A notice with no sections has nothing to send.
 
 `reminders` is the person's phone list: exactly the tasks on their Needs you that they
 can tick done (open, and they own it or its doer stands for them), in Needs you's
@@ -862,8 +867,8 @@ was one line per item ("…and 200 more"), is now one line in `New since <day>`,
 count "240 agent changes on your items" becomes "Agent changes on your items: <run
 line>; and <n> more" when a big run is among them. A client that matched the count line
 by its number and words matches "agent change" in it, ignoring case, instead. The first view
-gains `agent_line`, the same line, beside `agent_changes`, which still counts every
-write.
+(`GET /api/v1/home`, gone since v1.20.2) gained `agent_line`, the same line, beside
+`agent_changes`, which still counts every write.
 
 ### `POST /api/ext/v1/notices/items/{ref}/done` and `/undone` (scope `notices:reply`)
 
@@ -888,7 +893,7 @@ Changes are stamped when they land; `at` (the phone's time) is kept with the eve
 
 Body `{"person_id", "event_id", "text", "at"}`, all required. Reply `{"id"}`.
 Idempotent on `event_id`. A `person_id` that is no household person answers 409
-`CONFLICT`. The capture waits on that person's first view until it is filed (onto an
+`CONFLICT`. The capture waits in the Home pages' Captures until it is filed (onto an
 item or as a new one, by either person on the Home page or by an agent acting for that
 person through `file_capture`) or dismissed with a reason; it is in the export's
 `captures`, with `filed_as` (a ref) once filed. There is no ext route to file one: the

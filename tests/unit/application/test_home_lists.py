@@ -596,6 +596,23 @@ def _blocker(item: Item, blocker: Item) -> Blocker:
     )
 
 
+async def test_a_projects_next_step_is_its_first_task_to_do_never_a_blocked_one() -> (
+    None
+):
+    """Late leads; a blocked or waiting task is never next; the rest follow by date."""
+    blocked = make_item(title="Lay the felt", parent_id=ROOF.id, created_at=MADE)
+    ready = make_item(title="Order shingles", parent_id=ROOF.id, created_at=MADE)
+    blockers = [_blocker(blocked, WAITING)]
+
+    async def next_step(items: Sequence[Item]) -> str | None:
+        spec, records = (await _specs(await _sheet(items, blockers)))["projects"]
+        return _row(_read(spec, records), "Roof").cells["next"].text
+
+    assert await next_step((*ITEMS, blocked, ready)) == LATE.title
+    done = attrs.evolve(LATE, status="done")
+    assert await next_step((ROOF, done, WAITING, blocked, ready)) == ready.title
+
+
 async def test_owner_is_not_grouped_where_a_group_holds_two_owners() -> None:
     gutters = make_item(
         type="decision",

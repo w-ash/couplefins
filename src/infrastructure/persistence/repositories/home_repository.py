@@ -620,14 +620,9 @@ class ChangeRepository(_HomeRepository[Change, ChangeModel]):
         )
 
     async def list_since(
-        self,
-        at: datetime,
-        record_kind: str | None = None,
-        actor_kind: str | None = None,
+        self, at: datetime, actor_kind: str | None = None
     ) -> list[Change]:
         conditions = [ChangeModel.at >= at.astimezone(UTC).isoformat()]
-        if record_kind is not None:
-            conditions.append(ChangeModel.record_kind == record_kind)
         if actor_kind is not None:
             conditions.append(ChangeModel.actor_kind == actor_kind)
         return await self._oldest_first(*conditions)

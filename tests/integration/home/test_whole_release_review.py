@@ -7,7 +7,7 @@ import pytest
 from src.domain.service_tokens import ROLES, RoleSpec
 from tests.integration.api._tokens import create_token
 from tests.integration.conftest import ALICE_PASSWORD, login_as_bob
-from tests.integration.home._home import agent_changes, first_view_of
+from tests.integration.home._home import agent_changes
 from tests.integration.home.test_agent_face import mcp_app
 from tests.integration.home.test_agent_phases import SAID, World, _world
 
@@ -16,16 +16,15 @@ async def _writes(w: World) -> list[dict[str, Any]]:
     return await agent_changes(w.alice)
 
 
-async def test_a_renamed_place_keeps_the_review_list_and_first_view() -> None:
-    """An agent puts an item at a place, then renames the place: the review list and
-    the first view look the place up by its old name."""
+async def test_a_renamed_place_keeps_the_review_list() -> None:
+    """An agent puts an item at a place, then renames the place: the review list,
+    which looks the place up by its old name, still loads."""
     async with mcp_app() as client:
         w = await _world(client)
         await w.call("set_place", name="Yard", **SAID)
         await w.call("add_item_place", item=w.refs["Set posts"], place="Yard", **SAID)
         await w.call("set_place", place="Yard", name="Lawn", **SAID)
-        await _writes(w)
-        await first_view_of(w.alice)
+        assert (await w.review())["rows"]
 
 
 async def test_undo_of_an_ended_place_brings_back_that_place_not_its_namesake() -> None:

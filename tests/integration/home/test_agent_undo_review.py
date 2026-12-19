@@ -23,6 +23,7 @@ async def test_a_place_renamed_since_keeps_the_review_list() -> None:
         assert placed["moved"], "the place's name moved since"
         assert await _undo(w, placed) is False
         assert len((await w.item("Set posts"))["place_ids"]) == 1
+        assert (await w.review())["rows"]
 
 
 async def test_a_write_that_changed_only_a_dates_source_undoes() -> None:

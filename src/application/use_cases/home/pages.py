@@ -540,8 +540,7 @@ def _searched(section: Section, q: str) -> Section:
 
 
 def _imported(words: Words) -> str | None:
-    """The open statuses still the import's, in one line, for the pages; the
-    notice's words are ``first_view.imported_line``."""
+    """The open statuses still the import's, in one line."""
     found = unchecked_imports(words)
     if found is None:
         return None
