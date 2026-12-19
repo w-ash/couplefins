@@ -42,7 +42,15 @@ from src.application.use_cases.home.table import (
     RowType,
     Tone,
 )
-from src.domain.entities.home import DateKind, Item, ItemType, Party, Place
+from src.domain.entities.home import (
+    DateKind,
+    Item,
+    ItemStatus,
+    ItemType,
+    Party,
+    Pick,
+    Place,
+)
 from src.interface.api.schemas.home import (
     ItemDateResponse,
     ItemValues,
@@ -112,6 +120,7 @@ class ActionOut(Response):
     target_id: UUID | None = None
     primary: bool = False
     defaults: dict[str, str | None] = Field(default_factory=dict[str, str | None])
+    expect_status: ItemStatus | None = None
 
 
 class CellOut(Response):
@@ -151,6 +160,7 @@ class RowOut(Response):
     depth: int = 0
     done: bool = False
     can_complete: bool = False
+    toggle: ActionOut | None = None
     can_select: bool = False
     can_drag: bool = False
     flags: list[FlagOut] = Field(default_factory=list[FlagOut])
@@ -336,14 +346,6 @@ class PickerChoiceOut(Response):
     avatar: AvatarOut | None
 
 
-class PickerItemOut(Response):
-    id: UUID
-    ref: str
-    title: str
-    type: ItemType
-    project_id: UUID | None
-
-
 class PickersResponse(Response):
     people: list[PickerChoiceOut]
     parties: list[PickerChoiceOut]
@@ -351,7 +353,6 @@ class PickersResponse(Response):
     projects: list[PickerChoiceOut]
     phases: list[PickerChoiceOut]
     priorities: list[PickerChoiceOut]
-    items: list[PickerItemOut]
 
     @classmethod
     def of(cls, pickers: Pickers) -> Self:
@@ -367,8 +368,12 @@ class CrumbOut(Response):
 
 
 class FieldOut(Response):
+    """A field: its label, its cell, and ``kind``, the kind of cell it is, as a
+    column's."""
+
     key: str
     label: str
+    kind: CellKind
     cell: CellOut
 
 
@@ -399,25 +404,46 @@ class LinkedOut(Response):
 
 
 class OptionOut(Response):
+    """An option; ``actions`` are its Yes and No while it is Proposed, else empty."""
+
     id: UUID
     title: str
     status: CellOut
     fallback: bool
     work_words: str | None
-    can_answer: bool
+    actions: list[ActionOut]
 
 
 class TreeNodeOut(Response):
+    """An item of a decision's tree. ``done``: nothing is left to do or decide on it;
+    ``gone``: dropped or merged, or under an option not chosen; ``parent_broken``: it
+    is open work under a gone parent, so its link to the parent is broken."""
+
     id: UUID
     title: str
     type: ItemType
     parent_id: UUID | None
     status: CellOut
+    done: bool
+    gone: bool
+    parent_broken: bool
 
 
-class TreeBlockerOut(BaseModel):
+class TreeBlockerOut(Response):
+    """A blocker link: ``resolved`` when the blocker is done, ``broken`` when either
+    end is gone."""
+
     item_id: UUID
     blocker_id: UUID
+    resolved: bool
+    broken: bool
+
+
+class PickOut(Response):
+    """A decision's open pick: ``value`` how many options it takes, and its words."""
+
+    value: Pick
+    label: str
 
 
 class TreeOut(BaseModel):
@@ -468,8 +494,11 @@ def _form(record: Record) -> ItemFormOut | PartyFormOut | PlaceFormOut | None:
 class RecordResponse(BaseModel):
     """One record for its panel or page (``record.Record``): ``done`` and
     ``can_complete`` draw an item's mark (``can_complete``: the reader may toggle its
-    done state, either way), ``avatar`` a party's or a place's, ``color`` a phase's; ``form`` holds the raw values the existing forms edit; ``blockers`` and
-    ``places`` an item's links, with the record ids LinksForm ends."""
+    done state, either way, by the write ``toggle``), ``avatar`` a party's or a
+    place's, ``color`` a phase's; ``form`` holds the raw values the existing forms
+    edit; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
+    ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
+    open pick, null when none is open."""
 
     id: UUID
     kind: RecordKind
@@ -477,6 +506,7 @@ class RecordResponse(BaseModel):
     title: str
     done: bool
     can_complete: bool
+    toggle: ActionOut | None
     avatar: AvatarOut | None
     color: Color | None
     crumbs: list[CrumbOut]
@@ -495,7 +525,8 @@ class RecordResponse(BaseModel):
     )
     blockers: list[LinkedOut]
     places: list[LinkedOut]
-    pick: str | None
+    blocker_choices: list[PickerChoiceOut]
+    pick: PickOut | None
     options: list[OptionOut]
     tree: TreeOut | None
 
@@ -509,6 +540,7 @@ class RecordResponse(BaseModel):
             title=record.title,
             done=record.done,
             can_complete=record.can_complete,
+            toggle=ActionOut.model_validate(record.toggle) if record.toggle else None,
             avatar=AvatarOut.model_validate(record.avatar) if record.avatar else None,
             color=record.color,
             crumbs=[CrumbOut.model_validate(c) for c in record.crumbs],
@@ -522,13 +554,14 @@ class RecordResponse(BaseModel):
             form=_form(record),
             blockers=[LinkedOut.model_validate(b) for b in record.blockers],
             places=[LinkedOut.model_validate(p) for p in record.places],
-            pick=record.pick,
+            blocker_choices=[
+                PickerChoiceOut.model_validate(c) for c in record.blocker_choices
+            ],
+            pick=PickOut.model_validate(record.pick) if record.pick else None,
             options=[OptionOut.model_validate(o) for o in record.options],
             tree=TreeOut(
                 nodes=[TreeNodeOut.model_validate(n) for n in tree.nodes],
-                blockers=[
-                    TreeBlockerOut(item_id=i, blocker_id=b) for i, b in tree.blockers
-                ],
+                blockers=[TreeBlockerOut.model_validate(b) for b in tree.blockers],
             )
             if tree
             else None,

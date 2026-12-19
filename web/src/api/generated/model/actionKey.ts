@@ -9,6 +9,7 @@ export type ActionKey = typeof ActionKey[keyof typeof ActionKey];
 
 
 export const ActionKey = {
+  done: 'done',
   reopen: 'reopen',
   yes: 'yes',
   no: 'no',

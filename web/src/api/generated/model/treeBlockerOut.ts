@@ -5,7 +5,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * A blocker link: ``resolved`` when the blocker is done, ``broken`` when either
+ * end is gone.
+ */
 export interface TreeBlockerOut {
   item_id: string;
   blocker_id: string;
+  resolved: boolean;
+  broken: boolean;
 }

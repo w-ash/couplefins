@@ -173,7 +173,7 @@ if TYPE_CHECKING:
     # --- The Home reads: worded on the server, read by Pydantic from attributes ---
 
     from src.application.use_cases.home.pages import PageCount, PickerChoice, Pickers
-    from src.application.use_cases.home.record import ListEntry, OptionLine
+    from src.application.use_cases.home.record import ListEntry, OptionLine, TreeBlocker
     from src.application.use_cases.home.table import (
         Action,
         Cell,
@@ -201,6 +201,7 @@ if TYPE_CHECKING:
         PickersResponse,
         PlaceFormOut,
         RowOut,
+        TreeBlockerOut,
         WriteOut,
     )
 
@@ -214,6 +215,9 @@ if TYPE_CHECKING:
     for read in (Action, ActionOut):
         read.target_id
         read.primary
+        read.expect_status
+    for read in (TreeBlocker, TreeBlockerOut):
+        read.broken
     for read in (Row, RowOut):
         read.can_select
         read.can_drag

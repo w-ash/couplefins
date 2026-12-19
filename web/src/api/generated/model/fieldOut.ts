@@ -4,10 +4,16 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { CellKind } from './cellKind.ts';
 import type { CellOut } from './cellOut.ts';
 
+/**
+ * A field: its label, its cell, and ``kind``, the kind of cell it is, as a
+ * column's.
+ */
 export interface FieldOut {
   key: string;
   label: string;
+  kind: CellKind;
   cell: CellOut;
 }

@@ -23,13 +23,13 @@ from src.application.use_cases._shared.home_writes import CAPTURE
 from src.application.use_cases.home.cells import (
     PRIORITY_LABELS,
     Sheet,
+    answers,
     ask_parts,
     decide_by_cell,
     decides_cell,
     doer_cell,
     due_cell,
     initials,
-    is_settled,
     owner_cell,
     progress_cell,
     project_cell,
@@ -96,6 +96,7 @@ from src.application.use_cases.home.table import (
     ListParams,
     ListRead,
     More,
+    PickerChoice,
     Row,
     col,
     folded,
@@ -113,9 +114,7 @@ from src.domain.entities.home import (
     Capture,
     Change,
     Item,
-    ItemType,
     Party,
-    format_ref,
 )
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.home_runs import agent_runs, folded_runs
@@ -383,14 +382,6 @@ def _when(s: Sheet, item: Item) -> Cell:
 
 def _line_row(s: Sheet, line: Line, group: str, why: str | None) -> Row:
     item = line.item
-    answer = (
-        (
-            Action(key="yes", label="Yes", target_id=item.id, primary=True),
-            Action(key="no", label="No", target_id=item.id),
-        )
-        if line.can_answer
-        else ()
-    )
     return s.row(
         item,
         group,
@@ -402,7 +393,7 @@ def _line_row(s: Sheet, line: Line, group: str, why: str | None) -> Row:
             "when": _when(s, item),
             "why": Cell(text=why, title=why),
             "project": project_cell(s, item) if item.type != "project" else Cell(),
-            "actions": Cell(actions=answer),
+            "actions": Cell(actions=answers(item)),
         },
         completes=line.can_mark_done,
     )
@@ -655,27 +646,6 @@ async def home_summary(uow: UnitOfWorkProtocol, reader: UUID) -> list[Line]:
 
 
 @define(frozen=True, slots=True, kw_only=True)
-class PickerItem:
-    id: UUID
-    ref: str
-    title: str
-    type: ItemType
-    project_id: UUID | None
-
-
-@define(frozen=True, slots=True, kw_only=True)
-class PickerChoice:
-    """One choice: its value, words, and what helps tell it apart."""
-
-    value: str
-    label: str
-    detail: str | None = None
-    kind: str | None = None
-    color: Color | None = None
-    avatar: Avatar | None = None
-
-
-@define(frozen=True, slots=True, kw_only=True)
 class Pickers:
     people: tuple[PickerChoice, ...]
     parties: tuple[PickerChoice, ...]
@@ -683,7 +653,6 @@ class Pickers:
     projects: tuple[PickerChoice, ...]
     phases: tuple[PickerChoice, ...]
     priorities: tuple[PickerChoice, ...]
-    items: tuple[PickerItem, ...]
 
 
 def _party_choice(s: Sheet, party: Party) -> PickerChoice:
@@ -698,7 +667,7 @@ def _party_choice(s: Sheet, party: Party) -> PickerChoice:
 
 async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
     """The choices the Home pickers offer: people, parties with their kind, places,
-    open projects, phases, priorities, and the open items a blocker may name."""
+    open projects, phases, and priorities. A blocker's choices are its record's."""
     s = Sheet(await read_home(uow), reader)
     read = s.read
     live = _in_order(s, [i for i in read.items.values() if i.status != "merged"])
@@ -732,16 +701,5 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
         ),
         priorities=tuple(
             PickerChoice(value=p, label=PRIORITY_LABELS[p]) for p in PRIORITIES
-        ),
-        items=tuple(
-            PickerItem(
-                id=i.id,
-                ref=format_ref(i.ref),
-                title=i.title,
-                type=i.type,
-                project_id=p.id if (p := s.project(i)) else None,
-            )
-            for i in live
-            if not is_settled(i)
         ),
     )
