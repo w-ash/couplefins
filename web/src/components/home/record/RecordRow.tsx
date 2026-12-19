@@ -31,7 +31,6 @@ export function RecordRow({
   trail,
   size = "default",
   rowId,
-  className,
 }: {
   link?: RecordLink;
   /** The mark, or a control in its place, as an option's radio. */
@@ -46,7 +45,6 @@ export function RecordRow({
   size?: "default" | "touch";
   /** The read's id of the row. */
   rowId?: string;
-  className?: string;
 }) {
   const full = typeof title === "string" ? title : undefined;
   const touch = size === "touch";
@@ -107,7 +105,6 @@ export function RecordRow({
               "flex min-h-9 items-center gap-2 rounded-md px-1.5 text-sm",
               link && "hover:bg-muted/50",
             ),
-        className,
       )}
     >
       {touch && !link ? (

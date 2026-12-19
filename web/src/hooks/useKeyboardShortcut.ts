@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 /** Input types that take no typed text. */
 const NOT_TEXT = new Set([
@@ -29,21 +29,17 @@ export function isTextField(target: EventTarget | null): boolean {
  *
  * `keys` is an array like `["cmd", "k"]`. "cmd" matches Meta on Mac, Ctrl elsewhere;
  * "shift" and "alt" match those keys, and a chord with "cmd" does not match while
- * Shift or Alt is held but not named. With `scope`, it acts only while the key's target
- * is inside that element. Unless `inFields`, it does not act while the target takes
- * typed text (`isTextField`). While a modal dialog is open it does not act, unless its
- * `scope` is inside that dialog.
+ * Shift or Alt is held but not named. Unless `inFields`, it does not act while the
+ * target takes typed text (`isTextField`). While a modal dialog is open it does not act.
  */
 export function useKeyboardShortcut(
   keys: string[],
   callback: () => void,
   {
     enabled = true,
-    scope,
     inFields = false,
   }: {
     enabled?: boolean;
-    scope?: RefObject<HTMLElement | null>;
     inFields?: boolean;
   } = {},
 ) {
@@ -57,10 +53,7 @@ export function useKeyboardShortcut(
 
     function handler(e: KeyboardEvent) {
       if (!inFields && isTextField(e.target)) return;
-      const target = e.target instanceof Node ? e.target : null;
-      if (scope && !(target && scope.current?.contains(target))) return;
-      const dialog = document.querySelector("dialog[open]");
-      if (dialog && !(scope?.current && dialog.contains(scope.current))) return;
+      if (document.querySelector("dialog[open]")) return;
       const keys = keysRef.current;
       const chord = keys.includes("cmd") || keys.includes("ctrl");
       if (
@@ -85,5 +78,5 @@ export function useKeyboardShortcut(
 
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [enabled, scope, inFields]);
+  }, [enabled, inFields]);
 }

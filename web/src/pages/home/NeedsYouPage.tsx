@@ -54,7 +54,6 @@ export function needsList(read: NeedsYouResponse): ListResponse {
         folded: false,
         add_label: null,
         add_defaults: {},
-        add_allowed: false,
       }),
     ),
     rows: read.sections.flatMap((s) =>

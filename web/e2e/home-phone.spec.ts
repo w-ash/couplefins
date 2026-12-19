@@ -26,9 +26,11 @@ import {
   expectInPlace,
   login,
   personId,
+  phoneRow,
   post,
   setupCouple,
   signedIn,
+  toast,
 } from "./helpers";
 
 const PHONE = { width: 390, height: 844 };
@@ -77,8 +79,7 @@ test.afterAll(async () => {
 const main = () => page.locator("main");
 
 /** A task's row in the phone's list, by its number. */
-const row = (n: number) =>
-  page.locator("li[data-row-id]").filter({ hasText: t(`Task ${pad(n)}`) });
+const row = (n: number) => phoneRow(page, t(`Task ${pad(n)}`));
 
 /** Opens the Tasks page and puts task `n` in the middle of the screen. */
 async function deepAt(n: number): Promise<Locator> {
@@ -89,9 +90,6 @@ async function deepAt(n: number): Promise<Locator> {
   expect(await main().evaluate((el) => el.scrollTop)).toBeGreaterThan(1000);
   return row(n);
 }
-
-const toast = (words: string) =>
-  page.getByRole("status").filter({ hasText: words });
 
 test("phone: Done on a row deep in the list, then its Undo, show in place", async () => {
   const target = await deepAt(40);
@@ -104,7 +102,7 @@ test("phone: Done on a row deep in the list, then its Undo, show in place", asyn
     {
       act: () => circle.click(),
       done: async () => {
-        await expect(toast(`${title}: done`)).toBeVisible();
+        await expect(toast(page, `${title}: done`)).toBeVisible();
         await expect(target).toHaveCount(0);
       },
     },
@@ -114,12 +112,12 @@ test("phone: Done on a row deep in the list, then its Undo, show in place", asyn
     { scroller: main(), row: above, focus: "own", name: "Undo" },
     {
       act: () =>
-        toast(`${title}: done`)
+        toast(page, `${title}: done`)
           .locator("..")
           .getByRole("button", { name: "Undo" })
           .click(),
       done: async () => {
-        await expect(toast(`${title}: undone`)).toBeVisible();
+        await expect(toast(page, `${title}: undone`)).toBeVisible();
         await expect(row(40)).toBeVisible();
       },
     },
@@ -150,9 +148,7 @@ test("phone: a dialog save from the record's More keeps the record still, and Ba
   await expect(
     page.getByRole("heading", { level: 1, name: "Tasks" }),
   ).toBeVisible();
-  await expect(
-    page.locator("li[data-row-id]").filter({ hasText: t("Task 50 renamed") }),
-  ).toBeVisible();
+  await expect(phoneRow(page, t("Task 50 renamed"))).toBeVisible();
   expect(await main().evaluate((el) => el.scrollTop)).toBe(before);
 });
 

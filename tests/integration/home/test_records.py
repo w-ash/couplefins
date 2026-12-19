@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.integration.home._home import WHY, HomeApi, error_code
+from tests.integration.home._home import WHY, HomeApi, error_code, read_all
 
 
 async def test_party_appears_once_however_many_items_name_it(home: HomeApi) -> None:
@@ -20,7 +20,7 @@ async def test_party_appears_once_however_many_items_name_it(home: HomeApi) -> N
         asked_on="2026-12-01",
     )
 
-    read = await home.get_all()
+    read = await read_all()
 
     assert [p["id"] for p in read["parties"]] == [party]
     items = {i["id"]: i for i in read["items"]}
@@ -44,7 +44,7 @@ async def test_place_area_is_readable_on_its_items(home: HomeApi) -> None:
     added = await home.post(f"/items/{tiles}/places", {"place_id": place["id"]})
     assert added.status_code == 201, added.text
 
-    read = await home.get_all()
+    read = await read_all()
 
     item = next(i for i in read["items"] if i["id"] == tiles)
     places = {p["id"]: p for p in read["places"]}
@@ -62,7 +62,7 @@ async def test_ending_an_items_place_keeps_the_place(home: HomeApi) -> None:
     ended = await home.post(f"/items/{task}/places/end", {"place_id": place})
 
     assert ended.status_code == 200, ended.text
-    read = await home.get_all()
+    read = await read_all()
     assert next(i for i in read["items"] if i["id"] == task)["place_ids"] == []
     assert [p["id"] for p in read["places"]] == [place]
 

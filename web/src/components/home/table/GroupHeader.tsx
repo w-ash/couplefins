@@ -71,7 +71,23 @@ export function GroupHeader({
   );
 }
 
-/** A second-level group's header row: its label and count over its rows, at the title's text. */
+/** A second-level group's look: small capitals over its rows. */
+export const SUB_GROUP_CLASS =
+  "pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground";
+
+/** A second-level group's name: its label, then its count. */
+export function SubGroupName({ group }: { group: GroupOut }) {
+  return (
+    <>
+      {group.label}
+      <span className="ml-2 font-medium tracking-normal tabular-nums">
+        {group.count}
+      </span>
+    </>
+  );
+}
+
+/** A second-level group's header row: its name over its rows, at the title's text. */
 export function SubGroupHeader({
   group,
   colSpan,
@@ -88,12 +104,9 @@ export function SubGroupHeader({
         colSpan={colSpan}
         scope="rowgroup"
         style={{ paddingLeft: indent }}
-        className="pt-2.5 pb-1 text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+        className={cn("text-left", SUB_GROUP_CLASS)}
       >
-        {group.label}
-        <span className="ml-2 font-medium tracking-normal tabular-nums">
-          {group.count}
-        </span>
+        <SubGroupName group={group} />
       </th>
     </tr>
   );

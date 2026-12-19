@@ -61,8 +61,13 @@ from src.application.use_cases.home.lists import (
     project_steps,
     status_key,
 )
-from src.application.use_cases.home.reads import SETTLED, read_home
-from src.application.use_cases.home.record_lists import place_avatar
+from src.application.use_cases.home.reads import SETTLED, HomeRead, read_home
+from src.application.use_cases.home.record_lists import (
+    chain_up,
+    open_work,
+    place_avatar,
+    place_cell,
+)
 from src.application.use_cases.home.table import (
     Action,
     Avatar,
@@ -98,7 +103,7 @@ _RecordKindValues = Literal[
 ]
 type RecordKind = _RecordKindValues
 RECORD_KINDS: tuple[RecordKind, ...] = get_args(_RecordKindValues)
-_ITEM_TYPES: Final = {
+_ITEM_TYPES: Final[Mapping[str, ItemType]] = {
     "tasks": "task",
     "projects": "project",
     "decisions": "decision",
@@ -231,8 +236,8 @@ class ItemForm:
 
 @define(frozen=True, slots=True, kw_only=True)
 class Record:
-    """One record. ``done`` and ``can_complete`` (the reader may toggle its done
-    state, either way, by ``toggle``) draw an item's mark, ``avatar`` a party's or a
+    """One record. ``done`` and ``toggle`` (the write that toggles its done state,
+    either way, when the reader may) draw an item's mark, ``avatar`` a party's or a
     place's, ``color`` a phase's. ``blocker_choices`` are the open items it may come
     after; ``pick`` is a decision's open pick."""
 
@@ -250,7 +255,6 @@ class Record:
     history_count: int
     form: ItemForm | Party | Place | None
     done: bool = False
-    can_complete: bool = False
     toggle: Action | None = None
     avatar: Avatar | None = None
     color: Color | None = None
@@ -669,7 +673,6 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
             item=item, dates=tuple(read.home.dates.get(item.id, {}).values())
         ),
         done=is_settled(item),
-        can_complete=toggle is not None,
         toggle=toggle,
         blockers=tuple(
             Linked(
@@ -699,40 +702,19 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
 # -- Parties, places, and phases ----------------------------------------------------
 
 
-def _chain[R: (Party, Place)](
-    record: R, up: dict[UUID, R], parent: UUID | None
-) -> list[R]:
+def _above[R: (Party, Place)](record: R, up: Mapping[UUID, R]) -> list[R]:
     """What the record is part of, from the top."""
-    chain: list[R] = []
-    seen = {record.id}
-    node = up.get(parent) if parent else None
-    while node is not None and node.id not in seen:
-        chain.append(node)
-        seen.add(node.id)
-        node = up.get(_parent(node))
-    return list(reversed(chain))
-
-
-def _parent(record: Party | Place) -> UUID:
-    found = record.member_of_id if isinstance(record, Party) else record.part_of_id
-    return found or record.id
-
-
-def _open_work(s: Sheet) -> list[Item]:
-    return [
-        i
-        for i in s.read.items.values()
-        if i.status in UNFINISHED_STATUSES and i.type != "option"
-    ]
+    return list(reversed(chain_up(record, up)[1:]))
 
 
 def party_record(s: Sheet, party: Party, history: int) -> Record:
     read = s.read
     work = [
-        i for i in _open_work(s) if party.id in {i.doer_party_id, i.waiting_on_party_id}
+        i
+        for i in open_work(read.items.values())
+        if party.id in {i.doer_party_id, i.waiting_on_party_id}
     ]
-    parties = dict(read.parties)
-    members = _by_name(p for p in parties.values() if p.member_of_id == party.id)
+    members = _by_name(p for p in read.parties.values() if p.member_of_id == party.id)
     person = read.names.get(party.person_id) if party.person_id else None
     return Record(
         id=party.id,
@@ -741,7 +723,7 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
         title=party.name,
         crumbs=tuple(
             Crumb(words=p.name, link=Link("party", p.id))
-            for p in _chain(party, parties, party.member_of_id)
+            for p in _above(party, read.parties)
         ),
         status=None,
         flags=(),
@@ -778,14 +760,12 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
 
 def place_record(s: Sheet, place: Place, history: int) -> Record:
     read = s.read
-    places = dict(read.places)
-    inside = _by_name(p for p in places.values() if p.part_of_id == place.id)
+    inside = _by_name(p for p in read.places.values() if p.part_of_id == place.id)
     here = [
         i
-        for i in _open_work(s)
+        for i in open_work(read.items.values())
         if any(p.id == place.id for p in s.places_of.get(i.id, ()))
     ]
-    parent = places.get(place.part_of_id) if place.part_of_id else None
     return Record(
         id=place.id,
         kind="places",
@@ -793,7 +773,7 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
         title=place.name,
         crumbs=tuple(
             Crumb(words=p.name, link=Link("place", p.id))
-            for p in _chain(place, places, place.part_of_id)
+            for p in _above(place, read.places)
         ),
         status=None,
         flags=(),
@@ -808,17 +788,7 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
             Action(key="history", label="History", target_id=place.id),
         ),
         fields=_fields(
-            _field(
-                "part_of",
-                "Part of",
-                Cell(
-                    text=parent.name,
-                    value=str(parent.id),
-                    link=Link("place", parent.id),
-                )
-                if parent
-                else Cell(),
-            ),
+            _field("part_of", "Part of", place_cell(s, place.part_of_id)),
             _field("other_names", "Other names", _text(", ".join(place.other_names))),
             _field("area", "Area", _text(place.area_key)),
         ),
@@ -869,6 +839,14 @@ def phase_record(s: Sheet, phase: Phase, history: int) -> Record:
     )
 
 
+def item_of(read: HomeRead, item_id: UUID, item_type: ItemType) -> Item:
+    """The item of that type; NotFoundError when none has the id."""
+    item = read.items.get(item_id)
+    if item is None or item.type != item_type:
+        raise NotFoundError(f"No such {item_type}")
+    return item
+
+
 async def home_record(
     uow: UnitOfWorkProtocol, reader: UUID, kind: RecordKind, record_id: UUID
 ) -> Record:
@@ -881,10 +859,9 @@ async def home_record(
         word_history(words, await uow.changes.list_for_records([record_id])).entries
     )
     if kind in _ITEM_TYPES:
-        item = read.items.get(record_id)
-        if item is None or item.type != _ITEM_TYPES[kind]:
-            raise NotFoundError(f"No such {_ITEM_TYPES[kind]}")
-        return item_record(s, item, kind, history)
+        return item_record(
+            s, item_of(read, record_id, _ITEM_TYPES[kind]), kind, history
+        )
     if kind == "parties" and (party := read.parties.get(record_id)):
         return party_record(s, party, history)
     if kind == "places" and (place := read.places.get(record_id)):

@@ -4,14 +4,7 @@
  * 224 px sidebar and the 40 px chat tab).
  */
 import { ListChecks } from "lucide-react";
-import {
-  Profiler,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { Profiler, useId, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { ListResponse, RowOut } from "@/api/generated/model";
 import { HomeTable } from "@/components/home/table/HomeTable";
@@ -31,6 +24,7 @@ import {
   nextPage,
   type TaskSpec,
 } from "@/test/home/builders";
+import { frames, useOnMount } from "./record-fixtures";
 
 const KIND = "tasks";
 const STORED = [
@@ -120,7 +114,6 @@ function TablePage({ setup }: { setup: Setup }) {
     setRead(readOf(setup, sort, group));
   }
   const [loadingMore, setLoadingMore] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
   const headingId = useId();
 
   // What the person stored and asked for is in place before the table first draws.
@@ -143,36 +136,26 @@ function TablePage({ setup }: { setup: Setup }) {
     setReady(true);
   }, [setup, edit]);
 
-  // The scenario's last steps: a refetch lands, a menu opens, the pane scrolls. The
-  // page is busy until they are drawn.
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    if (!ready) return;
-    const frame = () => new Promise(requestAnimationFrame);
-    (async () => {
-      await frame();
-      if (setup.refetched) setRead(setup.refetched);
-      await frame();
-      if (setup.menu) {
-        document
-          .querySelector<HTMLElement>(
-            `[data-toolbar-control="${setup.menu}"] button`,
-          )
-          ?.click();
-      }
-      const pane = document.querySelector("[data-home-pane]");
-      if (setup.toFoot) pane?.scrollTo({ top: pane.scrollHeight });
-      await frame();
-      await frame();
-      setSettled(true);
-    })();
-  }, [ready, setup]);
+  // The scenario's last steps: a refetch lands, a menu opens, the pane scrolls.
+  const pending = useOnMount(async () => {
+    if (setup.refetched) setRead(setup.refetched);
+    await frames(1);
+    if (setup.menu) {
+      document
+        .querySelector<HTMLElement>(
+          `[data-toolbar-control="${setup.menu}"] button`,
+        )
+        ?.click();
+    }
+    const pane = document.querySelector("[data-home-pane]");
+    if (setup.toFoot) pane?.scrollTo({ top: pane.scrollHeight });
+  });
 
   if (!ready) return null;
   return (
     <AnnounceProvider>
-      {!settled && <span hidden data-scenario-pending />}
-      <div ref={root} className="flex h-screen bg-background text-foreground">
+      {pending}
+      <div className="flex h-screen bg-background text-foreground">
         <div
           aria-hidden
           className="hidden w-56 shrink-0 border-r border-border bg-card md:block"
@@ -198,12 +181,7 @@ function TablePage({ setup }: { setup: Setup }) {
               />
             )}
           </header>
-          <TableToolbar
-            read={read}
-            kind={KIND}
-            page="tasks"
-            shortcutScope={root}
-          />
+          <TableToolbar read={read} kind={KIND} page="tasks" />
           <div className="flex min-h-0 flex-1">
             <Profiler
               id="home-table"

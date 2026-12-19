@@ -24,7 +24,7 @@ from attrs import define, evolve, field
 
 from src.application.use_cases._shared.home_writes import ITEM
 from src.application.use_cases.home.cells import initials
-from src.application.use_cases.home.first_view import dotted, one_line
+from src.application.use_cases.home.first_view import ANY_AGENT, dotted, one_line
 from src.application.use_cases.home.history import (
     LogWords,
     ReviewedWrite,
@@ -99,7 +99,6 @@ _STATES: Final = {
     "settled": "Held, then settled",
     "withdrawn": "Held, then withdrawn",
 }
-_ANY_AGENT: Final = "An agent"
 
 
 @define(frozen=True, slots=True)
@@ -242,9 +241,14 @@ async def whole_runs(
     )
 
 
+def agent_avatar(token_name: str | None) -> Avatar:
+    """An agent's avatar, by its token's name."""
+    return Avatar(initials(token_name or ANY_AGENT), "agent")
+
+
 def run_label(run: AgentRun) -> str:
     """A folded run in words: its reason, else its token."""
-    return one_line(run.why) if run.why else run.key.token_name or _ANY_AGENT
+    return one_line(run.why) if run.why else run.key.token_name or ANY_AGENT
 
 
 def run_group_key(run: AgentRun) -> str:
@@ -368,7 +372,6 @@ def review_spec(
         first = entry.first
         name, link = _record(words, items, first)
         said = reviewed.get(first.id)
-        token = first.token_name or _ANY_AGENT
         moved = said.moved if said else ()
         return Row(
             id=first.id,
@@ -386,7 +389,7 @@ def review_spec(
                 "who": Cell(
                     text=first.author(None),
                     value=first.token_name,
-                    avatar=Avatar(initials(token), "agent"),
+                    avatar=agent_avatar(first.token_name),
                 ),
                 "source": Cell(text=first.source, title=first.source),
                 "why": Cell(text=given_reason(first.why), title=first.why),
@@ -437,7 +440,7 @@ def review_spec(
             GroupBy(
                 key="who",
                 label="By",
-                of=lambda e: e.first.token_name or _ANY_AGENT,
+                of=lambda e: e.first.token_name or ANY_AGENT,
                 groups=_named_groups,
             ),
             GroupBy(key="record", label="Record", of=name_of, groups=_named_groups),

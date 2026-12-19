@@ -66,26 +66,18 @@ export function ChooseForm({
   );
 }
 
-/**
- * Confirm a decided decision (the other person agrees), or reopen a settled one.
- * `onSaved` runs before `onDone` when the change saves.
- */
+/** Confirm a decided decision (the other person agrees), or reopen a settled one. */
 export function SettleForm({
   decision,
   action,
-  onSaved,
   onDone,
 }: {
   decision: { id: string };
   action: "confirm" | "reopen";
-  onSaved?: () => void;
   onDone: () => void;
 }) {
   const [why, setWhy] = useState("");
-  const saved = useSaved("home", () => {
-    onSaved?.();
-    onDone();
-  });
+  const saved = useSaved("home", onDone);
   const confirm = useConfirmDecision(saved);
   const reopen = useReopenDecision(saved);
   const mutation = action === "confirm" ? confirm : reopen;

@@ -22,11 +22,11 @@ import {
   PAGE_SIZE,
 } from "@/test/home/builders";
 import {
+  doneToggle,
   historyRead,
   IDS,
   pickersRead,
   RECORD_BUILDERS,
-  statusAction,
   taskRecord,
 } from "@/test/home/record-builders";
 
@@ -60,24 +60,18 @@ const json = (status: number, body: unknown) =>
 /** A status the open views leave out. */
 const CLOSED = new Set<ItemStatus>(["done", "dropped"]);
 
+const DONE = { text: "Done", tone: "muted" } as const;
+
 /** A task's row as its status since the page loaded shows it. */
 function withStatus(row: RowOut, status: ItemStatus): RowOut {
   const done = status === "done";
   return {
     ...row,
     done,
-    toggle: statusAction(
-      done ? "reopen" : "done",
-      done ? "Reopen" : "Mark done",
-      row.id,
-      done ? "open" : "done",
-      status,
-    ),
+    toggle: doneToggle(row.id, status),
     cells: {
       ...row.cells,
-      status: done
-        ? { text: "Done", tone: "muted" }
-        : { text: "Ready", tone: "primary" },
+      status: done ? DONE : { text: "Ready", tone: "primary" },
     },
   };
 }
@@ -137,7 +131,6 @@ function recordOfRow(row: RowOut): RecordResponse {
     status: cells.status ?? null,
     flags: [],
     done: !!row.done,
-    can_complete: !!row.can_complete,
     toggle: row.toggle ?? null,
     crumbs: [],
     fields: taskRecord()
@@ -164,14 +157,8 @@ function recordAnswer(path: string): Answer | undefined {
   return {
     ...record,
     done,
-    status: done ? { text: "Done", tone: "muted" } : record.status,
-    toggle: statusAction(
-      done ? "reopen" : "done",
-      done ? "Reopen" : "Mark done",
-      id,
-      done ? "open" : "done",
-      status,
-    ),
+    status: done ? DONE : record.status,
+    toggle: doneToggle(id, status),
   };
 }
 

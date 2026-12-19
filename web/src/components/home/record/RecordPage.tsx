@@ -21,7 +21,7 @@ import { HOME_ROOT } from "@/lib/navigation";
 import { HomeBody } from "@/pages/home/HomeBody";
 import { HomeHeader } from "@/pages/home/HomeHeader";
 import { HomeList } from "@/pages/home/HomeList";
-import { pageRoute } from "@/pages/home/ListPage";
+import { LIST_ADDS, pageRoute } from "@/pages/home/ListPage";
 import { RecordActions } from "./RecordActions";
 import { RecordBody, RecordHistory, RecordMark, usePicked } from "./RecordBody";
 import { RecordLinkText } from "./RecordLinkText";
@@ -90,7 +90,7 @@ function RecordWork({
       page={label.toLowerCase()}
       labelledBy={labelledBy}
       emptyIcon={<Icon aria-hidden />}
-      adds={work.list === "projects" ? "project" : "task"}
+      adds={LIST_ADDS[work.list]}
       before={before}
       after={after}
     />

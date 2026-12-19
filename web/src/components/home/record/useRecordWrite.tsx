@@ -43,7 +43,7 @@ export function isStatusAction(action: ActionOut): action is StatusAction {
 /** One status write: the action as sent, on the item `id`, titled `title`. */
 type StatusChange = { action: StatusAction; id: string; title: string };
 
-/** Sends the action's status; its undo is today's reverse route. */
+/** Sends the action's status; its undo sends the reverse write, or Done's undo route. */
 async function write({ action, id }: StatusChange) {
   const to = action.defaults.status;
   const was = action.expect_status;

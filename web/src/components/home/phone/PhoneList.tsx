@@ -13,10 +13,13 @@ import {
   type CellActions,
   CellActionsProvider,
   Diamond,
+  RowDoneCircle,
   renderCell,
-  useCellActions,
 } from "@/components/home/table/cells";
-import { DoneCircle } from "@/components/home/table/DoneCircle";
+import {
+  SUB_GROUP_CLASS,
+  SubGroupName,
+} from "@/components/home/table/GroupHeader";
 import {
   GroupLabel,
   groupColorClasses,
@@ -25,6 +28,7 @@ import type { HomeTableProps } from "@/components/home/table/HomeTable";
 import {
   ListEmpty,
   LoadMore,
+  NEVER_BUSY,
   RefreshBanner,
   SortedLine,
   useListOrder,
@@ -62,8 +66,6 @@ type PhoneListProps = Pick<
   /** A line of the read's words over the list. */
   note?: ReactNode;
 };
-
-const NEVER_BUSY = () => false;
 
 /**
  * A Home list read on the phone: the same read and order as the table, as groups of
@@ -207,11 +209,8 @@ function LoadedList({
                     {kids ? (
                       kids.map((kid) => (
                         <Fragment key={kid.group.key}>
-                          <p className="px-4 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                            {kid.group.label}
-                            <span className="ml-2 font-medium tracking-normal tabular-nums">
-                              {kid.group.count}
-                            </span>
+                          <p className={cn("px-4", SUB_GROUP_CLASS)}>
+                            <SubGroupName group={kid.group} />
                           </p>
                           <ul aria-label={kid.group.label}>
                             {kid.rows.map(row)}
@@ -295,27 +294,12 @@ function PhoneGroupHeader({
 
 /** A row's mark: a task's done circle, a decision's diamond, a person's or place's avatar. */
 function PhoneMark({ row }: { row: RowOut }) {
-  const actions = useCellActions();
-  const title = row.cells?.title;
+  const avatar = row.cells?.title?.avatar;
   if (row.type === "task") {
-    const toggle = row.toggle;
-    return (
-      <DoneCircle
-        size={24}
-        hit="touch"
-        done={!!row.done}
-        title={title?.text ?? ""}
-        pending={!!toggle && !!actions?.busy(row, toggle)}
-        toggle={
-          toggle && actions
-            ? { label: toggle.label, run: () => actions.onAction(row, toggle) }
-            : undefined
-        }
-      />
-    );
+    return <RowDoneCircle row={row} size={24} hit="touch" />;
   }
   if (row.type === "decision") return <Diamond done={!!row.done} size="md" />;
-  if (title?.avatar) return <PersonAvatar size="sm" avatar={title.avatar} />;
+  if (avatar) return <PersonAvatar size="sm" avatar={avatar} />;
   return null;
 }
 

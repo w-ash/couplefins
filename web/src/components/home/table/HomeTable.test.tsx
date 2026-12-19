@@ -374,10 +374,9 @@ describe("rows", () => {
   it("run the row's toggle as sent: its presence, its write and its label", async () => {
     const onAction = vi.fn();
     const done = house.rows.find((r) => r.done);
-    // Done, but the read sends no toggle: no button, whatever can_complete says.
+    // Done, but the read sends no toggle: no button.
     const read = withRow(house, done?.id ?? "", (r) => ({
       ...r,
-      can_complete: true,
       toggle: null,
     }));
     const { user, unmount } = setup({ read });

@@ -1,26 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import { UndoToastProvider } from "@/components/UndoToast";
 import { W } from "@/lib/home-words";
-import { server } from "@/test/server";
 import { type Undoable, useUndoableWrite } from "./useUndoableWrite";
 
-function Writer({
-  write,
-  onRefused,
-}: {
-  write: () => Promise<Undoable>;
-  onRefused?: () => void;
-}) {
+function Writer({ write }: { write: () => Promise<Undoable> }) {
   const { run, sending } = useUndoableWrite<string>({
     write,
     words: W["toast.done"],
     subject: (title) => title,
-    onRefused,
   });
   return (
     <button
@@ -33,14 +24,14 @@ function Writer({
   );
 }
 
-function setup(write: () => Promise<Undoable>, onRefused?: () => void) {
+function setup(write: () => Promise<Undoable>) {
   const client = new QueryClient();
   const refetch = vi.spyOn(client, "invalidateQueries");
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/home/tasks"]}>
         <UndoToastProvider>
-          <Writer write={write} onRefused={onRefused} />
+          <Writer write={write} />
         </UndoToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -135,22 +126,20 @@ describe("useUndoableWrite", () => {
     });
     await run();
     await run();
-    await act(async () => finish({ change_id: null }));
+    await act(async () => finish({}));
     expect(sent).toBe(1);
   });
 
   it("refetches on a refusal and shows the server's words with no Undo", async () => {
-    const onRefused = vi.fn();
     const { refetch, status } = setup(async () => {
       throw new ApiError(422, "REFUSED", "Its steps are not done yet");
-    }, onRefused);
+    });
     await run();
     expect(refetch).toHaveBeenCalledOnce();
     expect(status).toHaveTextContent(
       "Pour the pad: Its steps are not done yet",
     );
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-    expect(onRefused).toHaveBeenCalledOnce();
   });
 
   it("sends one undo for two presses, then refetches", async () => {
@@ -183,7 +172,7 @@ describe("useUndoableWrite", () => {
   });
 
   it("shows no toast when the write changed nothing", async () => {
-    const { status } = setup(async () => ({ change_id: null }));
+    const { status } = setup(async () => ({}));
     await run();
     expect(status).toBeEmptyDOMElement();
   });
@@ -213,16 +202,12 @@ describe("useUndoableWrite", () => {
     expect(status).toHaveTextContent("Pour the pad: changed since, not undone");
   });
 
-  it("undoes by the change id through the undo route, and a 409 is changed since", async () => {
-    server.use(
-      http.post("/api/v1/home/changes/:id/undo", () =>
-        HttpResponse.json(
-          { error: { code: "CONFLICT", message: "Changed" } },
-          { status: 409 },
-        ),
-      ),
-    );
-    const { status } = setup(async () => ({ change_id: "c1" }));
+  it("says changed since when the undo is refused with a 409", async () => {
+    const { status } = setup(async () => ({
+      undo: async () => {
+        throw new ApiError(409, "CONFLICT", "Changed");
+      },
+    }));
     await run();
     await undo();
     expect(status).toHaveTextContent("Pour the pad: changed since, not undone");

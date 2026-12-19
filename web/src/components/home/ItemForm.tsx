@@ -63,8 +63,8 @@ const MORE_FIELDS: readonly FormField[] = [
 /** The form's fields, all as text; "" is none. */
 type Draft = Record<FormField, string>;
 
-/** An item's values as the form edits them: the record read's `form`, or an old item. */
-export type ItemValues = { id: string } & Omit<
+/** An item's values as the form edits them: the record read's `form`. */
+type ItemValues = { id: string } & Omit<
   ItemFormOut,
   "form_kind" | "parent_id" | "dates"
 >;
@@ -73,7 +73,7 @@ export type ItemValues = { id: string } & Omit<
 export type Named = { id: string; name: string };
 
 /** Values that start the draft in place of the item's own: an action's `defaults`. */
-export type Defaults = Record<string, string | null>;
+type Defaults = Record<string, string | null>;
 
 function draftOf(
   item: ItemValues | null,

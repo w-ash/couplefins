@@ -12,8 +12,8 @@ import type { RowType } from './rowType.ts';
 
 /**
  * One record in a table; ``cells`` by column key; ``group_key`` names its leaf
- * group; ``meta`` is the phone's second line; ``can_complete`` says the reader may
- * toggle its done state, either way (done, or back to open).
+ * group; ``meta`` is the phone's second line; ``toggle`` is the write that toggles
+ * its done state, either way (done, or back to open), when the reader may.
  */
 export interface RowOut {
   id: string;
@@ -24,7 +24,6 @@ export interface RowOut {
   parent_id?: string | null;
   depth?: number;
   done?: boolean;
-  can_complete?: boolean;
   toggle?: ActionOut | null;
   can_select?: boolean;
   can_drag?: boolean;

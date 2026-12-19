@@ -23,12 +23,56 @@ export interface Scenario {
   shell?: true;
 }
 
-const primitives = () => import("./primitives");
-const table = () => import("./home-table");
-const records = () => import("./record-scenarios");
-const shell = () => import("./home-shell");
+/** Each primitive's scenario with its baselines; it loads its name, less `primitive-`, as `<PascalCase>Scenario`. */
+const PRIMITIVE_SCENARIOS: Record<string, BaselineProject[]> = {
+  "primitive-popover-menu": ["laptop"],
+  "primitive-popover-dialog": ["laptop"],
+  "primitive-popover-flip": ["laptop"],
+  "primitive-popover-sheet": ["laptop", "phone"],
+  "primitive-tooltip": ["laptop"],
+  "primitive-kbd": ["laptop"],
+  "primitive-segmented": ["laptop"],
+  "primitive-done-circle": ["laptop"],
+  "primitive-avatar": ["laptop"],
+  "primitive-link": ["laptop"],
+  "primitive-button": ["laptop"],
+  "primitive-progress": ["laptop"],
+  "primitive-segmented-underline": ["laptop", "phone"],
+  "primitive-icon-button": ["laptop"],
+  "primitive-check-list": ["laptop", "phone"],
+  "primitive-group-label": ["laptop"],
+  "primitive-empty-retry": ["laptop"],
+  "primitive-combobox": ["laptop"],
+};
 
-/** Each scenario of the real Home pages with its baselines, by its export in PascalCase. */
+/** Each scenario of the table's fixture page with its baselines. */
+const TABLE_SCENARIOS: Record<string, BaselineProject[]> = {
+  "tasks-empty": ["laptop", "wide"],
+  "tasks-empty-search": [],
+  "tasks-empty-filter": [],
+  "tasks-loading": ["laptop"],
+  "tasks-error": ["laptop"],
+  "tasks-refetch-error": [],
+  "tasks-loadmore-error": [],
+  "tasks-one": [],
+  "tasks-300": ["laptop", "wide"],
+  "tasks-long-titles": ["laptop", "wide"],
+  "tasks-missing-values": [],
+  "tasks-folded": ["laptop", "wide"],
+  "tasks-open-row": ["laptop", "wide"],
+  "tasks-sorted": ["laptop", "wide"],
+  "tasks-sorted-order-changed": ["laptop"],
+  "tasks-filtered": [],
+  "tasks-comfortable": ["laptop"],
+  "tasks-resized": [],
+  "tasks-grouped-column": [],
+  "tasks-order-changed": ["laptop", "wide"],
+  "tasks-menu-filter": ["laptop"],
+  "tasks-menu-group": ["laptop"],
+  "tasks-menu-columns": ["laptop"],
+};
+
+/** Each scenario of the real Home pages with its baselines; it loads its name in PascalCase. */
 const SHELL_SCENARIOS: Record<string, BaselineProject[]> = {
   "home-tasks": [],
   "home-tasks-panel": ["laptop", "wide"],
@@ -92,9 +136,6 @@ const RECORD_SCENARIOS: Record<string, BaselineProject[]> = {
   "toast-over-panel": ["laptop"],
 };
 
-const pascal = (name: string) =>
-  name.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase());
-
 /** The states the browser draws only on a real focus, hover or press, one scenario each. */
 export const STATE_MARKS = [
   "focus-button",
@@ -107,203 +148,48 @@ export const STATE_MARKS = [
 
 export type StateMark = (typeof STATE_MARKS)[number];
 
+const PRIMITIVE = /^primitive-/;
+
+const pascal = (name: string) =>
+  name.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase());
+
+/** The scenarios of `names`, each loading the component `pick` takes from its module. */
+function scenarios<M>(
+  load: () => Promise<M>,
+  names: Record<string, BaselineProject[]>,
+  pick: (module: M, name: string) => ComponentType,
+  shell?: true,
+): Record<string, Scenario> {
+  return Object.fromEntries(
+    Object.entries(names).map(([name, baselines]) => [
+      name,
+      { load: () => load().then((m) => pick(m, name)), baselines, shell },
+    ]),
+  );
+}
+
+/** The export named for the scenario in PascalCase. */
+const named = <M>(module: M, name: string) =>
+  module[pascal(name) as keyof M] as ComponentType;
+
 export const SCENARIOS: Record<string, Scenario> = {
-  "primitive-popover-menu": {
-    load: () => primitives().then((m) => m.PopoverMenuScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-popover-dialog": {
-    load: () => primitives().then((m) => m.PopoverDialogScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-popover-flip": {
-    load: () => primitives().then((m) => m.PopoverFlipScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-popover-sheet": {
-    load: () => primitives().then((m) => m.PopoverSheetScenario),
-    baselines: ["laptop", "phone"],
-  },
-  "primitive-tooltip": {
-    load: () => primitives().then((m) => m.TooltipScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-kbd": {
-    load: () => primitives().then((m) => m.KbdScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-segmented": {
-    load: () => primitives().then((m) => m.SegmentedScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-done-circle": {
-    load: () => primitives().then((m) => m.DoneCircleScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-avatar": {
-    load: () => primitives().then((m) => m.AvatarScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-link": {
-    load: () => primitives().then((m) => m.LinkScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-button": {
-    load: () => primitives().then((m) => m.ButtonScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-progress": {
-    load: () => primitives().then((m) => m.ProgressScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-segmented-underline": {
-    load: () => primitives().then((m) => m.SegmentedUnderlineScenario),
-    baselines: ["laptop", "phone"],
-  },
-  "primitive-icon-button": {
-    load: () => primitives().then((m) => m.IconButtonScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-check-list": {
-    load: () => primitives().then((m) => m.CheckListScenario),
-    baselines: ["laptop", "phone"],
-  },
-  "primitive-group-label": {
-    load: () => primitives().then((m) => m.GroupLabelScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-empty-retry": {
-    load: () => primitives().then((m) => m.EmptyRetryScenario),
-    baselines: ["laptop"],
-  },
-  "primitive-combobox": {
-    load: () => primitives().then((m) => m.ComboboxScenario),
-    baselines: ["laptop"],
-  },
-  "tasks-empty": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop", "wide"],
-  },
-  "tasks-empty-search": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-empty-filter": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-loading": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop"],
-  },
-  "tasks-error": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop"],
-  },
-  "tasks-refetch-error": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-loadmore-error": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-one": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-300": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop", "wide"],
-  },
-  "tasks-long-titles": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop", "wide"],
-  },
-  "tasks-missing-values": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-folded": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop", "wide"],
-  },
-  "tasks-open-row": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop", "wide"],
-  },
-  "tasks-sorted": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop", "wide"],
-  },
-  "tasks-sorted-order-changed": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop"],
-  },
-  "tasks-filtered": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-comfortable": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop"],
-  },
-  "tasks-resized": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-grouped-column": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: [],
-  },
-  "tasks-order-changed": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop", "wide"],
-  },
-  "tasks-menu-filter": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop"],
-  },
-  "tasks-menu-group": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop"],
-  },
-  "tasks-menu-columns": {
-    load: () => table().then((m) => m.TableScenario),
-    baselines: ["laptop"],
-  },
-  ...Object.fromEntries(
-    Object.entries(RECORD_SCENARIOS).map(([name, baselines]) => [
-      name,
-      {
-        load: () =>
-          records().then(
-            (m) => m[pascal(name) as keyof typeof m] as ComponentType,
-          ),
-        baselines,
-      } satisfies Scenario,
-    ]),
+  ...scenarios(
+    () => import("./primitives"),
+    PRIMITIVE_SCENARIOS,
+    (m, name) => named(m, `${name.replace(PRIMITIVE, "")}-scenario`),
   ),
-  ...Object.fromEntries(
-    Object.entries(SHELL_SCENARIOS).map(([name, baselines]) => [
-      name,
-      {
-        load: () =>
-          shell().then(
-            (m) => m[pascal(name) as keyof typeof m] as ComponentType,
-          ),
-        baselines,
-        shell: true,
-      } satisfies Scenario,
-    ]),
+  ...scenarios(
+    () => import("./home-table"),
+    TABLE_SCENARIOS,
+    (m) => m.TableScenario,
   ),
-  ...Object.fromEntries(
-    STATE_MARKS.map((mark) => [
-      `primitive-${mark}`,
-      {
-        load: () => primitives().then((m) => m.STATE_SCENARIOS[mark]),
-        baselines: ["laptop"],
-      } satisfies Scenario,
-    ]),
+  ...scenarios(() => import("./record-scenarios"), RECORD_SCENARIOS, named),
+  ...scenarios(() => import("./home-shell"), SHELL_SCENARIOS, named, true),
+  ...scenarios(
+    () => import("./primitives"),
+    Object.fromEntries(
+      STATE_MARKS.map((mark) => [`primitive-${mark}`, ["laptop"]]),
+    ),
+    (m, name) => m.STATE_SCENARIOS[name.replace(PRIMITIVE, "") as StateMark],
   ),
 };

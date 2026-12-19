@@ -9,26 +9,22 @@
  *   pnpm exec playwright test e2e/home-phone.fixture.spec.ts --project=laptop --project=wide --project=phone
  */
 import { expect, type Page, test } from "@playwright/test";
-import { expectInPlace } from "./helpers";
+import {
+  expectInPlace,
+  openScenario,
+  phoneRow,
+  recordPanel,
+  toast,
+} from "./helpers";
 
-/** The browser's clock, so dates the web words do not move between runs. */
-const NOW = "2026-12-17T10:00:00Z";
-
-/** Opens a scenario of the real shell in the light scheme and waits for what it shows. */
+/** Opens a scenario of the real shell and returns its scroller, `<main>`. */
 async function open(page: Page, name: string) {
-  await page.clock.setFixedTime(NOW);
-  await page.goto(`/dev/home?scenario=${name}&theme=light`);
-  await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
-  await page.locator("[data-scenario-pending]").waitFor({ state: "detached" });
+  await openScenario(page, name);
   return page.locator("main");
 }
 
 const tabs = (page: Page) =>
   page.getByRole("navigation", { name: "Mobile navigation" });
-
-/** A list's row by its title. */
-const row = (page: Page, title: string) =>
-  page.locator("li[data-row-id]").filter({ hasText: title });
 
 /** Every box's height under `selector`, rounded. */
 const heights = (page: Page, selector: string) =>
@@ -97,7 +93,7 @@ test.describe("the phone", () => {
       expect(height).toBeGreaterThanOrEqual(56);
     }
     // The status is the meta line's first words, never a badge.
-    const first = row(page, "Book a start date");
+    const first = phoneRow(page, "Book a start date");
     await expect(first).toContainText("Late · Summit Roofing · Dec 9");
     await expect(
       first.locator(".rounded-full", { hasText: "Late" }),
@@ -120,7 +116,7 @@ test.describe("the phone", () => {
   }) => {
     const main = await open(page, "phone-tasks");
     const title = "Replace the smoke detectors";
-    const target = row(page, title);
+    const target = phoneRow(page, title);
     await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
     expect(await main.evaluate((el) => el.scrollTop)).toBeGreaterThan(400);
     const circle = target.getByRole("button", { name: `Mark done: ${title}` });
@@ -131,7 +127,7 @@ test.describe("the phone", () => {
       (el) =>
         el.previousElementSibling?.querySelector(".line-clamp-2")?.textContent,
     );
-    const above = row(page, aboveTitle ?? "");
+    const above = phoneRow(page, aboveTitle ?? "");
     await expectInPlace(
       page,
       { scroller: main, row: above, focus: "left", name: "Done" },
@@ -139,19 +135,14 @@ test.describe("the phone", () => {
         act: () => circle.tap(),
         done: async () => {
           await expect(target).toHaveCount(0);
-          await expect(
-            page.getByRole("status").filter({ hasText: `${title}: done` }),
-          ).toBeVisible();
+          await expect(toast(page, `${title}: done`)).toBeVisible();
         },
       },
     );
     // The toast sits above the tabs.
-    const toast = await page
-      .getByRole("status")
-      .filter({ hasText: `${title}: done` })
-      .boundingBox();
+    const shown = await toast(page, `${title}: done`).boundingBox();
     const bar = await tabs(page).boundingBox();
-    expect((toast?.y ?? 0) + (toast?.height ?? 0)).toBeLessThanOrEqual(
+    expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(
       bar?.y ?? 0,
     );
   });
@@ -160,7 +151,9 @@ test.describe("the phone", () => {
     page,
   }) => {
     await open(page, "phone-needs-you");
-    const words = row(page, "Ask the city whether").locator(".line-clamp-2");
+    const words = phoneRow(page, "Ask the city whether").locator(
+      ".line-clamp-2",
+    );
     const lines = await words.evaluate((el) => ({
       clamp: getComputedStyle(el).webkitLineClamp,
       cut: el.scrollHeight > el.clientHeight,
@@ -176,22 +169,20 @@ test.describe("the phone", () => {
   }) => {
     const main = await open(page, "phone-tasks");
     const title = "Move the car out of the driveway";
-    await row(page, title).evaluate((el) =>
+    await phoneRow(page, title).evaluate((el) =>
       el.scrollIntoView({ block: "center" }),
     );
     const top = await main.evaluate((el) => el.scrollTop);
     expect(top).toBeGreaterThan(100);
-    await row(page, title).getByRole("link").tap();
+    await phoneRow(page, title).getByRole("link").tap();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-    await expect(
-      page.getByRole("complementary", { name: "Details" }),
-    ).toHaveCount(0);
+    await expect(recordPanel(page)).toHaveCount(0);
     expect(await main.evaluate((el) => el.scrollTop)).toBe(0);
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 
     await page.getByRole("button", { name: "Back to Tasks" }).tap();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tasks");
-    await expect(row(page, title)).toBeVisible();
+    await expect(phoneRow(page, title)).toBeVisible();
     expect(await main.evaluate((el) => el.scrollTop)).toBe(top);
   });
 

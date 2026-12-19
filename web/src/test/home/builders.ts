@@ -4,7 +4,6 @@
  */
 import type {
   ActionOut,
-  AvatarOut,
   CellKind,
   CellOut,
   Color,
@@ -21,22 +20,10 @@ import type {
   Tone,
   ViewOut,
 } from "@/api/generated/model";
-import { IDS } from "./record-builders";
+import { avatarOf, doneToggle, IDS, type Who } from "./record-builders";
 
 /** Rows per page of a list read. */
 export const PAGE_SIZE = 100;
-
-type Who = "Alice" | "Bob" | "Both of us" | "Either of us" | string;
-
-const AVATARS: Record<string, AvatarOut> = {
-  Alice: { initials: "A", tone: "person_0" },
-  Bob: { initials: "B", tone: "person_1" },
-  "Both of us": { initials: "A+B", tone: "both" },
-  "Either of us": { initials: "A/B", tone: "both" },
-};
-
-const avatarOf = (who: Who): AvatarOut =>
-  AVATARS[who] ?? { initials: who.charAt(0), tone: "firm" };
 
 function whoCell(who: Who | null | undefined): CellOut | undefined {
   if (who === undefined) return undefined;
@@ -45,7 +32,7 @@ function whoCell(who: Who | null | undefined): CellOut | undefined {
 }
 
 /** What a task waits on: the step it comes after, or a party and the day it was asked. */
-export type Waits = { after: string } | { party: string; asked?: string };
+type Waits = { after: string } | { party: string; asked?: string };
 
 /**
  * The Waits on cell as the server words it, with no tone: the step alone (the status
@@ -127,7 +114,7 @@ const desc = (key: string, label: string): SortOut => ({
 // -- The invented house --
 
 /** Phases, in order, with their color and dates; Move-in is now. */
-export const PHASES: Record<string, { color: Color; dates: string }> = {
+const PHASES: Record<string, { color: Color; dates: string }> = {
   Close: { color: "chart-0", dates: "Nov 1 – Nov 30" },
   "Move-in": { color: "chart-2", dates: "Dec 1 – Jan 15" },
   "After the refinance": {
@@ -146,7 +133,7 @@ interface Project {
   owner: "Alice" | "Bob";
 }
 
-export const PROJECTS: Project[] = [
+const PROJECTS: Project[] = [
   { title: "Roof", phase: "Move-in", priority: "Must", owner: "Bob" },
   { title: "Move in", phase: "Move-in", priority: "Must", owner: "Alice" },
   { title: "Kitchen", phase: "Move-in", priority: "Should", owner: "Alice" },
@@ -623,15 +610,7 @@ function toggleOf(
   status: ItemStatus,
 ): ActionOut | null {
   if (type !== "task" || (status !== "open" && status !== "done")) return null;
-  const done = status === "done";
-  return {
-    key: done ? "reopen" : "done",
-    label: done ? "Reopen" : "Mark done",
-    target_id: id,
-    primary: false,
-    defaults: { status: done ? "open" : "done" },
-    expect_status: status,
-  };
+  return doneToggle(id, status);
 }
 
 /** A day's words ("Dec 9", "Jan 6") as a sortable day, Dec 17 being today; null for none. */
@@ -661,7 +640,7 @@ const nextId = (prefix: string) =>
   `${prefix}-${String(++ids).padStart(4, "0")}`;
 
 /** A task or decision row from its spec, keyed to its group. */
-export function taskRow(
+function taskRow(
   spec: TaskSpec,
   group: string,
   id = nextId(spec.type ?? "task"),
@@ -689,7 +668,6 @@ export function taskRow(
     link: { kind: type, id },
     group_key: group,
     done: !!spec.done,
-    can_complete: toggle !== null,
     toggle,
     cells: Object.fromEntries(
       Object.entries(cells).filter(([, c]) => c !== undefined),
@@ -736,7 +714,6 @@ function group(
     folded: false,
     add_label: null,
     add_defaults: {},
-    add_allowed: false,
     ...more,
   };
 }
@@ -949,7 +926,6 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
         count,
         (name) => ({
           add_label: "Add task",
-          add_allowed: true,
           add_defaults: { doer_party_id: partyId(name) },
         }),
         "Nobody yet",
@@ -972,7 +948,6 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
       return [
         group("none", "Tasks", specs.length, {
           add_label: "Add task",
-          add_allowed: true,
         }),
       ];
     case "steps": {
@@ -983,7 +958,6 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
         group(key, "Open", count(key), {
           color: projectColor(title),
           add_label: "Add task",
-          add_allowed: true,
           add_defaults: { parent_id: key },
         }),
         ...(count("done")
@@ -1005,7 +979,6 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
               .filter(Boolean)
               .join(" · ") || null,
           add_label: "Add task",
-          add_allowed: true,
           add_defaults: { parent_id: key },
         });
       });
@@ -1217,7 +1190,7 @@ const UNKNOWN: [string, Tone] = ["Unknown", "muted"];
 const NOT_STARTED: [string, Tone] = ["Not started", "muted"];
 
 /** The open projects of the invented house, in the server's order. */
-export const HOUSE_PROJECTS: ProjectSpec[] = [
+const HOUSE_PROJECTS: ProjectSpec[] = [
   {
     title: "Insurance fixes",
     status: UNDERWAY,
@@ -1423,7 +1396,6 @@ function projectsRead(options: ListOptions): ListResponse {
           }
         : null,
       add_label: "Add project",
-      add_allowed: true,
       add_defaults: { phase_id: phaseId(name) },
     });
   });
@@ -1586,7 +1558,10 @@ function decisionsRead(options: ListOptions): ListResponse {
               ]
             : [c],
       ),
-    groups: base.groups.map((g) => ({ ...g, add_label: "Add decision" })),
+    groups: base.groups.map((g) => ({
+      ...g,
+      add_label: g.add_label && "Add decision",
+    })),
     controls: {
       ...base.controls,
       views: [
@@ -1902,7 +1877,6 @@ function partiesRead(): ListResponse {
     groups: kinds.map(([key, label, add]) =>
       group(key, label, rows.filter((r) => r.group_key === key).length, {
         add_label: add,
-        add_allowed: true,
         add_defaults: { kind: key },
       }),
     ),
@@ -1993,7 +1967,6 @@ function placesRead(): ListResponse {
     groups: parents.map(([key, label]) =>
       group(key, label, rows.filter((r) => r.group_key === key).length, {
         add_label: "Add place",
-        add_allowed: true,
         add_defaults: key === "top" ? {} : { part_of_id: key },
       }),
     ),
@@ -2245,7 +2218,6 @@ export function needsRead({ empty = false } = {}): NeedsYouResponse {
         ),
         {
           ...proposal,
-          can_complete: false,
           toggle: null,
           cells: {
             ...proposal.cells,

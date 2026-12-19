@@ -38,6 +38,7 @@ import {
   setupCouple,
   shoot,
   signedIn,
+  toast,
   tokenSecret,
 } from "./helpers";
 
@@ -189,8 +190,6 @@ async function seed(tag: string): Promise<Seeded> {
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const panelHeading = (page: Page) =>
   recordPanel(page).getByRole("heading", { level: 2 });
-const toast = (page: Page, words: string) =>
-  page.getByRole("status").filter({ hasText: words });
 
 /** Picks a list page's view by its tab's words. */
 const view = (page: Page, label: string) =>

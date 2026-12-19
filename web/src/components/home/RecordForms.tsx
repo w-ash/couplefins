@@ -23,13 +23,13 @@ import { useSaved } from "@/lib/query-keys";
 import type { Named } from "./ItemForm";
 import { WhyField, whyOrDefault } from "./WhyField";
 
-/** A party's values as the form edits them: the record read's `form`, or an old party. */
-export type PartyValues = Omit<
+/** A party's values as the form edits them: the record read's `form`. */
+type PartyValues = Omit<
   PartyFormOut,
   "form_kind" | "reach_by_id" | "referred_by_id"
 >;
 /** A place's values as the form edits them. */
-export type PlaceValues = Omit<PlaceFormOut, "form_kind">;
+type PlaceValues = Omit<PlaceFormOut, "form_kind">;
 
 const names = (text: string) =>
   text

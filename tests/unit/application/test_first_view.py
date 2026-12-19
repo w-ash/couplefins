@@ -34,7 +34,7 @@ from src.domain.entities.home import (
     Phase,
 )
 from tests.fixtures.factories import ALICE, BOB, make_capture, make_item
-from tests.fixtures.mocks import make_mock_uow
+from tests.fixtures.mocks import make_home_uow
 
 MADE = datetime(2026, 12, 1, tzinfo=UTC)
 LATER = datetime(2026, 12, 9, tzinfo=UTC)
@@ -125,25 +125,16 @@ def _uow(
     phases: Sequence[Phase] = (),
     parties: Sequence[Party] = (),
 ) -> AsyncMock:
-    uow = make_mock_uow(persons=[ALICE, BOB])
-    uow.items.list_all.return_value = list(items)
-    uow.item_dates.list_all.return_value = list(dates)
-    uow.phases.list_all.return_value = list(phases)
-    uow.parties.list_all.return_value = list(parties)
-    for repo in (uow.places, uow.captures):
-        repo.list_all.return_value = []
-    uow.item_blockers.list_active.return_value = list(links)
-    uow.item_places.list_active.return_value = []
-    uow.item_former_ids.list_all.return_value = {}
-    uow.changes.list_all.return_value = list(changes)
-    uow.changes.last_change_times.return_value = {i.id: NOW for i in items}
-    uow.changes.list_by_state.side_effect = lambda state: [
-        c for c in changes if c.state == state
-    ]
-    uow.changes.list_by_actor.side_effect = lambda kind: [
-        c for c in changes if c.actor_kind == kind
-    ]
-    return uow
+    return make_home_uow(
+        [ALICE, BOB],
+        NOW,
+        items=items,
+        changes=changes,
+        dates=dates,
+        blockers=links,
+        phases=phases,
+        parties=parties,
+    )
 
 
 async def _view(uow: AsyncMock, reader: UUID = ALICE.id) -> FirstView:
@@ -526,7 +517,6 @@ async def test_the_notice_reminds_a_task_with_open_work_under_it_not_marked_done
     job = _task("Soon job", ref=7)
     step = _task("Count the tiles", parent_id=job.id, status=under)
     uow = _uow([PROJECT, job, step], dates=[_date(job, "finish", SOON)])
-    uow.changes.list_since.return_value = []
     uow.service_tokens.list_all.return_value = []
     view = await _view(uow)
     [line] = [x for x in view.needs_you if x.item.id == job.id]

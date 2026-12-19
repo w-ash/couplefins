@@ -3,7 +3,7 @@
  * fake API, at the address a scenario names. Each scenario is pending until what it
  * shows has loaded.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   createMemoryRouter,
   type InitialEntry,
@@ -15,8 +15,7 @@ import { HOME_ROOT } from "@/lib/navigation";
 import { HomeShell } from "@/pages/home/HomeShell";
 import { IDS } from "@/test/home/record-builders";
 import { house, installApi } from "./home-api";
-
-const frame = () => new Promise(requestAnimationFrame);
+import { frames, useOnMount } from "./record-fixtures";
 
 /** `path`'s record open in the panel over the list at `list`. */
 function panelOver(list: string, path: string): InitialEntry[] {
@@ -41,10 +40,7 @@ const PHONE_RECORD = 'main:has([aria-label^="Back to"]) h1';
  */
 const OPEN = [`${ROWS}, ${PHONE_RECORD}`, `aside h2, ${PHONE_RECORD}`];
 
-/**
- * The shell at the last of `entries`, pending until all of `ready` show, `act` has run,
- * and two frames have passed.
- */
+/** The shell at the last of `entries`, pending until all of `ready` show and `act` has run. */
 function Shell({
   entries,
   ready = [ROWS],
@@ -72,29 +68,14 @@ function Shell({
       { initialEntries: entries, initialIndex: entries.length - 1 },
     );
   });
-  const [pending, setPending] = useState(true);
-  const wanted = ready.join("\n");
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const shown = () =>
-        wanted.split("\n").every((r) => document.querySelector(r));
-      while (live && !shown()) {
-        await frame();
-      }
-      if (live) act?.();
-      await frame();
-      await frame();
-      if (live) setPending(false);
-    })();
-    return () => {
-      live = false;
-    };
-  }, [wanted, act]);
+  const pending = useOnMount(async () => {
+    while (!ready.every((r) => document.querySelector(r))) await frames(1);
+    act?.();
+  });
   return (
     <>
       <RouterProvider router={router} />
-      {pending && <span data-scenario-pending hidden />}
+      {pending}
     </>
   );
 }
@@ -161,29 +142,21 @@ const from = (title: string, path: string): InitialEntry[] => [
   { pathname: `${HOME_ROOT}/${path}`, state: { backTitle: title } },
 ];
 
-export const PhoneTasks = () => (
-  <Shell entries={[`${HOME_ROOT}/tasks`]} ready={[ROWS]} />
-);
+export const PhoneTasks = page("tasks");
 export const PhoneTasksEmpty = () => (
   <Shell
-    entries={[`${HOME_ROOT}/tasks`]}
+    entries={[TASKS]}
     ready={["main h2"]}
     setup={() => {
       house.empty = "No open tasks";
     }}
   />
 );
-export const PhoneProjects = () => (
-  <Shell entries={[`${HOME_ROOT}/projects`]} ready={[ROWS]} />
-);
-export const PhoneNeedsYou = () => (
-  <Shell entries={[`${HOME_ROOT}/needs-you`]} ready={[ROWS]} />
-);
-export const PhoneCaptures = () => (
-  <Shell entries={[`${HOME_ROOT}/captures`]} ready={[ROWS]} />
-);
+export const PhoneProjects = page("projects");
+export const PhoneNeedsYou = page("needs-you");
+export const PhoneCaptures = page("captures");
 export const PhoneShellMore = () => (
-  <Shell entries={[`${HOME_ROOT}/tasks`]} ready={[ROWS]} act={press("More")} />
+  <Shell entries={[TASKS]} act={press("More")} />
 );
 const TASK = from("Tasks", `tasks/${IDS.task}`);
 export const PhoneRecord = () => <Shell entries={TASK} ready={["main h1"]} />;

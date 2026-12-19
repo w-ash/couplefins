@@ -32,6 +32,7 @@ import {
   ListEmpty,
   LoadMore,
   listKey,
+  NEVER_BUSY,
   RefreshBanner,
   SortedLine,
   type TopGroup,
@@ -88,7 +89,6 @@ export interface HomeTableProps {
 }
 
 const rowId = (row: RowOut) => row.id;
-const NEVER_BUSY = () => false;
 
 /** The column header's height, which the level-one group headers stick under. */
 const HEADER_PX = 32;

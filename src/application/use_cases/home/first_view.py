@@ -56,6 +56,8 @@ from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 NOTICE_LINES: Final = 3
 # The longest title a notice line shows whole; a longer one is cut at a word.
 ONE_LINE: Final = 60
+# Who made an agent change whose token has no name.
+ANY_AGENT: Final = "An agent"
 # How far ahead a task's date needs its people now.
 NEEDS_YOU_WITHIN: Final = timedelta(days=14)
 
@@ -109,7 +111,7 @@ def one_line(title: str) -> str:
 def run_line(run: AgentRun) -> str:
     """A folded agent run in words: its reason, and how many changes by which token;
     without one reason, the token and how many changes it made."""
-    who = run.key.token_name or "An agent"
+    who = run.key.token_name or ANY_AGENT
     changes = count_of(len(run.writes), "change", "changes")
     if run.why:
         return dotted(one_line(run.why), f"{changes} by {who}")

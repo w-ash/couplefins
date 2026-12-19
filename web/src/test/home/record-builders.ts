@@ -5,6 +5,7 @@
  */
 import type {
   ActionOut,
+  AvatarOut,
   CellKind,
   CellOut,
   ChangeResponse,
@@ -91,14 +92,40 @@ export const statusAction = (
   expect_status: from,
 });
 
+/** A task's Done circle at `status`: Reopen when done, else Mark done. */
+export function doneToggle(id: string, status: ItemStatus): ActionOut {
+  const done = status === "done";
+  return statusAction(
+    done ? "reopen" : "done",
+    done ? "Reopen" : "Mark done",
+    id,
+    done ? "open" : "done",
+    status,
+  );
+}
+
 /** Yes and No to a Proposed item. */
 export const answers = (id: string): ActionOut[] => [
   statusAction("yes", "Yes", id, "open", "proposed", true),
   statusAction("no", "No", id, "dropped", "proposed"),
 ];
-const alice = { initials: "A", tone: "person_0" } as const;
-const bob = { initials: "B", tone: "person_1" } as const;
-const firm = { initials: "S", tone: "firm" } as const;
+/** Who does or owns a thing: a person, the two of them, or a firm by its name. */
+export type Who = "Alice" | "Bob" | "Both of us" | "Either of us" | string;
+
+const AVATARS: Record<string, AvatarOut> = {
+  Alice: { initials: "A", tone: "person_0" },
+  Bob: { initials: "B", tone: "person_1" },
+  "Both of us": { initials: "A+B", tone: "both" },
+  "Either of us": { initials: "A/B", tone: "both" },
+};
+
+/** Who's avatar, as the server sends it; a firm's is its first letter. */
+export const avatarOf = (who: Who): AvatarOut =>
+  AVATARS[who] ?? { initials: who.charAt(0), tone: "firm" };
+
+const alice = avatarOf("Alice");
+const bob = avatarOf("Bob");
+const firm = avatarOf("Summit Roofing");
 
 const link = {
   project: { kind: "project", id: IDS.project },
@@ -199,7 +226,6 @@ const choice = (
 
 const base = {
   done: false,
-  can_complete: false,
   toggle: null,
   avatar: null,
   color: null,
@@ -227,8 +253,7 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
     status: STATUS.late,
     flags: [{ words: "Reply overdue", tone: "destructive" }],
     done: false,
-    can_complete: true,
-    toggle: statusAction("done", "Mark done", IDS.task, "done", "open"),
+    toggle: doneToggle(IDS.task, "open"),
     actions: [
       {
         key: "chased",

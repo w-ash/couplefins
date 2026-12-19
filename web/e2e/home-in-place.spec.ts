@@ -40,6 +40,7 @@ import {
   sendCapture,
   setupCouple,
   signedIn,
+  toast,
   tokenSecret,
 } from "./helpers";
 
@@ -188,8 +189,6 @@ test.describe("Home writes in place", () => {
   });
 
   const pane = () => page.locator("[data-home-pane]");
-  const toast = (words: string) =>
-    page.getByRole("status").filter({ hasText: words });
 
   /** A row by its id, so it stays the same row as the rows around it come and go. */
   async function fixed(row: Locator): Promise<Locator> {
@@ -253,7 +252,7 @@ test.describe("Home writes in place", () => {
           .getByRole("button", { name: `Mark done: ${task(30)}` })
           .click(),
       done: async () => {
-        await expect(toast(`${task(30)}: done`)).toBeVisible();
+        await expect(toast(page, `${task(30)}: done`)).toBeVisible();
         await expect(homeRow(page, task(30))).toHaveCount(0);
       },
     });
@@ -261,7 +260,7 @@ test.describe("Home writes in place", () => {
       act: () =>
         page.getByRole("button", { name: "Undo", exact: true }).click(),
       done: async () => {
-        await expect(toast(`${task(30)}: undone`)).toBeVisible();
+        await expect(toast(page, `${task(30)}: undone`)).toBeVisible();
         await expect(homeRow(page, task(30))).toBeVisible();
       },
     });
@@ -269,11 +268,11 @@ test.describe("Home writes in place", () => {
     await homeRow(page, task(31))
       .getByRole("button", { name: `Mark done: ${task(31)}` })
       .click();
-    await expect(toast(`${task(31)}: done`)).toBeVisible();
+    await expect(toast(page, `${task(31)}: done`)).toBeVisible();
     await inPlace("Undo by the keyboard", held, "left", {
       act: () => page.keyboard.press("ControlOrMeta+z"),
       done: async () => {
-        await expect(toast(`${task(31)}: undone`)).toBeVisible();
+        await expect(toast(page, `${task(31)}: undone`)).toBeVisible();
         await expect(homeRow(page, task(31))).toBeVisible();
       },
     });
@@ -296,7 +295,7 @@ test.describe("Home writes in place", () => {
       act: () =>
         target.getByRole("button", { name: `Reopen: ${title}` }).click(),
       done: async () => {
-        await expect(toast(`${title}: reopened`)).toBeVisible();
+        await expect(toast(page, `${title}: reopened`)).toBeVisible();
         await expect(target).toHaveCount(0);
       },
     });
@@ -362,7 +361,7 @@ test.describe("Home writes in place", () => {
           .getByRole("button", { name: `Yes: ${idea(25)}` })
           .click(),
       done: async () => {
-        await expect(toast(`${idea(25)}: yes`)).toBeVisible();
+        await expect(toast(page, `${idea(25)}: yes`)).toBeVisible();
         await expect(homeRow(page, idea(25))).toHaveCount(0);
       },
     });
@@ -370,7 +369,7 @@ test.describe("Home writes in place", () => {
       act: () =>
         page.getByRole("button", { name: "Undo", exact: true }).click(),
       done: async () => {
-        await expect(toast(`${idea(25)}: undone`)).toBeVisible();
+        await expect(toast(page, `${idea(25)}: undone`)).toBeVisible();
         await expect(homeRow(page, idea(25))).toBeVisible();
       },
     });
@@ -388,7 +387,7 @@ test.describe("Home writes in place", () => {
     await inPlace("File", held, "left", {
       act: () => save(file, "File"),
       done: async () => {
-        await expect(toast(`${thought(25)}: filed`)).toBeVisible();
+        await expect(toast(page, `${thought(25)}: filed`)).toBeVisible();
         await expect(homeRow(page, thought(25))).toHaveCount(0);
       },
     });

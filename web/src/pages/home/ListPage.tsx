@@ -16,8 +16,8 @@ import { HOME, HOME_ROOT } from "@/lib/navigation";
 import { HomeHeader } from "./HomeHeader";
 import { type AddType, HomeList } from "./HomeList";
 
-/** What each list page's Add makes. */
-const ADDS: Partial<Record<ListKind, AddType>> = {
+/** What each list's Add makes. */
+export const LIST_ADDS: Partial<Record<ListKind, AddType>> = {
   projects: "project",
   tasks: "task",
   decisions: "decision",
@@ -83,7 +83,7 @@ export function ListPage({ kind }: { kind: ListKind }) {
         page={label.toLowerCase()}
         labelledBy={headingId}
         emptyIcon={<Icon aria-hidden />}
-        adds={ADDS[kind]}
+        adds={LIST_ADDS[kind]}
       />
     </OpenRecord>
   );

@@ -278,56 +278,6 @@ describe("ResponsivePopover as a dialog", () => {
   });
 });
 
-function Cell({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
-  const anchor = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button ref={anchor} type="button" onClick={() => setOpen(true)}>
-        Due Dec 22
-      </button>
-      <ResponsivePopover
-        anchor={anchor}
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          onOpenChange(next);
-        }}
-        role="menu"
-        title="Change the date"
-      >
-        {() => <MenuItem onSelect={() => {}}>Clear the date</MenuItem>}
-      </ResponsivePopover>
-    </>
-  );
-}
-
-describe("ResponsivePopover, controlled and anchored", () => {
-  it("draws no trigger of its own and returns focus to the anchor on Escape", async () => {
-    const user = userEvent.setup();
-    const onOpenChange = vi.fn();
-    render(<Cell onOpenChange={onOpenChange} />);
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Due Dec 22" }));
-    expect(
-      screen.getByRole("menuitem", { name: "Clear the date" }),
-    ).toHaveFocus();
-    await user.keyboard("{Escape}");
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Due Dec 22" })).toHaveFocus();
-  });
-
-  it("does not close when the anchor itself is pressed", async () => {
-    const user = userEvent.setup();
-    const onOpenChange = vi.fn();
-    render(<Cell onOpenChange={onOpenChange} />);
-    await user.click(screen.getByRole("button", { name: "Due Dec 22" }));
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Due Dec 22" }));
-    expect(onOpenChange).not.toHaveBeenCalled();
-  });
-});
-
 describe("ResponsivePopover on a phone", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -389,7 +339,7 @@ describe("ResponsivePopover regressions", () => {
       <>
         <ResponsivePopover trigger="Filter" title="Filter">
           {() => (
-            <ResponsivePopover open trigger="Status" title="Pick a status">
+            <ResponsivePopover trigger="Status" title="Pick a status">
               {() => <button type="button">Waiting</button>}
             </ResponsivePopover>
           )}
@@ -398,6 +348,7 @@ describe("ResponsivePopover regressions", () => {
       </>,
     );
     await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.click(screen.getByRole("button", { name: "Status" }));
     fireEvent.mouseDown(screen.getByRole("button", { name: "Waiting" }));
     expect(screen.getByRole("dialog", { name: "Filter" })).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByText("Elsewhere"));

@@ -55,7 +55,7 @@ from src.domain.entities.home import (
 )
 from src.domain.exceptions import ValidationError
 from tests.fixtures.factories import ALICE, BOB, make_agent_change, make_item
-from tests.fixtures.mocks import make_mock_uow
+from tests.fixtures.mocks import make_home_uow
 
 NOW = datetime(2026, 12, 17, 9, tzinfo=UTC)
 MADE = datetime(2026, 12, 1, tzinfo=UTC)
@@ -114,30 +114,26 @@ ITEMS = (ROOF, LATE, WAITING, COLOUR, CHOSEN)
 
 
 def _uow(items: Sequence[Item] = ITEMS, blockers: Sequence[Blocker] = ()) -> AsyncMock:
-    uow = make_mock_uow(persons=[ALICE, BOB])
-    uow.items.list_all.return_value = list(items)
-    uow.item_dates.list_all.return_value = [
-        ItemDate(
-            id=uuid4(),
-            item_id=LATE.id,
-            kind="finish",
-            value=date(2026, 12, 15),
-            source="mail",
-            confirmed_on=None,
-        )
-    ]
-    uow.phases.list_all.return_value = [MOVE_IN, LATER]
-    uow.parties.list_all.return_value = [SUMMIT]
-    uow.places.list_all.return_value = [KITCHEN, SINK]
-    uow.captures.list_all.return_value = []
-    uow.item_blockers.list_active.return_value = list(blockers)
-    uow.item_places.list_active.return_value = [
-        ItemPlace(id=uuid4(), item_id=WAITING.id, place_id=SINK.id)
-    ]
-    uow.item_former_ids.list_all.return_value = {}
-    uow.changes.last_change_times.return_value = {i.id: NOW for i in items}
-    uow.changes.list_since.return_value = []
-    return uow
+    return make_home_uow(
+        [ALICE, BOB],
+        NOW,
+        items=items,
+        dates=[
+            ItemDate(
+                id=uuid4(),
+                item_id=LATE.id,
+                kind="finish",
+                value=date(2026, 12, 15),
+                source="mail",
+                confirmed_on=None,
+            )
+        ],
+        blockers=blockers,
+        phases=[MOVE_IN, LATER],
+        parties=[SUMMIT],
+        places=[KITCHEN, SINK],
+        item_places=[ItemPlace(id=uuid4(), item_id=WAITING.id, place_id=SINK.id)],
+    )
 
 
 async def _sheet(
@@ -235,7 +231,7 @@ async def test_phase_groups_meta_is_dates_and_no_phase_only_with_rows() -> None:
     ]
 
 
-async def test_tasks_columns_sorts_and_labels_match_spec_12() -> None:
+async def test_tasks_columns_sorts_and_labels() -> None:
     spec, records = (await _specs(await _sheet()))["tasks"]
     read = _read(spec, records)
     assert _labels(read.columns) == {
@@ -474,11 +470,11 @@ async def test_a_done_tasks_mark_reopens_it_and_its_record_sends_no_reopen() -> 
     done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
     dropped = make_item(title="Ask twice", parent_id=ROOF.id, status="dropped")
     s = await _sheet((*ITEMS, done, dropped))
-    assert task_row(s, done, "done").can_complete is True
-    assert task_row(s, dropped, "done").can_complete is False
-    assert task_row(s, LATE, "done").can_complete is True
+    assert task_row(s, done, "done").toggle is not None
+    assert task_row(s, dropped, "done").toggle is None
+    assert task_row(s, LATE, "done").toggle is not None
     record = item_record(s, done, "tasks", 0)
-    assert record.can_complete is True
+    assert record.toggle is not None
     assert "reopen" not in {a.key for a in record.actions}
 
 
@@ -694,7 +690,6 @@ async def test_the_mark_writes_done_from_open_and_open_from_done() -> None:
         for toggle in (row.toggle, record.toggle):
             assert toggle is not None
             assert (toggle.defaults["status"], toggle.expect_status) == (to, expect)
-        assert row.can_complete is record.can_complete is True
     assert task_row(s, COLOUR, "g").toggle is None
 
 
@@ -710,7 +705,6 @@ async def test_the_mark_offers_done_only_where_the_write_accepts_it(
     uow.items.save.side_effect = lambda i: i
     s = Sheet(await read_home(uow, NOW), ALICE.id)
     row, record = task_row(s, task, "g"), item_record(s, task, "tasks", 0)
-    assert row.can_complete is record.can_complete is accepts
     assert (row.toggle is not None, record.toggle is not None) == (accepts, accepts)
     for status in (row.cells["status"], record.status):
         assert status.picker is not None

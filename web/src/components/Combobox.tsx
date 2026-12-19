@@ -28,8 +28,6 @@ interface ComboboxProps {
   placeholder?: string;
   disabled?: boolean;
   allowCreate?: boolean;
-  /** The line shown when the typed words match no option. */
-  noMatch?: string;
   className?: string;
 }
 
@@ -87,7 +85,6 @@ export function Combobox({
   placeholder,
   disabled = false,
   allowCreate = true,
-  noMatch = W["edit.no_match"],
   className,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
@@ -492,7 +489,7 @@ export function Combobox({
 
       {open && totalItems === 0 && query && (
         <div className="absolute left-0 top-full z-50 mt-1.5 w-full rounded-lg border border-border bg-popover px-3 py-2 text-sm text-muted-foreground shadow-lg">
-          {noMatch}
+          {W["edit.no_match"]}
         </div>
       )}
     </div>

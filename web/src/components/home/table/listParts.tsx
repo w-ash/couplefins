@@ -82,7 +82,7 @@ function shownGroups(
   );
   const allLoaded = read.next_cursor === null;
   const adds = (group: GroupOut, last: number) =>
-    group.add_allowed && !!group.add_label && (allLoaded || last < loaded);
+    !!group.add_label && (allLoaded || last < loaded);
 
   return groups
     .filter((g) => !g.parent_key)
@@ -122,6 +122,9 @@ function shownGroups(
       ];
     });
 }
+
+/** A list's `busy` when its page sends no actions. */
+export const NEVER_BUSY = () => false;
 
 const rowId = (row: RowOut) => row.id;
 const rowGroup = (row: RowOut) => row.group_key;

@@ -141,7 +141,7 @@ export function portalHost(anchor: HTMLElement | null): HTMLElement {
 }
 
 const PopoverContext = createContext<{
-  /** Closes the popover and returns focus to its trigger or anchor. */
+  /** Closes the popover and returns focus to its trigger. */
   close: () => void;
   /** Moves focus to the surface itself, so no item looks chosen. */
   release: () => void;
@@ -189,24 +189,20 @@ function tabbables(root: HTMLElement): HTMLElement[] {
 }
 
 /**
- * A popover beside a trigger, or beside an `anchor` the caller owns; on phones a bottom
- * sheet or a full screen with a title bar and a close button.
+ * A popover beside its trigger; on phones a bottom sheet or a full screen with a title
+ * bar and a close button.
  *
  * On desktop it mounts in a portal at a fixed position, so no clipping box cuts it, and
  * flips when it would cross the viewport's edge. Opening moves focus in: a menu or
  * listbox to its chosen item, else its first; a dialog to `initialFocus`, else its first
- * control. Escape closes it, returns focus to the trigger or anchor, and stops there.
+ * control. Escape closes it, returns focus to the trigger, and stops there.
  */
 export function ResponsivePopover({
   trigger,
   triggerLabel,
   triggerClassName,
-  anchor,
-  open: openProp,
-  onOpenChange,
   disabled = false,
   role = "dialog",
-  side = "bottom",
   align = "start",
   initialFocus,
   children,
@@ -217,21 +213,14 @@ export function ResponsivePopover({
   title,
   variant = "sheet",
 }: {
-  /** The built-in trigger button's content. Leave it out when `anchor` is given. */
-  trigger?: ReactNode;
+  /** The trigger button's content. */
+  trigger: ReactNode;
   /** aria-label for the trigger button — required when `trigger` has no visible text */
   triggerLabel?: string;
   triggerClassName?: string;
-  /** The caller's own element to place the popover by, in place of the trigger. */
-  anchor?: RefObject<HTMLElement | null>;
-  /** Controls the popover; leave it out to let the trigger open and close it. */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
   disabled?: boolean;
   /** The surface's role, also the trigger's `aria-haspopup`. */
   role?: PopoverRole;
-  /** The anchor side the desktop popover opens on. */
-  side?: "bottom" | "top";
   /** The trigger edge the desktop popover lines up with. */
   align?: "start" | "end";
   /** A dialog's first focus, in place of its first control. */
@@ -245,20 +234,18 @@ export function ResponsivePopover({
   /** The phone layout: a bottom sheet, or the full screen for a tall body. */
   variant?: "sheet" | "fullscreen";
 }) {
-  const [openState, setOpenState] = useState(false);
-  const open = openProp ?? openState;
+  const [open, setOpenState] = useState(false);
   const isMobile = useIsMobile();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const anchorRef = anchor ?? triggerRef;
   const surfaceRef = useRef<HTMLDivElement>(null);
   const sheetMenuRef = useRef<HTMLDivElement>(null);
   const popoverId = useId();
   const desktopOpen = open && !isMobile;
   const position = useAnchoredPosition(
-    anchorRef,
+    triggerRef,
     surfaceRef,
     desktopOpen,
-    side,
+    "bottom",
     align,
     6,
   );
@@ -271,11 +258,10 @@ export function ResponsivePopover({
 
   const setOpen = useCallback(
     (next: boolean) => {
-      if (openProp === undefined) setOpenState(next);
-      onOpenChange?.(next);
+      setOpenState(next);
       if (!next) onClose?.();
     },
-    [openProp, onOpenChange, onClose],
+    [onClose],
   );
   const close = useCallback(() => setOpen(false), [setOpen]);
 
@@ -290,8 +276,8 @@ export function ResponsivePopover({
   useLayoutEffect(() => {
     if (open || !refocus.current) return;
     refocus.current = false;
-    anchorRef.current?.focus();
-  }, [open, anchorRef]);
+    triggerRef.current?.focus();
+  }, [open]);
 
   // On a phone the sheet's dialog focuses its first control itself; a menu needs its chosen item.
   const movedIn = useRef(false);
@@ -320,7 +306,7 @@ export function ResponsivePopover({
     const onMouseDown = (e: MouseEvent) => {
       const inside =
         pressedInside.current ||
-        (e.target instanceof Node && anchorRef.current?.contains(e.target));
+        (e.target instanceof Node && triggerRef.current?.contains(e.target));
       pressedInside.current = false;
       if (!inside) close();
     };
@@ -334,11 +320,11 @@ export function ResponsivePopover({
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [desktopOpen, close, closeToTrigger, anchorRef]);
+  }, [desktopOpen, close, closeToTrigger]);
 
   /** Closes as focus leaves, with focus on the trigger so the Tab moves on from there. */
   const leave = () => {
-    anchorRef.current?.focus();
+    triggerRef.current?.focus();
     close();
   };
 
@@ -390,29 +376,27 @@ export function ResponsivePopover({
 
   return (
     <>
-      {!anchor && (
-        <div>
-          <button
-            ref={triggerRef}
-            type="button"
-            aria-label={triggerLabel}
-            aria-haspopup={role}
-            aria-expanded={open}
-            aria-controls={open ? popoverId : undefined}
-            disabled={disabled}
-            onClick={() => setOpen(!open)}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown" && role !== "dialog" && !open) {
-                e.preventDefault();
-                setOpen(true);
-              }
-            }}
-            className={triggerClassName}
-          >
-            {trigger}
-          </button>
-        </div>
-      )}
+      <div>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={triggerLabel}
+          aria-haspopup={role}
+          aria-expanded={open}
+          aria-controls={open ? popoverId : undefined}
+          disabled={disabled}
+          onClick={() => setOpen(!open)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" && role !== "dialog" && !open) {
+              e.preventDefault();
+              setOpen(true);
+            }
+          }}
+          className={triggerClassName}
+        >
+          {trigger}
+        </button>
+      </div>
 
       {desktopOpen &&
         createPortal(
@@ -436,7 +420,7 @@ export function ResponsivePopover({
           >
             {body}
           </div>,
-          portalHost(anchorRef.current),
+          portalHost(triggerRef.current),
         )}
 
       {open && isMobile && (

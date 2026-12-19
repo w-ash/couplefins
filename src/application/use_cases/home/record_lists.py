@@ -10,7 +10,7 @@
 Open work is work not resolved and past Proposed (``UNFINISHED_STATUSES``).
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
@@ -20,6 +20,8 @@ from attrs import define, evolve, field
 from src.application.use_cases.home.cells import (
     PARTY_KINDS,
     Sheet,
+    at_cell,
+    count_cell,
     initials,
     party_cell,
     some_names,
@@ -30,7 +32,6 @@ from src.application.use_cases.home.table import (
     Action,
     Avatar,
     Cell,
-    Direction,
     Empty,
     Filter,
     Group,
@@ -57,7 +58,7 @@ from src.domain.entities.home import (
 from src.domain.home_status import day_text
 
 if TYPE_CHECKING:
-    from _typeshed import SupportsRichComparison
+    pass
 
 # The Add row's words for a party of no one kind.
 _ADD_PARTY: Final = "Add person or firm"
@@ -72,23 +73,6 @@ _KIND_GROUPS: Final[Mapping[PartyKind, tuple[str, str]]] = {
 }
 
 
-def sort[T](
-    key: str,
-    label: str,
-    value: Callable[[T], SupportsRichComparison | None],
-    direction: Direction = "ascending",
-    *,
-    only_in_views: bool = False,
-) -> Sort[T]:
-    return Sort(
-        key=key,
-        label=label,
-        direction=direction,
-        value=value,
-        only_in_views=only_in_views,
-    )
-
-
 def names_cell(names: Iterable[str]) -> Cell:
     """Names, the first few in full and a count of the rest; all of them in
     ``title``."""
@@ -96,10 +80,35 @@ def names_cell(names: Iterable[str]) -> Cell:
     return Cell(text=some_names(found), title=", ".join(found) or None)
 
 
-def _open_work(read_items: Iterable[Item]) -> list[Item]:
-    return [
-        i for i in read_items if i.status in UNFINISHED_STATUSES and i.type != "option"
-    ]
+def open_work(items: Iterable[Item]) -> list[Item]:
+    """The open items that are not options."""
+    return [i for i in items if i.status in UNFINISHED_STATUSES and i.type != "option"]
+
+
+def project_options(s: Sheet, items: Iterable[Item]) -> list[Option]:
+    """The projects the items are in, as filter options."""
+    found = {p.id: p for i in items if (p := s.project(i)) is not None}
+    return [Option(str(p.id), p.title) for p in found.values()]
+
+
+def chain_up[R: (Party, Place)](record: R, up: Mapping[UUID, R]) -> list[R]:
+    """The record and what it is part of, nearest first, each once."""
+    found: list[R] = []
+    seen: set[UUID] = set()
+    node: R | None = record
+    while node is not None and node.id not in seen:
+        found.append(node)
+        seen.add(node.id)
+        parent = node.member_of_id if isinstance(node, Party) else node.part_of_id
+        node = up.get(parent) if parent else None
+    return found
+
+
+def place_cell(s: Sheet, place_id: UUID | None) -> Cell:
+    place = s.read.places.get(place_id) if place_id else None
+    if place is None:
+        return Cell()
+    return Cell(text=place.name, value=str(place.id), link=Link("place", place.id))
 
 
 # -- People and firms -------------------------------------------------------------
@@ -123,7 +132,7 @@ def party_work(s: Sheet) -> list[PartyWork]:
     """Every party, by name, with its open work, in outline order."""
     found = {p.id: PartyWork(p) for p in s.read.parties.values()}
     for item in sorted(
-        _open_work(s.read.items.values()), key=lambda i: s.order.get(i.id, 0)
+        open_work(s.read.items.values()), key=lambda i: s.order.get(i.id, 0)
     ):
         doer = found.get(item.doer_party_id) if item.doer_party_id else None
         if doer is not None:
@@ -186,7 +195,7 @@ def party_row(s: Sheet, work: PartyWork, group: str) -> Row:
             ),
             "kind": Cell(text=PARTY_KINDS[party.kind], value=party.kind),
             "trade": Cell(text=party.trade, value=party.trade),
-            "open_work": Cell(text=str(n) if n else None, value=n),
+            "open_work": count_cell(n),
             "waits": Cell(
                 text=waited.title,
                 value=str(waited.id),
@@ -207,14 +216,10 @@ def party_row(s: Sheet, work: PartyWork, group: str) -> Row:
 
 
 def party_spec(s: Sheet) -> ListSpec[PartyWork]:
-    def project_options(w: PartyWork) -> list[Option]:
-        found = {p.id: p for i in w.open_work if (p := s.project(i)) is not None}
-        return [Option(str(p.id), p.title) for p in found.values()]
-
     sorts: tuple[Sort[PartyWork], ...] = (
-        sort("title", "Name", lambda w: w.party.name.casefold()),
-        sort("open_work", "Open work", lambda w: len(w.open_work), "descending"),
-        sort("asked", "Asked", _first_asked, only_in_views=True),
+        Sort("title", "Name", lambda w: w.party.name.casefold()),
+        Sort("open_work", "Open work", lambda w: len(w.open_work), "descending"),
+        Sort("asked", "Asked", _first_asked, only_in_views=True),
     )
     every = tuple(x.key for x in sorts if not x.only_in_views)
     views: tuple[View[PartyWork], ...] = (
@@ -276,7 +281,7 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
                     [Option(w.party.trade, w.party.trade)] if w.party.trade else []
                 ),
             ),
-            Filter(key="project", label="Project", values=project_options),
+            Filter("project", "Project", lambda w: project_options(s, w.open_work)),
         ),
         row=lambda w, g: party_row(s, w, g),
         search=lambda w: folded(w.party.name, *w.party.other_names, w.party.trade),
@@ -298,14 +303,10 @@ def place_work(s: Sheet) -> list[PlaceWork]:
     """Every place, by name, with the open work at it or inside it."""
     places = s.read.places
     at: dict[UUID, list[Item]] = {}
-    for item in _open_work(s.read.items.values()):
+    for item in open_work(s.read.items.values()):
         for place in s.places_of.get(item.id, ()):
-            seen: set[UUID] = set()
-            node: Place | None = place
-            while node is not None and node.id not in seen:
-                seen.add(node.id)
+            for node in chain_up(place, places):
                 at.setdefault(node.id, []).append(item)
-                node = places.get(node.part_of_id) if node.part_of_id else None
     return sorted(
         (
             PlaceWork(
@@ -339,7 +340,6 @@ def place_avatar(place: Place) -> Avatar:
 
 def place_row(s: Sheet, work: PlaceWork, group: str) -> Row:
     place = work.place
-    parent = s.read.places.get(place.part_of_id) if place.part_of_id else None
     firms = [
         party.name
         for i in work.work
@@ -361,13 +361,9 @@ def place_row(s: Sheet, work: PlaceWork, group: str) -> Row:
                 avatar=place_avatar(place),
                 link=Link("place", place.id),
             ),
-            "part_of": Cell(
-                text=parent.name, value=str(parent.id), link=Link("place", parent.id)
-            )
-            if parent
-            else Cell(),
+            "part_of": place_cell(s, place.part_of_id),
             "firms": names_cell(firms),
-            "open_work": Cell(text=str(n) if n else None, value=n),
+            "open_work": count_cell(n),
             "projects": names_cell(
                 p.title for i in work.work if (p := s.project(i)) is not None
             ),
@@ -401,10 +397,6 @@ def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
             ),
         ]
 
-    def project_options(w: PlaceWork) -> list[Option]:
-        found = {p.id: p for i in w.work if (p := s.project(i)) is not None}
-        return [Option(str(p.id), p.title) for p in found.values()]
-
     def part_of_option(w: PlaceWork) -> list[Option]:
         parent = places.get(w.place.part_of_id) if w.place.part_of_id else None
         if parent is None:
@@ -412,8 +404,8 @@ def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
         return [Option(str(parent.id), parent.name)]
 
     sorts: tuple[Sort[PlaceWork], ...] = (
-        sort("title", "Place", lambda w: w.place.name.casefold()),
-        sort("open_work", "Open work", lambda w: len(w.work), "descending"),
+        Sort("title", "Place", lambda w: w.place.name.casefold()),
+        Sort("open_work", "Open work", lambda w: len(w.work), "descending"),
     )
     return ListSpec(
         kind="places",
@@ -446,7 +438,7 @@ def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
         ),
         filters=(
             Filter(key="part_of", label="Part of", values=part_of_option),
-            Filter(key="project", label="Project", values=project_options),
+            Filter("project", "Project", lambda w: project_options(s, w.work)),
         ),
         row=lambda w, g: place_row(s, w, g),
         search=lambda w: folded(w.place.name, *w.place.other_names),
@@ -488,6 +480,10 @@ _CAPTURE_C: Final = (
 )
 
 
+def capture_title_cell(capture: Capture) -> Cell:
+    return Cell(text=one_line(capture.text), value=capture.text, title=capture.text)
+
+
 def capture_actions(h: Handled) -> tuple[Action, ...]:
     """File and Dismiss for an open capture; Undo of the person's filing or dismissal
     while it stands."""
@@ -511,17 +507,13 @@ def capture_row(s: Sheet, h: Handled, group: str) -> Row:
         type="capture",
         group_key=group,
         cells={
-            "title": Cell(
-                text=one_line(capture.text), value=capture.text, title=capture.text
-            ),
+            "title": capture_title_cell(capture),
             "whose": Cell(
                 text=s.name(capture.person_id),
                 value=str(capture.person_id),
                 avatar=s.person_avatar(capture.person_id),
             ),
-            "captured": Cell(
-                text=s.day(at), value=at.isoformat(), title=at.isoformat()
-            ),
+            "captured": evolve(at_cell(s, at), title=at.isoformat()),
             "filed_onto": Cell(
                 text=filed.title,
                 value=str(filed.id),
@@ -555,8 +547,8 @@ def capture_spec(s: Sheet) -> ListSpec[Handled]:
         ]
 
     sorts: tuple[Sort[Handled], ...] = (
-        sort("newest", "Newest first", lambda h: h.capture.captured_at, "descending"),
-        sort(
+        Sort("newest", "Newest first", lambda h: h.capture.captured_at, "descending"),
+        Sort(
             "handled",
             "Handled",
             lambda h: h.change.at if h.change else None,

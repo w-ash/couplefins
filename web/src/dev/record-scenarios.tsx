@@ -1,9 +1,8 @@
 /**
  * The record panel, the record pages and the toast, drawn from the record builders on
  * the dev fixture route. Each scenario that needs a click or a key does it once on
- * mount, after the first frame.
+ * mount (`useOnMount`).
  */
-import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import type { RecordResponse } from "@/api/generated/model";
 import { RecordPage } from "@/components/home/record/RecordPage";
@@ -13,6 +12,7 @@ import { W } from "@/lib/home-words";
 import {
   answers,
   decisionRecord,
+  doneToggle,
   field,
   IDS,
   LONG_TITLE,
@@ -20,50 +20,16 @@ import {
   phaseRecord,
   placeRecord,
   projectRecord,
-  statusAction,
   taskRecord,
 } from "@/test/home/record-builders";
 import type { Answer } from "./home-api";
-import { Fixture, Pane, PanelHost } from "./record-fixtures";
-
-const frames = (n: number) =>
-  new Promise<void>((done) => {
-    const next = (left: number) =>
-      left === 0 ? done() : requestAnimationFrame(() => next(left - 1));
-    next(n);
-  });
-
-/**
- * Runs `act` once, after the scenario's first frame. Until it and the frames after it
- * are done the scenario shows a pending mark, which the fixture spec waits out; if it
- * throws, the scenario shows an error mark, which fails the spec.
- */
-function useOnMount(act: () => unknown) {
-  const [pending, setPending] = useState(true);
-  const [failed, setFailed] = useState<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on mount.
-  useEffect(() => {
-    // StrictMode mounts twice; only the run that is not cleaned up acts.
-    let cancelled = false;
-    void (async () => {
-      await frames(2);
-      if (cancelled) return;
-      try {
-        await act();
-        await frames(3);
-      } catch (error) {
-        setFailed(String(error));
-      } finally {
-        setPending(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  if (failed) return <p data-scenario-error>{failed}</p>;
-  return pending && <span data-scenario-pending hidden />;
-}
+import {
+  Fixture,
+  frames,
+  Pane,
+  PanelHost,
+  useOnMount,
+} from "./record-fixtures";
 
 /** Clicks the element `selector` names; a selector that finds none fails the scenario. */
 const click = (selector: string) => () => {
@@ -203,7 +169,7 @@ export const TasksPanelTaskDone = () => (
   <PanelScenario
     record={taskRecord({
       done: true,
-      toggle: statusAction("reopen", "Reopen", IDS.task, "open", "done"),
+      toggle: doneToggle(IDS.task, "done"),
       status: { text: "Done", tone: "muted" },
       flags: [],
       actions: NO_CHASE,
@@ -300,7 +266,6 @@ export const TasksPanelProposed = () => (
       status: { text: "Proposed", tone: "muted" },
       flags: [],
       // A proposal is answered, not marked done.
-      can_complete: false,
       toggle: null,
       actions: [...answers(IDS.task), { key: "change", label: "Change" }],
       form: {

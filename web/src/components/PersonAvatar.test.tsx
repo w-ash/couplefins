@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import type { AvatarTone } from "@/api/generated/model";
 import { getPersonAccentColor } from "@/lib/persons";
-import { type AvatarTone, PersonAvatar } from "./PersonAvatar";
+import { PersonAvatar } from "./PersonAvatar";
 
 function avatar(ui: Parameters<typeof PersonAvatar>[0]) {
   return render(<PersonAvatar {...ui} />).container.firstElementChild;

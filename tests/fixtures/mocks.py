@@ -7,7 +7,16 @@ from uuid import UUID
 from src.application.use_cases.auth import Passwords
 from src.domain.entities.category import Category
 from src.domain.entities.category_group import CategoryGroup
-from src.domain.entities.home import Change
+from src.domain.entities.home import (
+    Blocker,
+    Change,
+    Item,
+    ItemDate,
+    ItemPlace,
+    Party,
+    Phase,
+    Place,
+)
 from src.domain.entities.person import Person
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_portion import SettlementPortion
@@ -81,6 +90,36 @@ def make_mock_uow(
     return uow
 
 
+def make_home_uow(
+    persons: Sequence[Person],
+    now: datetime,
+    *,
+    items: Sequence[Item] = (),
+    changes: Sequence[Change] = (),
+    dates: Sequence[ItemDate] = (),
+    blockers: Sequence[Blocker] = (),
+    phases: Sequence[Phase] = (),
+    parties: Sequence[Party] = (),
+    places: Sequence[Place] = (),
+    item_places: Sequence[ItemPlace] = (),
+) -> AsyncMock:
+    """A unit of work holding one home, as ``read_home`` reads it: each item last
+    changed at ``now``, and no captures."""
+    uow = make_mock_uow(persons=persons)
+    uow.items.list_all.return_value = list(items)
+    uow.item_dates.list_all.return_value = list(dates)
+    uow.phases.list_all.return_value = list(phases)
+    uow.parties.list_all.return_value = list(parties)
+    uow.places.list_all.return_value = list(places)
+    uow.captures.list_all.return_value = []
+    uow.item_blockers.list_active.return_value = list(blockers)
+    uow.item_places.list_active.return_value = list(item_places)
+    uow.item_former_ids.list_all.return_value = {}
+    uow.changes.list_all.return_value = list(changes)
+    uow.changes.last_change_times.return_value = {i.id: now for i in items}
+    return uow
+
+
 def _mock_change_log(changes: AsyncMock) -> None:
     """The change log's narrow reads, run as the SQL runs them over the log a test sets
     as ``changes.list_all.return_value`` (empty until set): in time order, then the
@@ -111,6 +150,12 @@ def _mock_change_log(changes: AsyncMock) -> None:
     def list_since(at: datetime, actor_kind: str | None = None) -> list[Change]:
         return [c for c in log() if c.at >= at and actor_kind in {None, c.actor_kind}]
 
+    changes.list_by_state.side_effect = lambda state: [
+        c for c in reversed(log()) if c.state == state
+    ]
+    changes.list_by_actor.side_effect = lambda kind: [
+        c for c in reversed(log()) if c.actor_kind == kind
+    ]
     changes.newest_applied.side_effect = newest_applied
     changes.list_applied.side_effect = list_applied
     changes.list_since.side_effect = list_since

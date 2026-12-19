@@ -73,19 +73,19 @@ describe("Escape on a focused icon button", () => {
   });
 
   it("hides its tooltip first, and closes the popover holding it on the second press", () => {
-    const onOpenChange = vi.fn();
     render(
-      <ResponsivePopover open onOpenChange={onOpenChange} title="Columns">
+      <ResponsivePopover trigger="Columns" title="Columns">
         {() => <IconButton label="Delete the view" icon={Trash2} />}
       </ResponsivePopover>,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
     const button = screen.getByRole("button", { name: "Delete the view" });
     act(() => button.focus());
     fireEvent.keyDown(button, { key: "Escape" });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Columns" })).toBeInTheDocument();
     fireEvent.keyDown(button, { key: "Escape" });
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole("dialog", { name: "Columns" })).toBeNull();
   });
 });
 

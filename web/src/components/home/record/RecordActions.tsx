@@ -14,7 +14,7 @@ import {
   useRecordWrite,
 } from "./useRecordWrite";
 
-/** Keys this release shows; any other key the server sends is left out. */
+/** The keys shown as actions; any other key the server sends is left out. */
 const SHOWN = new Set<string>([
   "yes",
   "no",

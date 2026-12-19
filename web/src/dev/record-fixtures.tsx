@@ -1,9 +1,10 @@
 /**
- * What the record scenarios share: the fake API, a query client seeded with their
- * records, and a stand-in for the Home shell around the panel or page.
+ * What the scenarios share: steps run once on mount, and for the record scenarios the
+ * fake API, a query client seeded with their records, and a stand-in for the Home
+ * shell around the panel or page.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
   getGetHistoryQueryKey,
@@ -17,6 +18,46 @@ import { cn } from "@/lib/cn";
 import { historyRead, pickersRead } from "@/test/home/record-builders";
 import { type Answer, answers, installApi } from "./home-api";
 import { DEV_MARKER } from "./home-scenarios";
+
+/** Waits `n` frames. */
+export const frames = (n: number) =>
+  new Promise<void>((done) => {
+    const next = (left: number) =>
+      left === 0 ? done() : requestAnimationFrame(() => next(left - 1));
+    next(n);
+  });
+
+/**
+ * Runs `act` once, after the scenario's first frame. Until it and the frames after it
+ * are done the scenario shows a pending mark, which the fixture spec waits out; if it
+ * throws, the scenario shows an error mark, which fails the spec.
+ */
+export function useOnMount(act: () => unknown) {
+  const [pending, setPending] = useState(true);
+  const [failed, setFailed] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on mount.
+  useEffect(() => {
+    // StrictMode mounts twice; only the run that is not cleaned up acts.
+    let cancelled = false;
+    void (async () => {
+      await frames(2);
+      if (cancelled) return;
+      try {
+        await act();
+        await frames(3);
+      } catch (error) {
+        setFailed(String(error));
+      } finally {
+        setPending(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (failed) return <p data-scenario-error>{failed}</p>;
+  return pending && <span data-scenario-pending hidden />;
+}
 
 /** A query client that holds the scenario's records, as if read before. */
 function seededClient(records: [RecordLink, Answer][]): QueryClient {
@@ -75,33 +116,15 @@ export function Fixture({
   );
 }
 
-/** A stand-in for the list or table the record opened from; another worker builds it. */
-function Placeholder({
-  label,
-  className,
-}: {
-  label: string;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex min-h-40 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground",
-        className,
-      )}
-    >
-      {label}
-    </div>
-  );
-}
-
 /** A list page's pane with nothing in it but its title. */
 export function Pane({ title }: { title: string }) {
   return (
     <main className="hidden min-w-0 flex-1 flex-col md:flex">
       <h1 className="px-6 pt-3.5 pb-2.5 text-2xl font-semibold">{title}</h1>
       <div className="px-6">
-        <Placeholder label="List (HomeTable)" className="min-h-96" />
+        <div className="flex min-h-40 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground min-h-96">
+          List (HomeTable)
+        </div>
       </div>
     </main>
   );

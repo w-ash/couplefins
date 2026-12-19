@@ -64,10 +64,8 @@ describe("useStoredState", () => {
   });
 
   it("keeps session storage apart from local storage", () => {
-    const { result } = renderHook(() =>
-      useStoredState(KEY, 0, { storage: "session" }),
-    );
-    act(() => result.current[1](40));
+    writeStored(KEY, 40, "session");
+    expect(readStored(KEY, 0, { storage: "session" })).toBe(40);
     expect(sessionStorage.getItem(KEY)).toBe("40");
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(readStored(KEY, 0)).toBe(0);

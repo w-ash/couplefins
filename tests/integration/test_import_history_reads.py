@@ -11,7 +11,7 @@ from src.application.runner import execute_use_case
 from src.domain.entities.home import Change
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from tests.integration.conftest import Couple
-from tests.integration.home._home import WHY, HomeApi, sync_token
+from tests.integration.home._home import WHY, HomeApi, read_all, sync_token
 
 
 async def test_the_data_the_import_left_still_reads(
@@ -47,7 +47,7 @@ async def test_the_data_the_import_left_still_reads(
     assert any(h["actor_kind"] == "import" for h in history)
     needs = await home.get("/needs-you")
     assert "unchecked since" in (needs["imported"] or "")
-    whole = await home.get_all()
+    whole = await read_all()
     [d] = [i for i in whole["items"] if i["id"] == decision]
     assert d["decided_by"] == "not_recorded"
     edited = await home.client.patch(

@@ -1,17 +1,14 @@
 import { useCallback, useRef, useState } from "react";
 import { ApiError, errorText } from "@/api/client";
-import { undoChange } from "@/api/generated/home/home";
 import { useUndoToast } from "@/components/UndoToast";
 import { W } from "@/lib/home-words";
 import { useInvalidate } from "@/lib/query-keys";
 
 /**
- * What a write answers: the change it made, or the way to undo it. The `undo` form
- * serves today's reverse routes. `words`, the write's own result, shows with no Undo;
- * an answer with none of them changed nothing.
+ * What a write answers: the way to undo it. `words`, the write's own result, shows
+ * with no Undo; an answer with neither changed nothing.
  */
 export type Undoable = {
-  change_id?: string | null;
   undo?: () => Promise<{ undone: boolean }>;
   words?: string;
 };
@@ -36,22 +33,19 @@ export async function undoWords(
  * The one way Home writes: send the write while the control shows it pending, refetch
  * Home's reads (the old content stays until the new arrives), then show the toast with
  * Undo, so the toast and the new content show together. Undo does the same through the
- * undo route. A refused write shows the server's words with no Undo. A second run while
+ * write's `undo`. A refused write shows the server's words with no Undo. A second run while
  * one is sent does nothing. `sending` is the value being sent, until its refetch lands.
  */
 export function useUndoableWrite<V>({
   write,
   words,
   subject,
-  onRefused,
 }: {
   write: (v: V) => Promise<Undoable>;
   /** The toast's words for a saved write. */
   words: (v: V) => string;
   /** The subject of the undo's and refusal's words: the record's title. */
   subject: (v: V) => string;
-  /** The caller's own state after a refusal. */
-  onRefused?: (v: V, error: unknown) => void;
 }): { run: (v: V) => Promise<void>; sending: V | null } {
   const toast = useUndoToast();
   const invalidate = useInvalidate("home");
@@ -64,15 +58,12 @@ export function useUndoableWrite<V>({
       busy.current = true;
       setSending(() => v);
       try {
-        const reply = await write(v);
+        const { undo, words: said } = await write(v);
         await invalidate();
-        const { change_id: changeId, undo: reverse, words: said } = reply;
         if (said) {
           toast(said);
           return;
         }
-        const undo =
-          reverse ?? (changeId ? () => undoChange(changeId) : undefined);
         if (!undo) return;
         const about = subject(v);
         toast(
@@ -89,13 +80,12 @@ export function useUndoableWrite<V>({
       } catch (error) {
         await invalidate();
         toast(W["toast.refused"](subject(v), errorText(error, "") || null));
-        onRefused?.(v, error);
       } finally {
         busy.current = false;
         setSending(null);
       }
     },
-    [invalidate, onRefused, subject, toast, words, write],
+    [invalidate, subject, toast, words, write],
   );
 
   return { run, sending };
