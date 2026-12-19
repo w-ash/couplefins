@@ -264,7 +264,7 @@ Home holds the household's projects, tasks, decisions, people and firms, and pla
 | person, firm, agency, group, agent | `party` | People and firms |
 | place | `place` | Place |
 | phase | `phase` | Phase |
-| a thought from the daily notice | `capture` | Capture |
+| a thought from the daily notice | `capture` | Inbox (the list) |
 | the change record | `change` | History |
 | the daily notice | `notice` | Daily notice |
 

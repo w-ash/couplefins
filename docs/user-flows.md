@@ -71,12 +71,12 @@ Two tiers, Money and Home, each with its own menu, plus Settings and a chat assi
 | Page | Purpose | Ships in |
 |---|---|---|
 | **Projects** | Where `/home` lands: the projects as a table, grouped by phase (`/home/projects`). It took the place of the Overview, the first view of v1.17.5 to v1.20.1 | v1.20.2 |
-| **Needs you** | What needs me now, in one table: To do, To decide, Captures to file, Agent changes (`/home/needs-you`). Its count is the only one in the menu | v1.20.2 |
+| **Needs you** | What needs me now, in one table: To do, To decide, Inbox, Agent changes (`/home/needs-you`). Its count is the only one in the menu | v1.20.2 |
 | **Tasks** | Every task as a table, with views as tabs: Open, Mine, Next 14 days, Waiting on others, By date, Done (`/home/tasks`) | v1.20.2 |
 | **Decisions** | The decisions as a table: To decide, Decided, All (`/home/decisions`) | v1.20.2 |
 | **People and firms** | The parties as a table, grouped by kind (`/home/people`; `/home/records`, with the places, before v1.20.2) | v1.17.5 |
 | **Places** | The places as a table (`/home/places`) | v1.17.9 |
-| **Captures** | The captures from the daily notice: To file, Filed, Dismissed (`/home/captures`) | v1.20.2 |
+| **Inbox** | What came in from the daily notice: To file, Filed, Dismissed (`/home/captures`; Captures in v1.20.2). An Inbox entry is a `capture` in code and in the agent tools | v1.20.2 |
 | **Agent changes** | The review of agent changes, with undo; a run of ten or more is one group (`/home/review`) | v1.17.5 |
 
 Every Home page is a table with a search over it, and views, Filter, Group, and Columns on all but Needs you, which has search alone. A row opens its record in a panel beside the list, at the record's own URL (`/home/tasks/<id>`, `/home/projects/<id>`, and so on); "Open page" shows the record as a page, and a project's, phase's, person's or firm's, or place's page lists its work in the same table (v1.20.2).
@@ -843,8 +843,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given an agent run of ten or more writes on my items (one run: one token, no gap over ten minutes; a batch is always one run) (v1.19.2), then my daily notice's New since shows it as one line, by its why when one why covers it ("Sort the tracker into phases · 40 changes by planner"), else "planner made 40 changes", and the count of agent changes on the notice and the first view names it by that line (the newest three runs, the rest counted; v1.20.2: on Needs you, a big run is one row, by that line, that opens its group on Agent changes); a smaller run, and Bob's changes, keep a line per item
 - Given an agent change on my items, when I undo it and the agent's values are still there, then the values it replaced come back
 - Given an open item an agent added, when I undo it under Agent changes, then it is dropped as a No drops it, with the change recorded
-- Given a Proposed item an agent added from one of my captures before v1.19.0, when I (or Bob) answer No under Proposed for you (v1.20.2: on Needs you, or in its record), then it is dropped and the capture goes back to my Captured list in the same write, with both recorded; when I answer Yes, then the capture stays filed
-- Given an agent filed one of my captures onto an existing item, when I undo that filing, then the capture goes back to my Captured list
+- Given a Proposed item an agent added from one of my captures before v1.19.0, when I (or Bob) answer No under Proposed for you (v1.20.2: on Needs you, or in its record), then it is dropped and the capture goes back to the Inbox in the same write, with both recorded; when I answer Yes, then the capture stays filed
+- Given an agent filed one of my captures onto an existing item, when I undo that filing, then the capture goes back to the Inbox
 - Given someone changed a field the agent set since (a Yes or No on an item it added among them), then the page shows both values, the agent's and the current one, and no Undo; an undo sent anyway writes nothing
 - Given an agent change on an item Bob owns, when I try to undo it, then it is refused: the item's owner undoes it (either of us, when no one owns the item)
 - Given an agent's write moved an item I owned, or changed its owner, so that it is now Bob's, then the write is on my review page too, and I can undo it (v1.19.0)
@@ -928,7 +928,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 **US-HOME-1** (v1.20.0): As a partner, I want Money and Home as two tiers with a menu each, so that I see only the pages of the job I am doing.
 
 - Given any page, then a Money | Home switch heads the sidebar, and on a phone the top bar (v1.20.2: a sidebar folded to icons beside a panel keeps the switch as two icons)
-- Given I choose Home, then the menu lists Home's pages: the first view, Agent changes, People and firms, and Places (v1.20.2: Projects, Needs you, Tasks, Decisions, People and firms, Places, Captures, and Agent changes; Needs you alone shows a count); given I choose Money, then it lists Dashboard, Transactions, Settle Up, Budget, Insights, Ownership, and Upload
+- Given I choose Home, then the menu lists Home's pages: the first view, Agent changes, People and firms, and Places (v1.20.2: Projects, Needs you, Tasks, Decisions, People and firms, Places, Captures (now Inbox), and Agent changes; Needs you alone shows a count); given I choose Money, then it lists Dashboard, Transactions, Settle Up, Budget, Insights, Ownership, and Upload
 - Given Ownership, then it holds the old House page, Plan by area, and House setup
 - Given Settings, then it holds Account and Tokens, and `/account` folds into it
 - Given the app, then no link, menu entry, or button leads to `/work`

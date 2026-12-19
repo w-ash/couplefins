@@ -4,7 +4,7 @@ the menu's counts, the Dashboard's summary, and the pickers' choices.
 Needs you is four sections of one table, by the first view's rules: To do (the tasks
 that need the reader now, then proposals to answer), To decide (the reader's
 decisions, theirs alone first, then shared ones; blocked ones are counted, not
-listed), Captures to file (both people's, the reader's first), and Agent changes (the
+listed), Inbox (both people's open captures, the reader's first), and Agent changes (the
 reader's agent writes of the last ``RECENT`` days: folded runs, newest first, then
 single writes, five rows in all). A row's Why says only what its other cells do not.
 
@@ -565,7 +565,7 @@ async def needs_you(
         ),
         Section(
             key="captures_to_file",
-            title="Captures to file",
+            title="Inbox",
             count=len(captures),
             rows=tuple(_capture_row(s, c) for c in captures),
             color="neutral",

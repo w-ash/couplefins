@@ -68,7 +68,7 @@ describe("Sidebar", () => {
       ["Decisions", "/home/decisions"],
       ["People and firms", "/home/people"],
       ["Places", "/home/places"],
-      ["Captures", "/home/captures"],
+      ["Inbox", "/home/captures"],
       ["Agent changes", "/home/review"],
       ["Settings", "/settings"],
     ]);
@@ -84,7 +84,7 @@ describe("Sidebar", () => {
       "Decisions",
       "People and firms",
       "Places",
-      "Captures",
+      "Inbox",
       "Agent changes",
       "Settings",
     ]);

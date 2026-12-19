@@ -1,10 +1,10 @@
-"""The tables of records that are not items: People and firms, Places, and Captures.
+"""The tables of records that are not items: People and firms, Places, and the Inbox.
 
 - People and firms. All. Waiting on: parties an open item waits on. With work:
   parties that do an open item, or that one waits on.
 - Places. All. With work: places with an open item at them, or at a place inside
   them.
-- Captures. To file: open captures of both people. Filed. Dismissed. A Filed or
+- The Inbox page (captures). To file: open captures of both people. Filed. Dismissed. A Filed or
   Dismissed one a person handled offers Undo of that change while it stands.
 
 Open work is work not resolved and past Proposed (``UNFINISHED_STATUSES``).
@@ -454,25 +454,25 @@ class Handled:
 
 
 _CAPTURE_A: Final = (
-    col("title", "Capture", "title", None, TITLE_MIN),
+    col("title", "What", "title", None, TITLE_MIN),
     who_col("whose", "Whose", 2),
-    col("captured", "Captured", "date", 92, 80, 1),
+    col("captured", "Added", "date", 92, 80, 1),
     col("actions", "", "actions", 168, 168, align="end"),
 )
 _CAPTURE_B: Final = (
-    col("title", "Capture", "title", None, TITLE_MIN),
+    col("title", "What", "title", None, TITLE_MIN),
     who_col("whose", "Whose", 3),
     col("filed_onto", "Filed onto", "text", 240, 160),
     col("handled", "Filed", "text", 200, 140, 2),
-    col("captured", "Captured", "date", 92, 80, 1),
+    col("captured", "Added", "date", 92, 80, 1),
     col("actions", "", "actions", 96, 96, align="end"),
 )
 _CAPTURE_C: Final = (
-    col("title", "Capture", "title", None, TITLE_MIN),
+    col("title", "What", "title", None, TITLE_MIN),
     who_col("whose", "Whose", 3),
     col("reason", "Reason", "text", 280, 160),
     col("handled", "Dismissed", "text", 200, 140, 2),
-    col("captured", "Captured", "date", 92, 80, 1),
+    col("captured", "Added", "date", 92, 80, 1),
     col("actions", "", "actions", 96, 96, align="end"),
 )
 
@@ -564,7 +564,7 @@ def capture_spec(s: Sheet) -> ListSpec[Handled]:
                 sort="newest",
                 group="whose",
                 columns=_CAPTURE_A,
-                empty=Empty(title="Nothing to file"),
+                empty=Empty(title="Inbox is empty"),
             ),
             View(
                 key="filed",
@@ -595,7 +595,7 @@ def capture_spec(s: Sheet) -> ListSpec[Handled]:
                 of=lambda h: str(h.capture.person_id),
                 groups=whose_groups,
             ),
-            ungrouped("Captures"),
+            ungrouped("Inbox"),
         ),
         filters=(
             Filter(

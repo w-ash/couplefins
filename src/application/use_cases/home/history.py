@@ -295,7 +295,7 @@ _SENTENCES: Final[Mapping[str, tuple[str, str]]] = {
     "parent_id": ("Moved under {}", "Moved out from under {}"),
     "blocked_by": ("Now comes after {}", "No longer comes after {}"),
     "place": ("Place added: {}", "Place removed: {}"),
-    "capture": ("Filed from a capture: {}", "Filing undone: {}"),
+    "capture": ("Filed from the Inbox: {}", "Filing undone: {}"),
     "firm_due_set_by_party_id": ("Firm due now set by {}", "Firm due set by no one"),
     "miss_cost": ("A miss now costs {}", "A miss no longer costs {}"),
     "merged_into_id": ("Merged into {}", "No longer merged into {}"),

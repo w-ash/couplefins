@@ -298,7 +298,7 @@ takes no `source`: the capture is the source of every change it records, as "Cap
 on the daily notice, YYYY-MM-DD". It records the capture's words on the item (field
 `capture`, with the capture's id as `value_read`) and the item on the capture (field
 `filed_as`), and the capture leaves `list_captures` and the To file view of the Home
-pages' Captures. It
+pages' Inbox. It
 answers `{"dry_run", "capture", "ref", "new", "status"}`; on a dry run for a new item
 `ref` is null and `status` is the one it would land at. Filing onto an item changes none
 of its fields. A capture already filed or dismissed, or another person's, is refused.
@@ -895,7 +895,8 @@ Changes are stamped when they land; `at` (the phone's time) is kept with the eve
 
 Body `{"person_id", "event_id", "text", "at"}`, all required. Reply `{"id"}`.
 Idempotent on `event_id`. A `person_id` that is no household person answers 409
-`CONFLICT`. The capture waits in the Home pages' Captures until it is filed (onto an
+`CONFLICT`. The Home pages call the list of captures "Inbox" (its path stays
+`/home/captures`). The capture waits in the Inbox until it is filed (onto an
 item or as a new one, by either person on the Home page or by an agent acting for that
 person through `file_capture`) or dismissed with a reason; it is in the export's
 `captures`, with `filed_as` (a ref) once filed. There is no ext route to file one: the

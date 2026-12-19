@@ -382,7 +382,7 @@ test.describe("Home writes in place", () => {
     ).toBeFocused();
   });
 
-  test("File on Captures, and a filed capture's Undo", async () => {
+  test("File on Inbox, and a filed one's Undo", async () => {
     await page.goto("/home/captures");
     await lookAt(homeRow(page, thought(25)));
     const held = await above(homeRow(page, thought(25)));

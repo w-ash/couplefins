@@ -21,7 +21,7 @@ export const W = {
   "group.now": "Now",
   "group.unfold_all": "Unfold all",
   "nav.agent_changes": "Agent changes",
-  "nav.captures": "Captures",
+  "nav.captures": "Inbox",
   "nav.count_name": (label: string, count: number) => `${label}, ${count}`,
   /** Between a menu entry's label and its badge, heard only: the name reads "{label}, {count}". */
   "nav.count_sep": ", ",

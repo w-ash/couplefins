@@ -69,7 +69,7 @@ test.describe("the phone", () => {
     await expect(links).toHaveText([
       "People and firms",
       "Places",
-      "Captures",
+      "Inbox",
       "Agent changes",
       "Settings",
       "Ask",
@@ -261,7 +261,7 @@ test.describe("the phone", () => {
     // The record's list-title look, not an uppercase label.
     await expect(also).toHaveCSS("text-transform", "none");
     const rows = page.getByRole("link", {
-      name: /^(Captures to file|Agent changes) \d+$/,
+      name: /^(Inbox|Agent changes) \d+$/,
     });
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveAttribute("href", /\/home\/captures/);

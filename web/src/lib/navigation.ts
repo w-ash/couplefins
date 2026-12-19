@@ -7,8 +7,8 @@ import {
   Folder,
   HandCoins,
   House,
+  Inbox,
   LayoutDashboard,
-  Lightbulb,
   ListChecks,
   MapPin,
   MessageCircle,
@@ -76,7 +76,7 @@ export const HOME: NavTier = {
     },
     { to: `${HOME_ROOT}/people`, label: W["nav.people"], icon: Users },
     { to: `${HOME_ROOT}/places`, label: W["nav.places"], icon: MapPin },
-    { to: `${HOME_ROOT}/captures`, label: W["nav.captures"], icon: Lightbulb },
+    { to: `${HOME_ROOT}/captures`, label: W["nav.captures"], icon: Inbox },
     { to: `${HOME_ROOT}/review`, label: W["nav.agent_changes"], icon: Bot },
   ],
 };

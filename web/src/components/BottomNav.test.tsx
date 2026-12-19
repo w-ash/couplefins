@@ -66,7 +66,7 @@ describe("BottomNav", () => {
     expect(await moreLinks()).toEqual([
       "People and firms",
       "Places",
-      "Captures",
+      "Inbox",
       "Agent changes",
       "Settings",
     ]);

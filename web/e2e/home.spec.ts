@@ -1,7 +1,7 @@
 /**
  * The Home pages end to end at laptop and wide widths, against a running app: the menu,
  * the Tasks controls, the record panel and its URLs, each kind's record page, and the
- * writes on Captures, a project, and a decision. Each page passes axe light and dark.
+ * writes on Inbox, a project, and a decision. Each page passes axe light and dark.
  *
  * Needs, on a fresh database:
  *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 \
@@ -55,7 +55,7 @@ const PAGES = [
   ["Decisions", "/home/decisions"],
   ["People and firms", "/home/people"],
   ["Places", "/home/places"],
-  ["Captures", "/home/captures"],
+  ["Inbox", "/home/captures"],
   ["Agent changes", "/home/review"],
 ] as const;
 
@@ -241,7 +241,7 @@ for (const vp of DESKTOP) {
         "Decisions",
         "People and firms",
         "Places",
-        "Captures",
+        "Inbox",
         "Agent changes",
         "Settings",
       ]);
@@ -500,7 +500,7 @@ for (const vp of DESKTOP) {
       await expect(choose).toHaveCount(0);
     });
 
-    test("Captures: File, Dismiss with its reason, and Undo", async () => {
+    test("Inbox: File, Dismiss with its reason, and Undo", async () => {
       await page.goto("/home/captures");
       // Alice's captures show; Bob's group is folded under its count.
       await expect(groupHeader(page, "Alice")).toHaveAttribute(

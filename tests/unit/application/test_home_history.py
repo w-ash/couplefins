@@ -192,7 +192,7 @@ def test_an_item_made_from_a_capture_keeps_the_captured_words() -> None:
     [entry] = word_history(WORDS, made).entries
     assert (entry.headline, entry.details) == (
         "Added",
-        ("Filed from a capture: pad??",),
+        ("Filed from the Inbox: pad??",),
     )
     assert entry.by == f"Alice · {source}"
 

@@ -380,11 +380,12 @@ describe("on the phone", () => {
     renderAt("/home/needs-you");
     expect(await screen.findByRole("list", { name: "To do" })).toBeVisible();
     expect(screen.getByRole("list", { name: "To decide" })).toBeVisible();
-    expect(screen.queryByRole("list", { name: "Captures to file" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Inbox" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Also" })).toBeVisible();
-    expect(
-      screen.getByRole("link", { name: /^Captures to file ?1$/ }),
-    ).toHaveAttribute("href", "/home/captures");
+    expect(screen.getByRole("link", { name: /^Inbox ?1$/ })).toHaveAttribute(
+      "href",
+      "/home/captures",
+    );
     expect(
       screen.getByRole("link", { name: /^Agent changes ?7$/ }),
     ).toHaveAttribute("href", "/home/review");
@@ -421,7 +422,7 @@ describe("needsList", () => {
     expect(read.groups.map((g) => [g.key, g.label, g.count])).toEqual([
       ["to_do", "To do", 4],
       ["to_decide", "To decide", 2],
-      ["captures_to_file", "Captures to file", 1],
+      ["captures_to_file", "Inbox", 1],
       ["agent_changes", "Agent changes", 7],
     ]);
     expect(new Set(read.rows.map((r) => r.group_key))).toEqual(

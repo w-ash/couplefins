@@ -1665,7 +1665,7 @@ export function countsRead(needsYou = 7): PageCountOut[] {
   ];
 }
 
-// -- People and firms, Places, Captures, Agent changes, Needs you --
+// -- People and firms, Places, Inbox, Agent changes, Needs you --
 
 /** A row of one of the read's simpler lists: its cells by column key, with words. */
 type Cells = Record<string, Words | CellOut | undefined>;
@@ -1982,7 +1982,7 @@ function placesRead(): ListResponse {
   });
 }
 
-/** The captures to file of the invented house, Alice's, then Bob's folded. */
+/** The Inbox page's open captures of the invented house, Alice's, then Bob's folded. */
 function capturesRead(): ListResponse {
   const capture = (text: string, whose: "Alice" | "Bob", day: string) => {
     const id = idOf(5, text);
@@ -2038,9 +2038,9 @@ function capturesRead(): ListResponse {
       },
     ],
     columns: [
-      column("title", "Capture", "title", null, 240, null),
+      column("title", "What", "title", null, 240, null),
       column("whose", "Whose", "who", 150, 120, 2),
-      column("captured", "Captured", "date", 92, 80, 1),
+      column("captured", "Added", "date", 92, 80, 1),
       column("actions", "", "actions", 168, 168, null),
     ],
     groups: [
@@ -2053,9 +2053,9 @@ function capturesRead(): ListResponse {
       { key: "whose", label: "Whose" },
       { key: "none", label: "None" },
     ],
-    sorts: [desc("newest", "Captured")],
+    sorts: [desc("newest", "Newest first")],
     grouped: ["whose"],
-    empty: "Nothing to file",
+    empty: "Inbox is empty",
   });
 }
 
@@ -2269,7 +2269,7 @@ export function needsRead({ empty = false } = {}): NeedsYouResponse {
     },
     {
       key: "captures_to_file",
-      title: "Captures to file",
+      title: "Inbox",
       count: 1,
       color: "neutral",
       meta: null,
