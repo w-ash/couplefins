@@ -10,6 +10,22 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.2.1] - 2026-12-19
+
+### Changed
+
+- Captures is called Inbox on screen: the page, its menu entry, its icon, and the Needs you group. Its columns read What and Added. The code, both APIs, and the agent tools still say `capture`.
+- A record's notes show each line as a paragraph, with space between. A long note shows its first ten lines, with Show more and Show less.
+- In the record panel, Steps comes before Notes.
+- A task or decision behind a step that is not done reads "Blocked", not "After a step".
+- A phase whose projects are all done or dropped leaves the Projects page, and Tasks and Decisions grouped by phase, unless the view shows a row in it. Done still lists it with its projects, and a phase with no project yet still shows.
+- For agents and the sync job: a change's `channel` in the export can be `migration`, a change a migration made. `docs/ext-api.md` lists it under "Before and after v1.20.2.1".
+- A write on the Home pages that names a field items do not have is refused, not ignored.
+
+### Removed
+
+- An item's miss cost ("A miss costs"). Each value is now a line at the end of the item's notes, "If the firm due is missed: …", recorded as a change by the app. A firm due needs only who set it, and a write that names the field is refused (migration 0034).
+
 ## [1.20.2] - 2026-12-19
 
 ### Added
