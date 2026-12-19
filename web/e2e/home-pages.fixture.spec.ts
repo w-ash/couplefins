@@ -137,6 +137,61 @@ test.describe("the real Home pages", () => {
     });
   });
 
+  test("pages: long notes fold to 10 lines with paragraphs apart, and Show less keeps the reader's place", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "laptop", "one width measures it");
+    await openScenario(page, "tasks-panel-long-notes");
+    const panel = recordPanel(page);
+    const more = panel.getByRole("button", { name: "Show more" });
+    const text = panel.locator(
+      `[id="${await more.getAttribute("aria-controls")}"]`,
+    );
+    const measured = () =>
+      text.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const [first, second] = el.querySelectorAll("p");
+        return {
+          height: el.clientHeight / Number.parseFloat(style.lineHeight),
+          gap:
+            (second.getBoundingClientRect().top -
+              first.getBoundingClientRect().bottom) /
+            Number.parseFloat(style.fontSize),
+        };
+      });
+    expect(await measured()).toEqual({ height: 10, gap: 0.75 });
+
+    const scroller = panel.locator(".overflow-y-auto");
+    const box = text.locator("..");
+    // The box's top below its scroller's.
+    const topIn = () =>
+      box.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          (el.closest(".overflow-y-auto")?.getBoundingClientRect().top ?? 0),
+      );
+    const less = panel.getByRole("button", { name: "Show less" });
+    const scrollTop = () => scroller.evaluate((el) => el.scrollTop);
+
+    // With its start in view, Show less moves nothing. A dispatched click scrolls nothing.
+    await more.click();
+    await scroller.evaluate((el) => el.scrollTo({ top: 200 }));
+    expect(await topIn()).toBeGreaterThan(80);
+    await less.dispatchEvent("click");
+    await expect(more).toBeVisible();
+    expect(await scrollTop()).toBe(200);
+
+    // With its start gone above the view, Show less brings it back under the panel's
+    // header, its title showing, and the focus stays on the button.
+    await page.setViewportSize({ width: 1440, height: 500 });
+    await more.click();
+    await less.scrollIntoViewIfNeeded();
+    expect(await topIn()).toBeLessThan(0);
+    await less.click();
+    expect(await topIn()).toBe(80);
+    await expect(more).toBeFocused();
+  });
+
   test("pages: a project's page is one scroller, its steps' header sticks, and it has the pane's room", async ({
     page,
   }, info) => {

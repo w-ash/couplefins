@@ -27,6 +27,12 @@ export const frames = (n: number) =>
     next(n);
   });
 
+/** The button whose words are `name`, if one shows. */
+export const buttonNamed = (name: string) =>
+  [...document.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === name,
+  );
+
 /**
  * Runs `act` once, after the scenario's first frame. Until it and the frames after it
  * are done the scenario shows a pending mark, which the fixture spec waits out; if it

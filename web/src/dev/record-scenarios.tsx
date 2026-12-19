@@ -15,6 +15,7 @@ import {
   doneToggle,
   field,
   IDS,
+  LONG_NOTES,
   LONG_TITLE,
   partyRecord,
   phaseRecord,
@@ -24,6 +25,7 @@ import {
 } from "@/test/home/record-builders";
 import type { Answer } from "./home-api";
 import {
+  buttonNamed,
   Fixture,
   frames,
   Pane,
@@ -86,14 +88,38 @@ function PanelStateScenario({ answer }: { answer: Answer }) {
   );
 }
 
-/** A record's page, with its work from the fake API. */
-function PageScenario({ record }: { record: RecordResponse }) {
+/** A record's page, with its work from the fake API; `act` runs once it shows. */
+function PageScenario({
+  record,
+  act,
+}: {
+  record: RecordResponse;
+  act?: () => unknown;
+}) {
+  const pending = useOnMount(() => act?.());
   return (
     <Fixture records={house(record)}>
       <RecordPage link={linkOf(record)} />
+      {pending}
     </Fixture>
   );
 }
+
+/**
+ * Presses each button of `names` that shows, a frame apart, then brings the button
+ * named `shown` to the middle of the view.
+ */
+const pressThenShow = (names: string[], shown: string) => async () => {
+  for (const name of names) {
+    buttonNamed(name)?.click();
+    await frames(1);
+  }
+  buttonNamed(shown)?.scrollIntoView({ block: "center" });
+};
+/** The notes folded, in view; the phone opens its details to reach them. */
+const NOTES_FOLDED = pressThenShow(["Show details"], "Show more");
+/** The notes unfolded, their end in view. */
+const NOTES_OPEN = pressThenShow(["Show details", "Show more"], "Show less");
 
 const PROJECT_LINK: RecordLink = { kind: "project", id: IDS.project };
 
@@ -279,6 +305,12 @@ export const TasksPanelProposed = () => (
 export const TasksPanelProject = () => (
   <PanelScenario record={projectRecord()} />
 );
+export const TasksPanelLongNotes = () => (
+  <PanelScenario record={taskRecord({ notes: LONG_NOTES })} />
+);
+export const TasksPanelLongNotesOpen = () => (
+  <PanelScenario record={taskRecord({ notes: LONG_NOTES })} act={NOTES_OPEN} />
+);
 export const TasksPanelParty = () => <PanelScenario record={partyRecord()} />;
 export const TasksPanelPlace = () => <PanelScenario record={placeRecord()} />;
 export const TasksPanelPhase = () => <PanelScenario record={phaseRecord()} />;
@@ -314,6 +346,18 @@ export const RecordPageProjectEmpty = () => (
       lists: [],
       history_count: 1,
     })}
+  />
+);
+export const RecordPageLongNotes = () => (
+  <PageScenario
+    record={projectRecord({ notes: LONG_NOTES })}
+    act={NOTES_FOLDED}
+  />
+);
+export const RecordPageLongNotesOpen = () => (
+  <PageScenario
+    record={projectRecord({ notes: LONG_NOTES })}
+    act={NOTES_OPEN}
   />
 );
 export const RecordPageTask = () => <PageScenario record={taskRecord()} />;

@@ -12,7 +12,13 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { RecordResponse } from "@/api/generated/model";
 import { UndoToastProvider } from "@/components/UndoToast";
-import { IDS, projectRecord, taskRecord } from "@/test/home/record-builders";
+import {
+  IDS,
+  LONG_NOTES,
+  projectRecord,
+  taskRecord,
+} from "@/test/home/record-builders";
+import { fakeTextLines } from "@/test/home/text-lines";
 import { server } from "@/test/server";
 import { createTestQueryClient } from "@/test/test-utils";
 import { RecordPanel } from "./RecordPanel";
@@ -92,6 +98,9 @@ function setup({
     show: (l: RecordLink) => rerender(tree(l, depth)),
   };
 }
+
+// Every text is 30 lines tall, so every notes folds.
+fakeTextLines(() => 30);
 
 const heading = (name: string) =>
   screen.findByRole("heading", { level: 2, name });
@@ -213,6 +222,42 @@ describe("RecordPanel", () => {
       "aria-expanded",
       "false",
     );
+  });
+
+  it("keeps a record's unfolded notes through its refetch, and folds the next record's", async () => {
+    const other = taskRecord({ id: IDS.attic, title: "Seal the attic" });
+    const long = taskRecord({ notes: LONG_NOTES });
+    serve([long, { ...other, notes: LONG_NOTES }]);
+    const { client, show } = setup();
+    await heading(long.title);
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+
+    await act(() => client.invalidateQueries());
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+
+    client.setQueryData(recordKey({ kind: "task", id: IDS.attic }), {
+      ...other,
+      notes: LONG_NOTES,
+    });
+    show({ kind: "task", id: IDS.attic });
+    await heading(other.title);
+    expect(screen.getByRole("button", { name: "Show more" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("shows a project's Steps above its Notes, and its other lists after them", async () => {
+    serve([projectRecord()]);
+    setup({ link: { kind: "project", id: IDS.project } });
+    await heading(projectRecord().title);
+    const parts = within(screen.getByRole("complementary"))
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(parts).toEqual(["Steps", "Notes", "People and firms", "Places"]);
   });
 
   it("shows a spinner on the first load only, then Not found for a missing record", async () => {

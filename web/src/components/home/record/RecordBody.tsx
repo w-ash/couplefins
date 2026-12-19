@@ -20,6 +20,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { homeLinkClass } from "@/lib/input-styles";
+import { LongText } from "./LongText";
 import { RecordActions, StatusButton } from "./RecordActions";
 import { RecordRow } from "./RecordRow";
 import { listPath } from "./record";
@@ -258,9 +259,7 @@ function RecordNotes({
   if (!record.notes) return null;
   return (
     <Part title={W["record.notes"]} className={className}>
-      <p className="whitespace-pre-line break-words rounded-lg border border-border-muted bg-background px-3 py-2.5 text-sm text-foreground">
-        {record.notes}
-      </p>
+      <LongText text={record.notes} />
     </Part>
   );
 }
@@ -550,12 +549,13 @@ function RecordHead({
 
 /**
  * One record, the same in the panel, on its page and on the phone. In the panel: mark,
- * title, status and actions as one group, then the fields, notes, options, related
- * lists and History. On a page (whose header holds the title and actions): the status
- * and the fields as one row of facts, then notes, options and lists sharing a wrapping
- * row; its History goes after the page's work, so the page leaves it out here. On the
- * phone: the title, status and lead actions, the options (under Choose), the fields that
- * hold a value, the `work` and lists, then "Show details" for the rest and More last.
+ * title, status and actions as one group, then the fields, steps, notes, options, the
+ * other lists and History. On a page (whose header holds the title and actions): the
+ * status and the fields as one row of facts, then notes, options and lists sharing a
+ * wrapping row; its History goes after the page's work, so the page leaves it out here.
+ * On the phone: the title, status and lead actions, the options (under Choose), the
+ * fields that hold a value, the `work` and lists, then "Show details" for the rest and
+ * More last.
  */
 export function RecordBody({
   record,
@@ -581,6 +581,12 @@ export function RecordBody({
 }) {
   const page = frame === "page";
   const lists = record.lists.filter((l) => !omitLists.includes(l.key));
+  // A project's steps come before its notes; the other lists follow them.
+  const steps = lists.filter((l) => l.key === "steps");
+  const listParts = (shown: RecordListOut[]) =>
+    shown.map((list) => (
+      <RecordList key={list.key} list={list} className={cn(page && NARROW)} />
+    ));
   if (frame === "phone") {
     return (
       <PhoneBody
@@ -611,6 +617,7 @@ export function RecordBody({
             : "contents",
         )}
       >
+        {listParts(steps)}
         <RecordNotes record={record} className={cn(page && WIDE)} />
         <RecordOptions
           record={record}
@@ -619,13 +626,7 @@ export function RecordBody({
           onPick={onPick}
           className={cn(page && WIDE)}
         />
-        {lists.map((list) => (
-          <RecordList
-            key={list.key}
-            list={list}
-            className={cn(page && NARROW)}
-          />
-        ))}
+        {listParts(lists.filter((l) => !steps.includes(l)))}
       </div>
       {history && <RecordHistory record={record} />}
     </div>

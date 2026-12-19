@@ -866,3 +866,14 @@ export function pickersRead(): PickersResponse {
 /** The longest title the house has. */
 export const LONG_TITLE =
   "Ask Summit Roofing whether the north-side flashing, the chimney cricket and the gutter apron can all go in on the same visit";
+
+/** The longest notes the house has: a paragraph per line, a label, an unbroken link. */
+export const LONG_NOTES = [
+  "Larkspur Glazing measured all nine openings on Nov 28. The two bedroom windows on the north side are a half inch out of square, so they need custom frames rather than the stock size the quote assumed.",
+  "Alice asked for low-E glass on the west side only, where the afternoon sun hits the living room. The east windows keep the clear glass, which saves a little and matches the kitchen.",
+  "The crew needs the blinds down and the sills cleared the day before. Bob will move the plants from the bay window to the porch and cover the floor along the walls with the old drop cloths from the garage.",
+  "Permit: the city wants the egress sizes on the form for both bedrooms. The form is at https://permits.example.org/residential/window-replacement/egress-worksheet-and-checklist?type=bedroom&step=measurements and takes about ten minutes.",
+  "The old frames go to the salvage yard on Mill Road if the crew has room in the truck; otherwise they leave them by the shed and we book the bulky pickup for the week after.",
+  "Done when: all nine windows are in, the trim is caulked and painted, the permit is signed off, and the movers can come on the first without stepping around ladders.",
+  "Open question: whether the bathroom window gets frosted glass now or later. Larkspur can do it in the same visit for a small fee, but the order has to go in with the rest.",
+].join("\n");

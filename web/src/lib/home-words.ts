@@ -57,6 +57,8 @@ export const W = {
   "record.open_page_tip": "Open page",
   "record.options": "Options",
   "record.panel_name": "Details",
+  "record.show_less": "Show less",
+  "record.show_more": "Show more",
   "row.action_name": (label: string, object: string) => `${label}: ${object}`,
   "rows.comfortable": "Comfortable",
   "rows.compact": "Compact",

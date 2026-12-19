@@ -15,7 +15,7 @@ import { HOME_ROOT } from "@/lib/navigation";
 import { HomeShell } from "@/pages/home/HomeShell";
 import { IDS } from "@/test/home/record-builders";
 import { house, installApi } from "./home-api";
-import { frames, useOnMount } from "./record-fixtures";
+import { buttonNamed, frames, useOnMount } from "./record-fixtures";
 
 /** `path`'s record open in the panel over the list at `list`. */
 function panelOver(list: string, path: string): InitialEntry[] {
@@ -129,9 +129,7 @@ export const HomeChatOpen = () => (
  */
 const press = (name: string) => () => {
   if (!window.matchMedia("(max-width: 767px)").matches) return;
-  const button = [...document.querySelectorAll("button")].find(
-    (b) => b.textContent?.trim() === name,
-  );
+  const button = buttonNamed(name);
   button?.click();
   button?.scrollIntoView({ block: "center" });
 };
