@@ -15,6 +15,7 @@ in one place, and scope names that become the OAuth scopes.
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from functools import cache
 import json
 from typing import Final, cast
 
@@ -54,6 +55,7 @@ _principal: ContextVar[ServicePrincipal | None] = ContextVar(
 _TOOLS: Final = {t.name: t for t in AGENT_TOOLS}
 
 
+@cache
 def _listing(tool: AgentTool) -> Tool:
     return to_tool(tool.schema, tool.annotations)
 

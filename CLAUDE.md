@@ -46,8 +46,8 @@ Read these on demand — they are not preloaded:
 
 ```bash
 # Backend
-uv run pytest                           # Fast tests (skips slow); integration tests skip unless TEST_DATABASE__URL is set (they truncate it)
-uv run pytest -m ""                     # All tests
+uv run pytest                           # Fast tests (skips slow); integration tests skip unless TEST_DATABASE__URL is set (they empty it)
+uv run pytest -m "" -n 8 --dist loadscope  # All tests; each worker makes and drops its own database, <name>_gwN
 uv run pytest -k "test_name"            # Single test by name
 
 # Frontend / full stack

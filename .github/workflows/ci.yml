@@ -24,12 +24,11 @@ jobs:
     timeout-minutes: 15
 
     # A Postgres container, not a Neon branch. The integration suite drops and
-    # re-migrates the schema once and then TRUNCATEs every table after each
-    # test; over a network link to Neon that is latency-bound to the point of
-    # uselessness (measured: 39s locally, still no result after 20 minutes
-    # against a Neon branch in us-west-2). A service container also keeps real
-    # financial data out of CI entirely. Neon is used only for schema-diff, in
-    # its own job below.
+    # re-migrates the schema once for each worker and empties every table after
+    # each test; over a network link to Neon that is latency-bound to the point
+    # of uselessness (no result after 20 minutes against a Neon branch in
+    # us-west-2). A service container also keeps real financial data out of CI
+    # entirely. Neon is used only for schema-diff, in its own job below.
     services:
       postgres:
         image: postgres:18-alpine
@@ -49,7 +48,7 @@ jobs:
       # Both, and identical: settings reads DATABASE__URL, while the
       # integration suite reads TEST_DATABASE__URL and then points
       # DATABASE__URL at its own value. The suite also refuses any URL
-      # containing "-pooler", since it truncates every table on teardown.
+      # containing "-pooler", since it empties every table on teardown.
       DATABASE__URL: postgresql+asyncpg://couplefins:couplefins@localhost:5432/couplefins_test
       TEST_DATABASE__URL: postgresql+asyncpg://couplefins:couplefins@localhost:5432/couplefins_test
 
@@ -87,7 +86,7 @@ jobs:
 
       # Plain `pytest`: addopts already deselects slow/performance/diagnostic.
       - name: Test
-        run: uv run pytest
+        run: uv run pytest -n 4 --dist loadscope
 
   web:
     name: Web

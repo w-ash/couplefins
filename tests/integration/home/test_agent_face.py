@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 import json
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI
 from httpx import AsyncClient
 import pytest
 from structlog.testing import capture_logs
@@ -20,6 +19,7 @@ from src.application.use_cases._shared.home_writes import (
 from src.application.use_cases.home.items import create_item
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.entities.home import ItemType
+from src.interface.mcp.remote import RemoteMcpApp
 from tests.integration.api._tokens import (
     OWN_PASSWORD,
     Bearer,
@@ -32,6 +32,7 @@ from tests.integration.conftest import (
     app_client,
     login_as_bob,
     setup_and_login,
+    shared_app,
 )
 from tests.integration.home._home import (
     agent_changes,
@@ -51,12 +52,10 @@ async def mcp_app() -> AsyncGenerator[AsyncClient]:
     A context manager, not a fixture: the endpoint's task group must be entered and
     left in the same task.
     """
-    holder: dict[str, FastAPI] = {}
-
-    def keep(app: FastAPI) -> None:
-        holder["app"] = app
-
-    async with app_client(keep) as ac, holder["app"].state.remote_mcp.lifespan():
+    app = shared_app()
+    # A session manager runs once, so each test gets a new one.
+    app.state.remote_mcp.manager = RemoteMcpApp().manager
+    async with app_client(app=app) as ac, app.state.remote_mcp.lifespan():
         yield ac
 
 

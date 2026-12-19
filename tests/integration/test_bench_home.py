@@ -1,26 +1,19 @@
 """The Home benchmark seeds a small household and times every read once."""
 
-from collections.abc import AsyncGenerator
+from collections.abc import Generator
 
 import pytest
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from scripts.bench_home import READS, BenchError, compare, run_bench, table
-from tests.integration.conftest import _get_test_db_url, _truncate_all
+from tests.integration._database import new_database
+from tests.integration.conftest import _get_test_db_url
 
 
 @pytest.fixture
-async def empty_database() -> AsyncGenerator[str]:
-    """The test database with no tables; migrated to head and empty again after."""
-    url = _get_test_db_url()
-    engine = create_async_engine(url)
-    async with engine.begin() as conn:
-        await conn.execute(text("DROP SCHEMA public CASCADE"))
-        await conn.execute(text("CREATE SCHEMA public"))
-    yield url
-    await _truncate_all(engine)
-    await engine.dispose()
+def empty_database() -> Generator[str]:
+    """A database of its own with no tables."""
+    with new_database(_get_test_db_url(), "bench") as url:
+        yield url
 
 
 async def test_seeds_a_small_household_and_times_each_read(empty_database: str) -> None:

@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import asynccontextmanager
+from functools import cache
 import io
 import os
 
@@ -18,8 +19,13 @@ from sqlalchemy.ext.asyncio import (
 
 from src.config.settings import get_settings
 from src.infrastructure.persistence.database.db_connection import run_migrations
-from src.infrastructure.persistence.models import Base
 from src.interface.api.rate_limit import get_login_limiter
+from tests.integration._database import (
+    EMPTY_ALL,
+    PUT_SEEDS,
+    install_support,
+    worker_database,
+)
 
 load_dotenv()
 
@@ -52,33 +58,37 @@ def _get_test_db_url() -> str:
         msg = (
             "TEST_DATABASE__URL contains '-pooler', which looks like a production "
             "Neon endpoint. Use a non-pooled endpoint or a dedicated test branch. "
-            "Integration tests TRUNCATE all tables on teardown."
+            "Integration tests empty all tables on teardown."
         )
         raise RuntimeError(msg)
     return url
 
 
-async def _truncate_all(engine: AsyncEngine) -> None:
+async def _empty_all(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
-        await conn.execute(
-            text("TRUNCATE " + ", ".join(Base.metadata.tables) + " CASCADE")
-        )
+        await conn.execute(EMPTY_ALL)
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _setup_test_schema() -> None:
-    # Recreate the public schema empty before upgrading, so a database left at
-    # any earlier revision, or with tables but no alembic_version row, migrates
-    # from nothing.
-    os.environ["DATABASE__URL"] = _get_test_db_url()
-    get_settings.cache_clear()
-    sync_url = get_settings().database.sync_url
-    engine = create_engine(sync_url)
-    with engine.begin() as conn:
-        conn.execute(text("DROP SCHEMA public CASCADE"))
-        conn.execute(text("CREATE SCHEMA public"))
-    engine.dispose()
-    run_migrations(sync_url)
+def _setup_test_schema() -> Generator[None]:
+    shared_url = _get_test_db_url()
+    with worker_database(shared_url) as url:
+        os.environ["TEST_DATABASE__URL"] = os.environ["DATABASE__URL"] = url
+        get_settings.cache_clear()
+        sync_url = get_settings().database.sync_url
+        # Recreate the public schema empty before upgrading, so a database left at
+        # any earlier revision, or with tables but no alembic_version row, migrates
+        # from nothing.
+        engine = create_engine(sync_url)
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA IF EXISTS test_support CASCADE"))
+            conn.execute(text("DROP SCHEMA public CASCADE"))
+            conn.execute(text("CREATE SCHEMA public"))
+        engine.dispose()
+        run_migrations(sync_url)
+        install_support(sync_url)
+        yield
+        os.environ["TEST_DATABASE__URL"] = shared_url
 
 
 @pytest.fixture
@@ -87,15 +97,24 @@ async def db_session() -> AsyncGenerator[AsyncSession]:
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     async with session_factory() as session:
         yield session
-    await _truncate_all(engine)
+    await _empty_all(engine)
     await engine.dispose()
+
+
+@cache
+def shared_app() -> FastAPI:
+    """One app for every test that adds no routes: FastAPI builds its routes once."""
+    from src.interface.api.app import create_app
+
+    return create_app()
 
 
 @asynccontextmanager
 async def app_client(
-    configure: Callable[[FastAPI], None] | None = None,
+    configure: Callable[[FastAPI], None] | None = None, *, app: FastAPI | None = None
 ) -> AsyncGenerator[AsyncClient]:
-    """A client for a fresh app on the test database; ``configure`` may add routes."""
+    """A client for ``app``, or for a fresh app, on the test database with its seeds;
+    ``configure`` may add routes."""
     from src.infrastructure.persistence.database.db_connection import (
         _get_engine,
         dispose_engine,
@@ -109,17 +128,11 @@ async def app_client(
     get_login_limiter.cache_clear()
     reset_engine_cache()
 
-    from src.application.runner import execute_use_case
-    from src.application.use_cases.categories import seed_category_groups
-    from src.application.use_cases.settlement_merchants import (
-        seed_settlement_merchants,
-    )
-
-    app = create_app()
+    app = app or create_app()
     if configure is not None:
         configure(app)
-    await execute_use_case(seed_category_groups)
-    await execute_use_case(seed_settlement_merchants)
+    async with _get_engine().begin() as conn:
+        await conn.execute(PUT_SEEDS)
 
     try:
         async with AsyncClient(
@@ -128,14 +141,14 @@ async def app_client(
         ) as ac:
             yield ac
     finally:
-        await _truncate_all(_get_engine())
+        await _empty_all(_get_engine())
         await dispose_engine()
         get_settings.cache_clear()
 
 
 @pytest.fixture
 async def client() -> AsyncGenerator[AsyncClient]:
-    async with app_client() as ac:
+    async with app_client(app=shared_app()) as ac:
         yield ac
 
 
