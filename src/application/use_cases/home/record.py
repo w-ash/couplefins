@@ -471,8 +471,14 @@ def _item_fields(s: Sheet, item: Item) -> tuple[Field, ...]:
             _field("pick", "Pick", _text(PICK_LABELS.get(item.pick or ""))),
             changed,
         )
+    # The Reply overdue flag already says an expected reply is late.
     expected = (
-        day_cell(item.expect_by, s.today, late=passed(s, item, item.expect_by))
+        day_cell(
+            item.expect_by,
+            s.today,
+            late=passed(s, item, item.expect_by)
+            and "waiting_overdue" not in view.flags,
+        )
         if item.expect_by
         else Cell()
     )
@@ -650,7 +656,7 @@ def _blocker_choices(s: Sheet, item: Item) -> tuple[PickerChoice, ...]:
 def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
     read = s.read
     options, tree = _decision_parts(s, item) if item.type == "decision" else ((), None)
-    toggle = toggle_action(item)
+    toggle = toggle_action(s, item)
     return Record(
         id=item.id,
         kind=kind,

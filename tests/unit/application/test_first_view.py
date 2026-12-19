@@ -15,6 +15,7 @@ from src.application.use_cases.home.first_view import (
     needs,
     project_page,
 )
+from src.application.use_cases.home.notices import compose_notices
 from src.application.use_cases.home.reads import read_home
 from src.domain.entities.home import (
     Blocker,
@@ -795,3 +796,21 @@ async def test_the_first_view_and_a_project_page_read_no_whole_log() -> None:
     await first_view(uow, ALICE.id, read)
     project_page(read, ALICE.id, done.id)
     uow.changes.list_all.assert_not_called()
+
+
+@pytest.mark.parametrize(("under", "can"), [("open", False), ("done", True)])
+async def test_the_notice_reminds_a_task_with_open_work_under_it_not_marked_done(
+    under: str, can: bool
+) -> None:
+    job = _task("Soon job", ref=7)
+    step = _task("Count the tiles", parent_id=job.id, status=under)
+    uow = _uow([PROJECT, job, step], dates=[_date(job, "finish", SOON)])
+    uow.changes.list_since.return_value = []
+    uow.service_tokens.list_all.return_value = []
+    view = await _view(uow)
+    [line] = [x for x in view.needs_you if x.item.id == job.id]
+    assert (line.reminds, line.can_mark_done) == (True, can)
+    [alice] = [
+        n for n in await compose_notices(uow, NOW.date()) if n.person_id == ALICE.id
+    ]
+    assert "W-7" in {r.ref for r in alice.reminders}

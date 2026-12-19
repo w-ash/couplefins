@@ -8,6 +8,12 @@ from uuid import uuid4
 
 import pytest
 
+from src.application.use_cases._shared.home_writes import (
+    Actor,
+    ChangeRecorder,
+    WriteContext,
+    apply_item_changes,
+)
 from src.application.use_cases.home.cells import HEALTH, Sheet, day_cell
 from src.application.use_cases.home.history import ReviewedWrite, read_words
 from src.application.use_cases.home.lists import (
@@ -514,6 +520,24 @@ async def test_a_task_done_by_and_waiting_on_one_firm_says_only_when_it_was_aske
     assert (other.text, other.detail) == ("Summit Roofing", "asked Dec 15")
 
 
+async def test_a_task_records_overdue_reply_shows_its_lateness_once() -> None:
+    own = make_item(
+        title="Chase the quote",
+        parent_id=ROOF.id,
+        doer_party_id=SUMMIT.id,
+        waiting_on_party_id=SUMMIT.id,
+        asked_on=date(2026, 12, 1),
+        expect_by=date(2026, 12, 10),
+        created_at=MADE,
+    )
+    s = await _sheet((*ITEMS, own))
+    record = item_record(s, own, "tasks", 0)
+    assert "waiting_overdue" in s.read.views[own.id].flags
+    fields = {f.key: f.cell for f in record.fields}
+    assert (fields["expect_by"].text, fields["expect_by"].tone) == ("Dec 10", None)
+    assert (fields["waits"].text, fields["waits"].detail) == ("Asked Dec 1", None)
+
+
 async def test_waits_on_takes_no_tone_for_a_late_reply() -> None:
     overdue = make_item(
         title="Quote the gutters",
@@ -561,10 +585,32 @@ def _blocker(item: Item, blocker: Item) -> Blocker:
     )
 
 
-async def test_owner_is_grouped_under_the_project_grouping() -> None:
-    spec, records = (await _specs(await _sheet()))["tasks"]
-    grouped = {c.key for c in _read(spec, records).columns if c.grouped}
-    assert grouped == {"project", "phase", "owner"}
+async def test_owner_is_not_grouped_where_a_group_holds_two_owners() -> None:
+    gutters = make_item(
+        type="decision",
+        title="Gutters",
+        parent_id=ROOF.id,
+        pick="one",
+        status="final",
+        owner_person_id=BOB.id,
+        created_at=MADE,
+    )
+    copper = make_item(
+        type="option", title="Copper", parent_id=gutters.id, status="decided"
+    )
+    hang = make_item(title="Hang the gutters", parent_id=copper.id, created_at=MADE)
+    s = await _sheet((*ITEMS, gutters, copper, hang))
+    tasks = [i for i in s.read.items.values() if i.type == "task"]
+    for spec, view in (
+        (task_spec(s, tasks), "open"),
+        (task_spec(s, tasks, steps_of=ROOF), "steps"),
+    ):
+        read = _read(spec, tasks, view=view)
+        roof = {r.cells["owner"].text for r in read.rows if r.group_key == str(ROOF.id)}
+        assert roof == {"Alice", "Bob"}
+        grouped = {c.key for c in read.columns if c.grouped}
+        assert {"project", "phase"} <= grouped
+        assert "owner" not in grouped
 
 
 async def test_blocker_choices_are_open_items_that_close_no_loop() -> None:
@@ -622,6 +668,46 @@ async def test_the_mark_writes_done_from_open_and_open_from_done() -> None:
             assert (toggle.defaults["status"], toggle.expect_status) == (to, expect)
         assert row.can_complete is record.can_complete is True
     assert task_row(s, COLOUR, "g").toggle is None
+
+
+@pytest.mark.parametrize(("under", "accepts"), [("open", False), ("done", True)])
+async def test_the_mark_offers_done_only_where_the_write_accepts_it(
+    under: str, accepts: bool
+) -> None:
+    task = make_item(title="Order the shingles", parent_id=ROOF.id, created_at=MADE)
+    step = make_item(title="Count the bundles", parent_id=task.id, status=under)
+    items = (*ITEMS, task, step)
+    uow = _uow(items)
+    uow.items.get_by_id.side_effect = {i.id: i for i in items}.get
+    uow.items.save.side_effect = lambda i: i
+    s = Sheet(await read_home(uow, NOW), ALICE.id)
+    row, record = task_row(s, task, "g"), item_record(s, task, "tasks", 0)
+    assert row.can_complete is record.can_complete is accepts
+    assert (row.toggle is not None, record.toggle is not None) == (accepts, accepts)
+    for status in (row.cells["status"], record.status):
+        assert status.picker is not None
+        assert ("done" in {c.value for c in status.picker.choices}) is accepts
+    roof = item_record(s, ROOF, "projects", 0).status.picker
+    assert roof is not None
+    assert "done" not in {c.value for c in roof.choices}, "open work is under it"
+    ctx = WriteContext(actor=Actor.person(ALICE.id), why="Done")
+    write = apply_item_changes(
+        uow, ChangeRecorder.start(ctx), task, {"status": "done"}, {}
+    )
+    if accepts:
+        assert (await write).status == "done"
+    else:
+        with pytest.raises(ValidationError, match="still open"):
+            await write
+
+
+async def test_a_done_task_with_open_work_under_it_still_offers_reopening() -> None:
+    task = make_item(title="Order the shingles", parent_id=ROOF.id, status="done")
+    step = make_item(title="Count the bundles", parent_id=task.id)
+    s = await _sheet((*ITEMS, task, step))
+    toggle = task_row(s, task, "g").toggle
+    assert toggle is not None
+    assert (toggle.key, toggle.defaults["status"]) == ("reopen", "open")
 
 
 async def test_an_options_answers_are_its_actions() -> None:
@@ -731,3 +817,10 @@ async def test_by_date_drops_project_before_who() -> None:
     spec, _records = (await _specs(await _sheet()))["tasks"]
     ranks = {c.key: c.drop_rank for c in spec.view("by_date").columns}
     assert (ranks["project"], ranks["who"]) == (4, 5)
+
+
+async def test_owner_is_the_last_tasks_column_a_wide_pane_shows() -> None:
+    spec, _records = (await _specs(await _sheet()))["tasks"]
+    for view in spec.views:
+        hidden = [c.key for c in view.columns if c.hidden]
+        assert hidden[-3:] == ["firm_due", "changed", "owner"], view.key

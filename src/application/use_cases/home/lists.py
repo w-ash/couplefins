@@ -290,8 +290,9 @@ def project_group_by(
     meta: Callable[[Item], str | None],
 ) -> GroupBy[Item]:
     """Group by project: every open project of ``scope`` and every project a row is
-    in, in order, each with its ``meta`` and an Add row. The phase and the owner are
-    the project's, so their columns are the same in every group."""
+    in, in order, each with its ``meta`` and an Add row. The phase is the project's,
+    so its column is the same in every group; the owner is not (a decision can have
+    its own)."""
     projects = {p.id: p for i in scope if (p := s.project(i)) is not None}
 
     def groups(keys: set[str]) -> list[Group]:
@@ -311,7 +312,7 @@ def project_group_by(
         of=lambda i: key_of(p.id if (p := s.project(i)) else None),
         groups=groups,
         keep_empty=True,
-        hides=("phase", "owner"),
+        hides=("phase",),
     )
 
 
@@ -485,9 +486,10 @@ _TASK_A: Final = (
     col("place", "Place", "text", 116, 96, 2),
     col("project", "Project", "text", 150, 120, 4),
     col("phase", "Phase", "text", 110, 96, 1),
-    who_col("owner", "Owner", 6, hidden=True),
     col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
     col("changed", "Changed", "date", 104, 92, 8, hidden=True),
+    # Last: under a grouping it can repeat one name down a group.
+    who_col("owner", "Owner", 6, hidden=True),
 )
 # By date drops the phase, place, waits, and project before who does it.
 _BY_DATE_RANKS: Final = {"phase": 1, "place": 2, "waits": 3, "project": 4, "who": 5}
@@ -504,9 +506,10 @@ _TASK_C: Final = (
     col("phase", "Phase", "text", 110, 96, 1),
     waits_col(4, hidden=True),
     col("place", "Place", "text", 116, 96, 5, hidden=True),
-    who_col("owner", "Owner", 6, hidden=True),
     col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
     col("changed", "Changed", "date", 104, 92, 8, hidden=True),
+    # Last: under a grouping it can repeat one name down a group.
+    who_col("owner", "Owner", 6, hidden=True),
 )
 
 
@@ -723,7 +726,7 @@ def steps_group_by(s: Sheet, project: Item) -> GroupBy[Item]:
         ],
         keep_empty=True,
         only_in_views=True,
-        hides=("project", "phase", "owner"),
+        hides=("project", "phase"),
     )
 
 

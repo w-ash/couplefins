@@ -52,6 +52,17 @@ def link(i: Item, blocker: Item) -> Blocker:
 OAK = Party(id=uuid4(), name="Oak Fence Co", kind="firm")
 
 
+def firm_decision(parent: UUID, due: date) -> Item:
+    return item(
+        "decision",
+        parent=parent,
+        firm_due=due,
+        firm_due_set_by_party_id=OAK.id,
+        miss_cost="a fee",
+        fallback_option_id=uuid4(),
+    )
+
+
 def views(items: list[Item], links=(), dates=(), changed=None):
     home = build_home(items, links, dates, changed or {i.id: NOW for i in items}, [OAK])
     return lambda i: item_view(home, i, NOW)
@@ -275,6 +286,35 @@ class TestProject:
             ],
         )(p)
         assert (v.state, v.health) == ("underway", "on_track")
+
+    @pytest.mark.parametrize(
+        ("decision_due", "task_finish", "health"),
+        [
+            (TODAY - timedelta(days=1), TODAY + timedelta(days=5), "late"),
+            (TODAY + timedelta(days=5), TODAY - timedelta(days=1), "late"),
+            (TODAY + timedelta(days=5), TODAY + timedelta(days=5), "on_track"),
+        ],
+        ids=["late-decision", "late-task", "neither"],
+    )
+    def test_late_by_a_late_decision_or_task(
+        self, decision_due: date, task_finish: date, health: str
+    ) -> None:
+        p = item("project", target=TODAY + timedelta(days=30))
+        d = firm_decision(p.id, decision_due)
+        t = item(parent=p.id)
+        v = views([p, d, t], dates=[dated(t, "finish", task_finish)])(p)
+        assert v.health == health
+
+    def test_a_late_decision_behind_a_pending_option_does_not_count(self) -> None:
+        p = item("project", target=TODAY + timedelta(days=30))
+        d = firm_decision(p.id, TODAY + timedelta(days=5))
+        o = item("option", parent=d.id)
+        inner = firm_decision(o.id, TODAY - timedelta(days=1))
+        t = item(parent=p.id)
+        v = views(
+            [p, d, o, inner, t], dates=[dated(t, "finish", TODAY + timedelta(days=5))]
+        )(p)
+        assert v.health == "on_track"
 
 
 class TestDecideBy:

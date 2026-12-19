@@ -14,10 +14,10 @@ today's date, so it stays true with no one keeping it.
 - An open decision is late once its firm due passed, else blocked while a blocker on it
   or above it is unresolved, else open.
 - A project is not started, underway, or done (done only by its status, which needs
-  nothing open under it). Its health is late, at risk (forecast past target), "not
-  known" (with the count of undated open tasks, or live open work with no finish date
-  under it; settled decisions, chosen options, and work under options not chosen do not
-  count), or on track.
+  nothing open under it). Its health is late (it, or a live task or decision under it,
+  is late), at risk (forecast past target), "not known" (with the count of undated
+  open tasks, or live open work with no finish date under it; settled decisions,
+  chosen options, and work under options not chosen do not count), or on track.
 - A decision's decide-by is its one date: the earliest of its own target, its own firm
   due, and the start (or firm due) of what it blocks or turns on, less that work's lead
   time.
@@ -223,6 +223,10 @@ def _is_late(home: Home, item: Item, today: date) -> bool:
     return _firm_due_passed(item, today) or _finish_passed(home, item, today)
 
 
+def _decision_late(item: Item, today: date) -> bool:
+    return item.status == "open" and _firm_due_passed(item, today)
+
+
 def task_state(  # ruff: ignore[too-many-return-statements] (one per state)
     home: Home, item: Item, today: date
 ) -> ItemState:
@@ -381,7 +385,8 @@ def _has_open_items(home: Home, project: Item) -> bool:
 
 
 def project_view(home: Home, project: Item, today: date) -> ItemStatusView:
-    under = [i for i in home.descendants(project.id) if i.type == "task"]
+    descendants = home.descendants(project.id)
+    under = [i for i in descendants if i.type == "task"]
     open_tasks = [
         t
         for t in under
@@ -399,8 +404,13 @@ def project_view(home: Home, project: Item, today: date) -> ItemStatusView:
         state = "not_started"
     if project.is_closed:
         health: Health | None = None
-    elif _is_late(home, project, today) or any(
-        _is_late(home, t, today) for t in open_tasks
+    elif (
+        _is_late(home, project, today)
+        or any(_is_late(home, t, today) for t in open_tasks)
+        or any(
+            i.type == "decision" and _decision_late(i, today) and not _inactive(home, i)
+            for i in descendants
+        )
     ):
         health = "late"
     elif undated or (forecast is None and _has_open_items(home, project)):
@@ -441,7 +451,7 @@ def item_view(home: Home, item: Item, now: datetime) -> ItemStatusView:
         view = project_view(home, item, today)
     elif item.type == "decision":
         state: ItemState = item.status
-        if item.status == "open" and _firm_due_passed(item, today):
+        if _decision_late(item, today):
             state = "late"
         elif item.status == "open" and unresolved_blockers(home, item):
             state = "blocked"
