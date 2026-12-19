@@ -18,7 +18,6 @@ from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases.service_tokens import ServicePrincipal
 from src.domain.entities.home import (
     NOT_RECORDED,
-    UNFINISHED_STATUSES,
     ActorKind,
     Blocker,
     Change,
@@ -42,7 +41,7 @@ from src.domain.exceptions import (
     ValidationError,
 )
 from src.domain.home_graph import loop_in
-from src.domain.home_tiers import may_move, status_refusal
+from src.domain.home_tiers import done_refusal, may_move, status_refusal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 ITEM: Final = "item"
@@ -386,15 +385,10 @@ def new_item_place(recorder: ChangeRecorder, item_id: UUID, place: Place) -> Ite
 
 
 async def _check_done(uow: UnitOfWorkProtocol, item: Item) -> None:
-    """An item is done only when nothing under it is still open."""
-    items = await uow.items.list_all()
-    open_under = sum(
-        1 for k in descendants(item.id, items) if k.status in UNFINISHED_STATUSES
-    )
-    if open_under:
-        raise ValidationError(
-            f"{open_under} item(s) under this one are still open; finish or drop them first"
-        )
+    """Raise ValidationError unless the item may be done (``done_refusal``)."""
+    refusal = done_refusal(descendants(item.id, await uow.items.list_all()))
+    if refusal is not None:
+        raise ValidationError(refusal)
 
 
 async def require_references(uow: UnitOfWorkProtocol, item: Item) -> None:

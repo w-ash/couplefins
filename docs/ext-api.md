@@ -552,8 +552,8 @@ The OpenAPI document types these as plain strings; the values are:
   `underway`; an open decision is `late` once its firm due passed, else `blocked` or
   `open`; an open option is `inactive`; any other item shows its status.
 - `flags`, each self-clearing: `firm_due_passed`, `no_news`, `not_confirmed`,
-  `waiting_overdue`, `started_unchosen`. `health` (projects): `on_track`, `at_risk`, `late`, `not_known`,
-  else null.
+  `waiting_overdue`, `started_unchosen`. `health` (projects): `on_track`, `at_risk`, `late`
+  (the project, or a live task or decision under it, is late), `not_known`, else null.
 - `priority`: `must`, `should`, `could`, or `wont`.
 - `shared_with`: `owners` or `viewers`; `pick`: `one` or `any`; a party's `kind`:
   `person`, `firm`, `agency`, `group`, `agent`, `other`.

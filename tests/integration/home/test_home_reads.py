@@ -1262,11 +1262,7 @@ async def test_project_scope_lists_open_steps_then_folded_done(house: House) -> 
         "Colour": ("decision", roof),
         LONG: ("task", "done"),
     }
-    assert {c["key"] for c in read["columns"] if c["grouped"]} == {
-        "project",
-        "phase",
-        "owner",
-    }
+    assert {c["key"] for c in read["columns"] if c["grouped"]} == {"project", "phase"}
     by_status = await _ok(home, "/tasks", project=roof, group="status")
     assert by_status["view"] == "steps"
 

@@ -238,7 +238,7 @@ async def _notice(
     reminders = tuple(
         Reminder(format_ref(line.item.ref), one_line(line.item.title))
         for line in view.needs_you
-        if line.can_mark_done
+        if line.reminds
     )
     return Notice(
         person_id,
