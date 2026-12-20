@@ -194,23 +194,6 @@ async def test_i_undo_my_date_on_an_item_the_other_person_owns(
     assert (await _undo(home, change)).json() == {"undone": True}
 
 
-@pytest.mark.parametrize(("kind", "name"), [("parties", "Summit"), ("places", "Attic")])
-async def test_my_party_or_place_change_undoes_and_the_others_does_not(
-    home: HomeApi, couple: Couple, kind: str, name: str
-) -> None:
-    made = await (home.party(name) if kind == "parties" else home.place(name))
-    response = await home.client.patch(
-        f"/api/v1/home/{kind}/{made}",
-        json={"changes": {"name": "Pine"}, "why": WHY},
-        auth=home.auth,
-    )
-    assert response.status_code == 200, response.text
-    change = next(c["id"] for c in await home.history(made) if c["new_value"] == "Pine")
-    assert (await _undo(home, change, couple.bob)).status_code == 422
-    assert (await _undo(home, change)).json() == {"undone": True}
-    assert (await home.get(f"/{kind}/{made}"))["title"] == name
-
-
 async def test_a_wait_undoes_whole(home: HomeApi, task: str) -> None:
     firm = await home.party("Summit Roofing")
 
@@ -306,23 +289,33 @@ async def _change(home: HomeApi, path: str, changes: dict[str, Any]) -> str:
     return await _send(home, "PATCH", path, {"changes": changes, "why": WHY})
 
 
-async def test_my_party_change_undoes(home: HomeApi) -> None:
+async def test_i_undo_my_party_change_and_the_other_person_does_not(
+    home: HomeApi, couple: Couple
+) -> None:
     firm = await home.party("Summit Roofing", trade="Roofing")
     change = await _change(home, f"/parties/{firm}", {"name": "Summit", "trade": None})
+    assert (await _undo(home, change, couple.bob)).status_code == 422
     assert (await _undo(home, change)).json() == {"undone": True}
     read = await home.get(f"/parties/{firm}")
     trade = next(f["cell"]["text"] for f in read["fields"] if f["key"] == "trade")
     assert (read["title"], trade) == ("Summit Roofing", "Roofing")
 
 
-async def test_my_place_change_undoes(home: HomeApi) -> None:
+async def test_i_undo_my_place_change_and_the_other_person_does_not(
+    home: HomeApi, couple: Couple
+) -> None:
     house, shed = await home.place("House"), await home.place("Shed")
-    change = await _change(home, f"/places/{shed}", {"part_of_id": house})
-    assert [c["words"] for c in (await home.get(f"/places/{shed}"))["crumbs"]] == [
-        "House"
-    ]
+    path = f"/places/{shed}"
+
+    async def read() -> tuple[str, list[str]]:
+        place = await home.get(path)
+        return place["title"], [c["words"] for c in place["crumbs"]]
+
+    change = await _change(home, path, {"name": "Barn", "part_of_id": house})
+    assert await read() == ("Barn", ["House"])
+    assert (await _undo(home, change, couple.bob)).status_code == 422
     assert (await _undo(home, change)).json() == {"undone": True}
-    assert (await home.get(f"/places/{shed}"))["crumbs"] == []
+    assert await read() == ("Shed", [])
 
 
 # -- Adds ----------------------------------------------------------------------------

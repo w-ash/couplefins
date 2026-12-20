@@ -403,6 +403,18 @@ def text_picker(
     )
 
 
+def text_cell(
+    text: str | None,
+    field: str,
+    route: WriteRoute = "item",
+    *,
+    separator: str | None = None,
+) -> Cell:
+    """A text that may be empty, edited as it is."""
+    picker = text_picker(field, route, nullable=True, separator=separator)
+    return Cell(text=text or None, value=text or None, picker=picker)
+
+
 def date_picker(
     field: str, value: date | None, *, nullable: bool = True, past: bool = False
 ) -> Picker:
@@ -522,9 +534,9 @@ def decides_cell(s: Sheet, decision: Item) -> Cell:
 
 def owner_cell(s: Sheet, item: Item) -> Cell:
     """The item's owner (``owner_of``), edited on a project or decision, with the item
-    it comes from when that is not the item itself ("from the project"). Its value is the
-    item's own owner, so one it takes from above can be made its own. No one owns it only
-    where its status allows that."""
+    it comes from when that is not the item itself ("from the project"). Its value is
+    the item's own owner, so one it takes from above can be made its own. No one owns it
+    only where its status allows that."""
     source = owner_source(item, s.read.items)
     picker = None
     if item.type in {"project", "decision"}:

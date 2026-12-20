@@ -1,8 +1,8 @@
 /**
- * An item, a party and a place of the invented house as the server's cells and fields word it
- * (`use_cases/home/cells.py`, `record_lists.py` and `record.py`): its stored values, the cell of each field
- * with the picker that edits it, and a record's fields in order. The fake API edits the
- * values, and the reads word them again.
+ * An item, a party and a place of the invented house as the server's cells and fields
+ * word it (`use_cases/home/cells.py`, `record_lists.py` and `record.py`): its stored
+ * values, the cell of each field with the picker that edits it, and a record's fields in
+ * order. The fake API edits the values, and the reads word them again.
  */
 import type {
   AddOut,
@@ -118,7 +118,7 @@ const TODAY = "2026-12-17";
 
 const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
 /** A day as the house's reads word it: "Dec 9"; "Dec 31, 2027" over six months away. */
-export function dayWords(day: string): string {
+function dayWords(day: string): string {
   const [year, month, date] = day.split("-").map(Number);
   const words = `${MONTHS.slice((month - 1) * 3, month * 3)} ${date}`;
   const months = (year - 2026) * 12 + month - 12 + (date > 17 ? 0.5 : 0);
@@ -732,10 +732,7 @@ export const placeFields = (v: PlaceValues, id: string) =>
 
 /** An item's notes, shown in their own place, set or not. */
 export const notesField = ({ notes }: ItemValues): FieldOut =>
-  field("notes", "Notes", {
-    ...(notes && words(notes)),
-    picker: textPicker("notes", true),
-  });
+  field("notes", "Notes", textCell("item", "notes", notes));
 
 /** The cells the server works out, by field key. */
 type Computed = Record<string, CellOut>;

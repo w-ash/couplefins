@@ -1,38 +1,31 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import {
   useAddBlocker,
   useAddItemPlace,
   useEndBlocker,
   useEndItemPlace,
 } from "@/api/generated/home/home";
+import type { RecordResponse } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { DialogActions } from "@/components/Dialog";
-import { FormError, NamedOptions, Select } from "@/components/form";
+import { Choices, FormError, Select } from "@/components/form";
 import { IconButton } from "@/components/IconButton";
 import { useSaved } from "@/lib/query-keys";
-import { WhyField, whyOrDefault } from "./WhyField";
-
-/** A blocker of the item: the link's own id, the item it waits on, and that item's title. */
-type BlockerLine = { id: string; blockerId: string; title: string };
-type Choice = { id: string; title: string };
+import { WhyField } from "./WhyField";
 
 /** What blocks an item and where it happens: add or end each. */
 export function LinksForm({
-  itemId,
-  blockers: links,
-  places,
-  blockerChoices,
+  record,
   placeChoices,
   onDone,
 }: {
-  itemId: string;
-  blockers: BlockerLine[];
-  places: Choice[];
-  blockerChoices: Choice[];
-  placeChoices: Choice[];
+  record: RecordResponse;
+  /** The places the item is not at. */
+  placeChoices: ComponentProps<typeof Choices>["choices"];
   onDone: () => void;
 }) {
+  const { id: itemId, blockers, places } = record;
   const [blocker, setBlocker] = useState("");
   const [place, setPlace] = useState("");
   const [why, setWhy] = useState("");
@@ -42,26 +35,26 @@ export function LinksForm({
   const addPlace = useAddItemPlace(mutation);
   const endPlace = useEndItemPlace(mutation);
   const failed = [addLink, endLink, addPlace, endPlace].find((m) => m.isError);
-  const reason = (fallback: string) => whyOrDefault(why, fallback);
+  const reason = (fallback: string) => why.trim() || fallback;
 
   return (
     <div className="space-y-4">
       <WhyField value={why} onChange={setWhy} />
       <section className="space-y-2">
         <h4 className="text-sm font-medium text-foreground">Blocked by</h4>
-        {links.length === 0 && (
+        {blockers.length === 0 && (
           <p className="text-sm text-muted-foreground">Nothing blocks it.</p>
         )}
         <ul className="space-y-1">
-          {links.map((l) => (
+          {blockers.map(({ record_id, link, title }) => (
             <Row
-              key={l.id}
-              label={l.title}
+              key={record_id}
+              label={title}
               onRemove={() =>
                 endLink.mutate({
-                  recordId: l.id,
+                  recordId: record_id,
                   data: {
-                    blocker_id: l.blockerId,
+                    blocker_id: link.id,
                     why: reason("Ended the blocker"),
                   },
                 })
@@ -73,7 +66,7 @@ export function LinksForm({
           <div className="flex-1">
             <Select label="Add a blocker" value={blocker} onChange={setBlocker}>
               <option value="">Choose an item</option>
-              <NamedOptions records={blockerChoices} />
+              <Choices choices={record.blocker_choices} />
             </Select>
           </div>
           <Button
@@ -100,14 +93,14 @@ export function LinksForm({
           <p className="text-sm text-muted-foreground">No place named.</p>
         )}
         <ul className="space-y-1">
-          {places.map(({ id, title }) => (
+          {places.map(({ link, title }) => (
             <Row
-              key={id}
+              key={link.id}
               label={title}
               onRemove={() =>
                 endPlace.mutate({
                   itemId,
-                  data: { place_id: id, why: reason("Ended the place") },
+                  data: { place_id: link.id, why: reason("Ended the place") },
                 })
               }
             />
@@ -117,7 +110,7 @@ export function LinksForm({
           <div className="flex-1">
             <Select label="Add a place" value={place} onChange={setPlace}>
               <option value="">Choose a place</option>
-              <NamedOptions records={placeChoices} />
+              <Choices choices={placeChoices} />
             </Select>
           </div>
           <Button

@@ -159,6 +159,19 @@ export function NamedOptions({
   ));
 }
 
+/** One option per choice of a read; a choice of none has an empty value. */
+export function Choices({
+  choices,
+}: {
+  choices: { value: string | null; label: string }[];
+}) {
+  return choices.map((c) => (
+    <option key={c.value} value={c.value ?? ""}>
+      {c.label}
+    </option>
+  ));
+}
+
 /** One option per key of a label map, in its order. */
 export function LabelOptions<K extends string>({
   labels,

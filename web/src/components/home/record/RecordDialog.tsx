@@ -21,19 +21,12 @@ export function RecordDialog({
 }) {
   const pickers = useHomePickers();
   if (action.key === "choose") {
-    return (
-      <ChooseForm
-        decision={{ id: record.id }}
-        options={record.options}
-        chosen={picked}
-        onDone={onDone}
-      />
-    );
+    return <ChooseForm decision={record} chosen={picked} onDone={onDone} />;
   }
   if (action.key === "confirm" || action.key === "reopen_choice") {
     return (
       <SettleForm
-        decision={{ id: record.id }}
+        decision={record}
         action={action.key === "confirm" ? "confirm" : "reopen"}
         onDone={onDone}
       />
@@ -43,20 +36,8 @@ export function RecordDialog({
   const placeIds = new Set(record.places.map((p) => p.link.id));
   return (
     <LinksForm
-      itemId={record.id}
-      blockers={record.blockers.map((b) => ({
-        id: b.record_id,
-        blockerId: b.link.id,
-        title: b.title,
-      }))}
-      places={record.places.map((p) => ({ id: p.link.id, title: p.title }))}
-      blockerChoices={record.blocker_choices.map((c) => ({
-        id: c.value,
-        title: c.label,
-      }))}
-      placeChoices={pickers.data.places
-        .filter((p) => !placeIds.has(p.value))
-        .map((p) => ({ id: p.value, title: p.label }))}
+      record={record}
+      placeChoices={pickers.data.places.filter((p) => !placeIds.has(p.value))}
       onDone={onDone}
     />
   );

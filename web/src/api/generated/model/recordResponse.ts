@@ -25,11 +25,11 @@ import type { TreeOut } from './treeOut.ts';
 /**
  * One record for its panel or page (``record.Record``): ``done`` and ``toggle``
  * draw an item's mark (``toggle``: the write that toggles its done state, either
- * way, when the reader may), ``avatar`` a party's or a
- * place's, ``color`` a phase's; ``title_picker`` edits the title, and
- * ``notes`` is the field of an item's notes; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
- * ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
- * open pick, null when none is open, and ``option_adds`` what its options add.
+ * way, when the reader may), ``avatar`` a party's or a place's, ``color`` a phase's;
+ * ``title_picker`` edits the title, and ``notes`` is the field of an item's notes;
+ * ``blockers`` and ``places`` an item's links, with the record ids LinksForm ends;
+ * ``blocker_choices`` the open items it may come after; ``pick`` a decision's open
+ * pick, null when none is open, and ``option_adds`` what its options add.
  */
 export interface RecordResponse {
   id: string;

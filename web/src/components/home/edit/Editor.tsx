@@ -1,5 +1,5 @@
 import { type ReactNode, useRef } from "react";
-import type { CellOut, PickerOut } from "@/api/generated/model";
+import type { CellOut, PickerOut, RecordResponse } from "@/api/generated/model";
 import { MenuItem } from "@/components/MenuItem";
 import { ResponsivePopover } from "@/components/ResponsivePopover";
 import { useUndoToast } from "@/components/UndoToast";
@@ -30,7 +30,7 @@ const PAD: Record<CellFrame, string> = {
   // On the phone the status alone is a fact, a 44 px target.
   fact: "px-1 py-1 max-md:py-[13px]",
 };
-/** A value's box: the whole cell in a table; a fact's and a field's line, one line for a fact. */
+/** A value's box: the whole cell in a table, a field's lines, or a fact's one line. */
 const BOX: Record<CellFrame, string> = {
   table: cn(PAD.table, "-mx-2 h-full"),
   field: cn(PAD.field, "-mx-1.5 -my-1 rounded-sm max-md:my-0 max-md:min-h-11"),
@@ -212,23 +212,22 @@ function LayerEditor({
 
 /**
  * A record's title, edited in its header alone: the heading `children` keeps its text,
- * and the field over it is as `className` types it.
+ * and the field over it is as `className` types it. One with no picker is its heading.
  */
 export function TitleEditor({
   record,
-  picker,
   className,
   children,
 }: {
-  record: RecordRef;
-  picker: PickerOut;
+  record: Pick<RecordResponse, "id" | "title" | "title_picker">;
   className: string;
   children: ReactNode;
 }) {
+  if (!record.title_picker) return children;
   return (
     <TextEditor
       record={record}
-      picker={picker}
+      picker={record.title_picker}
       label={W["form.title"]}
       value={record.title}
       name={W["record.rename_name"](record.title)}

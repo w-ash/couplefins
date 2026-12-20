@@ -58,6 +58,7 @@ from src.application.use_cases.home.cells import (
     status_action,
     status_cell,
     target_cell,
+    text_cell,
     text_picker,
     toggle_action,
     wait_day_cell,
@@ -98,7 +99,6 @@ from src.application.use_cases.home.table import (
     Picker,
     PickerChoice,
     RecordType,
-    Tone,
 )
 from src.domain.entities.home import (
     DATE_KINDS,
@@ -312,8 +312,8 @@ def _set(*fields: Field) -> tuple[Field, ...]:
     return tuple(f for f in fields if f.cell.text)
 
 
-def _text(text: str | None, tone: Tone | None = None) -> Cell:
-    return Cell(text=text or None, value=text or None, tone=tone)
+def _text(text: str | None) -> Cell:
+    return Cell(text=text or None, value=text or None)
 
 
 def entry(s: Sheet, item: Item) -> ListEntry:
@@ -515,7 +515,7 @@ def _item_fields(
             phase,
             *places,
             *rest[:-1],
-            # The options show both: their inputs how many to pick, a badge the fallback.
+            # The options show both: their inputs the pick, a badge the fallback.
             evolve(_field("pick", "Pick", pick_cell(item)), more=True),
             evolve(
                 _field("fallback", "Fallback", fallback_cell(item, options)),
@@ -691,11 +691,7 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
         lists=lists,
         history_count=history,
         title_picker=text_picker("title"),
-        notes=_field(
-            "notes",
-            "Notes",
-            evolve(_text(item.notes), picker=text_picker("notes", nullable=True)),
-        ),
+        notes=_field("notes", "Notes", text_cell(item.notes, "notes")),
         done=is_settled(item),
         toggle=toggle,
         blockers=tuple(

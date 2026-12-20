@@ -503,6 +503,9 @@ describe("RecordBody", () => {
         .map((el) => el.getAttribute("aria-label")),
     ).toEqual(["Add task", "Add decision"]);
     expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
+    const line = (name: string) =>
+      within(steps).getByRole("textbox", { name }).closest("li");
+    expect(line("Add task")?.nextElementSibling).toBe(line("Add decision"));
     const field = within(steps).getByRole("textbox", { name: "Add task" });
     fireEvent.change(field, { target: { value: "Seal the vents" } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -542,13 +545,6 @@ describe("RecordBody", () => {
     expect(
       within(dialog).getByRole("combobox", { name: "Project" }),
     ).toBeVisible();
-  });
-
-  it("a project's steps end with a line for each Add", () => {
-    setup(() => projectRecord());
-    const line = (name: string) =>
-      screen.getByRole("textbox", { name }).closest("li");
-    expect(line("Add task")?.nextElementSibling).toBe(line("Add decision"));
   });
 
   it("edits a party's fields where they are read, and opens no form", () => {

@@ -693,17 +693,9 @@ function RecordHead({
             <RecordMark record={record} />
           </span>
         )}
-        {record.title_picker ? (
-          <TitleEditor
-            record={record}
-            picker={record.title_picker}
-            className={cn("min-w-0 flex-1", look)}
-          >
-            {heading}
-          </TitleEditor>
-        ) : (
-          heading
-        )}
+        <TitleEditor record={record} className={cn("min-w-0 flex-1", look)}>
+          {heading}
+        </TitleEditor>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
         <StatusBadge record={record} />
@@ -725,9 +717,9 @@ function RecordHead({
  * title, status and actions as one group, then the fields, steps, notes, options, the
  * other lists and History. On a page (whose header holds the title and actions): the
  * status, the flags and the fields as columns of facts, then notes, options and lists
- * sharing a wrapping row; its History goes after the page's work, so the page leaves it out here.
- * On the phone: the title, status and lead actions, the options (under Choose), the
- * fields, the `work`, notes and lists, then History and More last.
+ * sharing a wrapping row; its History goes after the page's work, so the page leaves it
+ * out here. On the phone: the title, status and lead actions, the options (under
+ * Choose), the fields, the `work`, notes and lists, then History and More last.
  */
 export function RecordBody({
   record,

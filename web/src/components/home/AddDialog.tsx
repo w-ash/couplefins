@@ -9,10 +9,9 @@ import {
 import { useLocation } from "react-router";
 import type { AddOut } from "@/api/generated/model";
 import { Dialog, DialogForm } from "@/components/Dialog";
-import { FormError, Select, TextField } from "@/components/form";
+import { Choices, FormError, Select, TextField } from "@/components/form";
 import { useHomePickers } from "@/hooks/useHomePickers";
 import { W } from "@/lib/home-words";
-import { Choices } from "./CaptureForms";
 import { useRecordWrite } from "./record/useRecordWrite";
 
 /** Brings the row `el` is in into view, where its scroller keeps it clear of the toast. */

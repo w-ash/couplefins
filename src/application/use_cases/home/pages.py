@@ -53,13 +53,13 @@ from src.application.use_cases.home.lists import (
     TITLE_MIN,
     decision_spec,
     group_key,
+    is_open_project,
     of_type,
     phase_name,
     priority_groups,
     priority_name,
     project_spec,
     status_col,
-    takes_work,
     task_spec,
 )
 from src.application.use_cases.home.reads import read_home
@@ -110,7 +110,6 @@ from src.application.use_cases.home.undo import (
 )
 from src.application.use_cases.home.undo_records import RecordsNow
 from src.domain.entities.home import (
-    UNFINISHED_STATUSES,
     Capture,
     Change,
     Item,
@@ -211,7 +210,7 @@ def _list(s: Sheet, kind: ListKind, scope: Scope, params: ListParams) -> ListRea
             closed = (
                 scope.place
                 or scope.decision
-                or (project and not takes_work(project))
+                or (project and not is_open_project(project))
                 or (party and party.merged_into_id)
             )
             within = {
@@ -616,7 +615,7 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
     to. A blocker's choices are its record's."""
     s = Sheet(await read_home(uow), reader)
     read = s.read
-    projects = [p for p in of_type(s, "project") if p.status in UNFINISHED_STATUSES]
+    projects = [p for p in of_type(s, "project") if is_open_project(p)]
     return Pickers(
         parties=tuple(
             PickerChoice(

@@ -25,7 +25,7 @@ export function HomeHeader({
   title?: ReactNode;
   titleId?: string;
   titleRef?: Ref<HTMLHeadingElement>;
-  rename?: Pick<ComponentProps<typeof TitleEditor>, "record" | "picker">;
+  rename?: ComponentProps<typeof TitleEditor>["record"];
   right?: ReactNode;
 }) {
   const look = "text-2xl font-semibold";
@@ -63,7 +63,10 @@ export function HomeHeader({
           >
             {mark}
             {rename ? (
-              <TitleEditor {...rename} className={cn("min-w-0 flex-1", look)}>
+              <TitleEditor
+                record={rename}
+                className={cn("min-w-0 flex-1", look)}
+              >
                 {heading}
               </TitleEditor>
             ) : (

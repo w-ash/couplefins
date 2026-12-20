@@ -248,14 +248,14 @@ def add_item(
     )
 
 
-def takes_work(project: Item) -> bool:
-    """Whether open work can be added to the project: it is not closed."""
+def is_open_project(project: Item) -> bool:
+    """Whether the project is open or on hold, so it takes new work."""
     return project.status in UNFINISHED_STATUSES
 
 
 def step_adds(s: Sheet, project: Item) -> tuple[Add, ...]:
     """What a project's steps add: a task, and a decision. A closed one adds none."""
-    if not takes_work(project):
+    if not is_open_project(project):
         return ()
     kinds: tuple[ItemType, ...] = ("task", "decision")
     return tuple(add_item(s, kind, parent_id=str(project.id)) for kind in kinds)
@@ -337,9 +337,11 @@ def project_group_by(
     projects = {p.id: p for i in scope if (p := s.project(i)) is not None}
 
     def groups(keys: set[str]) -> list[Group]:
-        shown = [p for p in projects.values() if str(p.id) in keys or takes_work(p)]
+        shown = [
+            p for p in projects.values() if str(p.id) in keys or is_open_project(p)
+        ]
         return [
-            project_group(s, p, adds(str(p.id)) if takes_work(p) else (), meta(p))
+            project_group(s, p, adds(str(p.id)) if is_open_project(p) else (), meta(p))
             for p in s.in_order(shown)
         ]
 
@@ -746,8 +748,9 @@ def project_steps(s: Sheet, project: Item) -> list[Item]:
 
 
 def steps_group_by(s: Sheet, project: Item) -> GroupBy[Item]:
-    """A project's steps: the open ones in an Open group, with its Add row (``step_adds``), then the
-    settled ones in a folded Done group. The page's title names the project."""
+    """A project's steps: the open ones in an Open group, with its Add row
+    (``step_adds``), then the settled ones in a folded Done group. The page's title
+    names the project."""
     return GroupBy(
         key="steps",
         label="Steps",
@@ -1018,7 +1021,7 @@ def phase_priority_group_by(s: Sheet, only: UUID | None) -> GroupBy[Item]:
     (``priority_groups``)."""
     by_phase: dict[UUID | None, list[Item]] = {}
     for p in s.read.items.values():
-        if p.type == "project" and p.status in UNFINISHED_STATUSES:
+        if p.type == "project" and is_open_project(p):
             by_phase.setdefault(p.phase_id, []).append(p)
 
     def nested(phase: Phase | None) -> list[Group]:
@@ -1069,9 +1072,6 @@ def project_spec(s: Sheet, phase: UUID | None = None) -> ListSpec[Item]:
     within = {"phase_id": str(phase)} if phase else {}
     adds = (add_item(s, "project", **within),)
 
-    def is_open(p: Item) -> bool:
-        return p.status in UNFINISHED_STATUSES
-
     def percent(p: Item) -> float | None:
         done, total = progress_of(read, p)
         return done / total if total else None
@@ -1102,11 +1102,11 @@ def project_spec(s: Sheet, phase: UUID | None = None) -> ListSpec[Item]:
         )
 
     views: tuple[View[Item], ...] = (
-        view("open", "Open", is_open, "No open projects"),
+        view("open", "Open", is_open_project, "No open projects"),
         view(
             "mine",
             "Mine",
-            lambda p: is_open(p) and p.owner_person_id == reader,
+            lambda p: is_open_project(p) and p.owner_person_id == reader,
             f"{name} owns no open project",
         ),
         View(

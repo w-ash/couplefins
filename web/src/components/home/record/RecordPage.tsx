@@ -228,11 +228,7 @@ export function RecordPage({ link }: { link: RecordLink }) {
         }
         mark={record && <RecordMark record={record} />}
         title={record?.title}
-        rename={
-          record?.title_picker
-            ? { record, picker: record.title_picker }
-            : undefined
-        }
+        rename={record?.title_picker ? record : undefined}
         titleRef={title}
         titleId={titleId}
         right={

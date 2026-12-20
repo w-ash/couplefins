@@ -4,6 +4,7 @@ import {
   useConfirmDecision,
   useReopenDecision,
 } from "@/api/generated/home/home";
+import type { RecordResponse } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import { TextField } from "@/components/form";
 import { useSaved } from "@/lib/query-keys";
@@ -15,15 +16,14 @@ import { WhyField } from "./WhyField";
  */
 export function ChooseForm({
   decision,
-  options,
   chosen,
   onDone,
 }: {
-  decision: { id: string };
-  options: { id: string; title: string }[];
+  decision: Pick<RecordResponse, "id" | "options">;
   chosen: string[];
   onDone: () => void;
 }) {
+  const { options } = decision;
   const [outcome, setOutcome] = useState("");
   const [why, setWhy] = useState("");
   const choose = useChooseOptions(useSaved("home", onDone));

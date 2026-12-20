@@ -96,12 +96,12 @@ class WriteOut(Response):
 class PickerOut(Response):
     """How a cell is edited, by one editor per ``kind``. ``choices`` come first, then
     the /home/pickers list ``pickers_key`` names but those in ``omits``, which the
-    record cannot take; a choice with a null value clears the field. ``nullable`` is whether a date or a text may be cleared; ``why_required``
-    and ``source_required`` say what the write needs beside the value, and ``source`` is
-    the source stored now. ``past`` is a date that has passed: a day typed with no year
-    is the last such day. ``separator`` parts the names of a text that is a list of
-    names: the write takes the list. ``next`` is what to ask with the value, sent in the same
-    write."""
+    record cannot take; a choice with a null value clears the field. ``nullable`` is
+    whether a date or a text may be cleared; ``why_required`` and ``source_required``
+    say what the write needs beside the value, and ``source`` is the source stored now.
+    ``past`` is a date that has passed: a day typed with no year is the last such day.
+    ``separator`` parts the names of a text that is a list of names: the write takes the
+    list. ``next`` is what to ask with the value, sent in the same write."""
 
     kind: PickerKind
     write: WriteOut
@@ -223,9 +223,8 @@ class ColumnOut(Response):
 
 class GroupOut(Response):
     """A group of rows: ``count`` covers the whole filtered set (a page of the Agent
-    changes, there); ``parent_key`` nests it under another; ``adds`` is
-    what its Add row adds; ``reorder_group`` is the group a row
-    dropped on it joins."""
+    changes, there); ``parent_key`` nests it under another; ``adds`` is what its Add row
+    adds; ``reorder_group`` is the group a row dropped on it joins."""
 
     key: str
     label: str
@@ -464,11 +463,11 @@ class TreeOut(BaseModel):
 class RecordResponse(BaseModel):
     """One record for its panel or page (``record.Record``): ``done`` and ``toggle``
     draw an item's mark (``toggle``: the write that toggles its done state, either
-    way, when the reader may), ``avatar`` a party's or a
-    place's, ``color`` a phase's; ``title_picker`` edits the title, and
-    ``notes`` is the field of an item's notes; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
-    ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
-    open pick, null when none is open, and ``option_adds`` what its options add."""
+    way, when the reader may), ``avatar`` a party's or a place's, ``color`` a phase's;
+    ``title_picker`` edits the title, and ``notes`` is the field of an item's notes;
+    ``blockers`` and ``places`` an item's links, with the record ids LinksForm ends;
+    ``blocker_choices`` the open items it may come after; ``pick`` a decision's open
+    pick, null when none is open, and ``option_adds`` what its options add."""
 
     id: UUID
     kind: RecordKind

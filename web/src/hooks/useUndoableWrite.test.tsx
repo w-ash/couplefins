@@ -354,7 +354,7 @@ describe("useUndoableWrite", () => {
     expect(status).toHaveTextContent("Pour the pad: undone");
   });
 
-  it("says changed since when the undo found a later change, or a 409", async () => {
+  it("says changed since when the undo found a later change", async () => {
     const { status } = setup(async () => ({
       undo: async () => ({ undone: false }),
     }));

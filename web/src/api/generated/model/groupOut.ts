@@ -11,9 +11,8 @@ import type { ProgressOut } from './progressOut.ts';
 
 /**
  * A group of rows: ``count`` covers the whole filtered set (a page of the Agent
- * changes, there); ``parent_key`` nests it under another; ``adds`` is
- * what its Add row adds; ``reorder_group`` is the group a row
- * dropped on it joins.
+ * changes, there); ``parent_key`` nests it under another; ``adds`` is what its Add row
+ * adds; ``reorder_group`` is the group a row dropped on it joins.
  */
 export interface GroupOut {
   key: string;

@@ -64,7 +64,10 @@ function keepStartInView(el: HTMLElement) {
 /** A paragraph of a text, and its place there. */
 type Paragraph = { words: string; at: number };
 
-/** The place in the text of the point `x`, `y` over its paragraphs `drawn`; its end for a point past them. */
+/**
+ * The place in the text of the point `x`, `y` over its paragraphs `drawn`; its end for a
+ * point past them.
+ */
 function placeAt(
   paragraphs: Paragraph[],
   drawn: HTMLElement,

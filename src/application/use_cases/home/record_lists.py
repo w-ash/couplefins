@@ -33,7 +33,7 @@ from src.application.use_cases.home.cells import (
     person_cell,
     search_picker,
     some_names,
-    text_picker,
+    text_cell,
 )
 from src.application.use_cases.home.first_view import count_of, dotted, one_line
 from src.application.use_cases.home.lists import TITLE_MIN, person_groups, who_col
@@ -89,15 +89,8 @@ _KIND_GROUPS: Final[Mapping[PartyKind, tuple[str, str]]] = {
 
 def other_names_cell(names: Iterable[str], route: WriteRoute) -> Cell:
     """Other names as they are typed, each parted from the next."""
-    text = f"{_NAME_BREAK} ".join(names) or None
-    picker = text_picker("other_names", route, nullable=True, separator=_NAME_BREAK)
-    return Cell(text=text, value=text, picker=picker)
-
-
-def text_cell(text: str | None, field: str, route: WriteRoute) -> Cell:
-    """A text that may be empty, edited as it is."""
-    picker = text_picker(field, route, nullable=True)
-    return Cell(text=text or None, value=text or None, picker=picker)
+    text = f"{_NAME_BREAK} ".join(names)
+    return text_cell(text, "other_names", route, separator=_NAME_BREAK)
 
 
 def names_cell(names: Iterable[str]) -> Cell:

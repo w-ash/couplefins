@@ -39,10 +39,7 @@ const CLASSES = {
 };
 
 /** What a date's editor answers. */
-export type DateAnswer = Pick<
-  Edit,
-  "value" | "from" | "source" | "why" | "next"
->;
+type DateAnswer = Pick<Edit, "value" | "from" | "source" | "why" | "next">;
 
 /** Takes focus into what it draws, as it draws. */
 const focusIn = (el: HTMLElement | null) =>

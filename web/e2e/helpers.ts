@@ -294,6 +294,40 @@ export async function shoot(page: Page, name: string, width: string) {
 
 // -- The dev fixture route --
 
+const FONT_CDNS =
+  /^https:\/\/([a-z]+\.(fontshare|gstatic)|fonts\.googleapis)\.com\//;
+/** The CDNs' font files and stylesheets, each fetched once for all of a worker's pages. */
+const fontFiles = new Map<string, Promise<{ body: Buffer; type: string }>>();
+
+async function fontFile(url: string, headers: Record<string, string>) {
+  const answer = await fetch(url, { headers });
+  if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
+  return {
+    body: Buffer.from(await answer.arrayBuffer()),
+    type: answer.headers.get("content-type") ?? "",
+  };
+}
+
+/**
+ * Serves the page's fonts from those fetched before: a page draws nothing till its
+ * stylesheets arrive, and a CDN can hold one back for longer than a test may take.
+ */
+async function keepFonts(page: Page) {
+  await page.route(FONT_CDNS, async (route) => {
+    const request = route.request();
+    const url = request.url();
+    // The headers name the browser, by which the CDN picks the format.
+    const file = fontFiles.get(url) ?? fontFile(url, request.headers());
+    fontFiles.set(url, file);
+    const { body, type } = await file;
+    await route.fulfill({
+      body,
+      contentType: type,
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+}
+
 /**
  * Opens a fixture scenario in `scheme` and waits until it has drawn and the steps it
  * takes after its first paint (marked pending) have landed. The browser's clock is
@@ -305,6 +339,7 @@ export async function openScenario(
   scheme: "light" | "dark" = "light",
 ) {
   await page.clock.setFixedTime("2026-12-17T10:00:00Z");
+  await keepFonts(page);
   await page.goto(`/dev/home?scenario=${name}&theme=${scheme}`);
   await page.locator(`[data-scenario-ready="${name}"]`).waitFor();
   await page.locator("[data-scenario-pending]").waitFor({ state: "detached" });

@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useDismissCapture, useFileCapture } from "@/api/generated/home/home";
-import type { ChoiceOut } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
-import { Select, TextField } from "@/components/form";
+import { Choices, Select, TextField } from "@/components/form";
 import { useUndoToast } from "@/components/UndoToast";
 import { useHomePickers } from "@/hooks/useHomePickers";
 import { W } from "@/lib/home-words";
@@ -25,19 +24,6 @@ function useHandled(
     onDone();
     toast(words(capture.text));
   });
-}
-
-/** One option per choice of a read. */
-export function Choices({
-  choices,
-}: {
-  choices: Pick<ChoiceOut, "value" | "label">[];
-}) {
-  return choices.map((c) => (
-    <option key={c.value} value={c.value ?? ""}>
-      {c.label}
-    </option>
-  ));
 }
 
 /** Files a capture as a new task in a project, or onto an open item. */

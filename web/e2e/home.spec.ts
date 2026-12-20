@@ -529,6 +529,10 @@ for (const vp of DESKTOP) {
       await page.keyboard.press("Enter");
       await expect(due).not.toHaveText(before ?? "");
       await expect(edit).toBeFocused();
+      // The panel can show the new date before the toast offers its Undo.
+      await expect(
+        page.getByRole("button", { name: "Undo", exact: true }),
+      ).toBeVisible();
       await page.keyboard.press("ControlOrMeta+z");
       await expect(toast(page, `${title}: undone`)).toBeVisible();
       await expect(due).toHaveText(before ?? "");

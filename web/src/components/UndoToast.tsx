@@ -104,9 +104,9 @@ function focusQuietly(element: HTMLElement) {
 /**
  * The shell's one toast, at the bottom centre of `children`, above the phone tabs:
  * what a change did, with Undo while it can run. A new toast replaces the one showing;
- * a write that begins, or leaving Home, closes it. It never takes focus; Cmd+Z or Ctrl+Z runs its Undo outside a
- * field or a dialog. It stays 20 seconds with Undo, 8 without, and while the pointer or
- * focus is on it. Only the message is announced.
+ * a write that begins, or leaving Home, closes it. It never takes focus; Cmd+Z or Ctrl+Z
+ * runs its Undo outside a field or a dialog. It stays 20 seconds with Undo, 8 without,
+ * and while the pointer or focus is on it. Only the message is announced.
  */
 export function UndoToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);

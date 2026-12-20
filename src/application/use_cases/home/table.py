@@ -243,8 +243,8 @@ class Ask:
 @define(frozen=True, slots=True, kw_only=True)
 class Add:
     """A record a person adds by its name: a new one of ``type`` with the values
-    ``defaults``. ``name_label`` is the name's label. With ``ask``, the page asks for that
-    too."""
+    ``defaults``. ``name_label`` is the name's label. With ``ask``, the page asks for
+    that too."""
 
     label: str
     type: AddType

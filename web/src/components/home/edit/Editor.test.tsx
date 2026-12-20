@@ -74,8 +74,7 @@ function setup(
         </div>
       ))}
       <TitleEditor
-        record={TASK}
-        picker={textPicker("title")}
+        record={{ ...TASK, title_picker: textPicker("title") }}
         className="text-xl"
       >
         <h2>{TASK.title}</h2>

@@ -21,8 +21,3 @@ export function WhyField({
     />
   );
 }
-
-/** The why to send: the one written, or a plain default when none is needed. */
-export function whyOrDefault(why: string, fallback: string): string {
-  return why.trim() || fallback;
-}
