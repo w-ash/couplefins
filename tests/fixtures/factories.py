@@ -561,6 +561,17 @@ def make_item(**changes: Any) -> Item:
     )
 
 
+def make_project(title: str, **changes: Any) -> Item:
+    """Alice's open project; `changes` replace any field."""
+    return make_item(
+        type="project",
+        title=title,
+        parent_id=None,
+        owner_person_id=ALICE.id,
+        **changes,
+    )
+
+
 def make_capture(**changes: Any) -> Capture:
     """Alice's open capture; `changes` replace any field."""
     return attrs.evolve(

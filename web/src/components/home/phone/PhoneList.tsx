@@ -3,6 +3,7 @@ import { Fragment, type ReactNode, useId, useRef } from "react";
 import type { GroupOut, ListResponse, RowOut } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { ExpandChevron } from "@/components/ExpandChevron";
+import { EntryMark } from "@/components/home/record/RecordBody";
 import {
   RecordRow,
   TOUCH_MARK,
@@ -11,7 +12,6 @@ import {
 import {
   type CellActions,
   CellActionsProvider,
-  Diamond,
   RowDoneCircle,
   renderCell,
   rowTitle,
@@ -26,7 +26,6 @@ import {
   ListEmpty,
   LoadMore,
   NEVER_BUSY,
-  NoRowsYet,
   RefreshBanner,
   SortedLine,
   useListOrder,
@@ -36,10 +35,11 @@ import { MoveMenu } from "@/components/home/table/MoveMenu";
 import { rowMoves } from "@/components/home/table/reorder";
 import { useMoves } from "@/components/home/table/useMoves";
 import { useTableLayout } from "@/components/home/table/useTableLayout";
-import { PersonAvatar } from "@/components/PersonAvatar";
+import { NotLoaded } from "@/components/PageStates";
 import { useSearchParamList } from "@/hooks/useSearchParam";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
+import { INSET_FOCUS } from "@/lib/input-styles";
 
 type PhoneListProps = Pick<
   HomeTableProps,
@@ -72,7 +72,7 @@ export function PhoneList(props: PhoneListProps) {
   if (props.read) return <LoadedList {...props} read={props.read} />;
   return (
     <div className="px-4 py-2">
-      <NoRowsYet error={props.error} onRetry={props.onRetry} />
+      <NotLoaded inline error={props.error} onRetry={props.onRetry} />
     </div>
   );
 }
@@ -128,7 +128,10 @@ function LoadedList({
         <button
           type="button"
           onClick={() => onAdd(group)}
-          className="flex min-w-0 flex-1 items-center self-stretch rounded-sm text-left text-base text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+          className={cn(
+            "flex min-w-0 flex-1 items-center self-stretch rounded-sm text-left text-base text-muted-foreground",
+            INSET_FOCUS,
+          )}
         >
           <span className="truncate">{group.add_label}</span>
         </button>
@@ -268,7 +271,8 @@ function PhoneGroupHeader({
       aria-controls={folded ? undefined : controls}
       onClick={onToggle}
       className={cn(
-        "flex min-h-12 w-full min-w-0 flex-col border-b-2 px-4 pt-4 pb-2 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+        "flex min-h-12 w-full min-w-0 flex-col border-b-2 px-4 pt-4 pb-2 text-left",
+        INSET_FOCUS,
         groupColorClasses(group.color).border,
       )}
     >
@@ -290,17 +294,6 @@ function PhoneGroupHeader({
   );
 }
 
-/** A row's mark: a task's done circle, a decision's diamond, a person's or place's avatar. */
-function PhoneMark({ row }: { row: RowOut }) {
-  const avatar = row.cells?.title?.avatar;
-  if (row.type === "task") {
-    return <RowDoneCircle row={row} size={24} hit="touch" />;
-  }
-  if (row.type === "decision") return <Diamond done={!!row.done} size="md" />;
-  if (avatar) return <PersonAvatar size="sm" avatar={avatar} />;
-  return null;
-}
-
 /**
  * One row: its mark, its title over its meta (the link to its record), and its trail:
  * a project's progress, an action cell's buttons, and Move where it `moves` up or down.
@@ -314,7 +307,18 @@ function PhoneRow({ row, moves }: { row: RowOut; moves: boolean }) {
       size="touch"
       rowId={row.id}
       link={row.link ?? undefined}
-      mark={<PhoneMark row={row} />}
+      mark={
+        row.type === "task" ? (
+          <RowDoneCircle row={row} size={24} hit="touch" />
+        ) : (
+          <EntryMark
+            type={row.type}
+            done={!!row.done}
+            avatar={cells.title?.avatar}
+            touch
+          />
+        )
+      }
       title={rowTitle(row)}
       done={!!row.done}
       bold={row.type === "project"}

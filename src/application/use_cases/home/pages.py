@@ -26,11 +26,13 @@ from src.application.use_cases.home.cells import (
     answers,
     ask_parts,
     at_cell,
+    by_name,
     decide_by_cell,
     decides_cell,
     doer_cell,
     due_cell,
     owner_cell,
+    person_cell,
     project_cell,
     status_cell,
     title_cell,
@@ -51,6 +53,7 @@ from src.application.use_cases.home.lists import (
     TITLE_MIN,
     decision_spec,
     group_key,
+    of_type,
     phase_color,
     phase_name,
     priority_groups,
@@ -140,10 +143,6 @@ class Scope:
     phase: UUID | None = None
 
 
-def _in_order(s: Sheet, items: Sequence[Item]) -> list[Item]:
-    return sorted(items, key=lambda i: s.order.get(i.id, len(s.order)))
-
-
 def _tasks(s: Sheet, scope: Scope) -> list[Item]:
     """The tasks of the scope, in order; a project's decisions too."""
     read = s.read
@@ -171,7 +170,7 @@ def _tasks(s: Sheet, scope: Scope) -> list[Item]:
             for t in tasks
             if any(_inside(s, p, scope.place) for p in s.places_of.get(t.id, ()))
         ]
-    return _in_order(s, tasks)
+    return s.in_order(tasks)
 
 
 def _inside(s: Sheet, place: Place, within: UUID) -> bool:
@@ -204,13 +203,6 @@ async def _handled(uow: UnitOfWorkProtocol) -> list[Handled]:
     return [Handled(c, handling(changes.get(c.id, ()))) for c in captures]
 
 
-def _of_type(s: Sheet, kind: str) -> list[Item]:
-    """The items of a type, merged ones left out, in order."""
-    return _in_order(
-        s, [i for i in s.read.items.values() if i.type == kind and i.status != "merged"]
-    )
-
-
 def _list(s: Sheet, kind: ListKind, scope: Scope, params: ListParams) -> ListRead:
     """A list of items, parties, or places."""
     match kind:
@@ -228,12 +220,12 @@ def _list(s: Sheet, kind: ListKind, scope: Scope, params: ListParams) -> ListRea
                 raise NotFoundError("No such phase")
             projects = [
                 p
-                for p in _of_type(s, "project")
+                for p in of_type(s, "project")
                 if scope.phase is None or p.phase_id == scope.phase
             ]
             return run_list(project_spec(s), projects, params)
         case "decisions":
-            decisions = _of_type(s, "decision")
+            decisions = of_type(s, "decision")
             return run_list(decision_spec(s, decisions), decisions, params)
         case "parties":
             return run_list(party_spec(s), party_work(s), params)
@@ -358,10 +350,9 @@ def _capture_row(s: Sheet, capture: Capture) -> Row:
         group_key="captures_to_file",
         cells={
             "title": capture_title_cell(capture),
-            "who": Cell(
+            "who": evolve(
+                person_cell(s, capture.person_id),
                 text=f"{s.name(capture.person_id)}'s",
-                value=str(capture.person_id),
-                avatar=s.person_avatar(capture.person_id),
             ),
             "when": at_cell(s, at),
             "actions": Cell(
@@ -613,7 +604,7 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
     groups an item can be moved to. A blocker's choices are its record's."""
     s = Sheet(await read_home(uow), reader)
     read = s.read
-    projects = [p for p in _of_type(s, "project") if p.status in UNFINISHED_STATUSES]
+    projects = [p for p in of_type(s, "project") if p.status in UNFINISHED_STATUSES]
     return Pickers(
         people=tuple(
             PickerChoice(value=str(p), label=s.name(p), avatar=s.person_avatar(p))
@@ -627,7 +618,7 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
                 kind=p.kind,
                 avatar=s.party_avatar(p),
             )
-            for p in sorted(read.live_parties, key=lambda p: p.name.casefold())
+            for p in by_name(read.live_parties)
         ),
         places=tuple(
             PickerChoice(
@@ -637,7 +628,7 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
                 if p.part_of_id and (parent := read.places.get(p.part_of_id))
                 else None,
             )
-            for p in sorted(read.places.values(), key=lambda p: p.name.casefold())
+            for p in by_name(read.places.values())
         ),
         projects=tuple(PickerChoice(value=str(p.id), label=p.title) for p in projects),
         phases=tuple(

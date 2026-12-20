@@ -35,23 +35,12 @@ from tests.fixtures.factories import (
     make_capture,
     make_item,
     make_person_context,
+    make_project,
 )
 from tests.fixtures.mocks import make_mock_uow
 
-
-def _project(title: str, position: int | None, **fields: object) -> Item:
-    return make_item(
-        type="project",
-        title=title,
-        parent_id=None,
-        owner_person_id=ALICE.id,
-        position=position,
-        **fields,
-    )
-
-
-FENCE, SHED = _project("Fence", 0), _project("Shed", 1)
-GATE = _project("Gate", 0, priority="must")
+FENCE, SHED = make_project("Fence", position=0), make_project("Shed", position=1)
+GATE = make_project("Gate", position=0, priority="must")
 POSTS, RAILS, PAINT = (
     make_item(title=title, parent_id=FENCE.id, position=n)
     for n, title in enumerate(("Set posts", "Hang rails", "Paint"))
@@ -170,7 +159,10 @@ async def test_a_write_that_stays_in_its_group_keeps_its_place(
         await move_item(house.uow, CTX, step.id, "task", FENCE.id)
         assert house.steps() == [("Set posts", 0), ("Hang rails", 1), ("Paint", 2)]
 
-    projects = list(map(_project, ("Fence", "Shed", "Gate"), positions, strict=True))
+    projects = [
+        make_project(title, position=n)
+        for title, n in zip(("Fence", "Shed", "Gate"), positions, strict=True)
+    ]
     for project in projects:
         house = House(projects)
         await update_item(house.uow, CTX, project.id, {"priority": None})

@@ -51,10 +51,10 @@ export function usePicked(recordId: string) {
 }
 
 /**
- * A list entry's mark, drawn only: the entry's own record takes its changes. On the
- * phone's rows it is the size of the phone list's marks.
+ * A record's mark, drawn only: the record itself takes its changes. A phone's row draws
+ * it larger.
  */
-function EntryMark({
+export function EntryMark({
   type,
   done,
   avatar,

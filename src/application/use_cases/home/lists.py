@@ -35,6 +35,7 @@ from src.application.use_cases.home.cells import (
     NOBODY,
     PRIORITY_LABELS,
     Sheet,
+    by_name,
     changed_cell,
     closed_cell,
     day_cell,
@@ -103,6 +104,7 @@ from src.domain.entities.home import (
     PRIORITIES,
     UNFINISHED_STATUSES,
     Item,
+    ItemType,
     Phase,
     Priority,
     finished_phases,
@@ -164,6 +166,13 @@ _GROUPS: Final = ("project", "phase", "status", "who", "waits", "none")
 def key_of(record_id: UUID | None) -> str:
     """An id as a group or filter key; "none" for no record."""
     return str(record_id) if record_id else NONE_VALUE
+
+
+def of_type(s: Sheet, kind: ItemType) -> list[Item]:
+    """The items of a type, merged ones left out, in order."""
+    return s.in_order(
+        i for i in s.read.items.values() if i.type == kind and i.status != "merged"
+    )
 
 
 def rank(order: Sequence[str], value: str) -> int:
@@ -294,10 +303,7 @@ def project_group_by(
             for p in projects.values()
             if str(p.id) in keys or p.status in UNFINISHED_STATUSES
         ]
-        return [
-            project_group(s, p, add_label, meta)
-            for p in sorted(shown, key=lambda p: s.order.get(p.id, 0))
-        ]
+        return [project_group(s, p, add_label, meta) for p in s.in_order(shown)]
 
     return GroupBy(
         key="project",
@@ -350,6 +356,16 @@ def status_group_by(s: Sheet, order: Sequence[str]) -> GroupBy[Item]:
 
 def status_sort(s: Sheet, order: Sequence[str]) -> Sort[Item]:
     return Sort("status", "Status", lambda i: rank(order, status_key(s, i)))
+
+
+def closed_sort(s: Sheet) -> Sort[Item]:
+    return Sort(
+        "closed",
+        "Closed",
+        lambda i: c.at if (c := closing(s.words, i)) else None,
+        "descending",
+        only_in_views=True,
+    )
 
 
 def status_filter(s: Sheet) -> Filter[Item]:
@@ -467,6 +483,13 @@ def waits_col(drop_rank: int, *, hidden: bool = False) -> Column:
     return col("waits", "Waits on", "text", 240, 160, drop_rank, hidden=hidden)
 
 
+# The columns every task view ends with, hidden till asked for or a wide pane has room.
+_TASK_HIDDEN: Final = (
+    col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
+    col("changed", "Changed", "date", 104, 92, 8, hidden=True),
+    # Last: under a grouping it can repeat one name down a group.
+    who_col("owner", "Owner", 6, hidden=True),
+)
 _TASK_A: Final = (
     col("check", "", "check", 36, 36),
     col("title", "Task", "title", None, TITLE_MIN),
@@ -477,10 +500,7 @@ _TASK_A: Final = (
     col("place", "Place", "text", 116, 96, 2),
     col("project", "Project", "text", 150, 120, 4),
     col("phase", "Phase", "text", 110, 96, 1),
-    col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
-    col("changed", "Changed", "date", 104, 92, 8, hidden=True),
-    # Last: under a grouping it can repeat one name down a group.
-    who_col("owner", "Owner", 6, hidden=True),
+    *_TASK_HIDDEN,
 )
 # By date drops the phase, place, waits, and project before who does it.
 _BY_DATE_RANKS: Final = {"phase": 1, "place": 2, "waits": 3, "project": 4, "who": 5}
@@ -497,10 +517,7 @@ _TASK_C: Final = (
     col("phase", "Phase", "text", 110, 96, 1),
     waits_col(4, hidden=True),
     col("place", "Place", "text", 116, 96, 5, hidden=True),
-    col("firm_due", "Firm due", "date", 92, 80, 7, hidden=True),
-    col("changed", "Changed", "date", 104, 92, 8, hidden=True),
-    # Last: under a grouping it can repeat one name down a group.
-    who_col("owner", "Owner", 6, hidden=True),
+    *_TASK_HIDDEN,
 )
 
 
@@ -584,10 +601,7 @@ def party_groups(
     row for a task the party does. The meta is a party's trade."""
 
     def groups(keys: set[str]) -> list[Group]:
-        parties = sorted(
-            (s.read.parties[UUID(k)] for k in keys if k != NONE_VALUE),
-            key=lambda p: p.name.casefold(),
-        )
+        parties = by_name(s.read.parties[UUID(k)] for k in keys if k != NONE_VALUE)
         return [
             *(
                 Group(
@@ -689,14 +703,11 @@ def is_step(s: Sheet, item: Item) -> bool:
 
 def project_steps(s: Sheet, project: Item) -> list[Item]:
     """The project's steps (``is_step``), in order."""
-    return sorted(
-        (
-            i
-            for i in s.read.home.descendants(project.id)
-            if i.type in {"task", "decision"} and is_step(s, i)
-        ),
-        key=lambda i: s.order.get(i.id, 0),
-    )
+    return [
+        i
+        for i in s.read.home.descendants(project.id)
+        if i.type in {"task", "decision"} and is_step(s, i)
+    ]
 
 
 def steps_group_by(s: Sheet, project: Item) -> GroupBy[Item]:
@@ -755,13 +766,7 @@ def task_spec(
             lambda i: read.home.last_changed.get(i.id),
             "descending",
         ),
-        Sort(
-            "closed",
-            "Closed",
-            lambda i: c.at if (c := closing(s.words, i)) else None,
-            "descending",
-            only_in_views=True,
-        ),
+        closed_sort(s),
     )
     steps: View[Item] = View(
         key="steps",
@@ -1016,13 +1021,7 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
             "Health",
             lambda p: rank(_HEALTHS, h) if (h := views_of[p.id].health) else None,
         ),
-        Sort(
-            "closed",
-            "Closed",
-            lambda p: c.at if (c := closing(s.words, p)) else None,
-            "descending",
-            only_in_views=True,
-        ),
+        closed_sort(s),
     )
 
     def view(

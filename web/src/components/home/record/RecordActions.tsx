@@ -1,5 +1,5 @@
 import { Ellipsis, Loader2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import type { ActionOut, RecordResponse } from "@/api/generated/model";
 import { Button, buttonClass } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
@@ -15,18 +15,22 @@ import {
 } from "./useRecordWrite";
 
 /**
- * A button's words while its write is sent: a spinner over them, at their size. The
- * button takes `relative` and `aria-busy`; it stays enabled, so it keeps focus.
+ * A button that writes at once. While its write is sent a spinner covers its hidden
+ * words, so its width does not change, and it stays enabled, so it keeps focus.
  */
-export function BusyLabel({
+export function BusyButton({
   busy,
+  className,
   children,
-}: {
-  busy: boolean;
-  children: ReactNode;
-}) {
+  ...button
+}: ComponentProps<typeof Button> & { busy: boolean }) {
   return (
-    <>
+    <Button
+      {...button}
+      size="compact"
+      className={cn("relative", className)}
+      aria-busy={busy || undefined}
+    >
       {busy && (
         <Loader2
           aria-hidden
@@ -34,14 +38,11 @@ export function BusyLabel({
         />
       )}
       <span className={cn(busy && "invisible")}>{children}</span>
-    </>
+    </Button>
   );
 }
 
-/**
- * A button that writes its action's status on the item `id` at once. While the write
- * is sent, a spinner covers its hidden label, so its width does not change.
- */
+/** A button that writes its action's status on the item `id` at once. */
 export function StatusButton({
   action,
   id,
@@ -60,19 +61,16 @@ export function StatusButton({
   className?: string;
 }) {
   const write = useRecordWrite();
-  const busy = write.busy(id, action);
   return (
-    <Button
-      size="compact"
+    <BusyButton
+      busy={write.busy(id, action)}
       variant={variant}
-      className={cn("relative", className)}
+      className={className}
       aria-label={label}
-      // Not disabled while it is sent: a disabled button drops focus.
-      aria-busy={busy || undefined}
       onClick={() => void write.run({ action, id, title })}
     >
-      <BusyLabel busy={busy}>{action.label}</BusyLabel>
-    </Button>
+      {action.label}
+    </BusyButton>
   );
 }
 

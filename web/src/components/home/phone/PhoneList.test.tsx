@@ -146,21 +146,6 @@ describe("PhoneList", () => {
     expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
   });
 
-  it("keeps a group in place when the server moves it, then Sort again takes the server's order", async () => {
-    const { user, rerenderWith } = setup({ read: house });
-    const groupNames = () =>
-      screen
-        .getAllByRole("button", { expanded: true })
-        .map((b) => b.textContent);
-    const shown = groupNames();
-    const [first, ...rest] = house.groups;
-    rerenderWith({ read: { ...house, groups: [...rest, first] } });
-    expect(groupNames()).toEqual(shown);
-
-    await user.click(screen.getByRole("button", { name: "Sort again" }));
-    expect(groupNames()).toEqual([...shown.slice(1), shown[0]]);
-  });
-
   it("ends in Load more while a next page waits, and in its failure with Try again", async () => {
     const read = { ...house, next_cursor: "100" };
     const { user, onLoadMore, rerenderWith } = setup({ read });

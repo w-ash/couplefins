@@ -1,28 +1,30 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type {
   ColumnOut,
   GroupOut,
   ListResponse,
   RowOut,
 } from "@/api/generated/model";
+import { NotLoaded } from "@/components/PageStates";
 import { useHomeList } from "@/hooks/useHomeList";
-import { LoadMore, NoRowsYet, useListOrder } from "./listParts";
+import { LoadMore, useListOrder } from "./listParts";
 import { AddRow, TableRow } from "./TableRow";
 import type { Moves } from "./useMoves";
 import type { Density } from "./useTableLayout";
+
+/** How the table draws a row of its own or of a project's steps. */
+export type RowPropsOf = (row: RowOut) => ComponentProps<typeof TableRow>;
 
 interface StepsProps {
   /** The project's row, which the steps follow. */
   project: RowOut;
   columns: ColumnOut[];
   density: Density;
-  openId: string | null;
+  rowProps: RowPropsOf;
+  /** The project is dragged, and its steps go with it. */
+  dimmed: boolean;
   onAdd?: (group: GroupOut) => void;
   moves: Moves;
-  /** Why the projects, and so their steps, do not drag now. */
-  off: string | null;
-  /** The row being dragged: a step, or the project with its steps. */
-  dragged: RowOut | null;
 }
 
 /**
@@ -40,7 +42,7 @@ export function ProjectSteps(props: StepsProps) {
   }
   return (
     <StepsLine columns={props.columns} under={props.project.id}>
-      <NoRowsYet error={list.error} onRetry={list.refetch} />
+      <NotLoaded inline error={list.error} onRetry={list.refetch} />
     </StepsLine>
   );
 }
@@ -75,11 +77,10 @@ function LoadedSteps({
   list,
   columns,
   density,
-  openId,
+  rowProps,
+  dimmed,
   onAdd,
   moves,
-  off,
-  dragged,
 }: StepsProps & {
   read: ListResponse;
   list: Pick<
@@ -92,24 +93,20 @@ function LoadedSteps({
     project,
   });
   const under = project.id;
-  const dimmed = dragged?.id === project.id;
   return order.groups
     .filter(({ group }) => !group.folded)
     .map(({ group, rows, adds }) => [
-      ...rows.map((row) => (
-        <TableRow
-          key={row.id}
-          under={under}
-          row={row}
-          columns={columns}
-          open={row.id === openId}
-          density={density}
-          grip={off ?? !!row.can_drag}
-          dimmed={
-            dimmed || dragged?.id === row.id || moves.leaving.includes(row.id)
-          }
-        />
-      )),
+      ...rows.map((row) => {
+        const props = rowProps(row);
+        return (
+          <TableRow
+            key={row.id}
+            {...props}
+            under={under}
+            dimmed={dimmed || props.dimmed}
+          />
+        );
+      }),
       adds
         ? onAdd && (
             <AddRow

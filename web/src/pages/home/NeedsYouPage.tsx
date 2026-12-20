@@ -23,7 +23,7 @@ import {
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useSearchParam } from "@/hooks/useSearchParam";
 import { W } from "@/lib/home-words";
-import { homeLinkClass } from "@/lib/input-styles";
+import { homeLinkClass, INSET_FOCUS } from "@/lib/input-styles";
 import { NEEDS_YOU_ROUTE } from "@/lib/navigation";
 import { HomeHeader } from "./HomeHeader";
 import { HomeList } from "./HomeList";
@@ -92,7 +92,7 @@ function Also({ sections }: { sections: SectionOut[] }) {
           <li key={s.key}>
             <Link
               to={listPath(list, {})}
-              className={`${TOUCH_ROW} text-base font-medium text-foreground active:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring`}
+              className={`${TOUCH_ROW} text-base font-medium text-foreground active:bg-muted/50 ${INSET_FOCUS}`}
             >
               <span className="min-w-0 flex-1 truncate">{s.title}</span>
               <span className="text-sm tabular-nums text-muted-foreground">

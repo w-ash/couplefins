@@ -9,9 +9,8 @@ import { ChooseForm, SettleForm } from "@/components/home/DecisionForms";
 import { ItemForm, type Named } from "@/components/home/ItemForm";
 import { LinksForm } from "@/components/home/LinksForm";
 import { PartyForm, PlaceForm } from "@/components/home/RecordForms";
-import { InlineLoading } from "@/components/PageStates";
+import { NotLoaded } from "@/components/PageStates";
 import { useHomePickers } from "@/hooks/useHomePickers";
-import { W } from "@/lib/home-words";
 
 /** The pickers' choices as a form's list. */
 const named = (choices: PickerChoiceOut[]): Named[] =>
@@ -66,9 +65,7 @@ export function RecordDialog({
       />
     );
   }
-  if (!pickers.data) {
-    return <InlineLoading quiet label={W["state.loading_name"]} />;
-  }
+  if (!pickers.data) return <NotLoaded inline />;
   const { parties, people, places } = pickers.data;
   const defaults = action.defaults ?? {};
 

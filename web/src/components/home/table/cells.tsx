@@ -14,14 +14,14 @@ import type {
   RowOut,
   Tone,
 } from "@/api/generated/model";
-import { Button } from "@/components/Button";
 import { ExpandChevron } from "@/components/ExpandChevron";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { ProgressBar } from "@/components/ProgressBar";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
-import { BusyLabel } from "../record/RecordActions";
+import { INSET_FOCUS } from "@/lib/input-styles";
+import { BusyButton } from "../record/RecordActions";
 import { RecordLinkText } from "../record/RecordLinkText";
 import { isPlainClick } from "../record/record";
 import { DoneCircle } from "./DoneCircle";
@@ -59,9 +59,6 @@ const TONE_TEXT: Record<Tone, string> = {
   destructive: "text-destructive-muted-foreground",
   muted: "text-muted-foreground",
 };
-
-/** Links, buttons and handles in a clipping cell draw their focus ring inside. */
-export const INSET_FOCUS = "focus-visible:outline-offset-[-2px]";
 
 /** The full words of a cell, as its title where it may be cut. */
 function cellWords(cell: CellOut): string | undefined {
@@ -313,22 +310,18 @@ function Actions({
   }
   return (
     <span className="flex items-center gap-1.5">
-      {buttons.map((action) => {
-        const busy = !!actions?.busy(row, action);
-        return (
-          <Button
-            key={action.key}
-            variant="secondary"
-            size="compact"
-            aria-label={W["row.action_name"](action.label, rowTitle(row))}
-            aria-busy={busy || undefined}
-            onClick={() => actions?.onAction(row, action)}
-            className="relative focus-visible:ring-offset-0"
-          >
-            <BusyLabel busy={busy}>{action.label}</BusyLabel>
-          </Button>
-        );
-      })}
+      {buttons.map((action) => (
+        <BusyButton
+          key={action.key}
+          busy={!!actions?.busy(row, action)}
+          variant="secondary"
+          aria-label={W["row.action_name"](action.label, rowTitle(row))}
+          onClick={() => actions?.onAction(row, action)}
+          className="focus-visible:ring-offset-0"
+        >
+          {action.label}
+        </BusyButton>
+      ))}
     </span>
   );
 }

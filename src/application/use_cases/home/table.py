@@ -642,8 +642,8 @@ def _grouped[T](
     group_by: GroupBy[T], records: Sequence[T], *, narrowed: bool
 ) -> tuple[list[Group], list[tuple[str, T]]]:
     """The groups, each with its count (a parent's is the sum of its children's), and
-    the records by group, each with its group's key. A group with no records stays when the grouping keeps empty ones and
-    nothing narrows the list."""
+    the records by group, each with its group's key. A group with no records stays when
+    the grouping keeps empty ones and nothing narrows the list."""
     keyed = [(group_by.of(r), r) for r in records]
     counts: dict[str, int] = {}
     for key, _ in keyed:

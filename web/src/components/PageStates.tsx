@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { errorText } from "@/api/client";
 import type { MonthReference } from "@/api/generated/model";
 import { Button } from "@/components/Button";
+import { InlineError } from "@/components/InlineError";
 import { cn } from "@/lib/cn";
 import { formatMonthYear } from "@/lib/format";
 import { W } from "@/lib/home-words";
@@ -78,6 +79,36 @@ export function PageError({
         {W["state.retry"]}
       </Button>
     </div>
+  );
+}
+
+/**
+ * In place of a Home read not there yet: a quiet spinner, or the failure in the server's
+ * words with Try again; `inline`, in a line.
+ */
+export function NotLoaded({
+  error,
+  onRetry,
+  inline = false,
+}: {
+  error?: unknown;
+  onRetry?: () => void;
+  inline?: boolean;
+}) {
+  if (!error) {
+    const Loading = inline ? InlineLoading : PageLoading;
+    return <Loading quiet label={W["state.loading_name"]} />;
+  }
+  return inline ? (
+    <InlineError onRetry={onRetry}>
+      {errorText(error, W["state.error"])}
+    </InlineError>
+  ) : (
+    <PageError
+      error={error}
+      onRetry={() => onRetry?.()}
+      fallback={W["state.error"]}
+    />
   );
 }
 

@@ -17,6 +17,7 @@ import type {
   PageCountOut,
   PlacementOut,
   Priority,
+  ProgressOut,
   ReorderRequest,
   RowOut,
   SectionOut,
@@ -129,37 +130,6 @@ const PHASES: Record<string, { color: Color; dates: string }> = {
   Later: { color: "neutral", dates: "" },
 };
 const NOW_PHASE = "Move-in";
-
-interface Project {
-  title: string;
-  phase: keyof typeof PHASES;
-  priority: "Must" | "Should" | "Could";
-  owner: "Alice" | "Bob";
-}
-
-const PROJECTS: Project[] = [
-  { title: "Roof", phase: "Move-in", priority: "Must", owner: "Bob" },
-  { title: "Move in", phase: "Move-in", priority: "Must", owner: "Alice" },
-  { title: "Kitchen", phase: "Move-in", priority: "Should", owner: "Alice" },
-  {
-    title: "Insurance fixes",
-    phase: "Close",
-    priority: "Must",
-    owner: "Alice",
-  },
-  {
-    title: "Dry out the basement",
-    phase: "Year 1",
-    priority: "Should",
-    owner: "Bob",
-  },
-  {
-    title: "Back fence",
-    phase: "After the refinance",
-    priority: "Could",
-    owner: "Alice",
-  },
-];
 
 export interface TaskSpec {
   /** An id the task keeps wherever it goes; by default, its place's. */
@@ -594,6 +564,9 @@ const PRIORITIES: [Priority | null, string][] = [
   ["wont", "Won't"],
   [null, "No priority"],
 ];
+/** The words of a priority. */
+const priorityWords = (priority: Priority | null) =>
+  PRIORITIES.find(([key]) => key === priority)?.[1] ?? "";
 /** A phase and priority group's key. */
 const priorityKey = (phase: string | null, priority: Priority | null) =>
   `${phase ? phaseId(phase) : "none"}/${priority ?? "none"}`;
@@ -703,7 +676,7 @@ function taskRow(
     place: cell(spec.place),
     project: { text: spec.project },
     phase: { text: project.phase },
-    owner: whoCell(project.owner),
+    owner: whoCell(project.who),
     firm_due: cell(spec.firmDue),
   };
   return {
@@ -717,25 +690,27 @@ function taskRow(
     toggle,
     // A settled step keeps its place.
     reorder_group: spec.done ? null : stepGroup(spec.project),
-    cells: Object.fromEntries(
-      Object.entries(cells).filter(([, c]) => c !== undefined),
-    ) as Record<string, CellOut>,
+    cells: cellsOf(cells),
     meta: metaOf(cells.status, cells.who, cells.due),
   };
 }
 
-/** A project by its title: the house's own, else one of the long reads', in a phase in turn. */
-function projectOf(title: string): Project {
-  const own = PROJECTS.find((p) => p.title === title);
-  if (own) return own;
-  const i = Math.max(0, MORE_PROJECTS.indexOf(title));
+/**
+ * A task's project by its title: one of the long reads', in a phase in turn, else the
+ * house's own, whose title can go on.
+ */
+function projectOf(
+  title: string,
+): Pick<ProjectSpec, "phase" | "priority" | "who"> {
+  const i = MORE_PROJECTS.indexOf(title);
+  const own = HOUSE_PROJECTS.find((p) => `${p.title} `.startsWith(`${title} `));
+  if (i < 0 && own) return own;
+  const at = Math.max(0, i);
   const phases = ["Move-in", "After the refinance", "Year 1", "Later"] as const;
-  const priorities = ["Must", "Should", "Could"] as const;
   return {
-    title,
-    phase: phases[i % 4],
-    priority: priorities[i % 3],
-    owner: i % 2 ? "Bob" : "Alice",
+    phase: phases[at % 4],
+    priority: PRIORITIES[at % 3][0],
+    who: at % 2 ? "Bob" : "Alice",
   };
 }
 
@@ -946,17 +921,19 @@ function partyGroups(
     : groups;
 }
 
-/** The projects named, once each, by phase, then priority, as every list orders them. */
-function byProjectOrder(titles: string[]): string[] {
-  const phases = Object.keys(PHASES);
-  const priorities = PRIORITIES.map(([, words]) => words);
-  const rank = (title: string) => {
-    const { phase, priority } = projectOf(title);
-    return (
-      phases.indexOf(phase) * priorities.length + priorities.indexOf(priority)
-    );
+/** Projects by phase, then priority, as every list orders them. */
+function byProjectOrder<T>(
+  items: T[],
+  projectFor: (item: T) => Pick<ProjectSpec, "phase" | "priority">,
+): T[] {
+  const keys = Object.keys(PHASES).flatMap((name) =>
+    PRIORITIES.map(([priority]) => priorityKey(name, priority)),
+  );
+  const rank = (item: T) => {
+    const { phase, priority } = projectFor(item);
+    return keys.indexOf(priorityKey(phase, priority));
   };
-  return [...new Set(titles)].sort((a, b) => rank(a) - rank(b));
+  return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
 /** The groups of a Tasks read under a grouping, in the server's order. */
@@ -1040,7 +1017,7 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
       ];
     }
     default:
-      return byProjectOrder(specs.map((s) => s.project)).map((title) => {
+      return byProjectOrder(projectsIn(specs), projectOf).map((title) => {
         const key = projectId(title);
         const project = projectOf(title);
         const late = specs.filter(
@@ -1049,7 +1026,11 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
         return group(key, title, count(key), {
           color: projectColor(title),
           meta:
-            [project.phase, project.priority, late ? `${late} late` : null]
+            [
+              project.phase,
+              priorityWords(project.priority),
+              late ? `${late} late` : null,
+            ]
               .filter(Boolean)
               .join(" · ") || null,
           add_label: "Add task",
@@ -1060,10 +1041,15 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
   }
 }
 
+/** The titles of the tasks' projects, once each. */
+const projectsIn = (specs: TaskSpec[]) => [
+  ...new Set(specs.map((s) => s.project)),
+];
+
 /** The tasks for a size: the house's own, then the same work under more projects. */
 function houseTasks(size: number | undefined): TaskSpec[] {
   if (!size) return HOUSE_TASKS;
-  const names = [...PROJECTS.map((p) => p.title), ...MORE_PROJECTS];
+  const names = [...projectsIn(HOUSE_TASKS), ...MORE_PROJECTS];
   const perGroup = 10;
   return Array.from({ length: size }, (_, i) => {
     const base = HOUSE_TASKS[i % HOUSE_TASKS.length];
@@ -1347,16 +1333,6 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     phase: "Move-in",
   },
   {
-    title: "Back fence",
-    status: ON_HOLD,
-    health: UNKNOWN,
-    who: "Alice",
-    waits: "Oak Fence Co",
-    place: "Back fence",
-    priority: "could",
-    phase: "After the refinance",
-  },
-  {
     title: "Windows",
     status: NOT_STARTED,
     health: UNKNOWN,
@@ -1367,13 +1343,14 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     phase: "After the refinance",
   },
   {
-    title: "Solar",
-    status: NOT_STARTED,
+    title: "Back fence",
+    status: ON_HOLD,
     health: UNKNOWN,
     who: "Alice",
-    place: "Roof",
+    waits: "Oak Fence Co",
+    place: "Back fence",
     priority: "could",
-    phase: "Year 1",
+    phase: "After the refinance",
   },
   {
     title:
@@ -1383,6 +1360,15 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     who: "Bob",
     place: "Basement",
     priority: "should",
+    phase: "Year 1",
+  },
+  {
+    title: "Solar",
+    status: NOT_STARTED,
+    health: UNKNOWN,
+    who: "Alice",
+    place: "Roof",
+    priority: "could",
     phase: "Year 1",
   },
   {
@@ -1415,9 +1401,12 @@ const PROJECT_SORT_VALUES: Record<
   progress: (p) => (p.progress ? -p.progress[0] / p.progress[1] : null),
 };
 
-/** The words of a priority. */
-const priorityWords = (priority: Priority | null) =>
-  PRIORITIES.find(([key]) => key === priority)?.[1] ?? "";
+const progressOf = (done: number, total: number): ProgressOut => ({
+  done,
+  total,
+  percent: (100 * done) / total,
+  words: `${done}/${total}`,
+});
 
 /** A Projects read of the invented house, grouped by phase, then priority. */
 function projectsRead(options: ListOptions): ListResponse {
@@ -1440,12 +1429,9 @@ function projectsRead(options: ListOptions): ListResponse {
   const phase = options.scope?.phase;
   const { projects: all = HOUSE_PROJECTS, tasks = HOUSE_TASKS } = options;
   const projects = phase ? all.filter((p) => phaseId(p.phase) === phase) : all;
-  const keys = Object.keys(PHASES).flatMap((name) =>
-    PRIORITIES.map(([priority]) => priorityKey(name, priority)),
-  );
-  const keyOf = (p: ProjectSpec) => priorityKey(p.phase, p.priority);
-  const built = sortedBy(projects, PROJECT_SORT_VALUES[sort]).sort(
-    (a, b) => keys.indexOf(keyOf(a)) - keys.indexOf(keyOf(b)),
+  const built = byProjectOrder(
+    sortedBy(projects, PROJECT_SORT_VALUES[sort]),
+    (p) => p,
   );
   const rows = built.map((p): RowOut => {
     const id = projectId(p.title);
@@ -1459,30 +1445,21 @@ function projectsRead(options: ListOptions): ListResponse {
       place: cell(p.place),
       priority: p.priority ? { text: priorityWords(p.priority) } : undefined,
       phase: { text: p.phase },
-      progress: p.progress
-        ? {
-            text: `${p.progress[0]}/${p.progress[1]}`,
-            progress: {
-              done: p.progress[0],
-              total: p.progress[1],
-              percent: (100 * p.progress[0]) / p.progress[1],
-              words: `${p.progress[0]}/${p.progress[1]}`,
-            },
-          }
-        : undefined,
+      progress: p.progress && {
+        text: p.progress.join("/"),
+        progress: progressOf(...p.progress),
+      },
     };
     return {
       id,
       type: "project",
       link: { kind: "project", id },
-      group_key: keyOf(p),
+      group_key: priorityKey(p.phase, p.priority),
       depth: 0,
       reorder_group: projectGroup(p.phase, p.priority),
       child_reorder_group: stepGroup(p.title),
       has_children: tasks.some((t) => t.project === p.title && !t.done),
-      cells: Object.fromEntries(
-        Object.entries(cells).filter(([, c]) => c !== undefined),
-      ) as Record<string, CellOut>,
+      cells: cellsOf(cells),
       meta: metaOf(cells.status, cells.who, cells.due),
     };
   });
@@ -1494,14 +1471,7 @@ function projectsRead(options: ListOptions): ListResponse {
       color: phase.color,
       meta: phase.dates || null,
       is_now: name === NOW_PHASE,
-      progress: total
-        ? {
-            done,
-            total,
-            percent: (100 * done) / total,
-            words: `${done}/${total}`,
-          }
-        : null,
+      progress: total ? progressOf(done, total) : null,
       add_label: "Add project",
       add_defaults: { phase_id: phaseId(name) },
     });

@@ -10,8 +10,7 @@ import { errorText } from "@/api/client";
 import type { GroupOut, ListResponse, RowOut } from "@/api/generated/model";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
-import { InlineError } from "@/components/InlineError";
-import { InlineLoading, PageEmpty } from "@/components/PageStates";
+import { NotLoaded, PageEmpty } from "@/components/PageStates";
 import { useAnnounce } from "@/hooks/useAnnounce";
 import {
   useEditSearchParams,
@@ -238,22 +237,6 @@ export function useLoadOnReach(
   }, [enabled, foot, root]);
 }
 
-/** In place of rows not there yet: a spinner, or the failure in the server's words with Try again. */
-export function NoRowsYet({
-  error,
-  onRetry,
-}: {
-  error?: unknown;
-  onRetry?: () => void;
-}) {
-  if (!error) return <InlineLoading quiet label={W["state.loading_name"]} />;
-  return (
-    <InlineError onRetry={onRetry}>
-      {errorText(error, W["state.error"])}
-    </InlineError>
-  );
-}
-
 /** The next page's foot: its spinner, its failure with Try again, else Load more. */
 export function LoadMore({
   loading,
@@ -266,8 +249,8 @@ export function LoadMore({
   onRetry?: () => void;
   onPress: () => void;
 }) {
-  if (loading) return <NoRowsYet />;
-  if (error) return <NoRowsYet error={error} onRetry={onRetry} />;
+  if (loading) return <NotLoaded inline />;
+  if (error) return <NotLoaded inline error={error} onRetry={onRetry} />;
   return (
     <Button variant="quiet" onClick={onPress}>
       {W["table.load_more"]}

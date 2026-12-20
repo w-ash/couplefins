@@ -2,7 +2,7 @@
 
 from uuid import UUID, uuid4
 
-from src.domain.entities.home import Item, Phase
+from src.domain.entities.home import Phase
 from src.domain.home_order import (
     ProjectGroup,
     StepGroup,
@@ -11,26 +11,16 @@ from src.domain.home_order import (
     outline,
     placed,
 )
-from tests.fixtures.factories import ALICE, make_item
+from tests.fixtures.factories import make_item, make_project
 
 A, B, C, D = (UUID(int=n) for n in range(4))
 
 
-def _project(title: str, **fields: object) -> Item:
-    return make_item(
-        type="project",
-        title=title,
-        parent_id=None,
-        owner_person_id=ALICE.id,
-        **fields,
-    )
-
-
 def test_group_of_a_project_is_its_phase_and_priority() -> None:
     phase = uuid4()
-    roof = _project("Roof", phase_id=phase, priority="must")
+    roof = make_project("Roof", phase_id=phase, priority="must")
     assert group_of(roof) == ProjectGroup(phase, "must")
-    assert group_of(_project("Shed")) == ProjectGroup(None, None)
+    assert group_of(make_project("Shed")) == ProjectGroup(None, None)
 
 
 def test_group_of_a_step_is_its_parent() -> None:
@@ -64,14 +54,14 @@ def test_ascending_inserts_give_the_order_sent() -> None:
 
 def test_outline_puts_no_phase_and_no_priority_last() -> None:
     soon, later = (Phase(id=uuid4(), name=n, position=0) for n in ("Soon", "Later"))
-    second = _project("Second", phase_id=soon.id, priority="must", position=1)
+    second = make_project("Second", phase_id=soon.id, priority="must", position=1)
     items = [
-        _project("No phase", priority="must", position=0),
-        _project("Later must", phase_id=later.id, priority="must", position=0),
-        _project("No priority", phase_id=soon.id, position=0),
-        _project("Wont", phase_id=soon.id, priority="wont", position=0),
+        make_project("No phase", priority="must", position=0),
+        make_project("Later must", phase_id=later.id, priority="must", position=0),
+        make_project("No priority", phase_id=soon.id, position=0),
+        make_project("Wont", phase_id=soon.id, priority="wont", position=0),
         second,
-        _project("First", phase_id=soon.id, priority="must", position=0),
+        make_project("First", phase_id=soon.id, priority="must", position=0),
         step := make_item(title="Step 1", parent_id=second.id, position=1),
         make_item(title="No position", parent_id=second.id),
         make_item(title="Step 0", parent_id=second.id, position=0),

@@ -21,12 +21,15 @@ from src.application.use_cases.home.cells import (
     PARTY_KINDS,
     Sheet,
     at_cell,
+    by_name,
     count_cell,
     initials,
+    item_cell,
     party_cell,
+    person_cell,
     some_names,
 )
-from src.application.use_cases.home.first_view import count_of, one_line
+from src.application.use_cases.home.first_view import count_of, dotted, one_line
 from src.application.use_cases.home.lists import TITLE_MIN, person_groups, who_col
 from src.application.use_cases.home.table import (
     Action,
@@ -127,10 +130,8 @@ class PartyWork:
 
 def party_work(s: Sheet) -> list[PartyWork]:
     """Every party, by name, with its open work, in outline order."""
-    found = {p.id: PartyWork(p) for p in s.read.live_parties}
-    for item in sorted(
-        open_work(s.read.items.values()), key=lambda i: s.order.get(i.id, 0)
-    ):
+    found = {p.id: PartyWork(p) for p in by_name(s.read.live_parties)}
+    for item in s.in_order(open_work(s.read.items.values())):
         doer = found.get(item.doer_party_id) if item.doer_party_id else None
         if doer is not None:
             doer.does.append(item)
@@ -139,7 +140,7 @@ def party_work(s: Sheet) -> list[PartyWork]:
         )
         if waited is not None:
             waited.waited.append(item)
-    return sorted(found.values(), key=lambda w: w.party.name.casefold())
+    return list(found.values())
 
 
 _PARTY_A: Final = (
@@ -193,22 +194,17 @@ def party_row(s: Sheet, work: PartyWork, group: str) -> Row:
             "kind": Cell(text=PARTY_KINDS[party.kind], value=party.kind),
             "trade": Cell(text=party.trade, value=party.trade),
             "open_work": count_cell(n),
-            "waits": Cell(
-                text=waited.title,
-                value=str(waited.id),
-                title=waited.title,
-                link=s.link(waited),
+            "waits": evolve(
+                item_cell(s, waited),
                 detail=f"asked {day_text(asked, s.today)}" if asked else None,
-            )
-            if waited
-            else Cell(),
+            ),
             "projects": names_cell(projects),
             "reach_by": party_cell(s, party.reach_by_id),
             "member_of": party_cell(s, party.member_of_id),
             "referred_by": party_cell(s, party.referred_by_id),
             "license": Cell(text=party.license, value=party.license),
         },
-        meta=" · ".join(x for x in (PARTY_KINDS[party.kind], party.trade) if x),
+        meta=dotted(PARTY_KINDS[party.kind], party.trade),
     )
 
 
@@ -300,23 +296,14 @@ def place_work(s: Sheet) -> list[PlaceWork]:
     """Every place, by name, with the open work at it or inside it."""
     places = s.read.places
     at: dict[UUID, list[Item]] = {}
-    for item in open_work(s.read.items.values()):
+    for item in s.in_order(open_work(s.read.items.values())):
         for place in s.places_of.get(item.id, ()):
             for node in chain_up(place, places):
                 at.setdefault(node.id, []).append(item)
-    return sorted(
-        (
-            PlaceWork(
-                p,
-                sorted(
-                    {i.id: i for i in at.get(p.id, [])}.values(),
-                    key=lambda i: s.order.get(i.id, 0),
-                ),
-            )
-            for p in places.values()
-        ),
-        key=lambda w: w.place.name.casefold(),
-    )
+    return [
+        PlaceWork(p, list({i.id: i for i in at.get(p.id, [])}.values()))
+        for p in by_name(places.values())
+    ]
 
 
 _PLACE_COLUMNS: Final = (
@@ -377,10 +364,7 @@ def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
         return str(w.place.part_of_id) if w.place.part_of_id else TOP
 
     def part_of_groups(keys: set[str]) -> list[Group]:
-        parents = sorted(
-            (places[UUID(k)] for k in keys if k != TOP),
-            key=lambda p: p.name.casefold(),
-        )
+        parents = by_name(places[UUID(k)] for k in keys if k != TOP)
         return [
             Group(key=TOP, label="Not part of another place", add_label=_ADD_PLACE),
             *(
@@ -505,20 +489,9 @@ def capture_row(s: Sheet, h: Handled, group: str) -> Row:
         group_key=group,
         cells={
             "title": capture_title_cell(capture),
-            "whose": Cell(
-                text=s.name(capture.person_id),
-                value=str(capture.person_id),
-                avatar=s.person_avatar(capture.person_id),
-            ),
+            "whose": person_cell(s, capture.person_id),
             "captured": evolve(at_cell(s, at), title=at.isoformat()),
-            "filed_onto": Cell(
-                text=filed.title,
-                value=str(filed.id),
-                title=filed.title,
-                link=s.link(filed),
-            )
-            if filed
-            else Cell(),
+            "filed_onto": item_cell(s, filed),
             "reason": Cell(
                 text=capture.dismissed_reason, title=capture.dismissed_reason
             ),

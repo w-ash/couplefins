@@ -9,11 +9,11 @@ import { Combobox } from "@/components/Combobox";
 import { IconButton } from "@/components/IconButton";
 import { IS_MAC, Kbd } from "@/components/Kbd";
 import { MenuItem } from "@/components/MenuItem";
+import { NotLoaded } from "@/components/PageStates";
 import { ResponsivePopover } from "@/components/ResponsivePopover";
 import { useHomePickers } from "@/hooks/useHomePickers";
 import { W } from "@/lib/home-words";
 import { rowTitle, useCellActions } from "./cells";
-import { NoRowsYet } from "./listParts";
 import { type Move, moveInto, rowMoves, sameGroup } from "./reorder";
 
 /**
@@ -109,7 +109,11 @@ function Placements({
   const pickers = useHomePickers();
   if (pickers.error) {
     return (
-      <NoRowsYet error={pickers.error} onRetry={() => void pickers.refetch()} />
+      <NotLoaded
+        inline
+        error={pickers.error}
+        onRetry={() => void pickers.refetch()}
+      />
     );
   }
   const own = row.reorder_group;

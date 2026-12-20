@@ -40,7 +40,7 @@ interface OpenList extends DrawnList {
 }
 
 /** A row on the page, the group it shows in, and the key of its list. */
-export interface FoundRow {
+interface FoundRow {
   row: RowOut;
   group: DrawnGroup;
   list: DrawnList;

@@ -18,7 +18,7 @@ import type {
   ListResponse,
   RowOut,
 } from "@/api/generated/model";
-import { PageError, PageLoading } from "@/components/PageStates";
+import { NotLoaded } from "@/components/PageStates";
 import { useAnnounce } from "@/hooks/useAnnounce";
 import { useScrollRestore } from "@/hooks/useScrollRestore";
 import { useSearchParam } from "@/hooks/useSearchParam";
@@ -38,7 +38,7 @@ import {
   useListOrder,
   useLoadOnReach,
 } from "./listParts";
-import { ProjectSteps } from "./ProjectSteps";
+import { ProjectSteps, type RowPropsOf } from "./ProjectSteps";
 import { AddRow, TableRow } from "./TableRow";
 import { type Moves, useMoves } from "./useMoves";
 import { type DropLine, useRowDrag } from "./useRowDrag";
@@ -156,17 +156,9 @@ export function HomeTable(props: HomeTableProps) {
   return (
     <Pane>
       {props.before}
-      {props.error ? (
-        <div className="mt-2">
-          <PageError
-            error={props.error}
-            onRetry={() => props.onRetry?.()}
-            fallback={W["state.error"]}
-          />
-        </div>
-      ) : (
-        <PageLoading quiet label={W["state.loading_name"]} />
-      )}
+      <div className={cn(!!props.error && "mt-2")}>
+        <NotLoaded error={props.error} onRetry={props.onRetry} />
+      </div>
     </Pane>
   );
 }
@@ -578,28 +570,27 @@ function Groups({
 
   // A body's id carries its group's place; a key need not be a valid id.
   const body = (at: number) => `${bodyId}-${at}`;
+  const rowProps: RowPropsOf = (row) => ({
+    row,
+    columns,
+    density,
+    open: row.id === openId,
+    grip: off ?? !!row.can_drag,
+    dimmed: row.id === dragged?.id || moves.leaving.includes(row.id),
+  });
   const rowsOf = (rows: RowOut[]) =>
     rows.map((row) => (
       <Fragment key={row.id}>
-        <TableRow
-          row={row}
-          columns={columns}
-          open={row.id === openId}
-          density={density}
-          grip={off ?? !!row.can_drag}
-          dimmed={row.id === dragged?.id || moves.leaving.includes(row.id)}
-          taking={row.id === taking}
-        />
+        <TableRow {...rowProps(row)} taking={row.id === taking} />
         {row.has_children && expanded.includes(row.id) && (
           <ProjectSteps
             project={row}
             columns={columns}
             density={density}
-            openId={openId}
+            rowProps={rowProps}
+            dimmed={row.id === dragged?.id}
             onAdd={onAdd && ((group) => onAdd(group, "task"))}
             moves={moves}
-            off={off}
-            dragged={dragged}
           />
         )}
       </Fragment>

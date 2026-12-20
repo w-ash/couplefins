@@ -13,7 +13,9 @@ import { useCurrentNav } from "@/hooks/useCurrentNav";
 import { type ListScope, useHomeList } from "@/hooks/useHomeList";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useKeepFocusIn } from "@/hooks/useKeepFocus";
+import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
+import { INSET_FOCUS } from "@/lib/input-styles";
 import { HOME_ROOT } from "@/lib/navigation";
 import { HomeBody } from "@/pages/home/HomeBody";
 import { HomeHeader } from "@/pages/home/HomeHeader";
@@ -106,8 +108,10 @@ function BackRow({ record }: { record: RecordResponse | undefined }) {
   const to = crumb ? recordPath(crumb.link) : active;
   const words = back ?? crumb?.words ?? (active && pageRoute(active).label);
   if (!words || (!back && !to)) return null;
-  const look =
-    "inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
+  const look = cn(
+    "inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground",
+    INSET_FOCUS,
+  );
   const content = (
     <>
       <ChevronLeft aria-hidden className="size-4 shrink-0" />

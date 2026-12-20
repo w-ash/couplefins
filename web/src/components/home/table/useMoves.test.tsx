@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ListKind, ReorderRequest } from "@/api/generated/model";
+import { PhoneList } from "@/components/home/phone/PhoneList";
 import { useHomeList } from "@/hooks/useHomeList";
 import { invalidateEntity } from "@/lib/query-keys";
 import {
@@ -26,17 +27,29 @@ import { createTestQueryClient } from "@/test/test-utils";
 import { rowTitle } from "./cells";
 import { HomeTable } from "./HomeTable";
 
-function List({ kind, project }: { kind: ListKind; project?: string }) {
+function List({
+  kind,
+  project,
+  phone,
+}: {
+  kind: ListKind;
+  project?: string;
+  phone: boolean;
+}) {
   const list = useHomeList(kind, project ? { project } : undefined);
+  const shared = {
+    read: list.read,
+    kind,
+    onAction: () => {},
+    onAdd: () => {},
+    emptyIcon: null,
+  };
+  if (phone) return <PhoneList {...shared} />;
   return (
     <HomeTable
-      read={list.read}
-      kind={kind}
+      {...shared}
       hrefOf={(link) => `/home/${link.kind}/${link.id}`}
       onOpen={() => {}}
-      onAction={() => {}}
-      onAdd={() => {}}
-      emptyIcon={null}
     />
   );
 }
@@ -47,16 +60,18 @@ interface Sent {
 }
 
 /**
- * The projects' table, or the page of `project`'s steps, over a house that moves as it is
- * asked. `refuse` answers the next move, `wait` holds the answers, and `same` answers
- * that nothing changed.
+ * The projects' table or `phone` list, or the page of `project`'s steps, over a house
+ * that moves as it is asked. `refuse` answers the next move, `wait` holds the answers,
+ * and `same` answers that nothing changed.
  */
 async function setup({
   sort,
   project,
+  phone = false,
 }: {
   sort?: string;
   project?: string;
+  phone?: boolean;
 } = {}) {
   let house = newHouse();
   const back = new Map<string, House>();
@@ -107,10 +122,14 @@ async function setup({
   const client = createTestQueryClient();
   const { unmount } = render(
     <ListProviders url="/home/projects" client={client}>
-      <List kind={project ? "tasks" : "projects"} project={project} />
+      <List
+        kind={project ? "tasks" : "projects"}
+        project={project}
+        phone={phone}
+      />
     </ListProviders>,
   );
-  await screen.findAllByRole("rowheader");
+  await screen.findAllByRole("link");
   return {
     unmount,
     sent,
@@ -240,6 +259,22 @@ describe("moving a row", () => {
       body: { group: groupOf("Roof"), before_id: idOf("Kitchen") },
     });
     await status(/^Utilities and accounts: Move-in · Must/);
+  });
+
+  it("on the phone's list, which sends nothing as focus leaves a row, a run is sent as another row is moved", async () => {
+    const { sent } = await setup({ phone: true });
+    for (const title of ["Move in", "Utilities and accounts"]) {
+      screen.getByRole("link", { name: new RegExp(`^${title}`) }).focus();
+      altUp();
+    }
+    await waitFor(
+      () =>
+        expect(sent.map((s) => s.title)).toEqual([
+          "Move in",
+          "Utilities and accounts",
+        ]),
+      { timeout: 2000 },
+    );
   });
 
   it("beside a row shown in a group it has left, sends the group shown", async () => {

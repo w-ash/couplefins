@@ -9,7 +9,7 @@ import {
 import type { ColumnOut, Direction } from "@/api/generated/model";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
-import { INSET_FOCUS } from "./cells";
+import { INSET_FOCUS } from "@/lib/input-styles";
 import { OVER_GRIPS } from "./GroupHeader";
 import { clampWidth, isLead, isTitle, MAX_WIDTH } from "./useTableLayout";
 

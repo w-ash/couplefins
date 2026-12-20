@@ -56,7 +56,13 @@ from src.domain.entities.home import (
 )
 from src.domain.exceptions import ValidationError
 from src.domain.home_order import ProjectGroup, StepGroup
-from tests.fixtures.factories import ALICE, BOB, make_agent_change, make_item
+from tests.fixtures.factories import (
+    ALICE,
+    BOB,
+    make_agent_change,
+    make_item,
+    make_project,
+)
 from tests.fixtures.mocks import make_home_uow
 
 NOW = datetime(2026, 12, 17, 9, tzinfo=UTC)
@@ -1053,20 +1059,9 @@ async def test_owner_is_the_last_tasks_column_a_wide_pane_shows() -> None:
 # -- Order and drag ------------------------------------------------------------------
 
 
-def _project(title: str, **fields: Any) -> Item:
-    return make_item(
-        type="project",
-        title=title,
-        parent_id=None,
-        owner_person_id=ALICE.id,
-        created_at=MADE,
-        **fields,
-    )
-
-
 async def test_projects_nest_priorities_under_phases() -> None:
-    could = _project("Gutters", phase_id=MOVE_IN.id, priority="could")
-    loose = _project("Shed")
+    could = make_project("Gutters", phase_id=MOVE_IN.id, priority="could")
+    loose = make_project("Shed")
     spec, records = (await _specs(await _sheet((*ITEMS, could, loose))))["projects"]
     read = _read(spec, records)
     assert [r.cells["title"].text for r in read.rows] == ["Roof", "Gutters", "Shed"]
@@ -1089,7 +1084,12 @@ async def test_projects_nest_priorities_under_phases() -> None:
 
 async def test_a_phase_header_counts_its_projects() -> None:
     done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
-    items = (*ITEMS, done, _project("Gutters", phase_id=MOVE_IN.id), _project("Shed"))
+    items = (
+        *ITEMS,
+        done,
+        make_project("Gutters", phase_id=MOVE_IN.id),
+        make_project("Shed"),
+    )
     spec, records = (await _specs(await _sheet(items)))["projects"]
     move_in, later, none = _top(_read(spec, records))
     assert [g.count for g in (move_in, later, none)] == [2, 0, 1]
@@ -1142,7 +1142,7 @@ async def test_a_nested_or_settled_step_cannot_drag() -> None:
 
 
 async def test_a_project_row_names_the_group_a_dropped_step_joins() -> None:
-    shed = _project("Shed")
+    shed = make_project("Shed")
     swept = make_item(title="Sweep it", parent_id=shed.id, status="done")
     spec, records = (await _specs(await _sheet((*ITEMS, shed, swept))))["projects"]
     read = _read(spec, records)
@@ -1169,7 +1169,7 @@ async def test_a_sorted_people_list_does_not_reorder() -> None:
 
 
 async def test_pickers_list_each_placement() -> None:
-    uow = _uow((*ITEMS, _project("Shed"), _project("Porch", status="done")))
+    uow = _uow((*ITEMS, make_project("Shed"), make_project("Porch", status="done")))
     placements = (await home_pickers(uow, ALICE.id)).placements
     assert [p.label for p in placements if p.kind == "project"] == [
         f"{phase} · {priority}"

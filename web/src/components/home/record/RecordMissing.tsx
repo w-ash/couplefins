@@ -8,15 +8,10 @@ import {
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { ApiError, errorText } from "@/api/client";
+import { ApiError } from "@/api/client";
 import type { LinkKind } from "@/api/generated/model";
-import { InlineError } from "@/components/InlineError";
-import {
-  InlineLoading,
-  PageEmpty,
-  PageError,
-  PageLoading,
-} from "@/components/PageStates";
+import { NotLoaded, PageEmpty } from "@/components/PageStates";
+import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import type { RecordFrame } from "./RecordBody";
 
@@ -80,25 +75,17 @@ export function RecordState({
   children: ReactNode;
 }) {
   const page = frame === "page";
-  const retry = () => void query.refetch();
   if (shownRecord(query)) return children;
   if (isNotFound(query.error)) {
     return <RecordNotFound kind={kind} size={page ? "default" : "compact"} />;
   }
-  if (query.error) {
-    return page ? (
-      <PageError
+  return (
+    <div className={cn(frame === "phone" && !query.error && "py-12")}>
+      <NotLoaded
+        inline={!page}
         error={query.error}
-        fallback={W["state.error"]}
-        onRetry={retry}
+        onRetry={() => void query.refetch()}
       />
-    ) : (
-      <InlineError onRetry={retry}>
-        {errorText(query.error, W["state.error"])}
-      </InlineError>
-    );
-  }
-  if (page) return <PageLoading quiet label={W["state.loading_name"]} />;
-  const spinner = <InlineLoading quiet label={W["state.loading_name"]} />;
-  return frame === "phone" ? <div className="py-12">{spinner}</div> : spinner;
+    </div>
+  );
 }

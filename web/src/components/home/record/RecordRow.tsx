@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { CellOut } from "@/api/generated/model";
 import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
+import { INSET_FOCUS } from "@/lib/input-styles";
 import { RecordLinkText } from "./RecordLinkText";
 import type { RecordLink } from "./record";
 
@@ -130,8 +131,8 @@ export function RecordRow({
               className={cn(
                 bodyLook,
                 touch
-                  ? "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-                  : "rounded-xs decoration-input underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  ? INSET_FOCUS
+                  : "rounded-xs decoration-input underline-offset-2 hover:underline",
               )}
             >
               {body}

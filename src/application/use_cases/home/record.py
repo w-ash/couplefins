@@ -26,6 +26,7 @@ from src.application.use_cases.home.cells import (
     PICK_LABELS,
     Sheet,
     answers,
+    by_name,
     changed_cell,
     day_cell,
     decide_by_cell,
@@ -57,6 +58,7 @@ from src.application.use_cases.home.history import read_words, word_history
 from src.application.use_cases.home.lists import (
     is_now,
     key_of,
+    of_type,
     phase_color,
     project_steps,
     status_key,
@@ -326,7 +328,7 @@ def place_entry(place: Place) -> ListEntry:
 def by_project(s: Sheet, items: Iterable[Item]) -> list[RecordList]:
     """The items in one list per project, keyed by the project's id, in order."""
     found: dict[Item | None, list[Item]] = {}
-    for item in sorted(items, key=lambda i: s.order.get(i.id, 0)):
+    for item in s.in_order(items):
         found.setdefault(s.project(item), []).append(item)
     return [
         listed(
@@ -536,14 +538,10 @@ def _project_lists(s: Sheet, project: Item) -> tuple[RecordList, ...]:
         listed(
             "parties",
             "People and firms",
-            [party_entry(s, p) for p in _by_name(parties.values())],
+            [party_entry(s, p) for p in by_name(parties.values())],
         ),
-        listed("places", "Places", [place_entry(p) for p in _by_name(places.values())]),
+        listed("places", "Places", [place_entry(p) for p in by_name(places.values())]),
     )
-
-
-def _by_name[R: (Party, Place)](records: Iterable[R]) -> list[R]:
-    return sorted(records, key=lambda r: r.name.casefold())
 
 
 def _item_lists(s: Sheet, item: Item) -> tuple[RecordList, ...]:
@@ -637,7 +635,7 @@ def open_item_choices(
             detail=p.title if (p := s.project(i)) and p != i else None,
             kind=i.type,
         )
-        for i in sorted(s.read.items.values(), key=lambda i: s.order.get(i.id, 0))
+        for i in s.in_order(s.read.items.values())
         if not is_settled(i) and keep(i)
     )
 
@@ -715,7 +713,7 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
         for i in open_work(read.items.values())
         if party.id in {i.doer_party_id, i.waiting_on_party_id}
     ]
-    members = _by_name(p for p in read.live_parties if p.member_of_id == party.id)
+    members = by_name(p for p in read.live_parties if p.member_of_id == party.id)
     person = read.names.get(party.person_id) if party.person_id else None
     return Record(
         id=party.id,
@@ -764,7 +762,7 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
 
 def place_record(s: Sheet, place: Place, history: int) -> Record:
     read = s.read
-    inside = _by_name(p for p in read.places.values() if p.part_of_id == place.id)
+    inside = by_name(p for p in read.places.values() if p.part_of_id == place.id)
     here = [
         i
         for i in open_work(read.items.values())
@@ -807,14 +805,7 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
 
 
 def phase_record(s: Sheet, phase: Phase, history: int) -> Record:
-    projects = sorted(
-        (
-            i
-            for i in s.read.items.values()
-            if i.type == "project" and i.phase_id == phase.id and i.status != "merged"
-        ),
-        key=lambda i: s.order.get(i.id, 0),
-    )
+    projects = [p for p in of_type(s, "project") if p.phase_id == phase.id]
     now = is_now(phase, s.today)
     return Record(
         id=phase.id,

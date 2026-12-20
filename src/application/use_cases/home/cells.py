@@ -10,7 +10,7 @@ phase), or that is not one value (a firm due names who set it; a decision's deci
 is computed), is not edited in the cell.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from itertools import starmap
 from typing import Final
@@ -134,6 +134,10 @@ def initials(name: str) -> str:
     return name.strip()[:1].upper()
 
 
+def by_name[R: (Party, Place)](records: Iterable[R]) -> list[R]:
+    return sorted(records, key=lambda r: r.name.casefold())
+
+
 def some_names(found: Sequence[str]) -> str | None:
     """Names, the first few in full and a count of the rest ("Roof, Gutters +4")."""
     if not found:
@@ -172,14 +176,15 @@ class Sheet:
         places: dict[UUID, list[Place]] = {}
         for ip in read.item_places:
             places.setdefault(ip.item_id, []).append(read.places[ip.place_id])
-        self.places_of = {
-            i: sorted(found, key=lambda p: p.name.casefold())
-            for i, found in places.items()
-        }
+        self.places_of = {i: by_name(found) for i, found in places.items()}
         self._projects: dict[UUID, Item | None] = {}
         outline = read.outline
         self.order = {item.id: n for n, (item, _) in enumerate(outline)}
         self.depth = {item.id: depth for item, depth in outline}
+
+    def in_order(self, items: Iterable[Item]) -> list[Item]:
+        """The items in the Home pages' order."""
+        return sorted(items, key=lambda i: self.order.get(i.id, 0))
 
     def project(self, item: Item) -> Item | None:
         """The project the item is in, or is."""
@@ -298,16 +303,17 @@ class Sheet:
     def live_under(self, project: Item) -> list[Item]:
         """The open work under a project, not behind a pending choice, in outline
         order."""
-        return sorted(
-            (
-                i
-                for i in self.read.home.descendants(project.id)
-                if i.status in UNFINISHED_STATUSES
-                and i.type in {"task", "decision"}
-                and not behind_a_choice(self.read, i)
-            ),
-            key=lambda i: self.order.get(i.id, 0),
-        )
+        return [
+            i
+            for i in self.read.home.descendants(project.id)
+            if i.status in UNFINISHED_STATUSES
+            and i.type in {"task", "decision"}
+            and not behind_a_choice(self.read, i)
+        ]
+
+
+def person_cell(s: Sheet, person: UUID) -> Cell:
+    return Cell(text=s.name(person), value=str(person), avatar=s.person_avatar(person))
 
 
 def party_cell(s: Sheet, party_id: UUID | None, detail: str | None = None) -> Cell:
@@ -432,8 +438,7 @@ def decides_cell(s: Sheet, decision: Item) -> Cell:
         return Cell(text=DECIDERS[BOTH], value=BOTH, avatar=s.both_avatar("+"))
     if rule is None or rule == NOT_RECORDED:
         return Cell(text=DECIDERS[EITHER], value=rule, avatar=s.both_avatar("/"))
-    person = UUID(rule)
-    return Cell(text=s.name(person), value=rule, avatar=s.person_avatar(person))
+    return person_cell(s, UUID(rule))
 
 
 def owner_cell(s: Sheet, item: Item) -> Cell:
@@ -452,11 +457,8 @@ def owner_cell(s: Sheet, item: Item) -> Cell:
     )
     if source is None or source.owner_person_id is None:
         return Cell(editable=own, picker=picker)
-    person = source.owner_person_id
-    return Cell(
-        text=s.name(person),
-        value=str(person),
-        avatar=s.person_avatar(person),
+    return evolve(
+        person_cell(s, source.owner_person_id),
         detail=None if source is item else f"from the {source.type}",
         editable=own,
         picker=picker,
