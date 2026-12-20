@@ -12,7 +12,9 @@ import { MenuItem } from "@/components/MenuItem";
 import { NotLoaded } from "@/components/PageStates";
 import { ResponsivePopover } from "@/components/ResponsivePopover";
 import { useHomePickers } from "@/hooks/useHomePickers";
+import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
+import { INSET_FOCUS } from "@/lib/input-styles";
 import { rowTitle, useCellActions } from "./cells";
 import { type Move, moveInto, rowMoves, sameGroup } from "./reorder";
 
@@ -107,7 +109,7 @@ function Placements({
   onMove: (move: Move) => void;
 }) {
   const pickers = useHomePickers();
-  if (pickers.error) {
+  if (pickers.error && !pickers.data) {
     return (
       <NotLoaded
         inline
@@ -193,7 +195,10 @@ export function Grip({ row }: { row: RowOut }) {
       <MoveMenu
         row={row}
         trigger={<GripVertical aria-hidden className="size-4" />}
-        triggerClassName="flex size-6 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
+        triggerClassName={cn(
+          "flex size-6 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
+          INSET_FOCUS,
+        )}
         tooltip={W["move.grip_tip"]}
       />
     </span>

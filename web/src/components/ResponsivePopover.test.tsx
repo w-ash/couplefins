@@ -390,3 +390,16 @@ it("describes its trigger by its tooltip, and focus returns to the trigger as wi
   await user.click(screen.getByRole("menuitem", { name: "Due" }));
   expect(trigger).toHaveFocus();
 });
+
+it("opens a menu on ArrowDown, but not with Alt, which a shortcut may take", () => {
+  render(
+    <ResponsivePopover role="menu" trigger="Sort">
+      {() => <MenuItem onSelect={() => {}}>Due</MenuItem>}
+    </ResponsivePopover>,
+  );
+  const trigger = screen.getByRole("button", { name: "Sort" });
+  fireEvent.keyDown(trigger, { key: "ArrowDown", altKey: true });
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  expect(screen.getByRole("menu")).toBeInTheDocument();
+});

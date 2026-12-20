@@ -33,6 +33,11 @@ function CmdK({ onK }: { onK: () => void }) {
   return null;
 }
 
+function AltUp({ onUp }: { onUp: () => void }) {
+  useKeyboardShortcut(["alt", "ArrowUp"], onUp);
+  return null;
+}
+
 const press = (target: HTMLElement, key = "/") =>
   fireEvent.keyDown(target, { key });
 
@@ -62,6 +67,17 @@ describe("useKeyboardShortcut", () => {
     fireEvent.keyDown(window, { key: "k", metaKey: true, shiftKey: true });
     fireEvent.keyDown(window, { key: "k", ctrlKey: true, altKey: true });
     expect(onK).not.toHaveBeenCalled();
+  });
+
+  it("does not match an alt chord while Ctrl or Meta is held", () => {
+    const onUp = vi.fn();
+    render(<AltUp onUp={onUp} />);
+    const key = { key: "ArrowUp", altKey: true };
+    fireEvent.keyDown(window, { ...key, ctrlKey: true });
+    fireEvent.keyDown(window, { ...key, metaKey: true });
+    expect(onUp).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, key);
+    expect(onUp).toHaveBeenCalledOnce();
   });
 
   it("does not act while a modal dialog is open, even on a key inside it", () => {

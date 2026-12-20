@@ -155,7 +155,7 @@ test.describe("the phone", () => {
       name: "Move Kitchen",
     });
     await move.tap();
-    const sheet = page.getByRole("dialog");
+    const sheet = page.getByRole("dialog", { name: "Kitchen" });
     await expect(sheet.getByRole("menuitem")).toHaveText([
       "Move upMove-in · Must",
       "Move downAfter Utilities and accounts",

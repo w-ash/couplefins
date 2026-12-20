@@ -390,7 +390,7 @@ export function ResponsivePopover({
       disabled={disabled}
       onClick={() => setOpen(!open)}
       onKeyDown={(e) => {
-        if (e.key === "ArrowDown" && role !== "dialog" && !open) {
+        if (e.key === "ArrowDown" && !e.altKey && role !== "dialog" && !open) {
           e.preventDefault();
           setOpen(true);
         }
@@ -432,7 +432,12 @@ export function ResponsivePopover({
         )}
 
       {open && isMobile && (
-        <BottomSheet open={open} onClose={close} variant={variant}>
+        <BottomSheet
+          open={open}
+          onClose={close}
+          variant={variant}
+          label={label}
+        >
           {variant === "fullscreen" ? (
             <div className="flex h-full flex-col">
               <div className="flex items-center justify-between border-b border-border-muted py-1 pr-1 pl-4">

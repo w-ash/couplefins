@@ -454,7 +454,9 @@ The tools for phases and order:
   undo is refused when one of them moved again (the kept item merged on since). A
   phase's change undoes on either person's review page (v1.19.1). To take back a whole
   batch, send another batch with the old values, which the first batch's reply (or its
-  dry run) gives.
+  dry run) gives, the last change first, since a position is an insert. A move's reply
+  does not give the old place: read `position` with `get_item` before the batch, and set
+  it after the item is moved back.
 
 Before and after v1.18.0, for the authors of agents on this endpoint (none calls the new
 tools today):

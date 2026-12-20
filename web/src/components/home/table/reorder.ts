@@ -60,6 +60,16 @@ function nextInOrder(rows: RowOut[], row: RowOut): RowOut | undefined {
   return rows.slice(at + 1).find((r) => r.reorder_group);
 }
 
+/**
+ * The ids of a row and of those that go with it: the rows after it in its group with no
+ * place of their own, as a step's own steps.
+ */
+export function blockOf(rowId: string, rows: RowOut[]): string[] {
+  const [row, ...after] = rows.slice(rows.findIndex((r) => r.id === rowId));
+  const next = after.findIndex((r) => r.reorder_group);
+  return [row, ...(next < 0 ? after : after.slice(0, next))].map((r) => r.id);
+}
+
 /** Where a row shows in its group, to put it back there. */
 export function placeOf(row: RowOut, { group, rows }: DrawnGroup): Place {
   return { group: group.key, beforeId: nextInOrder(rows, row)?.id };

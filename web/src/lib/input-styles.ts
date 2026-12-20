@@ -26,4 +26,4 @@ export const INSET_FOCUS = "focus-visible:outline-offset-[-2px]";
 
 /** A link in Home's tables, panel and pages: body text over a quiet underline that darkens on hover. */
 export const homeLinkClass =
-  "rounded-xs text-foreground underline decoration-muted-foreground/80 underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "rounded-xs text-foreground underline decoration-muted-foreground/80 underline-offset-2 hover:decoration-current";

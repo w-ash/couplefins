@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { RowOut } from "@/api/generated/model";
 import { listRead } from "@/test/home/builders";
 import { rowTitle } from "./cells";
-import { type DrawnGroup, dropMove, placeOf, rowMoves } from "./reorder";
+import {
+  blockOf,
+  type DrawnGroup,
+  dropMove,
+  placeOf,
+  rowMoves,
+} from "./reorder";
 
 /** A list of the house as the table draws it at rest: its leaf groups that have rows. */
 function drawn(
@@ -101,6 +107,8 @@ describe("a drop", () => {
       group: group.group.key,
       beforeId: next.id,
     });
+    expect(blockOf(beside.id, rows)).toEqual([beside.id, nested.id]);
+    expect(blockOf(next.id, rows)).toEqual([next.id]);
     expect(placeOf(beside, { ...group, rows })).toEqual({
       group: group.group.key,
       beforeId: next.id,

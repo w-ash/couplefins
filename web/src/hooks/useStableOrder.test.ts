@@ -12,7 +12,7 @@ function render(rows: string[], resetKey = "view") {
 describe("useStableOrder", () => {
   it("a placed row keeps its place after the refetch", () => {
     const hook = render(["1", "2", "3"]);
-    act(() => hook.result.current.place("3", { group: "", beforeId: "1" }));
+    act(() => hook.result.current.place(["3"], { group: "", beforeId: "1" }));
     expect(hook.result.current.rows).toEqual(["3", "1", "2"]);
     expect(hook.result.current.stale).toBe(true);
     hook.rerender({ rows: ["3", "1", "2"], resetKey: "view" });
@@ -22,12 +22,18 @@ describe("useStableOrder", () => {
 
   it("an id placed before it arrives takes that place", () => {
     const hook = render(["1", "2"]);
-    act(() => hook.result.current.place("new", { group: "", beforeId: "2" }));
+    act(() => hook.result.current.place(["new"], { group: "", beforeId: "2" }));
     expect(hook.result.current.rows).toEqual(["1", "2"]);
     expect(hook.result.current.stale).toBe(false);
     hook.rerender({ rows: ["1", "new", "2"], resetKey: "view" });
     expect(hook.result.current.rows).toEqual(["1", "new", "2"]);
     expect(hook.result.current.stale).toBe(false);
+  });
+
+  it("rows placed together stay together", () => {
+    const hook = render(["1", "2", "3", "4"]);
+    act(() => hook.result.current.place(["1", "2"], { group: "" }));
+    expect(hook.result.current.rows).toEqual(["3", "4", "1", "2"]);
   });
 
   it("puts new rows after the held rows, in the server's order", () => {
@@ -97,7 +103,7 @@ describe("useStableOrder", () => {
     expect(hook.result.current.rows[1]).toBe(moved);
     expect(hook.result.current.stale).toBe(true);
 
-    act(() => hook.result.current.place("2", { group: "b" }));
+    act(() => hook.result.current.place(["2"], { group: "b" }));
     expect(hook.result.current.rows.map((r) => r.id)).toEqual(["1", "3", "2"]);
     expect(hook.result.current.groupOf("2")).toBe("b");
     // The server has it first in the group.

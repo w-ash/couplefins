@@ -18,6 +18,7 @@ import { type Undoable, useUndoableWrite } from "@/hooks/useUndoableWrite";
 import { W } from "@/lib/home-words";
 import { ROW_CONTROLS, rowTitle } from "./cells";
 import {
+  blockOf,
   type DrawnGroup,
   type DrawnList,
   type Move,
@@ -34,7 +35,7 @@ const RUN_MS = 500;
 
 /** A list on the page, with the way to put a row in it. */
 interface OpenList extends DrawnList {
-  place: (rowId: string, to: Place) => void;
+  place: (rowIds: string[], to: Place) => void;
   /** The server's order differs from the order shown. */
   stale: boolean;
 }
@@ -51,9 +52,11 @@ interface FoundRow {
 interface Moving {
   row: RowOut;
   move: Move;
+  /** The ids of the row and of those that go with it. */
+  block: string[];
   from: string;
   back: Place;
-  /** Its list will lose the row. */
+  /** Its group as shown will lose the row, and does not yet show it elsewhere. */
   leaves: boolean;
 }
 
@@ -92,7 +95,8 @@ export type Moves = ReturnType<typeof useMoves>;
  * in its new place at once, the moves are sent one at a time, each with one toast and
  * Undo, and a refused one takes the server's order. The page's lists, its own and each
  * expanded project's steps, `show` themselves here, so a step can go from one to
- * another. While the order shown differs by the page's own moves alone, it is not stale.
+ * another. While the order shown differs by the page's own moves alone, it is not stale;
+ * another person's change that lands meanwhile is held, as at any other time.
  */
 export function useMoves(
   root: RefObject<HTMLElement | null>,
@@ -107,6 +111,8 @@ export function useMoves(
   const [taken, setTaken] = useState(0);
   /** The order shown differs from the server's by this page's moves alone. */
   const [own, setOwn] = useState(false);
+  /** A move was refused or changed nothing, so the lists are to take the server's order. */
+  const refused = useRef(false);
   /** The moves made and not yet settled. */
   const [waiting, setWaiting] = useState<Moving[]>([]);
   // The latest of what a move asks of the page, so the rows' mover never changes.
@@ -172,12 +178,14 @@ export function useMoves(
     [],
   );
   /**
-   * Puts a row where a move or its undo takes it, in the list `key` if that shows. Focus
-   * in the row stays on its control there; after a menu it is on the menu's button. A
-   * dropped row is under the pointer; any other comes into view.
+   * Puts a row, with those that go with it, where a move or its undo takes it, in the
+   * list `key` if that shows. Focus in the row stays on its control there; after a menu
+   * it is on the menu's button. A dropped row is under the pointer; any other comes into
+   * view.
    */
   const put = useCallback(
-    (rowId: string, to: Place, key: string, by: By) => {
+    (block: string[], to: Place, key: string, by: By) => {
+      const [rowId] = block;
       const controls = controlsOf(elementOf(rowId));
       const control =
         by === "menu"
@@ -186,13 +194,13 @@ export function useMoves(
       held.current =
         control < 0 ? null : { rowId, control, seen: by === "drop" };
       if (!anyStale(lists.current)) setOwn(true);
-      lists.current.get(key)?.place(rowId, to);
+      lists.current.get(key)?.place(block, to);
     },
     [elementOf],
   );
 
   const write = useCallback(
-    async ({ row, move, back, from }: Moving): Promise<Undoable> => {
+    async ({ row, move, block, back, from }: Moving): Promise<Undoable> => {
       /** Sends `send`; the lists take the server's order when it changes nothing. */
       const applied = async <T>(
         send: () => Promise<T>,
@@ -204,7 +212,7 @@ export function useMoves(
           done = changed(answer);
           return answer;
         } finally {
-          if (!done) setOwn(true);
+          if (!done) refused.current = true;
         }
       };
       const { change_id } = await applied(
@@ -214,7 +222,7 @@ export function useMoves(
       if (!change_id) return {};
       return {
         undo: () => {
-          put(row.id, back, from, "key");
+          put(block, back, from, "key");
           return applied(
             () => undoChange(change_id),
             (answer) => answer.undone,
@@ -233,21 +241,20 @@ export function useMoves(
 
   const onTheWay = [...waiting, ...sending];
   const moving = onTheWay.length > 0;
-  // Once the moves are settled the lists take the server's order, a timer later: a
-  // refetch resolves before React Query gives its rows to the page.
+  // The moves are settled a timer later than sent: a refetch resolves before React Query
+  // gives its rows to the page.
   useEffect(() => {
     if (moving) return;
     const settled = window.setTimeout(() => {
-      if (own) {
-        flushSync(() => {
-          setOwn(false);
-          setTaken((n) => n + 1);
-        });
-      }
+      flushSync(() => {
+        setOwn(false);
+        if (refused.current) setTaken((n) => n + 1);
+      });
+      refused.current = false;
       held.current = null;
     });
     return () => window.clearTimeout(settled);
-  }, [moving, own]);
+  }, [moving]);
   useEffect(() => {
     if (stale) announce(W["say.order_changed"]);
   }, [stale, announce]);
@@ -274,21 +281,27 @@ export function useMoves(
       if (pending.current?.row.id !== row.id) send();
       const was = pending.current;
       const { read, unfold } = page.current;
-      // A group the page's own list does not have is a project whose steps may show.
-      const to = read.groups.some((g) => g.key === move.to.group)
-        ? PAGE_LIST
-        : move.to.group;
+      // A step shown under its project goes to its new project's list, if that shows.
+      const onPage = found.key === PAGE_LIST;
+      const key = onPage ? PAGE_LIST : move.to.group;
+      // A group this read does not have: the row keeps its spot until the next one.
+      const unseen =
+        onPage && !read.groups.some((g) => g.key === move.to.group);
       const next: Moving = {
         row,
         move,
+        block: blockOf(row.id, found.group.rows),
         from: was?.from ?? found.key,
         back: was?.back ?? placeOf(row, found.group),
-        leaves: to !== found.key,
+        leaves: unseen || key !== found.key,
       };
       pending.current = next;
+      // A group new to the read comes last of those held, so the server's order is taken.
+      if (unseen) refused.current = true;
       setWaiting((all) => [...all.filter((m) => m !== was), next]);
       if (by === "menu") unfold?.(move.to.group);
-      put(row.id, move.to, to, by);
+      const to = unseen ? { ...move.to, beforeId: row.id } : move.to;
+      put(next.block, to, key, by);
       if (by === "key") {
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(send, RUN_MS);

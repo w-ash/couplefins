@@ -1202,7 +1202,9 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "refused, none is kept, and the error names it as changes.<index>. No other "
         "kind or field is taken. Each change applies at once, as move_item and "
         "update_item do. A dry run reports each change's result. To take a batch "
-        "back, send another with the old values (a dry run of the first shows them); "
+        "back, send another with the old values (a dry run of the first shows them), "
+        "the last change first; a move's old position is not among them, so read it "
+        "with get_item before the batch; "
         "each item's part also undoes on its owner's review page. "
         f"{_TITLES} {_WRITE}",
         WRITE,

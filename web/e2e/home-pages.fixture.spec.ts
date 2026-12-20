@@ -467,6 +467,26 @@ test.describe("moving a row by its grip", () => {
     await expect(kitchen).toBeFocused();
   });
 
+  test("keys: Alt+Down twice on the grip moves the row twice and opens no menu", async ({
+    page,
+  }) => {
+    await open(page, "home-projects");
+    const grip = homeRow(page, "Roof").getByRole("button", { name: /^Move / });
+    await grip.focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    expect(await from(page, "Move in", 2)).toEqual(["Move in", "Roof"]);
+    await page.keyboard.press("Alt+ArrowDown");
+    // Past Move in, then first in Should.
+    expect(await from(page, "Move in", 3)).toEqual([
+      "Move in",
+      "Roof",
+      "Kitchen",
+    ]);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(grip).toBeFocused();
+    await expect(toast(page, "Roof: Move-in · Should")).toBeVisible();
+  });
+
   test("menu: Move to… opens in the grip's popover, and focus follows a step to another expanded project", async ({
     page,
   }) => {

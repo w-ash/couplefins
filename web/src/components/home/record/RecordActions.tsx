@@ -23,7 +23,7 @@ export function BusyButton({
   className,
   children,
   ...button
-}: ComponentProps<typeof Button> & { busy: boolean }) {
+}: Omit<ComponentProps<typeof Button>, "size"> & { busy: boolean }) {
   return (
     <Button
       {...button}

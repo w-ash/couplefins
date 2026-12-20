@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ListKind, ReorderRequest } from "@/api/generated/model";
+import type { ListKind, ReorderRequest, RowOut } from "@/api/generated/model";
 import { PhoneList } from "@/components/home/phone/PhoneList";
 import { useHomeList } from "@/hooks/useHomeList";
 import { invalidateEntity } from "@/lib/query-keys";
@@ -61,22 +61,35 @@ interface Sent {
 
 /**
  * The projects' table or `phone` list, or the page of `project`'s steps, over a house
- * that moves as it is asked. `refuse` answers the next move, `wait` holds the answers,
- * and `same` answers that nothing changed.
+ * that moves as it is asked; `narrowed`, a read without its empty groups, as under a
+ * filter, and `only` keeps just the rows titled so; `nest`, the titles of rows that have
+ * two steps of their own. `refuse` answers the next move, `wait` holds the answers, `same` answers that
+ * nothing changed, and `pickers` fails the choices' read.
  */
 async function setup({
   sort,
   project,
   phone = false,
+  narrowed = false,
+  only,
+  nest = [],
 }: {
   sort?: string;
   project?: string;
   phone?: boolean;
+  narrowed?: boolean;
+  only?: string[];
+  nest?: string[];
 } = {}) {
   let house = newHouse();
   const back = new Map<string, House>();
   const sent: Sent[] = [];
-  const refuse: { message?: string; wait?: Promise<void>; same?: boolean } = {};
+  const refuse: {
+    message?: string;
+    wait?: Promise<void>;
+    same?: boolean;
+    pickers?: boolean;
+  } = {};
   const titled = new Map(
     [...listRead("projects").rows, ...listRead("tasks").rows].map((r) => [
       r.id,
@@ -85,17 +98,44 @@ async function setup({
   );
   server.use(
     http.get("/api/v1/home/pickers", () =>
-      HttpResponse.json({ ...pickersRead(), placements: placementsRead() }),
+      refuse.pickers
+        ? HttpResponse.json(
+            { error: { code: "CONFLICT", message: "Down" } },
+            { status: 409 },
+          )
+        : HttpResponse.json({ ...pickersRead(), placements: placementsRead() }),
     ),
     http.get("/api/v1/home/:kind", ({ params, request }) => {
       const project = new URL(request.url).searchParams.get("project");
-      return HttpResponse.json(
-        listRead(params.kind === "tasks" ? "tasks" : "projects", {
-          ...house,
-          sort: params.kind === "projects" ? sort : undefined,
-          scope: { project: project ?? undefined },
-        }),
+      const read = listRead(params.kind === "tasks" ? "tasks" : "projects", {
+        ...house,
+        sort: params.kind === "projects" ? sort : undefined,
+        scope: { project: project ?? undefined },
+      });
+      const rows = read.rows
+        .filter((r) => !only || only.includes(rowTitle(r)))
+        .flatMap((r): RowOut[] => [
+          r,
+          ...(nest.includes(rowTitle(r)) ? ["one", "two"] : []).map(
+            (n): RowOut => ({
+              ...r,
+              id: `${r.id}-${n}`,
+              parent_id: r.id,
+              depth: 2,
+              reorder_group: null,
+              can_drag: false,
+              cells: { ...r.cells, title: { text: `${rowTitle(r)} ${n}` } },
+            }),
+          ),
+        ]);
+      const used = new Set(rows.map((r) => r.group_key));
+      const groups = read.groups.filter(
+        (g) =>
+          !narrowed ||
+          used.has(g.key) ||
+          read.groups.some((c) => c.parent_key === g.key && used.has(c.key)),
       );
+      return HttpResponse.json({ ...read, rows, groups });
     }),
     http.post("/api/v1/home/items/:id/reorder", async ({ params, request }) => {
       const id = String(params.id);
@@ -166,6 +206,7 @@ const press = (key: string, modifier: "altKey" | "ctrlKey") =>
     [modifier]: true,
   });
 const altUp = () => press("ArrowUp", "altKey");
+const altDown = () => press("ArrowDown", "altKey");
 const undoKey = () => press("z", "ctrlKey");
 const rowOf = (title: string) => link(title).closest("tr") as HTMLElement;
 /** A promise, and what resolves it. */
@@ -344,6 +385,72 @@ describe("moving a row", () => {
     ]);
   });
 
+  it("from the grip, Alt+Down moves the row and opens no menu, as often as it is pressed", async () => {
+    const { sent } = await setup();
+    grip("Insurance fixes").focus();
+    altDown();
+    altDown();
+    expect(shown().slice(0, 4)).toEqual([
+      "Closing paperwork",
+      "Insurance fixes",
+      "Roof",
+      "Move in",
+    ]);
+    expect(at("Insurance fixes")).toBe(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(grip("Insurance fixes")).toHaveFocus();
+    await waitFor(() => expect(sent).toHaveLength(1));
+  });
+
+  it("holds another person's move that lands while one is sent, behind Sort again", async () => {
+    const { elsewhere, refuse, sent, user } = await setup();
+    const { wait, open } = gate();
+    refuse.wait = wait;
+    link("Kitchen").focus();
+    altDown();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await elsewhere("Roof", { group: groupOf("Solar") });
+    open();
+    await status(/^Kitchen: moved/);
+    const again = await screen.findByRole("button", { name: "Sort again" });
+    expect(at("Roof")).toBe(at("Move in") - 1);
+    expect(at("Kitchen")).toBe(at("Utilities and accounts") + 1);
+    await user.click(again);
+    expect(shown().at(-1)).toBe("Roof");
+  });
+
+  it("to a group a narrowed list does not have shows there once it comes, with no Sort again", async () => {
+    const { refuse, user } = await setup({ narrowed: true });
+    const { wait, open } = gate();
+    refuse.wait = wait;
+    const before = shown();
+    await user.click(grip("Roof"));
+    await user.click(screen.getByRole("menuitem", { name: "Move to…" }));
+    await user.type(await screen.findByRole("combobox"), "later must");
+    await user.click(screen.getByRole("option", { name: "Later · Must" }));
+    expect(shown()).toEqual(before);
+    expect(rowOf("Roof")).toHaveClass("opacity-40");
+    open();
+    await status(/^Roof: Later · Must/);
+    await waitFor(() => expect(shown().at(-1)).toBe("Roof"));
+    expect(rowOf("Roof")).not.toHaveClass("opacity-40");
+    expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
+  });
+
+  it("to a group a narrowed list does not have, in the middle, ends in the server's order", async () => {
+    const { user } = await setup({
+      narrowed: true,
+      only: ["Roof", "Move in", "Kitchen", "Solar"],
+    });
+    await user.click(grip("Roof"));
+    await user.click(screen.getByRole("menuitem", { name: "Move to…" }));
+    await user.type(await screen.findByRole("combobox"), "close must");
+    await user.click(screen.getByRole("option", { name: "Close · Must" }));
+    await status(/^Roof: Close · Must/);
+    await waitFor(() => expect(shown()[0]).toBe("Roof"));
+    expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
+  });
+
   it("leaves another person's move behind Sort again", async () => {
     const { elsewhere, user } = await setup();
     await elsewhere("Roof", { group: groupOf("Kitchen") });
@@ -428,6 +535,34 @@ describe("moving a row", () => {
     open();
     await status(/^Photograph the attic before work starts: Kitchen/);
     expect(shown()).toEqual(before.filter((t) => !steps.includes(t ?? "")));
+  });
+
+  it("a step with steps of its own, moved to another project, comes back above them on Undo", async () => {
+    const step = "Tear off and replace";
+    const { user } = await setup({ project: idOf("Roof"), nest: [step] });
+    const before = shown();
+    expect(at(`${step} one`)).toBe(at(step) + 1);
+    await user.click(grip(step));
+    await user.click(screen.getByRole("menuitem", { name: "Move to…" }));
+    await user.type(await screen.findByRole("combobox"), "kit");
+    await user.click(screen.getByRole("option", { name: "Kitchen" }));
+    await status(`${step}: Kitchen`);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await status(`${step}: undone`);
+    await waitFor(() => expect(shown()).toEqual(before));
+    expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
+  });
+
+  it("Move to… keeps its choices when a later read of them fails", async () => {
+    const { elsewhere, refuse, user } = await setup();
+    await user.click(grip("Roof"));
+    await user.click(screen.getByRole("menuitem", { name: "Move to…" }));
+    const before = (await screen.findAllByRole("option")).length;
+    refuse.pickers = true;
+    await elsewhere("Solar", { group: groupOf("Solar") });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(screen.getAllByRole("option")).toHaveLength(before);
+    expect(screen.getByRole("combobox")).toHaveFocus();
   });
 
   it("Move to… a folded group unfolds it", async () => {

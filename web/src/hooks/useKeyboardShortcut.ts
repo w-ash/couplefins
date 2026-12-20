@@ -29,8 +29,9 @@ export function isTextField(target: EventTarget | null): boolean {
  *
  * `keys` is an array like `["cmd", "k"]`. "cmd" matches Meta on Mac, Ctrl elsewhere;
  * "shift" and "alt" match those keys, and a chord with "cmd" does not match while
- * Shift or Alt is held but not named. Unless `inFields`, it does not act while the
- * target takes typed text (`isTextField`). While a modal dialog is open it does not act.
+ * Shift or Alt is held but not named, nor one with "alt" while Ctrl or Meta is. Unless
+ * `inFields`, it does not act while the target takes typed text (`isTextField`). While a
+ * modal dialog is open it does not act.
  */
 export function useKeyboardShortcut(
   keys: string[],
@@ -57,9 +58,10 @@ export function useKeyboardShortcut(
       const keys = keysRef.current;
       const chord = keys.includes("cmd") || keys.includes("ctrl");
       if (
-        chord &&
-        ((e.shiftKey && !keys.includes("shift")) ||
-          (e.altKey && !keys.includes("alt")))
+        chord
+          ? (e.shiftKey && !keys.includes("shift")) ||
+            (e.altKey && !keys.includes("alt"))
+          : keys.includes("alt") && (e.ctrlKey || e.metaKey)
       )
         return;
       const match = keys.every((key) => {

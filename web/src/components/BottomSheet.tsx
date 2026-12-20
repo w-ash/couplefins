@@ -11,7 +11,7 @@ export function BottomSheet({
   open: boolean;
   onClose: () => void;
   variant?: "sheet" | "fullscreen";
-  /** The sheet's name, where it shows no title. */
+  /** The sheet's name. */
   label?: string;
   children: ReactNode;
 }) {

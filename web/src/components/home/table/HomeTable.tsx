@@ -93,8 +93,6 @@ export interface HomeTableProps {
   reveal?: string | null;
 }
 
-const rowId = (row: RowOut) => row.id;
-
 /** The column header's height, which the level-one group headers stick under. */
 const HEADER_PX = 32;
 /** The "Sort again" pill sits this far under the column header, and never above the pane's top 40. */
@@ -498,7 +496,9 @@ function LoadedTable({
                       error={loadMoreError}
                       onRetry={onLoadMore}
                       onPress={() => {
-                        shownBefore.current = new Set(order.rows.map(rowId));
+                        shownBefore.current = new Set(
+                          order.rows.map((r) => r.id),
+                        );
                         onLoadMore?.();
                       }}
                     />
