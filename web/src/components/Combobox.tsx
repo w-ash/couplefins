@@ -535,18 +535,21 @@ export function Combobox({
         </div>
       )}
 
-      {open && totalItems === 0 && (query || inline) && (
-        <div
-          className={cn(
-            inline ? INLINE : FLOATING,
-            "px-3 py-2 text-sm text-muted-foreground",
-          )}
-          style={inline ? { height: held } : undefined}
-        >
-          {/* An inline list's place waits, with no words, for its first options. */}
-          {(!inline || options.length > 0) && W["edit.no_match"]}
-        </div>
-      )}
+      {/* Here before its words, so they are said. */}
+      <div aria-live="polite">
+        {open && totalItems === 0 && (query || inline) && (
+          <div
+            className={cn(
+              inline ? INLINE : FLOATING,
+              "px-3 py-2 text-sm text-muted-foreground",
+            )}
+            style={inline ? { height: held } : undefined}
+          >
+            {/* An inline list's place waits, with no words, for its first options. */}
+            {(!inline || options.length > 0) && W["edit.no_match"]}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

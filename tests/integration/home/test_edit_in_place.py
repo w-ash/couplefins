@@ -1,8 +1,9 @@
 """v1.20.4: a field edited where it is read, with the write the read names, and its
 Undo."""
 
+import asyncio
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -12,8 +13,11 @@ import pytest
 from src.application.runner import execute_use_case
 from src.application.use_cases._shared.home_writes import Actor, WriteContext
 from src.application.use_cases._shared.household_clock import household_date
+from src.application.use_cases.home.item_dates import SetDateCommand, set_date
 from src.application.use_cases.home.records import create_phase
 from src.application.use_cases.home.undo import undo_counts
+from src.domain.entities.home import Change, DateKind, ItemDate
+from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from tests.integration.conftest import CookieAuth, Couple
 from tests.integration.home._home import WHY, HomeApi, read_all
 
@@ -228,11 +232,60 @@ async def test_the_value_seen_is_kept_beside_a_date(home: HomeApi, task: str) ->
     assert moved["value_read"] == "2027-01-02"
 
 
+async def test_two_moves_at_once_keep_both_dates(
+    home: HomeApi, task: str, couple: Couple
+) -> None:
+    await _set_date(home, task, "2027-01-04")
+
+    def moved(person: str, day: int) -> SetDateCommand:
+        ctx = WriteContext(actor=Actor.person(UUID(person)), why=WHY)
+        return SetDateCommand(
+            UUID(task), "finish", date(2027, 1, day), "A call", ctx=ctx
+        )
+
+    async def alice(uow: UnitOfWorkProtocol) -> asyncio.Task[Change | None]:
+        """Alice's move, held once it has read the date, for Bob's to run beside it."""
+        get_for, bob = uow.item_dates.get_for, None
+
+        async def held(item_id: UUID, kind: DateKind) -> ItemDate | None:
+            nonlocal bob
+            read = await get_for(item_id, kind)
+            bob = asyncio.create_task(
+                execute_use_case(set_date, moved(couple.bob_id, 11))
+            )
+            # Bob's waits for Alice's, so it ends in this time only if it read beside it.
+            await asyncio.wait({bob}, timeout=1)
+            return read
+
+        uow.item_dates.get_for = held
+        await set_date(uow, moved(couple.alice_id, 9))
+        assert bob is not None
+        return bob
+
+    change = await (await execute_use_case(alice))
+    assert change is not None
+    assert [
+        (c["old_value"], c["new_value"])
+        for c in await home.history(task)
+        if c["field"] == "finish"
+    ] == [
+        ("2027-01-09", "2027-01-11"),
+        ("2027-01-04", "2027-01-09"),
+        (None, "2027-01-04"),
+    ]
+    assert (await _undo(home, str(change.id), couple.bob)).json() == {"undone": True}
+    assert await _finish(home, task) == ("2027-01-09", "A call")
+
+
+LEAD_TIME = "Lead time is a whole number of days, 0 to 3650"
+
+
 @pytest.mark.parametrize(
     ("field", "value", "words"),
     [
-        ("lead_time_days", "soon", "Lead time is a whole number of days, 0 or more"),
-        ("lead_time_days", "-1", "Lead time is a whole number of days, 0 or more"),
+        ("lead_time_days", "soon", LEAD_TIME),
+        ("lead_time_days", "-1", LEAD_TIME),
+        ("lead_time_days", "3651", LEAD_TIME),
         ("title", "a" * 301, "A title has at most 300 characters"),
     ],
 )
@@ -246,6 +299,21 @@ async def test_a_typed_value_is_refused_in_plain_words(
     )
     assert refused.status_code == 422, refused.text
     assert refused.json()["error"]["message"] == words
+
+
+async def test_a_long_name_or_source_is_refused_in_plain_words(
+    home: HomeApi, task: str
+) -> None:
+    name = await home.post("/parties", {"name": "a" * 201, "kind": "firm"})
+    assert name.status_code == 422, name.text
+    assert name.json()["error"]["message"] == "A name has at most 200 characters"
+    source = await home.client.put(
+        f"/api/v1/home/items/{task}/dates/finish",
+        json={"value": "2027-01-04", "source": "a" * 501, "why": WHY},
+        auth=home.auth,
+    )
+    assert source.status_code == 422, source.text
+    assert source.json()["error"]["message"] == "A source has at most 500 characters"
 
 
 # -- People, firms, and places -------------------------------------------------------

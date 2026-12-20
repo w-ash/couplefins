@@ -20,7 +20,8 @@ Errors are `{"error": {"code", "message"}}`:
 | 422 | `LOOP`, `CONSTRAINT` | A link that would close a loop; a record that breaks a stored rule |
 | 500 | `INTERNAL_ERROR` | A fault in the app |
 
-The browser API answers a failed schema the same way. The OpenAPI document
+The browser API answers a failed schema the same way, except that it refuses a name, title,
+or source that is too long, and a bad lead time, in words with no path. The OpenAPI document
 (`/api/openapi.json`) declares only the 200 and 422 responses of each route, and its
 `info.version` is not the app's version (`/money/meta` gives that); the other statuses are
 listed here. It is the final word on each field's name, type, and requiredness.
@@ -601,12 +602,19 @@ endpoint:
   fetch the export once after the deploy.
 
 Before and after v1.20.4, for the authors of the sync job and the agents on this
-endpoint: no route, scope, tool, input, reply key, or annotation changed. The change log,
-which the export carries, can hold two new things:
+endpoint: no route, scope, tool, reply key, or annotation changed. Two fields of
+`update_item`'s `changes` and `add_item`'s `fields` take other values:
+
+- `lead_time_days` is 0 to 3650, and the tools' input schemas give that maximum. A larger
+  number is refused (`VALIDATION_ERROR`, by path). Before, there was no maximum.
+- Null `notes` in `changes` clears the notes. Before, the call failed.
+
+The change log, which the export carries, can hold three new things:
 
 - A person's own change to a date, a party, or a place can have state `undone`, followed by
   the change that reverses it (`reverses_change_id`), as a person's change to an item could
   since v1.20.3.
+- A person's change to a date can have `value_read`, the date they saw before the change.
 - A chase made with one press has the why `Chased today`.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in

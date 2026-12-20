@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import date, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Final, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -59,6 +59,10 @@ class HistoryResponse(Response):
         return cls.model_validate(history)
 
 
+# Ten years. A stored lead time has no limit, so every row loads.
+LEAD_TIME_MAX: Final = 3650
+
+
 # --- Writes: every one says why ------------------------------------------
 
 
@@ -82,7 +86,7 @@ class ItemFields(BaseModel):
     target: date | None = None
     firm_due: date | None = None
     firm_due_set_by_party_id: UUID | None = None
-    lead_time_days: int | None = Field(default=None, ge=0)
+    lead_time_days: int | None = Field(default=None, ge=0, le=LEAD_TIME_MAX)
     area_key: str | None = None
     shared_with: SharedWith | None = None
     notes: str | None = None

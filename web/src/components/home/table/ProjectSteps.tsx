@@ -7,6 +7,7 @@ import type {
 } from "@/api/generated/model";
 import { NotLoaded } from "@/components/PageStates";
 import { useHomeList } from "@/hooks/useHomeList";
+import { rowTitle } from "./cells";
 import { LoadMore, useListOrder } from "./listParts";
 import { AddRow, TableRow } from "./TableRow";
 import type { Moves } from "./useMoves";
@@ -112,6 +113,7 @@ function LoadedSteps({
               under={under}
               dimmed={dimmed}
               group={group}
+              name={rowTitle(project)}
               columns={columns}
               density={density}
             />,

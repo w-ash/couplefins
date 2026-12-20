@@ -153,6 +153,8 @@ would restart the machine into a startup path that needs that same database.
   bound. It is not lower because a chat reply legitimately streams for tens of
   seconds; it is under Fly's 60s `kill_timeout` so shutdown always completes
   cleanly. The frontend's `EventSource` reconnects on its own.
+- **After the v1.20.4 deploy, both people reload.** A page left open from v1.20.3
+  shows an error when it opens an item, until it is reloaded.
 - **Rotating `AUTH__JWT_SECRET` logs both people out**, since tokens are signed
   with it and last 7 days. To log out one person only, use Account → "Log out
   everywhere", or change their password: either raises `persons.session_version`,

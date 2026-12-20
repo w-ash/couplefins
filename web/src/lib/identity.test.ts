@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signedIn, useIdentityStore } from "./identity";
+import { useTypedAdds } from "./typed-adds";
 
 const ALICE = { id: "abc-123", name: "Alice" };
 
@@ -30,6 +31,19 @@ describe("identity store", () => {
     signedIn(onSuccess).mutation.onSuccess(ALICE);
     expect(useIdentityStore.getState().currentPersonId).toBe("abc-123");
     expect(onSuccess).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a half typed Add for the same person after a session ends, and for no other", () => {
+    const { setFromAuthResponse, clearIdentity } = useIdentityStore.getState();
+    setFromAuthResponse(ALICE);
+    const typed = { "/home/tasks add": ["Order tiles"] };
+    useTypedAdds.setState(typed, true);
+    clearIdentity();
+    setFromAuthResponse(ALICE);
+    expect(useTypedAdds.getState()).toEqual(typed);
+    clearIdentity();
+    setFromAuthResponse({ id: "def-456", name: "Bob" });
+    expect(useTypedAdds.getState()).toEqual({});
   });
 
   it("does not persist to localStorage", () => {

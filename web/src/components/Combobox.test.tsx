@@ -130,8 +130,11 @@ describe("Combobox", () => {
         allowCreate={false}
       />,
     );
+    // The region is there before its words, so a screen reader says them.
+    const region = document.querySelector("[aria-live]");
+    expect(region).toBeEmptyDOMElement();
     await userEvent.type(screen.getByRole("combobox"), "zz");
-    expect(screen.getByText("No matches")).toBeInTheDocument();
+    expect(region).toHaveTextContent("No matches");
   });
 
   it("finds the options that hold every typed word", async () => {

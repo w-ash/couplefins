@@ -259,7 +259,7 @@ Home holds the household's projects, tasks, decisions, people and firms, and pla
 | the section | `home` | Home |
 | project, task, decision, option | `item` (with `type`) | Project, Task, Decision, Option |
 | B must finish before A | `blocker` | Comes after, Blocks |
-| a dated fact on an item | `item_date` | Start, Finish, Booked, Started |
+| a dated fact on an item | `item_date` | Start, Finish (Due on a task), Booked, Started |
 | an item at a place | `item_place` | Place |
 | person, firm, agency, group, agent | `party` | People and firms |
 | place | `place` | Place |

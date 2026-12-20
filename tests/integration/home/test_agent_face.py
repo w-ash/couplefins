@@ -925,6 +925,16 @@ class TestArguments:
                 {"changes": {"lead_time_days": "three"}},
                 "changes.lead_time_days",
             ),
+            (
+                "update_item",
+                {"changes": {"lead_time_days": 3651}},
+                "changes.lead_time_days",
+            ),
+            (
+                "add_item",
+                {"type": "task", "title": "x", "fields": {"lead_time_days": 3651}},
+                "fields.lead_time_days",
+            ),
             ("update_item", {"changes": {"status": 7}}, "changes.status"),
             (
                 "update_item",

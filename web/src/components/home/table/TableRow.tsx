@@ -153,12 +153,15 @@ export const TableRow = memo(function TableRow({
  */
 export function AddRow({
   group,
+  name = group.label,
   columns,
   density,
   under,
   dimmed = false,
 }: {
   group: GroupOut;
+  /** What its Adds add to, in words. */
+  name?: string;
   columns: ColumnOut[];
   density: Density;
   under?: string;
@@ -197,6 +200,7 @@ export function AddRow({
               <AddField
                 key={addKey(add)}
                 add={add}
+                group={name}
                 className={cn("px-2", HEIGHT[density].addField)}
               />
             ))}

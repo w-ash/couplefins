@@ -1,7 +1,7 @@
 /**
  * Home on the phone shows each change where the reader is, with `<main>` the one
- * scroller: Done on a row deep in a list and its Undo, a dialog save from a record's
- * More and Back to the list's place, and a change from another session to a row in view.
+ * scroller: Done on a row deep in a list and its Undo, a record renamed in place and
+ * Back to the list's place, and a change from another session to a row in view.
  *
  * Needs, on a fresh database:
  *   1. The API:  AUTH__LOGIN_ATTEMPTS_PER_NAME=1000 \

@@ -117,7 +117,11 @@ export function TextEditor({
     const { from, text } = draft;
     const next = multiline ? text : text.replace(/\s*\n\s*/g, " ").trim();
     const blank = !next.trim();
-    if (next === from || (blank && !(picker.nullable && from))) {
+    if (
+      text === from ||
+      next === from ||
+      (blank && !(picker.nullable && from))
+    ) {
       return settle();
     }
     if (leaving && draft.refused === text) return;

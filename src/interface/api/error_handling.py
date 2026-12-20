@@ -22,6 +22,7 @@ from src.domain.exceptions import (
     ToolExecutionError,
     ValidationError,
 )
+from src.interface.api.schemas.home import LEAD_TIME_MAX
 
 logger = get_logger()
 
@@ -82,13 +83,13 @@ _ERRORS = TypeAdapter(list[ErrorDetails])
 
 def _problem(error: ErrorDetails) -> str:
     """What is wrong with a request, as "path: reason"; in plain words alone where a
-    person types the value: an item's title and its lead time."""
+    person types the value: a name, a title, or a source too long, and a lead time."""
     match error["loc"][-1], error["type"]:
-        case "title", "string_too_long":
+        case "name" | "title" | "source" as field, "string_too_long":
             most = error.get("ctx", {}).get("max_length")
-            return f"A title has at most {most} characters"
+            return f"A {field} has at most {most} characters"
         case "lead_time_days", _:
-            return "Lead time is a whole number of days, 0 or more"
+            return f"Lead time is a whole number of days, 0 to {LEAD_TIME_MAX}"
         case _:
             path = ".".join(str(part) for part in error["loc"][1:])
             return f"{path or error['loc'][0]}: {error['msg']}"

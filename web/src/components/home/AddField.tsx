@@ -14,27 +14,29 @@ import { useRecordWrite } from "./record/useRecordWrite";
 export const addKey = ({ type, defaults }: AddOut) =>
   JSON.stringify([type, defaults]);
 
-/** An Add: a field for the new record's name, or the button of its dialog. */
-export function AddField({
-  add,
-  className,
-}: {
+interface AddProps {
   add: AddOut;
+  /** The group it adds to, where its list does not name it: its description. */
+  group?: string;
   className: string;
-}) {
+}
+
+/** An Add: a field for the new record's name, or the button of its dialog. */
+export function AddField({ className, ...props }: AddProps) {
   const look = cn("min-w-0 flex-1 truncate text-left", className);
-  return add.ask ? (
-    <AskButton add={add} className={look} />
+  return props.add.ask ? (
+    <AskButton {...props} className={look} />
   ) : (
-    <NameField add={add} className={look} />
+    <NameField {...props} className={look} />
   );
 }
 
-function AskButton({ add, className }: { add: AddOut; className: string }) {
+function AskButton({ add, group, className }: AddProps) {
   const ask = useAskAdd();
   return (
     <button
       type="button"
+      aria-description={group}
       onClick={() => ask(add)}
       className={cn(
         "text-muted-foreground hover:text-foreground",
@@ -76,7 +78,7 @@ function watchView(el: HTMLElement | null): () => boolean {
  * Cmd+Z or Ctrl+Z runs the toast's Undo. A field that goes away while it is typed in
  * says so.
  */
-function NameField({ add, className }: { add: AddOut; className: string }) {
+function NameField({ add, group, className }: AddProps) {
   const write = useRecordWrite();
   const undoKey = useUndoKey();
   const say = useUndoToast();
@@ -140,6 +142,7 @@ function NameField({ add, className }: { add: AddOut; className: string }) {
       autoComplete="off"
       enterKeyHint="done"
       aria-label={add.label}
+      aria-description={group}
       aria-invalid={invalid || undefined}
       placeholder={add.label}
       value={text}

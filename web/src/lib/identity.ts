@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import type { PersonResponse } from "@/api/generated/model";
+import { keepTypedAddsOf } from "./typed-adds";
 
 type Identity = Pick<PersonResponse, "id" | "name">;
 
@@ -14,8 +15,10 @@ interface IdentityState {
 export const useIdentityStore = create<IdentityState>()((set) => ({
   currentPersonId: null,
   currentPersonName: null,
-  setFromAuthResponse: (person) =>
-    set({ currentPersonId: person.id, currentPersonName: person.name }),
+  setFromAuthResponse: (person) => {
+    keepTypedAddsOf(person.id);
+    set({ currentPersonId: person.id, currentPersonName: person.name });
+  },
   clearIdentity: () => set({ currentPersonId: null, currentPersonName: null }),
 }));
 

@@ -71,7 +71,11 @@ function Part({
           {label}
         </label>
         {hint && (
-          <span id={`${id}-hint`} className="text-destructive-muted-foreground">
+          <span
+            id={`${id}-hint`}
+            role="alert"
+            className="text-destructive-muted-foreground"
+          >
             {hint}
           </span>
         )}
@@ -211,7 +215,11 @@ export function DateBody({
     const { label: what, picker: asked } = picker.next;
     const list = asked.pickers_key;
     return (
-      <div ref={focusIn} className="w-72 p-1 max-md:w-full max-md:p-0">
+      <fieldset
+        ref={focusIn}
+        aria-label={what}
+        className="w-72 p-1 max-md:w-full max-md:p-0"
+      >
         <p className="px-2 py-1.5 text-sm font-medium">{what}</p>
         {list && (
           <PickerSearch
@@ -219,7 +227,7 @@ export function DateBody({
             onPick={(choice) => finish(answer(day ?? null, choice.value))}
           />
         )}
-      </div>
+      </fieldset>
     );
   }
   return (

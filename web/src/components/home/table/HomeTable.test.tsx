@@ -348,6 +348,18 @@ describe("groups", () => {
   });
 });
 
+describe("an Add row", () => {
+  it("is described by its group, and keeps its name", () => {
+    setup({ read: house });
+    const adding = house.groups.filter((g) => g.adds.length > 0);
+    expect(
+      screen
+        .getAllByRole("textbox", { name: "Add task" })
+        .map((field) => field.getAttribute("aria-description")),
+    ).toEqual(adding.map((g) => g.label));
+  });
+});
+
 describe("rows", () => {
   it("hold a Tab stop per control in a task row: the grip, the circle, the title and each editor", () => {
     setup({ read: house });

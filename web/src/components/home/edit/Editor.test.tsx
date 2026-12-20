@@ -253,7 +253,7 @@ describe("Editor", () => {
     await user.click(button("Due"));
     await user.type(part("Due"), "2026-12-{Enter}");
     expect(part("Due")).toHaveFocus();
-    expect(screen.getByText("Use Dec 22 or 12/22")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("Use Dec 22 or 12/22");
     expect(part("Due")).toBeInvalid();
     await user.type(part("Due"), "22{Enter}");
     expect(part("Source")).toHaveFocus();
@@ -471,8 +471,11 @@ describe("Editor", () => {
     const { sent, user } = setup({ "Firm due": firmDueCell(BARE) });
     await user.click(button("Firm due"));
     await user.type(part("Firm due"), "2027-01-05{Enter}");
-    expect(screen.getByText("Set by")).toBeVisible();
-    expect(screen.getByRole("combobox")).toHaveFocus();
+    expect(
+      within(screen.getByRole("group", { name: "Set by" })).getByRole(
+        "combobox",
+      ),
+    ).toHaveFocus();
     expect(sent).toEqual([]);
     await user.click(await screen.findByRole("option", { name: /Harbor/ }));
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -516,6 +519,16 @@ describe("TextEditor", () => {
     await user.click(lead());
     await user.keyboard("{Enter}");
     await user.type(lead(), "1{Backspace}");
+    await user.tab();
+    expect(sent).toEqual([]);
+  });
+
+  it("a text stored with a space at its end is no change", async () => {
+    const { sent, user } = setup({
+      "Lead time": { ...LEAD, text: "14 ", value: "14 " },
+    });
+    await user.click(lead());
+    expect(lead()).toHaveValue("14 ");
     await user.tab();
     expect(sent).toEqual([]);
   });

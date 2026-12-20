@@ -72,7 +72,9 @@ describe("a project's steps", () => {
     expect(
       screen.queryByRole("rowheader", { name: "Get three roof quotes" }),
     ).toBeNull();
-    const row = screen.getByRole("textbox", { name: "Add task" }).closest("tr");
+    const add = screen.getByRole("textbox", { name: "Add task" });
+    expect(add).toHaveAttribute("aria-description", "Roof");
+    const row = add.closest("tr");
     expect(row).toHaveAttribute("data-under", IDS.project);
     // The second starts on the column after the title's.
     const cells = [...(row as HTMLTableRowElement).cells];

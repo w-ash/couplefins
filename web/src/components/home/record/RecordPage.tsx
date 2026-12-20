@@ -131,11 +131,11 @@ function BackRow({ record }: { record: RecordResponse | undefined }) {
 
 /**
  * A record's own page: the crumb, then the title with the record's actions at its right
- * end, over one scroller: the record body at full width (its status and fields one
- * wrapping row of facts), its work's toolbar and table where it has work, then its
- * costs and History. A decision's page shows its options with their work. A row of the
- * work opens in the panel beside the scroller. On the phone: Back, then the body with
- * its work as rows, in `<main>`; a link opens its record's page.
+ * end, over one scroller: the record body at full width (its status and fields in even
+ * columns), its work's toolbar and table where it has work, then its costs and History.
+ * A decision's page shows its options with their work. A row of the work opens in the
+ * panel beside the scroller. On the phone: Back, then the body with its work as rows, in
+ * `<main>`; a link opens its record's page.
  */
 export function RecordPage({ link }: { link: RecordLink }) {
   const query = useRecord(link);

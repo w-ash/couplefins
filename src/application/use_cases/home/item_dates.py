@@ -10,7 +10,7 @@ from src.application.use_cases._shared.home_writes import (
     ChangeRecorder,
     WriteContext,
     new_date,
-    require_item,
+    require_item_for_update,
 )
 from src.application.use_cases._shared.household_clock import household_date
 from src.domain.entities.home import Change, DateKind
@@ -32,7 +32,7 @@ async def set_date(uow: UnitOfWorkProtocol, command: SetDateCommand) -> Change |
     """Set, move, confirm, or clear one of an item's dates, with its source. Return the
     write's first change, which an undo of it names; None when nothing changed."""
     recorder = ChangeRecorder.start(command.ctx)
-    await require_item(uow, command.item_id)
+    await require_item_for_update(uow, command.item_id)
     current = await uow.item_dates.get_for(command.item_id, command.kind)
     confirmed = command.confirmed_on or household_date(command.ctx.at)
     updated = (
