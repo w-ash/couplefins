@@ -10,11 +10,11 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
-## [1.20.3]
+## [1.20.3] - 2026-12-20
 
 ### Added
 
-- Drag to prioritize. In Order, a row moves by its grip, by Alt+Up and Alt+Down, or from the grip's menu, which has "Move to…". A project moves within its priority or to another priority or phase; a step moves within its project or to another. This works on Projects, Tasks, Decisions, and a project's page. The row shows in its new place at once, and every move has an Undo.
+- Drag to prioritize. In Order, a row moves by its grip, by Alt+Up and Alt+Down, or from the grip's menu, which has "Move to…". A project moves within its priority or to another priority or phase; a step moves within its project or to another. This works on Projects, Tasks, Decisions, and a project's page. The row shows in its new place at once (a step sent to another project on the Projects page shows there when the save lands), and every move has an Undo.
 - On Projects, a project expands to its open steps, with an Add row. Group has "Show all steps" and "Hide all steps". What you expand is kept in this browser.
 - On a phone, a row that can move has a Move button, with Move up and Move down.
 - A place in the order for every item, projects too (migration 0036). For agents, `position` is an insert: the server renumbers the rest. `docs/ext-api.md` lists this under "Before and after v1.20.3".
