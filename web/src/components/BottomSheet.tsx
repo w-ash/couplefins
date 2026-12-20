@@ -9,7 +9,8 @@ export function BottomSheet({
   children,
 }: {
   open: boolean;
-  onClose: () => void;
+  /** Runs as it closes, told whether the Escape key or the phone's Back closed it. */
+  onClose: (escaped: boolean) => void;
   variant?: "sheet" | "fullscreen";
   /** The sheet's name. */
   label?: string;
@@ -22,9 +23,18 @@ export function BottomSheet({
   const isFullscreen = variant === "fullscreen";
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes a modal dialog already.
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose(true);
+      }}
+      onClose={() => onClose(false)}
+      // A press on the backdrop, which is the dialog itself, closes it.
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose(false);
+      }}
       aria-label={label}
       className={
         isFullscreen

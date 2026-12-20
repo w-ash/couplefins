@@ -1,7 +1,13 @@
-import { Calendar, ChevronLeft, ChevronRight, Grid3X3 } from "lucide-react";
+import { Calendar, Grid3X3 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type { ChevronProps, DateRange as RdpDateRange } from "react-day-picker";
+import type { DateRange as RdpDateRange } from "react-day-picker";
 import { DayPicker } from "react-day-picker";
+import {
+  CALENDAR_CLASSES,
+  CALENDAR_LABELS,
+  CalendarChevron,
+  isDay,
+} from "@/components/calendar";
 import { MonthGrid } from "@/components/MonthGrid";
 import { ResponsivePopover } from "@/components/ResponsivePopover";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -125,60 +131,22 @@ function CalendarRange({
       fixedWeeks
       startMonth={CALENDAR_START}
       endMonth={CALENDAR_END}
+      labels={CALENDAR_LABELS}
       classNames={{
-        months: "flex gap-4",
-        month: "flex flex-col gap-2",
-        month_caption: "flex justify-center items-center h-8",
-        caption_label: "text-sm font-medium text-popover-foreground",
-        nav: "flex items-center justify-between absolute inset-x-3 top-3",
-        button_previous:
-          "size-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted transition-colors",
-        button_next:
-          "size-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted transition-colors",
-        weekdays: "flex",
-        weekday: "w-9 text-center text-xs font-medium text-muted-foreground",
-        week: "flex",
-        day: "relative size-9 text-center text-sm",
-        day_button:
-          "relative inline-flex size-9 items-center justify-center rounded-md text-popover-foreground transition-colors hover:bg-accent",
-        selected:
-          "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:rounded-md",
+        ...CALENDAR_CLASSES,
         range_start:
           "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:rounded-l-md [&>button]:rounded-r-none",
         range_end:
           "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:rounded-r-md [&>button]:rounded-l-none",
         range_middle:
           "[&>button]:bg-primary/15 [&>button]:text-popover-foreground [&>button]:rounded-none",
-        today: "[&>button]:font-bold",
-        disabled:
-          "[&>button]:text-muted-foreground/30 [&>button]:cursor-not-allowed",
-        chevron: "size-4",
-        root: "relative",
       }}
-      components={{
-        Chevron: DayPickerChevron,
-      }}
+      components={{ Chevron: CalendarChevron }}
     />
   );
 }
 
-function DayPickerChevron({ orientation }: ChevronProps) {
-  return orientation === "left" ? (
-    <ChevronLeft className="size-4" />
-  ) : (
-    <ChevronRight className="size-4" />
-  );
-}
-
 const dateInputClass = cn("w-[7.5rem] tabular-nums", selectInputClass);
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function isValidDateStr(s: string): boolean {
-  if (!DATE_RE.test(s)) return false;
-  const d = parseDate(s);
-  return localISODate(d) === s;
-}
 
 function DateInputFields({
   startDate,
@@ -199,7 +167,7 @@ function DateInputFields({
   }, [startDate, endDate]);
 
   const commitStart = useCallback(() => {
-    if (isValidDateStr(start) && start <= end) {
+    if (isDay(start) && start <= end) {
       onRangeChange({ startDate: start, endDate: end });
     } else {
       setStart(startDate);
@@ -207,7 +175,7 @@ function DateInputFields({
   }, [start, end, startDate, onRangeChange]);
 
   const commitEnd = useCallback(() => {
-    if (isValidDateStr(end) && start <= end) {
+    if (isDay(end) && start <= end) {
       onRangeChange({ startDate: start, endDate: end });
     } else {
       setEnd(endDate);

@@ -117,7 +117,7 @@ export function RecordPanel({
     >
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="min-h-0 flex-1 scroll-pt-20 overflow-y-auto overscroll-contain"
       >
         <div className="sticky top-0 z-[2] flex items-center gap-2 border-b border-border-muted bg-card px-4 py-2.5">
           {depth > 0 && backTitle && (

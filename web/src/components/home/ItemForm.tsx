@@ -1,11 +1,6 @@
 import { useState } from "react";
-import { useCreateItem, useUpdateItem } from "@/api/generated/home/home";
-import type {
-  ItemFields,
-  ItemFormOut,
-  ItemStatus,
-  ItemType,
-} from "@/api/generated/model";
+import { useCreateItem } from "@/api/generated/home/home";
+import type { ItemFields, ItemStatus, ItemType } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import {
@@ -17,12 +12,8 @@ import {
 } from "@/components/form";
 import {
   DECIDER_LABELS,
-  ITEM_DATE_FIELDS,
-  NOT_RECORDED,
   PICK_LABELS,
-  SETTABLE_STATUSES,
   STATUS_LABELS,
-  settableStatuses,
   TYPE_LABELS,
 } from "@/lib/home";
 import { useIdentityStore } from "@/lib/identity";
@@ -44,7 +35,6 @@ const FIELDS = [
   "notes",
   "pick",
   "decided_by",
-  "fallback_option_id",
 ] as const;
 type FormField = (typeof FIELDS)[number];
 /** Fields the form keeps behind "More fields" until one of them holds a value. */
@@ -61,141 +51,67 @@ const MORE_FIELDS: readonly FormField[] = [
 /** The form's fields, all as text; "" is none. */
 type Draft = Record<FormField, string>;
 
-/** An item's values as the form edits them: the record read's `form`. */
-type ItemValues = { id: string } & Omit<
-  ItemFormOut,
-  "form_kind" | "parent_id" | "dates"
->;
-
 /** A choice in one of the form's lists. */
 export type Named = { id: string; name: string };
 
-/** Values that start the draft in place of the item's own: an action's `defaults`. */
+/** Values that start the draft: an action's `defaults`. */
 type Defaults = Record<string, string | null>;
 
+const owns = (type: ItemType) => type === "project" || type === "decision";
+
+/** A new project or decision is the reader's unless changed. */
 function draftOf(
-  item: ItemValues | null,
   type: ItemType,
   readerId: string | null,
+  defaults: Defaults,
 ): Draft {
-  const text = (v: string | number | null | undefined) =>
-    v === null || v === undefined ? "" : String(v);
-  return {
-    title: item?.title ?? "",
-    status: item?.status ?? "open",
-    owner_person_id: item
-      ? text(item.owner_person_id)
-      : type === "project" || type === "decision"
-        ? (readerId ?? "")
-        : "",
-    doer_party_id: text(item?.doer_party_id),
-    waiting_on_party_id: text(item?.waiting_on_party_id),
-    asked_on: text(item?.asked_on),
-    expect_by: text(item?.expect_by),
-    target: text(item?.target),
-    firm_due: text(item?.firm_due),
-    firm_due_set_by_party_id: text(item?.firm_due_set_by_party_id),
-    lead_time_days: text(item?.lead_time_days),
-    notes: item?.notes ?? "",
-    pick: item?.pick ?? (type === "decision" ? "one" : ""),
-    decided_by: text(item?.decided_by),
-    fallback_option_id: text(item?.fallback_option_id),
+  const own: Partial<Draft> = {
+    status: "open",
+    owner_person_id: owns(type) ? (readerId ?? "") : "",
+    pick: type === "decision" ? "one" : "",
   };
+  return Object.fromEntries(
+    FIELDS.map((f) => [f, defaults[f] ?? own[f] ?? ""]),
+  ) as Draft;
 }
 
 /** A field's value as the API takes it. */
-function sent(field: FormField, value: string): string | number | null {
+function sent(field: FormField, value: string): string | number {
   const v = value.trim();
-  if (v === "") return field === "notes" ? "" : null;
   return field === "lead_time_days" ? Number(v) : v;
 }
 
-interface ItemFormProps {
-  /** The item to change, or null to add one. */
-  item: ItemValues | null;
-  /** The new item's type and where it sits, when adding. */
-  type?: ItemType;
-  parentId?: string | null;
-  /** A decision's own options, for its fallback. */
-  options?: { id: string; title: string }[];
-  onDone: () => void;
-}
-
-/**
- * Add or change an item, as the who-may-change-what table lets a person. `defaults`
- * start the draft, so a change they make is saved as one.
- */
+/** Adds an item of a type under a parent, its draft started from `defaults`. */
 export function ItemForm({
-  item,
-  type: newType = "task",
+  type = "task",
   parentId = null,
-  options = [],
   defaults = {},
   parties,
   persons,
   onDone,
-}: ItemFormProps & {
+}: {
+  type?: ItemType;
+  parentId?: string | null;
   defaults?: Defaults;
   parties: Named[];
   persons: Named[];
+  onDone: () => void;
 }) {
-  // A new project or decision is the reader's unless changed.
   const readerId = useIdentityStore((s) => s.currentPersonId);
-  const type = item?.type ?? newType;
-  const original = draftOf(item, type, readerId);
-  const [draft, setDraft] = useState<Draft>(() => ({
-    ...original,
-    ...Object.fromEntries(
-      FIELDS.filter((f) => f in defaults).map((f) => [f, defaults[f] ?? ""]),
-    ),
-  }));
+  const [draft, setDraft] = useState(() => draftOf(type, readerId, defaults));
   const [why, setWhy] = useState("");
   const [more, setMore] = useState(() =>
     MORE_FIELDS.some((f) => draft[f] !== ""),
   );
-  const saved = useSaved("home", onDone);
-  const create = useCreateItem(saved);
-  const update = useUpdateItem(saved);
-  const mutation = item ? update : create;
-
-  const changed = FIELDS.filter((f) => draft[f] !== original[f]);
-  const movesDate =
-    item !== null &&
-    changed.some((f) => (ITEM_DATE_FIELDS as readonly string[]).includes(f));
-  const canSave =
-    draft.title.trim() !== "" &&
-    (item === null || changed.length > 0) &&
-    (!movesDate || why.trim() !== "");
+  const create = useCreateItem(useSaved("home", onDone));
 
   const set = (field: FormField) => (value: string) =>
     setDraft((d) => ({ ...d, [field]: value }));
-  const owns = type === "project" || type === "decision";
-  const allowed = settableStatuses(type, item === null);
-  const settable: ItemStatus[] = allowed.includes(original.status as ItemStatus)
-    ? allowed
-    : [original.status as ItemStatus, ...allowed];
 
   function save() {
-    if (item) {
-      const changes: ItemFields = Object.fromEntries(
-        changed.map((f) => [f, sent(f, draft[f])]),
-      );
-      const expect = Object.fromEntries(
-        changed.map((f) => [f, original[f] === "" ? null : original[f]]),
-      );
-      update.mutate({
-        itemId: item.id,
-        data: {
-          changes,
-          expect,
-          why: whyOrDefault(why, "Changed on the Home page"),
-        },
-      });
-      return;
-    }
     const fields: ItemFields = Object.fromEntries(
       FIELDS.filter((f) => !["title", "status"].includes(f) && draft[f].trim())
-        .filter((f) => owns || f !== "owner_person_id")
+        .filter((f) => owns(type) || f !== "owner_person_id")
         .map((f) => [f, sent(f, draft[f])]),
     );
     create.mutate({
@@ -220,25 +136,18 @@ export function ItemForm({
   return (
     <DialogForm
       onSubmit={save}
-      canSave={canSave}
-      mutation={mutation}
+      canSave={draft.title.trim() !== ""}
+      mutation={create}
       errorFallback="Could not save the item"
-      submitLabel={
-        item ? "Save changes" : `Add the ${TYPE_LABELS[type].toLowerCase()}`
-      }
+      submitLabel={`Add the ${TYPE_LABELS[type].toLowerCase()}`}
       onCancel={onDone}
     >
       <TextField label="Title" value={draft.title} onChange={set("title")} />
       <FieldGroup>
-        <Select
-          label="Status"
-          value={draft.status}
-          onChange={set("status")}
-          disabled={!SETTABLE_STATUSES.includes(original.status as ItemStatus)}
-        >
-          <LabelOptions labels={STATUS_LABELS} keys={settable} />
+        <Select label="Status" value={draft.status} onChange={set("status")}>
+          <LabelOptions labels={STATUS_LABELS} />
         </Select>
-        {owns ? (
+        {owns(type) ? (
           <Select
             label="Owner"
             value={draft.owner_person_id}
@@ -270,22 +179,7 @@ export function ItemForm({
             <option value="">{DECIDER_LABELS.either}</option>
             <option value="both">{DECIDER_LABELS.both}</option>
             <NamedOptions records={persons} />
-            {original.decided_by === NOT_RECORDED && (
-              <option value={NOT_RECORDED} disabled>
-                {DECIDER_LABELS.not_recorded}
-              </option>
-            )}
           </Select>
-          {item && (
-            <Select
-              label="Fallback"
-              value={draft.fallback_option_id}
-              onChange={set("fallback_option_id")}
-            >
-              <option value="">None</option>
-              <NamedOptions records={options} />
-            </Select>
-          )}
         </FieldGroup>
       )}
       <div>
@@ -359,7 +253,7 @@ export function ItemForm({
           </div>
         )}
       </div>
-      <WhyField value={why} onChange={setWhy} needed={movesDate} />
+      <WhyField value={why} onChange={setWhy} />
     </DialogForm>
   );
 }

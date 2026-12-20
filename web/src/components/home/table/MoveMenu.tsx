@@ -5,18 +5,16 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { RowOut } from "@/api/generated/model";
-import { Combobox } from "@/components/Combobox";
+import { PickerSearch } from "@/components/home/edit/PickerSearch";
 import { IconButton } from "@/components/IconButton";
 import { IS_MAC, Kbd } from "@/components/Kbd";
 import { MenuItem } from "@/components/MenuItem";
-import { NotLoaded } from "@/components/PageStates";
 import { ResponsivePopover } from "@/components/ResponsivePopover";
-import { useHomePickers } from "@/hooks/useHomePickers";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { INSET_FOCUS } from "@/lib/input-styles";
 import { rowTitle, useCellActions } from "./cells";
-import { type Move, moveInto, rowMoves, sameGroup } from "./reorder";
+import { moveInto, rowMoves, sameGroup } from "./reorder";
 
 /**
  * The menu that moves a row: Move up and Move down, each over the line that says where
@@ -56,12 +54,19 @@ export function MoveMenu({
         if (!mover || !found) return null;
         const { make } = mover;
         if (placing) {
+          const own = row.reorder_group;
           return (
-            <Placements
-              row={row}
-              onMove={(move) => {
+            <PickerSearch
+              grouped
+              choices={({ placements }) =>
+                placements.filter(
+                  (p) => own?.kind === p.group.kind && !sameGroup(p.group, own),
+                )
+              }
+              none={W["picker.none"]}
+              onPick={({ group, value, label }) => {
                 close();
-                make(row, move, "menu");
+                make(row, moveInto(group, value, label), "menu");
               }}
             />
           );
@@ -97,56 +102,6 @@ export function MoveMenu({
         );
       }}
     </ResponsivePopover>
-  );
-}
-
-/** The groups "Move to…" offers a row: those of its kind but its own. */
-function Placements({
-  row,
-  onMove,
-}: {
-  row: RowOut;
-  onMove: (move: Move) => void;
-}) {
-  const pickers = useHomePickers();
-  if (pickers.error && !pickers.data) {
-    return (
-      <NotLoaded
-        inline
-        error={pickers.error}
-        onRetry={() => void pickers.refetch()}
-      />
-    );
-  }
-  const own = row.reorder_group;
-  const choices = pickers.data?.placements.filter(
-    (p) => own?.kind === p.group.kind && !sameGroup(p.group, own),
-  );
-  if (choices?.length === 0) {
-    return (
-      <p className="px-3 py-2 text-sm text-muted-foreground">
-        {W["picker.none"]}
-      </p>
-    );
-  }
-  // Drawn before the choices load, so focus goes to it.
-  return (
-    <Combobox
-      mode="single"
-      inline
-      allowCreate={false}
-      placeholder={W["search.placeholder"]}
-      options={(choices ?? []).map((p) => ({
-        value: p.value,
-        label: p.label,
-        group: p.detail ?? undefined,
-      }))}
-      value=""
-      onChange={(value) => {
-        const to = choices?.find((p) => p.value === value);
-        if (to) onMove(moveInto(to.group, to.value, to.label));
-      }}
-    />
   );
 }
 

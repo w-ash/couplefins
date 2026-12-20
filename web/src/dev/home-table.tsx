@@ -3,6 +3,7 @@
  * each state the table draws, in a stand-in for the Home shell at its real widths (the
  * 224 px sidebar and the 40 px chat tab).
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ListChecks } from "lucide-react";
 import {
   Profiler,
@@ -15,6 +16,7 @@ import {
 } from "react";
 import { useSearchParams } from "react-router";
 import type { ListResponse, RowOut } from "@/api/generated/model";
+import { RecordWriteProvider } from "@/components/home/record/useRecordWrite";
 import { ROW_TITLES, rowTitle } from "@/components/home/table/cells";
 import { HomeTable } from "@/components/home/table/HomeTable";
 import { TableToolbar } from "@/components/home/table/TableToolbar";
@@ -34,6 +36,7 @@ import {
   nextPage,
   type TaskSpec,
 } from "@/test/home/builders";
+import { installApi } from "./home-api";
 import { frames, useOnMount } from "./record-fixtures";
 
 const KIND = "tasks";
@@ -410,9 +413,17 @@ const SETUPS: Record<string, Setup> = {
 export function TableScenario() {
   const [params] = useSearchParams();
   const setup = SETUPS[params.get("scenario") ?? ""];
+  const [client] = useState(() => {
+    installApi();
+    return new QueryClient();
+  });
   return setup ? (
-    <UndoToastProvider>
-      <TablePage setup={setup} />
-    </UndoToastProvider>
+    <QueryClientProvider client={client}>
+      <UndoToastProvider>
+        <RecordWriteProvider>
+          <TablePage setup={setup} />
+        </RecordWriteProvider>
+      </UndoToastProvider>
+    </QueryClientProvider>
   ) : null;
 }

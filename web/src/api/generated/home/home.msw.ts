@@ -24,7 +24,6 @@ import type {
   FileCaptureRequest,
   HistoryResponse,
   HomeSummaryResponse,
-  ItemDateResponse,
   ItemPlaceRequest,
   ListResponse,
   MergeItemRequest,
@@ -39,7 +38,6 @@ import type {
   SetDateRequest,
   UndoResponse,
   UpdateItemRequest,
-  UpdateItemResponse,
   UpdatePartyRequest,
   UpdatePlaceRequest,
   WriteResponse
@@ -113,7 +111,7 @@ export const getCreateItemMockHandler = (overrideResponse?: string | ((info: Par
   }, options)
 }
 
-export const getUpdateItemMockHandler = (overrideResponse?: UpdateItemResponse | ((info: Parameters<HttpResponseResolver<{ itemId: string }, UpdateItemRequest>>[0]) => Promise<UpdateItemResponse> | UpdateItemResponse), options?: RequestHandlerOptions) => {
+export const getUpdateItemMockHandler = (overrideResponse?: WriteResponse | ((info: Parameters<HttpResponseResolver<{ itemId: string }, UpdateItemRequest>>[0]) => Promise<WriteResponse> | WriteResponse), options?: RequestHandlerOptions) => {
   return http.patch<{ itemId: string }, UpdateItemRequest>('*/api/v1/home/items/:itemId', async (info: Parameters<HttpResponseResolver<{ itemId: string }, UpdateItemRequest>>[0]) => {
 
 
@@ -185,7 +183,7 @@ export const getEndBlockerMockHandler = (overrideResponse?: string | ((info: Par
   }, options)
 }
 
-export const getSetDateMockHandler = (overrideResponse?: ItemDateResponse | ((info: Parameters<HttpResponseResolver<{ itemId: string; kind: string }, SetDateRequest>>[0]) => Promise<ItemDateResponse> | ItemDateResponse), options?: RequestHandlerOptions) => {
+export const getSetDateMockHandler = (overrideResponse?: WriteResponse | ((info: Parameters<HttpResponseResolver<{ itemId: string; kind: string }, SetDateRequest>>[0]) => Promise<WriteResponse> | WriteResponse), options?: RequestHandlerOptions) => {
   return http.put<{ itemId: string; kind: string }, SetDateRequest>('*/api/v1/home/items/:itemId/dates/:kind', async (info: Parameters<HttpResponseResolver<{ itemId: string; kind: string }, SetDateRequest>>[0]) => {
 
 

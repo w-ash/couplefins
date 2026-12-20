@@ -16,7 +16,7 @@ import { useChatStore } from "@/lib/chat";
 import { HOME_ROOT } from "@/lib/navigation";
 import { HomeShell } from "@/pages/home/HomeShell";
 import { listRead } from "@/test/home/builders";
-import { IDS } from "@/test/home/record-builders";
+import { IDS } from "@/test/home/items";
 import { house, installApi } from "./home-api";
 import { buttonNamed, frames, useOnMount } from "./record-fixtures";
 
@@ -103,7 +103,7 @@ const pressEach =
     for (const name of names) {
       const button = [
         ...document.querySelectorAll<HTMLElement>(
-          "main button, [role=menuitem]",
+          "main button, aside button, [role=menuitem]",
         ),
       ].find(
         (b) => b.ariaLabel === name || b.textContent?.trim().startsWith(name),
@@ -165,7 +165,51 @@ export const HomeNeedsYouEmpty = () => (
     }}
   />
 );
+
+// -- Fields being edited; a layout without the field draws its page at rest --
+
+/** The task these edit in the table: in the middle of the first screen, with a date. */
+const GUTTERS = "Clear the gutters before the crew arrives";
+/** A task with no date. */
+const ATTIC = "Insulate the attic while the roof is open";
+const editing = (act: () => unknown) => () => (
+  <Shell entries={[TASKS]} act={act} />
+);
+export const EditStatus = editing(pressEach(`Change Status: ${GUTTERS}`));
+export const EditWho = editing(pressEach(`Change Who: ${GUTTERS}`));
+export const EditDate = editing(pressEach(`Change Due: ${ATTIC}`));
+/** A day picked, so the why is asked. */
+export const EditDateWhy = editing(async () => {
+  await pressEach(`Change Due: ${GUTTERS}`)();
+  document
+    .querySelector<HTMLElement>('[role=dialog] [data-day="2026-12-22"] button')
+    ?.click();
+});
+/** Types at the end of the field named `name`. */
+const typeIn = (name: string, words: string) => () => {
+  const field = document.querySelector<HTMLTextAreaElement>(
+    `textarea[aria-label="${name}"]`,
+  );
+  if (!field) return;
+  field.focus({ preventScroll: true });
+  field.setSelectionRange(field.value.length, field.value.length);
+  document.execCommand("insertText", false, words);
+};
+const TITLE = "Book a start date";
+const inPanel = (act: () => unknown) => () => (
+  <Shell entries={TASK_PANEL} ready={OPEN} act={act} />
+);
+export const PanelEditTitle = inPanel(
+  typeIn(`Rename: ${TITLE}`, " with the crew"),
+);
+export const PanelEditNotes = inPanel(
+  typeIn(`Change Notes: ${TITLE}`, " Waiting on their reply."),
+);
+export const PanelDetails = inPanel(pressEach("Show details"));
 const ROOF = `${HOME_ROOT}/projects/${IDS.project}`;
+export const PageEdit = () => (
+  <Shell entries={[ROOF]} act={pressEach("Change Priority: Roof")} />
+);
 export const RecordPageProject = () => <Shell entries={[ROOF]} />;
 export const RecordPageProjectStepOpen = () => (
   <Shell entries={panelOver(ROOF, `${TASKS}/${IDS.task}`)} ready={OPEN} />
@@ -221,6 +265,20 @@ const TASK = from("Tasks", `tasks/${IDS.task}`);
 export const PhoneRecord = () => <Shell entries={TASK} ready={["main h1"]} />;
 export const PhoneRecordDetailsOpen = () => (
   <Shell entries={TASK} ready={["main h1"]} act={press("Show details")} />
+);
+export const PhoneEditDate = () => (
+  <Shell
+    entries={TASK}
+    ready={["main h1"]}
+    act={pressEach(`Change Due: ${TITLE}`)}
+  />
+);
+export const PhoneEditTitle = () => (
+  <Shell
+    entries={TASK}
+    ready={["main h1"]}
+    act={typeIn(`Rename: ${TITLE}`, " with the crew")}
+  />
 );
 export const PhoneRecordDecision = () => (
   <Shell

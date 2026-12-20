@@ -5,19 +5,29 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ChoiceOut } from './choiceOut.ts';
+import type { LabelledPickerOut } from './labelledPickerOut.ts';
 import type { PickerKind } from './pickerKind.ts';
+import type { PickersKey } from './pickersKey.ts';
 import type { WriteOut } from './writeOut.ts';
 
 /**
- * How a cell is edited: its ``choices``, or the /home/pickers list named by
- * ``pickers_key``; ``why_required`` and ``source_required`` say what the write
- * needs beside the value.
+ * How a cell is edited, by one editor per ``kind``. ``choices`` come first, then
+ * the /home/pickers list ``pickers_key`` names; a choice with a null value clears the
+ * field. ``nullable`` is whether a date or a text may be cleared; ``why_required``
+ * and ``source_required`` say what the write needs beside the value, and ``source`` is
+ * the source stored now. ``past`` is a date that has passed: a day typed with no year
+ * is the last such day. ``next`` is what to ask with the value, sent in the same
+ * write.
  */
 export interface PickerOut {
   kind: PickerKind;
   write: WriteOut;
   choices?: ChoiceOut[];
-  pickers_key?: string | null;
+  pickers_key?: PickersKey | null;
+  nullable?: boolean;
   why_required?: boolean;
   source_required?: boolean;
+  source?: string | null;
+  past?: boolean;
+  next?: LabelledPickerOut | null;
 }

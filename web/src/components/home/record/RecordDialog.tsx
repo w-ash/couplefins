@@ -4,7 +4,6 @@ import type {
   PickerChoiceOut,
   RecordResponse,
 } from "@/api/generated/model";
-import { DateForm } from "@/components/home/DateForm";
 import { ChooseForm, SettleForm } from "@/components/home/DecisionForms";
 import { ItemForm, type Named } from "@/components/home/ItemForm";
 import { LinksForm } from "@/components/home/LinksForm";
@@ -20,8 +19,9 @@ const named = (choices: PickerChoiceOut[]): Named[] =>
 const ADDS = new Set(["add_step", "add_decision", "add_option", "add_task"]);
 
 /**
- * The dialog body an action opens, from the record read: its `form`, `blockers`,
- * `blocker_choices`, `places` and `options`, with the choice lists of the pickers read.
+ * The dialog body an action opens, from the record read: its `form` (a party's or a
+ * place's), `blockers`, `blocker_choices`, `places` and `options`, with the choice lists
+ * of the pickers read.
  * With no record it serves a list's Add, whose `defaults.type` says what it makes: an
  * item type, `party` or `place`.
  */
@@ -57,14 +57,6 @@ export function RecordDialog({
     );
   }
   const form = record?.form ?? null;
-  if (record && action.key === "dates" && form?.form_kind === "item") {
-    return (
-      <DateForm
-        item={{ id: record.id, dates: form.dates ?? [] }}
-        onDone={onDone}
-      />
-    );
-  }
   if (!pickers.data) return <NotLoaded inline />;
   const { parties, people, places } = pickers.data;
   const defaults = action.defaults ?? {};
@@ -124,14 +116,8 @@ export function RecordDialog({
   }
   return (
     <ItemForm
-      item={
-        adding || !record || form?.form_kind !== "item"
-          ? null
-          : { id: record.id, ...form }
-      }
       type={(defaults.type as ItemType | null) ?? undefined}
-      parentId={adding ? (defaults.parent_id ?? null) : null}
-      options={record?.options}
+      parentId={defaults.parent_id ?? null}
       defaults={defaults}
       parties={named(parties)}
       persons={named(people)}

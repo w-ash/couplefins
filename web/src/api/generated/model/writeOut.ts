@@ -5,14 +5,21 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DateKind } from './dateKind.ts';
+import type { WriteOutAlso } from './writeOutAlso.ts';
+import type { WriteOutAlsoClear } from './writeOutAlsoClear.ts';
 import type { WriteOutRoute } from './writeOutRoute.ts';
 
 /**
  * The write that saves a cell: ``item`` is PATCH /home/items/{id} with ``field``
- * in ``changes``; ``item_date`` is PUT /home/items/{id}/dates/{date_kind}.
+ * in ``changes``; ``item_date`` is PUT /home/items/{id}/dates/{date_kind};
+ * ``parent`` is POST /home/items/{id}/reorder into the step group of the item picked.
+ * ``also`` are the values to send with a value, ``also_clear`` those to send with
+ * none.
  */
 export interface WriteOut {
   route: WriteOutRoute;
   field?: string | null;
   date_kind?: DateKind | null;
+  also?: WriteOutAlso;
+  also_clear?: WriteOutAlsoClear;
 }

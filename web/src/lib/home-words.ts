@@ -3,10 +3,23 @@ export const W = {
   "columns.grouped": "Grouped",
   "columns.no_room": "No room",
   "columns.reset": "Reset",
+  "date.invalid": "Use Dec 22 or 12/22",
+  /** A date left with parts of its answer missing. */
+  "date.missing": (label: string, parts: string[]) =>
+    `${label} not saved: ${parts.join(" and ")} missing`,
+  "date.needed": (part: string) => `${part} (needed)`,
+  "date.not_a_day": (label: string, typed: string) =>
+    `${label} not saved: "${typed}" is not a date`,
+  "date.placeholder": "Dec 22",
+  "date.source": "Source",
+  "date.source_placeholder": "Email, call, plan",
+  "date.why": "Why",
   "dialog.dismiss": "Dismiss",
   "dialog.error": "Could not save",
   "dialog.file": "File",
   "dismiss.reason": "Reason (needed)",
+  "edit.clear": "Clear",
+  "edit.name": (label: string, title: string) => `Change ${label}: ${title}`,
   "edit.no_match": "No matches",
   "file.as": "File as",
   "file.choose": "Choose",
@@ -71,13 +84,15 @@ export const W = {
   "record.more": "More",
   "record.more_name": (title: string) => `More: ${title}`,
   "record.not_found": "Not found",
-  "record.notes": "Notes",
   "record.open_page_name": (title: string) => `Open page: ${title}`,
   "record.open_page_tip": "Open page",
   "record.options": "Options",
   "record.panel_name": "Details",
+  "record.rename_name": (title: string) => `Rename: ${title}`,
   "record.show_less": "Show less",
   "record.show_more": "Show more",
+  /** The label of a record's status, which shows as its badge alone. */
+  "record.status": "Status",
   "row.action_name": (label: string, object: string) => `${label}: ${object}`,
   "row.steps_name": (title: string) => `Steps: ${title}`,
   "rows.comfortable": "Comfortable",
@@ -128,6 +143,9 @@ export const W = {
   "table.resize_value": (width: number) => `${width} pixels`,
   "toast.changed_since": (subject: string) =>
     `${subject}: changed since, not undone`,
+  "toast.chased": (title: string) => `${title}: chased`,
+  "toast.cleared": (title: string, label: string) =>
+    `${title}: ${label} cleared`,
   "toast.close_name": "Close",
   "toast.close_tip": "Close",
   "toast.dismissed": (text: string) => `${text}: dismissed`,
@@ -139,7 +157,10 @@ export const W = {
   "toast.moved_group": (title: string, group: string) => `${title}: ${group}`,
   "toast.refused": (title: string, message: string | null) =>
     `${title}: ${message ?? "not saved"}`,
+  "toast.renamed": (title: string) => `${title}: renamed`,
   "toast.reopened": (title: string) => `${title}: reopened`,
+  "toast.text_saved": (title: string, label: string) =>
+    `${title}: ${label} saved`,
   "toast.undo": "Undo",
   /** Without a subject, the server's message alone. */
   "toast.undo_failed": (subject: string | undefined, message: string | null) =>
@@ -147,6 +168,8 @@ export const W = {
       ? `${subject}: ${message ?? "not undone"}`
       : (message ?? "Not undone"),
   "toast.undone": (subject: string) => `${subject}: undone`,
+  /** A value as its choice names it, or a day. */
+  "toast.value": (title: string, value: string) => `${title}: ${value}`,
   "toast.yes_no": (title: string, yes: boolean) =>
     `${title}: ${yes ? "yes" : "no"}`,
   "toolbar.chip": (filter: string, options: string) => `${filter}: ${options}`,

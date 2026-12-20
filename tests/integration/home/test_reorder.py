@@ -178,7 +178,7 @@ async def test_another_persons_write_is_not_undone_by_me(
         f"/api/v1/home/changes/{change}/undo", auth=couple.bob
     )
     assert refused.status_code == 422, refused.text
-    assert "or your own to an item" in refused.text
+    assert "or your own, can be undone" in refused.text
     assert await fence.order(priority="must") == ["Gate", "Fence"]
 
 

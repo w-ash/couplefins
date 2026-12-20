@@ -1,8 +1,9 @@
-import { Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -14,6 +15,8 @@ import { useClickOutside } from "@/lib/use-click-outside";
 export interface ComboboxOption {
   value: string;
   label: string;
+  /** Muted words after the label. */
+  detail?: string;
   group?: string;
   icon?: React.ReactNode;
 }
@@ -28,7 +31,11 @@ interface ComboboxProps {
   placeholder?: string;
   disabled?: boolean;
   allowCreate?: boolean;
-  /** The list is part of the surface around it, and stays open. */
+  /**
+   * The list is part of the surface around it, and stays open. It shows every option
+   * from the top, with the current one marked; typing narrows it and makes the first
+   * match active. It keeps the height it has with every option.
+   */
   inline?: boolean;
   className?: string;
 }
@@ -36,12 +43,11 @@ interface ComboboxProps {
 /** Where the list, or the words in its place, shows: over the page, or inline. */
 const FLOATING =
   "absolute left-0 top-full z-50 mt-1.5 max-h-60 w-full rounded-lg border border-border bg-popover shadow-lg";
-/** Of one height, so nothing around it moves as the choices load or narrow. */
-const INLINE = "mt-1 h-60";
+const INLINE = "mt-1 max-h-60";
 
 function optionClass(highlighted: boolean): string {
   return cn(
-    "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+    "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm max-md:min-h-11",
     highlighted ? "bg-muted text-foreground" : "text-popover-foreground",
   );
 }
@@ -115,8 +121,10 @@ export function Combobox({
     return options.find((o) => o.value === value) ?? null;
   }, [mode, value, options]);
 
-  const singleLabel =
-    singleOption?.label ?? (typeof value === "string" ? value : "");
+  // An inline list marks its current option, and its input only narrows the list.
+  const singleLabel = inline
+    ? ""
+    : (singleOption?.label ?? (typeof value === "string" ? value : ""));
 
   // Initialize query for single mode
   useEffect(() => {
@@ -216,6 +224,13 @@ export function Combobox({
     [mode, value, onChange],
   );
 
+  // Once an inline list's options have loaded, it holds its height as they narrow.
+  const [held, setHeld] = useState<number>();
+  const loaded = inline && options.length > 0;
+  useLayoutEffect(() => {
+    if (loaded) setHeld(listboxRef.current?.offsetHeight || undefined);
+  }, [loaded]);
+
   // Scroll highlighted option into view
   useEffect(() => {
     if (highlightedIndex < 0 || !listboxRef.current) return;
@@ -230,11 +245,11 @@ export function Combobox({
       if (e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing)
         return;
       setQuery(e.target.value);
-      setHighlightedIndex(-1);
+      setHighlightedIndex(inline && e.target.value.trim() ? 0 : -1);
       setFocusedChipIndex(-1);
       if (!open) setOpen(true);
     },
-    [open],
+    [open, inline],
   );
 
   const handleKeyDown = useCallback(
@@ -360,7 +375,9 @@ export function Combobox({
   }, [open, disabled, mode]);
 
   const highlightedOptionId =
-    highlightedIndex >= 0 ? `${optionIdPrefix}-${highlightedIndex}` : undefined;
+    highlightedIndex >= 0 && highlightedIndex < totalItems
+      ? `${optionIdPrefix}-${highlightedIndex}`
+      : undefined;
 
   // Precompute option-to-flat-index map for stable rendering
   const optionIndexMap = useMemo(() => {
@@ -424,7 +441,10 @@ export function Combobox({
               : placeholder
           }
           disabled={disabled}
-          className="min-w-16 flex-1 bg-transparent text-foreground outline-none placeholder:text-placeholder"
+          className={cn(
+            "min-w-16 flex-1 bg-transparent text-foreground outline-none placeholder:text-placeholder",
+            inline && "max-md:text-base",
+          )}
         />
       </div>
 
@@ -438,6 +458,7 @@ export function Combobox({
             inline ? INLINE : cn(FLOATING, "p-1"),
             "overflow-y-auto",
           )}
+          style={inline ? { height: held } : undefined}
         >
           {groups.map((group) => {
             const header = group.name ? (
@@ -474,7 +495,18 @@ export function Combobox({
                       {opt.icon}
                     </span>
                   )}
-                  {opt.label}
+                  <span className="min-w-0 flex-1">
+                    {opt.label}
+                    {opt.detail && (
+                      <span className="text-muted-foreground">
+                        {" · "}
+                        {opt.detail}
+                      </span>
+                    )}
+                  </span>
+                  {inline && isSelected && (
+                    <Check aria-hidden className="size-4 shrink-0" />
+                  )}
                 </div>
               );
             });
@@ -509,6 +541,7 @@ export function Combobox({
             inline ? INLINE : FLOATING,
             "px-3 py-2 text-sm text-muted-foreground",
           )}
+          style={inline ? { height: held } : undefined}
         >
           {/* An inline list's place waits, with no words, for its first options. */}
           {(!inline || options.length > 0) && W["edit.no_match"]}

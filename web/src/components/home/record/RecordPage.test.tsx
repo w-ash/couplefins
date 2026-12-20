@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { type InitialEntry, MemoryRouter } from "react-router";
@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RecordResponse } from "@/api/generated/model";
 import { UndoToastProvider } from "@/components/UndoToast";
 import { listRead } from "@/test/home/builders";
+import { IDS } from "@/test/home/items";
 import {
   decisionRecord,
-  IDS,
   phaseRecord,
   projectRecord,
   taskRecord,
@@ -51,8 +51,9 @@ function setup(
           ),
     ),
   );
+  const client = createTestQueryClient();
   render(
-    <QueryClientProvider client={createTestQueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <UndoToastProvider>
           <RecordWriteProvider>
@@ -62,6 +63,7 @@ function setup(
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const crumb = () => screen.getByRole("navigation", { name: "Breadcrumb" });
@@ -75,16 +77,42 @@ describe("RecordPage", () => {
     });
     expect(title).toHaveFocus();
     expect(crumb()).toHaveTextContent(/^Projects › Roof$/);
-    // The crumb names the project, so no field repeats it.
+    // The crumb names the project, and the field stays to change it.
+    expect(
+      screen.getByRole("button", {
+        name: `Change Project: ${title.textContent}`,
+      }),
+    ).toBeVisible();
+  });
+
+  it("leaves out a field the crumb names where it is not edited", async () => {
+    setup(taskRecord({}, { status: "done" }), { kind: "task", id: IDS.task });
+    await screen.findByRole("heading", { level: 1 });
+    expect(crumb()).toHaveTextContent(/Roof$/);
     expect(screen.queryByText("Project")).toBeNull();
   });
 
-  it("lays the fields out as one row of facts, then the work, without the list the work shows", async () => {
+  it("keeps a field the crumb names where a save ends its editing", async () => {
+    const client = setup(taskRecord(), { kind: "task", id: IDS.task });
+    await screen.findByRole("heading", { level: 1 });
+    const change = { name: `Change Project: ${taskRecord().title}` };
+    expect(screen.getByRole("button", change)).toBeVisible();
+    server.use(
+      http.get("/api/v1/home/:kind/:id", () =>
+        HttpResponse.json(taskRecord({}, { status: "done" })),
+      ),
+    );
+    await act(() => client.invalidateQueries());
+    expect(screen.queryByRole("button", change)).toBeNull();
+    expect(screen.getByText("Project")).toBeVisible();
+  });
+
+  it("lays the fields out as facts in equal columns, then the work, without the list the work shows", async () => {
     setup(projectRecord(), { kind: "project", id: IDS.project });
     await screen.findByRole("heading", { level: 1, name: "Roof" });
     expect(crumb()).toHaveTextContent(/^Projects$/);
     const facts = screen.getByText("Who").closest("dl")?.parentElement;
-    expect(facts).toHaveClass("flex", "flex-wrap");
+    expect(facts).toHaveClass("grid");
     // The work is the project's steps, named by the page's heading.
     const steps = await screen.findByRole("table", { name: "Roof" });
     expect(within(steps).getByText("Book a start date")).toBeVisible();
@@ -183,19 +211,10 @@ describe("RecordPage on the phone", () => {
   const TASK = `/home/tasks/${IDS.task}`;
   const back = () => screen.getByRole("link", { name: /^Back to / });
 
-  it("shows a late task in order: title, status, Mark done, its action, the fields that hold a value, its lists, Show details, More", async () => {
+  it("shows a late task in order: title, status, Mark done, its action, its fields, Show details, its notes and lists, More", async () => {
     layout.phone = true;
     const user = userEvent.setup();
-    setup(
-      taskRecord({
-        fields: [
-          ...taskRecord().fields,
-          { key: "firm_due", label: "Firm due", kind: "date", cell: {} },
-        ],
-      }),
-      { kind: "task", id: IDS.task },
-      TASK,
-    );
+    setup(taskRecord(), { kind: "task", id: IDS.task }, TASK);
     const title = await screen.findByRole("heading", { level: 1 });
     expect(title).toHaveFocus();
     expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
@@ -211,8 +230,10 @@ describe("RecordPage on the phone", () => {
       action,
       screen.getByText("Who"),
       screen.getByText("Project"),
-      screen.getByRole("heading", { name: "Comes after" }),
       screen.getByRole("button", { name: "Show details" }),
+      screen.getByRole("heading", { name: "Notes" }),
+      screen.getByRole("heading", { name: "Comes after" }),
+      screen.getByRole("button", { name: "History 4" }),
       screen.getByRole("button", { name: /^More: / }),
     ];
     for (const [i, el] of order.slice(1).entries()) {
@@ -220,13 +241,10 @@ describe("RecordPage on the phone", () => {
         order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
-    // A field with no value waits under Show details, with the notes and History.
+    // An empty field few need waits under Show details.
     expect(screen.queryByText("Firm due")).toBeNull();
-    expect(screen.queryByText(/They asked for photos/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Show details" }));
     expect(screen.getByText("Firm due")).toBeVisible();
-    expect(screen.getByText(/They asked for photos/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "History 4" })).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Hide details" }),
     ).toHaveAttribute("aria-expanded", "true");
@@ -264,7 +282,7 @@ describe("RecordPage on the phone", () => {
     await screen.findByRole("heading", { level: 1 });
     const choose = screen.getByRole("button", { name: "Choose" });
     const options = screen.getByRole("heading", { name: "Options" });
-    const firstField = screen.getByText(decisionRecord().fields[0].label);
+    const firstField = screen.getByText("Who");
     expect(
       choose.compareDocumentPosition(options) &
         Node.DOCUMENT_POSITION_FOLLOWING,

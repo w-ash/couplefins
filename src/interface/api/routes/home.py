@@ -40,7 +40,6 @@ from src.interface.api.schemas.home import (
     FileCaptureRequest,
     HistoryResponse,
     HomeSummaryResponse,
-    ItemDateResponse,
     ItemPlaceRequest,
     MergeItemRequest,
     MoveItemRequest,
@@ -50,7 +49,6 @@ from src.interface.api.schemas.home import (
     SetDateRequest,
     UndoResponse,
     UpdateItemRequest,
-    UpdateItemResponse,
     UpdatePartyRequest,
     UpdatePlaceRequest,
     WriteResponse,
@@ -116,12 +114,12 @@ async def create_item(body: CreateItemRequest, user: CurrentUser) -> UUID:
 @router.patch("/home/items/{item_id}")
 async def update_item(
     item_id: UUID, body: UpdateItemRequest, user: CurrentUser
-) -> UpdateItemResponse:
+) -> WriteResponse:
     ctx = _ctx(user, body.why)
     item, change = await run_and_broadcast(
         items.update_item, ctx, item_id, _sent(body.changes), body.expect
     )
-    return UpdateItemResponse(id=item.id, change_id=change.id if change else None)
+    return WriteResponse.of(item.id, change)
 
 
 @router.post("/home/items/{item_id}/reorder")
@@ -138,7 +136,7 @@ async def reorder_item(
         body.before_id,
         body.after_id,
     )
-    return WriteResponse(change_id=change.id if change else None)
+    return WriteResponse.of(item_id, change)
 
 
 @router.post("/home/items/{item_id}/move")
@@ -179,17 +177,18 @@ async def end_blocker(
 @router.put("/home/items/{item_id}/dates/{kind}")
 async def set_date(
     item_id: UUID, kind: DateKind, body: SetDateRequest, user: CurrentUser
-) -> ItemDateResponse:
+) -> WriteResponse:
     command = item_dates.SetDateCommand(
         item_id=item_id,
         kind=kind,
         value=body.value,
         source=body.source,
         confirmed_on=body.confirmed_on,
+        expect=body.expect,
         ctx=_ctx(user, body.why),
     )
-    return ItemDateResponse.model_validate(
-        await run_and_broadcast(item_dates.set_date, command)
+    return WriteResponse.of(
+        item_id, await run_and_broadcast(item_dates.set_date, command)
     )
 
 
@@ -288,8 +287,7 @@ async def update_place(
 @router.post("/home/changes/{change_id}/undo")
 async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
     """Undo the write that made the change, unless anything it set moved since: an
-    agent's write, the reader's own to an item, or a person's filing or dismissal of a
-    capture."""
+    agent's write, the reader's own, or a person's filing or dismissal of a capture."""
     ctx = _ctx(user, "Undid a change")
     return UndoResponse(
         undone=await run_and_broadcast(undo.undo_change, ctx, change_id)

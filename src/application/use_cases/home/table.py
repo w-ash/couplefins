@@ -42,9 +42,10 @@ type CellKind = Literal[
     "progress",
     "actions",
 ]
-type PickerKind = Literal[
-    "status", "party", "date", "project", "phase", "priority", "text"
-]
+# The editors a page has: a short menu, a list to search, a date, and text.
+type PickerKind = Literal["choice", "search", "date", "text"]
+# The /home/pickers lists a picker searches.
+type PickersKey = Literal["parties", "projects"]
 type LinkKind = Literal[
     "task", "project", "decision", "option", "party", "place", "phase", "review"
 ]
@@ -91,7 +92,6 @@ type ActionKey = Literal[
     "confirm",
     "reopen_choice",
     "change",
-    "dates",
     "links",
     "add_step",
     "add_decision",
@@ -183,24 +183,45 @@ class Placement(PickerChoice):
 @define(frozen=True, slots=True, kw_only=True)
 class Write:
     """The write that saves a cell: ``item`` is PATCH /home/items/{id} with ``field``
-    in its changes; ``item_date`` is PUT /home/items/{id}/dates/{date_kind}."""
+    in its changes; ``item_date`` is PUT /home/items/{id}/dates/{date_kind};
+    ``parent`` is POST /home/items/{id}/reorder into the steps of the item picked.
+    ``also`` are the values sent with a value, and ``also_clear`` those sent with
+    none, for fields that are set and cleared together."""
 
-    route: Literal["item", "item_date"]
+    route: Literal["item", "item_date", "parent"]
+    also: Mapping[str, str | None] = field(factory=dict[str, str | None])
+    also_clear: Mapping[str, str | None] = field(factory=dict[str, str | None])
     field: str | None = None
     date_kind: DateKind | None = None
 
 
 @define(frozen=True, slots=True, kw_only=True)
 class Picker:
-    """How a cell is edited: its choices, or the /home/pickers list that holds them
-    (``pickers_key``), and whether the write needs a why or a source."""
+    """How a cell is edited. ``choices`` come first, then those of the /home/pickers
+    list ``pickers_key`` names; a choice of no value clears the field. ``nullable`` is
+    whether a date or a text may be cleared. ``why_required`` and ``source_required``
+    say what the write needs beside the value, and ``source`` is the source stored now.
+    ``past`` is a date that has passed: a day typed with no year is the last such day,
+    not the next. ``next`` is what a first value asks next, sent in the same write."""
 
     kind: PickerKind
     write: Write
     choices: tuple[Choice, ...] = ()
-    pickers_key: str | None = None
+    pickers_key: PickersKey | None = None
+    nullable: bool = False
     why_required: bool = False
     source_required: bool = False
+    source: str | None = None
+    past: bool = False
+    next: LabelledPicker | None = None
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class LabelledPicker:
+    """A picker with the label of the field it sets."""
+
+    label: str
+    picker: Picker
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -222,7 +243,8 @@ class Action:
 class Cell:
     """One cell in words. ``value`` is the raw value a picker starts from; ``title``
     the full words where ``text`` may be cut; ``detail`` muted words after the main
-    ones, with no leading separator."""
+    ones, with no leading separator. A cell with a ``picker`` is edited where it is
+    read."""
 
     text: str | None = None
     value: CellValue = None
@@ -233,7 +255,6 @@ class Cell:
     avatar: Avatar | None = None
     progress: Progress | None = None
     actions: tuple[Action, ...] = ()
-    editable: bool = False
     picker: Picker | None = None
 
 

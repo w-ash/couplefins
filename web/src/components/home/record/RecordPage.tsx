@@ -185,6 +185,7 @@ export function RecordPage({ link }: { link: RecordLink }) {
             {acting && (
               <OpenRecord value={openPage}>
                 <RecordBody
+                  key={acting.id}
                   record={acting}
                   frame="phone"
                   titleRef={title}
@@ -205,6 +206,7 @@ export function RecordPage({ link }: { link: RecordLink }) {
     <RecordState query={query} kind={kind} frame="page">
       {record && (
         <RecordBody
+          key={record.id}
           record={record}
           frame="page"
           picked={picked}
@@ -243,6 +245,11 @@ export function RecordPage({ link }: { link: RecordLink }) {
         }
         mark={record && <RecordMark record={record} />}
         title={record?.title}
+        rename={
+          record?.title_picker
+            ? { record, picker: record.title_picker }
+            : undefined
+        }
         titleRef={title}
         titleId={titleId}
         right={

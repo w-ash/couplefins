@@ -5,7 +5,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface UpdateItemResponse {
-  change_id: string | null;
-  id: string;
-}
+export type WriteOutAlsoClear = {[key: string]: string | null};

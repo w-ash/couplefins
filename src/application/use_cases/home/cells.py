@@ -1,19 +1,18 @@
 """Each Home record's cells, in words, for one reader: the status, who, dates, links,
 progress, and health a table, an outline, or a record shows.
 
-A cell says whether it can be edited, and with what: a status takes the statuses a
-plain write may move it to (``may_move``); who does a task takes a party; a project's
-owner a person, its phase a phase, its priority a priority; a title takes text. A date
-on an item (a target) needs a why; one of its dates (start, finish, booked) needs a why
-and a source. A value the record takes from elsewhere (a task's project, owner, or
-phase), or that is not one value (a firm due names who set it; a decision's decide-by
-is computed), is not edited in the cell.
+A cell that can be edited carries its picker: a status takes the statuses a plain write
+may move it to (``may_move``); who does a task takes a party; a project's owner a
+person, its phase a phase, its priority a priority; a step's project another project. A
+date that holds a value needs a why to move or clear; one of an item's dates (start,
+finish, booked, started) needs a source too. What a record takes from elsewhere (a
+task's owner or phase) or computes, and a title, which opens its record, have none.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from itertools import starmap
-from typing import Final
+from typing import Final, Literal
 from uuid import UUID
 
 from attrs import evolve
@@ -42,6 +41,7 @@ from src.application.use_cases.home.table import (
     Cell,
     Choice,
     Flag,
+    LabelledPicker,
     Link,
     Picker,
     Row,
@@ -53,13 +53,16 @@ from src.domain.entities.home import (
     BOTH,
     ITEM_STATUSES,
     NOT_RECORDED,
+    OWNERLESS_STATUSES,
     UNFINISHED_STATUSES,
     DateKind,
     Item,
+    ItemDate,
     ItemStatus,
     Party,
     PartyKind,
     Phase,
+    Pick,
     Place,
     Priority,
     ancestors,
@@ -109,7 +112,7 @@ PRIORITY_LABELS: Final[Mapping[Priority, str]] = {
     "could": "Could",
     "wont": "Won't",
 }
-PICK_LABELS: Final = {"one": "One", "any": "Any"}
+PICK_LABELS: Final[Mapping[Pick, str]] = {"one": "One", "any": "Any"}
 PARTY_KINDS: Final[Mapping[PartyKind, str]] = {
     "person": "Person",
     "firm": "Firm",
@@ -126,6 +129,12 @@ _NEXT_DATE_WORDS: Final[Mapping[str, tuple[str | None, DateKind]]] = {
     "Was to start": ("was to start", "start"),
 }
 NOBODY: Final = "Nobody yet"
+# The choice of no person or party.
+NO_ONE: Final = "No one"
+NO_PHASE: Final = "No phase"
+NO_PRIORITY: Final = "No priority"
+SET_BY: Final = "Set by"
+_SETTER: Final = "firm_due_set_by_party_id"
 # The places a cell names before it counts the rest.
 _SHOWN: Final = 3
 
@@ -173,6 +182,14 @@ class Sheet:
         people = sorted(read.names, key=lambda p: (read.names[p].casefold(), str(p)))
         self.person_rank = {p: n for n, p in enumerate(people)}
         self.phases = {p.id: p for p in read.phases}
+        self.people_choices = tuple(
+            Choice(str(p), self.name(p))
+            for p in sorted(read.names, key=self.person_rank.__getitem__)
+        )
+        self.phase_choices = (
+            *(Choice(str(p.id), p.name) for p in read.phases),
+            Choice(None, NO_PHASE),
+        )
         places: dict[UUID, list[Place]] = {}
         for ip in read.item_places:
             places.setdefault(ip.item_id, []).append(read.places[ip.place_id])
@@ -227,6 +244,10 @@ class Sheet:
         """Both people, initials joined by ``joined`` ("A+B" both, "A/B" either)."""
         names = sorted(self.read.names, key=self.person_rank.__getitem__)
         return Avatar(joined.join(initials(self.name(p)) for p in names), "both")
+
+    def date_of(self, item: Item, kind: DateKind) -> ItemDate | None:
+        """One of the item's dates as stored, with its source."""
+        return self.read.home.dates.get(item.id, {}).get(kind)
 
     def link(self, item: Item) -> Link:
         return Link(item.type, item.id)
@@ -342,25 +363,67 @@ def item_cell(s: Sheet, item: Item | None, *, after: bool = False) -> Cell:
     )
 
 
-def phase_cell(phase: Phase | None, *, editable: bool = False) -> Cell:
-    picker = (
-        Picker(
-            kind="phase",
-            pickers_key="phases",
-            write=Write(route="item", field="phase_id"),
-        )
-        if editable
-        else None
+def menu(field: str, choices: Iterable[Choice]) -> Picker:
+    """A picker of an item's field from a short list."""
+    return Picker(
+        kind="choice", write=Write(route="item", field=field), choices=tuple(choices)
     )
-    if phase is None:
-        return Cell(editable=editable, picker=picker)
-    return Cell(
-        text=phase.name,
-        value=str(phase.id),
-        link=Link("phase", phase.id),
-        editable=editable,
-        picker=picker,
+
+
+def party_picker(write: Write, *, none: bool = True) -> Picker:
+    """A picker of a party, or of no one."""
+    return Picker(
+        kind="search",
+        pickers_key="parties",
+        write=write,
+        choices=(Choice(None, NO_ONE),) if none else (),
     )
+
+
+def text_picker(field: str, *, nullable: bool = False) -> Picker:
+    return Picker(
+        kind="text", write=Write(route="item", field=field), nullable=nullable
+    )
+
+
+def date_picker(
+    field: str, value: date | None, *, nullable: bool = True, past: bool = False
+) -> Picker:
+    """A picker of a date on the item: one it holds needs a why to move or clear."""
+    return Picker(
+        kind="date",
+        write=Write(route="item", field=field),
+        nullable=nullable,
+        why_required=value is not None,
+        past=past,
+    )
+
+
+def item_date_picker(kind: DateKind, found: ItemDate | None) -> Picker:
+    """A picker of one of an item's dates, which names its source; ``found`` is the date
+    stored now."""
+    return Picker(
+        kind="date",
+        write=Write(route="item_date", date_kind=kind),
+        nullable=True,
+        why_required=found is not None and found.value is not None,
+        source_required=True,
+        source=found.source or None if found else None,
+        past=kind == "started",
+    )
+
+
+def phase_cell(s: Sheet, item: Item) -> Cell:
+    """The phase of the item's project, edited on the project."""
+    phase = s.phase(item)
+    cell = (
+        Cell(text=phase.name, value=str(phase.id), link=Link("phase", phase.id))
+        if phase
+        else Cell()
+    )
+    if item.type != "project":
+        return cell
+    return evolve(cell, picker=menu("phase_id", s.phase_choices))
 
 
 def places_cell(s: Sheet, item: Item) -> Cell:
@@ -377,33 +440,29 @@ def places_cell(s: Sheet, item: Item) -> Cell:
     )
 
 
+def state_cell(s: Sheet, item: Item) -> Cell:
+    """The state in words, read only."""
+    words, tone = s.state_words(item)
+    return Cell(text=words, value=item.status, tone=tone)
+
+
 def status_cell(s: Sheet, item: Item) -> Cell:
     """The state in words; edited as the stored status, to the statuses a plain
-    write may move it to."""
-    words, tone = s.state_words(item)
-    settable = [
+    write may move it to. The choice there is now reads as the cell does ("Late", for an
+    open task)."""
+    cell = state_cell(s, item)
+    offered = [
         status
         for status in ITEM_STATUSES
-        if status != item.status
-        and may_move(item.type, item.status, status)
-        and may_set(s.read, item, status)
+        if status == item.status
+        or (may_move(item.type, item.status, status) and may_set(s.read, item, status))
     ]
-    return Cell(
-        text=words,
-        value=item.status,
-        tone=tone,
-        editable=bool(settable),
-        picker=Picker(
-            kind="status",
-            write=Write(route="item", field="status"),
-            choices=tuple(
-                Choice(status, STATUS_LABELS[status])
-                for status in (item.status, *settable)
-            ),
-        )
-        if settable
-        else None,
+    if offered == [item.status]:
+        return cell
+    choices = (
+        Choice(x, (x == item.status and cell.text) or STATUS_LABELS[x]) for x in offered
     )
+    return evolve(cell, picker=menu("status", choices))
 
 
 def title_cell(s: Sheet, item: Item, detail: str | None = None) -> Cell:
@@ -413,119 +472,122 @@ def title_cell(s: Sheet, item: Item, detail: str | None = None) -> Cell:
         title=item.title,
         detail=detail,
         link=s.link(item),
-        editable=True,
-        picker=Picker(kind="text", write=Write(route="item", field="title")),
     )
 
 
 def doer_cell(s: Sheet, item: Item) -> Cell:
     """Who does a task: its doer, with the doer's trade; "Nobody yet" without one."""
     party = s.read.parties.get(item.doer_party_id) if item.doer_party_id else None
-    picker = Picker(
-        kind="party",
-        pickers_key="parties",
-        write=Write(route="item", field="doer_party_id"),
-    )
+    picker = party_picker(Write(route="item", field="doer_party_id"))
     if party is None:
-        return Cell(text=NOBODY, tone=_MUTED, editable=True, picker=picker)
-    return evolve(party_cell(s, party.id, party.trade), editable=True, picker=picker)
+        return Cell(text=NOBODY, tone=_MUTED, picker=picker)
+    return evolve(party_cell(s, party.id, party.trade), picker=picker)
 
 
 def decides_cell(s: Sheet, decision: Item) -> Cell:
     """Who decides a decision, by its rule: one of us, both, or either."""
     rule = decision.decided_by
     if rule == BOTH:
-        return Cell(text=DECIDERS[BOTH], value=BOTH, avatar=s.both_avatar("+"))
-    if rule is None or rule == NOT_RECORDED:
-        return Cell(text=DECIDERS[EITHER], value=rule, avatar=s.both_avatar("/"))
-    return person_cell(s, UUID(rule))
+        cell = Cell(text=DECIDERS[BOTH], value=BOTH, avatar=s.both_avatar("+"))
+    elif rule is None or rule == NOT_RECORDED:
+        cell = Cell(text=DECIDERS[EITHER], value=rule, avatar=s.both_avatar("/"))
+    else:
+        cell = person_cell(s, UUID(rule))
+    choices = (
+        *s.people_choices,
+        Choice(BOTH, DECIDERS[BOTH]),
+        Choice(None, DECIDERS[EITHER]),
+    )
+    return evolve(cell, picker=menu("decided_by", choices))
 
 
 def owner_cell(s: Sheet, item: Item) -> Cell:
-    """The item's owner (``owner_of``), editable on a project or decision, with the
-    item it comes from when that is not the item itself ("from the project")."""
+    """The item's owner (``owner_of``), edited on a project or decision, with the item
+    it comes from when that is not the item itself ("from the project"). Its value is the
+    item's own owner, so one it takes from above can be made its own. No one owns it only
+    where its status allows that."""
     source = owner_source(item, s.read.items)
-    own = item.type in {"project", "decision"}
-    picker = (
-        Picker(
-            kind="party",
-            pickers_key="people",
-            write=Write(route="item", field="owner_person_id"),
-        )
-        if own
-        else None
-    )
+    picker = None
+    if item.type in {"project", "decision"}:
+        none = (Choice(None, NO_ONE),) if item.status in OWNERLESS_STATUSES else ()
+        picker = menu("owner_person_id", (*s.people_choices, *none))
     if source is None or source.owner_person_id is None:
-        return Cell(editable=own, picker=picker)
+        return Cell(picker=picker)
     return evolve(
         person_cell(s, source.owner_person_id),
+        value=str(item.owner_person_id) if item.owner_person_id else None,
         detail=None if source is item else f"from the {source.type}",
-        editable=own,
         picker=picker,
     )
 
 
 def due_cell(s: Sheet, item: Item) -> Cell:
     """A task's next date (``Words.next_date``), late once passed; it is edited as
-    the date it is, a firm due not at all (it names who set it). With none, the
-    cell sets the finish."""
+    the date it is. With none, the cell sets the finish."""
     found = s.words.next_date(item)
-    if found is not None and item.firm_due == found[1] and found[0] == "Due":
-        return day_cell(found[1], s.today, late=passed(s, item, found[1]))
-    detail, kind = _NEXT_DATE_WORDS[found[0]] if found else (None, "finish")
-    cell = (
-        day_cell(found[1], s.today, late=passed(s, item, found[1]), detail=detail)
-        if found
-        else Cell()
-    )
+    if found is None:
+        return Cell(picker=item_date_picker("finish", s.date_of(item, "finish")))
+    words, day = found
+    if item.firm_due == day and words == "Due":
+        return firm_due_cell(s, item)
+    detail, kind = _NEXT_DATE_WORDS[words]
     return evolve(
-        cell,
-        editable=True,
-        picker=Picker(
-            kind="date",
-            write=Write(route="item_date", date_kind=kind),
-            why_required=True,
-            source_required=True,
-        ),
+        day_cell(day, s.today, late=passed(s, item, day), detail=detail),
+        picker=item_date_picker(kind, s.date_of(item, kind)),
     )
 
 
-def passed(s: Sheet, item: Item, day: date) -> bool:
+def passed(s: Sheet, item: Item, day: date | None) -> bool:
     """Whether a day of an open item passed: the one lateness rule of the cells."""
-    return day < s.today and item.status in UNFINISHED_STATUSES
+    return day is not None and day < s.today and item.status in UNFINISHED_STATUSES
 
 
 def target_cell(s: Sheet, item: Item) -> Cell:
-    """A project's target, a date on the item: moving it needs a why."""
-    cell = day_cell(
-        item.target,
-        s.today,
-        late=item.target is not None and passed(s, item, item.target),
-    )
+    """The item's target."""
     return evolve(
-        cell,
-        editable=True,
-        picker=Picker(
-            kind="date",
-            write=Write(route="item", field="target"),
-            why_required=True,
-        ),
+        day_cell(item.target, s.today, late=passed(s, item, item.target)),
+        picker=date_picker("target", item.target),
     )
 
 
 def decide_by_cell(s: Sheet, decision: Item) -> Cell:
+    """The day a decision is due: the first of its target and what needs the choice. It
+    is edited as the target."""
     day = s.read.views[decision.id].decide_by
-    return day_cell(day, s.today, late=day is not None and passed(s, decision, day))
+    return evolve(
+        day_cell(day, s.today, late=passed(s, decision, day)),
+        value=decision.target.isoformat() if decision.target else None,
+        picker=date_picker("target", decision.target),
+    )
 
 
 def firm_due_cell(s: Sheet, item: Item) -> Cell:
-    if item.firm_due is None:
-        return Cell()
+    """A date someone outside set, with who set it: a first one asks who, and clearing
+    it clears them."""
     setter = party_name(s.read, item.firm_due_set_by_party_id)
     return evolve(
         day_cell(item.firm_due, s.today, late=passed(s, item, item.firm_due)),
-        title=f"Set by {setter}",
+        title=f"{SET_BY} {setter}" if setter else None,
+        picker=evolve(
+            date_picker("firm_due", item.firm_due),
+            write=Write(route="item", field="firm_due", also_clear={_SETTER: None}),
+            next=LabelledPicker(label=SET_BY, picker=_setter_picker())
+            if item.firm_due is None
+            else None,
+        ),
     )
+
+
+def set_by_cell(s: Sheet, item: Item) -> Cell:
+    """Who set the firm due; edited while there is one."""
+    return evolve(
+        party_cell(s, item.firm_due_set_by_party_id),
+        picker=_setter_picker() if item.firm_due else None,
+    )
+
+
+def _setter_picker() -> Picker:
+    return party_picker(Write(route="item", field=_SETTER), none=False)
 
 
 def waits_cell(s: Sheet, item: Item, who: UUID | None) -> Cell:
@@ -561,8 +623,76 @@ def ask_parts(
     return party, f"asked {day}" if day else None
 
 
+def waiting_on_cell(s: Sheet, item: Item) -> Cell:
+    """The party the item waits on. A first wait is asked today; ending it clears its
+    days."""
+    waiting = item.waiting_on_party_id is not None
+    write = Write(
+        route="item",
+        field="waiting_on_party_id",
+        also={} if waiting else {"asked_on": s.today.isoformat()},
+        also_clear={"asked_on": None, "expect_by": None},
+    )
+    return evolve(party_cell(s, item.waiting_on_party_id), picker=party_picker(write))
+
+
+def wait_day_cell(
+    s: Sheet, item: Item, field: Literal["asked_on", "expect_by"], *, late: bool = False
+) -> Cell:
+    """The day a wait was asked, which a wait always has, or its answer is expected;
+    edited while the item waits."""
+    day = item.asked_on if field == "asked_on" else item.expect_by
+    waiting = item.waiting_on_party_id is not None
+    return evolve(
+        day_cell(day, s.today, late=late),
+        picker=date_picker(
+            field, day, nullable=field == "expect_by", past=field == "asked_on"
+        )
+        if waiting
+        else None,
+    )
+
+
+def own_date_cell(s: Sheet, item: Item, kind: DateKind) -> Cell:
+    """One of the item's dates, with its source."""
+    found = s.date_of(item, kind)
+    return evolve(
+        day_cell(
+            found.value if found else None,
+            s.today,
+            detail=found.source or None if found else None,
+        ),
+        picker=item_date_picker(kind, found),
+    )
+
+
+def lead_time_cell(item: Item) -> Cell:
+    days = item.lead_time_days
+    return Cell(
+        text=None if days is None else str(days),
+        value=days,
+        picker=text_picker("lead_time_days", nullable=True),
+    )
+
+
+def is_open_step(s: Sheet, item: Item) -> bool:
+    """Whether the item is directly under its project with something left to do or
+    decide: it can be ordered among the project's steps, or put in another project."""
+    parent = s.read.items.get(item.parent_id) if item.parent_id else None
+    return parent is not None and parent.type == "project" and not is_settled(item)
+
+
 def project_cell(s: Sheet, item: Item) -> Cell:
-    return item_cell(s, s.project(item))
+    """The item's project; edited on a step of it (``is_open_step``)."""
+    cell = item_cell(s, s.project(item))
+    if not is_open_step(s, item):
+        return cell
+    return evolve(
+        cell,
+        picker=Picker(
+            kind="search", pickers_key="projects", write=Write(route="parent")
+        ),
+    )
 
 
 def at_cell(s: Sheet, at: datetime | None) -> Cell:
@@ -662,14 +792,9 @@ def priority_cell(project: Item) -> Cell:
     return Cell(
         text=PRIORITY_LABELS[project.priority] if project.priority else None,
         value=project.priority,
-        editable=True,
-        picker=Picker(
-            kind="priority",
-            write=Write(route="item", field="priority"),
-            choices=(
-                *starmap(Choice, PRIORITY_LABELS.items()),
-                Choice(None, "No priority"),
-            ),
+        picker=menu(
+            "priority",
+            (*_choices(PRIORITY_LABELS), Choice(None, NO_PRIORITY)),
         ),
     )
 
@@ -741,4 +866,29 @@ def decided_cell(s: Sheet, decision: Item) -> Cell:
 
 
 def pick_cell(decision: Item) -> Cell:
-    return Cell(text=PICK_LABELS.get(decision.pick or ""), value=decision.pick)
+    return Cell(
+        text=PICK_LABELS[decision.pick] if decision.pick else None,
+        value=decision.pick,
+        picker=menu("pick", _choices(PICK_LABELS)),
+    )
+
+
+def fallback_cell(decision: Item, options: Sequence[Item]) -> Cell:
+    """The option a decision falls back to, among its ``options``. One with a firm due
+    always has one."""
+    found = next((o for o in options if o.id == decision.fallback_option_id), None)
+    none = () if decision.firm_due else (Choice(None, "None"),)
+    return Cell(
+        text=found.title if found else None,
+        value=str(found.id) if found else None,
+        picker=menu(
+            "fallback_option_id",
+            (*(Choice(str(o.id), o.title) for o in options), *none),
+        )
+        if options
+        else None,
+    )
+
+
+def _choices[K: str](labels: Mapping[K, str]) -> list[Choice]:
+    return list(starmap(Choice, labels.items()))

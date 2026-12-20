@@ -5,14 +5,14 @@ from datetime import date, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.application.use_cases.home.first_view import Line
 from src.application.use_cases.home.history import History
 from src.application.use_cases.home.notices import NewItem
 from src.domain.entities.home import (
     POSITION_MAX,
-    DateKind,
+    Change,
     ItemStatus,
     ItemType,
     PartyKind,
@@ -26,13 +26,6 @@ from src.interface.api.schemas.home_export import ChangeFields
 from src.interface.api.schemas.types import Response
 
 # --- Reads ---------------------------------------------------------------
-
-
-class ItemDateResponse(Response):
-    kind: DateKind
-    value: date | None
-    source: str
-    confirmed_on: date | None
 
 
 class PartyResponse(Response):
@@ -94,11 +87,13 @@ class _Why(BaseModel):
     why: str = Field(min_length=1, max_length=1000)
 
 
-class ItemValues(BaseModel):
-    """An item's values a form edits, with no limits: what is stored is read back as
-    it is."""
+class ItemFields(BaseModel):
+    """An item's fields a person may set, within their limits; only those sent change.
+    Any other field is refused."""
 
-    title: str | None = None
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=300)
     status: ItemStatus | None = None
     owner_person_id: UUID | None = None
     doer_party_id: UUID | None = None
@@ -108,7 +103,7 @@ class ItemValues(BaseModel):
     target: date | None = None
     firm_due: date | None = None
     firm_due_set_by_party_id: UUID | None = None
-    lead_time_days: int | None = None
+    lead_time_days: int | None = Field(default=None, ge=0)
     area_key: str | None = None
     shared_with: SharedWith | None = None
     notes: str | None = None
@@ -118,18 +113,13 @@ class ItemValues(BaseModel):
     fallback_option_id: UUID | None = None
     phase_id: UUID | None = None
     priority: Priority | None = None
-    position: int | None = None
-
-
-class ItemFields(ItemValues):
-    """Fields a form may set, within their limits; only those sent change. Any other
-    field is refused."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    title: str | None = Field(default=None, min_length=1, max_length=300)
-    lead_time_days: int | None = Field(default=None, ge=0)
     position: int | None = Field(default=None, ge=0, le=POSITION_MAX)
+
+    @field_validator("notes")
+    @classmethod
+    def _no_notes(cls, notes: str | None) -> str:
+        """Null notes are none, which an item stores as an empty text."""
+        return notes or ""
 
 
 class CreateItemRequest(_Why):
@@ -206,6 +196,8 @@ class SetDateRequest(_Why):
     value: date | None
     source: str = Field(min_length=1, max_length=500)
     confirmed_on: date | None = None
+    # The value the person read, kept beside the change.
+    expect: str | None = None
 
 
 class ItemPlaceRequest(_Why):
@@ -256,14 +248,15 @@ class UpdatePlaceRequest(_Why):
 
 
 class WriteResponse(BaseModel):
-    """``change_id``: the change the undo route takes to undo the write; null when the
-    write changed nothing."""
+    """``id``: the record written. ``change_id``: the change the undo route takes to undo
+    the write; null when the write changed nothing."""
 
+    id: UUID
     change_id: UUID | None
 
-
-class UpdateItemResponse(WriteResponse):
-    id: UUID
+    @classmethod
+    def of(cls, record_id: UUID, change: Change | None) -> Self:
+        return cls(id=record_id, change_id=change.id if change else None)
 
 
 class UndoResponse(BaseModel):

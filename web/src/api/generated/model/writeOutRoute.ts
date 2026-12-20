@@ -11,4 +11,5 @@ export type WriteOutRoute = typeof WriteOutRoute[keyof typeof WriteOutRoute];
 export const WriteOutRoute = {
   item: 'item',
   item_date: 'item_date',
+  parent: 'parent',
 } as const;

@@ -10,6 +10,31 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.4]
+
+### Added
+
+- Edit where you read. Status, who, owner, dates, project, phase, priority, notes, and every other field of a project, task, or decision change in place: in their cell in the table, and in their field in the panel, on the record's page, and on a phone. A pick saves at once. A text saves with Enter, Tab, or leaving it, the browser's Back included, and Escape brings it back. Every change has an Undo, and nothing on the page moves while you edit. Cmd+Z or Ctrl+Z runs it, and takes back your typing in a text you have begun to change.
+- A title is renamed in its record's header. In a table, a click on a title still opens the record.
+- A record has "Show details", with its empty fields that few use: a firm due, a start, a lead time. Notes and what open work waits on always show.
+- A date can be typed as "Dec 22" or "12/22", with a year or without one. With none it is the next such day, or the last one for the day a wait was asked or work started.
+- A date you pick or type and then leave without its why, source, or who set it is not saved, and a message says what is missing.
+- Undo for your own change to a date, a person or firm, or a place.
+
+### Changed
+
+- A click on a table cell that can be edited opens its editor. The title and every other cell open the row.
+- Moving or clearing a date asks why in the date's own editor. A first date asks no why.
+- "Chased today" is one press. It also clears an expected day that has passed.
+- A task's record shows its finish date once, as Due.
+- A record's page shows its facts in even columns, so a change to one moves no other.
+- A title or a lead time the server cannot take is refused in plain words.
+- For agents and the sync job: the change log can hold an undone change of a person's to a date, a party, or a place. `docs/ext-api.md` lists this under "Before and after v1.20.4".
+
+### Removed
+
+- Change and Dates on a project, task, or decision. No dialog edits a field that is edited in place.
+
 ## [1.20.3] - 2026-12-20
 
 ### Added

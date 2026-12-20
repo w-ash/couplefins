@@ -177,7 +177,6 @@ if TYPE_CHECKING:
         ActionOut,
         ColumnOut,
         GroupOut,
-        ItemFormOut,
         ListResponse,
         OptionOut,
         PageCountOut,
@@ -191,11 +190,13 @@ if TYPE_CHECKING:
 
     for read in (Write, WriteOut):
         read.date_kind
+        read.also_clear
     for read in (Picker, PickerOut):
         read.choices
         read.pickers_key
         read.why_required
         read.source_required
+        read.next
     for read in (Action, ActionOut):
         read.target_id
         read.defaults
@@ -219,6 +220,6 @@ if TYPE_CHECKING:
         read.placements
     for read in (OptionLine, OptionOut):
         read.work_words
-    for form in (ItemFormOut, PartyFormOut, PlaceFormOut):
+    for form in (PartyFormOut, PlaceFormOut):
         form.form_kind
     _Words.regex  # Starlette matches a path part by it

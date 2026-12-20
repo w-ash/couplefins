@@ -600,6 +600,15 @@ endpoint:
   then when they were added). It recorded no change, so `GET /home/version` did not move:
   fetch the export once after the deploy.
 
+Before and after v1.20.4, for the authors of the sync job and the agents on this
+endpoint: no route, scope, tool, input, reply key, or annotation changed. The change log,
+which the export carries, can hold two new things:
+
+- A person's own change to a date, a party, or a place can have state `undone`, followed by
+  the change that reverses it (`reverses_change_id`), as a person's change to an item could
+  since v1.20.3.
+- A chase made with one press has the why `Chased today`.
+
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,
 `on_hold`, `done`, and `dropped`, and a new item starts `proposed`, `open`, or `on_hold`

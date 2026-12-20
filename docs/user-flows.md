@@ -809,7 +809,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 - Given `/work/decisions/:id`, then it leads with the question, its decide-by, who decides, and what we know, then its options as cards headed "Choose one" or "Choose any", each with the work it turns on and the fallback marked (v1.20.0: `/work/decisions/:id` is `/home/decisions/:id`) (v1.20.2: the options are a list, each with its work under it, picked by a radio button or a check box, and "Pick" is one of the decision's fields; the page draws no tree of the options and their work, since the list already shows both)
 - Given a decision, then it shows one date, its decide-by, and the same date on every page: the earliest of its own date, its firm due, and what the work after it needs (component test)
-- Given a decision, then it offers one action at a time: Yes and No while it is Proposed, "Record a choice" while it is open, "Confirm" when the other chose; changing it, adding an option, and reopening it wait in More (v1.20.2: "Record a choice" reads "Choose", and stays off until an option is picked)
+- Given a decision, then it offers one action at a time: Yes and No while it is Proposed, "Record a choice" while it is open, "Confirm" when the other chose; changing it, adding an option, and reopening it wait in More (v1.20.2: "Record a choice" reads "Choose", and stays off until an option is picked) (v1.20.4: More has no Change: each field changes where it is read)
 - Given I pick an option card (one, or any for a pick-any decision), choose "Record a choice", and write a why, when I record the choice, then the chosen option's work turns on and the other options and their work drop, in one write
 - Given a choice is recorded, then the decision's history shows the chooser and the why
 - Given the choice cannot be recorded without a why, then "Record the choice" stays disabled until one is written
@@ -819,7 +819,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 **US-WORK-5** (v1.17.5): As a partner, I want forms to add and change items, so that a change lands on the page, final at once.
 
 - Given a project page, when I add a task or a decision, or change an item's title, status, owner or doer, waits, target, firm due, lead time, or notes, then the change saves at once; a form is a dialog on a laptop and a bottom sheet on a phone (v1.20.4: a field changes in place, not in a form)
-- Given I move a date (a dated field, or a start, finish, booked, or started date with its source), then the form asks why and cannot be saved without one
+- Given I move a date (a dated field, or a start, finish, booked, or started date with its source), then the form asks why and cannot be saved without one (v1.20.4: the date's own editor asks, and only when it moves or clears a date already set; with no why, nothing is saved)
 - Given a change the rules refuse, such as a firm due without who set it, then the form shows the reason in plain words; a loop through blockers names no refs (loop: component test)
 - Given an item, when I add or end a blocker or a place, then the project page shows it
 
@@ -959,7 +959,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 - Given a decision, then it is visibly not a task
 - Given a table, then its groups fold, each with a count, and its fixed views show as tabs, each with a count
 - Given a table, then it has search, filter, group by, hidden columns, resized columns, compact or comfortable rows, a sticky header, and an Add row at the foot of each group (v1.20.2: of each group a new row can join)
-- Given a table cell, when I click it, then its row opens in the panel; a related record (the project, the firm, the place, what it waits on) opens from the panel's fields, never from a cell (v1.20.2)
+- Given a table cell, when I click it, then its row opens in the panel; a related record (the project, the firm, the place, what it waits on) opens from the panel's fields, never from a cell (v1.20.2) (v1.20.4: a click on a cell that can be edited opens its editor; the title and every other cell open the row)
 - Given Home at 1440x900 or 1920x1080, then the page has no centered max width: wider screens show more columns, not wider margins
 - Given Tasks, then it has a By date view
 
@@ -989,10 +989,14 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 
 **US-HOME-8** (v1.20.4): As a partner, I want to edit where I read, so that an everyday change takes a moment and not a dialog.
 
-- Given a field in a cell, the panel, or a record page, when I change it, then it saves there
+- Given a field in a cell, the panel, or a record page, when I change it, then it saves there (a pick saves at once; a text saves with Enter, Tab, or leaving it, the browser's Back included; Escape cancels)
+- Given I typed or picked something and leave before it can be saved, then a message says what is missing and that it was not saved; after Escape, or with nothing typed or picked, no message shows
+- Given a text field with nothing typed since its last save, when I press Cmd+Z or Ctrl+Z, then the last change is undone; once I type, the key takes back my typing
+- Given an editor opens, is used, or closes, then nothing else on the page moves, and a save moves no neighbour
+- Given a record, then its empty fields that few use wait behind "Show details", on every width; its notes, and what an open task or decision waits on, always show
 - Given a record open in the panel, on its page, or on the phone, when I click its title and change it, then it saves there, with Undo; in the table, a click on a title opens the record
 - Given any field Home shows, when I look for how to change it, then there is one editor, in place, and no dialog also edits it
-- Given I move a date, then the picker asks why, and Save stays off until there is a why
+- Given I move or clear a date, then the picker asks why, and nothing is saved until there is a why; there is no Save button: a day, Enter, or leaving the picker saves once every part is there. A first date asks no why. "Dec 22", "12/22", and YYYY-MM-DD are taken; with no year, it is the next such day, or the last one for Asked and Started; the message names the year when it is not this one
 - Given I select rows, then a bulk bar offers status, who, due, move to project, and "Merge into…"; given I use it, then every selected row changes in one write, and one Undo puts them all back (deferred: no row selection, bulk bar, or merge until the maintainer asks for them)
 - Given the grid, then the keyboard moves through its cells (deferred: Tab and Enter reach every control; arrow keys through the cells wait until the maintainer asks for them)
 

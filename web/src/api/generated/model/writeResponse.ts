@@ -6,9 +6,10 @@
  */
 
 /**
- * ``change_id``: the change the undo route takes to undo the write; null when the
- * write changed nothing.
+ * ``id``: the record written. ``change_id``: the change the undo route takes to undo
+ * the write; null when the write changed nothing.
  */
 export interface WriteResponse {
+  id: string;
   change_id: string | null;
 }

@@ -20,6 +20,7 @@ import {
   request,
   test,
 } from "@playwright/test";
+import type { FakeHome } from "../src/dev/home-api";
 
 export const API = process.env.E2E_API_URL ?? "http://localhost:8021";
 const PASSWORD = "password";
@@ -332,11 +333,10 @@ export function recordPanel(page: Page): Locator {
   return page.getByRole("complementary", { name: "Details" });
 }
 
-/** Opens a row's record in the panel by a click on the row, away from its controls. */
+/** Opens a row's record in the panel by a click on the row, in its title cell beside the link. */
 export async function openRow(page: Page, title: string) {
   await homeRow(page, title)
-    .locator("td")
-    .last()
+    .locator("th[scope=row]")
     .click({ position: { x: 2, y: 2 } });
   await expect(recordPanel(page).getByRole("heading", { level: 2 })).toHaveText(
     title,
@@ -542,5 +542,147 @@ export async function expectInPlace(
       ["a row's title", "the heading of an empty list"],
       `${name}: focus moved`,
     ).toContain(left);
+  }
+}
+
+// -- An edit that moves nothing --
+
+/** Everything in view that an edit must leave where it is: each element's box, by what it is. */
+interface Places {
+  boxes: Record<string, string>;
+  scrollers: string[];
+}
+
+/** The boxes, scrollers and window scroll of the page as it stands, less the toast and any layer. */
+function placesOf(cell: Element): Places {
+  const WATCHED =
+    "main, aside, table, thead tr, thead th, tr[data-row-id], tr[data-row-id] > *, tr[data-group-key], th[scope=rowgroup], li[data-row-id], section, h1, h2, h3, dt, dd, dl, header, nav, [data-home-pane], button[aria-expanded]";
+  const shown = [...document.querySelectorAll<HTMLElement>(WATCHED)].filter(
+    (el) => {
+      const box = el.getBoundingClientRect();
+      return (
+        !cell.contains(el) &&
+        !el.closest(
+          'dialog, body > [role="menu"], body > [role="dialog"], body > [role="listbox"]',
+        ) &&
+        box.height > 0 &&
+        box.bottom > 0 &&
+        box.top < window.innerHeight
+      );
+    },
+  );
+  const boxes: Places["boxes"] = {};
+  const seen = new Map<string, number>();
+  for (const el of [cell, ...shown]) {
+    const own =
+      el === cell
+        ? "the cell"
+        : `${el.tagName.toLowerCase()} ${el.getAttribute("data-row-id") ?? el.closest("[data-row-id]")?.getAttribute("data-row-id") ?? el.id ?? ""}`;
+    const at = seen.get(own) ?? 0;
+    seen.set(own, at + 1);
+    const { x, y, width, height } = el.getBoundingClientRect();
+    boxes[`${own} ${at}`] = `${x},${y} ${width}x${height}`;
+  }
+  const scrollers = [...document.querySelectorAll<HTMLElement>("*")]
+    .filter(
+      (el) =>
+        /auto|scroll/.test(getComputedStyle(el).overflowY) &&
+        el.tagName !== "TEXTAREA" &&
+        !el.closest('dialog, [role="menu"], [role="dialog"], [role="listbox"]'),
+    )
+    .map(
+      (el) =>
+        `${el.tagName} ${el.scrollTop} ${el.clientWidth} ${el.scrollHeight}`,
+    );
+  scrollers.push(`window ${window.scrollX},${window.scrollY}`);
+  return { boxes, scrollers };
+}
+
+/** A named step of an edit. */
+export type Step = [name: string, act: () => Promise<unknown>];
+
+/**
+ * Runs an edit's steps and checks, with no tolerance, that none moved anything: after
+ * each, the box of `cell` and of every row, header, field, heading, section and table in
+ * view, the panel's box, each scroller's scroll and size, and the window's scroll are as
+ * they were before the first. Nor may the browser report a layout shift whose source is
+ * outside the cell and the toast, one right after input included. It reports none of a few
+ * px, so one that small that comes and goes within a step is not seen.
+ */
+export async function expectStill(page: Page, cell: Locator, steps: Step[]) {
+  const node = await cell.elementHandle();
+  if (!node) throw new Error("There is no cell to edit");
+  await node.evaluate((el) => {
+    const w = window as unknown as {
+      shifts: string[];
+      shiftsOf?: PerformanceObserver;
+    };
+    w.shifts = [];
+    // Another cell's, from a call before.
+    w.shiftsOf?.disconnect();
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const { sources } = entry as PerformanceEntry & {
+          sources: { node: Node | null }[];
+        };
+        for (const { node } of sources) {
+          const at = node instanceof Element ? node : node?.parentElement;
+          if (!at || el.contains(at)) continue;
+          if (at.closest('[role="status"], .toast-enter')) continue;
+          // A layer places itself before it first shows.
+          if (
+            at.closest('dialog, body > [role="menu"], body > [role="dialog"]')
+          )
+            continue;
+          w.shifts.push(at.outerHTML.slice(0, 160));
+        }
+      }
+    });
+    observer.observe({ type: "layout-shift", buffered: false });
+    w.shiftsOf = observer;
+  });
+  const before = await node.evaluate(placesOf);
+  for (const [name, act] of steps) {
+    await act();
+    // Two frames, so what the step drew is laid out.
+    await page.evaluate(
+      () =>
+        new Promise((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(r)),
+        ),
+    );
+    const after = await node.evaluate(placesOf);
+    expect(after.boxes, `${name}: a box moved`).toEqual(before.boxes);
+    expect(after.scrollers, `${name}: a scroller moved`).toEqual(
+      before.scrollers,
+    );
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { shifts: string[] }).shifts,
+      ),
+      `${name}: a layout shift`,
+    ).toEqual([]);
+  }
+}
+
+/** What a test asks of the fixture route's house (`src/dev/home-api.ts`). */
+export const fakeHome = {
+  refuse: (page: Page, value: string, words: string) =>
+    page.evaluate(
+      ([value, words]) => window.fakeHome.refuse(value, words),
+      [value, words],
+    ),
+  slow: (page: Page, ms: number) =>
+    page.evaluate((ms) => window.fakeHome.slow(ms), ms),
+  change: (page: Page, id: string, values: Parameters<FakeHome["change"]>[1]) =>
+    page.evaluate(([id, values]) => window.fakeHome.change(id, values), [
+      id,
+      values,
+    ] as const),
+  writes: (page: Page) => page.evaluate(() => window.fakeHome.writes),
+};
+declare global {
+  interface Window {
+    fakeHome: FakeHome;
   }
 }

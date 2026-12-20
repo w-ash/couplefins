@@ -333,7 +333,10 @@ function PhoneRow({ row, moves }: { row: RowOut; moves: boolean }) {
               </span>
             )}
             {buttons &&
-              renderCell(cells.actions, row, "table", { kind: "actions" })}
+              renderCell(cells.actions, row, "table", {
+                kind: "actions",
+                label: "",
+              })}
             {moves && (
               <MoveMenu
                 row={row}

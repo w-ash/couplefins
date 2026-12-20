@@ -12,8 +12,8 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { RecordResponse } from "@/api/generated/model";
 import { UndoToastProvider } from "@/components/UndoToast";
+import { IDS } from "@/test/home/items";
 import {
-  IDS,
   LONG_NOTES,
   projectRecord,
   taskRecord,
@@ -226,8 +226,8 @@ describe("RecordPanel", () => {
 
   it("keeps a record's unfolded notes through its refetch, and folds the next record's", async () => {
     const other = taskRecord({ id: IDS.attic, title: "Seal the attic" });
-    const long = taskRecord({ notes: LONG_NOTES });
-    serve([long, { ...other, notes: LONG_NOTES }]);
+    const long = taskRecord({}, { notes: LONG_NOTES });
+    serve([long, { ...other, notes: long.notes }]);
     const { client, show } = setup();
     await heading(long.title);
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
@@ -240,7 +240,7 @@ describe("RecordPanel", () => {
 
     client.setQueryData(recordKey({ kind: "task", id: IDS.attic }), {
       ...other,
-      notes: LONG_NOTES,
+      notes: long.notes,
     });
     show({ kind: "task", id: IDS.attic });
     await heading(other.title);
@@ -309,7 +309,7 @@ describe("RecordPanel", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Change", "Dates", "Comes after and places"]);
+    ).toEqual(["Comes after and places"]);
   });
 
   it("shows a proposal's Yes and No as its one answer pair", async () => {
@@ -332,7 +332,7 @@ describe("RecordPanel", () => {
       done: true,
       actions: [
         { key: "reopen", label: "Reopen" },
-        { key: "change", label: "Change" },
+        { key: "links", label: "Comes after and places" },
       ],
     });
     serve([done]);
@@ -343,7 +343,7 @@ describe("RecordPanel", () => {
       within(await screen.findByRole("menu"))
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Reopen", "Change"]);
+    ).toEqual(["Reopen", "Comes after and places"]);
   });
 
   it("never offers the circle for a record the read sends no toggle for", async () => {
@@ -357,13 +357,7 @@ describe("RecordPanel", () => {
   });
 
   it("links a field's record, and shows a dash for an empty field", async () => {
-    serve([
-      taskRecord({
-        fields: taskRecord().fields.map((f) =>
-          f.key === "due" ? { ...f, cell: { editable: true } } : f,
-        ),
-      }),
-    ]);
+    serve([taskRecord({}, { dates: {} })]);
     setup();
     await heading(taskRecord().title);
     const project = within(

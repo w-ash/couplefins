@@ -103,14 +103,12 @@ export function Select({
   hint,
   value,
   onChange,
-  disabled,
   children,
 }: {
   label: string;
   hint?: ReactNode;
   value: string;
   onChange: (value: string) => void;
-  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -118,7 +116,6 @@ export function Select({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
         className={cn("w-full", selectInputClass)}
       >
         {children}
@@ -162,15 +159,13 @@ export function NamedOptions({
   ));
 }
 
-/** One option per key of a label map, or per key in `keys`, in order. */
+/** One option per key of a label map, in its order. */
 export function LabelOptions<K extends string>({
   labels,
-  keys = Object.keys(labels) as K[],
 }: {
   labels: Record<K, string>;
-  keys?: readonly K[];
 }) {
-  return keys.map((k) => (
+  return (Object.keys(labels) as K[]).map((k) => (
     <option key={k} value={k}>
       {labels[k]}
     </option>

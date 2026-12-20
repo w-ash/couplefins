@@ -80,15 +80,25 @@ async def _handle_unhandled_error(_: Request, exc: Exception) -> JSONResponse:
 _ERRORS = TypeAdapter(list[ErrorDetails])
 
 
+def _problem(error: ErrorDetails) -> str:
+    """What is wrong with a request, as "path: reason"; in plain words alone where a
+    person types the value: an item's title and its lead time."""
+    match error["loc"][-1], error["type"]:
+        case "title", "string_too_long":
+            most = error.get("ctx", {}).get("max_length")
+            return f"A title has at most {most} characters"
+        case "lead_time_days", _:
+            return "Lead time is a whole number of days, 0 or more"
+        case _:
+            path = ".".join(str(part) for part in error["loc"][1:])
+            return f"{path or error['loc'][0]}: {error['msg']}"
+
+
 async def _handle_request_validation(
     _: Request, exc: RequestValidationError
 ) -> Response:
     """Answer a request that fails its schema in the app's error shape."""
-    problems = (
-        f"{'.'.join(str(part) for part in error['loc'][1:]) or error['loc'][0]}: "
-        f"{error['msg']}"
-        for error in _ERRORS.validate_python(exc.errors())
-    )
+    problems = map(_problem, _ERRORS.validate_python(exc.errors()))
     return _error_response(422, "VALIDATION_ERROR", "; ".join(problems))
 
 

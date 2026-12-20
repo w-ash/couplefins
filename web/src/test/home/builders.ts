@@ -25,7 +25,32 @@ import type {
   Tone,
   ViewOut,
 } from "@/api/generated/model";
-import { avatarOf, doneToggle, IDS, type Who } from "./record-builders";
+import {
+  avatarOf,
+  BARE,
+  dayOfWords,
+  decidesCell,
+  doerCell,
+  dueCell,
+  firmDueCell,
+  IDS,
+  type ItemValues,
+  idOf,
+  ownerCell,
+  PHASES,
+  partyId,
+  phaseCell,
+  phaseId,
+  priorityCell,
+  projectCell,
+  projectId,
+  recordId,
+  STATES,
+  statusCell,
+  targetCell,
+  type Who,
+} from "./items";
+import { doneToggle } from "./record-builders";
 
 /** Rows per page of a list read. */
 export const PAGE_SIZE = 100;
@@ -118,17 +143,6 @@ const desc = (key: string, label: string): SortOut => ({
 
 // -- The invented house --
 
-/** Phases, in order, with their color and dates; Move-in is now. */
-const PHASES: Record<string, { color: Color; dates: string }> = {
-  Close: { color: "chart-0", dates: "Nov 1 – Nov 30" },
-  "Move-in": { color: "chart-2", dates: "Dec 1 – Jan 15" },
-  "After the refinance": {
-    color: "chart-3",
-    dates: "Jan 16 – Mar 31",
-  },
-  "Year 1": { color: "chart-4", dates: "Apr 1 – Dec 31, 2027" },
-  Later: { color: "neutral", dates: "" },
-};
 const NOW_PHASE = "Move-in";
 
 export interface TaskSpec {
@@ -524,22 +538,6 @@ const MORE_PROJECTS = [
 
 // -- Ids, as the server keys groups and filter values --
 
-/** An invented record id, the same for the same kind and words in every read. */
-function idOf(kind: number, words: string): string {
-  let hash = 0;
-  for (const ch of words) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return `${kind}0000000-0000-4000-8000-${hash.toString(16).padStart(12, "0")}`;
-}
-/** The rows a record builder makes a record for, by title: they carry its id. */
-const RECORD_IDS: Record<string, string> = {
-  "Book a start date": IDS.task,
-  Roof: IDS.project,
-  "Which shingles go on the roof?": IDS.decision,
-};
-const recordId = (title: string, id: string) => RECORD_IDS[title] ?? id;
-const projectId = (title: string) => recordId(title, idOf(9, title));
-const phaseId = (name: string) => idOf(8, name);
-const partyId = (name: string) => idOf(7, name);
 const placeId = (name: string) => idOf(6, name);
 const numbered = (at: number) => `task-${String(at + 1).padStart(4, "0")}`;
 
@@ -656,6 +654,86 @@ let ids = 0;
 const nextId = (prefix: string) =>
   `${prefix}-${String(++ids).padStart(4, "0")}`;
 
+/** The words of a cell, with the value and the picker that edit it. */
+const edited = (
+  words: CellOut | undefined,
+  { value, picker }: CellOut,
+): CellOut => ({ ...words, value, picker });
+
+/** The stored values a task's or a project's words stand for. */
+function valuesOf(spec: {
+  status: [string, Tone];
+  who?: Who | null;
+  due?: Words;
+  firmDue?: string;
+}): ItemValues {
+  const due = typeof spec.due === "string" ? { text: spec.due } : spec.due;
+  const day = due ? dayOfWords(due.text) : null;
+  const person = { Alice: IDS.alice, Bob: IDS.bob }[spec.who ?? ""] ?? null;
+  return {
+    ...BARE,
+    status: STORED_STATUS[spec.status[0]] ?? "open",
+    doer_party_id: spec.who ? partyId(spec.who) : null,
+    owner_person_id: person,
+    decided_by: spec.who === "Both of us" ? "both" : person,
+    firm_due: spec.firmDue ? dayOfWords(spec.firmDue) : null,
+    target: day,
+    dates: day
+      ? {
+          [due?.detail === "booked" ? "booked" : "finish"]: {
+            value: day,
+            source: "Plan",
+          },
+        }
+      : {},
+  };
+}
+
+/** The cells of a row that show the item's stored values, as `values` change them. */
+export function withValues(row: RowOut, values: Partial<ItemValues>): RowOut {
+  const was = row.cells ?? {};
+  const kind = row.type as "task" | "decision" | "project";
+  const v: ItemValues = {
+    ...BARE,
+    status: (was.status?.value as ItemStatus) ?? "open",
+    target: kind === "task" ? null : ((was.due?.value as string) ?? null),
+    firm_due: (was.firm_due?.value as string) ?? null,
+    ...values,
+  };
+  const due = Object.hasOwn(values, "dates") || Object.hasOwn(values, "target");
+  const status = v.status;
+  const state: [string, Tone] =
+    STATES[status] ??
+    (was.status?.value === status
+      ? [was.status.text ?? "", was.status.tone ?? "muted"]
+      : ["Ready", "primary"]);
+  const cells: Record<string, CellOut> = {
+    ...was,
+    ...(values.title && { title: { ...was.title, text: values.title } }),
+    ...(values.status && {
+      check: { value: status },
+      status: statusCell(kind, status, state, row.has_children),
+    }),
+    ...(Object.hasOwn(values, "doer_party_id") && {
+      who: doerCell(v.doer_party_id),
+    }),
+    ...(Object.hasOwn(values, "decided_by") && {
+      who: decidesCell(v.decided_by),
+    }),
+    ...(kind === "project" &&
+      values.owner_person_id && { who: ownerCell(v, kind) }),
+    ...(Object.hasOwn(values, "firm_due") && { firm_due: firmDueCell(v) }),
+    ...(due && { due: kind === "task" ? dueCell(v) : targetCell(v) }),
+  };
+  return {
+    ...row,
+    done: status === "done",
+    toggle: toggleOf(row.id, row.type, status),
+    cells,
+    meta: metaOf(cells.status, cells.who, cells.due),
+  };
+}
+
 /** A task or decision row from its spec, keyed to its group. */
 function taskRow(
   spec: TaskSpec,
@@ -664,20 +742,24 @@ function taskRow(
 ): RowOut {
   const project = projectOf(spec.project);
   const type = spec.type ?? "task";
-  const status = STORED_STATUS[spec.status[0]] ?? "open";
+  const v = valuesOf(spec);
+  const { status } = v;
   const toggle = toggleOf(id, type, status);
   const cells: Record<string, CellOut | undefined> = {
     check: { value: status },
     title: { text: spec.title },
-    status: { text: spec.status[0], tone: spec.status[1] },
-    who: whoCell(spec.who),
-    due: cell(spec.due),
+    status: statusCell(type, status, spec.status),
+    who: edited(
+      whoCell(spec.who),
+      type === "task" ? doerCell(v.doer_party_id) : decidesCell(v.decided_by),
+    ),
+    due: edited(cell(spec.due), type === "task" ? dueCell(v) : targetCell(v)),
     waits: waitsCell(spec.waits, spec.who),
     place: cell(spec.place),
-    project: { text: spec.project },
+    project: projectCell(spec.project, spec.done),
     phase: { text: project.phase },
     owner: whoCell(project.who),
-    firm_due: cell(spec.firmDue),
+    firm_due: firmDueCell(v),
   };
   return {
     id,
@@ -1435,16 +1517,18 @@ function projectsRead(options: ListOptions): ListResponse {
   );
   const rows = built.map((p): RowOut => {
     const id = projectId(p.title);
+    const v = valuesOf(p);
+    const openWork = tasks.some((t) => t.project === p.title && !t.done);
     const cells: Record<string, CellOut | undefined> = {
       title: { text: p.title },
-      status: { text: p.status[0], tone: p.status[1] },
+      status: statusCell("project", v.status, p.status, openWork),
       health: { text: p.health[0], tone: p.health[1] },
-      who: whoCell(p.who),
-      due: cell(p.due),
+      who: edited(whoCell(p.who), ownerCell(v, "project")),
+      due: edited(cell(p.due), targetCell(v)),
       waits: cell(p.waits),
       place: cell(p.place),
-      priority: p.priority ? { text: priorityWords(p.priority) } : undefined,
-      phase: { text: p.phase },
+      priority: priorityCell(p.priority),
+      phase: phaseCell(phaseId(p.phase), "project"),
       progress: p.progress && {
         text: p.progress.join("/"),
         progress: progressOf(...p.progress),
@@ -1458,7 +1542,7 @@ function projectsRead(options: ListOptions): ListResponse {
       depth: 0,
       reorder_group: projectGroup(p.phase, p.priority),
       child_reorder_group: stepGroup(p.title),
-      has_children: tasks.some((t) => t.project === p.title && !t.done),
+      has_children: openWork,
       cells: cellsOf(cells),
       meta: metaOf(cells.status, cells.who, cells.due),
     };

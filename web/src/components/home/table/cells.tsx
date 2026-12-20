@@ -21,14 +21,13 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { INSET_FOCUS } from "@/lib/input-styles";
+import { type CellFrame, Editor } from "../edit/Editor";
 import { BusyButton } from "../record/RecordActions";
 import { RecordLinkText } from "../record/RecordLinkText";
 import { isPlainClick } from "../record/record";
+import type { RecordRef } from "../record/useRecordWrite";
 import { DoneCircle } from "./DoneCircle";
 import type { RowMover } from "./useMoves";
-
-/** Where a cell renders: one line in a table row, or a wrapping value in a record's field. */
-type CellFrame = "table" | "field";
 
 /** What a cell's controls do, given by the list around it. */
 export interface CellActions {
@@ -76,7 +75,7 @@ export const ROW_TITLES =
   "[data-row-id] [data-row-title], li[data-row-id] > a[href]";
 
 /** A row's controls, whose presses are their own. */
-export const ROW_CONTROLS = "a, button, input";
+export const ROW_CONTROLS = "a, button, input, textarea";
 
 /** The row's title, as the object in its controls' names and its writes' subject. */
 export function rowTitle(row: RowOut): string {
@@ -96,8 +95,9 @@ function Detail({ cell }: { cell: CellOut }) {
 }
 
 /**
- * A cell's words and its detail. In a table one line that cuts at its end; in a field
- * they wrap after the cell's avatar, and linked words open their record.
+ * A cell's words and its detail. In a table one line that cuts at its end; in a record
+ * after the cell's avatar, with linked words that open their record: wrapping in a field,
+ * and one line that cuts in a fact.
  */
 function Words({
   cell,
@@ -117,13 +117,16 @@ function Words({
     );
   }
   return (
-    <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 break-words">
+    <span className="flex min-w-0 max-w-full items-baseline gap-x-1.5 break-words">
       {cell.avatar && (
-        <span className="self-center">
+        <span className="shrink-0 self-center">
           <PersonAvatar size="xs" avatar={cell.avatar} />
         </span>
       )}
-      <span title={cell.title ?? undefined} className="min-w-0">
+      <span
+        title={frame === "fact" ? cellWords(cell) : (cell.title ?? undefined)}
+        className={frame === "fact" ? LINE : "min-w-0"}
+      >
         {cell.link ? (
           <RecordLinkText link={cell.link} className={className}>
             {cell.text}
@@ -332,7 +335,7 @@ function Actions({
  */
 function Who({ cell, frame }: { cell: CellOut; frame: CellFrame }) {
   const tone = cell.tone ? TONE_TEXT[cell.tone] : "text-foreground";
-  if (frame === "field")
+  if (frame !== "table")
     return <Words cell={cell} frame={frame} className={tone} />;
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -407,7 +410,7 @@ const CELL_RENDERERS: Record<CellKind, Renderer> = {
 };
 
 /** Whether a cell has anything to show. */
-export function hasValue(cell: CellOut | undefined, kind: CellKind): boolean {
+function hasValue(cell: CellOut | undefined, kind: CellKind): boolean {
   if (kind === "check") return true;
   return !!(
     cell &&
@@ -418,18 +421,32 @@ export function hasValue(cell: CellOut | undefined, kind: CellKind): boolean {
 /**
  * A cell's markup by its kind: a table row's by its column, a record's field by the
  * field's kind. A cell with no value is nothing in a table and a muted dash in a field.
+ * A cell with a picker is edited in it, as the `record` it is of: a row's is the row's.
  */
 export function renderCell(
   cell: CellOut | undefined,
   row: RowOut | null,
   frame: CellFrame,
-  column: Pick<ColumnOut, "kind"> & Partial<Pick<ColumnOut, "align">>,
+  column: Pick<ColumnOut, "kind" | "label"> & Partial<Pick<ColumnOut, "align">>,
+  record: RecordRef | null = row && { id: row.id, title: rowTitle(row) },
 ): ReactNode {
-  const { kind } = column;
-  if (!hasValue(cell, kind)) {
-    return frame === "field" ? (
-      <span className="text-muted-foreground">{W["record.empty_value"]}</span>
-    ) : null;
-  }
-  return CELL_RENDERERS[kind](cell ?? {}, row, frame, column.align ?? "start");
+  const { kind, label } = column;
+  const shown = hasValue(cell, kind) ? (
+    CELL_RENDERERS[kind](cell ?? {}, row, frame, column.align ?? "start")
+  ) : frame === "table" ? null : (
+    <span className="text-muted-foreground">{W["record.empty_value"]}</span>
+  );
+  if (!cell?.picker || !record) return shown;
+  return (
+    <Editor
+      record={record}
+      cell={cell}
+      picker={cell.picker}
+      label={label}
+      frame={frame}
+      words={cellWords(cell)}
+    >
+      {shown}
+    </Editor>
+  );
 }

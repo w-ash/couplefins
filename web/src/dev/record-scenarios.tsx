@@ -9,12 +9,10 @@ import { RecordPage } from "@/components/home/record/RecordPage";
 import { linkOf, type RecordLink } from "@/components/home/record/record";
 import { useUndoableWrite } from "@/hooks/useUndoableWrite";
 import { W } from "@/lib/home-words";
+import { BARE, IDS } from "@/test/home/items";
 import {
   answers,
   decisionRecord,
-  doneToggle,
-  field,
-  IDS,
   LONG_NOTES,
   LONG_TITLE,
   partyRecord,
@@ -116,10 +114,10 @@ const pressThenShow = (names: string[], shown: string) => async () => {
   }
   buttonNamed(shown)?.scrollIntoView({ block: "center" });
 };
-/** The notes folded, in view; the phone opens its details to reach them. */
-const NOTES_FOLDED = pressThenShow(["Show details"], "Show more");
+/** The notes folded, in view. */
+const NOTES_FOLDED = pressThenShow([], "Show more");
 /** The notes unfolded, their end in view. */
-const NOTES_OPEN = pressThenShow(["Show details", "Show more"], "Show less");
+const NOTES_OPEN = pressThenShow(["Show more"], "Show less");
 
 const PROJECT_LINK: RecordLink = { kind: "project", id: IDS.project };
 
@@ -157,7 +155,7 @@ function ToastWrite({
     },
     words: W["toast.done"],
     subject: (t) => t,
-    record: (t) => t,
+    key: (t) => t,
   });
   return useOnMount(async () => {
     await write.run(title);
@@ -182,61 +180,35 @@ function ToastScenario({
   );
 }
 
-const empty = { editable: true } as const;
-
 const NO_CHASE = taskRecord().actions.filter((a) => a.key !== "chased");
-
-const cellOf = (record: RecordResponse, key: string) =>
-  record.fields.find((f) => f.key === key)?.cell ?? {};
-const projectField = cellOf(taskRecord(), "project");
-const phaseField = cellOf(projectRecord(), "phase");
 
 export const TasksPanelTask = () => <PanelScenario record={taskRecord()} />;
 export const TasksPanelTaskDone = () => (
   <PanelScenario
-    record={taskRecord({
-      done: true,
-      toggle: doneToggle(IDS.task, "done"),
-      status: { text: "Done", tone: "muted" },
-      flags: [],
-      actions: NO_CHASE,
-      // Done, it is no longer late.
-      fields: taskRecord().fields.map((f) => ({
-        ...f,
-        cell: { ...f.cell, tone: null },
-      })),
-    })}
+    record={taskRecord({ flags: [], actions: NO_CHASE }, { status: "done" })}
   />
 );
 export const TasksPanelTaskMissing = () => (
   <PanelScenario
-    record={taskRecord({
-      flags: [],
-      status: { text: "Ready", tone: "primary" },
-      notes: null,
-      actions: NO_CHASE,
-      // A task sends an empty field only where it can be set.
-      fields: [
-        field("who", "Who", {
-          text: "Nobody yet",
-          tone: "muted",
-          editable: true,
-        }),
-        field("due", "Due", empty),
-        field("project", "Project", projectField),
-      ],
-      lists: [],
-      history_count: 0,
-    })}
+    record={taskRecord(
+      {
+        flags: [],
+        status: { text: "Ready", tone: "primary" },
+        actions: NO_CHASE,
+        lists: [],
+        history_count: 0,
+      },
+      { ...BARE, title: "Book a start date", project: "Roof" },
+    )}
   />
 );
 export const TasksPanelLongTitle = () => (
-  <PanelScenario record={taskRecord({ title: LONG_TITLE })} />
+  <PanelScenario record={taskRecord({}, { title: LONG_TITLE })} />
 );
 export const TasksPanelMoreOpen = () => (
   <PanelScenario
     record={taskRecord()}
-    act={click('aside [aria-haspopup="menu"]')}
+    act={click('aside [aria-label^="More: "]')}
   />
 );
 export const TasksPanelDecisionOpen = () => (
@@ -250,66 +222,56 @@ export const TasksPanelDecisionPicked = () => (
 );
 export const TasksPanelDecisionDecided = () => (
   <PanelScenario
-    record={decisionRecord({
-      done: true,
-      status: { text: "Decided", tone: "primary" },
-      actions: [
-        { key: "change", label: "Change" },
-        { key: "reopen_choice", label: "Reopen" },
-      ],
-      // The chosen option shows the answer. Decided, it has no date to decide by,
-      // and with no pick open, the pick is a field.
-      fields: [
-        field("decided", "Decided", { text: "Alice · Dec 3" }),
-        ...decisionRecord().fields.flatMap((f) =>
-          f.key === "decide_by"
-            ? []
-            : f.key === "changed"
-              ? [field("pick", "Pick", { text: "One" }), f]
-              : [f],
-        ),
-      ],
-      form: {
-        ...decisionRecord().form,
-        status: "decided",
-      } as RecordResponse["form"],
-      // No pick is open on a decided decision.
-      pick: null,
-      options: decisionRecord().options.map((o) => ({
-        ...o,
-        actions: [],
-        status:
-          o.id === IDS.optionA
-            ? { text: "Chosen", tone: "primary" }
-            : { text: "Not chosen", tone: "muted" },
-      })),
-    })}
+    record={decisionRecord(
+      {
+        done: true,
+        status: { text: "Decided", tone: "primary" },
+        actions: [
+          { key: "reopen_choice", label: "Reopen" },
+          { key: "links", label: "Comes after and places" },
+        ],
+        // No pick is open on a decided decision, and the chosen option shows the answer.
+        pick: null,
+        options: decisionRecord().options.map((o) => ({
+          ...o,
+          actions: [],
+          status:
+            o.id === IDS.optionA
+              ? { text: "Chosen", tone: "primary" }
+              : { text: "Not chosen", tone: "muted" },
+        })),
+      },
+      { status: "decided" },
+    )}
   />
 );
 export const TasksPanelProposed = () => (
   <PanelScenario
-    record={taskRecord({
-      title: "Seal the attic hatch",
-      status: { text: "Proposed", tone: "muted" },
-      flags: [],
-      // A proposal is answered, not marked done.
-      toggle: null,
-      actions: [...answers(IDS.task), { key: "change", label: "Change" }],
-      form: {
-        ...taskRecord().form,
-        status: "proposed",
-      } as RecordResponse["form"],
-    })}
+    record={taskRecord(
+      {
+        flags: [],
+        // A proposal is answered, not marked done.
+        toggle: null,
+        actions: [
+          ...answers(IDS.task),
+          { key: "links", label: "Comes after and places" },
+        ],
+      },
+      { title: "Seal the attic hatch", status: "proposed" },
+    )}
   />
 );
 export const TasksPanelProject = () => (
   <PanelScenario record={projectRecord()} />
 );
 export const TasksPanelLongNotes = () => (
-  <PanelScenario record={taskRecord({ notes: LONG_NOTES })} />
+  <PanelScenario record={taskRecord({}, { notes: LONG_NOTES })} />
 );
 export const TasksPanelLongNotesOpen = () => (
-  <PanelScenario record={taskRecord({ notes: LONG_NOTES })} act={NOTES_OPEN} />
+  <PanelScenario
+    record={taskRecord({}, { notes: LONG_NOTES })}
+    act={NOTES_OPEN}
+  />
 );
 export const TasksPanelParty = () => <PanelScenario record={partyRecord()} />;
 export const TasksPanelPlace = () => <PanelScenario record={placeRecord()} />;
@@ -323,7 +285,7 @@ export const TasksPanelBack = () => (
 export const TasksPanelHistoryOpen = () => (
   <PanelScenario
     record={taskRecord()}
-    act={click("aside button[aria-expanded]:not([aria-haspopup])")}
+    act={() => buttonNamed(W["record.history"](4))?.click()}
   />
 );
 export const TasksPanelLoading = () => <PanelStateScenario answer="pending" />;
@@ -332,31 +294,30 @@ export const TasksPanelNotFound = () => <PanelStateScenario answer={404} />;
 
 export const RecordPageProjectEmpty = () => (
   <PageScenario
-    record={projectRecord({
-      title: "Fence",
-      status: { text: "Not started", tone: "muted" },
-      flags: [],
-      notes: null,
-      fields: [
-        field("owner", "Who", empty),
-        field("phase", "Phase", phaseField),
-        field("priority", "Priority", { text: "Could", editable: true }),
-        field("target", "Due", empty),
-      ],
-      lists: [],
-      history_count: 1,
-    })}
+    record={projectRecord(
+      {
+        status: { text: "Not started", tone: "muted" },
+        lists: [],
+        history_count: 1,
+      },
+      {
+        ...BARE,
+        title: "Fence",
+        owner_person_id: IDS.alice,
+        priority: "could",
+      },
+    )}
   />
 );
 export const RecordPageLongNotes = () => (
   <PageScenario
-    record={projectRecord({ notes: LONG_NOTES })}
+    record={projectRecord({}, { notes: LONG_NOTES })}
     act={NOTES_FOLDED}
   />
 );
 export const RecordPageLongNotesOpen = () => (
   <PageScenario
-    record={projectRecord({ notes: LONG_NOTES })}
+    record={projectRecord({}, { notes: LONG_NOTES })}
     act={NOTES_OPEN}
   />
 );

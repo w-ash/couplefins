@@ -9,11 +9,8 @@ export type PickerKind = typeof PickerKind[keyof typeof PickerKind];
 
 
 export const PickerKind = {
-  status: 'status',
-  party: 'party',
+  choice: 'choice',
+  search: 'search',
   date: 'date',
-  project: 'project',
-  phase: 'phase',
-  priority: 'priority',
   text: 'text',
 } as const;

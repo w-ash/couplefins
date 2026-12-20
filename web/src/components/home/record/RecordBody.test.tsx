@@ -12,10 +12,11 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { RecordResponse } from "@/api/generated/model";
 import { UndoToastProvider } from "@/components/UndoToast";
+import { invalidateEntity } from "@/lib/query-keys";
+import { IDS, type ItemValues } from "@/test/home/items";
 import {
   answers,
   decisionRecord,
-  IDS,
   partyRecord,
   pickersRead,
   placeRecord,
@@ -86,6 +87,7 @@ function setup(
   client.setQueryData(recordKey(linkOf(record)), record);
   const rendered = render(view(record));
   return {
+    refetch: () => act(() => invalidateEntity(client, "home")),
     swap: (other: RecordResponse) => {
       client.setQueryData(recordKey(linkOf(other)), other);
       rendered.rerender(view(other));
@@ -255,8 +257,13 @@ describe("RecordBody", () => {
     fireEvent.click(yesB);
     await waitFor(() => expect(yesB).toHaveAttribute("aria-busy", "true"));
     await act(async () => release());
-    // Both writes are released at once; the first one's toast shows last.
-    await waitFor(() => expect(toast()).toHaveTextContent("Cedar shakes: yes"));
+    // Both writes are released at once, and the toast is the last one's, with its Undo.
+    await waitFor(() =>
+      expect(toast()).toHaveTextContent("Standing-seam metal: yes"),
+    );
+    await waitFor(() => expect(yesC).not.toHaveAttribute("aria-busy"));
+    expect(toast()).toHaveTextContent("Standing-seam metal: yes");
+    expect(screen.getByRole("button", { name: "Undo" })).toBeVisible();
     expect(sent).toEqual([
       `PATCH /api/v1/home/items/${IDS.optionC}`,
       `PATCH /api/v1/home/items/${IDS.optionB}`,
@@ -358,10 +365,6 @@ describe("RecordBody", () => {
   it("answers Yes in place, and focus moves from the gone pair to the title", async () => {
     const proposed = taskRecord({
       actions: answers(IDS.task),
-      form: {
-        ...taskRecord().form,
-        status: "proposed",
-      } as RecordResponse["form"],
     });
     let answered = false;
     setup(
@@ -393,26 +396,6 @@ describe("RecordBody", () => {
     ).toHaveFocus();
   });
 
-  it("opens ItemForm from the record read's form on Change", async () => {
-    setup(() => taskRecord());
-    const dialog = await openAction("Change");
-    expect(
-      await within(dialog).findByRole("textbox", { name: "Title" }),
-    ).toHaveValue(taskRecord().title);
-    expect(within(dialog).getByRole("combobox", { name: "Doer" })).toHaveValue(
-      IDS.firm,
-    );
-  });
-
-  it("opens DateForm on Dates, with the why it needs", async () => {
-    setup(() => taskRecord());
-    const dialog = await openAction("Dates");
-    expect(
-      within(dialog).getByRole("textbox", { name: /Why \(needed\)/ }),
-    ).toBeRequired();
-    expect(within(dialog).getByLabelText("Date")).toHaveValue("2026-12-09");
-  });
-
   it("opens LinksForm on the record read's blockers and places", async () => {
     setup(() => taskRecord());
     const dialog = await openAction("Comes after and places");
@@ -441,13 +424,61 @@ describe("RecordBody", () => {
     ]);
   });
 
-  it("opens the chased change with the asked date from the action's defaults", async () => {
+  it("chases in one press, with every value the action sends", async () => {
+    const bodies: unknown[] = [];
     setup(() => taskRecord());
-    fireEvent.click(screen.getByRole("button", { name: "Chased today" }));
-    const dialog = await screen.findByRole("dialog", { name: "Chased today" });
-    expect(await within(dialog).findByLabelText("Asked on")).toHaveValue(
-      "2026-12-17",
+    server.use(
+      http.patch("/api/v1/home/items/:id", async ({ request }) => {
+        bodies.push(await request.json());
+        return saved();
+      }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Chased today" }));
+    await waitFor(() =>
+      expect(toast()).toHaveTextContent(`${taskRecord().title}: chased`),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(bodies).toEqual([
+      {
+        changes: { asked_on: "2026-12-17", expect_by: null },
+        why: "Chased today",
+      },
+    ]);
+  });
+
+  it("a field just set stays in the details, and one cleared stays above them", async () => {
+    let values: Partial<ItemValues> = {};
+    const { refetch } = setup(() => taskRecord({}, values));
+    const labels = () =>
+      [...document.querySelectorAll("aside dt")].map((dt) => dt.textContent);
+    expect(labels()).toContain("Expected");
+    expect(labels()).not.toContain("Target");
+    fireEvent.click(screen.getByRole("button", { name: "Show details" }));
+    const before = labels();
+    expect(before.indexOf("Target")).toBeGreaterThan(before.indexOf("Changed"));
+
+    values = { target: "2027-01-05", expect_by: null };
+    await refetch();
+    const target = screen.getByText("Target").nextElementSibling;
+    await waitFor(() => expect(target).toHaveTextContent("Jan 5"));
+    expect(labels()).toEqual(before);
+  });
+
+  it("shows an item's notes in their place, empty or not, and none of a person's or firm's", async () => {
+    const { swap } = setup(() => taskRecord({}, { notes: null }));
+    const notes = screen.getByRole("textbox", {
+      name: `Change Notes: ${taskRecord().title}`,
+    });
+    expect(notes).toHaveValue("");
+    expect(
+      screen
+        .getByRole("button", { name: "Show details" })
+        .compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    swap(partyRecord());
+    await screen.findByRole("heading", { level: 2, name: "Summit Roofing" });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show details" })).toBeNull();
   });
 
   it("keeps Choose off until an option is picked, then opens ChooseForm with it", async () => {

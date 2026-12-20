@@ -11,6 +11,7 @@ import {
 import { flushSync } from "react-dom";
 import { reorderItem, undoChange } from "@/api/generated/home/home";
 import type { ListResponse, RowOut } from "@/api/generated/model";
+import { useBeginWrite } from "@/components/UndoToast";
 import { useAnnounce } from "@/hooks/useAnnounce";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
 import type { Place } from "@/hooks/useStableOrder";
@@ -74,7 +75,7 @@ export interface RowMover {
 }
 
 const subject = ({ row }: Moving) => rowTitle(row);
-const record = ({ row }: Moving) => row.id;
+const key = ({ row }: Moving) => row.id;
 const words = ({ row, move }: Moving) =>
   row.reorder_group && sameGroup(row.reorder_group, move.request.group)
     ? W["toast.moved"](rowTitle(row))
@@ -105,6 +106,7 @@ export function useMoves(
   unfold?: (key: string) => void,
 ) {
   const announce = useAnnounce();
+  const begin = useBeginWrite();
   const lists = useRef(new Map<string, OpenList>());
   const [stale, setStale] = useState(false);
   /** How many times the lists took the server's order. */
@@ -236,7 +238,7 @@ export function useMoves(
     write,
     words,
     subject,
-    record,
+    key,
   });
 
   const onTheWay = [...waiting, ...sending];
@@ -262,7 +264,7 @@ export function useMoves(
   // The last move made and not sent: a run of key presses is one move.
   const pending = useRef<Moving | null>(null);
   const timer = useRef<number | undefined>(undefined);
-  const queue = useRef(Promise.resolve());
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const send = useCallback(() => {
     window.clearTimeout(timer.current);
     const move = pending.current;
@@ -278,6 +280,8 @@ export function useMoves(
     (row, move, by) => {
       const found = find(row.id);
       if (!found) return;
+      // The toast of the write before closes now, so its Undo is not taken for this move's.
+      begin();
       if (pending.current?.row.id !== row.id) send();
       const was = pending.current;
       const { read, unfold } = page.current;
@@ -307,7 +311,7 @@ export function useMoves(
         timer.current = window.setTimeout(send, RUN_MS);
       } else send();
     },
-    [find, put, send],
+    [begin, find, put, send],
   );
 
   const press = (up: boolean) => {

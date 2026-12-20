@@ -424,37 +424,83 @@ test.describe("Home writes in place", () => {
     });
   });
 
-  test("the panel's first action, and a dialog save from its More", async () => {
+  test("a status in its cell deep in the list, and its Undo", async () => {
+    const title = task(33);
+    await openDeep("/home/tasks", task(20), title);
+    const row = await fixed(homeRow(page, title));
+    const status = row.getByRole("button", { name: `Change Status: ${title}` });
+    await status.click();
+    await inPlace("Status", row, "kept", {
+      act: () => page.getByRole("menuitemradio", { name: "On hold" }).click(),
+      done: async () => {
+        await expect(toast(page, `${title}: On hold`)).toBeVisible();
+        await expect(row).toContainText("On hold");
+      },
+    });
+    await expect(status).toBeFocused();
+    await inPlace("Undo of the status", row, "kept", {
+      act: () => page.keyboard.press("ControlOrMeta+z"),
+      done: async () => {
+        await expect(toast(page, `${title}: undone`)).toBeVisible();
+        await expect(row).not.toContainText("On hold");
+      },
+    });
+  });
+
+  test("the chase in one press, and a date in the panel", async () => {
     await openDeep("/home/tasks", task(35), task(35));
     const row = await fixed(homeRow(page, task(35)));
     const panel = recordPanel(page);
 
-    await panel.getByRole("button", { name: "Chased today" }).click();
-    const chased = page.getByRole("dialog", { name: "Chased today" });
-    await chased.getByLabel(/^Why/).fill("Asked again by phone");
     await inPlace("Chased today", row, "own", {
-      act: () => save(chased, "Save changes"),
+      act: () => panel.getByRole("button", { name: "Chased today" }).click(),
       // Asked today, the wait is no longer late: chasing leaves the first place.
-      done: () =>
-        expect(panel.getByRole("button", { name: "Chased today" })).toHaveCount(
-          0,
-        ),
+      done: async () => {
+        await expect(toast(page, `${task(35)}: chased`)).toBeVisible();
+        await expect(
+          panel.getByRole("button", { name: "Chased today" }),
+        ).toHaveCount(0);
+      },
     });
     // Its button gone, focus stays in the panel, on the record's title.
     await expect(panel.getByRole("heading", { level: 2 })).toBeFocused();
 
-    const more = panel.getByRole("button", { name: `More: ${task(35)}` });
-    await more.click();
-    await page.getByRole("menuitem", { name: "Dates" }).click();
-    const dates = page.getByRole("dialog", { name: "Dates" });
-    await dates.getByLabel("Date", { exact: true }).fill(daysFromNow(9));
-    await dates.getByLabel(/^Source/).fill("the plan");
-    await dates.getByLabel(/^Why/).fill("Set for the test");
-    await inPlace("Dates from More", row, "kept", {
-      act: () => save(dates, "Save the date"),
+    const due = panel.getByRole("button", { name: `Change Due: ${task(35)}` });
+    await due.click();
+    const layer = page.getByRole("dialog", { name: `Change Due: ${task(35)}` });
+    await layer.getByLabel("Due", { exact: true }).fill(daysFromNow(9));
+    await layer.getByLabel("Source").fill("the plan");
+    const why = layer.getByLabel("Why (needed)");
+    if (await why.count()) await why.fill("Set for the test");
+    await inPlace("A date", row, "own", {
+      act: () => page.keyboard.press("Enter"),
       done: () => expect(row).toContainText(MONTH),
     });
-    await expect(more).toBeFocused();
+    await expect(due).toBeFocused();
+  });
+
+  test("another person's change while I type keeps my text and my place", async () => {
+    const title = task(36);
+    await openDeep("/home/tasks", title, title);
+    const row = await fixed(homeRow(page, title));
+    const panel = recordPanel(page);
+    const name = panel.getByRole("textbox", { name: `Rename: ${title}` });
+    await name.click();
+    await name.fill(`${title} and paint it`);
+    await inPlace("Another's change", row, "kept", {
+      act: async () => {
+        const res = await data.bob.patch(
+          `/api/v1/home/items/${data.tasks.get(36)}`,
+          { data: { ...WHY, changes: { status: "on_hold" } } },
+        );
+        expect(res.ok(), await res.text()).toBe(true);
+      },
+      done: () => expect(row).toContainText("On hold"),
+    });
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue(`${title} and paint it`);
+    await page.keyboard.press("Escape");
+    await expect(name).toHaveValue(title);
   });
 
   test("Yes on Needs you, and its Undo", async () => {

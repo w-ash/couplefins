@@ -1,23 +1,27 @@
 /**
  * The real Home pages in the real shell, on the dev fixture route over its fake API: a
- * change shows where the reader is, the list under an open panel keeps its params, a
- * drag moves a row, and the shell's widths. Each scenario's look, axe and baselines are checked by
+ * change shows where the reader is, a field is edited where it is read and nothing moves,
+ * the list under an open panel keeps its params, a drag moves a row, and the shell's
+ * widths. Each scenario's look, axe and baselines are checked by
  * `home-table.fixture.spec.ts`, which runs every scenario.
  *
  * Needs only Vite: `BROWSER=none pnpm dev`, or another port with E2E_BASE_URL.
  *   pnpm exec playwright test e2e/home-pages.fixture.spec.ts --project=laptop --project=wide --project=phone
  */
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   blockingViolations,
   expectInPlace,
+  expectStill,
+  fakeHome,
   homeRow,
   moveOver,
   openRow,
   openScenario,
   recordPanel,
   rowTitles,
+  type Step,
   startDrag,
   toast,
 } from "./helpers";
@@ -99,7 +103,7 @@ test.describe("the real Home pages", () => {
     const shown = page
       .locator("tr[data-row-id]")
       .filter({ hasText: "Set up internet at the new place" });
-    await shown.locator("td").nth(2).click();
+    await shown.locator("td").last().click();
     await expect(recordPanel(page)).toBeVisible();
     expect(await top()).toBe(before);
     await recordPanel(page)
@@ -175,7 +179,7 @@ test.describe("the real Home pages", () => {
       });
     expect(await measured()).toEqual({ lines: 10, whole: true, gap: 16 });
 
-    const scroller = panel.locator(".overflow-y-auto");
+    const scroller = panel.locator("div.overflow-y-auto");
     const box = text.locator("..");
     // The box's top below its scroller's.
     const topIn = () =>
@@ -538,7 +542,7 @@ test.describe("moving a row by its grip", () => {
     },
     "tasks-dragging": {
       scenario: "home-tasks",
-      scroll: 0,
+      scroll: 200,
       row: "Book movers",
       over: "Tear off and replace",
       // The done step after it has no place of its own, so it stays with it.
@@ -620,4 +624,960 @@ test.describe("moving a row by its grip", () => {
       await page.mouse.up();
     });
   }
+});
+
+test.describe("editing where you read", () => {
+  test.skip(
+    ({ isMobile }) => isMobile,
+    "the phone's editors are its own spec's",
+  );
+
+  /** The task edited in the table: in the first screen, with a date. */
+  const GUTTERS = "Clear the gutters before the crew arrives";
+  const TITLE = "Book a start date";
+  const REFUSAL = "The server said no";
+
+  /** The button that edits `label` of the record `title`, in `root`. */
+  const editor = (root: Page | Locator, label: string, title: string) =>
+    root.getByRole("button", {
+      name: `Change ${label}: ${title}`,
+      exact: true,
+    });
+  const field = (root: Page | Locator, name: string | RegExp) =>
+    root.getByRole("textbox", { name, exact: true });
+  /** The open layer: a menu, a list to search or a date. */
+  const layer = (page: Page) =>
+    page.locator("body > [role=menu], body > [role=dialog]");
+
+  /**
+   * The steps of a pick, with `answer` the presses that make it: Escape, a save, its
+   * Undo, and a refusal of `value`. The old words stand but while it is saved.
+   */
+  function picks(
+    page: Page,
+    cell: Locator,
+    {
+      answer,
+      was,
+      now,
+      value,
+      title,
+      said,
+    }: {
+      answer: () => Promise<unknown>;
+      was: string | RegExp;
+      now: string | RegExp;
+      value: string;
+      title: string;
+      said: string;
+    },
+  ): Step[] {
+    const button = cell.locator("[aria-haspopup]");
+    /** A place in the button that a link, however long, leaves free. */
+    const free = async () => {
+      const box = await button.boundingBox();
+      return { x: (box?.width ?? 0) - 12, y: (box?.height ?? 0) / 2 };
+    };
+    const open: Step = [
+      "open",
+      async () => {
+        await button.click({ position: await free() });
+        await expect(layer(page)).toBeVisible();
+      },
+    ];
+    return [
+      ["hover", async () => button.hover({ position: await free() })],
+      open,
+      [
+        "Escape",
+        async () => {
+          await page.keyboard.press("Escape");
+          await expect(layer(page)).toHaveCount(0);
+          await expect(button).toBeFocused();
+        },
+      ],
+      ["hold the answers", () => fakeHome.slow(page, 300)],
+      open,
+      [
+        "pick",
+        async () => {
+          await answer();
+          await expect(layer(page)).toHaveCount(0);
+          await expect(button).toBeFocused();
+          await expect(button).toHaveAttribute("aria-busy", "true");
+          await expect(cell).toHaveText(was);
+        },
+      ],
+      [
+        "saved",
+        async () => {
+          await expect(toast(page, said)).toBeVisible();
+          await expect(cell).toHaveText(now);
+          await expect(button).toBeFocused();
+        },
+      ],
+      [
+        "Undo",
+        async () => {
+          await page.keyboard.press("ControlOrMeta+z");
+          await expect(toast(page, `${title}: undone`)).toBeVisible();
+          await expect(cell).toHaveText(was);
+          await expect(button).toBeFocused();
+        },
+      ],
+      ["have it refused", () => fakeHome.refuse(page, value, REFUSAL)],
+      open,
+      [
+        "refused",
+        async () => {
+          await answer();
+          await expect(toast(page, `${title}: ${REFUSAL}`)).toBeVisible();
+          await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(
+            0,
+          );
+          await expect(cell).toHaveText(was);
+          await expect(button).toBeFocused();
+        },
+      ],
+    ];
+  }
+
+  /** Picks the day by its button, then answers why where the date asks. */
+  const day = (page: Page, date: string, why?: string) => async () => {
+    await layer(page).locator(`[data-day="${date}"] button`).click();
+    if (why === undefined) return;
+    await expect(field(layer(page), "Why (needed)")).toBeFocused();
+    await page.keyboard.type(why);
+    await page.keyboard.press("Enter");
+  };
+  /** Types in the search list and picks the first match. */
+  const find = (page: Page, words: string, option: string) => async () => {
+    await expect(layer(page).getByRole("combobox")).toBeFocused();
+    await page.keyboard.type(words);
+    await expect(
+      layer(page).getByRole("option", { name: option }),
+    ).toBeVisible();
+    await page.keyboard.press("Enter");
+  };
+  const item = (page: Page, name: string) => () =>
+    layer(page).getByRole("menuitemradio", { name, exact: true }).click();
+
+  /** The cell under the column `label`, of the row titled `title`. */
+  async function cellOf(page: Page, title: string, label: string) {
+    return homeRow(page, title)
+      .locator("td")
+      .filter({ has: editor(page, label, title) });
+  }
+
+  const TABLE = {
+    status: {
+      scenario: "home-tasks",
+      title: GUTTERS,
+      label: "Status",
+      answer: (page: Page) => item(page, "On hold"),
+      was: "Ready",
+      now: "On hold",
+      value: "on_hold",
+      said: "On hold",
+    },
+    who: {
+      scenario: "home-tasks",
+      title: GUTTERS,
+      label: "Who",
+      answer: (page: Page) => find(page, "oak", "Oak Fence Co"),
+      was: /Alice$/,
+      now: /Oak Fence Co · Fencing$/,
+      value: "",
+      said: "Oak Fence Co",
+    },
+    "a date with a why": {
+      scenario: "home-tasks",
+      title: GUTTERS,
+      label: "Due",
+      answer: (page: Page) => day(page, "2026-12-22", "The crew asked"),
+      was: "Dec 19",
+      now: "Dec 22",
+      value: "2026-12-22",
+      said: "Dec 22",
+    },
+    owner: {
+      scenario: "home-projects",
+      title: "Roof",
+      label: "Who",
+      answer: (page: Page) => item(page, "Alice"),
+      was: /Bob$/,
+      now: /Alice$/,
+      value: "",
+      said: "Alice",
+    },
+    "a date with no source": {
+      scenario: "home-projects",
+      title: "Roof",
+      label: "Due",
+      answer: (page: Page) => day(page, "2027-02-24", "The crew asked"),
+      was: "Feb 20",
+      now: "Feb 24",
+      value: "2027-02-24",
+      said: "Feb 24",
+    },
+  } as const;
+  for (const [name, edit] of Object.entries(TABLE)) {
+    test(`table: ${name} is edited in its cell, and nothing moves`, async ({
+      page,
+    }) => {
+      await open(page, edit.scenario);
+      const cell = await cellOf(page, edit.title, edit.label);
+      // Who's refused value is the id its pick sends.
+      const value =
+        edit.value ||
+        (edit.label === "Who" && edit.scenario === "home-projects"
+          ? "00000000-0000-4000-8000-00000000000a"
+          : await partyValue(page, "Oak Fence Co"));
+      await expectStill(
+        page,
+        cell,
+        picks(page, cell, {
+          ...edit,
+          answer: edit.answer(page),
+          value,
+          said: `${edit.title}: ${edit.said}`,
+        }),
+      );
+    });
+  }
+
+  /** The id of a party, as the pickers send it. */
+  const partyValue = (page: Page, name: string) =>
+    page.evaluate(async (name) => {
+      const read = await (await fetch("/api/v1/home/pickers")).json();
+      return read.parties.find((p: { label: string }) => p.label === name)
+        .value;
+    }, name);
+
+  test("table: a first date saves on a day once its source is there", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks");
+    const title = "Insulate the attic while the roof is open";
+    const cell = await cellOf(page, title, "Due");
+    await expectStill(page, cell, [
+      ["open", () => cell.getByRole("button").click()],
+      [
+        "a day goes to the empty source",
+        async () => {
+          await day(page, "2026-12-22")();
+          await expect(field(layer(page), "Source")).toBeFocused();
+          await expect(field(layer(page), "Why (needed)")).toHaveCount(0);
+        },
+      ],
+      ["type", () => page.keyboard.type("Email")],
+      [
+        "leaving saves what is whole",
+        async () => {
+          await page.getByRole("heading", { level: 1 }).click();
+          await expect(toast(page, `${title}: Dec 22`)).toBeVisible();
+          await expect(cell).toHaveText("Dec 22");
+        },
+      ],
+    ]);
+  });
+
+  test("table: leaving a date with no why says it is not saved, and Escape with one says nothing", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks");
+    const cell = await cellOf(page, GUTTERS, "Due");
+    const button = cell.getByRole("button");
+    const refusal = toast(page, `${GUTTERS}: Due not saved: Why missing`);
+    await button.click();
+    // Typing replaces the date, which is taken as the app shows it.
+    await page.keyboard.type("Dec 22");
+    await page.keyboard.press("Enter");
+    await expect(field(layer(page), "Due")).toHaveValue("2026-12-22");
+    await expect(field(layer(page), "Why (needed)")).toBeFocused();
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(layer(page)).toHaveCount(0);
+    await expect(refusal).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await button.click();
+    await day(page, "2026-12-22")();
+    await expect(field(layer(page), "Why (needed)")).toBeFocused();
+    await page.keyboard.type("The crew asked");
+    await page.keyboard.press("Escape");
+    await expect(layer(page)).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(cell).toHaveText("Dec 19");
+    await expect(refusal).toHaveCount(0);
+    expect(await fakeHome.writes(page)).toEqual([]);
+  });
+
+  test("a list to search is as tall as its choices at opening, from the top, and stays so as they narrow", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks-panel");
+    const list = layer(page).getByRole("listbox");
+    const room = () =>
+      list.evaluate((el) => [
+        el.clientHeight,
+        el.scrollTop,
+        (el.lastElementChild?.getBoundingClientRect().bottom ?? 0) -
+          el.getBoundingClientRect().bottom,
+      ]);
+    await editor(recordPanel(page), "Project", TITLE).click();
+    await expect(list.getByRole("option", { name: "Roof" })).toBeVisible();
+    const [height, , below] = await room();
+    expect(Math.abs(below)).toBeLessThanOrEqual(8);
+    await page.keyboard.type("kit");
+    await expect(list.getByRole("option")).toHaveCount(1);
+    expect((await room())[0]).toBe(height);
+    await page.keyboard.press("Escape");
+    await editor(recordPanel(page), "Who", TITLE).press("Enter");
+    await expect(list.getByRole("option", { name: "No one" })).toBeInViewport();
+    expect((await room())[1]).toBe(0);
+  });
+
+  test("panel: a field with a link has the same box and hand as the others, and its link its own press", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks-panel");
+    const panel = recordPanel(page);
+    const boxes: (number | undefined)[][] = [];
+    for (const label of ["Who", "Project", "Due", "Waits on"]) {
+      const button = editor(panel, label, TITLE);
+      await expect(button).toHaveCSS("cursor", "pointer");
+      const box = await button.boundingBox();
+      boxes.push([box?.x, box?.width]);
+    }
+    expect(boxes).toEqual(boxes.map(() => boxes[0]));
+    // However narrow the panel, its link leaves the end of the box to the editor.
+    const [x = 0, width = 0] = boxes[0];
+    const link = fact(panel, "Who").getByRole("link");
+    await link.evaluate((el) => {
+      el.textContent = "Northern Standing Seam and Flashing Company".repeat(3);
+    });
+    const end = await link.boundingBox();
+    expect((end?.x ?? 0) + (end?.width ?? 0)).toBeLessThan(x + width - 24);
+    await fact(panel, "Project").getByRole("link", { name: "Roof" }).click();
+    await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Roof");
+  });
+
+  test("panel: Escape in a menu closes the menu, and the panel stays", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks-panel");
+    const panel = recordPanel(page);
+    const status = editor(panel, "Status", TITLE);
+    await status.click();
+    await expect(layer(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(layer(page)).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await expect(status).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  });
+
+  /** The field of the record `root` shows, by its label. */
+  const fact = (root: Page | Locator, label: string) =>
+    root
+      .locator("dt", {
+        hasText: new RegExp(`^${label.replace(/[()]/g, "\\$&")}$`),
+      })
+      .locator("xpath=following-sibling::dd");
+
+  const FRAMES = {
+    panel: {
+      scenario: "home-tasks-panel",
+      title: TITLE,
+      root: (page: Page): Page | Locator => recordPanel(page),
+      fields: {
+        Who: {
+          answer: (page: Page) => find(page, "oak", "Oak Fence Co"),
+          was: /Summit Roofing · Roofing$/,
+          now: /Oak Fence Co · Fencing$/,
+          value: "Oak Fence Co",
+          said: "Oak Fence Co",
+        },
+        Project: {
+          answer: (page: Page) => find(page, "kit", "Kitchen"),
+          was: "Roof",
+          now: "Kitchen",
+          value: null,
+          said: "Kitchen",
+        },
+        Due: {
+          answer: (page: Page) => day(page, "2026-12-22", "They called"),
+          was: "Dec 9 · Plan",
+          now: "Dec 22 · Plan",
+          value: "2026-12-22",
+          said: "Dec 22",
+        },
+        Expected: {
+          answer: (page: Page) => day(page, "2026-12-22", "They called"),
+          was: "Dec 16",
+          now: "Dec 22",
+          value: "2026-12-22",
+          said: "Dec 22",
+        },
+      },
+    },
+    page: {
+      scenario: "record-page-project",
+      title: "Roof",
+      root: (page: Page): Page | Locator => page.locator("main"),
+      fields: {
+        Who: {
+          answer: (page: Page) => item(page, "Alice"),
+          was: /Bob$/,
+          now: /Alice$/,
+          value: null,
+          said: "Alice",
+        },
+        Phase: {
+          answer: (page: Page) => item(page, "Close"),
+          was: "Move-in",
+          now: "Close",
+          value: null,
+          said: "Close",
+        },
+        Priority: {
+          answer: (page: Page) => item(page, "Should"),
+          was: "Must",
+          now: "Should",
+          value: "should",
+          said: "Should",
+        },
+        Due: {
+          answer: (page: Page) => day(page, "2027-02-24", "They called"),
+          was: "Feb 20",
+          now: "Feb 24",
+          value: "2027-02-24",
+          said: "Feb 24",
+        },
+      },
+    },
+    "a task's page": {
+      scenario: "record-page-task",
+      title: TITLE,
+      root: (page: Page): Page | Locator => page,
+      fields: {
+        Who: {
+          answer: (page: Page) => find(page, "oak", "Oak Fence Co"),
+          was: /Summit Roofing · Roofing$/,
+          now: /Oak Fence Co · Fencing$/,
+          value: "Oak Fence Co",
+          said: "Oak Fence Co",
+        },
+        "Waits on": {
+          answer: (page: Page) => find(page, "oak", "Oak Fence Co"),
+          was: /Summit Roofing$/,
+          now: /Oak Fence Co$/,
+          value: "Oak Fence Co",
+          said: "Oak Fence Co",
+        },
+      },
+    },
+    "a decision's page": {
+      scenario: "record-page-decision",
+      title: "Which shingles go on the roof?",
+      root: (page: Page): Page | Locator => page.locator("main"),
+      fields: {
+        Owner: {
+          answer: (page: Page) => item(page, "Alice"),
+          was: /Bob$/,
+          now: /Alice$/,
+          value: null,
+          said: "Alice",
+        },
+      },
+    },
+  } as const;
+  /** A page's widths, where its facts share their rows otherwise: the project's, and two narrower. */
+  const PAGE_WIDTHS = [null, 1280, 1366];
+  for (const [frame, { scenario, title, root, fields }] of Object.entries(
+    FRAMES,
+  )) {
+    const cases = Object.entries(fields).flatMap(([label, edit]) =>
+      (frame === "panel" ? [null] : PAGE_WIDTHS).map(
+        (width) => [label, edit, width] as const,
+      ),
+    );
+    for (const [label, edit, width] of cases) {
+      test(`${frame}${width ? ` at ${width} px` : ""}: ${label} is edited in its field, and nothing moves`, async ({
+        page,
+      }, { project }) => {
+        test.skip(
+          width !== null && project.name !== "laptop",
+          "a width of its own",
+        );
+        if (width) await page.setViewportSize({ width, height: 900 });
+        await open(page, scenario);
+        const cell = fact(root(page), label);
+        const steps = picks(page, cell, {
+          ...edit,
+          answer: edit.answer(page),
+          value:
+            edit.value === "Oak Fence Co"
+              ? await partyValue(page, "Oak Fence Co")
+              : (edit.value ?? ""),
+          title,
+          said: `${title}: ${edit.said}`,
+        });
+        // The house cannot refuse an id it does not name.
+        await expectStill(
+          page,
+          cell,
+          edit.value === null ? steps.slice(0, -3) : steps,
+        );
+      });
+    }
+  }
+
+  test("panel: the status is edited on its badge, and the header stays", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks-panel");
+    // The badge and the button over it.
+    const cell = editor(recordPanel(page), "Status", TITLE).locator("../..");
+    const steps = picks(page, cell, {
+      answer: item(page, "On hold"),
+      was: "Late",
+      now: "On hold",
+      value: "on_hold",
+      title: TITLE,
+      said: `${TITLE}: On hold`,
+    });
+    // Saved, the badge is as wide as its new words, and its row holds them.
+    const saved = steps.findIndex(([name]) => name === "saved");
+    await expectStill(page, cell, steps.slice(0, saved));
+    await expectStill(page, cell.locator(".."), steps.slice(saved));
+  });
+
+  for (const width of PAGE_WIDTHS) {
+    test(`page${width ? ` at ${width} px` : ""}: the status is edited beside its flag, and nothing moves`, async ({
+      page,
+    }, { project }) => {
+      test.skip(
+        width !== null && project.name !== "laptop",
+        "a width of its own",
+      );
+      if (width) await page.setViewportSize({ width, height: 900 });
+      await open(page, "record-page-task");
+      const badge = editor(page, "Status", TITLE).locator("../..");
+      const flag = page.getByText("Reply overdue");
+      const place = await flag.boundingBox();
+      const steps = picks(page, badge, {
+        answer: item(page, "On hold"),
+        was: "Late",
+        now: "On hold",
+        value: "on_hold",
+        title: TITLE,
+        said: `${TITLE}: On hold`,
+      });
+      await expectStill(
+        page,
+        badge.locator(".."),
+        steps.map(([name, act]) => [
+          name,
+          async () => {
+            await act();
+            expect(await flag.boundingBox(), name).toEqual(place);
+          },
+        ]),
+      );
+    });
+  }
+
+  test("page: a status that stops being edited leaves the facts under it in place", async ({
+    page,
+  }) => {
+    await open(page, "record-page-decision");
+    const status = editor(page, "Status", "Which shingles go on the roof?");
+    await expect(status).toBeVisible();
+    const who = fact(page, "Who");
+    const before = await who.boundingBox();
+    await fakeHome.change(page, "00000000-0000-4000-8000-000000000003", {
+      status: "decided",
+    });
+    await expect(status).toHaveCount(0);
+    expect(await who.boundingBox()).toEqual(before);
+  });
+
+  /** The steps of a text: focus by a press in its words, type, save, Undo, refuse, Escape. */
+  function types(
+    page: Page,
+    box: Locator,
+    {
+      title,
+      said,
+      save = "Enter",
+    }: { title: string; said: string; save?: string },
+  ): Step[] {
+    const input = box.locator("textarea");
+    let stored = "";
+    return [
+      [
+        "hover",
+        async () => {
+          stored = await input.inputValue();
+          await box.hover({ position: { x: 14, y: 12 } });
+        },
+      ],
+      [
+        "press",
+        async () => {
+          await page.mouse.down();
+          await page.mouse.up();
+          await expect(input).toBeFocused();
+        },
+      ],
+      ["type", () => page.keyboard.type("so")],
+      [
+        "Escape restores",
+        async () => {
+          const typed = await input.inputValue();
+          await page.keyboard.press("Escape");
+          await expect(input).not.toHaveValue(typed);
+          await expect(input).toBeFocused();
+        },
+      ],
+      ["hold the answers", () => fakeHome.slow(page, 300)],
+      ["type again", () => page.keyboard.type("so")],
+      [
+        "save",
+        async () => {
+          await page.keyboard.press(save);
+          await expect(input).toHaveAttribute("readonly", "");
+        },
+      ],
+      [
+        "saved",
+        async () => {
+          await expect(toast(page, said)).toBeVisible();
+          await expect(input).toBeFocused();
+          await expect(input).not.toHaveAttribute("readonly", "");
+        },
+      ],
+      [
+        "Undo",
+        async () => {
+          // With nothing typed since, the key is the toast's, not the field's.
+          await page.keyboard.press("ControlOrMeta+z");
+          await expect(toast(page, `${title}: undone`)).toBeVisible();
+          await expect(input).toHaveValue(stored);
+          await expect(input).toBeFocused();
+        },
+      ],
+      [
+        "leaving sends nothing more",
+        async () => {
+          await input.blur();
+          expect(await fakeHome.writes(page)).toHaveLength(2);
+        },
+      ],
+    ];
+  }
+
+  const TEXTS = {
+    "panel: the title": {
+      scenario: "home-tasks-panel",
+      name: /^Rename: /,
+      title: TITLE,
+      said: ": renamed",
+      save: "Enter",
+    },
+    "page: the title": {
+      scenario: "record-page-project",
+      name: /^Rename: /,
+      title: "Roof",
+      said: ": renamed",
+      save: "Enter",
+    },
+    "panel: the notes": {
+      scenario: "home-tasks-panel",
+      name: `Change Notes: ${TITLE}`,
+      title: TITLE,
+      said: `${TITLE}: Notes saved`,
+      save: "ControlOrMeta+Enter",
+    },
+    "page: the notes": {
+      scenario: "record-page-project",
+      name: "Change Notes: Roof",
+      title: "Roof",
+      said: "Roof: Notes saved",
+      save: "ControlOrMeta+Enter",
+    },
+    "panel: a text field": {
+      scenario: "home-tasks-panel",
+      name: `Change Lead time (days): ${TITLE}`,
+      title: TITLE,
+      said: `${TITLE}: Lead time (days) saved`,
+      save: "Enter",
+    },
+  } as const;
+  for (const [name, text] of Object.entries(TEXTS)) {
+    test(`${name}: edited where it is read, and nothing moves`, async ({
+      page,
+    }) => {
+      await open(page, text.scenario);
+      const own = page
+        .locator("div.relative")
+        .filter({ has: field(page, text.name) })
+        .last();
+      await expectStill(page, own, types(page, own, text));
+    });
+  }
+
+  test("a refused text stays in its ring till Escape, and nothing moves", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks-panel");
+    const name = `Change Lead time (days): ${TITLE}`;
+    const input = field(page, name);
+    const box = input.locator("..");
+    await fakeHome.refuse(page, "soon", REFUSAL);
+    await expectStill(page, box, [
+      ["focus", () => input.focus()],
+      ["type", () => input.fill("soon")],
+      [
+        "refused",
+        async () => {
+          await page.keyboard.press("Tab");
+          await expect(toast(page, `${TITLE}: ${REFUSAL}`)).toBeVisible();
+          await expect(input).toHaveValue("soon");
+          await expect(input).toHaveAttribute("aria-invalid", "true");
+        },
+      ],
+      [
+        "Escape",
+        async () => {
+          await input.focus();
+          await page.keyboard.press("Escape");
+          await expect(input).toHaveValue("14");
+          await expect(input).not.toHaveAttribute("aria-invalid", "true");
+        },
+      ],
+    ]);
+  });
+
+  /** A field's words as drawn, its ring and caret left out. */
+  const wordsShot = (box: Locator) =>
+    box.screenshot({
+      animations: "disabled",
+      caret: "hide",
+      style: "*{box-shadow:none!important}",
+    });
+  for (const [name, scenario, label] of [
+    ["a title", "home-tasks-panel", `Rename: ${TITLE}`],
+    ["a field", "home-tasks-panel", `Change Lead time (days): ${TITLE}`],
+    ["a page's title", "record-page-project", "Rename: Roof"],
+  ] as const) {
+    test(`the words of ${name} do not move a pixel when it takes focus`, async ({
+      page,
+    }) => {
+      await open(page, scenario);
+      const input = field(page, label);
+      const box = input.locator("..");
+      const before = await wordsShot(box);
+      await input.focus();
+      expect((await wordsShot(box)).equals(before)).toBe(true);
+    });
+  }
+
+  test("a click in a word puts the caret there, in a title and in notes", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks-panel");
+    const panel = recordPanel(page);
+    /** The middle of the gap before `word` in `el`'s text, on the page. */
+    const placeOf = (el: Locator, word: string) =>
+      el.evaluate((el, word) => {
+        const text = [...el.childNodes].find((n) => n.nodeType === 3) as Text;
+        const range = document.createRange();
+        const at = text.data.indexOf(word);
+        range.setStart(text, at);
+        range.setEnd(text, at + 1);
+        const { left, top, height } = range.getBoundingClientRect();
+        return { x: left + 1, y: top + height / 2 };
+      }, word);
+    const caret = (input: Locator) =>
+      input.evaluate((el: HTMLTextAreaElement) => [
+        el.selectionStart,
+        el.selectionEnd,
+      ]);
+    const title = await placeOf(
+      panel.getByRole("heading", { level: 2 }),
+      "date",
+    );
+    await page.mouse.click(title.x, title.y);
+    const name = field(panel, `Rename: ${TITLE}`);
+    await expect(name).toBeFocused();
+    expect(await caret(name)).toEqual([
+      TITLE.indexOf("date"),
+      TITLE.indexOf("date"),
+    ]);
+
+    const notes = field(panel, `Change Notes: ${TITLE}`);
+    const stored = await notes.inputValue();
+    const word = await placeOf(
+      panel.locator("p", { hasText: "Bob sent" }),
+      "Dec 2",
+    );
+    await page.mouse.click(word.x, word.y);
+    await expect(notes).toBeFocused();
+    const at = stored.indexOf("Dec 2");
+    expect(await caret(notes)).toEqual([at, at]);
+  });
+
+  test("another person's change while I type keeps my text, my caret and the field", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks-panel");
+    const input = field(page, `Rename: ${TITLE}`);
+    const node = await input.elementHandle();
+    await input.focus();
+    await input.evaluate((el: HTMLTextAreaElement) =>
+      el.setSelectionRange(el.value.length, el.value.length),
+    );
+    await page.keyboard.type(" soon");
+    await page.keyboard.press("ArrowLeft");
+    const at = TITLE.length + 4;
+    await fakeHome.change(page, "00000000-0000-4000-8000-000000000002", {
+      title: "Book the crew",
+      status: "on_hold",
+    });
+    await expect(homeRow(page, "Book the crew")).toBeVisible();
+    expect(
+      await page.evaluate((el) => {
+        const field = document.activeElement as HTMLTextAreaElement;
+        return [field === el, field.value, field.selectionStart];
+      }, node),
+    ).toEqual([true, `${TITLE} soon`, at]);
+    // The last write wins, and says what I saw.
+    await page.keyboard.press("Enter");
+    await expect(toast(page, `${TITLE} soon: renamed`)).toBeVisible();
+    expect((await fakeHome.writes(page))[0].body).toMatchObject({
+      changes: { title: `${TITLE} soon` },
+      expect: { title: TITLE },
+    });
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(homeRow(page, "Book the crew")).toBeVisible();
+  });
+
+  test("two quick edits: Undo takes back the second, and does nothing while it is on its way", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks");
+    const row = homeRow(page, GUTTERS);
+    await editor(row, "Who", GUTTERS).click();
+    await find(page, "oak", "Oak Fence Co")();
+    await expect(toast(page, `${GUTTERS}: Oak Fence Co`)).toBeVisible();
+    await fakeHome.slow(page, 500);
+    await editor(row, "Status", GUTTERS).click();
+    await item(page, "On hold")();
+    await expect(toast(page, `${GUTTERS}: Oak Fence Co`)).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(toast(page, `${GUTTERS}: On hold`)).toBeVisible();
+    expect(await fakeHome.writes(page)).toHaveLength(2);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(toast(page, `${GUTTERS}: undone`)).toBeVisible();
+    await expect(row).toContainText("Ready");
+    await expect(row).toContainText("Oak Fence Co");
+  });
+
+  test("an editor on the last row in view is whole", async ({ page }) => {
+    const pane = await open(page, "home-tasks");
+    const shown = await pane.boundingBox();
+    const rows = page.locator("tr[data-row-id]").filter({ visible: true });
+    const boxes = await rows.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().bottom),
+    );
+    const bottom = (shown?.y ?? 0) + (shown?.height ?? 0);
+    const last = boxes.filter((b) => b <= bottom).length - 1;
+    for (const label of ["Status", "Who", "Due"]) {
+      await rows
+        .nth(last)
+        .getByRole("button", { name: new RegExp(`^Change ${label}: `) })
+        .click();
+      await expect(layer(page)).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("Tab to a cell under the sticky header shows it", async ({ page }) => {
+    const pane = await open(page, "home-tasks");
+    const row = homeRow(page, GUTTERS);
+    await pane.evaluate(
+      (el, top) => {
+        el.scrollTop += top - el.getBoundingClientRect().top;
+      },
+      (await row.boundingBox())?.y ?? 0,
+    );
+    await editor(row, "Who", GUTTERS).evaluate((el) =>
+      (el as HTMLElement).focus({ preventScroll: true }),
+    );
+    await page.keyboard.press("Shift+Tab");
+    const status = editor(row, "Status", GUTTERS);
+    await expect(status).toBeFocused();
+    const at = await status.boundingBox();
+    const uncovered = await page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest("button")?.ariaLabel,
+      { x: (at?.x ?? 0) + 4, y: (at?.y ?? 0) + 4 },
+    );
+    expect(uncovered).toBe(`Change Status: ${GUTTERS}`);
+  });
+
+  test("keyboard only: Tab to a status, change it, Tab to a date, change it, undo", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks");
+    const row = homeRow(page, GUTTERS);
+    await row.getByRole("link").focus();
+    await page.keyboard.press("Tab");
+    await expect(editor(row, "Status", GUTTERS)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      layer(page).getByRole("menuitemradio", { name: "Ready" }),
+    ).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(toast(page, `${GUTTERS}: On hold`)).toBeVisible();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(editor(row, "Due", GUTTERS)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(field(layer(page), "Due")).toBeFocused();
+    await page.keyboard.type("12/21");
+    await page.keyboard.press("Enter");
+    await expect(field(layer(page), "Why (needed)")).toBeFocused();
+    await page.keyboard.type("The crew asked");
+    await page.keyboard.press("Enter");
+    await expect(toast(page, `${GUTTERS}: Dec 21`)).toBeVisible();
+    await expect(editor(row, "Due", GUTTERS)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(toast(page, `${GUTTERS}: undone`)).toBeVisible();
+    await expect(row).toContainText("Dec 19");
+    await expect(row).toContainText("On hold");
+  });
+
+  test("a step's project is edited on its row", async ({ page }) => {
+    // It shows in a list that does not group by it.
+    await openScenario(page, "home-needs-you");
+    const row = homeRow(page, TITLE);
+    const cell = row
+      .locator("td")
+      .filter({ has: editor(page, "Project", TITLE) });
+    await expectStill(page, cell, [
+      ["open", () => cell.getByRole("button").click()],
+      [
+        "pick",
+        async () => {
+          await find(page, "kit", "Kitchen")();
+          await expect(toast(page, `${TITLE}: Kitchen`)).toBeVisible();
+        },
+      ],
+    ]);
+  });
 });

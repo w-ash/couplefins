@@ -124,21 +124,18 @@ test("phone: Done on a row deep in the list, then its Undo, show in place", asyn
   );
 });
 
-test("phone: a dialog save from the record's More keeps the record still, and Back returns to the list's place", async () => {
+test("phone: a rename in place keeps the record still, and Back returns to the list's place", async () => {
   const target = await deepAt(50);
   const before = await main().evaluate((el) => el.scrollTop);
   await target.getByRole("link").click();
   const heading = page.getByRole("heading", { level: 1, name: t("Task 50") });
   await expect(heading).toBeVisible();
 
-  await page.getByRole("button", { name: /^More: / }).click();
-  await page.getByRole("menuitem", { name: "Change" }).click();
-  const dialog = page.getByRole("dialog", { name: "Change" });
-  const input = dialog.getByRole("textbox", { name: "Title" });
+  const input = page.getByRole("textbox", { name: `Rename: ${t("Task 50")}` });
   await input.fill(t("Task 50 renamed"));
   const record = await main().evaluate((el) => el.scrollTop);
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(toast(page, `${t("Task 50 renamed")}: renamed`)).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 1, name: t("Task 50 renamed") }),
   ).toBeVisible();

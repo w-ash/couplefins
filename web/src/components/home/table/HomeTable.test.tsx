@@ -348,7 +348,7 @@ describe("groups", () => {
 });
 
 describe("rows", () => {
-  it("hold three Tab stops in a task row: the grip, the circle and the title", () => {
+  it("hold a Tab stop per control in a task row: the grip, the circle, the title and each editor", () => {
     setup({ read: house });
     const row = rowOf("Book a start date");
     const stops = [
@@ -360,6 +360,9 @@ describe("rows", () => {
       "Move Book a start date",
       "Mark done: Book a start date",
       "Book a start date",
+      "Change Status: Book a start date",
+      "Change Who: Book a start date",
+      "Change Due: Book a start date",
     ]);
   });
 
@@ -396,12 +399,12 @@ describe("rows", () => {
     );
   });
 
-  it("draw a decision as a diamond with no button but its grip", () => {
+  it("draw a decision as a diamond with no button of its own", () => {
     setup({ read: listRead("decisions") });
     const row = rowOf("Countertop");
-    expect(within(row).getByRole("button")).toHaveAccessibleName(
-      "Move Countertop",
-    );
+    expect(
+      within(row.firstElementChild as HTMLElement).getByRole("button"),
+    ).toHaveAccessibleName("Move Countertop");
     expect(row.firstElementChild).toHaveTextContent("Decision");
     expect(row.querySelector(".rotate-45")).toHaveClass("border-warning");
   });
@@ -416,7 +419,9 @@ describe("rows", () => {
     }));
     const { user, unmount } = setup({ read });
     expect(
-      within(rowOf("Get three roof quotes")).queryByRole("button"),
+      within(rowOf("Get three roof quotes")).queryByRole("button", {
+        name: /^(Reopen|Mark done)/,
+      }),
     ).toBeNull();
     unmount();
 

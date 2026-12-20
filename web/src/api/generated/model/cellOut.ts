@@ -14,7 +14,7 @@ import type { Tone } from './tone.ts';
 /**
  * One cell in words. ``value`` is the raw value a picker starts from;
  * ``progress`` is a progress cell's bar; ``title`` the full words where ``text`` may
- * be cut.
+ * be cut. A cell with a ``picker`` is edited where it is read.
  */
 export interface CellOut {
   text?: string | null;
@@ -26,6 +26,5 @@ export interface CellOut {
   avatar?: AvatarOut | null;
   progress?: ProgressOut | null;
   actions?: ActionOut[];
-  editable?: boolean;
   picker?: PickerOut | null;
 }

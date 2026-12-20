@@ -44,6 +44,62 @@ describe("Combobox", () => {
     expect(onSubmit).toHaveBeenCalled();
   });
 
+  it("inline, shows every option with the current one marked, and typing makes the first match active", async () => {
+    const onChange = vi.fn();
+    const list = (options: { value: string; label: string }[]) => (
+      <Combobox
+        mode="single"
+        inline
+        allowCreate={false}
+        options={options}
+        value="garage"
+        onChange={onChange}
+      />
+    );
+    const all = [
+      { value: "garden", label: "Garden" },
+      { value: "garage", label: "Garage" },
+      { value: "attic", label: "Attic" },
+    ];
+    const { rerender } = render(list(all));
+    const input = screen.getByRole("combobox");
+    expect(input).toHaveValue("");
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    const current = screen.getByRole("option", { name: "Garage" });
+    expect(current).toHaveAttribute("aria-selected", "true");
+    // None is active, so Enter picks nothing unasked.
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    await userEvent.type(input, "{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.type(input, "ga");
+    expect(input).toHaveAttribute(
+      "aria-activedescendant",
+      screen.getByRole("option", { name: "Garden" }).id,
+    );
+    rerender(list([...all]));
+    await userEvent.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledWith("garden");
+  });
+
+  it("inline, what was typed before the options load has its first match active once they do", async () => {
+    const onChange = vi.fn();
+    const list = (options: { value: string; label: string }[]) => (
+      <Combobox
+        mode="single"
+        inline
+        allowCreate={false}
+        options={options}
+        value="garage"
+        onChange={onChange}
+      />
+    );
+    const { rerender } = render(list([]));
+    await userEvent.type(screen.getByRole("combobox"), "att");
+    rerender(list([{ value: "attic", label: "Attic" }]));
+    await userEvent.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledWith("attic");
+  });
+
   it("highlights the active option as a menu item does", async () => {
     render(
       <Combobox

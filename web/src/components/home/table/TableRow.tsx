@@ -68,7 +68,10 @@ export const TableRow = memo(function TableRow({
   const link = row.link;
   const onClick = (e: MouseEvent<HTMLTableRowElement>) => {
     if (!link || e.button !== 0) return;
-    if ((e.target as Element).closest(ROW_CONTROLS)) return;
+    const target = e.target as Element;
+    // A press in a cell's layer comes here through React's tree alone.
+    if (!e.currentTarget.contains(target)) return;
+    if (target.closest(ROW_CONTROLS)) return;
     if (window.getSelection()?.toString()) return;
     actions?.onOpen?.(link);
   };
@@ -80,9 +83,8 @@ export const TableRow = memo(function TableRow({
       aria-current={open ? "true" : undefined}
       onClick={onClick}
       className={cn(
-        // Its grip hangs out of it. A moved row comes into view clear of the two stuck
-        // headers and the toast.
-        "group/row relative scroll-mt-21 scroll-mb-20 [&>*]:transition-colors [&>*]:duration-150",
+        // Its grip hangs out of it.
+        "group/row relative [&>*]:transition-colors [&>*]:duration-150",
         rowLook(row, open || taking),
         link && "cursor-pointer",
         dimmed && DIMMED,

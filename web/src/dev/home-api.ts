@@ -1,9 +1,10 @@
 /**
  * The fake API of the dev fixture route: the page's `fetch` of `/api/v1/…` answered
  * from the builders, as the server would, with no network. It holds the house's
- * changes, so a status write shows in the next reads, and answers what the shell reads
- * (the health check with chat on, the token warnings, the persons). The event stream
- * stays silent.
+ * changes, so a field's write shows in the next reads till its Undo, and answers what
+ * the shell reads (the health check with chat on, the token warnings, the persons). The
+ * event stream stays silent, but for another person's change. A test asks the house for
+ * that, for a refusal, and for slow writes, through `window.fakeHome` (`FakeHome`).
  */
 import type {
   GroupOut,
@@ -11,6 +12,7 @@ import type {
   ListKind,
   ListResponse,
   RecordResponse,
+  ReorderRequest,
   RowOut,
 } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
@@ -24,13 +26,16 @@ import {
   newHouse,
   PAGE_SIZE,
   placementsRead,
+  withValues,
 } from "@/test/home/builders";
+import { IDS, type ItemValues, phaseId, projectId } from "@/test/home/items";
 import {
-  doneToggle,
+  decisionRecord,
   historyRead,
-  IDS,
   pickersRead,
+  projectRecord,
   RECORD_BUILDERS,
+  TASK,
   taskRecord,
 } from "@/test/home/record-builders";
 
@@ -52,8 +57,22 @@ export const house: { nothingNeeded: boolean; empty: string | null } = {
 /** The house's order as the moves since the page loaded leave it. */
 let order = newHouse();
 
-/** The status each item was set to since the page loaded, by id. */
-const statuses = new Map<string, ItemStatus>();
+/** The values each item was given since the page loaded, by id. */
+const edits = new Map<string, Partial<ItemValues>>();
+
+/** What a test asks of the house, as `window.fakeHome`. */
+export interface FakeHome {
+  /** Refuses, in these words, each write that sets this value. */
+  refuse: (value: string, words: string) => void;
+  /** Answers each write only after this many milliseconds. */
+  slow: (ms: number) => void;
+  /** Another person's change, and the live event that tells of it. */
+  change: (id: string, values: Partial<ItemValues>) => void;
+  /** The writes sent, each as its method, its path under Home, and its body. */
+  writes: { method: string; path: string; body: Record<string, unknown> }[];
+}
+const refused = new Map<string, string>();
+let delay = 0;
 
 /** What undoes each write, by the change it answered. */
 const undoable = new Map<string, () => void>();
@@ -75,22 +94,6 @@ const json = (status: number, body: unknown) =>
 
 /** A status the open views leave out. */
 const CLOSED = new Set<ItemStatus>(["done", "dropped"]);
-
-const DONE = { text: "Done", tone: "muted" } as const;
-
-/** A task's row as its status since the page loaded shows it. */
-function withStatus(row: RowOut, status: ItemStatus): RowOut {
-  const done = status === "done";
-  return {
-    ...row,
-    done,
-    toggle: doneToggle(row.id, status),
-    cells: {
-      ...row.cells,
-      status: done ? DONE : { text: "Ready", tone: "primary" },
-    },
-  };
-}
 
 /** Whether a row is in a group, or in one under it. */
 const inGroup = (groups: GroupOut[], row: RowOut, key: string) =>
@@ -125,10 +128,10 @@ function listAnswer(kind: string, url: URL): ListResponse {
   const full = house.empty ? emptyRead(read, house.empty) : read;
   const doneView = full.view === "done";
   const shown = full.rows.flatMap((row) => {
-    const status = statuses.get(row.id);
-    if (!status) return [row];
-    if (!doneView && CLOSED.has(status)) return [];
-    return [withStatus(row, status)];
+    const values = edits.get(row.id);
+    if (!values) return [row];
+    if (!doneView && values.status && CLOSED.has(values.status)) return [];
+    return [withValues(row, values)];
   });
   const from = Number(p.get("cursor") ?? 0);
   const page = shown.slice(from, from + PAGE_SIZE);
@@ -146,88 +149,185 @@ function listAnswer(kind: string, url: URL): ListResponse {
   };
 }
 
-/** A task's record built from its row, where the house has no record of it. */
+const ITEM_RECORDS = {
+  task: taskRecord,
+  project: projectRecord,
+  decision: decisionRecord,
+} as const;
+type ItemKind = keyof typeof ITEM_RECORDS;
+
+/** An item's record built from its row, where the house has no record of it. */
 function recordOfRow(row: RowOut): RecordResponse {
   const cells = row.cells ?? {};
-  return taskRecord({
-    id: row.id,
-    title: cells.title?.text ?? "",
-    status: cells.status ?? null,
-    flags: [],
-    done: !!row.done,
-    toggle: row.toggle ?? null,
-    crumbs: [],
-    fields: taskRecord()
-      .fields.filter((f) => f.key === "who")
-      .map((f) => ({ ...f, cell: cells.who ?? {} })),
-    notes: null,
-    lists: [],
-  });
+  const kind = row.type as ItemKind;
+  const day = cells.due?.value as string | undefined;
+  return ITEM_RECORDS[kind](
+    {
+      id: row.id,
+      status: cells.status ?? null,
+      flags: [],
+      crumbs: [],
+      lists: [],
+    },
+    {
+      title: cells.title?.text ?? "",
+      status: cells.status?.value as ItemStatus,
+      notes: null,
+      doer_party_id: (cells.who?.value as string) ?? null,
+      waiting_on_party_id: null,
+      asked_on: null,
+      expect_by: null,
+      lead_time_days: null,
+      project: cells.project?.text ?? null,
+      target: kind === "task" ? null : (day ?? null),
+      dates:
+        day && kind === "task"
+          ? { finish: { value: day, source: "Plan" } }
+          : {},
+      ...edits.get(row.id),
+    },
+  );
 }
 
 /** The record the path names: one set for it, the house's, else one from its row. */
 function recordAnswer(path: string): Answer | undefined {
-  const set = answers.get(path);
-  if (set !== undefined) return set;
   const id = path.split("/").pop() ?? "";
-  const own = Object.values(RECORD_BUILDERS)
-    .map((build) => build())
-    .find((r) => r.id === id);
+  const set = answers.get(path);
+  const task = order.tasks.find((t) => t.id === id);
+  const was = newHouse().tasks.find((t) => t.id === id);
+  const moved = task && task.project !== was?.project;
+  const values = moved
+    ? { ...edits.get(id), project: task.project }
+    : edits.get(id);
+  if (set !== undefined && !(values && typeof set === "object")) return set;
+  const own = Object.values(RECORD_BUILDERS).find((build) => build().id === id);
+  if (own) {
+    // One a scenario set keeps its own lists and words.
+    const kept = set && typeof set === "object" ? set : undefined;
+    const build = own as typeof taskRecord;
+    const read = build(
+      {},
+      {
+        ...(kept && { title: kept.title, notes: kept.notes?.cell.text }),
+        ...values,
+      },
+    );
+    return kept
+      ? {
+          ...kept,
+          title: read.title,
+          notes: read.notes,
+          status: read.status,
+          fields: read.fields,
+          done: read.done,
+          toggle: read.toggle,
+        }
+      : read;
+  }
   const row = rows.get(id);
-  const record = own ?? (row && recordOfRow(row));
-  const status = statuses.get(id);
-  if (!record || !status) return record;
-  const done = status === "done";
-  return {
-    ...record,
-    done,
-    status: done ? DONE : record.status,
-    toggle: doneToggle(id, status),
+  return row && recordOfRow(withValues(row, values ?? {}));
+}
+
+/** Gives an item these values; answers how to take them back. */
+function give(id: string, values: Partial<ItemValues>): () => void {
+  const was = edits.get(id);
+  const before = order;
+  const own = was?.dates ?? (id === IDS.task ? TASK.dates : {});
+  edits.set(id, {
+    ...was,
+    ...values,
+    // One date set leaves the others.
+    ...(values.dates && { dates: { ...own, ...values.dates } }),
+  });
+  const project = order.projects.find((p) => projectId(p.title) === id);
+  if (project && ("phase_id" in values || "priority" in values)) {
+    order = moveInHouse(order, id, {
+      group: {
+        kind: "project",
+        phase_id: values.phase_id ?? phaseId(project.phase),
+        priority:
+          "priority" in values ? (values.priority ?? null) : project.priority,
+      },
+    });
+  }
+  return () => {
+    if (was) edits.set(id, was);
+    else edits.delete(id);
+    order = before;
   };
 }
 
 /**
- * A write: a status set on an item is kept, and so is its place; each answers a change
- * whose Undo puts it back. Every other change's Undo is undone, and every other write
- * succeeds as is.
+ * A write: an item's values, one of its dates, or its place is kept, and answers a
+ * change whose Undo puts it back, unless a test has the house refuse it. Every other
+ * change's Undo is undone, and every other write succeeds as is.
  */
 async function writeAnswer(url: URL, init?: RequestInit): Promise<Response> {
-  const undone = url.pathname.match(/\/home\/changes\/([^/]+)\/undo$/);
+  const path = url.pathname.replace("/api/v1/home", "");
+  const body = JSON.parse(String(init?.body ?? "{}")) as Record<
+    string,
+    unknown
+  >;
+  fakeHome.writes.push({ method: init?.method ?? "", path, body });
+  if (delay) await new Promise((done) => window.setTimeout(done, delay));
+  const sent = [body.value, ...Object.values((body.changes ?? {}) as object)];
+  const words = sent.map((v) => refused.get(String(v))).find(Boolean);
+  if (words) {
+    return json(422, { error: { code: "VALIDATION_ERROR", message: words } });
+  }
+  const undone = path.match(/^\/changes\/([^/]+)\/undo$/);
   if (undone) {
     undoable.get(undone[1])?.();
     return json(200, { undone: true });
   }
-  const moved = url.pathname.match(/\/home\/items\/([^/]+)\/reorder$/);
-  if (moved) {
+  const [, id, rest, kind] =
+    path.match(/^\/items\/([^/]+)(?:\/(\w+)(?:\/(\w+))?)?$/) ?? [];
+  if (id && rest === "reorder") {
     const was = order;
-    order = moveInHouse(order, moved[1], JSON.parse(String(init?.body)));
+    order = moveInHouse(order, id, body as unknown as ReorderRequest);
     const change_id = changed(() => {
       order = was;
     });
-    return json(200, { change_id });
+    return json(200, { id, change_id });
   }
-  const item = url.pathname.match(/\/home\/items\/([^/]+)$/);
-  if (item && init?.method === "PATCH") {
-    const id = item[1];
-    const body = JSON.parse(String(init.body ?? "{}")) as {
-      changes?: { status?: ItemStatus };
-      expect?: { status?: ItemStatus };
-    };
-    const change_id = changed(() =>
-      statuses.set(id, body.expect?.status ?? "open"),
+  if (id && rest === "dates") {
+    const { value, source } = body as { value: string | null; source: string };
+    const change_id = changed(
+      give(id, { dates: { [kind]: { value, source } } }),
     );
-    if (body.changes?.status) statuses.set(id, body.changes.status);
+    return json(200, { id, change_id });
+  }
+  if (id && !rest && init?.method === "PATCH") {
+    const change_id = changed(give(id, body.changes as Partial<ItemValues>));
     return json(200, { id, change_id });
   }
   return json(200, "ok");
 }
 
-class SilentEventSource {
+class FakeEventSource {
+  static open: FakeEventSource | null = null;
   onopen = null;
-  onmessage = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
   onerror = null;
+  constructor() {
+    FakeEventSource.open = this;
+  }
   close() {}
 }
+
+const fakeHome: FakeHome = {
+  refuse: (value, words) => refused.set(value, words),
+  slow: (ms) => {
+    delay = ms;
+  },
+  change: (id, values) => {
+    give(id, values);
+    FakeEventSource.open?.onmessage?.({
+      data: JSON.stringify({ entity: "home", kinds: [], ids: [] }),
+    });
+  },
+  writes: [],
+};
 
 let installed = false;
 
@@ -239,8 +339,7 @@ export function installApi() {
     currentPersonId: IDS.alice,
     currentPersonName: "Alice",
   });
-  (window as unknown as { EventSource: unknown }).EventSource =
-    SilentEventSource;
+  Object.assign(window, { EventSource: FakeEventSource, fakeHome });
   const real = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(String(input), window.location.origin);

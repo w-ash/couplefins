@@ -115,7 +115,8 @@ function Pane({
       <div
         ref={scroller}
         data-home-pane
-        className="relative h-full overflow-auto px-6 pb-20 [scrollbar-gutter:stable]"
+        // What comes into view by key is clear of the two stuck headers and the toast.
+        className="relative h-full scroll-pt-21 scroll-pb-20 overflow-auto px-6 pb-20 [scrollbar-gutter:stable]"
       >
         {children}
       </div>

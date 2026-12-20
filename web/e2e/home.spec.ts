@@ -376,8 +376,11 @@ for (const vp of DESKTOP) {
       await expect(panelHeading(page)).toHaveText(title);
       await expect(heading(page)).toHaveText("Tasks");
 
-      // Escape closes it, and focus goes back to the row.
-      await panelHeading(page).click();
+      // A press on the title edits it; with nothing typed Escape closes the panel, and
+      // focus goes back to the row.
+      await recordPanel(page)
+        .getByRole("textbox", { name: `Rename: ${title}` })
+        .click();
       await page.keyboard.press("Escape");
       await expect(recordPanel(page)).toHaveCount(0);
       await expect(page).toHaveURL(/\/home\/tasks$/);
@@ -440,24 +443,68 @@ for (const vp of DESKTOP) {
       }
     });
 
-    test("a moved date cannot be saved without a why", async () => {
+    test("a moved date is not saved without a why", async () => {
       await page.goto("/home/tasks");
       const title = t("Pour the pad");
       await openRow(page, title);
-      await recordPanel(page)
-        .getByRole("button", { name: `More: ${title}` })
-        .click();
-      await page.getByRole("menuitem", { name: "Dates" }).click();
-      const dialog = page.getByRole("dialog", { name: "Dates" });
-      await dialog.getByLabel("Date", { exact: true }).fill(daysFromNow(20));
-      await dialog.getByLabel(/^Source/).fill("a call with the builder");
-      const save = dialog.getByRole("button", { name: "Save the date" });
-      await expect(save).toBeDisabled();
-      await dialog.getByLabel(/^Why/).fill("The concrete comes later");
-      await expect(save).toBeEnabled();
-      await save.click();
-      await expect(dialog).toBeHidden();
-      await expect(field(page, "Due")).not.toHaveText("—");
+      const due = field(page, "Due");
+      const edit = recordPanel(page).getByRole("button", {
+        name: `Change Due: ${title}`,
+      });
+      const layer = page.getByRole("dialog", { name: `Change Due: ${title}` });
+      const day = layer.getByLabel("Due", { exact: true });
+      const why = layer.getByLabel("Why (needed)");
+      // A first date asks its source, and no why.
+      await edit.click();
+      await day.fill(daysFromNow(10));
+      await page.keyboard.press("Enter");
+      await expect(layer.getByLabel("Source")).toBeFocused();
+      await expect(why).toHaveCount(0);
+      await page.keyboard.type("the plan");
+      await page.keyboard.press("Enter");
+      await expect(due).toContainText("the plan");
+      const before = await due.textContent();
+
+      // Moved, it asks why; left with none, it stays, and a message says so.
+      await edit.click();
+      await day.fill(daysFromNow(20));
+      await page.keyboard.press("Enter");
+      await expect(why).toBeFocused();
+      await heading(page).click();
+      await expect(layer).toHaveCount(0);
+      await expect(
+        toast(page, `${title}: Due not saved: Why missing`),
+      ).toBeVisible();
+      await expect(due).toHaveText(before ?? "");
+
+      await edit.click();
+      await day.fill(daysFromNow(20));
+      await why.fill("The concrete comes later");
+      await page.keyboard.press("Enter");
+      await expect(due).not.toHaveText(before ?? "");
+      await expect(edit).toBeFocused();
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(toast(page, `${title}: undone`)).toBeVisible();
+      await expect(due).toHaveText(before ?? "");
+    });
+
+    test("the browser's Back saves the notes being typed, with their Undo", async () => {
+      await page.goto("/home/tasks");
+      const title = t("Pour the pad");
+      await openRow(page, title);
+      const notes = recordPanel(page).getByRole("textbox", {
+        name: `Change Notes: ${title}`,
+      });
+      await notes.click();
+      await page.keyboard.type("Order the gravel first");
+      await page.goBack();
+      await expect(recordPanel(page)).toHaveCount(0);
+      await expect(toast(page, `${title}: Notes saved`)).toBeVisible();
+      await openRow(page, title);
+      await expect(notes).toHaveValue("Order the gravel first");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(toast(page, `${title}: undone`)).toBeVisible();
+      await expect(notes).toHaveValue("");
     });
 
     test("a project's page lists its steps in order, with Done folded at the foot", async () => {

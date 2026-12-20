@@ -20,7 +20,7 @@ import { PhoneList } from "@/components/home/phone/PhoneList";
 import { RecordDialog } from "@/components/home/record/RecordDialog";
 import { listPath, recordPath } from "@/components/home/record/record";
 import {
-  isStatusAction,
+  isWriteAction,
   useRecordWrite,
 } from "@/components/home/record/useRecordWrite";
 import { ROW_TITLES, rowTitle } from "@/components/home/table/cells";
@@ -77,7 +77,7 @@ function addAction(type: AddType, group: GroupOut | null): ActionOut {
  * A Home list: the toolbar and the table in the page's body, with the record panel
  * beside it; on the phone the list of rows alone. A row opens its record in the panel
  * (on the phone, its page); a run's row opens Agent changes at its group. Its circle
- * and its Yes and No write through the one status write, Undo through the undo route;
+ * and its Yes and No write through the one record write, Undo through the undo route;
  * File, Dismiss and Add open their dialog. When a row's action takes the row away,
  * focus goes to the next row's title, else the previous row's, else the list's heading.
  */
@@ -121,26 +121,26 @@ export function HomeList({
   const [opened, setOpened] = useState<Opened | null>(null);
   const undo = useUndoableWrite<{ row: RowOut; id: string }>({
     write: async ({ row, id }) => ({
-      words: await undoWords(() => undoChange(id), rowTitle(row)),
+      words: (await undoWords(() => undoChange(id), rowTitle(row))).words,
     }),
     words: ({ row }) => rowTitle(row),
     subject: ({ row }) => rowTitle(row),
-    record: ({ id }) => id,
+    key: ({ id }) => id,
   });
 
-  const { busy: statusBusy } = write;
+  const { busy: writing } = write;
   const { sending: undoing } = undo;
   const busy = useCallback(
     (row: RowOut, action: ActionOut) =>
       action.key === "undo"
         ? undoing.some((u) => u.id === action.target_id)
-        : statusBusy(action.target_id ?? row.id, action),
-    [statusBusy, undoing],
+        : writing(action.target_id ?? row.id, action),
+    [writing, undoing],
   );
   const onAction = (row: RowOut, action: ActionOut) => {
     const id = action.target_id ?? row.id;
-    if (isStatusAction(action)) {
-      void write.run({ action, id, title: rowTitle(row) });
+    if (isWriteAction(action)) {
+      void write.act(action, { id, title: rowTitle(row) });
     } else if (action.key === "undo") {
       void undo.run({ row, id });
     } else {

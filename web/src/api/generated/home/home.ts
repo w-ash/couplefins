@@ -36,7 +36,6 @@ import type {
   HTTPValidationError,
   HistoryResponse,
   HomeSummaryResponse,
-  ItemDateResponse,
   ItemPlaceRequest,
   ListResponse,
   MergeItemRequest,
@@ -51,7 +50,6 @@ import type {
   SetDateRequest,
   UndoResponse,
   UpdateItemRequest,
-  UpdateItemResponse,
   UpdatePartyRequest,
   UpdatePlaceRequest,
   WriteResponse
@@ -413,9 +411,9 @@ export const useCreateItem = <TError = HTTPValidationError,
  * @summary Update Item
  */
 export const updateItem = async (itemId: string,
-    updateItemRequest: UpdateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<UpdateItemResponse> => {
+    updateItemRequest: UpdateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<WriteResponse> => {
 
-  return customFetch<UpdateItemResponse>(getUpdateItemUrl(itemId),
+  return customFetch<WriteResponse>(getUpdateItemUrl(itemId),
   {
     ...options,
     method: 'PATCH',
@@ -851,9 +849,9 @@ export const useEndBlocker = <TError = HTTPValidationError,
  */
 export const setDate = async (itemId: string,
     kind: 'start' | 'finish' | 'booked' | 'started',
-    setDateRequest: SetDateRequest, options?: Parameters<typeof customFetch>[1]): Promise<ItemDateResponse> => {
+    setDateRequest: SetDateRequest, options?: Parameters<typeof customFetch>[1]): Promise<WriteResponse> => {
 
-  return customFetch<ItemDateResponse>(getSetDateUrl(itemId,kind),
+  return customFetch<WriteResponse>(getSetDateUrl(itemId,kind),
   {
     ...options,
     method: 'PUT',
@@ -1567,8 +1565,7 @@ export const useUpdatePlace = <TError = HTTPValidationError,
 
 /**
  * Undo the write that made the change, unless anything it set moved since: an
- * agent's write, the reader's own to an item, or a person's filing or dismissal of a
- * capture.
+ * agent's write, the reader's own, or a person's filing or dismissal of a capture.
  * @summary Undo Change
  */
 export const undoChange = async (changeId: string, options?: Parameters<typeof customFetch>[1]): Promise<UndoResponse> => {
@@ -1622,8 +1619,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Undo the write that made the change, unless anything it set moved since: an
- * agent's write, the reader's own to an item, or a person's filing or dismissal of a
- * capture.
+ * agent's write, the reader's own, or a person's filing or dismissal of a capture.
  * @summary Undo Change
  */
 export const useUndoChange = <TError = HTTPValidationError,

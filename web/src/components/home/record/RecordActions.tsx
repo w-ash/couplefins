@@ -9,9 +9,10 @@ import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { RecordDialog } from "./RecordDialog";
 import {
-  isStatusAction,
-  type StatusAction,
+  isWriteAction,
+  type RecordRef,
   useRecordWrite,
+  type WriteAction,
 } from "./useRecordWrite";
 
 /**
@@ -42,19 +43,16 @@ export function BusyButton({
   );
 }
 
-/** A button that writes its action's status on the item `id` at once. */
-export function StatusButton({
+/** A button that writes its action's values on `record` at once. */
+export function WriteButton({
   action,
-  id,
-  title,
+  record,
   variant,
   label,
   className,
 }: {
-  action: StatusAction;
-  id: string;
-  /** The item's title, for the toast. */
-  title: string;
+  action: WriteAction;
+  record: RecordRef;
   variant: "primary" | "secondary";
   /** The accessible name, where the label alone does not name the item. */
   label?: string;
@@ -63,11 +61,11 @@ export function StatusButton({
   const write = useRecordWrite();
   return (
     <BusyButton
-      busy={write.busy(id, action)}
+      busy={write.busy(record.id, action)}
       variant={variant}
       className={className}
       aria-label={label}
-      onClick={() => void write.run({ action, id, title })}
+      onClick={() => void write.act(action, record)}
     >
       {action.label}
     </BusyButton>
@@ -106,14 +104,14 @@ export function RecordActions({
     part === "lead" &&
     record.type === "task" &&
     record.toggle &&
-    isStatusAction(record.toggle)
+    isWriteAction(record.toggle)
       ? record.toggle
       : null;
   if (!done && pair.length === 0 && more.length === 0) return null;
 
   const choose = (action: ActionOut) => {
-    if (isStatusAction(action)) {
-      void write.run({ action, id: record.id, title: record.title });
+    if (isWriteAction(action)) {
+      void write.act(action, record);
     } else {
       setOpen(action);
     }
@@ -123,12 +121,11 @@ export function RecordActions({
 
   const buttons = pair.map((action) => {
     const variant = !done && action === pair[0] ? "primary" : "secondary";
-    return isStatusAction(action) ? (
-      <StatusButton
+    return isWriteAction(action) ? (
+      <WriteButton
         key={action.key}
         action={action}
-        id={record.id}
-        title={record.title}
+        record={record}
         variant={variant}
       />
     ) : (
@@ -150,10 +147,9 @@ export function RecordActions({
       }
     >
       {done && (
-        <StatusButton
+        <WriteButton
           action={done}
-          id={record.id}
-          title={record.title}
+          record={record}
           variant={record.done ? "secondary" : "primary"}
           className="min-h-12"
         />

@@ -1,6 +1,7 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { MemoryRouter } from "react-router";
+import { RecordWriteProvider } from "@/components/home/record/useRecordWrite";
 import { UndoToastProvider } from "@/components/UndoToast";
 import { AnnounceProvider } from "@/hooks/useAnnounce";
 import { createTestQueryClient } from "@/test/test-utils";
@@ -20,7 +21,9 @@ export function ListProviders({
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
         <UndoToastProvider>
-          <AnnounceProvider>{children}</AnnounceProvider>
+          <RecordWriteProvider>
+            <AnnounceProvider>{children}</AnnounceProvider>
+          </RecordWriteProvider>
         </UndoToastProvider>
       </MemoryRouter>
     </QueryClientProvider>

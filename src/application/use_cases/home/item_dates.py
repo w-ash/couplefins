@@ -13,7 +13,7 @@ from src.application.use_cases._shared.home_writes import (
     require_item,
 )
 from src.application.use_cases._shared.household_clock import household_date
-from src.domain.entities.home import DateKind, ItemDate
+from src.domain.entities.home import Change, DateKind
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
@@ -28,8 +28,9 @@ class SetDateCommand:
     expect: str | None = None
 
 
-async def set_date(uow: UnitOfWorkProtocol, command: SetDateCommand) -> ItemDate:
-    """Set, move, confirm, or clear one of an item's dates, with its source."""
+async def set_date(uow: UnitOfWorkProtocol, command: SetDateCommand) -> Change | None:
+    """Set, move, confirm, or clear one of an item's dates, with its source. Return the
+    write's first change, which an undo of it names; None when nothing changed."""
     recorder = ChangeRecorder.start(command.ctx)
     await require_item(uow, command.item_id)
     current = await uow.item_dates.get_for(command.item_id, command.kind)
@@ -60,6 +61,6 @@ async def set_date(uow: UnitOfWorkProtocol, command: SetDateCommand) -> ItemDate
             current.source if current else None,
             saved.source,
         )
-    await recorder.save(uow)
+    first = await recorder.save(uow)
     await uow.commit()
-    return saved
+    return first

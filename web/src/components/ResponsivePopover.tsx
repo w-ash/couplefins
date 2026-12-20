@@ -33,7 +33,8 @@ const EDGE = 8;
 
 /**
  * Where a surface goes beside its anchor, in viewport px. It takes `side`, and flips to
- * the other side when it would cross the viewport's edge and fits there. Along the side
+ * the other side when it would cross the viewport's edge and fits there; one that fits on
+ * neither covers the anchor. Along the side
  * it lines up with the anchor's `align` edge, flipped and clamped the same way.
  */
 export function placeSurface(
@@ -76,7 +77,7 @@ export function placeSurface(
       atEnd < EDGE && atStart + w <= viewport.width - EDGE ? atStart : atEnd;
   }
   return {
-    top: onBottom ? below : above,
+    top: clamp(onBottom ? below : above, h, viewport.height),
     left: clamp(left, w, viewport.width),
   };
 }
@@ -197,14 +198,17 @@ function tabbables(root: HTMLElement): HTMLElement[] {
  * flips when it would cross the viewport's edge. Opening moves focus in: a menu or
  * listbox to its chosen item, else its first; a dialog to `initialFocus`, else its first
  * control. A change of `role` while open moves focus in again. Escape closes it, returns
- * focus to the trigger, and stops there.
+ * focus to the trigger, and stops there. No focus it moves scrolls the page.
  */
 export function ResponsivePopover({
   trigger,
   triggerLabel,
   triggerClassName,
+  triggerTitle,
+  className,
   tooltip,
   disabled = false,
+  busy = false,
   role = "dialog",
   align = "start",
   initialFocus,
@@ -221,9 +225,15 @@ export function ResponsivePopover({
   /** aria-label for the trigger button — required when `trigger` has no visible text */
   triggerLabel?: string;
   triggerClassName?: string;
+  /** The trigger's full words, where its content may be cut. */
+  triggerTitle?: string;
+  /** Classes of the trigger's box. */
+  className?: string;
   /** Words about the trigger button, in its tooltip. */
   tooltip?: ReactNode;
   disabled?: boolean;
+  /** What it chose is being saved: the trigger keeps focus and opens nothing. */
+  busy?: boolean;
   /** The surface's role, also the trigger's `aria-haspopup`. */
   role?: PopoverRole;
   /** The trigger edge the desktop popover lines up with. */
@@ -231,7 +241,8 @@ export function ResponsivePopover({
   /** A dialog's first focus, in place of its first control. */
   initialFocus?: RefObject<HTMLElement | null>;
   children: (close: () => void) => ReactNode;
-  onClose?: () => void;
+  /** Runs as it closes, told whether Escape closed it. */
+  onClose?: (escaped: boolean) => void;
   /** Width, padding, and text classes for the desktop popover. */
   popoverClassName?: string;
   /** The surface's name, and the header of the phone's sheet. */
@@ -261,30 +272,32 @@ export function ResponsivePopover({
     { typeahead: true },
   );
 
-  const setOpen = useCallback(
-    (next: boolean) => {
-      setOpenState(next);
-      if (!next) onClose?.();
+  const close = useCallback(
+    (escaped = false) => {
+      setOpenState(false);
+      onClose?.(escaped);
     },
     [onClose],
   );
-  const close = useCallback(() => setOpen(false), [setOpen]);
 
   // A choice takes its own button away, so focus goes back to the trigger once the
   // popover or sheet is gone, and before a dialog the choice opens: that dialog then
   // returns focus there.
   const refocus = useRef(false);
-  const closeToTrigger = useCallback(() => {
-    refocus.current = true;
-    close();
-  }, [close]);
+  const closeToTrigger = useCallback(
+    (escaped = false) => {
+      refocus.current = true;
+      close(escaped);
+    },
+    [close],
+  );
+  const choose = useCallback(() => closeToTrigger(), [closeToTrigger]);
   useLayoutEffect(() => {
     if (open || !refocus.current) return;
     refocus.current = false;
-    triggerRef.current?.focus();
+    triggerRef.current?.focus({ preventScroll: true });
   }, [open]);
 
-  // On a phone the sheet's dialog focuses its first control itself; a menu needs its chosen item.
   const movedIn = useRef<PopoverRole | null>(null);
   useEffect(() => {
     if (!open) {
@@ -317,7 +330,7 @@ export function ResponsivePopover({
     };
     // Escape inside the surface is the surface's own; this covers focus left outside it.
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) closeToTrigger();
+      if (e.key === "Escape" && !e.defaultPrevented) closeToTrigger(true);
     };
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown);
@@ -329,7 +342,7 @@ export function ResponsivePopover({
 
   /** Closes as focus leaves, with focus on the trigger so the Tab moves on from there. */
   const leave = () => {
-    triggerRef.current?.focus();
+    triggerRef.current?.focus({ preventScroll: true });
     close();
   };
 
@@ -337,7 +350,7 @@ export function ResponsivePopover({
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      closeToTrigger();
+      closeToTrigger(true);
     } else if (role !== "dialog") {
       if (e.key === "Tab") leave();
       else moveAmongItems(e);
@@ -357,13 +370,23 @@ export function ResponsivePopover({
 
   const label = title ?? triggerLabel;
   const body = (
-    <PopoverContext value={{ close: closeToTrigger, release }}>
-      {children(closeToTrigger)}
+    <PopoverContext value={{ close: choose, release }}>
+      {children(choose)}
     </PopoverContext>
   );
   const sheetBody =
     role === "dialog" ? (
-      body
+      // The sheet keeps Tab inside itself.
+      // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape.
+      <div
+        ref={sheetMenuRef}
+        className="contents"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onSurfaceKeyDown(e);
+        }}
+      >
+        {body}
+      </div>
     ) : (
       // biome-ignore lint/a11y/useAriaPropsSupportedByRole: the role prop is menu or listbox, named by aria-label.
       // biome-ignore lint/a11y/noStaticElementInteractions: the role prop makes it a menu or listbox.
@@ -387,12 +410,17 @@ export function ResponsivePopover({
       aria-haspopup={role}
       aria-expanded={open}
       aria-controls={open ? popoverId : undefined}
+      aria-busy={busy || undefined}
+      title={triggerTitle}
       disabled={disabled}
-      onClick={() => setOpen(!open)}
+      onClick={() => {
+        if (open) close();
+        else if (!busy) setOpenState(true);
+      }}
       onKeyDown={(e) => {
         if (e.key === "ArrowDown" && !e.altKey && role !== "dialog" && !open) {
           e.preventDefault();
-          setOpen(true);
+          if (!busy) setOpenState(true);
         }
       }}
       className={triggerClassName}
@@ -402,7 +430,7 @@ export function ResponsivePopover({
   );
   return (
     <>
-      <div>
+      <div className={className}>
         {tooltip ? <Tooltip content={tooltip}>{button}</Tooltip> : button}
       </div>
 
@@ -434,7 +462,7 @@ export function ResponsivePopover({
       {open && isMobile && (
         <BottomSheet
           open={open}
-          onClose={close}
+          onClose={closeToTrigger}
           variant={variant}
           label={label}
         >
@@ -445,7 +473,7 @@ export function ResponsivePopover({
                 <IconButton
                   label={W["popover.close_name"]}
                   icon={X}
-                  onClick={close}
+                  onClick={choose}
                 />
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-1">

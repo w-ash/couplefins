@@ -32,11 +32,11 @@ describe("placeSurface", () => {
     ).toEqual({ top: 58, left: 100 });
   });
 
-  it("stays on its side when neither side fits", () => {
+  it("covers the anchor when neither side fits, and is whole", () => {
     const tall = { width: 200, height: 790 };
     expect(
       placeSurface(rect(100, 400), tall, "bottom", "start", 6, VIEWPORT).top,
-    ).toBe(438);
+    ).toBe(8);
   });
 
   it("lines up with the anchor's end when its start would cross the right edge", () => {
@@ -291,6 +291,28 @@ describe("ResponsivePopover on a phone", () => {
     const menu = screen.getByRole("menu", { name: "Group" });
     expect(menu.closest("dialog")).toHaveAttribute("open");
     expect(screen.getByRole("menuitemradio", { name: "Status" })).toHaveFocus();
+  });
+
+  it("tells the phone's Back, as Escape, from a press on the backdrop", async () => {
+    mockMediaQueries((query) => query.includes("max-width"));
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <ResponsivePopover trigger="Due" onClose={onClose}>
+        {() => <input />}
+      </ResponsivePopover>,
+    );
+    const trigger = screen.getByRole("button", { name: "Due" });
+    for (const [closes, escaped] of [
+      [new Event("cancel", { cancelable: true }), true],
+      [new Event("click", { bubbles: true }), false],
+    ] as const) {
+      await user.click(trigger);
+      fireEvent(document.querySelector("dialog") as Element, closes);
+      expect(document.querySelector("dialog")).toBeNull();
+      expect(onClose).toHaveBeenLastCalledWith(escaped);
+      expect(trigger).toHaveFocus();
+    }
   });
 });
 

@@ -11,7 +11,8 @@ changed since, Undo writes nothing, and the review shows both values instead of 
 Each undo is a change of its own that names the one it reverses; the write's changes
 move to ``undone``, and undone writes are counted per token.
 
-A person's own write to an item undoes the same way, from the toast that follows it.
+A person's own write, to an item, its dates, blockers, and places, or a party, place, or
+phase, undoes the same way, from the toast that follows it; no one else undoes it.
 An item's position never counts as changed since: its number shifts when another item in
 its group moves. The item goes back to the place it had.
 
@@ -364,8 +365,8 @@ async def undo_change(
     """Undo the write that made the change, as one change: False, and nothing written,
     when anything it set changed since. An agent's write: the item's owner undoes it,
     or its owner before the write (``reviews_write``); the capture's person may also
-    undo a write that only filed their capture. A person's own write to an item: they
-    undo it, whoever owns the item. A party merge undoes whole, from any
+    undo a write that only filed their capture. A person's own write: they undo it,
+    whoever owns the item. A party merge undoes whole, from any
     change it made, by either person (``undo_merge``). A
     person's filing or dismissal of a capture (the change on the capture): as
     ``check_capture_actor`` allows."""
@@ -378,19 +379,17 @@ async def undo_change(
         return await _undo_handling(uow, ctx, change)
     recorder = ChangeRecorder.start(ctx)
     person = ctx.actor.person_id
-    own = (change.record_kind, change.actor_kind, change.person_id) == (
-        ITEM,
-        "person",
-        person,
-    )
+    own = (change.actor_kind, change.person_id) == ("person", person)
     if not (own or change.actor_kind == "agent") or change.state != "applied":
         raise ValidationError(
-            "Only an agent's applied change, or your own to an item, can be undone"
+            "Only an agent's applied change, or your own, can be undone"
         )
     merge = await merge_of(uow, change)
     if merge or change.record_kind in ON_ITEM | RECORDS:
         return await (
-            undo_merge(uow, ctx, merge) if merge else _undo_other(uow, ctx, change)
+            undo_merge(uow, ctx, merge)
+            if merge
+            else _undo_other(uow, ctx, change, own=own)
         )
     if change.record_kind != ITEM:
         raise ValidationError("This change cannot be undone here")
@@ -610,10 +609,11 @@ async def agent_changes_for(
 
 
 async def _undo_other(
-    uow: UnitOfWorkProtocol, ctx: WriteContext, change: Change
+    uow: UnitOfWorkProtocol, ctx: WriteContext, change: Change, *, own: bool
 ) -> bool:
-    """Undo an agent's write to an item's dates, blockers, or places, or to a party,
-    place, or phase (``undo_records``), for the item's reviewer, or either person."""
+    """Undo a write to an item's dates, blockers, or places, or to a party, place, or
+    phase (``undo_records``): the person's ``own``, or an agent's, for the item's
+    reviewer, or either person."""
     write = next(
         w
         for w in by_write(
@@ -621,18 +621,20 @@ async def _undo_other(
             for c in await uow.changes.list_for_records([change.record_id])
             if c.state == "applied" and c.record_kind == change.record_kind
         )
-        if (w[0].at, w[0].actor_kind, w[0].token_name)
-        == (change.at, change.actor_kind, change.token_name)
+        if (w[0].at, w[0].actor_kind, w[0].person_id, w[0].token_name)
+        == (change.at, change.actor_kind, change.person_id, change.token_name)
     )
     if change.record_kind in ON_ITEM:
         item = await require_item_for_update(uow, change.record_id)
         items = {i.id: i for i in await uow.items.list_all()}
-        if not reviews(ctx.actor.person_id, item, items):
+        if not (own or reviews(ctx.actor.person_id, item, items)):
             raise ForbiddenError("The item's owner undoes an agent's change on it")
     return await undo_write(uow, ctx, write)
 
 
 async def undo_counts(uow: UnitOfWorkProtocol) -> dict[str, int]:
     """Undone agent writes per token name."""
-    writes = by_write(await uow.changes.list_by_state("undone"))
+    writes = by_write(
+        c for c in await uow.changes.list_by_state("undone") if c.actor_kind == "agent"
+    )
     return dict(Counter(w[0].token_name or "?" for w in writes))

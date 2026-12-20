@@ -11,11 +11,11 @@ import type { Color } from './color.ts';
 import type { CrumbOut } from './crumbOut.ts';
 import type { FieldOut } from './fieldOut.ts';
 import type { FlagOut } from './flagOut.ts';
-import type { ItemFormOut } from './itemFormOut.ts';
 import type { LinkedOut } from './linkedOut.ts';
 import type { OptionOut } from './optionOut.ts';
 import type { PartyFormOut } from './partyFormOut.ts';
 import type { PickerChoiceOut } from './pickerChoiceOut.ts';
+import type { PickerOut } from './pickerOut.ts';
 import type { PickOut } from './pickOut.ts';
 import type { PlaceFormOut } from './placeFormOut.ts';
 import type { RecordKind } from './recordKind.ts';
@@ -27,8 +27,9 @@ import type { TreeOut } from './treeOut.ts';
  * One record for its panel or page (``record.Record``): ``done`` and ``toggle``
  * draw an item's mark (``toggle``: the write that toggles its done state, either
  * way, when the reader may), ``avatar`` a party's or a
- * place's, ``color`` a phase's; ``form`` holds the raw values the existing forms
- * edit; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
+ * place's, ``color`` a phase's; ``title_picker`` edits an item's title, and
+ * ``notes`` is the field of its notes; ``form`` holds the raw values a party's or a place's form edits;
+ * ``blockers`` and ``places`` an item's links, with the record ids LinksForm
  * ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
  * open pick, null when none is open.
  */
@@ -37,6 +38,7 @@ export interface RecordResponse {
   kind: RecordKind;
   type: RecordType;
   title: string;
+  title_picker: PickerOut | null;
   done: boolean;
   toggle: ActionOut | null;
   avatar: AvatarOut | null;
@@ -46,10 +48,10 @@ export interface RecordResponse {
   flags: FlagOut[];
   actions: ActionOut[];
   fields: FieldOut[];
-  notes: string | null;
+  notes: FieldOut | null;
   lists: RecordListOut[];
   history_count: number;
-  form: ItemFormOut | PartyFormOut | PlaceFormOut | null;
+  form: PartyFormOut | PlaceFormOut | null;
   blockers: LinkedOut[];
   places: LinkedOut[];
   blocker_choices: PickerChoiceOut[];

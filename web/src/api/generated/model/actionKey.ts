@@ -18,7 +18,6 @@ export const ActionKey = {
   confirm: 'confirm',
   reopen_choice: 'reopen_choice',
   change: 'change',
-  dates: 'dates',
   links: 'links',
   add_step: 'add_step',
   add_decision: 'add_decision',

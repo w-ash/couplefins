@@ -5,6 +5,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -18,8 +20,8 @@ import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { HOME_ROOT } from "@/lib/navigation";
 
-/** Runs an undo; resolves to the words that replace the toast's message. */
-export type Undo = () => Promise<string>;
+/** Runs an undo; answers whether it undid the write, with the words that say so. */
+export type Undo = () => Promise<{ undone: boolean; words: string }>;
 
 /** Shows `message`, with Undo when given; `subject` heads the words of a failed undo. */
 type Show = (message: string, undo?: Undo, subject?: string) => void;
@@ -36,14 +38,33 @@ interface Toast {
 const WITH_UNDO_MS = 20_000;
 const WITHOUT_UNDO_MS = 8_000;
 
-const ShowContext = createContext<Show | null>(null);
+/**
+ * Says that a write begins: the toast showing closes, so no Undo runs till the write has
+ * its own. It answers the write's own `Show`, whose Undo is left out once a later write
+ * has begun, and which says nothing of a saved write once a later one has shown its own.
+ */
+type Begin = () => Show;
+
+const ToastContext = createContext<{
+  show: Show;
+  begin: Begin;
+  undo: () => void;
+} | null>(null);
+
+function useToast() {
+  const toast = useContext(ToastContext);
+  if (!toast) throw new Error("A toast needs an UndoToastProvider");
+  return toast;
+}
 
 /** Shows a toast in the shell's one toast; it replaces the one showing. */
-export function useUndoToast(): Show {
-  const show = useContext(ShowContext);
-  if (!show) throw new Error("useUndoToast needs an UndoToastProvider");
-  return show;
-}
+export const useUndoToast = (): Show => useToast().show;
+
+/** Begins a write, whose result the toast will say. */
+export const useBeginWrite = (): Begin => useToast().begin;
+
+/** Runs the Undo of the toast showing, if it has one, as its key does outside a field. */
+export const useRunUndo = () => useToast().undo;
 
 // A fine pointer stands for a keyboard; a phone has neither.
 const HAS_KEYS = window.matchMedia("(pointer: fine)").matches;
@@ -71,7 +92,7 @@ function focusQuietly(element: HTMLElement) {
 /**
  * The shell's one toast, at the bottom centre of `children`, above the phone tabs:
  * what a change did, with Undo while it can run. A new toast replaces the one showing;
- * leaving Home closes it. It never takes focus; Cmd+Z or Ctrl+Z runs its Undo outside a
+ * a write that begins, or leaving Home, closes it. It never takes focus; Cmd+Z or Ctrl+Z runs its Undo outside a
  * field or a dialog. It stays 20 seconds with Undo, 8 without, and while the pointer or
  * focus is on it. Only the message is announced.
  */
@@ -119,9 +140,24 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
     setHovered(false);
   }, []);
 
+  const begun = useRef(0);
+  const said = useRef(0);
+  const begin = useCallback<Begin>(() => {
+    begun.current += 1;
+    const own = begun.current;
+    dismiss();
+    return (message, undo, subject) => {
+      // Only a refusal, which has no Undo, takes the place of a later write's toast.
+      if (undo && own < said.current) return;
+      said.current = own;
+      show(message, own === begun.current ? undo : undefined, subject);
+    };
+  }, [show, dismiss]);
+
   // Leaving Home closes the toast, and with it the Undo key.
+  // It runs before an editor left with the page says what it did not save.
   const { pathname } = useLocation();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pathname.startsWith(HOME_ROOT)) dismiss();
   }, [pathname, dismiss]);
 
@@ -133,24 +169,35 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
     const { id, undo, subject } = toast;
     const settle = (next: Partial<Toast>) =>
       setToast((t) => (t?.id === id ? { ...t, ...next } : t));
+    /** Says what was not undone, where a write begun since has closed the toast. */
+    const report = (message: string) => {
+      if (shown.current !== id) show(message);
+    };
     settle({ pending: true });
     try {
-      settle({
-        message: await undo(),
-        undo: undefined,
-        pending: false,
-        failed: false,
-      });
+      const { undone, words: message } = await undo();
+      settle({ message, undo: undefined, pending: false, failed: false });
+      if (!undone) report(message);
     } catch (error) {
-      settle({
-        message: W["toast.undo_failed"](subject, errorText(error, "") || null),
-        pending: false,
-        failed: true,
-      });
+      const message = W["toast.undo_failed"](
+        subject,
+        errorText(error, "") || null,
+      );
+      settle({ message, pending: false, failed: true });
+      report(message);
     } finally {
       undoing.current = false;
     }
-  }, [toast]);
+  }, [toast, show]);
+  // Held in a ref, so a toast draws again nothing that only writes or undoes.
+  const latestUndo = useRef(runUndo);
+  useLayoutEffect(() => {
+    latestUndo.current = runUndo;
+  });
+  const toasts = useMemo(
+    () => ({ show, begin, undo: () => void latestUndo.current() }),
+    [show, begin],
+  );
 
   // Undo is gone once it ran; focus on it moves to Close.
   const canUndo = Boolean(toast?.undo);
@@ -159,7 +206,10 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
       actionIn(box.current, "dismiss")?.focus({ preventScroll: true });
   }, [canUndo, focused]);
 
-  useEffect(() => {
+  /** The id of the toast showing. */
+  const shown = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    shown.current = toast?.id;
     if (toast) left.current = lifetime(toast);
   }, [toast]);
   useEffect(() => {
@@ -177,7 +227,7 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
   });
 
   return (
-    <ShowContext.Provider value={show}>
+    <ToastContext.Provider value={toasts}>
       {children}
       <div className="pointer-events-none absolute inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[45] flex justify-center px-4 md:bottom-6">
         {/* Always drawn, so its live region is in place before a message arrives. */}
@@ -247,6 +297,6 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
           )}
         </div>
       </div>
-    </ShowContext.Provider>
+    </ToastContext.Provider>
   );
 }

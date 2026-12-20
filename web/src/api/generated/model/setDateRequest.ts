@@ -18,4 +18,5 @@ export interface SetDateRequest {
      */
   source: string;
   confirmed_on?: string | null;
+  expect?: string | null;
 }

@@ -21,6 +21,7 @@ import {
 import { PARTY_KIND_LABELS } from "@/lib/home";
 import { useSaved } from "@/lib/query-keys";
 import type { Named } from "./ItemForm";
+import { CHANGED_WHY } from "./record/useRecordWrite";
 import { WhyField, whyOrDefault } from "./WhyField";
 
 /** A party's values as the form edits them: the record read's `form`. */
@@ -112,7 +113,7 @@ export function PartyForm({
     if (party) {
       update.mutate({
         partyId: party.id,
-        data: { changes, why: whyOrDefault(why, "Changed on the Home page") },
+        data: { changes, why: whyOrDefault(why, CHANGED_WHY) },
       });
     } else {
       create.mutate({
@@ -203,7 +204,7 @@ export function PlaceForm({
     if (place) {
       update.mutate({
         placeId: place.id,
-        data: { changes, why: whyOrDefault(why, "Changed on the Home page") },
+        data: { changes, why: whyOrDefault(why, CHANGED_WHY) },
       });
     } else {
       create.mutate({

@@ -9,11 +9,12 @@ import type { CellOut } from './cellOut.ts';
 
 /**
  * A field: its label, its cell, and ``kind``, the kind of cell it is, as a
- * column's.
+ * column's. ``more`` marks one that waits behind "Show details".
  */
 export interface FieldOut {
   key: string;
   label: string;
   kind: CellKind;
   cell: CellOut;
+  more: boolean;
 }

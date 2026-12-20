@@ -5,25 +5,32 @@ A record carries its breadcrumb (from the general to the specific, the record le
 out: the items above an item; a party's or a place's chain of what it is part of), its
 title, its mark (whether it is done and can be marked done, its avatar, its color), its
 status and flags, the actions a person takes on it, its fields as cells, its notes, its
-lists of related records, how many entries its history holds, and the raw values the
-forms edit. A decision adds its pick, its options, and the tree of the work under it.
+lists of related records, how many entries its history holds, and, of a party or a
+place, the raw values its form edits. A decision adds its pick, its options, and the
+tree of the work under it.
+
+An item's title, status, notes, and fields are edited where they are read: each one a
+person sets carries its picker. It sends every field a person sets, set or not, so none
+comes or goes with a save; ``more`` marks an empty one that waits behind "Show details".
 
 The actions are keys from a fixed list the web maps to a write: ``reopen``, ``yes``,
 ``no``, ``chased`` (the ask was made again today), ``choose``, ``confirm``,
-``reopen_choice``, ``change``, ``dates``, ``links``, ``add_step``, ``add_decision``,
-``add_option``, ``add_task``, ``add_place``, and ``history``. One action is primary:
-the answer to a proposal (Yes, with No beside it), else the likeliest next step.
+``reopen_choice``, ``change`` (a party or a place), ``links``, ``add_step``,
+``add_decision``, ``add_option``, ``add_task``, and ``add_place``. None edits a field an
+editor edits. One action is primary: the answer to a proposal (Yes, with No beside it),
+else the likeliest next step.
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Final, Literal, get_args
 from uuid import UUID
 
-from attrs import define
+from attrs import define, evolve
 
 from src.application.use_cases.home.cells import (
     PARTY_KINDS,
     PICK_LABELS,
+    SET_BY,
     Sheet,
     answers,
     by_name,
@@ -33,25 +40,32 @@ from src.application.use_cases.home.cells import (
     decided_cell,
     decides_cell,
     doer_cell,
-    due_cell,
+    fallback_cell,
     firm_due_cell,
     health_cell,
     is_settled,
+    lead_time_cell,
     next_step_cell,
+    own_date_cell,
     owner_cell,
     party_cell,
     passed,
     phase_cell,
+    pick_cell,
     places_cell,
     priority_cell,
     progress_cell,
     project_cell,
+    set_by_cell,
+    state_cell,
     status_action,
     status_cell,
     target_cell,
+    text_picker,
     toggle_action,
+    wait_day_cell,
+    waiting_on_cell,
     waiting_work_cell,
-    waits_cell,
 )
 from src.application.use_cases.home.first_view import DATE_LABELS, chose, count_of
 from src.application.use_cases.home.history import read_words, word_history
@@ -79,6 +93,7 @@ from src.application.use_cases.home.table import (
     Flag,
     Link,
     More,
+    Picker,
     PickerChoice,
     RecordType,
     Tone,
@@ -86,8 +101,8 @@ from src.application.use_cases.home.table import (
 from src.domain.entities.home import (
     DATE_KINDS,
     UNFINISHED_STATUSES,
+    DateKind,
     Item,
-    ItemDate,
     ItemType,
     Party,
     Phase,
@@ -123,29 +138,41 @@ class Crumb:
 
 @define(frozen=True, slots=True, kw_only=True)
 class Field:
-    """A field: its label, its cell, and the kind of cell it is, as a column's."""
+    """A field: its label, its cell, and the kind of cell it is, as a column's.
+    ``more`` marks a field that waits behind "Show details": an empty one, or one the
+    record shows elsewhere."""
 
     key: str
     label: str
     kind: CellKind
     cell: Cell
+    more: bool = False
 
 
 # Each field's cell kind, by its key; any other field is text.
 _FIELD_KINDS: Final[Mapping[str, CellKind]] = {
     **dict.fromkeys(
-        ("who", "owner", "member_of", "reach_by", "referred_by", "merged_into"), "who"
+        (
+            "who",
+            "owner",
+            "set_by",
+            "waits",
+            "member_of",
+            "reach_by",
+            "referred_by",
+            "merged_into",
+        ),
+        "who",
     ),
     **dict.fromkeys(
         (
-            "due",
             "firm_due",
+            "asked_on",
             "expect_by",
             "target",
             "can_start",
             "changed",
             "forecast",
-            "decide_by",
             "starts_on",
             "ends_on",
             *DATE_KINDS,
@@ -231,19 +258,13 @@ class PickRule:
 
 
 @define(frozen=True, slots=True, kw_only=True)
-class ItemForm:
-    """An item's raw values, as the item and date forms edit them."""
-
-    item: Item
-    dates: tuple[ItemDate, ...]
-
-
-@define(frozen=True, slots=True, kw_only=True)
 class Record:
     """One record. ``done`` and ``toggle`` (the write that toggles its done state,
     either way, when the reader may) draw an item's mark, ``avatar`` a party's or a
     place's, ``color`` a phase's. ``blocker_choices`` are the open items it may come
-    after; ``pick`` is a decision's open pick."""
+    after; ``pick`` is a decision's open pick; ``form`` is a party or a place, as its
+    form edits it. ``title_picker`` edits an item's title, and ``notes`` is the field of
+    its notes, which the record shows in a place of their own."""
 
     id: UUID
     kind: RecordKind
@@ -254,10 +275,11 @@ class Record:
     flags: tuple[Flag, ...]
     actions: tuple[Action, ...]
     fields: tuple[Field, ...]
-    notes: str | None
     lists: tuple[RecordList, ...]
     history_count: int
-    form: ItemForm | Party | Place | None
+    form: Party | Place | None = None
+    title_picker: Picker | None = None
+    notes: Field | None = None
     done: bool = False
     toggle: Action | None = None
     avatar: Avatar | None = None
@@ -270,15 +292,21 @@ class Record:
     tree: Tree | None = None
 
 
-def _field(key: str, label: str, cell: Cell) -> Field | None:
-    """A field to show: one with words, or one a person can set."""
-    if not (cell.text or cell.editable):
-        return None
-    return Field(key=key, label=label, kind=_FIELD_KINDS.get(key, "text"), cell=cell)
+def _field(key: str, label: str, cell: Cell, *, rare: bool = False) -> Field:
+    """A field. An empty one waits in the details when it is rarely used, or when no
+    one sets it here."""
+    return Field(
+        key=key,
+        label=label,
+        kind=_FIELD_KINDS.get(key, "text"),
+        cell=cell,
+        more=not cell.text and (rare or cell.picker is None),
+    )
 
 
-def _fields(*found: Field | None) -> tuple[Field, ...]:
-    return tuple(f for f in found if f is not None)
+def _set(*fields: Field) -> tuple[Field, ...]:
+    """The fields that hold a value."""
+    return tuple(f for f in fields if f.cell.text)
 
 
 def _text(text: str | None, tone: Tone | None = None) -> Cell:
@@ -291,7 +319,7 @@ def entry(s: Sheet, item: Item) -> ListEntry:
         title=item.title,
         type=item.type,
         done=is_settled(item),
-        status=status_cell(s, item),
+        status=state_cell(s, item),
     )
 
 
@@ -383,6 +411,10 @@ def _item_actions(s: Sheet, item: Item) -> tuple[Action, ...]:
     if item.type == "decision" and item.status in SETTLED:
         found.append(Action(key="reopen_choice", label="Reopen", target_id=item.id))
     if item.waiting_on_party_id and item.status in UNFINISHED_STATUSES:
+        chased: dict[str, str | None] = {"asked_on": s.today.isoformat()}
+        if item.expect_by is not None and item.expect_by < s.today:
+            # The day the last ask was due an answer says nothing of the new one.
+            chased["expect_by"] = None
         found.append(
             Action(
                 key="chased",
@@ -390,67 +422,102 @@ def _item_actions(s: Sheet, item: Item) -> tuple[Action, ...]:
                 target_id=item.id,
                 primary=item.type == "task"
                 and "waiting_overdue" in s.read.views[item.id].flags,
-                defaults={"asked_on": s.today.isoformat()},
+                defaults=chased,
             )
         )
     if item.type == "project":
         found += [_add("add_step", item), _add("add_decision", item)]
-    found.append(Action(key="change", label="Change", target_id=item.id))
     if item.type != "option":
-        found += [
-            Action(key="dates", label="Dates", target_id=item.id),
-            Action(key="links", label="Comes after and places", target_id=item.id),
-        ]
+        found.append(
+            Action(key="links", label="Comes after and places", target_id=item.id)
+        )
     if item.type == "decision":
         found.append(_add("add_option", item))
     return tuple(found)
 
 
-def _date_fields(s: Sheet, item: Item) -> list[Field | None]:
-    dates = s.read.home.dates.get(item.id, {})
-    found: list[Field | None] = []
-    for kind in DATE_KINDS:
-        d = dates.get(kind)
-        if d is None or d.value is None:
-            continue
-        cell = day_cell(d.value, s.today, detail=d.source)
-        found.append(_field(kind, DATE_LABELS[kind], cell))
-    return found
+# The dates an item's record sends behind its everyday fields, in order.
+_RARE_DATES: Final[tuple[DateKind, ...]] = ("booked", "start", "started")
+_FINISH: Final[DateKind] = "finish"
+
+
+def _rare_fields(s: Sheet, item: Item) -> list[Field]:
+    """The fields every item has that few need: its firm due, its wait, its other
+    dates, and its lead time. A task's Due is its finish, and any other item's its
+    target, so each sends the other one here."""
+    view = s.read.views[item.id]
+    # The Reply overdue flag already says an expected reply is late.
+    late = passed(s, item, item.expect_by) and "waiting_overdue" not in view.flags
+    after = view.starts_after
+    can_start = after if after and after >= s.today else None
+    task = item.type == "task"
+    dates = _RARE_DATES if task else (*_RARE_DATES, _FINISH)
+    return [
+        _field("firm_due", "Firm due", firm_due_cell(s, item), rare=True),
+        _field("set_by", SET_BY, set_by_cell(s, item), rare=True),
+        _field(
+            "waits",
+            "Waits on",
+            waiting_on_cell(s, item),
+            # Open work may start to wait any day.
+            rare=item.type == "project" or is_settled(item),
+        ),
+        _field("asked_on", "Asked", wait_day_cell(s, item, "asked_on"), rare=True),
+        _field(
+            "expect_by",
+            "Expected",
+            wait_day_cell(s, item, "expect_by", late=late),
+            rare=True,
+        ),
+        *(
+            _field(kind, DATE_LABELS[kind], own_date_cell(s, item, kind), rare=True)
+            for kind in dates
+        ),
+        *(
+            [_field("target", "Target", target_cell(s, item), rare=True)]
+            if task
+            else []
+        ),
+        _field("lead_time", "Lead time (days)", lead_time_cell(item), rare=True),
+        *_set(_field("can_start", "Can start", day_cell(can_start, s.today))),
+    ]
 
 
 def _item_fields(
     s: Sheet, item: Item, lists: tuple[RecordList, ...]
 ) -> tuple[Field, ...]:
-    view = s.read.views[item.id]
     # A list of the places names them, so no field repeats it.
     places = (
-        None
+        []
         if any(x.key == "places" for x in lists)
-        else _field("places", "Places", places_cell(s, item))
+        else [_field("places", "Places", places_cell(s, item))]
     )
-    project = _field("project", "Project", project_cell(s, item))
-    phase = _field(
-        "phase", "Phase", phase_cell(s.phase(item), editable=item.type == "project")
-    )
-    changed = _field("changed", "Changed", changed_cell(s, item))
+    rest = [*_rare_fields(s, item), _field("changed", "Changed", changed_cell(s, item))]
+    phase = _field("phase", "Phase", phase_cell(s, item))
     if item.type == "project":
-        return _fields(
+        return (
             _field("owner", "Who", owner_cell(s, item)),
             phase,
             _field("priority", "Priority", priority_cell(item)),
             _field("target", "Due", target_cell(s, item)),
             _field("progress", "Progress", progress_cell(s, item)),
             _field("next", "Next", next_step_cell(s, item)),
-            _field("forecast", "Forecast", day_cell(view.forecast, s.today)),
+            _field(
+                "forecast",
+                "Forecast",
+                day_cell(s.read.views[item.id].forecast, s.today),
+            ),
             _field("health", "Health", health_cell(s, item)),
-            places,
-            changed,
+            *places,
+            *rest,
         )
+    project = _field("project", "Project", project_cell(s, item))
     if item.type == "decision":
         answer = chose(s.words, item) if item.status in SETTLED else None
-        return _fields(
-            # The chosen option shows the answer; an open pick, the options' inputs.
-            None if _options_of(s, item) else _field("answer", "Chosen", _text(answer)),
+        options = _options_of(s, item)
+        return (
+            # The chosen option shows the answer.
+            *([] if options else [_field("answer", "Chosen", _text(answer))]),
             _field(
                 "outcome",
                 "Outcome",
@@ -459,56 +526,28 @@ def _item_fields(
             _field("decided", "Decided", decided_cell(s, item)),
             _field("who", "Who", decides_cell(s, item)),
             _field("owner", "Owner", owner_cell(s, item)),
-            _field("decide_by", "Due", decide_by_cell(s, item)),
+            _field("target", "Due", decide_by_cell(s, item)),
             _field("waiting_work", "Tasks waiting", waiting_work_cell(s, item)),
-            _field("waits", "Waits on", waits_cell(s, item, item.doer_party_id)),
-            places,
             project,
             phase,
-            None
-            if _pick_rule(item)
-            else _field("pick", "Pick", _text(PICK_LABELS.get(item.pick or ""))),
-            changed,
+            *places,
+            *rest[:-1],
+            # The options show both: their inputs how many to pick, a badge the fallback.
+            evolve(_field("pick", "Pick", pick_cell(item)), more=True),
+            evolve(
+                _field("fallback", "Fallback", fallback_cell(item, options)),
+                more=True,
+            ),
+            rest[-1],
         )
-    # The Reply overdue flag already says an expected reply is late.
-    expected = (
-        day_cell(
-            item.expect_by,
-            s.today,
-            late=passed(s, item, item.expect_by)
-            and "waiting_overdue" not in view.flags,
-        )
-        if item.expect_by
-        else Cell()
-    )
-    can_start = (
-        day_cell(view.starts_after, s.today)
-        if view.starts_after and view.starts_after >= s.today
-        else Cell()
-    )
-    return _fields(
+    return (
         _field("who", "Who", doer_cell(s, item)),
         _field("owner", "Owner", owner_cell(s, item)),
-        _field("due", "Due", due_cell(s, item)),
-        _field("firm_due", "Firm due", firm_due_cell(s, item)),
-        _field("waits", "Waits on", waits_cell(s, item, item.doer_party_id)),
-        _field("expect_by", "Expected", expected),
-        *_date_fields(s, item),
-        _field("target", "Target", day_cell(item.target, s.today)),
-        _field("can_start", "Can start", can_start),
-        _field(
-            "lead_time",
-            "Lead time",
-            _text(
-                count_of(item.lead_time_days, "day", "days")
-                if item.lead_time_days
-                else None
-            ),
-        ),
-        places,
+        _field(_FINISH, "Due", own_date_cell(s, item, _FINISH)),
         project,
         phase,
-        changed,
+        *places,
+        *rest,
     )
 
 
@@ -596,7 +635,7 @@ def _option_line(s: Sheet, decision: Item, option: Item) -> OptionLine:
     return OptionLine(
         id=option.id,
         title=option.title,
-        status=Cell() if actions or option.status == "open" else status_cell(s, option),
+        status=Cell() if actions or option.status == "open" else state_cell(s, option),
         fallback=decision.fallback_option_id == option.id,
         work_words=count_of(n, "task", "tasks")
         if (n := tasks_waiting_on(s.read.home, option.id))
@@ -614,7 +653,7 @@ def _decision_parts(s: Sheet, decision: Item) -> tuple[tuple[OptionLine, ...], T
                 title=n.title,
                 type=n.type,
                 parent_id=n.parent_id,
-                status=status_cell(s, n),
+                status=state_cell(s, n),
                 done=is_settled(n),
             )
             for n in nodes
@@ -665,11 +704,13 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
         flags=s.flags(item),
         actions=_item_actions(s, item),
         fields=_item_fields(s, item, lists),
-        notes=item.notes or None,
         lists=lists,
         history_count=history,
-        form=ItemForm(
-            item=item, dates=tuple(read.home.dates.get(item.id, {}).values())
+        title_picker=text_picker("title"),
+        notes=_field(
+            "notes",
+            "Notes",
+            evolve(_text(item.notes), picker=text_picker("notes", nullable=True)),
         ),
         done=is_settled(item),
         toggle=toggle,
@@ -738,7 +779,7 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
         )
         if party.merged_into_id is None
         else (),
-        fields=_fields(
+        fields=_set(
             _field("merged_into", "Merged into", party_cell(s, party.merged_into_id)),
             _field("kind", "Kind", _text(PARTY_KINDS[party.kind])),
             _field("trade", "Trade", _text(party.trade)),
@@ -749,7 +790,6 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
             _field("license", "License", _text(party.license)),
             _field("person", "Is one of us", _text(person)),
         ),
-        notes=None,
         lists=shown(
             *by_project(s, work),
             listed("members", "Members", [party_entry(s, p) for p in members]),
@@ -788,12 +828,11 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
                 defaults={"part_of_id": str(place.id)},
             ),
         ),
-        fields=_fields(
+        fields=_set(
             _field("part_of", "Part of", place_cell(s, place.part_of_id)),
             _field("other_names", "Other names", _text(", ".join(place.other_names))),
             _field("area", "Area", _text(place.area_key)),
         ),
-        notes=None,
         lists=shown(
             listed("inside", "Inside it", [place_entry(p) for p in inside]),
             *by_project(s, here),
@@ -816,19 +855,17 @@ def phase_record(s: Sheet, phase: Phase, history: int) -> Record:
         status=Cell(text="Now", tone="primary") if now else None,
         flags=(),
         actions=(),
-        fields=_fields(
+        fields=_set(
             _field("starts_on", "Starts", day_cell(phase.starts_on, s.today)),
             _field("ends_on", "Ends", day_cell(phase.ends_on, s.today)),
             _field("progress", "Progress", progress_cell(s, *projects)),
         ),
-        notes=None,
         lists=(
             listed(
                 "projects", "Projects", [entry(s, p) for p in projects], "No projects"
             ),
         ),
         history_count=history,
-        form=None,
         color=phase_color(s, phase.id),
     )
 

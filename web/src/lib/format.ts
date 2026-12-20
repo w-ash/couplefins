@@ -90,6 +90,13 @@ const fullDateFmt = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
+/** "Dec 9" for a YYYY-MM-DD date of this year, and "Dec 9, 2027" for one of another. */
+export function formatDay(date: string, today = localISODate()): string {
+  return date.slice(0, 4) === today.slice(0, 4)
+    ? formatDate(date)
+    : formatFullDate(date);
+}
+
 /** "Dec 9, 2026" for a YYYY-MM-DD date or an ISO timestamp. */
 export function formatFullDate(value: string): string {
   const date = value.length === 10 ? parseDate(value) : new Date(value);

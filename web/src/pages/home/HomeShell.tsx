@@ -14,8 +14,8 @@ import { RecordRoute } from "./RecordRoute";
  * Every Home page, as one set of routes under `/home`. A record open in the panel keeps
  * the page under it: the routes render the address's `background`, and the page's body
  * shows the record the address names beside it. An address with no background shows the
- * record's own page, as every address does on the phone, which has no panel. Status
- * writes go one at a time per record, from a row and from the record alike.
+ * record's own page, as every address does on the phone, which has no panel. A
+ * field's writes go one at a time, from a row and from the record alike.
  */
 export function HomeShell() {
   const location = useLocation();

@@ -148,15 +148,11 @@ async def test_a_long_title_and_a_missing_value(house: House) -> None:
     assert _cell(row, "title")["text"] == LONG
     assert "title" not in _cell(row, "title"), "the full words are the text"
     assert _cell(row, "who")["text"] == "Nobody yet"
-    assert _cell(row, "who")["editable"] is True
     assert _cell(row, "who")["picker"]["pickers_key"] == "parties"
     assert "place" not in row["cells"]
     due = _cell(row, "due")
     assert due["picker"]["write"] == {"route": "item_date", "date_kind": "finish"}
-    assert (due["picker"]["why_required"], due["picker"]["source_required"]) == (
-        True,
-        True,
-    )
+    assert due["picker"]["source_required"] is True
 
 
 async def test_a_status_takes_only_the_statuses_a_write_takes(house: House) -> None:
@@ -164,8 +160,8 @@ async def test_a_status_takes_only_the_statuses_a_write_takes(house: House) -> N
     picker = _cell(row, "status")["picker"]
     assert picker["write"]["field"] == "status"
     assert [c["value"] for c in picker["choices"]] == [
-        "open",
         "proposed",
+        "open",
         "on_hold",
         "done",
         "dropped",
@@ -376,8 +372,9 @@ async def test_a_tasks_record(house: House) -> None:
     assert record["status"]["text"] == "Waiting"
     chased = next(a for a in record["actions"] if a["key"] == "chased")
     assert chased["defaults"] == {"asked_on": household_date().isoformat()}
-    assert record["form"]["form_kind"] == "item"
-    assert record["form"]["waiting_on_party_id"] == house.ids["Summit Roofing"]
+    assert record["form"] is None, "its fields are edited where they are read"
+    waits = next(f for f in record["fields"] if f["key"] == "waits")
+    assert waits["cell"]["value"] == house.ids["Summit Roofing"]
     [place] = record["places"]
     assert (place["title"], place["link"]["id"]) == ("Sink", house.ids["Sink"])
     assert record["history_count"] >= 1
@@ -622,7 +619,6 @@ async def test_each_read_sends_every_field_its_schema_requires(house: House) -> 
 
 async def test_a_records_form_names_its_kind(house: House) -> None:
     for path, kind in [
-        (f"/tasks/{house.ids['Fix the drip']}", "item"),
         (f"/parties/{house.ids['Summit Roofing']}", "party"),
         (f"/places/{house.ids['Sink']}", "place"),
     ]:
@@ -676,14 +672,16 @@ async def test_a_record_leads_with_what_the_circle_cannot_do(house: House) -> No
 # -- Review findings ----------------------------------------------------------------
 
 
-async def test_a_record_reads_a_title_longer_than_a_form_takes(house: House) -> None:
+async def test_a_record_reads_a_title_longer_than_a_person_may_set(
+    house: House,
+) -> None:
     ctx = WriteContext(actor=Actor.person(UUID(house.home.alice_id)), why="chat")
     title = "A very long title " * 25
     await execute_use_case(
         update_item, ctx, UUID(house.ids["Fix the drip"]), {"title": title}
     )
     record = await house.home.get(f"/tasks/{house.ids['Fix the drip']}")
-    assert record["form"]["title"] == title
+    assert record["title"] == title
 
 
 async def test_a_review_cursor_without_an_offset_is_refused(home: HomeApi) -> None:
@@ -1170,7 +1168,7 @@ async def test_record_fields_per_kind(house: House) -> None:
     assert late["who"]["label"] == "Who"
     decision = await fields(f"/decisions/{house.ids['Colour']}")
     assert decision["who"]["label"] == "Who"
-    assert "pick" not in decision, "the options' inputs say how many to pick"
+    assert decision["pick"]["more"], "the options' inputs say how many to pick"
     assert decision["project"]["cell"]["text"] == "Roof"
     chosen = await home.choose(house.ids["Colour"], house.ids["White"])
     assert chosen.status_code == 200, chosen.text

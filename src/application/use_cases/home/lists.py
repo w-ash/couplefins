@@ -32,6 +32,9 @@ from src.application.use_cases.home.cells import (
     DECIDERS,
     EITHER,
     HEALTH,
+    NO_ONE,
+    NO_PHASE,
+    NO_PRIORITY,
     NOBODY,
     PRIORITY_LABELS,
     Sheet,
@@ -48,6 +51,7 @@ from src.application.use_cases.home.cells import (
     firm_due_cell,
     health_cell,
     holds_cell,
+    is_open_step,
     is_settled,
     next_step_cell,
     owner_cell,
@@ -213,11 +217,11 @@ def phase_color(s: Sheet, phase_id: UUID | None) -> Color:
 
 
 def phase_name(phase: Phase | None) -> str:
-    return phase.name if phase else "No phase"
+    return phase.name if phase else NO_PHASE
 
 
 def priority_name(priority: Priority | None) -> str:
-    return PRIORITY_LABELS[priority] if priority else "No priority"
+    return PRIORITY_LABELS[priority] if priority else NO_PRIORITY
 
 
 def phase_group(s: Sheet, phase: Phase | None) -> Group:
@@ -671,7 +675,7 @@ def task_row(s: Sheet, item: Item, group: str) -> Row:
             "waits": waits_cell(s, item, item.doer_party_id),
             "place": places_cell(s, item),
             "project": project_cell(s, item),
-            "phase": phase_cell(s.phase(item)),
+            "phase": phase_cell(s, item),
             "owner": owner_cell(s, item),
             "firm_due": firm_due_cell(s, item),
             "changed": changed_cell(s, item),
@@ -681,11 +685,10 @@ def task_row(s: Sheet, item: Item, group: str) -> Row:
 
 
 def step_row(s: Sheet, item: Item, group: str) -> Row:
-    """A task's or a decision's row. One directly under its project, with something left
-    to do or decide, can be ordered among the project's steps."""
+    """A task's or a decision's row. An open step of a project (``is_open_step``) can be
+    ordered among the project's steps."""
     row = (decision_row if item.type == "decision" else task_row)(s, item, group)
-    parent = s.read.items.get(item.parent_id) if item.parent_id else None
-    if parent is None or parent.type != "project" or is_settled(item):
+    if not is_open_step(s, item):
         return row
     return evolve(row, reorder_group=group_of(item))
 
@@ -910,8 +913,6 @@ _PROJECT_B: Final = (
     col("holds", "Holds", "text", 200, 140, 2),
     col("phase", "Phase", "text", 110, 96, 1),
 )
-# The words for a project with no owner, as a group and a filter option.
-_NO_ONE: Final = "No one"
 
 
 def project_row(s: Sheet, project: Item, group: str) -> Row:
@@ -929,7 +930,7 @@ def project_row(s: Sheet, project: Item, group: str) -> Row:
             "waits": project_waits_cell(s, project),
             "place": places_cell(s, project),
             "priority": priority_cell(project),
-            "phase": phase_cell(s.phase(project), editable=True),
+            "phase": phase_cell(s, project),
             "progress": progress_cell(s, project),
             "next": next_step_cell(s, project),
             "forecast": day_cell(s.read.views[project.id].forecast, s.today),
@@ -1084,7 +1085,7 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
                 of=lambda p: key_of(p.owner_person_id),
                 groups=lambda _keys: [
                     *person_groups(s, ("Add project", "owner_person_id")),
-                    Group(key=NONE_VALUE, label=_NO_ONE),
+                    Group(key=NONE_VALUE, label=NO_ONE),
                 ],
             ),
             GroupBy(
@@ -1118,7 +1119,7 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
                 lambda p: [
                     Option(str(o), s.name(o))
                     if (o := p.owner_person_id)
-                    else Option(NONE_VALUE, _NO_ONE)
+                    else Option(NONE_VALUE, NO_ONE)
                 ],
             ),
             Filter(
@@ -1175,7 +1176,7 @@ def decision_row(s: Sheet, decision: Item, group: str) -> Row:
             "waits": waits_cell(s, decision, None),
             "place": places_cell(s, decision),
             "project": project_cell(s, decision),
-            "phase": phase_cell(s.phase(decision)),
+            "phase": phase_cell(s, decision),
             "pick": pick_cell(decision),
             "decided": decided_cell(s, decision),
         },

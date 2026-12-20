@@ -1,12 +1,12 @@
-"""Undo of an agent's changes that are not an item's fields: an item's dates, blockers,
-and places, and parties, places, and phases.
+"""Undo of changes that are not an item's fields: an item's dates, blockers, and places,
+and parties, places, and phases. An agent's write and a person's undo alike.
 
 Each undoes in one step, through the write a person would make: a date comes back
-with its source, a blocker or a place the agent added ends (one it ended comes back),
+with its source, a blocker or a place the write added ends (one it ended comes back),
 and a party's, place's, or phase's fields get back the values the write replaced.
 A party merge undoes whole, from any part of it (``undo_merge``).
 Nothing is written when what the write set changed since. A party, place, or phase the
-agent added has no undo: nothing is deleted (rule 7).
+write added has no undo: nothing is deleted (rule 7).
 """
 
 from collections.abc import Mapping
@@ -229,7 +229,7 @@ async def _held_now(now: RecordsNow, c: Change) -> str | None:
 async def moved_since(
     uow: UnitOfWorkProtocol, write: tuple[Change, ...], now: RecordsNow | None = None
 ) -> list[tuple[str, str | None, str | None]]:
-    """What the write set that holds another value now: (field, the agent's value, the
+    """What the write set that holds another value now: (field, the write's value, the
     value now). Empty when its undo can run. A caller that checks many writes passes
     one ``RecordsNow`` for all of them."""
     if write[0].record_kind not in ON_ITEM | RECORDS:
@@ -387,18 +387,18 @@ async def undo_merge(
 async def _name_reversed(
     uow: UnitOfWorkProtocol, ctx: WriteContext, write: tuple[Change, ...]
 ) -> None:
-    """Mark each change the undo just recorded with the agent change it reverses, by
-    field, as an item's undo does."""
+    """Mark each change the undo just recorded with the change it reverses, by field, as
+    an item's undo does."""
     first = write[0]
-    agents = {c.field: c.id for c in write}
+    reversed_ids = {c.field: c.id for c in write}
     for c in await uow.changes.list_for_records([first.record_id]):
         if (
             c.at == ctx.at
             and c.record_kind == first.record_kind
             and c.reverses_change_id is None
-            and c.field in agents
+            and c.field in reversed_ids
         ):
-            await uow.changes.save(evolve(c, reverses_change_id=agents[c.field]))
+            await uow.changes.save(evolve(c, reverses_change_id=reversed_ids[c.field]))
 
 
 def _kind_of(field: str) -> DateKind:
@@ -413,7 +413,7 @@ def _as_date(text: str | None) -> date | None:
 async def _undo_blocker(
     now: RecordsNow, ctx: WriteContext, item_id: UUID, change: Change
 ) -> None:
-    """End a blocker the agent added, or bring back one it ended."""
+    """End a blocker the write added, or bring back one it ended."""
     uow = now.uow
     if change.new_value is not None:
         active = await _active_blocker_id(now, item_id, change.new_value)
@@ -427,7 +427,7 @@ async def _undo_blocker(
 async def _undo_place(
     now: RecordsNow, ctx: WriteContext, item_id: UUID, change: Change
 ) -> None:
-    """End a place the agent put the item at, or bring back one it ended."""
+    """End a place the write put the item at, or bring back one it ended."""
     uow = now.uow
     place_id = await _changed_place(now, change)
     if place_id is None:

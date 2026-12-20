@@ -13,7 +13,10 @@ describe("LongText", () => {
   it("makes a paragraph of each line and drops empty lines", () => {
     lines = 3;
     const { container } = render(
-      <LongText text={"First line.\nSecond line.\n\n\nDone when: third."} />,
+      <LongText
+        onPress={() => {}}
+        text={"First line.\nSecond line.\n\n\nDone when: third."}
+      />,
     );
     expect(
       [...container.querySelectorAll("p")].map((p) => p.textContent),
@@ -22,19 +25,23 @@ describe("LongText", () => {
 
   it("shows a text of 12 lines whole, with no button", () => {
     lines = 12;
-    render(<LongText text="Twelve lines." />);
+    render(<LongText onPress={() => {}} text="Twelve lines." />);
     expect(button()).toBeNull();
   });
 
   it("counts the lines of text, not the space between paragraphs: 10 lines in 5 paragraphs show whole", () => {
     lines = 2;
-    render(<LongText text={"One.\nTwo.\nThree.\nFour.\nFive."} />);
+    render(
+      <LongText onPress={() => {}} text={"One.\nTwo.\nThree.\nFour.\nFive."} />,
+    );
     expect(button()).toBeNull();
   });
 
   it("folds a text over 12 lines to its first 10, its button collapsed and naming the text", () => {
     lines = 13;
-    const { container } = render(<LongText text="Thirteen lines." />);
+    const { container } = render(
+      <LongText onPress={() => {}} text="Thirteen lines." />,
+    );
     const toggle = button();
     expect(toggle).toHaveTextContent("Show more");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -48,7 +55,9 @@ describe("LongText", () => {
 
   it("shows all on Show more and folds again on Show less, the focus left on the button", () => {
     lines = 30;
-    const { container } = render(<LongText text="Thirty lines." />);
+    const { container } = render(
+      <LongText onPress={() => {}} text="Thirty lines." />,
+    );
     const toggle = screen.getByRole("button", { name: "Show more" });
     const text = container.querySelector(
       `[id="${toggle.getAttribute("aria-controls")}"]`,

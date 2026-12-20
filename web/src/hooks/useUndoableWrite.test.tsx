@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
@@ -7,19 +13,25 @@ import { UndoToastProvider } from "@/components/UndoToast";
 import { W } from "@/lib/home-words";
 import { type Undoable, useUndoableWrite } from "./useUndoableWrite";
 
-function Writer({ write }: { write: (title: string) => Promise<Undoable> }) {
+function Writer({
+  write,
+  onEnd,
+}: {
+  write: (title: string) => Promise<Undoable>;
+  onEnd?: (saved: boolean) => void;
+}) {
   const { run, sending } = useUndoableWrite<string>({
     write,
     words: W["toast.done"],
     subject: (title) => title,
-    record: (title) => title,
+    key: (title) => title,
   });
   return (
     <>
       <button
         type="button"
         aria-busy={sending.includes("Pour the pad")}
-        onClick={() => void run("Pour the pad")}
+        onClick={() => void run("Pour the pad").then(onEnd)}
       >
         Done
       </button>
@@ -30,14 +42,17 @@ function Writer({ write }: { write: (title: string) => Promise<Undoable> }) {
   );
 }
 
-function setup(write: (title: string) => Promise<Undoable>) {
+function setup(
+  write: (title: string) => Promise<Undoable>,
+  onEnd?: (saved: boolean) => void,
+) {
   const client = new QueryClient();
   const refetch = vi.spyOn(client, "invalidateQueries");
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/home/tasks"]}>
         <UndoToastProvider>
-          <Writer write={write} />
+          <Writer write={write} onEnd={onEnd} />
         </UndoToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -165,6 +180,111 @@ describe("useUndoableWrite", () => {
     });
     await run();
     expect(sent).toEqual(["Pour the pad", "Seal the attic"]);
+  });
+
+  it("answers whether the write was saved", async () => {
+    const answers: boolean[] = [];
+    let refuse = false;
+    setup(
+      async () => {
+        if (refuse) throw new ApiError(422, "REFUSED", "No");
+        return {};
+      },
+      (saved) => answers.push(saved),
+    );
+    await run();
+    refuse = true;
+    await run();
+    expect(answers).toEqual([true, false]);
+  });
+
+  it("a write that begins closes the toast, and one that ends under a later one shows no Undo", async () => {
+    const finish: Record<string, () => void> = {};
+    const { status } = setup(
+      (title) =>
+        new Promise<Undoable>((done) => {
+          finish[title] = () => done({ undo: async () => ({ undone: true }) });
+        }),
+    );
+    const other = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Done other" }));
+      });
+    await run();
+    await act(async () => finish["Pour the pad"]());
+    expect(status).toHaveTextContent("Pour the pad: done");
+    await run();
+    expect(status).toBeEmptyDOMElement();
+    await other();
+    await act(async () => finish["Pour the pad"]());
+    expect(status).toHaveTextContent("Pour the pad: done");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    await act(async () => finish["Seal the attic"]());
+    expect(status).toHaveTextContent("Seal the attic: done");
+    expect(screen.getByRole("button", { name: "Undo" })).toBeVisible();
+  });
+
+  it("a write that ends after a later one's toast says nothing if saved, and its refusal if not", async () => {
+    for (const refused of [false, true]) {
+      const finish: Record<string, () => void> = {};
+      const { status } = setup(
+        (title) =>
+          new Promise<Undoable>((done, fail) => {
+            finish[title] = () =>
+              refused && title === "Pour the pad"
+                ? fail(new ApiError(422, "REFUSED", "Not yet"))
+                : done({ undo: async () => ({ undone: true }) });
+          }),
+      );
+      await run();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Done other" }));
+      });
+      await act(async () => finish["Seal the attic"]());
+      expect(status).toHaveTextContent("Seal the attic: done");
+      await act(async () => finish["Pour the pad"]());
+      expect(status).toHaveTextContent(
+        refused ? "Pour the pad: Not yet" : "Seal the attic: done",
+      );
+      expect(screen.queryAllByRole("button", { name: "Undo" })).toHaveLength(
+        refused ? 0 : 1,
+      );
+      cleanup();
+    }
+  });
+
+  it("an undo that did not undo says so, though a write begun since closed its toast", async () => {
+    for (const [undone, words] of [
+      [true, null],
+      [false, "Pour the pad: changed since, not undone"],
+      ["failed", "Pour the pad: not undone"],
+    ] as const) {
+      let answer: () => void = () => {};
+      let writes = 0;
+      const { status } = setup(async () => {
+        writes += 1;
+        if (writes > 1) return new Promise<Undoable>(() => {});
+        return {
+          undo: () =>
+            new Promise((done, fail) => {
+              answer = () =>
+                undone === "failed"
+                  ? fail(new ApiError(500, "SERVER", "Down"))
+                  : done({ undone });
+            }),
+        };
+      });
+      await run();
+      await undo();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Done other" }));
+      });
+      expect(status).toBeEmptyDOMElement();
+      await act(async () => answer());
+      if (words) expect(status).toHaveTextContent(words);
+      else expect(status).toBeEmptyDOMElement();
+      cleanup();
+    }
   });
 
   it("refetches on a refusal and shows the server's words with no Undo", async () => {

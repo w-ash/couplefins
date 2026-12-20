@@ -24,7 +24,7 @@ from attrs import asdict
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.application.use_cases.home.pages import Scope
-from src.application.use_cases.home.record import ItemForm, Record, RecordKind
+from src.application.use_cases.home.record import Record, RecordKind
 from src.application.use_cases.home.table import (
     DEFAULT_LIMIT,
     MAX_LIMIT,
@@ -37,13 +37,13 @@ from src.application.use_cases.home.table import (
     ListKind,
     ListParams,
     PickerKind,
+    PickersKey,
     RecordType,
     RowType,
     Tone,
 )
 from src.domain.entities.home import (
     DateKind,
-    Item,
     ItemStatus,
     ItemType,
     Party,
@@ -51,8 +51,6 @@ from src.domain.entities.home import (
     Place,
 )
 from src.interface.api.schemas.home import (
-    ItemDateResponse,
-    ItemValues,
     OrderGroupBody,
     PartyResponse,
     PlaceResponse,
@@ -91,24 +89,42 @@ class ChoiceOut(Response):
 
 class WriteOut(Response):
     """The write that saves a cell: ``item`` is PATCH /home/items/{id} with ``field``
-    in ``changes``; ``item_date`` is PUT /home/items/{id}/dates/{date_kind}."""
+    in ``changes``; ``item_date`` is PUT /home/items/{id}/dates/{date_kind};
+    ``parent`` is POST /home/items/{id}/reorder into the step group of the item picked.
+    ``also`` are the values to send with a value, ``also_clear`` those to send with
+    none."""
 
-    route: Literal["item", "item_date"]
+    route: Literal["item", "item_date", "parent"]
     field: str | None = None
     date_kind: DateKind | None = None
+    also: dict[str, str | None] = Field(default_factory=dict[str, str | None])
+    also_clear: dict[str, str | None] = Field(default_factory=dict[str, str | None])
 
 
 class PickerOut(Response):
-    """How a cell is edited: its ``choices``, or the /home/pickers list named by
-    ``pickers_key``; ``why_required`` and ``source_required`` say what the write
-    needs beside the value."""
+    """How a cell is edited, by one editor per ``kind``. ``choices`` come first, then
+    the /home/pickers list ``pickers_key`` names; a choice with a null value clears the
+    field. ``nullable`` is whether a date or a text may be cleared; ``why_required``
+    and ``source_required`` say what the write needs beside the value, and ``source`` is
+    the source stored now. ``past`` is a date that has passed: a day typed with no year
+    is the last such day. ``next`` is what to ask with the value, sent in the same
+    write."""
 
     kind: PickerKind
     write: WriteOut
     choices: list[ChoiceOut] = Field(default_factory=list[ChoiceOut])
-    pickers_key: str | None = None
+    pickers_key: PickersKey | None = None
+    nullable: bool = False
     why_required: bool = False
     source_required: bool = False
+    source: str | None = None
+    past: bool = False
+    next: LabelledPickerOut | None = None
+
+
+class LabelledPickerOut(Response):
+    label: str
+    picker: PickerOut
 
 
 class ActionOut(Response):
@@ -126,7 +142,7 @@ class ActionOut(Response):
 class CellOut(Response):
     """One cell in words. ``value`` is the raw value a picker starts from;
     ``progress`` is a progress cell's bar; ``title`` the full words where ``text`` may
-    be cut."""
+    be cut. A cell with a ``picker`` is edited where it is read."""
 
     text: str | None = None
     value: str | int | None = None
@@ -137,7 +153,6 @@ class CellOut(Response):
     avatar: AvatarOut | None = None
     progress: ProgressOut | None = None
     actions: list[ActionOut] = Field(default_factory=list[ActionOut])
-    editable: bool = False
     picker: PickerOut | None = None
 
 
@@ -362,12 +377,13 @@ class CrumbOut(Response):
 
 class FieldOut(Response):
     """A field: its label, its cell, and ``kind``, the kind of cell it is, as a
-    column's."""
+    column's. ``more`` marks one that waits behind "Show details"."""
 
     key: str
     label: str
     kind: CellKind
     cell: CellOut
+    more: bool
 
 
 class ListEntryOut(Response):
@@ -429,25 +445,9 @@ class TreeOut(BaseModel):
     nodes: list[TreeNodeOut]
 
 
-def _of_kind(kind: str, record: Item | Party | Place) -> dict[str, object]:
+def _of_kind(kind: str, record: Party | Place) -> dict[str, object]:
     """A record's raw values, with the kind of form that edits them."""
     return {"form_kind": kind, **asdict(record, recurse=False)}
-
-
-class ItemFormOut(ItemValues):
-    """An item's raw values, as the item form edits them, and its dates, as the date
-    form does."""
-
-    form_kind: Literal["item"]
-    type: ItemType
-    parent_id: UUID | None
-    dates: list[ItemDateResponse] = Field(default_factory=list[ItemDateResponse])
-
-    @classmethod
-    def of(cls, form: ItemForm) -> Self:
-        return cls.model_validate(
-            _of_kind("item", form.item) | {"dates": form.dates}, from_attributes=True
-        )
 
 
 class PartyFormOut(PartyResponse):
@@ -458,10 +458,8 @@ class PlaceFormOut(PlaceResponse):
     form_kind: Literal["place"]
 
 
-def _form(record: Record) -> ItemFormOut | PartyFormOut | PlaceFormOut | None:
+def _form(record: Record) -> PartyFormOut | PlaceFormOut | None:
     form = record.form
-    if isinstance(form, ItemForm):
-        return ItemFormOut.of(form)
     if form is None:
         return None
     if isinstance(form, Party):
@@ -473,8 +471,9 @@ class RecordResponse(BaseModel):
     """One record for its panel or page (``record.Record``): ``done`` and ``toggle``
     draw an item's mark (``toggle``: the write that toggles its done state, either
     way, when the reader may), ``avatar`` a party's or a
-    place's, ``color`` a phase's; ``form`` holds the raw values the existing forms
-    edit; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
+    place's, ``color`` a phase's; ``title_picker`` edits an item's title, and
+    ``notes`` is the field of its notes; ``form`` holds the raw values a party's or a place's form edits;
+    ``blockers`` and ``places`` an item's links, with the record ids LinksForm
     ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
     open pick, null when none is open."""
 
@@ -482,6 +481,7 @@ class RecordResponse(BaseModel):
     kind: RecordKind
     type: RecordType
     title: str
+    title_picker: PickerOut | None
     done: bool
     toggle: ActionOut | None
     avatar: AvatarOut | None
@@ -491,14 +491,11 @@ class RecordResponse(BaseModel):
     flags: list[FlagOut]
     actions: list[ActionOut]
     fields: list[FieldOut]
-    notes: str | None
+    notes: FieldOut | None
     lists: list[RecordListOut]
     history_count: int
     form: (
-        Annotated[
-            ItemFormOut | PartyFormOut | PlaceFormOut, Field(discriminator="form_kind")
-        ]
-        | None
+        Annotated[PartyFormOut | PlaceFormOut, Field(discriminator="form_kind")] | None
     )
     blockers: list[LinkedOut]
     places: list[LinkedOut]
@@ -515,6 +512,9 @@ class RecordResponse(BaseModel):
             kind=record.kind,
             type=record.type,
             title=record.title,
+            title_picker=PickerOut.model_validate(record.title_picker)
+            if record.title_picker
+            else None,
             done=record.done,
             toggle=ActionOut.model_validate(record.toggle) if record.toggle else None,
             avatar=AvatarOut.model_validate(record.avatar) if record.avatar else None,
@@ -524,7 +524,7 @@ class RecordResponse(BaseModel):
             flags=[FlagOut.model_validate(f) for f in record.flags],
             actions=[ActionOut.model_validate(a) for a in record.actions],
             fields=[FieldOut.model_validate(f) for f in record.fields],
-            notes=record.notes,
+            notes=FieldOut.model_validate(record.notes) if record.notes else None,
             lists=[RecordListOut.model_validate(x) for x in record.lists],
             history_count=record.history_count,
             form=_form(record),

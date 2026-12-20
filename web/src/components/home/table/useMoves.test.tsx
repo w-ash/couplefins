@@ -490,6 +490,43 @@ describe("moving a row", () => {
     expect(grip("Roof")).toHaveFocus();
   });
 
+  it("the grip's menu keeps focus on its own button, with editors after it in the row", async () => {
+    const { user } = await setup();
+    await user.click(grip("Roof"));
+    await user.click(screen.getByRole("menuitem", { name: /^Move down/ }));
+    expect(await status("Roof: moved")).toBeVisible();
+    expect(grip("Roof")).toHaveFocus();
+  });
+
+  it("Alt+Down from a cell's editor moves the row, opens nothing, and keeps focus on the cell", async () => {
+    await setup();
+    const cell = () =>
+      screen.getByRole("button", { name: "Change Status: Roof" });
+    cell().focus();
+    altDown();
+    expect(shown().slice(at("Move in"), at("Move in") + 2)).toEqual([
+      "Move in",
+      "Roof",
+    ]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(await status("Roof: moved")).toBeVisible();
+    expect(cell()).toHaveFocus();
+  });
+
+  it("a key move closes the toast of the move before, so the Undo key takes back no older one", async () => {
+    const { sent, user } = await setup();
+    await user.click(grip("Roof"));
+    await user.click(screen.getByRole("menuitem", { name: /^Move down/ }));
+    expect(await status("Roof: moved")).toBeVisible();
+    link("Kitchen").focus();
+    altDown();
+    expect(screen.queryByText("Roof: moved")).toBeNull();
+    undoKey();
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeVisible();
+    expect(sent.map((s) => s.title)).toEqual(["Roof", "Kitchen"]);
+    expect(screen.queryByText("Roof: undone")).toBeNull();
+  });
+
   it("a step moved to another expanded project shows there, and Undo brings it back", async () => {
     const { user } = await setup();
     for (const title of ["Roof", "Kitchen"]) {

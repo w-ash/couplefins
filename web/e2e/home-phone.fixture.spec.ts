@@ -11,9 +11,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   expectInPlace,
+  expectStill,
+  fakeHome,
   openScenario,
   phoneRow,
   recordPanel,
+  type Step,
   toast,
 } from "./helpers";
 
@@ -233,10 +236,12 @@ test.describe("the phone", () => {
         "Chased today",
         "Who",
         "Due",
-        "Waits on",
         "Project",
-        "Comes after",
+        "Waits on",
         "Show details",
+        "Notes",
+        "Comes after",
+        "History 4",
         "More",
       ];
       const tops = parts.map((words) => {
@@ -260,8 +265,6 @@ test.describe("the phone", () => {
     await main.getByRole("button", { name: /^More: / }).tap();
     const menu = page.getByRole("menu", { name: "More: Book a start date" });
     await expect(menu.getByRole("menuitem")).toHaveText([
-      "Change",
-      "Dates",
       "Comes after and places",
     ]);
     await expect(page.getByText("More: Book a start date")).toHaveCount(0);
@@ -272,8 +275,10 @@ test.describe("the phone", () => {
     await expect(
       page.getByRole("button", { name: "Hide details" }),
     ).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByText("History 4")).toBeVisible();
-    await expect(page.getByText("They asked for photos")).toBeVisible();
+    await expect(page.getByText("Firm due")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Change Firm due: / }),
+    ).toBeVisible();
   });
 
   test("phone: Needs you lists To do and To decide, then Also with a row per section", async ({
@@ -295,6 +300,248 @@ test.describe("the phone", () => {
     await expect(rows.last()).toHaveAttribute("href", /\/home\/review/);
   });
 
+  const TITLE = "Book a start date";
+  const editor = (page: Page, label: string) =>
+    page.getByRole("button", {
+      name: `Change ${label}: ${TITLE}`,
+      exact: true,
+    });
+  const row = (page: Page, label: string) =>
+    page.locator("dl > div").filter({
+      has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }),
+    });
+  const sheet = (page: Page) => page.locator("dialog[open]");
+  /** Taps a field's label: its words may be a link, with a press of its own. */
+  const tapField = (page: Page, label: string) =>
+    row(page, label).locator("dt").tap();
+
+  test("phone: a tap on a field's row opens its editor, and a tap on its link the record", async ({
+    page,
+  }) => {
+    await open(page, "phone-record");
+    await page.locator("dt", { hasText: /^Due$/ }).tap();
+    await expect(sheet(page).getByRole("grid")).toBeVisible();
+    // A press on the backdrop leaves it, with focus on its button.
+    await page.touchscreen.tap(195, 60);
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(editor(page, "Due")).toBeFocused();
+    await expect(toast(page, "not saved")).toHaveCount(0);
+    await page.locator("dt", { hasText: /^Lead time/ }).tap();
+    await expect(
+      page.getByRole("textbox", { name: `Change Lead time (days): ${TITLE}` }),
+    ).toBeFocused();
+    await row(page, "Project").getByRole("link", { name: "Roof" }).tap();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Roof");
+  });
+
+  test("phone: a tap on the sheet's own words keeps it open, the empty part is in view, and a date left unfinished is told", async ({
+    page,
+  }) => {
+    await open(page, "phone-record");
+    await tapField(page, "Due");
+    // No keyboard covers the month.
+    await expect(sheet(page).getByRole("grid")).toBeInViewport({ ratio: 1 });
+    await expect(
+      sheet(page).getByRole("textbox", { name: "Due", exact: true }),
+    ).not.toBeFocused();
+    await sheet(page).locator('[data-day="2026-12-22"] button').tap();
+    const why = sheet(page).getByRole("textbox", { name: "Why (needed)" });
+    await expect(why).toBeFocused();
+    const end = await why.boundingBox();
+    expect((end?.y ?? 0) + (end?.height ?? 0)).toBeLessThanOrEqual(844 - 16);
+    for (const part of [
+      sheet(page).getByText("Why (needed)"),
+      sheet(page).getByText("Source", { exact: true }),
+      // The month's name lies under it.
+      sheet(page).getByRole("navigation"),
+    ]) {
+      await part.tap();
+      await expect(sheet(page)).toHaveCount(1);
+    }
+    expect(await fakeHome.writes(page)).toEqual([]);
+    await page.touchscreen.tap(195, 20);
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(
+      toast(page, `${TITLE}: Due not saved: Why missing`),
+    ).toBeVisible();
+
+    await tapField(page, "Who");
+    const options = sheet(page).getByRole("option");
+    await expect(options.first()).toHaveText("No one");
+    for (const height of await heights(page, "dialog [role=option]")) {
+      expect(height).toBeGreaterThanOrEqual(44);
+    }
+    await sheet(page).getByRole("combobox").fill("zzz");
+    await sheet(page).getByText("No matches").tap();
+    await expect(sheet(page)).toHaveCount(1);
+  });
+
+  test("phone: a pencil ends each row that is edited, in one column, and no other", async ({
+    page,
+  }) => {
+    await open(page, "phone-record-details-open");
+    const rows = await page.locator("main dl > div").evaluateAll((els) =>
+      els.map((el) => ({
+        edited: !!el.querySelector("[aria-haspopup], textarea"),
+        pencil: el.querySelector(":scope > svg")?.getBoundingClientRect().right,
+      })),
+    );
+    const marked = rows.filter((r) => r.pencil !== undefined);
+    expect(marked.length).toBeGreaterThan(5);
+    expect(marked.length).toBeLessThan(rows.length);
+    expect(rows.filter((r) => r.edited)).toEqual(marked);
+    expect(new Set(marked.map((r) => r.pencil)).size).toBe(1);
+  });
+
+  test("phone: a status, a person and a date are edited in a sheet, and nothing under it moves", async ({
+    page,
+  }) => {
+    await open(page, "phone-record");
+    const opens = (label: string): Step => [
+      `open ${label}`,
+      async () => {
+        await editor(page, label).tap();
+        await expect(sheet(page)).toBeVisible();
+      },
+    ];
+    const closed = (label: string, said: string): Step => [
+      `${label} saved`,
+      async () => {
+        await expect(toast(page, `${TITLE}: ${said}`)).toBeVisible();
+        await expect(sheet(page)).toHaveCount(0);
+        await expect(editor(page, label)).toBeFocused();
+      },
+    ];
+    const escapes = (label: string): Step => [
+      `Escape ${label}`,
+      async () => {
+        await page.keyboard.press("Escape");
+        await expect(sheet(page)).toHaveCount(0);
+        await expect(editor(page, label)).toBeFocused();
+      },
+    ];
+    const badge = editor(page, "Status").locator("../..");
+    await expectStill(page, badge, [
+      opens("Status"),
+      escapes("Status"),
+      opens("Status"),
+    ]);
+    // Saved, the badge is as wide as its new words, and its row holds them.
+    await expectStill(page, badge.locator(".."), [
+      [
+        "pick a status",
+        () => sheet(page).getByRole("menuitemradio", { name: "On hold" }).tap(),
+      ],
+      closed("Status", "On hold"),
+    ]);
+    await expectStill(page, row(page, "Due"), [
+      opens("Due"),
+      [
+        "a day asks why",
+        async () => {
+          await sheet(page).locator('[data-day="2026-12-22"] button').tap();
+          await expect(
+            sheet(page).getByRole("textbox", { name: "Why (needed)" }),
+          ).toBeFocused();
+        },
+      ],
+      ["type", () => page.keyboard.type("They called")],
+      escapes("Due"),
+      [
+        "Escape sent nothing",
+        async () => {
+          expect(await fakeHome.writes(page)).toHaveLength(1);
+        },
+      ],
+      opens("Due"),
+      [
+        "a day, a why, and Enter",
+        async () => {
+          await sheet(page).locator('[data-day="2026-12-22"] button').tap();
+          await expect(
+            sheet(page).getByRole("textbox", { name: "Why (needed)" }),
+          ).toBeFocused();
+          await page.keyboard.type("They called");
+          await page.keyboard.press("Enter");
+        },
+      ],
+      closed("Due", "Dec 22"),
+    ]);
+    await expectStill(page, row(page, "Waits on"), [
+      [
+        "open Waits on",
+        async () => {
+          await tapField(page, "Waits on");
+          await expect(sheet(page)).toBeVisible();
+        },
+      ],
+      [
+        "pick a party",
+        () => sheet(page).getByRole("option", { name: "Bob" }).tap(),
+      ],
+      closed("Waits on", "Bob"),
+    ]);
+  });
+
+  for (const [name, label, save] of [
+    ["the title", /^Rename: /, "Enter"],
+    ["a text field", `Change Lead time (days): ${TITLE}`, "Enter"],
+    ["the notes", `Change Notes: ${TITLE}`, "ControlOrMeta+Enter"],
+  ] as const) {
+    test(`phone: ${name} is edited in place, and nothing moves`, async ({
+      page,
+    }) => {
+      await open(page, "phone-record");
+      const input = page.getByRole("textbox", { name: label });
+      await input.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await expectStill(page, input.locator(".."), [
+        ["focus", () => input.focus()],
+        ["type", () => page.keyboard.type("8")],
+        ["Escape", () => page.keyboard.press("Escape")],
+        ["type again", () => page.keyboard.type("8")],
+        [
+          "save",
+          async () => {
+            await page.keyboard.press(save);
+            await expect(
+              page.getByRole("button", { name: "Undo" }),
+            ).toBeVisible();
+          },
+        ],
+        [
+          "Undo",
+          async () => {
+            await page.getByRole("button", { name: "Undo" }).tap();
+            await expect(toast(page, `${TITLE}: undone`)).toBeVisible();
+          },
+        ],
+      ]);
+    });
+  }
+
+  test("phone: every field a person types in is 16 px", async ({ page }) => {
+    await open(page, "phone-record-details-open");
+    const small = () =>
+      page
+        .locator("main textarea, dialog[open] input")
+        .evaluateAll((els) =>
+          els
+            .filter(
+              (el) => Number.parseFloat(getComputedStyle(el).fontSize) < 16,
+            )
+            .map((el) => el.getAttribute("aria-label") ?? el.id),
+        );
+    expect(await page.locator("main textarea").count()).toBe(3);
+    expect(await small()).toEqual([]);
+    for (const label of ["Due", "Who", "Firm due"]) {
+      await tapField(page, label);
+      expect(await sheet(page).locator("input").count()).toBeGreaterThan(0);
+      expect(await small()).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(sheet(page)).toHaveCount(0);
+    }
+  });
+
   for (const name of [
     "phone-tasks",
     "phone-projects",
@@ -302,6 +549,7 @@ test.describe("the phone", () => {
     "phone-captures",
     "phone-record",
     "phone-record-details-open",
+    "phone-edit-date",
     "phone-record-decision",
     "phone-record-project",
     "phone-shell-more",
@@ -313,7 +561,7 @@ test.describe("the phone", () => {
       await open(page, name);
       const short = await page
         .locator("main, [role=dialog]")
-        .locator("a[href], button, label")
+        .locator("a[href], button, label:not([for])")
         .evaluateAll((els) =>
           els.flatMap((el) => {
             const { width, height } = el.getBoundingClientRect();

@@ -1,11 +1,14 @@
-import type { ReactNode, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
+import { TitleEditor } from "@/components/home/edit/Editor";
+import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 
 /**
  * The one Home header: a record page's crumb line, then the title row (the mark, the
  * `h1`, then what follows it: a list's view tabs, a record's actions; on the phone a
  * list's search). The title row is 36 px tall with or without what follows. On the
- * phone the title takes the row and cuts at its end.
+ * phone the title takes the row and cuts at its end. With `rename` the title is edited
+ * where it stands, in the room the row has.
  */
 export function HomeHeader({
   crumb,
@@ -13,6 +16,7 @@ export function HomeHeader({
   title,
   titleId,
   titleRef,
+  rename,
   right,
 }: {
   crumb?: ReactNode;
@@ -21,8 +25,23 @@ export function HomeHeader({
   title?: ReactNode;
   titleId?: string;
   titleRef?: Ref<HTMLHeadingElement>;
+  rename?: Pick<ComponentProps<typeof TitleEditor>, "record" | "picker">;
   right?: ReactNode;
 }) {
+  const look = "text-2xl font-semibold";
+  const heading = (
+    <h1
+      id={titleId}
+      ref={titleRef}
+      tabIndex={-1}
+      className={cn(
+        "min-w-0 break-words text-foreground outline-none max-md:truncate",
+        look,
+      )}
+    >
+      {title}
+    </h1>
+  );
   return (
     <header className="px-4 pt-4 pb-2 md:px-6 md:pt-3.5 md:pb-2.5">
       {crumb !== undefined && (
@@ -35,16 +54,21 @@ export function HomeHeader({
       )}
       <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
         {title !== undefined && (
-          <div className="flex min-w-0 items-center gap-3 max-md:flex-1">
+          <div
+            className={cn(
+              "flex min-w-0 items-center gap-3 max-md:flex-1",
+              // Beside the actions, which go under it only where it has little room.
+              rename && "flex-[1_1_20rem]",
+            )}
+          >
             {mark}
-            <h1
-              id={titleId}
-              ref={titleRef}
-              tabIndex={-1}
-              className="min-w-0 text-2xl font-semibold break-words text-foreground outline-none max-md:truncate"
-            >
-              {title}
-            </h1>
+            {rename ? (
+              <TitleEditor {...rename} className={cn("min-w-0 flex-1", look)}>
+                {heading}
+              </TitleEditor>
+            ) : (
+              heading
+            )}
           </div>
         )}
         {right}

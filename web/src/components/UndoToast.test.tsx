@@ -1,8 +1,23 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, useNavigate } from "react-router";
+import { useEffect } from "react";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import { type Undo, UndoToastProvider, useUndoToast } from "./UndoToast";
+
+/** An editor on a Home page, which says as it goes what it did not save. */
+function Editor() {
+  const toast = useUndoToast();
+  useEffect(() => () => toast("Due not saved"), [toast]);
+  return null;
+}
+
+/** A cell that can show a toast, and tells each time it is drawn. */
+function Cell({ onDraw }: { onDraw: () => void }) {
+  useUndoToast();
+  onDraw();
+  return null;
+}
 
 /** A section with a button that shows a toast, a field, and a way off Home. */
 function Trigger({
@@ -56,14 +71,17 @@ afterEach(() => vi.useRealTimers());
 
 describe("UndoToast", () => {
   it("announces only the message and takes no focus", () => {
-    const { status, trigger } = setup(undefined, async () => "Undone");
+    const { status, trigger } = setup(undefined, async () => ({
+      undone: true,
+      words: "Undone",
+    }));
     expect(status).toHaveTextContent(/^Pour the pad: done$/);
     expect(status).not.toContainElement(undoButton());
     expect(trigger).toHaveFocus();
   });
 
   it("draws on the inverted surface, with Close named for the toast", () => {
-    setup(undefined, async () => "Undone");
+    setup(undefined, async () => ({ undone: true, words: "Undone" }));
     const surface = undoButton().parentElement as Element;
     expect(surface).toHaveClass("bg-foreground", "text-background");
     expect(surface).not.toHaveClass("bg-card");
@@ -71,7 +89,10 @@ describe("UndoToast", () => {
   });
 
   it("replaces the message with Undo's words, and focus on Undo moves to Close", async () => {
-    const undo = vi.fn(async () => "Pour the pad: undone");
+    const undo = vi.fn(async () => ({
+      undone: true,
+      words: "Pour the pad: undone",
+    }));
     setup(undefined, undo);
     act(() => undoButton().focus());
     fireEvent.click(undoButton());
@@ -82,7 +103,7 @@ describe("UndoToast", () => {
   });
 
   it("does nothing on Ctrl+Z while a dialog is open", () => {
-    const undo = vi.fn(async () => "Undone.");
+    const undo = vi.fn(async () => ({ undone: true, words: "Undone." }));
     setup(undefined, undo);
     const dialog = document.createElement("dialog");
     dialog.setAttribute("open", "");
@@ -93,7 +114,7 @@ describe("UndoToast", () => {
   });
 
   it("runs Undo on Ctrl+Z, but not from a field or with Shift", async () => {
-    const undo = vi.fn(async () => "Undone.");
+    const undo = vi.fn(async () => ({ undone: true, words: "Undone." }));
     setup(undefined, undo);
     ctrlZ(screen.getByRole("textbox", { name: "Notes" }));
     fireEvent.keyDown(window, { key: "z", ctrlKey: true, shiftKey: true });
@@ -123,7 +144,10 @@ describe("UndoToast", () => {
 
   it("stays while focus or the pointer is on it, then 20 seconds", () => {
     vi.useFakeTimers();
-    const { status } = setup(undefined, async () => "Undone.");
+    const { status } = setup(undefined, async () => ({
+      undone: true,
+      words: "Undone.",
+    }));
     // Focus on Undo holds the toast.
     act(() => undoButton().focus());
     act(() => vi.advanceTimersByTime(60_000));
@@ -160,12 +184,48 @@ describe("UndoToast", () => {
   });
 
   it("closes on leaving Home, and Ctrl+Z does nothing there", () => {
-    const undo = vi.fn(async () => "Undone.");
+    const undo = vi.fn(async () => ({ undone: true, words: "Undone." }));
     const { status } = setup(undefined, undo);
     fireEvent.click(screen.getByRole("button", { name: "Leave" }));
     expect(status).toBeEmptyDOMElement();
     ctrlZ();
     expect(undo).not.toHaveBeenCalled();
+  });
+
+  it("leaving Home closes the toast before an editor there says what it did not save", () => {
+    render(
+      <MemoryRouter initialEntries={["/home"]}>
+        <UndoToastProvider>
+          <Routes>
+            <Route path="/home" element={<Trigger message="Done" />} />
+            <Route path="/money" element={<h1>Money</h1>} />
+          </Routes>
+          <Routes>
+            <Route path="/home" element={<Editor />} />
+            <Route path="/money" element={null} />
+          </Routes>
+        </UndoToastProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Act" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Due not saved");
+  });
+
+  it("a toast draws nothing again that only shows toasts", () => {
+    const drawn = vi.fn();
+    const cell = <Cell onDraw={drawn} />;
+    render(
+      <MemoryRouter initialEntries={["/home"]}>
+        <UndoToastProvider>
+          <Trigger message="Done" />
+          {cell}
+        </UndoToastProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Act" }));
+    fireEvent.click(closeButton());
+    expect(drawn).toHaveBeenCalledOnce();
   });
 
   it("says not undone when Undo fails with no words of the server's", async () => {
@@ -180,7 +240,10 @@ describe("UndoToast", () => {
   });
 
   it("returns focus to where it was on Close, else to the section's heading", () => {
-    const { trigger } = setup(undefined, async () => "Undone.");
+    const { trigger } = setup(undefined, async () => ({
+      undone: true,
+      words: "Undone.",
+    }));
     fireEvent.focus(undoButton(), { relatedTarget: trigger });
     act(() => closeButton().focus());
     fireEvent.click(closeButton());

@@ -621,7 +621,8 @@ async def test_a_task_records_overdue_reply_shows_its_lateness_once() -> None:
     assert "waiting_overdue" in s.read.views[own.id].flags
     fields = {f.key: f.cell for f in record.fields}
     assert (fields["expect_by"].text, fields["expect_by"].tone) == ("Dec 10", None)
-    assert (fields["waits"].text, fields["waits"].detail) == ("Asked Dec 1", None)
+    assert fields["waits"].text == "Summit Roofing"
+    assert fields["asked_on"].text == "Dec 1"
 
 
 async def test_waits_on_takes_no_tone_for_a_late_reply() -> None:
@@ -935,14 +936,6 @@ async def test_a_decision_with_options_leaves_the_answer_to_them() -> None:
     assert "answer" not in {f.key for f in item_record(s, floor, "decisions", 0).fields}
 
 
-async def test_a_decisions_pick_field_shows_only_while_no_pick_is_open() -> None:
-    s = await _sheet()
-    open_keys = {f.key for f in item_record(s, COLOUR, "decisions", 0).fields}
-    settled = {f.key: f for f in item_record(s, CHOSEN, "decisions", 0).fields}
-    assert "pick" not in open_keys, "the options' inputs say how many to pick"
-    assert settled["pick"].cell.text == "Any"
-
-
 async def test_a_record_that_lists_its_places_has_no_places_field() -> None:
     attic = Place(id=uuid4(), name="Attic")
     s = await _sheet()
@@ -993,7 +986,7 @@ async def test_every_record_field_names_its_kind() -> None:
     kinds = {f.key: f.kind for r in records for f in r.fields}
     assert all(kinds.values())
     assert kinds["health"] == "status"
-    assert kinds["due"] == kinds["target"] == kinds["finish"] == "date"
+    assert kinds["asked_on"] == kinds["target"] == kinds["finish"] == "date"
     assert kinds["who"] == "who"
     assert kinds["places"] == kinds["kind"] == "text"
 
@@ -1185,3 +1178,186 @@ async def test_pickers_list_each_placement() -> None:
     )
     assert (shed.label, shed.detail) == ("Shed", "No phase")
     assert len({p.value for p in placements}) == len(placements)
+
+
+# -- Cells edited where they are read ------------------------------------------------
+
+
+async def _task(**fields: Any) -> tuple[Sheet, Item]:
+    """A sheet whose Roof has one more task, with these fields."""
+    task = make_item(
+        title="Order shingles", parent_id=ROOF.id, created_at=MADE, **fields
+    )
+    return await _sheet((*ITEMS, task)), task
+
+
+async def test_a_row_title_is_not_edited() -> None:
+    s = await _sheet()
+    for kind in ("tasks", "projects", "decisions"):
+        spec, records = (await _specs(s))[kind]
+        rows = _read(spec, records).rows
+        assert rows
+        assert all(r.cells["title"].picker is None for r in rows), kind
+
+
+async def test_each_editable_cell_names_its_write() -> None:
+    s = await _sheet()
+    specs = await _specs(s)
+
+    def writes(kind: str, title: str) -> dict[str, tuple[str, str, str | None]]:
+        spec, records = specs[kind]
+        row = _row(_read(spec, records), title)
+        return {
+            key: (p.kind, p.write.route, p.write.field or p.write.date_kind)
+            for key, c in row.cells.items()
+            if (p := c.picker) is not None
+        }
+
+    assert writes("tasks", "Book a start date") == {
+        "status": ("choice", "item", "status"),
+        "who": ("search", "item", "doer_party_id"),
+        "due": ("date", "item_date", "finish"),
+        "project": ("search", "parent", None),
+        "firm_due": ("date", "item", "firm_due"),
+    }
+    assert writes("projects", "Roof") == {
+        "status": ("choice", "item", "status"),
+        "who": ("choice", "item", "owner_person_id"),
+        "due": ("date", "item", "target"),
+        "phase": ("choice", "item", "phase_id"),
+        "priority": ("choice", "item", "priority"),
+    }
+    assert writes("decisions", "Colour") == {
+        "status": ("choice", "item", "status"),
+        "who": ("choice", "item", "decided_by"),
+        "due": ("date", "item", "target"),
+        "project": ("search", "parent", None),
+        "pick": ("choice", "item", "pick"),
+    }
+
+
+async def test_a_firm_due_is_edited_as_itself() -> None:
+    s, task = await _task(
+        firm_due=date(2026, 12, 20), firm_due_set_by_party_id=SUMMIT.id
+    )
+    due = task_row(s, task, "g").cells["due"]
+    assert (due.text, due.title) == ("Dec 20", "Set by Summit Roofing")
+    assert due.picker is not None
+    assert due.picker.write.field == "firm_due"
+    assert due.picker.write.also_clear == {"firm_due_set_by_party_id": None}
+    assert due.picker.next is None, "it names who set it already"
+
+
+async def test_a_decisions_due_edits_its_target() -> None:
+    paint = make_item(
+        type="decision",
+        title="Paint",
+        parent_id=ROOF.id,
+        pick="one",
+        owner_person_id=ALICE.id,
+        target=date(2027, 1, 9),
+        firm_due=date(2027, 1, 4),
+        firm_due_set_by_party_id=SUMMIT.id,
+        created_at=MADE,
+        fallback_option_id=uuid4(),
+    )
+    s = await _sheet((*ITEMS, paint))
+    spec, records = (await _specs(s))["decisions"]
+    due = _row(_read(spec, records), "Paint").cells["due"]
+    assert due.text == "Jan 4", "the first day that needs the choice"
+    assert due.value == "2027-01-09"
+    assert due.picker is not None
+    assert due.picker.write.field == "target"
+
+
+async def test_a_moved_date_asks_why_and_a_first_date_does_not() -> None:
+    s, task = await _task()
+    for item, asks in ((LATE, True), (task, False)):
+        due = task_row(s, item, "g").cells["due"].picker
+        assert due is not None
+        assert (due.why_required, due.source_required) == (asks, True)
+        assert due.source == ("mail" if asks else None)
+    for target, asks in ((date(2027, 2, 1), True), (None, False)):
+        porch = attrs.evolve(ROOF, target=target)
+        fields = {f.key: f for f in item_record(s, porch, "projects", 0).fields}
+        picker = fields["target"].cell.picker
+        assert picker is not None
+        assert (picker.why_required, picker.source_required) == (asks, False)
+
+
+async def test_an_open_project_offers_no_empty_owner() -> None:
+    proposed = attrs.evolve(ROOF, id=uuid4(), status="proposed", owner_person_id=None)
+    s = await _sheet((*ITEMS, proposed))
+    spec, records = (await _specs(s))["projects"]
+    choices = {
+        r.id: [c.label for c in p.choices]
+        for r in _read(spec, records).rows
+        if (p := r.cells["who"].picker)
+    }
+    assert choices[ROOF.id] == ["Alice", "Bob"]
+    item = {f.key: f for f in item_record(s, proposed, "projects", 0).fields}
+    picker = item["owner"].cell.picker
+    assert picker is not None
+    assert [c.label for c in picker.choices] == ["Alice", "Bob", "No one"]
+
+
+async def test_a_nested_or_settled_step_keeps_its_project() -> None:
+    under = make_item(title="Count the bundles", parent_id=LATE.id, created_at=MADE)
+    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
+    s = await _sheet((*ITEMS, under, done))
+    movable = {
+        i.title: task_row(s, i, "g").cells["project"].picker is not None
+        for i in (LATE, under, done)
+    }
+    assert movable == {
+        "Book a start date": True,
+        "Count the bundles": False,
+        "Get quotes": False,
+    }
+
+
+async def test_not_recorded_is_never_offered() -> None:
+    old = attrs.evolve(CHOSEN, id=uuid4(), status="final", decided_by="not_recorded")
+    s = await _sheet((*ITEMS, old))
+    who = {f.key: f for f in item_record(s, old, "decisions", 0).fields}["who"].cell
+    assert (who.text, who.value) == ("Either of us", "not_recorded")
+    assert who.picker is not None
+    assert [(c.value, c.label) for c in who.picker.choices] == [
+        (str(ALICE.id), "Alice"),
+        (str(BOB.id), "Bob"),
+        ("both", "Both of us"),
+        (None, "Either of us"),
+    ]
+
+
+async def test_only_a_records_own_status_is_edited_there() -> None:
+    white = make_item(type="option", title="White", parent_id=CHOSEN.id)
+    s = await _sheet((*ITEMS, white))
+    roof = item_record(s, ROOF, "projects", 0)
+    assert roof.status is not None
+    assert roof.status.picker is not None
+    steps = next(x for x in roof.lists if x.key == "steps").entries
+    assert all(e.status and e.status.picker is None for e in steps)
+
+
+async def test_the_status_there_is_now_reads_as_the_cell_does() -> None:
+    s = await _sheet()
+    status = task_row(s, LATE, "g").cells["status"]
+    assert status.picker is not None
+    words = {c.value: c.label for c in status.picker.choices}
+    assert (status.text, words["open"]) == ("Late", "Late")
+    assert words["on_hold"] == "On hold"
+
+
+async def test_an_owner_from_above_can_be_made_the_decisions_own() -> None:
+    proposed = attrs.evolve(COLOUR, id=uuid4(), status="proposed", owner_person_id=None)
+    s = await _sheet((*ITEMS, proposed))
+    owners = {
+        i.id: {f.key: f for f in item_record(s, i, "decisions", 0).fields}["owner"].cell
+        for i in (COLOUR, proposed)
+    }
+    assert owners[COLOUR.id].value == str(ALICE.id)
+    inherited = owners[proposed.id]
+    assert (inherited.text, inherited.value) == ("Alice", None)
+    assert inherited.picker is not None
+    assert {c.value for c in inherited.picker.choices} >= {str(ALICE.id), None}

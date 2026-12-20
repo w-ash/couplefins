@@ -5,13 +5,9 @@
  */
 import type {
   ActionOut,
-  AvatarOut,
-  CellKind,
   CellOut,
   ChangeResponse,
-  FieldOut,
   HistoryResponse,
-  ItemFormOut,
   ItemStatus,
   ListEntryOut,
   OptionOut,
@@ -21,25 +17,20 @@ import type {
   RecordResponse,
   TreeNodeOut,
 } from "@/api/generated/model";
-
-/** Ids of the house's records, stable across runs. */
-export const IDS = {
-  project: "00000000-0000-4000-8000-000000000001",
-  task: "00000000-0000-4000-8000-000000000002",
-  decision: "00000000-0000-4000-8000-000000000003",
-  firm: "00000000-0000-4000-8000-000000000004",
-  place: "00000000-0000-4000-8000-000000000005",
-  phase: "00000000-0000-4000-8000-000000000006",
-  optionA: "00000000-0000-4000-8000-000000000007",
-  optionB: "00000000-0000-4000-8000-000000000008",
-  optionC: "00000000-0000-4000-8000-000000000009",
-  alice: "00000000-0000-4000-8000-00000000000a",
-  bob: "00000000-0000-4000-8000-00000000000b",
-  attic: "00000000-0000-4000-8000-00000000000c",
-  house: "00000000-0000-4000-8000-00000000000d",
-  painter: "00000000-0000-4000-8000-00000000000e",
-  kitchen: "00000000-0000-4000-8000-00000000000f",
-} as const;
+import {
+  avatarOf,
+  BARE,
+  field,
+  IDS,
+  type ItemValues,
+  itemFields,
+  notesField,
+  PARTIES,
+  partyId,
+  STATES,
+  statusCell,
+  textPicker,
+} from "./items";
 
 const step = (n: number) =>
   `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
@@ -49,32 +40,6 @@ const text = (words: string, extra: Partial<CellOut> = {}): CellOut => ({
   value: words,
   ...extra,
 });
-/** Each field's cell kind by its key, as the server words it; any other is text. */
-const FIELD_KINDS: Record<string, CellKind> = {
-  who: "who",
-  owner: "who",
-  reach_by: "who",
-  due: "date",
-  expect_by: "date",
-  target: "date",
-  changed: "date",
-  forecast: "date",
-  decide_by: "date",
-  starts_on: "date",
-  ends_on: "date",
-  progress: "progress",
-  waiting_work: "count",
-  health: "status",
-};
-
-/** A field as the record read sends it. */
-export const field = (key: string, label: string, cell: CellOut): FieldOut => ({
-  key,
-  label,
-  kind: FIELD_KINDS[key] ?? "text",
-  cell,
-});
-
 /** An action that sets an item's status, expecting the one it has, as the read sends it. */
 export const statusAction = (
   key: "done" | "reopen" | "yes" | "no",
@@ -109,22 +74,6 @@ export const answers = (id: string): ActionOut[] => [
   statusAction("yes", "Yes", id, "open", "proposed", true),
   statusAction("no", "No", id, "dropped", "proposed"),
 ];
-/** Who does or owns a thing: a person, the two of them, or a firm by its name. */
-export type Who = "Alice" | "Bob" | "Both of us" | "Either of us" | string;
-
-const AVATARS: Record<string, AvatarOut> = {
-  Alice: { initials: "A", tone: "person_0" },
-  Bob: { initials: "B", tone: "person_1" },
-  "Both of us": { initials: "A+B", tone: "both" },
-  "Either of us": { initials: "A/B", tone: "both" },
-};
-
-/** Who's avatar, as the server sends it; a firm's is its first letter. */
-export const avatarOf = (who: Who): AvatarOut =>
-  AVATARS[who] ?? { initials: who.charAt(0), tone: "firm" };
-
-const alice = avatarOf("Alice");
-const bob = avatarOf("Bob");
 const firm = avatarOf("Summit Roofing");
 
 const link = {
@@ -201,30 +150,24 @@ const list = (
   ...extra,
 });
 
-const itemForm = (extra: Partial<ItemFormOut>): ItemFormOut => ({
-  form_kind: "item",
-  type: "task",
-  parent_id: IDS.project,
-  status: "open",
-  dates: [],
-  ...extra,
-});
-
 const choice = (
   value: string,
   label: string,
   detail: string | null = null,
   kind: string | null = null,
+  avatar: PickerChoiceOut["avatar"] = null,
 ): PickerChoiceOut => ({
   value,
   label,
   detail,
   kind,
   color: null,
-  avatar: null,
+  avatar,
 });
 
 const base = {
+  title_picker: null,
+  form: null,
   done: false,
   toggle: null,
   avatar: null,
@@ -241,53 +184,62 @@ const base = {
   tree: null,
 };
 
-/** A late task that waits on a firm whose reply is overdue. */
-export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
+/** What every item's record sends of its values: its title, notes, and how they are edited. */
+const itemBase = (v: ItemValues) => ({
+  ...base,
+  title: v.title,
+  title_picker: textPicker("title"),
+  notes: notesField(v),
+});
+
+/** The task's stored values. */
+export const TASK: ItemValues = {
+  ...BARE,
+  title: "Book a start date",
+  notes:
+    "They asked for photos of the flashing first.\nBob sent them on Dec 2.",
+  owner_person_id: IDS.bob,
+  doer_party_id: IDS.firm,
+  waiting_on_party_id: IDS.firm,
+  asked_on: "2026-12-02",
+  expect_by: "2026-12-16",
+  lead_time_days: 14,
+  phase_id: IDS.phase,
+  project: "Roof",
+  dates: { finish: { value: "2026-12-09", source: "Plan" } },
+};
+
+/** A late task that waits on a firm whose reply is overdue; `values` replace its own. */
+export function taskRecord(
+  over: Partial<RecordResponse> = {},
+  values: Partial<ItemValues> = {},
+): RecordResponse {
+  const v = { ...TASK, ...values };
   return {
-    ...base,
+    ...itemBase(v),
     id: IDS.task,
     kind: "tasks",
     type: "task",
-    title: "Book a start date",
     crumbs: [{ words: "Roof", link: link.project }],
-    status: STATUS.late,
+    status: statusCell(
+      "task",
+      v.status,
+      STATES[v.status] ?? ["Late", "destructive"],
+    ),
     flags: [{ words: "Reply overdue", tone: "destructive" }],
-    done: false,
-    toggle: doneToggle(IDS.task, "open"),
+    done: v.status === "done",
+    toggle: doneToggle(IDS.task, v.status),
     actions: [
       {
         key: "chased",
         label: "Chased today",
         primary: true,
-        defaults: { asked_on: "2026-12-17" },
+        defaults: { asked_on: "2026-12-17", expect_by: null },
       },
-      { key: "change", label: "Change" },
-      { key: "dates", label: "Dates" },
       { key: "links", label: "Comes after and places" },
     ],
-    fields: [
-      field(
-        "who",
-        "Who",
-        text("Summit Roofing", {
-          link: link.firm,
-          avatar: firm,
-          detail: "Roofer",
-        }),
-      ),
-      field("owner", "Owner", text("Alice", { avatar: alice })),
-      field("due", "Due", text("Dec 9", { tone: "destructive" })),
-      // Who names the firm, so the wait says only when it was asked.
-      field("waits", "Waits on", text("Asked Dec 2", { link: link.firm })),
-      // Asked plus the lead time; the Reply overdue flag says it is late.
-      field("expect_by", "Expected", text("Dec 16")),
-      field("lead_time", "Lead time", text("14 days")),
-      field("project", "Project", text("Roof", { link: link.project })),
-      field("phase", "Phase", text("Move-in", { link: link.phase })),
-      field("changed", "Changed", text("Dec 12", { detail: "Bob" })),
-    ],
-    notes:
-      "They asked for photos of the flashing first.\nBob sent them on Dec 2.",
+    // Its places are listed, so no field names them.
+    fields: itemFields("task", v, { changed: text("Dec 12") }),
     lists: [
       list("after", "Comes after", [
         entry(1, "Pick the shingle color", STATUS.done, true),
@@ -300,24 +252,6 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
       list("places", "Places", PLACES),
     ],
     history_count: 4,
-    form: itemForm({
-      title: "Book a start date",
-      doer_party_id: IDS.firm,
-      owner_person_id: IDS.alice,
-      waiting_on_party_id: IDS.firm,
-      asked_on: "2026-12-02",
-      expect_by: "2026-12-16",
-      lead_time_days: 14,
-      notes: "They asked for photos of the flashing first.",
-      dates: [
-        {
-          kind: "finish",
-          value: "2026-12-09",
-          source: "Plan",
-          confirmed_on: null,
-        },
-      ],
-    }),
     blockers: [
       {
         record_id: step(90),
@@ -368,80 +302,73 @@ const node = (
   done,
 });
 
+const DECISION: ItemValues = {
+  ...BARE,
+  title: "Which shingles go on the roof?",
+  owner_person_id: IDS.bob,
+  decided_by: "both",
+  pick: "one",
+  target: "2026-12-20",
+  fallback_option_id: IDS.optionA,
+  phase_id: IDS.phase,
+  project: "Roof",
+};
+/** The decision's options. An open one, or one with answers, has no status words. */
+const OPTIONS: OptionOut[] = [
+  option(
+    IDS.optionA,
+    "Architectural shingles",
+    {},
+    { fallback: true, work_words: "2 tasks" },
+  ),
+  option(IDS.optionB, "Standing-seam metal", {}),
+  option(IDS.optionC, "Cedar shakes", {}, { actions: answers(IDS.optionC) }),
+];
+
 /**
  * An open decision with three options: one the fallback, with work under it (one step
- * done), and one proposed.
+ * done), and one proposed; `values` replace its own.
  */
 export function decisionRecord(
   over: Partial<RecordResponse> = {},
+  values: Partial<ItemValues> = {},
 ): RecordResponse {
+  const v = { ...DECISION, ...values };
   return {
-    ...base,
+    ...itemBase(v),
     id: IDS.decision,
     kind: "decisions",
     type: "decision",
-    title: "Which shingles go on the roof?",
     crumbs: [{ words: "Roof", link: link.project }],
-    status: STATUS.toDecide,
+    status: statusCell(
+      "decision",
+      v.status,
+      STATES[v.status] ?? ["To decide", "warning"],
+    ),
     done: false,
     actions: [
       { key: "choose", label: "Choose", primary: true },
-      { key: "change", label: "Change" },
+      { key: "links", label: "Comes after and places" },
       {
         key: "add_option",
-        label: "Add an option",
+        label: "Add option",
         defaults: { parent_id: IDS.decision, type: "option" },
       },
-      { key: "dates", label: "Dates" },
-      { key: "links", label: "Comes after and places" },
     ],
-    fields: [
-      field(
-        "who",
-        "Who",
-        text("Alice and Bob", { avatar: { initials: "A+B", tone: "both" } }),
-      ),
-      field("owner", "Owner", text("Bob", { avatar: bob })),
-      field("decide_by", "Due", text("Dec 20")),
-      field("waiting_work", "Tasks waiting", text("2", { value: 2 })),
-      field("project", "Project", text("Roof", { link: link.project })),
-      field("phase", "Phase", text("Move-in", { link: link.phase })),
-      field("changed", "Changed", text("Dec 10", { detail: "Alice" })),
-    ],
+    fields: itemFields(
+      "decision",
+      v,
+      { waiting_work: text("2", { value: 2 }), changed: text("Dec 10") },
+      OPTIONS,
+    ),
     lists: [
       list("blocks", "Blocks", [
         entry(3, "Patch the attic ceiling", STATUS.waiting),
       ]),
     ],
     history_count: 2,
-    form: itemForm({
-      type: "decision",
-      title: "Which shingles go on the roof?",
-      pick: "one",
-      decided_by: "both",
-    }),
     pick: { value: "one", label: "One" },
-    options: [
-      // An open option, or one with answers, has no status words.
-      option(
-        IDS.optionA,
-        "Architectural shingles",
-        {},
-        {
-          fallback: true,
-          work_words: "2 tasks",
-        },
-      ),
-      option(IDS.optionB, "Standing-seam metal", {}),
-      option(
-        IDS.optionC,
-        "Cedar shakes",
-        {},
-        {
-          actions: answers(IDS.optionC),
-        },
-      ),
-    ],
+    options: OPTIONS,
     tree: {
       nodes: [
         node(
@@ -493,10 +420,25 @@ export function decisionRecord(
   };
 }
 
-/** A project with eight steps, three done, and the firms and places it touches. */
+const PROJECT: ItemValues = {
+  ...BARE,
+  title: "Roof",
+  notes: "Insurance covers the flashing, not the shingles.",
+  owner_person_id: IDS.bob,
+  phase_id: IDS.phase,
+  priority: "must",
+  target: "2027-02-20",
+};
+
+/**
+ * A project with eight steps, three done, and the firms and places it touches; `values`
+ * replace its own.
+ */
 export function projectRecord(
   over: Partial<RecordResponse> = {},
+  values: Partial<ItemValues> = {},
 ): RecordResponse {
+  const v = { ...PROJECT, ...values };
   const steps = [
     entry(1, "Pick the shingle color", STATUS.done, true),
     entry(6, "Get three quotes", STATUS.done, true),
@@ -519,13 +461,17 @@ export function projectRecord(
     entry(3, "Patch the attic ceiling", STATUS.waiting),
   ];
   return {
-    ...base,
+    ...itemBase(v),
     id: IDS.project,
     kind: "projects",
     type: "project",
-    title: "Roof",
     crumbs: [],
-    status: STATUS.underway,
+    status: statusCell(
+      "project",
+      v.status,
+      STATES[v.status] ?? ["Underway", "primary"],
+      true,
+    ),
     actions: [
       {
         key: "add_step",
@@ -538,30 +484,21 @@ export function projectRecord(
         label: "Add decision",
         defaults: { parent_id: IDS.project, type: "decision" },
       },
-      { key: "change", label: "Change" },
-      { key: "dates", label: "Dates" },
       { key: "links", label: "Comes after and places" },
     ],
-    fields: [
-      field("owner", "Who", text("Bob", { avatar: bob })),
-      field("phase", "Phase", text("Move-in", { link: link.phase })),
-      field("priority", "Priority", text("Must")),
-      field("target", "Due", text("Feb 20")),
-      field("progress", "Progress", {
-        progress: { done: 1, total: 7, percent: 14, words: "1/7" },
-      }),
-      field("next", "Next", text("Book a start date", { link: link.task })),
-      field("forecast", "Forecast", text("Mar 4", { tone: "warning" })),
+    fields: itemFields("project", v, {
+      progress: { progress: { done: 1, total: 7, percent: 14, words: "1/7" } },
+      next: text("Book a start date", { link: link.task }),
+      forecast: text("Mar 4"),
       // Health is a field, not a flag.
-      field("health", "Health", {
+      health: {
         text: "At risk",
         value: "at_risk",
         tone: "warning",
         title: "At risk: the target is Feb 20",
-      }),
-      field("changed", "Changed", text("Dec 12", { detail: "Bob" })),
-    ],
-    notes: "Insurance covers the flashing, not the shingles.",
+      },
+      changed: text("Dec 12"),
+    }),
     lists: [
       list("steps", "Steps", steps, {
         more: {
@@ -591,13 +528,6 @@ export function projectRecord(
       list("places", "Places", PLACES),
     ],
     history_count: 12,
-    form: itemForm({
-      type: "project",
-      parent_id: null,
-      title: "Roof",
-      owner_person_id: IDS.bob,
-      priority: "must",
-    }),
     ...over,
   };
 }
@@ -687,7 +617,6 @@ export function placeRecord(
     ],
     fields: [
       field("part_of", "Part of", text("House", { link: link.house })),
-      field("other_names", "Other names", {}),
       field("area", "Area", text("Exterior")),
     ],
     lists: [
@@ -764,7 +693,6 @@ export function phaseRecord(
       ]),
     ],
     history_count: 0,
-    form: null,
     ...over,
   };
 }
@@ -837,10 +765,9 @@ export function historyRead(): HistoryResponse {
 export function pickersRead(): PickersResponse {
   return {
     people: [choice(IDS.alice, "Alice"), choice(IDS.bob, "Bob")],
-    parties: [
-      choice(IDS.painter, "Larkspur Painting", "Painter"),
-      choice(IDS.firm, "Summit Roofing", "Roofer"),
-    ],
+    parties: PARTIES.map(([name, trade]) =>
+      choice(partyId(name), name, trade, null, avatarOf(name)),
+    ),
     places: [
       choice(IDS.attic, "Attic", "Roof"),
       choice(IDS.house, "House"),

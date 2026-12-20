@@ -31,6 +31,7 @@ from src.application.use_cases.home.cells import (
     decides_cell,
     doer_cell,
     due_cell,
+    item_cell,
     owner_cell,
     person_cell,
     project_cell,
@@ -421,7 +422,7 @@ async def _agent_section(uow: UnitOfWorkProtocol, s: Sheet) -> Section:
                     ),
                     "when": at_cell(s, first.at),
                     "why": Cell(text=said.words, title=said.words),
-                    "project": project_cell(s, item) if item else Cell(),
+                    "project": item_cell(s, s.project(item)) if item else Cell(),
                     "actions": undo_cell(
                         words,
                         entry_of(s.reader, words, read.items, write),
