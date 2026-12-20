@@ -990,6 +990,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 **US-HOME-8** (v1.20.4): As a partner, I want to edit where I read, so that an everyday change takes a moment and not a dialog.
 
 - Given a field in a cell, the panel, or a record page, when I change it, then it saves there
+- Given a record open in the panel, on its page, or on the phone, when I click its title and change it, then it saves there, with Undo; in the table, a click on a title opens the record
 - Given any field Home shows, when I look for how to change it, then there is one editor, in place, and no dialog also edits it
 - Given I move a date, then the picker asks why, and Save stays off until there is a why
 - Given I select rows, then a bulk bar offers status, who, due, move to project, and "Merge into…"; given I use it, then every selected row changes in one write, and one Undo puts them all back (deferred: no row selection, bulk bar, or merge until the maintainer asks for them)
