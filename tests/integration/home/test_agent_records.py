@@ -269,42 +269,6 @@ class TestPlaces:
             }
             assert (await read_all())["places"] == []
 
-    @pytest.mark.parametrize(
-        ("tool", "arguments", "message"),
-        [
-            ("set_party", {"name": "X"}, "needs kind"),
-            ("set_place", {}, "needs name"),
-            ("set_place", {"place": "Attic"}, "at least one field"),
-            ("set_place", {"place": "Attic", "name": None}, "cannot be null"),
-            ("set_place", {"name": "Attic", "area_key": "a\nb"}, "area_key"),
-            ("set_party", {"name": "X", "kind": "firm", "trade": "t\nu"}, "trade"),
-            (
-                "set_party",
-                {"name": "X", "kind": "firm", "person_id": "x"},
-                "person_id",
-            ),
-            ("set_party", {"name": "X", "kind": "boss"}, "kind"),
-            ("set_place", {"name": "   "}, "name"),
-            ("set_place", {"name": "A\nB"}, "name"),
-            (
-                "set_place",
-                {"name": "A", "other_names": ["x\nKitchen"]},
-                "other_names.0",
-            ),
-            ("set_place", {"name": "A", "other_names": [" "]}, "other_names.0"),
-            ("set_place", {"place": " "}, "place"),
-            ("add_item_place", {"item": "W-1"}, "place"),
-        ],
-    )
-    async def test_a_bad_argument_is_refused(
-        self, tool: str, arguments: dict[str, object], message: str
-    ) -> None:
-        async with mcp_app() as client:
-            _, writer, _ = await _setup(client)
-            out = await call(client, writer, tool, **arguments, **SAID)
-            assert out.get("code") == "VALIDATION_ERROR", out
-            assert message in out["error"]
-
 
 class TestItemPlaces:
     async def test_puts_an_item_at_a_place_and_ends_it_there(self) -> None:

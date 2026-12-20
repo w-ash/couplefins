@@ -65,7 +65,7 @@ The eleven e2e specs in `web/e2e/` each name in their header the database (fresh
 ## Testing Self-Check (after every implementation)
 
 1. Did I write tests? If not, write them now.
-2. Right level? Domain=unit, UseCase=unit+mocks, Repository=integration, Routes=integration.
+2. Right level? Domain=unit, UseCase=unit+mocks, Repository=integration, Routes=integration. A route test proves the wiring; the rule's cases live in unit tests. Delete a migration's data test in the release after it ships.
 3. Beyond happy path? Error cases, edge cases, validation.
 4. Using existing factories from `tests/fixtures/`?
 5. Tests pass? `uv run pytest tests/path/to/test_file.py -x`

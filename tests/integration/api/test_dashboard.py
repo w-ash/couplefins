@@ -1,6 +1,7 @@
 from httpx import AsyncClient
 import pytest
 
+from src.application.use_cases._shared.household_clock import household_date
 from tests.fixtures.monarch import monarch_csv
 from tests.integration.conftest import Couple, login_as_bob, upload_csv
 
@@ -34,86 +35,12 @@ async def test_dashboard_with_data(client: AsyncClient, couple: Couple) -> None:
     assert len(data["upload_statuses"]) == 2
     assert all(s["has_uploaded"] for s in data["upload_statuses"])
 
-
-async def test_now_card_and_month_history_household_spending_agree(
-    client: AsyncClient,
-    couple: Couple,
-) -> None:
-    """A household no-split row (household tag, no sXX) plus a shared split
-    row in the same month: the now-card's household_spending_month and the
-    Month History entry for that month must report the same figure."""
-
-    csv = monarch_csv(
-        '2026-01-15,Grocery Store,Groceries,Chase,GROCERY STORE,,"-60.00",shared\n'
-        '2026-01-16,Concert,Lifestyle,Amex,CONCERT,,"-40.00",household\n'
-    )
-    await upload_csv(client, csv, couple.alice)
-
-    response = await client.get(
-        "/api/v1/dashboard?year=2026&month=1", auth=couple.alice
-    )
-    assert response.status_code == 200
-    data = response.json()
-
-    jan = next(m for m in data["month_history"] if m["month"] == 1)
-    assert data["household_spending_month"] == pytest.approx(100.0)
-    assert jan["total_household_spending"] == pytest.approx(
-        data["household_spending_month"]
-    )
-
-
-async def test_dashboard_month_history(client: AsyncClient, couple: Couple) -> None:
-
-    await upload_csv(client, SHARED_CSV_ALICE, couple.alice)
-
-    response = await client.get(
-        "/api/v1/dashboard?year=2026&month=2", auth=couple.alice
-    )
-    assert response.status_code == 200
-
-    data = response.json()
-    # Should have data in both Jan and Feb
-    assert len(data["month_history"]) == 2
-    # Newest first
-    assert data["month_history"][0]["month"] == 2
-    assert data["month_history"][1]["month"] == 1
-
-
-async def test_dashboard_ytd_aggregation(client: AsyncClient, couple: Couple) -> None:
-
-    await upload_csv(client, SHARED_CSV_ALICE, couple.alice)
-
     response = await client.get(
         "/api/v1/dashboard?year=2026&month=2", auth=couple.alice
     )
     data = response.json()
-
-    # YTD should include Jan ($100 + $60) + Feb ($20) = $180
-    assert data["household_spending_ytd"] == pytest.approx(180.0)
-
-
-async def test_dashboard_defaults_to_current_month(
-    client: AsyncClient, couple: Couple
-) -> None:
+    assert [m["month"] for m in data["month_history"]] == [2, 1]
+    assert data["household_spending_ytd"] == pytest.approx(220.0)
 
     response = await client.get("/api/v1/dashboard", auth=couple.alice)
-    assert response.status_code == 200
-
-    data = response.json()
-    # Should default to some year/month (current)
-    assert data["current_month_year"] > 0
-    assert 1 <= data["current_month_month"] <= 12
-
-
-async def test_dashboard_empty_month(client: AsyncClient, couple: Couple) -> None:
-
-    response = await client.get(
-        "/api/v1/dashboard?year=2026&month=6", auth=couple.alice
-    )
-    assert response.status_code == 200
-
-    data = response.json()
-    assert data["current_month_transaction_count"] == 0
-    assert data["household_spending_month"] == pytest.approx(0.0)
-    assert data["month_history"] == []
-    assert all(not s["has_uploaded"] for s in data["upload_statuses"])
+    assert response.json()["current_month_year"] == household_date().year

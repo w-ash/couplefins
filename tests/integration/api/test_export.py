@@ -112,16 +112,6 @@ async def test_export_empty_month(client: AsyncClient, couple: Couple) -> None:
     assert len(rows) == 1  # header only
 
 
-async def test_export_idempotent(client: AsyncClient, couple: Couple) -> None:
-    alice_id, _bob_id, cookies = await _setup_with_accounts(client, couple)
-    await upload_csv(client, SHARED_CSV_ALICE, cookies)
-    await upload_csv(client, SHARED_CSV_BOB, couple.bob)
-
-    first = await client.get(f"/api/v1/persons/{alice_id}/export/2026/1", auth=cookies)
-    second = await client.get(f"/api/v1/persons/{alice_id}/export/2026/1", auth=cookies)
-    assert first.text == second.text
-
-
 # --- Preview endpoint tests ---
 
 

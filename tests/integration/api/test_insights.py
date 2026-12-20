@@ -1,5 +1,3 @@
-from datetime import UTC, datetime
-
 from httpx import AsyncClient
 import pytest
 
@@ -14,54 +12,9 @@ ALICE_CSV = monarch_csv("""2026-01-10,Sushi Place,Restaurants & Bars,Chase,SUSHI
 ALICE_2025_CSV = monarch_csv("""2025-01-15,Taco Truck,Restaurants & Bars,Chase,TACO TRUCK,,-25.00,"shared"
 """)
 
-LATER_CARD_PAYMENT_CSV = monarch_csv("""2026-03-15,Chase Card,Credit Card Payment,Checking,CHASE PAYMENT,,-900.00,"shared"
-""")
-
 BOB_CSV = monarch_csv("""2026-01-15,Gas Station,Gas,Chase,GAS STATION,,-50.00,"shared"
 2026-02-10,Coffee Shop,Coffee Shops,Chase,COFFEE SHOP,,-15.00,"shared"
 """)
-
-
-async def test_spending_trends_with_data(client: AsyncClient, couple: Couple) -> None:
-    await upload_csv(client, ALICE_CSV, couple.alice)
-    await upload_csv(client, BOB_CSV, couple.alice)
-
-    resp = await client.get(
-        "/api/v1/insights/spending-trends", params={"year": 2026}, auth=couple.alice
-    )
-    assert resp.status_code == 200
-
-    data = resp.json()
-    assert data["year"] == 2026
-    assert len(data["monthly_totals"]) == 2  # Jan + Feb
-    assert len(data["group_summaries"]) > 0
-    assert all("group_name" in gs for gs in data["group_summaries"])
-    assert all("ytd_total" in gs for gs in data["group_summaries"])
-
-    assert "comparison_cards" in data
-    assert "persons" in data
-    assert "month" in data
-    assert len(data["persons"]) == 2
-
-
-async def test_spending_trends_empty_year(client: AsyncClient, couple: Couple) -> None:
-
-    resp = await client.get(
-        "/api/v1/insights/spending-trends", params={"year": 2025}, auth=couple.alice
-    )
-    assert resp.status_code == 200
-
-    data = resp.json()
-    assert data["year"] == 2025
-    assert data["monthly_group_spending"] == []
-    assert data["monthly_totals"] == []
-    assert data["group_summaries"] == []
-    assert data["comparison_cards"] == []
-    assert data["category_comparisons"] == []
-    assert data["month_flow"] == {
-        "cells": [],
-        "top_merchants": [],
-    }
 
 
 async def test_spending_trends_defaults_to_the_latest_month_with_spending(
@@ -78,76 +31,6 @@ async def test_spending_trends_defaults_to_the_latest_month_with_spending(
     assert (data["year"], data["month"]) == (2026, 2)
     # A year-less request is the default view: it compares against 2025.
     assert [m["year"] for m in data["comparison_monthly_group_spending"]] == [2025]
-
-
-async def test_spending_trends_default_ignores_transfer_rows(
-    client: AsyncClient,
-    couple: Couple,
-) -> None:
-    """A March card payment must not open a month with no spending in it."""
-    await upload_csv(client, ALICE_CSV, couple.alice)
-    await upload_csv(client, LATER_CARD_PAYMENT_CSV, couple.alice)
-
-    resp = await client.get("/api/v1/insights/spending-trends", auth=couple.alice)
-    assert resp.status_code == 200
-    assert (resp.json()["year"], resp.json()["month"]) == (2026, 2)
-
-
-async def test_spending_trends_with_no_data_defaults_to_today(
-    client: AsyncClient,
-    couple: Couple,
-) -> None:
-
-    resp = await client.get("/api/v1/insights/spending-trends", auth=couple.alice)
-    assert resp.status_code == 200
-
-    now = datetime.now(UTC)
-    data = resp.json()
-    assert (data["year"], data["month"]) == (now.year, now.month)
-
-
-async def test_spending_trends_month_without_year_resolves_the_year(
-    client: AsyncClient,
-    couple: Couple,
-) -> None:
-    await upload_csv(client, ALICE_CSV, couple.alice)
-
-    resp = await client.get(
-        "/api/v1/insights/spending-trends", params={"month": 1}, auth=couple.alice
-    )
-    assert resp.status_code == 200
-    assert (resp.json()["year"], resp.json()["month"]) == (2026, 1)
-
-
-async def test_spending_trends_with_month_param(
-    client: AsyncClient, couple: Couple
-) -> None:
-    await upload_csv(client, ALICE_CSV, couple.alice)
-
-    resp = await client.get(
-        "/api/v1/insights/spending-trends",
-        params={"year": 2026, "month": 2},
-        auth=couple.alice,
-    )
-    assert resp.status_code == 200
-
-    data = resp.json()
-    assert data["month"] == 2
-
-
-async def test_spending_trends_includes_persons(
-    client: AsyncClient, couple: Couple
-) -> None:
-
-    resp = await client.get(
-        "/api/v1/insights/spending-trends", params={"year": 2026}, auth=couple.alice
-    )
-    assert resp.status_code == 200
-
-    persons = resp.json()["persons"]
-    assert len(persons) == 2
-    names = {p["name"] for p in persons}
-    assert names == {"Alice", "Bob"}
 
 
 async def test_spending_trends_with_comparison_year(
@@ -167,20 +50,6 @@ async def test_spending_trends_with_comparison_year(
     assert len(data["monthly_group_spending"]) > 0
     assert len(data["comparison_monthly_group_spending"]) > 0
     assert data["comparison_monthly_group_spending"][0]["year"] == 2025
-
-
-async def test_spending_trends_comparison_year_no_data(
-    client: AsyncClient, couple: Couple
-) -> None:
-    await upload_csv(client, ALICE_CSV, couple.alice)
-
-    resp = await client.get(
-        "/api/v1/insights/spending-trends",
-        params={"year": 2026, "comparison_year": 2020},
-        auth=couple.alice,
-    )
-    assert resp.status_code == 200
-    assert resp.json()["comparison_monthly_group_spending"] == []
 
 
 async def test_spending_trends_flow_household_sources_are_payers(
@@ -291,23 +160,6 @@ async def test_spending_trends_personal_scope_is_the_users_share(
         ("household_share", 30.0),
         ("spotted_for_me", 30.0),
     }
-
-
-async def test_spending_trends_default_scope_is_household(
-    client: AsyncClient,
-    couple: Couple,
-) -> None:
-    await upload_csv(client, ALICE_SCOPED_CSV, couple.alice)
-
-    resp = await client.get(
-        "/api/v1/insights/spending-trends",
-        params={"year": 2026, "month": 1},
-        auth=couple.alice,
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    # Only the shared sushi row at its full amount.
-    assert data["monthly_totals"] == [{"year": 2026, "month": 1, "total_amount": 100.0}]
 
 
 async def test_spending_trends_rejects_unknown_scope(

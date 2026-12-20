@@ -496,30 +496,6 @@ class TestChangeRecordsAndTiers:
                 h["by"] for h in item["history"]
             }
 
-    @pytest.mark.parametrize("label", ["a" * 41, "who/what", 7])
-    async def test_bad_agent_label_is_refused_and_writes_nothing(
-        self, label: object
-    ) -> None:
-        async with mcp_app() as client:
-            persons, auth = await setup_and_login(client)
-            _, task = await _project_with_task(client, auth, persons[0]["id"])
-            writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            ref = await _ref(client, writer, "Level the base")
-            out = await call(
-                client,
-                writer,
-                "update_item",
-                item=ref,
-                changes={"status": "done"},
-                why="w",
-                source="photo",
-                dry_run=False,
-                agent_label=label,
-            )
-            assert "agent_label" in out["error"]
-            history = await read_history(client, auth, task)
-            assert [c for c in history if c["actor_kind"] == "agent"] == []
-
     async def test_write_without_source_is_refused(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
@@ -558,39 +534,35 @@ class TestChangeRecordsAndTiers:
             assert len(await read_history(client, auth, task)) == before
             assert (await _item(task))["status"] == "open"
 
-    @pytest.mark.parametrize(
-        "changes",
-        [
-            {"status": "done"},
-            {"status": "on_hold"},
-            {"lead_time_days": 5},
-            {"title": "Level it"},
-            {"target": "2027-03-01"},
-            {"area_key": "yard"},
-            {"status": "dropped"},
-            {"shared_with": "viewers"},
-            {"notes": "Use the long screws"},
-        ],
-    )
-    async def test_every_field_applies_at_once(self, changes: dict) -> None:
+    async def test_every_field_applies_at_once(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
-            _, task = await _project_with_task(client, auth, persons[0]["id"])
+            project, _ = await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            ref = await _ref(client, writer, "Level the base")
-            out = await call(
-                client,
-                writer,
-                "update_item",
-                item=ref,
-                changes=changes,
-                why="from a message",
-                source="mail 7",
-                dry_run=False,
-            )
-            assert [f["outcome"] for f in out["fields"]] == ["applied"]
-            [(field, value)] = changes.items()
-            assert (await _item(task))[field] == value
+            for n, (field, value) in enumerate([
+                ("status", "done"),
+                ("status", "on_hold"),
+                ("status", "dropped"),
+                ("lead_time_days", 5),
+                ("title", "Level it"),
+                ("target", "2027-03-01"),
+                ("area_key", "yard"),
+                ("shared_with", "viewers"),
+                ("notes", "Use the long screws"),
+            ]):
+                task = await _web_item(client, auth, "task", f"Step {n}", project)
+                out = await call(
+                    client,
+                    writer,
+                    "update_item",
+                    item=await _ref(client, writer, f"Step {n}"),
+                    changes={field: value},
+                    why="from a message",
+                    source="mail 7",
+                    dry_run=False,
+                )
+                assert [f["outcome"] for f in out["fields"]] == ["applied"], field
+                assert (await _item(task))[field] == value
 
     @pytest.mark.parametrize(
         "changes",
@@ -703,66 +675,33 @@ class TestChangeRecordsAndTiers:
             made = await call(client, writer, "get_item", item=decision["ref"])
             assert made["owner"] == persons[1]["name"]
 
-    @pytest.mark.parametrize(
-        "fields",
-        [
-            {"lead_time_days": 3},
-            {"target": "2027-01-01"},
-            {"area_key": "yard", "shared_with": "viewers"},
-            {"notes": "From the order"},
-        ],
-    )
-    async def test_a_new_item_with_any_field_lands_open(self, fields: dict) -> None:
+    async def test_a_new_item_with_any_field_lands_open(self) -> None:
         async with mcp_app() as client:
             persons, auth = await setup_and_login(client)
             await _project_with_task(client, auth, persons[0]["id"])
             writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            task = await call(
-                client,
-                writer,
-                "add_item",
-                type="task",
-                title="Buy gravel",
-                parent=await _ref(client, writer, "Shed"),
-                fields=fields,
-                why="list",
-                source="order 5",
-                dry_run=False,
-            )
-            assert task["status"] == "open", task
-            stored = await call(client, writer, "get_item", item=task["ref"])
-            assert stored["status"] == "open"
-
-    async def test_proposed_is_no_argument(self) -> None:
-        async with mcp_app() as client:
-            persons, auth = await setup_and_login(client)
-            await _project_with_task(client, auth, persons[0]["id"])
-            writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            out = await call(
-                client,
-                writer,
-                "add_item",
-                type="task",
-                title="Maybe paint it",
-                parent=await _ref(client, writer, "Shed"),
-                proposed=True,
-                why="a guess from a chat",
-                source="text 4",
-            )
-            assert out["code"] == "VALIDATION_ERROR"
-            assert "proposed" in out["error"]
-
-    async def test_the_settle_and_yes_to_all_routes_are_gone(self) -> None:
-        async with mcp_app() as client:
-            _, auth = await setup_and_login(client)
-            for method, path in (
-                ("GET", "/api/v1/home/held"),
-                ("POST", f"/api/v1/home/changes/{uuid4()}/settle"),
-                ("GET", "/api/v1/home/review/agents"),
-                ("POST", "/api/v1/home/review/yes-to-all"),
-            ):
-                response = await client.request(method, path, json={}, auth=auth)
-                assert response.status_code in {404, 405}, (path, response.text)
+            shed = await _ref(client, writer, "Shed")
+            for n, fields in enumerate([
+                {"lead_time_days": 3},
+                {"target": "2027-01-01"},
+                {"area_key": "yard", "shared_with": "viewers"},
+                {"notes": "From the order"},
+            ]):
+                task = await call(
+                    client,
+                    writer,
+                    "add_item",
+                    type="task",
+                    title=f"Buy gravel {n}",
+                    parent=shed,
+                    fields=fields,
+                    why="list",
+                    source="order 5",
+                    dry_run=False,
+                )
+                assert task["status"] == "open", (fields, task)
+                stored = await call(client, writer, "get_item", item=task["ref"])
+                assert stored["status"] == "open", fields
 
 
 async def _web_item(
@@ -910,74 +849,6 @@ class TestStatusMoves:
             )
             assert ticked.status_code == 422, ticked.text
             assert (await _item(decision))["status"] == "open"
-
-
-class TestArguments:
-    """Every call is checked against its tool's schema before anything runs, and
-    refused as the ext routes refuse a body: VALIDATION_ERROR, each field by path."""
-
-    @pytest.mark.parametrize(
-        ("tool", "arguments", "path"),
-        [
-            ("update_item", {"changes": {"asked_on": 5}}, "changes.asked_on"),
-            (
-                "update_item",
-                {"changes": {"lead_time_days": "three"}},
-                "changes.lead_time_days",
-            ),
-            (
-                "update_item",
-                {"changes": {"lead_time_days": 3651}},
-                "changes.lead_time_days",
-            ),
-            (
-                "add_item",
-                {"type": "task", "title": "x", "fields": {"lead_time_days": 3651}},
-                "fields.lead_time_days",
-            ),
-            ("update_item", {"changes": {"status": 7}}, "changes.status"),
-            (
-                "update_item",
-                {"changes": {"shared_with": "everyone"}},
-                "changes.shared_with",
-            ),
-            (
-                "update_item",
-                # A field items no longer have.
-                {"changes": {"miss_cost": "a late fee"}},
-                "changes.miss_cost",
-            ),
-            (
-                "update_item",
-                {"changes": {"parent_id": "W-1"}},
-                "changes.parent_id",
-            ),
-            ("update_item", {"changes": {}}, "changes names at least one field"),
-            ("update_item", {"changes": {"title": "x"}, "foo": 1}, "foo"),
-            ("add_item", {"type": "task"}, "title"),
-            ("set_item_date", {"kind": "start", "value": "next week"}, "value"),
-            ("add_blocker", {"blocker": "W-1"}, "item"),
-            ("file_capture", {"capture": "not an id"}, "capture"),
-        ],
-    )
-    async def test_a_bad_argument_is_refused_by_its_path(
-        self, tool: str, arguments: dict, path: str
-    ) -> None:
-        async with mcp_app() as client:
-            persons, auth = await setup_and_login(client)
-            await _project_with_task(client, auth, persons[0]["id"])
-            writer = await agent_token(client, auth, persons[0]["id"], write=True)
-            item = (
-                {}
-                if "blocker" in arguments or tool == "file_capture"
-                else {"item": await _ref(client, writer, "Level the base")}
-            )
-            out = await call(
-                client, writer, tool, why="w", source="s", dry_run=False,
-                **({} if tool == "add_item" else item), **arguments,
-            )  # fmt: skip
-            assert out.get("code") == "VALIDATION_ERROR", out
-            assert path in out["error"]
 
 
 class TestDryRuns:

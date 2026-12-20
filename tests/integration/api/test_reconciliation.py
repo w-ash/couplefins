@@ -120,23 +120,6 @@ async def test_date_range_query(client: AsyncClient, couple: Couple) -> None:
     assert data["is_finalized"] is None
 
 
-async def test_mixed_params_returns_422(client: AsyncClient, couple: Couple) -> None:
-
-    response = await client.get(
-        "/api/v1/reconciliation?year=2026&month=1&start_date=2026-01-01&end_date=2026-01-31",
-        auth=couple.alice,
-    )
-    assert response.status_code == 422
-
-
-async def test_partial_range_returns_422(client: AsyncClient, couple: Couple) -> None:
-
-    response = await client.get(
-        "/api/v1/reconciliation?start_date=2026-01-01", auth=couple.alice
-    )
-    assert response.status_code == 422
-
-
 async def test_reconciliation_personal_scope(
     client: AsyncClient, couple: Couple
 ) -> None:

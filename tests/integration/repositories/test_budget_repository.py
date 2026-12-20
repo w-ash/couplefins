@@ -23,55 +23,27 @@ async def _seed_group(session: AsyncSession) -> str:
     return str(group.id)
 
 
-async def test_get_by_month_happy_path(db_session: AsyncSession) -> None:
+async def test_reads_only_the_month_or_year_asked_for(db_session: AsyncSession) -> None:
     from uuid import UUID
 
     group_id = UUID(await _seed_group(db_session))
     repo = CategoryGroupBudgetRepository(db_session)
 
-    budget = make_category_group_budget(
-        group_id=group_id, year=2026, month=3, monthly_amount=Decimal("500.00")
-    )
-    await repo.save(budget)
-    await db_session.commit()
-
-    results = await repo.get_by_month(2026, 3, None)
-    assert len(results) == 1
-    assert results[0].group_id == group_id
-    assert results[0].monthly_amount == Decimal("500.00")
-    assert results[0].year == 2026
-    assert results[0].month == 3
-
-
-async def test_get_by_month_empty(db_session: AsyncSession) -> None:
-    repo = CategoryGroupBudgetRepository(db_session)
-    results = await repo.get_by_month(2026, 6, None)
-    assert results == []
-
-
-async def test_get_by_year_sparse(db_session: AsyncSession) -> None:
-    from uuid import UUID
-
-    group_id = UUID(await _seed_group(db_session))
-    repo = CategoryGroupBudgetRepository(db_session)
-
-    for month in [1, 3, 5]:
+    for year, month in [(2025, 3), (2026, 1), (2026, 3), (2026, 5)]:
         b = make_category_group_budget(
-            group_id=group_id, year=2026, month=month, monthly_amount=Decimal("400.00")
+            group_id=group_id, year=year, month=month, monthly_amount=Decimal("400.00")
         )
         await repo.save(b)
     await db_session.commit()
 
     results = await repo.get_by_year(2026, None)
-    assert len(results) == 3
-    months = {r.month for r in results}
-    assert months == {1, 3, 5}
-
-
-async def test_get_by_year_empty(db_session: AsyncSession) -> None:
-    repo = CategoryGroupBudgetRepository(db_session)
-    results = await repo.get_by_year(2025, None)
-    assert results == []
+    assert sorted((r.year, r.month) for r in results) == [
+        (2026, 1),
+        (2026, 3),
+        (2026, 5),
+    ]
+    [march] = await repo.get_by_month(2026, 3, None)
+    assert (march.group_id, march.year, march.month) == (group_id, 2026, 3)
 
 
 async def test_upsert_replaces_existing(db_session: AsyncSession) -> None:

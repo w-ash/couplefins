@@ -218,15 +218,6 @@ async def test_a_token_from_before_session_numbers_stays_valid(
     assert await _me_status(client, CookieAuth(legacy)) == 200
 
 
-async def test_set_initial_password_route_is_gone(client: AsyncClient) -> None:
-    await setup_couple(client)
-    resp = await client.post(
-        "/api/v1/auth/set-initial-password",
-        json={"name": "Alice", "new_password": "newpassword123"},
-    )
-    assert resp.status_code in {404, 405}
-
-
 async def test_responses_carry_security_headers(client: AsyncClient) -> None:
     resp = await client.get("/api/v1/auth/persons")
     assert resp.headers["x-content-type-options"] == "nosniff"

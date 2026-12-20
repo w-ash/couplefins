@@ -1,4 +1,5 @@
 from httpx import AsyncClient
+import pytest
 
 from tests.integration.conftest import Couple, setup_couple
 
@@ -20,16 +21,6 @@ async def test_setup_couple_creates_two_persons(client: AsyncClient) -> None:
     assert persons[1]["name"] == "Bob"
     assert persons[0]["id"] != persons[1]["id"]
     assert not persons[0]["adjustment_account"]
-
-
-async def test_setup_couple_then_list(client: AsyncClient, couple: Couple) -> None:
-
-    response = await client.get("/api/v1/persons/", auth=couple.alice)
-    assert response.status_code == 200
-    persons = response.json()
-    assert len(persons) == 2
-    names = {p["name"] for p in persons}
-    assert names == {"Alice", "Bob"}
 
 
 async def test_setup_couple_rejects_duplicate_setup(client: AsyncClient) -> None:
@@ -62,20 +53,16 @@ async def test_setup_couple_rejects_identical_names(client: AsyncClient) -> None
     assert "different" in response.json()["error"]["message"]
 
 
-async def test_setup_couple_rejects_blank_names(client: AsyncClient) -> None:
+@pytest.mark.parametrize("name", ["", "   "])
+async def test_setup_couple_rejects_blank_names(client: AsyncClient, name: str) -> None:
     response = await client.post(
         "/api/v1/persons/setup",
-        json={"name1": "", "name2": "Bob"},
-    )
-    assert response.status_code == 422
-
-
-async def test_setup_couple_rejects_whitespace_only_names(
-    client: AsyncClient,
-) -> None:
-    response = await client.post(
-        "/api/v1/persons/setup",
-        json={"name1": "   ", "name2": "Bob"},
+        json={
+            "name1": name,
+            "name2": "Bob",
+            "password1": "password123",
+            "password2": "password456",
+        },
     )
     assert response.status_code == 422
 
@@ -90,7 +77,7 @@ async def test_list_persons_empty(client: AsyncClient) -> None:
 async def test_list_persons_authenticated(client: AsyncClient, couple: Couple) -> None:
     response = await client.get("/api/v1/persons/", auth=couple.alice)
     assert response.status_code == 200
-    assert len(response.json()) == 2
+    assert sorted(p["name"] for p in response.json()) == ["Alice", "Bob"]
 
 
 async def test_patch_person_updates_adjustment_account(

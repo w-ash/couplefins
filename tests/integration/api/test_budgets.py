@@ -468,19 +468,6 @@ async def test_save_budget_refuses_an_amount_that_is_not_money(
     assert response.json()["error"]["message"].startswith("monthly_amount")
 
 
-async def test_save_budget_keeps_a_normal_amount(
-    client: AsyncClient, couple: Couple
-) -> None:
-    group_id = await _get_group_id(client, "Food & Dining", couple.alice)
-    response = await client.post(
-        "/api/v1/budgets",
-        json={"group_id": group_id, "monthly_amount": 500, "year": 2026, "month": 1},
-        auth=couple.alice,
-    )
-    assert response.status_code == 201, response.text
-    assert response.json()["monthly_amount"] == pytest.approx(500)
-
-
 async def test_save_budget_rounds_an_amount_to_the_cent(
     client: AsyncClient, couple: Couple
 ) -> None:

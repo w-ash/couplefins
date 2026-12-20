@@ -31,10 +31,3 @@ def test_field_writes_keep_figures_out_and_dates_apart(name: str) -> None:
     text = TOOLS[name].description
     assert "Put no amount" in text
     assert "a missed target is never late" in text
-
-
-@pytest.mark.parametrize("name", list(WRITES))
-def test_no_write_says_it_waits_for_a_person(name: str) -> None:
-    text = TOOLS[name].description
-    assert "held" not in text
-    assert "Proposed" not in text

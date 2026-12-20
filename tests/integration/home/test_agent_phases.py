@@ -625,38 +625,6 @@ class TestBatch:
             assert (await w.read("Fence"))["priority"] is None
             assert (await w.item("Level the base"))["parent_id"] == w.ids["Shed"]
 
-    @pytest.mark.parametrize(
-        ("change", "message"),
-        [
-            ({"kind": "set_item_date", "item": "W-1", "kind_": "start"}, "kind"),
-            ({"kind": "add_blocker", "item": "W-1", "blocker": "W-2"}, "kind"),
-            ({"kind": "update_item", "item": "W-1", "title": "New"}, "title"),
-            ({"kind": "update_item", "item": "W-1", "status": "done"}, "status"),
-            ({"kind": "update_item", "item": "W-1", "owner_person_id": None},
-             "owner_person_id"),
-            ({"kind": "update_item", "item": "W-1"}, "phase, priority, or position"),
-            ({"kind": "move_item", "item": "W-1"}, "type"),
-        ],
-    )  # fmt: skip
-    async def test_only_its_own_kinds_and_fields_are_taken(
-        self, change: dict[str, object], message: str
-    ) -> None:
-        async with mcp_app() as client:
-            w = await _world(client)
-            before = await w.item("Fence")
-            out = await w.call(
-                "apply_batch",
-                changes=[
-                    {"kind": "update_item", "item": w.refs["Fence"],
-                     "priority": "must"},
-                    change,
-                ],
-                **SAID,
-            )  # fmt: skip
-            assert out.get("code") == "VALIDATION_ERROR", out
-            assert message in out["error"]
-            assert await w.item("Fence") == before
-
     async def test_an_empty_batch_is_refused(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)

@@ -105,26 +105,6 @@ async def test_patch_missing_transaction_returns_404(
     assert resp.status_code == 404
 
 
-async def test_get_edits_returns_history(client: AsyncClient, couple: Couple) -> None:
-    _, tx, cookies = await _setup_transaction(client, couple)
-    tx_id = tx["id"]
-
-    # Make an edit
-    await client.patch(
-        f"/api/v1/transactions/{tx_id}",
-        json={"category": "Fast Food"},
-        auth=cookies,
-    )
-
-    resp = await client.get(f"/api/v1/transactions/{tx_id}/edits", auth=cookies)
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["import_event"] is not None
-    edits = body["edits"]
-    assert len(edits) == 1
-    assert edits[0]["field_name"] == "category"
-
-
 async def test_multiple_edits_accumulate(client: AsyncClient, couple: Couple) -> None:
     _, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
@@ -148,25 +128,6 @@ async def test_multiple_edits_accumulate(client: AsyncClient, couple: Couple) ->
     assert field_names == {"category", "amount"}
 
 
-async def test_edit_carries_person_attribution(
-    client: AsyncClient, couple: Couple
-) -> None:
-    alice_id, tx, cookies = await _setup_transaction(client, couple)
-    tx_id = tx["id"]
-
-    resp = await client.patch(
-        f"/api/v1/transactions/{tx_id}",
-        json={"category": "Fast Food"},
-        auth=cookies,
-    )
-    assert resp.status_code == 200
-    assert resp.json()["edits"][0]["edited_by_person_id"] == alice_id
-
-    resp = await client.get(f"/api/v1/transactions/{tx_id}/edits", auth=cookies)
-    assert resp.status_code == 200
-    assert resp.json()["edits"][0]["edited_by_person_id"] == alice_id
-
-
 async def test_get_edits_returns_import_event(
     client: AsyncClient, couple: Couple
 ) -> None:
@@ -187,18 +148,19 @@ async def test_full_lifecycle_import_and_edits(
     alice_id, tx, cookies = await _setup_transaction(client, couple)
     tx_id = tx["id"]
 
-    await client.patch(
+    patched = await client.patch(
         f"/api/v1/transactions/{tx_id}",
         json={"category": "Fast Food"},
         auth=cookies,
     )
+    assert patched.json()["edits"][0]["edited_by_person_id"] == alice_id
 
     resp = await client.get(f"/api/v1/transactions/{tx_id}/edits", auth=cookies)
     assert resp.status_code == 200
     body = resp.json()
     assert body["import_event"]["person_id"] == alice_id
-    assert len(body["edits"]) == 1
-    assert body["edits"][0]["edited_by_person_id"] == alice_id
+    [edit] = body["edits"]
+    assert (edit["field_name"], edit["edited_by_person_id"]) == ("category", alice_id)
 
 
 # --- Joint rows: owner shares and depositor (US-JOINT-1, US-JOINT-2) ---

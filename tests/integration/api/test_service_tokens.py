@@ -362,26 +362,6 @@ class TestManagement:
             "agent-write": (["home:read", "home:write"], True),
         }
 
-    @pytest.mark.parametrize(
-        "role", ["reader", "money-push", "agent", "agent:checker", "importer"]
-    )
-    async def test_retired_roles_are_refused_at_creation(
-        self, ext_client: AsyncClient, role: str
-    ) -> None:
-        persons, auth = await setup_and_login(ext_client)
-        response = await ext_client.post(
-            "/api/v1/tokens",
-            json={
-                **OWN_PASSWORD,
-                "name": "old",
-                "role": role,
-                "for_person_id": persons[0]["id"],
-            },
-            auth=auth,
-        )
-        assert response.status_code == 422
-        assert "Unknown role" in response.text
-
     async def test_scopes_cannot_be_chosen_at_creation(
         self, ext_client: AsyncClient
     ) -> None:

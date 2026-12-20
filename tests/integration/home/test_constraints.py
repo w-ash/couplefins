@@ -104,6 +104,9 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
     ("ck_items_merged", "items", _task(merged_into_id=PROJECT_ID)),
     ("ck_items_shared_with", "items", _task(shared_with="everyone")),
     ("ck_items_lead_time", "items", _task(lead_time_days=-1)),
+    ("ck_items_phase_kind", "items", _task(priority="must")),
+    ("ck_items_priority", "items", _project(priority="soon")),
+    ("ck_items_position", "items", _task(position=-1)),
     (
         "ck_parties_name",
         "parties",
