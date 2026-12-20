@@ -10,7 +10,7 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
-## [1.20.4]
+## [1.20.4] - 2026-12-20
 
 ### Added
 
@@ -39,13 +39,18 @@ Versions before 1.14.0 predate this file. Their scope is recorded per series in
 - History says "Part of" and "Reach by", as the fields do.
 - A record's page shows its facts in even columns, so a change to one moves no other.
 - A title or a lead time the server cannot take is refused in plain words.
-- For agents and the sync job: the change log can hold an undone change of a person's to a date, a party, or a place. `docs/ext-api.md` lists this under "Before and after v1.20.4".
+- For agents and the sync job: `lead_time_days` is at most 3650, null `notes` in `update_item` clears the notes, and the change log can hold an undone change of a person's to a date, a party, or a place. `docs/ext-api.md` lists these under "Before and after v1.20.4".
 
 ### Removed
 
 - Change and Dates on a project, task, or decision, Change on a person, firm, or place, and the long Add forms. No dialog edits a field that is edited in place.
 - An Add row on the list of work at a place: a new task is at no place, so it would not show there. A project that is done or dropped has none either.
 - A record from its own choices for Part of, Reach by, and Referred by, and from Part of whatever is inside it.
+
+### Fixed
+
+- A very large lead time on work that waits on an open decision no longer stops every Home page from loading: a lead time is at most 3650 days.
+- When two people move one date at the same moment, Undo brings back the right day.
 
 ## [1.20.3] - 2026-12-20
 
