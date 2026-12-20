@@ -769,6 +769,12 @@ test.describe("editing where you read", () => {
       .filter({ has: editor(page, label, title) });
   }
 
+  /** Presses `name` in the toolbar's `menu`. */
+  const choose = async (page: Page, menu: string, name: string) => {
+    await page.getByRole("button", { name: menu }).first().click();
+    await layer(page).getByText(name, { exact: true }).click();
+  };
+
   const TABLE = {
     status: {
       scenario: "home-tasks",
@@ -810,6 +816,37 @@ test.describe("editing where you read", () => {
       value: "",
       said: "Alice",
     },
+    // Grouped by kind, the list has no Kind column.
+    "a firm's kind": {
+      scenario: "home-people",
+      before: (page: Page) => choose(page, "Group", "None"),
+      title: "Summit Roofing",
+      label: "Kind",
+      answer: (page: Page) => item(page, "Agency"),
+      was: "Firm",
+      now: "Agency",
+      value: "agency",
+      said: "Agency",
+    },
+    "who a firm is reached by": {
+      scenario: "home-people",
+      before: async (page: Page) => {
+        // A wide pane has room for it as it is.
+        if (
+          await page.getByRole("columnheader", { name: "Reach by" }).isVisible()
+        )
+          return;
+        await choose(page, "Columns", "Reach by");
+        await page.keyboard.press("Escape");
+      },
+      title: "Summit Roofing",
+      label: "Reach by",
+      answer: (page: Page) => find(page, "oak", "Oak Fence Co"),
+      was: "",
+      now: "Oak Fence Co",
+      value: "",
+      said: "Oak Fence Co",
+    },
     "a date with no source": {
       scenario: "home-projects",
       title: "Roof",
@@ -826,6 +863,7 @@ test.describe("editing where you read", () => {
       page,
     }) => {
       await open(page, edit.scenario);
+      if ("before" in edit) await edit.before(page);
       const cell = await cellOf(page, edit.title, edit.label);
       // Who's refused value is the id its pick sends.
       const value =
@@ -1078,6 +1116,41 @@ test.describe("editing where you read", () => {
         },
       },
     },
+    "a firm's page": {
+      scenario: "record-page-party",
+      title: "Summit Roofing",
+      root: (page: Page): Page | Locator => page,
+      fields: {
+        Kind: {
+          answer: (page: Page) => item(page, "Agency"),
+          was: "Firm",
+          now: "Agency",
+          value: "agency",
+          said: "Agency",
+        },
+        "Reach by": {
+          answer: (page: Page) => find(page, "oak", "Oak Fence Co"),
+          was: /Larkspur Painting$/,
+          now: /Oak Fence Co$/,
+          value: "Oak Fence Co",
+          said: "Oak Fence Co",
+        },
+      },
+    },
+    "a place's page": {
+      scenario: "record-page-place",
+      title: "Roof",
+      root: (page: Page): Page | Locator => page,
+      fields: {
+        "Part of": {
+          answer: (page: Page) => find(page, "gar", "Garage"),
+          was: "Whole house",
+          now: "Garage",
+          value: null,
+          said: "Garage",
+        },
+      },
+    },
     "a decision's page": {
       scenario: "record-page-decision",
       title: "Which shingles go on the roof?",
@@ -1315,12 +1388,62 @@ test.describe("editing where you read", () => {
       said: `${TITLE}: Lead time (days) saved`,
       save: "Enter",
     },
+    "table: a firm's trade": {
+      scenario: "home-people",
+      name: "Change Trade: Summit Roofing",
+      title: "Summit Roofing",
+      said: "Summit Roofing: Trade saved",
+      save: "Enter",
+    },
+    "panel: a firm's name": {
+      scenario: "home-people",
+      // One with no other names after its own in the row behind, which a rename moves.
+      before: async (page: Page) => {
+        await openRow(page, "Pine Street Plumbing");
+        // The panel opening refits the columns.
+        const head = page.getByRole("columnheader", { name: "Waiting" });
+        const at = async () => JSON.stringify(await head.boundingBox());
+        await expect
+          .poll(async () => {
+            const before = await at();
+            await page.waitForTimeout(100);
+            return (await at()) === before;
+          })
+          .toBe(true);
+      },
+      name: /^Rename: /,
+      title: "Pine Street Plumbing",
+      said: ": renamed",
+      save: "Enter",
+    },
+    "page: a firm's other names": {
+      scenario: "record-page-party",
+      name: "Change Other names: Summit Roofing",
+      title: "Summit Roofing",
+      said: "Summit Roofing: Other names saved",
+      save: "Enter",
+    },
+    "page: a firm's license": {
+      scenario: "record-page-party",
+      name: "Change License: Summit Roofing",
+      title: "Summit Roofing",
+      said: "Summit Roofing: License saved",
+      save: "Enter",
+    },
+    "page: a place's area": {
+      scenario: "record-page-place",
+      name: "Change Area: Roof",
+      title: "Roof",
+      said: "Roof: Area saved",
+      save: "Enter",
+    },
   } as const;
   for (const [name, text] of Object.entries(TEXTS)) {
     test(`${name}: edited where it is read, and nothing moves`, async ({
       page,
     }) => {
       await open(page, text.scenario);
+      if ("before" in text) await text.before(page);
       const own = page
         .locator("div.relative")
         .filter({ has: field(page, text.name) })
@@ -1361,17 +1484,352 @@ test.describe("editing where you read", () => {
     ]);
   });
 
-  /** A field's words as drawn, its ring and caret left out. */
+  test("table: a long text in a cell stays one line as it is typed", async ({
+    page,
+  }) => {
+    await open(page, "home-people");
+    const input = field(page, "Change Trade: Summit Roofing");
+    const cell = input.locator("xpath=ancestor::td");
+    await expectStill(page, cell, [
+      ["focus", () => input.click()],
+      [
+        "type past the cell",
+        () => page.keyboard.type(" and gutters, flashing and every skylight"),
+      ],
+      ["Escape", () => page.keyboard.press("Escape")],
+    ]);
+  });
+
+  for (const [name, scenario, label] of [
+    ["a group's", "tasks-add", "Add task"],
+    ["a project's steps'", "projects-add-steps", "Add decision"],
+    ["a panel's steps'", "panel-add", "Add task"],
+    ["a place's", "home-places", "Add place"],
+  ] as const) {
+    test(`${name} Add row is the field, and nothing moves from focus to Escape`, async ({
+      page,
+    }) => {
+      await open(page, scenario);
+      const root = scenario === "panel-add" ? recordPanel(page) : page;
+      const add = field(root, label).first();
+      await add.evaluate((el) => {
+        el.scrollIntoView({ block: "center" });
+        el.blur();
+      });
+      await add.fill("");
+      await add.blur();
+      await expectStill(page, add.locator(".."), [
+        ["hover", () => add.hover()],
+        ["focus", () => add.click()],
+        ["type", () => page.keyboard.type("Order the tiles")],
+        [
+          "leave",
+          async () => {
+            await page.keyboard.press("Tab");
+            await expect(add).toHaveValue("Order the tiles");
+          },
+        ],
+        ["focus again", () => add.focus()],
+        [
+          "Escape",
+          async () => {
+            await page.keyboard.press("Escape");
+            await expect(add).toHaveValue("");
+            await expect(add).toBeFocused();
+          },
+        ],
+      ]);
+      expect(await fakeHome.writes(page)).toEqual([]);
+    });
+  }
+
+  test("adding keeps focus, and the new row is above the field", async ({
+    page,
+  }) => {
+    const pane = await open(page, "home-tasks");
+    const roof = page.locator("tbody", {
+      has: page.getByRole("button", { name: /^Roof, / }),
+    });
+    const add = field(roof, "Add task");
+    await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const first = homeRow(page, TITLE);
+    const top = async () => (await first.boundingBox())?.y;
+    const before = await top();
+    for (const title of ["Order tiles", "Seal the vents"]) {
+      await add.click();
+      await page.keyboard.type(title);
+      await page.keyboard.press("Enter");
+      await expect(toast(page, `${title}: added`)).toBeVisible();
+      await expect(add).toHaveValue("");
+      await expect(add).toBeFocused();
+      const line = add.locator("xpath=ancestor::tr");
+      await expect(
+        line.locator("xpath=preceding-sibling::tr[1]"),
+      ).toContainText(title);
+    }
+    expect(await top()).toBe(before);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(toast(page, "Seal the vents: undone")).toBeVisible();
+    await expect(homeRow(page, "Seal the vents")).toHaveCount(0);
+    await expect(homeRow(page, "Order tiles")).toBeVisible();
+    await expect(add).toBeFocused();
+    await expect(pane).toBeVisible();
+  });
+
+  test("names typed straight after Enter are kept, and added in order", async ({
+    page,
+  }) => {
+    await open(page, "home-tasks");
+    const roof = page.locator("tbody", {
+      has: page.getByRole("button", { name: /^Roof, / }),
+    });
+    const add = field(roof, "Add task");
+    await fakeHome.slow(page, 300);
+    await add.click();
+    const names = ["Order tiles", "Buy tarps", "Rent a ladder"];
+    for (const name of names) {
+      await page.keyboard.type(name);
+      await page.keyboard.press("Enter");
+      await expect(add).toHaveValue("");
+    }
+    await page.keyboard.type("Half typed");
+    await expect(toast(page, "Rent a ladder: added")).toBeVisible();
+    const rows = roof.locator("tr[data-row-id] th");
+    const shown = await rows.allTextContents();
+    expect(shown.slice(-3)).toEqual(names);
+    const sent = (await fakeHome.writes(page)).map((w) => w.body.title);
+    expect(sent).toEqual(names);
+    await expect(add).toHaveValue("Half typed");
+  });
+
+  for (const [name, scenario, label, button] of [
+    ["a table's", "home-tasks", "Add task", /^Roof, /],
+    ["a panel's", "panel-add", "Add decision", null],
+  ] as const) {
+    test(`${name} Add row stays clear of the toast, and scrolls only for that`, async ({
+      page,
+    }) => {
+      const pane = await open(page, scenario);
+      const panel = recordPanel(page);
+      const add = button
+        ? field(
+            page.locator("tbody", {
+              has: page.getByRole("button", { name: button }),
+            }),
+            label,
+          )
+        : field(panel, label);
+      const line = add.locator("xpath=ancestor::*[self::tr or self::li]");
+      const scroller = button ? pane : panel.locator("> div");
+      const top = () => scroller.evaluate((el) => el.scrollTop);
+      const adds = async (title: string) => {
+        await add.click();
+        await page.keyboard.type(title);
+        await page.keyboard.press("Enter");
+        await expect(toast(page, `${title}: added`)).toBeVisible();
+        await expect(
+          line.locator("xpath=preceding-sibling::*[1]"),
+        ).toBeVisible();
+      };
+      await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const before = await top();
+      await adds("In the middle");
+      expect(await top()).toBe(before);
+      // The last row in view, where the next one pushes it under the toast.
+      await line.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      const room = () =>
+        line.evaluate((el) => {
+          const toast = document.querySelector("[data-action=dismiss]")
+            ?.parentElement as HTMLElement;
+          return (
+            toast.getBoundingClientRect().top -
+            el.getBoundingClientRect().bottom
+          );
+        });
+      for (const title of ["At the foot", "And again"]) {
+        await adds(title);
+        await expect.poll(room).toBeGreaterThanOrEqual(0);
+      }
+      await expect(add).toBeFocused();
+    });
+  }
+
+  test("a scroll away before an Add's answer holds", async ({ page }) => {
+    const pane = await open(page, "home-tasks");
+    const add = field(page, "Add task").first();
+    await fakeHome.slow(page, 300);
+    await add.click();
+    await page.keyboard.type("Order tiles");
+    await page.keyboard.press("Enter");
+    const away = await pane.evaluate((el) => {
+      el.scrollTo({ top: 700 });
+      return el.scrollTop;
+    });
+    await expect(add).not.toBeInViewport();
+    await expect(toast(page, "Order tiles: added")).toBeVisible();
+    const row = homeRow(page, "Order tiles");
+    await expect(row).toBeAttached();
+    // The row came above the view, which the browser keeps on what it shows.
+    const height = (await row.boundingBox())?.height ?? 0;
+    const top = () => pane.evaluate((el) => el.scrollTop);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect([away, away + height]).toContain(await top());
+    await expect(add).not.toBeInViewport();
+    await expect(add).toBeFocused();
+  });
+
+  test("an Add row lines up: its words with the names, its Plus with their avatars, its second Add with Status", async ({
+    page,
+  }) => {
+    const left = (at: Locator) =>
+      at.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const pad = Number.parseFloat(getComputedStyle(el).paddingLeft);
+        return el instanceof HTMLInputElement
+          ? el.getBoundingClientRect().left + pad
+          : range.getBoundingClientRect().left;
+      });
+    const middle = async (at: Locator) => {
+      const box = await at.boundingBox();
+      return (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    };
+    for (const [scenario, name, label] of [
+      ["home-people", "Summit Roofing", "Add firm"],
+      ["home-places", "Kitchen", "Add place"],
+    ]) {
+      await open(page, scenario);
+      const row = homeRow(page, name);
+      const add = field(page, label).first();
+      const words = row.getByRole("link", { name }).first();
+      const pad = await words.evaluate((el) =>
+        Number.parseFloat(getComputedStyle(el).paddingLeft),
+      );
+      expect(await left(add)).toBeCloseTo(
+        ((await words.boundingBox())?.x ?? 0) + pad,
+        0,
+      );
+      expect(
+        await middle(add.locator("xpath=preceding-sibling::span")),
+      ).toBeCloseTo(
+        await middle(row.locator("th [aria-hidden], th [role=img]").first()),
+        0,
+      );
+    }
+    await open(page, "projects-add-steps");
+    const second = await field(page, "Add decision").first().boundingBox();
+    const status = await page
+      .getByRole("columnheader", { name: "Status" })
+      .boundingBox();
+    expect(second?.x).toBe(status?.x);
+  });
+
+  test("text left half typed keeps a quiet ring", async ({ page }) => {
+    await open(page, "home-tasks");
+    const add = field(page, "Add task").first();
+    const ring = () => add.evaluate((el) => getComputedStyle(el).boxShadow);
+    expect(await ring()).toBe("none");
+    await add.fill("Half typed");
+    const focused = await ring();
+    await add.blur();
+    expect(await ring()).toMatch(/0px 0px 0px 1px inset$/);
+    expect(await ring()).not.toBe(focused);
+  });
+
+  test("a firm's panel ends its work with one quiet Add, and a refusal in its dialog moves nothing", async ({
+    page,
+  }) => {
+    await open(page, "people-edit");
+    const panel = recordPanel(page);
+    const name = "Add task for Summit Roofing";
+    const add = panel.getByRole("button", { name });
+    await expect(add).toHaveCount(1);
+    await add.click();
+    const dialog = page.getByRole("dialog", { name });
+    await dialog.getByLabel("Title").fill("Order tiles");
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByLabel("Project")).toBeFocused();
+    await dialog.getByLabel("Project").selectOption({ label: "Roof" });
+    await fakeHome.refuse(page, "Order tiles", REFUSAL);
+    const send = dialog.getByRole("button", { name: "Add", exact: true });
+    const before = [await dialog.boundingBox(), await send.boundingBox()];
+    await send.click();
+    await expect(dialog.getByRole("alert")).toHaveText(REFUSAL);
+    expect([await dialog.boundingBox(), await send.boundingBox()]).toEqual(
+      before,
+    );
+    await expect(page.locator("[data-action=dismiss]")).toHaveCount(0);
+    await dialog.getByLabel("Title").fill("Seal the vents");
+    await send.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(toast(page, "Seal the vents: added")).toBeVisible();
+    await expect(
+      panel.locator("section", {
+        has: page.getByRole("heading", { name: "Roof" }),
+      }),
+    ).toContainText("Seal the vents");
+  });
+
+  test("another person's change while I type in an Add row keeps my text, my caret and the field", async ({
+    page,
+  }) => {
+    await open(page, "tasks-add");
+    const add = field(page, "Add task").first();
+    await add.fill("Order the tiles");
+    const node = await add.elementHandle();
+    await add.evaluate((el: HTMLInputElement) => el.setSelectionRange(5, 5));
+    const [task] = await page
+      .locator("tr[data-row-id]")
+      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-row-id")));
+    await fakeHome.change(page, task ?? "", { status: "on_hold" });
+    await expect(page.locator("tr[data-row-id]").first()).toContainText(
+      "On hold",
+    );
+    await expect(add).toHaveValue("Order the tiles");
+    await expect(add).toBeFocused();
+    expect(
+      await node?.evaluate((el) => [
+        el.isConnected,
+        (el as HTMLInputElement).selectionStart,
+      ]),
+    ).toEqual([true, 5]);
+  });
+
+  test("an Add that is refused keeps its text in its ring, and nothing moves", async ({
+    page,
+  }) => {
+    await open(page, "home-places");
+    const add = field(page, "Add place").first();
+    await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await fakeHome.refuse(page, "Porch", REFUSAL);
+    await expectStill(page, add.locator(".."), [
+      ["focus", () => add.focus()],
+      ["type", () => page.keyboard.type("Porch")],
+      [
+        "refused",
+        async () => {
+          await page.keyboard.press("Enter");
+          await expect(toast(page, `Porch: ${REFUSAL}`)).toBeVisible();
+          await expect(add).toHaveValue("Porch");
+          await expect(add).toHaveAttribute("aria-invalid", "true");
+        },
+      ],
+    ]);
+  });
+
+  /** A field's words as drawn, its ring, its caret and its row's fill left out. */
   const wordsShot = (box: Locator) =>
     box.screenshot({
       animations: "disabled",
       caret: "hide",
-      style: "*{box-shadow:none!important}",
+      style:
+        "*{box-shadow:none!important}tr>*{background:none!important;transition:none!important}",
     });
   for (const [name, scenario, label] of [
     ["a title", "home-tasks-panel", `Rename: ${TITLE}`],
     ["a field", "home-tasks-panel", `Change Lead time (days): ${TITLE}`],
     ["a page's title", "record-page-project", "Rename: Roof"],
+    ["a cell's text", "home-people", "Change Trade: Summit Roofing"],
   ] as const) {
     test(`the words of ${name} do not move a pixel when it takes focus`, async ({
       page,

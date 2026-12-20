@@ -87,6 +87,14 @@ export async function post<T = string>(
   return res.json();
 }
 
+/** A new item of Home; returns its id. */
+export async function addItem(
+  api: APIRequestContext,
+  data: Record<string, unknown>,
+): Promise<string> {
+  return (await post<{ id: string }>(api, "/home/items", data)).id;
+}
+
 /**
  * A new service token's secret, issued by the context's person. An agent token acts for
  * `forPersonId`. Each call names its token anew, so reruns and workers never clash.

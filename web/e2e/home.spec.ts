@@ -24,6 +24,7 @@ import {
   test,
 } from "@playwright/test";
 import {
+  addItem,
   agentTool,
   DESKTOP,
   daysFromNow,
@@ -100,7 +101,7 @@ async function seed(tag: string): Promise<Seeded> {
   const tool = <T>(name: string, args: Record<string, unknown>) =>
     agentTool<T>(people.anon, secret, name, args);
   const item = (data: Record<string, unknown>) =>
-    post(alice, "/home/items", { ...WHY, ...data });
+    addItem(alice, { ...WHY, ...data });
   // The agent's writes, one reason for all: one run, read as one line.
   const said = {
     why: t("From the builder's plan"),
@@ -443,6 +444,51 @@ for (const vp of DESKTOP) {
       }
     });
 
+    test("a firm is renamed and given another kind where it is read, and both undo", async () => {
+      await page.goto("/home/people");
+      const firm = t("Oak Fence Co");
+      const renamed = t("Oak Fencing, Inc.");
+      await openRow(page, firm);
+      const name = recordPanel(page).getByRole("textbox", {
+        name: /^Rename: /,
+      });
+      await name.fill(renamed);
+      await name.press("Enter");
+      await expect(toast(page, `${renamed}: renamed`)).toBeVisible();
+      await expect(homeRow(page, renamed)).toBeVisible();
+      await name.press("ControlOrMeta+z");
+      await expect(toast(page, `${firm}: undone`)).toBeVisible();
+      await expect(homeRow(page, firm)).toBeVisible();
+
+      await recordPanel(page)
+        .getByRole("button", { name: `Change Kind: ${firm}` })
+        .click();
+      await page.getByRole("menuitemradio", { name: "Agency" }).click();
+      await expect(toast(page, `${firm}: Agency`)).toBeVisible();
+      await expect(field(page, "Kind")).toHaveText("Agency");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(toast(page, `${firm}: undone`)).toBeVisible();
+      await expect(field(page, "Kind")).toHaveText("Firm");
+    });
+
+    test("a task added in its row goes in its project, and its Undo drops it", async () => {
+      await page.goto("/home/tasks");
+      const added = t("Rent a saw");
+      const group = page.locator("tbody", {
+        has: groupHeader(page, t("Build the shed")),
+      });
+      const add = group.getByRole("textbox", { name: "Add task" });
+      await add.fill(added);
+      await add.press("Enter");
+      await expect(toast(page, `${added}: added`)).toBeVisible();
+      await expect(group).toContainText(added);
+      await expect(add).toHaveValue("");
+      await expect(add).toBeFocused();
+      await add.press("ControlOrMeta+z");
+      await expect(toast(page, `${added}: undone`)).toBeVisible();
+      await expect(homeRow(page, added)).toHaveCount(0);
+    });
+
     test("a moved date is not saved without a why", async () => {
       await page.goto("/home/tasks");
       const title = t("Pour the pad");
@@ -534,7 +580,7 @@ for (const vp of DESKTOP) {
     test("a dragged project and step keep their place after a reload, and an agent reads the same order", async () => {
       const { alice, aliceId, anon } = people;
       const item = (title: string, parent_id?: string) =>
-        post(alice, "/home/items", {
+        addItem(alice, {
           ...WHY,
           type: parent_id ? "task" : "project",
           title: t(title),

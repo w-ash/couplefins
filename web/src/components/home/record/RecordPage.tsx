@@ -1,14 +1,9 @@
 import { ChevronLeft } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import type {
-  ActionKey,
-  LinkKind,
-  ListKind,
-  RecordResponse,
-} from "@/api/generated/model";
+import type { LinkKind, ListKind, RecordResponse } from "@/api/generated/model";
 import { CostLines } from "@/components/home/PlanFigures";
-import { MainScroll } from "@/components/home/phone/MainScroll";
+import { MainFoot, MainScroll } from "@/components/home/phone/MainScroll";
 import { useCurrentNav } from "@/hooks/useCurrentNav";
 import { type ListScope, useHomeList } from "@/hooks/useHomeList";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -20,7 +15,7 @@ import { HOME_ROOT } from "@/lib/navigation";
 import { HomeBody } from "@/pages/home/HomeBody";
 import { HomeHeader } from "@/pages/home/HomeHeader";
 import { HomeList } from "@/pages/home/HomeList";
-import { LIST_ADDS, pageRoute } from "@/pages/home/ListPage";
+import { pageRoute } from "@/pages/home/ListPage";
 import { RecordActions } from "./RecordActions";
 import { RecordBody, RecordHistory, RecordMark, usePicked } from "./RecordBody";
 import { RecordLinkText } from "./RecordLinkText";
@@ -38,9 +33,8 @@ import {
 
 /**
  * Each kind's work on its page: the list read beside the record and the scope that
- * narrows it to the record, which of the record's lists the page still shows (the work
- * shows the rest), and the record's action the work's Add rows stand for. A task and a
- * decision have none.
+ * narrows it to the record, and which of the record's lists the page still shows (the
+ * work shows the rest). A task and a decision have none.
  */
 const WORK: Partial<
   Record<
@@ -49,16 +43,10 @@ const WORK: Partial<
       list: ListKind;
       scope: keyof ListScope;
       shows: (list: string) => boolean;
-      adds?: ActionKey;
     }
   >
 > = {
-  project: {
-    list: "tasks",
-    scope: "project",
-    shows: (l) => l !== "steps",
-    adds: "add_step",
-  },
+  project: { list: "tasks", scope: "project", shows: (l) => l !== "steps" },
   party: { list: "tasks", scope: "party", shows: (l) => l === "members" },
   place: { list: "tasks", scope: "place", shows: (l) => l === "inside" },
   phase: { list: "projects", scope: "phase", shows: (l) => l !== "projects" },
@@ -89,7 +77,6 @@ function RecordWork({
       page={label.toLowerCase()}
       labelledBy={labelledBy}
       emptyIcon={<Icon aria-hidden />}
-      adds={LIST_ADDS[work.list]}
       before={before}
       after={after}
     />
@@ -170,23 +157,18 @@ export function RecordPage({ link }: { link: RecordLink }) {
   const omitLists = record?.lists
     .map((l) => l.key)
     .filter((key) => work && !work.shows(key));
-  // The work's Add rows stand for the record's own Add.
-  const acting = record && {
-    ...record,
-    actions: record.actions.filter((a) => a.key !== work?.adds),
-  };
   if (phone) {
     return (
       <div ref={page}>
         <MainScroll ready={!!record} />
         <BackRow record={record} />
-        <div className="px-4 pt-2 pb-8">
+        <div className="px-4 pt-2">
           <RecordState query={query} kind={kind} frame="phone">
-            {acting && (
+            {record && (
               <OpenRecord value={openPage}>
                 <RecordBody
-                  key={acting.id}
-                  record={acting}
+                  key={record.id}
+                  record={record}
                   frame="phone"
                   titleRef={title}
                   picked={picked}
@@ -198,6 +180,7 @@ export function RecordPage({ link }: { link: RecordLink }) {
             )}
           </RecordState>
         </div>
+        <MainFoot />
       </div>
     );
   }
@@ -253,9 +236,9 @@ export function RecordPage({ link }: { link: RecordLink }) {
         titleRef={title}
         titleId={titleId}
         right={
-          acting && (
+          record && (
             <div className="ml-auto shrink-0">
-              <RecordActions record={acting} picked={picked} />
+              <RecordActions record={record} picked={picked} />
             </div>
           )
         }

@@ -16,6 +16,7 @@ import {
 } from "react";
 import { useSearchParams } from "react-router";
 import type { ListResponse, RowOut } from "@/api/generated/model";
+import { AddDialog } from "@/components/home/AddDialog";
 import { RecordWriteProvider } from "@/components/home/record/useRecordWrite";
 import { ROW_TITLES, rowTitle } from "@/components/home/table/cells";
 import { HomeTable } from "@/components/home/table/HomeTable";
@@ -181,89 +182,89 @@ function TablePage({ setup }: { setup: Setup }) {
   if (!ready) return null;
   return (
     <AnnounceProvider>
-      {pending}
-      <div className="flex h-screen bg-background text-foreground">
-        <div
-          aria-hidden
-          className="hidden w-56 shrink-0 border-r border-border bg-card md:block"
-        />
-        <main className="flex min-w-0 flex-1 flex-col">
-          <header className="flex min-h-15 flex-wrap items-center gap-4 px-6 pt-3.5 pb-2.5">
-            <h1
-              id={headingId}
-              ref={heading}
-              tabIndex={-1}
-              className="truncate text-2xl font-semibold text-foreground outline-none"
-            >
-              Tasks
-            </h1>
-            {read && (
-              <SegmentedControl
-                label="Views"
-                value={read.view}
-                onChange={() => {}}
-                options={read.controls.views.map((v) => ({
-                  value: v.key,
-                  label: v.label,
-                  count: v.count ?? undefined,
-                }))}
-              />
-            )}
-          </header>
-          <TableToolbar read={read} kind={KIND} page="tasks" />
-          <Kept heading={heading}>
-            <Profiler
-              id="home-table"
-              onRender={(_id, phase, ms) => commits.push({ phase, ms })}
-            >
-              <HomeTable
-                read={read}
-                kind={KIND}
-                error={setup.error}
-                onRetry={() => {}}
-                openId={openId}
-                hrefOf={(link) => `/home/${link.kind}/${link.id}`}
-                onOpen={(link) => setOpenId(link.id)}
-                onAction={(row, action) => {
-                  // The row leaves the read, as a toggled task leaves the server's Open.
-                  setRead(
-                    (r) =>
-                      r && {
-                        ...r,
-                        rows: r.rows.filter((x) => x.id !== row.id),
-                      },
-                  );
-                  toast(
-                    (action.key === "reopen"
-                      ? W["toast.reopened"]
-                      : W["toast.done"])(rowTitle(row)),
-                  );
-                }}
-                onAdd={() => {}}
-                addType="task"
-                emptyIcon={<ListChecks aria-hidden />}
-                labelledBy={headingId}
-                loadingMore={loadingMore}
-                loadMoreError={setup.loadMoreError}
-                onLoadMore={() => {
-                  if (setup.loadMoreError || loadingMore) return;
-                  const full = readOf(setup, sort, group, true);
-                  if (!full) return;
-                  setLoadingMore(true);
-                  window.setTimeout(() => {
-                    setRead((r) => r && nextPage(r, full));
-                    setLoadingMore(false);
-                  }, 300);
-                }}
-              />
-            </Profiler>
-          </Kept>
-        </main>
-        <div
-          aria-hidden
-          className="hidden w-10 shrink-0 border-l border-border bg-card md:block"
-        />
-      </div>
+      <AddDialog>
+        {pending}
+        <div className="flex h-screen bg-background text-foreground">
+          <div
+            aria-hidden
+            className="hidden w-56 shrink-0 border-r border-border bg-card md:block"
+          />
+          <main className="flex min-w-0 flex-1 flex-col">
+            <header className="flex min-h-15 flex-wrap items-center gap-4 px-6 pt-3.5 pb-2.5">
+              <h1
+                id={headingId}
+                ref={heading}
+                tabIndex={-1}
+                className="truncate text-2xl font-semibold text-foreground outline-none"
+              >
+                Tasks
+              </h1>
+              {read && (
+                <SegmentedControl
+                  label="Views"
+                  value={read.view}
+                  onChange={() => {}}
+                  options={read.controls.views.map((v) => ({
+                    value: v.key,
+                    label: v.label,
+                    count: v.count ?? undefined,
+                  }))}
+                />
+              )}
+            </header>
+            <TableToolbar read={read} kind={KIND} page="tasks" />
+            <Kept heading={heading}>
+              <Profiler
+                id="home-table"
+                onRender={(_id, phase, ms) => commits.push({ phase, ms })}
+              >
+                <HomeTable
+                  read={read}
+                  kind={KIND}
+                  error={setup.error}
+                  onRetry={() => {}}
+                  openId={openId}
+                  hrefOf={(link) => `/home/${link.kind}/${link.id}`}
+                  onOpen={(link) => setOpenId(link.id)}
+                  onAction={(row, action) => {
+                    // The row leaves the read, as a toggled task leaves the server's Open.
+                    setRead(
+                      (r) =>
+                        r && {
+                          ...r,
+                          rows: r.rows.filter((x) => x.id !== row.id),
+                        },
+                    );
+                    toast(
+                      (action.key === "reopen"
+                        ? W["toast.reopened"]
+                        : W["toast.done"])(rowTitle(row)),
+                    );
+                  }}
+                  emptyIcon={<ListChecks aria-hidden />}
+                  labelledBy={headingId}
+                  loadingMore={loadingMore}
+                  loadMoreError={setup.loadMoreError}
+                  onLoadMore={() => {
+                    if (setup.loadMoreError || loadingMore) return;
+                    const full = readOf(setup, sort, group, true);
+                    if (!full) return;
+                    setLoadingMore(true);
+                    window.setTimeout(() => {
+                      setRead((r) => r && nextPage(r, full));
+                      setLoadingMore(false);
+                    }, 300);
+                  }}
+                />
+              </Profiler>
+            </Kept>
+          </main>
+          <div
+            aria-hidden
+            className="hidden w-10 shrink-0 border-l border-border bg-card md:block"
+          />
+        </div>
+      </AddDialog>
     </AnnounceProvider>
   );
 }

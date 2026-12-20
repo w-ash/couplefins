@@ -125,9 +125,9 @@ describe("RecordPage", () => {
   it("adds a step only from its table's Add row, not from the header", async () => {
     setup(projectRecord(), { kind: "project", id: IDS.project });
     const steps = await screen.findByRole("table", { name: "Roof" });
-    expect(screen.queryByRole("button", { name: "Add step" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
     expect(
-      within(steps).getAllByRole("button", { name: "Add task" }).length,
+      within(steps).getAllByRole("textbox", { name: "Add task" }).length,
     ).toBeGreaterThan(0);
   });
 
@@ -311,9 +311,9 @@ describe("RecordPage on the phone", () => {
     });
     expect(step.closest("li")).toHaveAttribute("data-row-id");
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add step" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
     expect(
-      screen.getAllByRole("button", { name: "Add task" }).length,
+      screen.getAllByRole("textbox", { name: "Add task" }).length,
     ).toBeGreaterThan(0);
   });
 });

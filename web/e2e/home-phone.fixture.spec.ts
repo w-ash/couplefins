@@ -8,7 +8,7 @@
  * Needs only Vite: `BROWSER=none pnpm dev`, or another port with E2E_BASE_URL.
  *   pnpm exec playwright test e2e/home-phone.fixture.spec.ts --project=laptop --project=wide --project=phone
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   expectInPlace,
   expectStill,
@@ -519,6 +519,161 @@ test.describe("the phone", () => {
     });
   }
 
+  test("phone: a firm's text, menu and list are edited, and nothing moves", async ({
+    page,
+  }) => {
+    await open(page, "phone-record-party");
+    const firm = "Summit Roofing";
+    const trade = page.getByRole("textbox", { name: `Change Trade: ${firm}` });
+    await expectStill(page, trade.locator(".."), [
+      ["focus", () => trade.focus()],
+      ["type", () => page.keyboard.type("8")],
+      ["Escape", () => page.keyboard.press("Escape")],
+    ]);
+    for (const [label, pick, said] of [
+      ["Kind", "Agency", "Agency"],
+      ["Part of", "Oak Fence Co", "Oak Fence Co"],
+    ]) {
+      await expectStill(page, row(page, label), [
+        [
+          `open ${label}`,
+          async () => {
+            await tapField(page, label);
+            await expect(sheet(page)).toBeVisible();
+          },
+        ],
+        [
+          `pick ${label}`,
+          async () => {
+            await sheet(page)
+              .getByRole(label === "Kind" ? "menuitemradio" : "option", {
+                name: pick,
+              })
+              .tap();
+            await expect(toast(page, `${firm}: ${said}`)).toBeVisible();
+            await expect(sheet(page)).toHaveCount(0);
+          },
+        ],
+      ]);
+    }
+  });
+
+  /** The px between a row and the toast under it. */
+  const roomUnder = (line: Locator) =>
+    line.evaluate((el) => {
+      const toast = document.querySelector("[data-action=dismiss]")
+        ?.parentElement as HTMLElement;
+      return (
+        toast.getBoundingClientRect().top - el.getBoundingClientRect().bottom
+      );
+    });
+
+  test("phone: an Add row stays clear of the toast and the tabs as rows come", async ({
+    page,
+  }) => {
+    await open(page, "phone-tasks");
+    const add = page.getByRole("textbox", { name: "Add task" }).first();
+    const line = add.locator("xpath=ancestor::li");
+    const main = page.locator("#main-content");
+    const top = () => main.evaluate((el) => el.scrollTop);
+    await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const before = await top();
+    await add.tap();
+    for (let n = 1; n <= 7; n++) {
+      await page.keyboard.type(`Task ${n}`);
+      await page.keyboard.press("Enter");
+      await expect(toast(page, `Task ${n}: added`)).toBeVisible();
+      await expect(
+        line.locator("xpath=preceding-sibling::li[1]"),
+      ).toContainText(`Task ${n}`);
+      await expect.poll(() => roomUnder(line)).toBeGreaterThanOrEqual(8);
+      if (n === 1) expect(await top()).toBe(before);
+    }
+    await expect(add).toBeFocused();
+
+    // A list's last Add row, which has only the page's foot under it.
+    await open(page, "home-people");
+    const last = page.getByRole("textbox", { name: "Add agent" });
+    await last.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await last.tap();
+    await page.keyboard.type("At the foot");
+    await page.keyboard.press("Enter");
+    await expect(toast(page, "At the foot: added")).toBeVisible();
+    await expect
+      .poll(() => roomUnder(last.locator("xpath=ancestor::li")))
+      .toBeGreaterThanOrEqual(8);
+  });
+
+  test("phone: a scroll away before an Add's answer holds", async ({
+    page,
+  }) => {
+    await open(page, "phone-tasks");
+    const add = page.getByRole("textbox", { name: "Add task" }).first();
+    const main = page.locator("#main-content");
+    await fakeHome.slow(page, 300);
+    await add.tap();
+    await page.keyboard.type("Order tiles");
+    await page.keyboard.press("Enter");
+    const away = await main.evaluate((el) => {
+      el.scrollTo({ top: 1200 });
+      return el.scrollTop;
+    });
+    await expect(add).not.toBeInViewport();
+    await expect(toast(page, "Order tiles: added")).toBeVisible();
+    const row = page.locator("li[data-row-id]", { hasText: "Order tiles" });
+    await expect(row).toBeAttached();
+    // The row came above the view, which the browser keeps on what it shows.
+    const height = (await row.boundingBox())?.height ?? 0;
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect([away, away + height]).toContain(
+      await main.evaluate((el) => el.scrollTop),
+    );
+    await expect(add).not.toBeInViewport();
+  });
+
+  test("phone: a row added by the dialog is clear of the toast, and focus is on its Add", async ({
+    page,
+  }) => {
+    await open(page, "add-dialog");
+    const dialog = page.getByRole("dialog", { name: "Add task" });
+    await dialog.getByRole("button", { name: "Cancel" }).tap();
+    await page.getByRole("button", { name: "Add task" }).tap();
+    await dialog.getByLabel("Title").fill("Order tiles");
+    await dialog.getByLabel("Project").selectOption({ label: "Roof" });
+    await dialog.getByRole("button", { name: "Add", exact: true }).tap();
+    await expect(toast(page, "Order tiles: added")).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    const line = page.locator("li[data-row-id]", { hasText: "Order tiles" });
+    await expect.poll(() => roomUnder(line)).toBeGreaterThanOrEqual(8);
+    await expect(line).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Add task" })).toBeFocused();
+  });
+
+  test("phone: an Add row is the field, and nothing moves as it opens", async ({
+    page,
+  }) => {
+    await open(page, "phone-tasks");
+    const add = page.getByRole("textbox", { name: "Add task" }).first();
+    await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expectStill(page, add.locator(".."), [
+      ["focus", () => add.tap()],
+      ["type", () => page.keyboard.type("Order tiles")],
+      [
+        "leave",
+        async () => {
+          await add.blur();
+          await expect(add).toHaveValue("Order tiles");
+        },
+      ],
+      ["focus again", () => add.focus()],
+      ["Escape", () => page.keyboard.press("Escape")],
+    ]);
+    expect(await add.evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+      "16px",
+    );
+    expect(await fakeHome.writes(page)).toEqual([]);
+  });
+
   test("phone: every field a person types in is 16 px", async ({ page }) => {
     await open(page, "phone-record-details-open");
     const small = () =>
@@ -552,6 +707,7 @@ test.describe("the phone", () => {
     "phone-edit-date",
     "phone-record-decision",
     "phone-record-project",
+    "phone-add",
     "phone-shell-more",
     "phone-move",
   ]) {
@@ -561,7 +717,7 @@ test.describe("the phone", () => {
       await open(page, name);
       const short = await page
         .locator("main, [role=dialog]")
-        .locator("a[href], button, label:not([for])")
+        .locator("a[href], button, main input, label:not([for])")
         .evaluateAll((els) =>
           els.flatMap((el) => {
             const { width, height } = el.getBoundingClientRect();

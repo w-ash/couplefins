@@ -7,9 +7,9 @@
 import type { PartyKind } from './partyKind.ts';
 
 export interface PartyFields {
+  other_names?: string[] | null;
   name?: string | null;
   kind?: PartyKind | null;
-  other_names?: string[] | null;
   member_of_id?: string | null;
   reach_by_id?: string | null;
   trade?: string | null;

@@ -5,20 +5,18 @@ A record carries its breadcrumb (from the general to the specific, the record le
 out: the items above an item; a party's or a place's chain of what it is part of), its
 title, its mark (whether it is done and can be marked done, its avatar, its color), its
 status and flags, the actions a person takes on it, its fields as cells, its notes, its
-lists of related records, how many entries its history holds, and, of a party or a
-place, the raw values its form edits. A decision adds its pick, its options, and the
-tree of the work under it.
+lists of related records, each with what it adds, and how many entries its history
+holds. A decision adds its pick, its options, and the tree of the work under it.
 
-An item's title, status, notes, and fields are edited where they are read: each one a
+A record's title, status, notes, and fields are edited where they are read: each one a
 person sets carries its picker. It sends every field a person sets, set or not, so none
 comes or goes with a save; ``more`` marks an empty one that waits behind "Show details".
 
 The actions are keys from a fixed list the web maps to a write: ``reopen``, ``yes``,
 ``no``, ``chased`` (the ask was made again today), ``choose``, ``confirm``,
-``reopen_choice``, ``change`` (a party or a place), ``links``, ``add_step``,
-``add_decision``, ``add_option``, ``add_task``, and ``add_place``. None edits a field an
-editor edits. One action is primary: the answer to a proposal (Yes, with No beside it),
-else the likeliest next step.
+``reopen_choice``, and ``links``. None edits a field an editor edits. One action is
+primary: the answer to a proposal (Yes, with No beside it), else the likeliest next
+step.
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -28,7 +26,6 @@ from uuid import UUID
 from attrs import define, evolve
 
 from src.application.use_cases.home.cells import (
-    PARTY_KINDS,
     PICK_LABELS,
     SET_BY,
     Sheet,
@@ -70,22 +67,27 @@ from src.application.use_cases.home.cells import (
 from src.application.use_cases.home.first_view import DATE_LABELS, chose, count_of
 from src.application.use_cases.home.history import read_words, word_history
 from src.application.use_cases.home.lists import (
+    add_item,
     is_now,
     key_of,
     of_type,
     phase_color,
     project_steps,
     status_key,
+    step_adds,
 )
 from src.application.use_cases.home.reads import SETTLED, HomeRead, read_home
 from src.application.use_cases.home.record_lists import (
+    add_place,
     chain_up,
     open_work,
+    party_cells,
     place_avatar,
-    place_cell,
+    place_cells,
 )
 from src.application.use_cases.home.table import (
     Action,
+    Add,
     Avatar,
     Cell,
     CellKind,
@@ -197,14 +199,15 @@ class ListEntry:
 
 @define(frozen=True, slots=True, kw_only=True)
 class RecordList:
-    """Related records, cut with a link to the rest (``more``), and the words for
-    none (``empty``)."""
+    """Related records, cut with a link to the rest (``more``), the words for none
+    (``empty``), and what it adds. One with no title goes on with the list before it."""
 
     key: str
-    title: str
-    entries: tuple[ListEntry, ...]
+    title: str | None
+    entries: tuple[ListEntry, ...] = ()
     more: More | None = None
     empty: str | None = None
+    adds: tuple[Add, ...] = ()
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -262,9 +265,9 @@ class Record:
     """One record. ``done`` and ``toggle`` (the write that toggles its done state,
     either way, when the reader may) draw an item's mark, ``avatar`` a party's or a
     place's, ``color`` a phase's. ``blocker_choices`` are the open items it may come
-    after; ``pick`` is a decision's open pick; ``form`` is a party or a place, as its
-    form edits it. ``title_picker`` edits an item's title, and ``notes`` is the field of
-    its notes, which the record shows in a place of their own."""
+    after; ``pick`` is a decision's open pick, and ``option_adds`` what its options add.
+    ``title_picker`` edits the title, and ``notes`` is the field of an item's notes,
+    which the record shows in a place of their own."""
 
     id: UUID
     kind: RecordKind
@@ -277,7 +280,6 @@ class Record:
     fields: tuple[Field, ...]
     lists: tuple[RecordList, ...]
     history_count: int
-    form: Party | Place | None = None
     title_picker: Picker | None = None
     notes: Field | None = None
     done: bool = False
@@ -289,6 +291,7 @@ class Record:
     blocker_choices: tuple[PickerChoice, ...] = ()
     pick: PickRule | None = None
     options: tuple[OptionLine, ...] = ()
+    option_adds: tuple[Add, ...] = ()
     tree: Tree | None = None
 
 
@@ -331,8 +334,8 @@ def listed(
 
 
 def shown(*lists: RecordList) -> tuple[RecordList, ...]:
-    """The lists with entries, or with words for none."""
-    return tuple(x for x in lists if x.entries or x.empty)
+    """The lists with entries, with words for none, or that add."""
+    return tuple(x for x in lists if x.entries or x.empty or x.adds)
 
 
 def party_entry(s: Sheet, party: Party) -> ListEntry:
@@ -377,22 +380,6 @@ def _crumbs(s: Sheet, item: Item) -> tuple[Crumb, ...]:
     return tuple(Crumb(words=a.title, link=s.link(a)) for a in above)
 
 
-def _add(key: Literal["add_step", "add_decision", "add_option"], item: Item) -> Action:
-    """An Add of a step of the item, of the type the key names."""
-    label, kind = {
-        "add_step": ("Add step", "task"),
-        "add_decision": ("Add decision", "decision"),
-        "add_option": ("Add option", "option"),
-    }[key]
-    return Action(
-        key=key,
-        label=label,
-        target_id=item.id,
-        primary=key == "add_step" and item.status in UNFINISHED_STATUSES,
-        defaults={"parent_id": str(item.id), "type": kind},
-    )
-
-
 def _item_actions(s: Sheet, item: Item) -> tuple[Action, ...]:
     """What a person does with the item, the likeliest first."""
     found: list[Action] = []
@@ -425,14 +412,10 @@ def _item_actions(s: Sheet, item: Item) -> tuple[Action, ...]:
                 defaults=chased,
             )
         )
-    if item.type == "project":
-        found += [_add("add_step", item), _add("add_decision", item)]
     if item.type != "option":
         found.append(
             Action(key="links", label="Comes after and places", target_id=item.id)
         )
-    if item.type == "decision":
-        found.append(_add("add_option", item))
     return tuple(found)
 
 
@@ -573,6 +556,7 @@ def _project_lists(s: Sheet, project: Item) -> tuple[RecordList, ...]:
             if len(steps) > _STEPS_MAX
             else None,
             empty="No steps",
+            adds=step_adds(s, project),
         ),
         listed(
             "parties",
@@ -735,6 +719,9 @@ def item_record(s: Sheet, item: Item, kind: RecordKind, history: int) -> Record:
         blocker_choices=_blocker_choices(s, item),
         pick=_pick_rule(item),
         options=options,
+        option_adds=(add_item(s, "option", parent_id=str(item.id)),)
+        if item.type == "decision" and not item.is_resolved
+        else (),
         tree=tree,
     )
 
@@ -755,7 +742,27 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
         if party.id in {i.doer_party_id, i.waiting_on_party_id}
     ]
     members = by_name(p for p in read.live_parties if p.member_of_id == party.id)
-    person = read.names.get(party.person_id) if party.person_id else None
+    cells = party_cells(s, party)
+    add = add_item(s, "task", party.name, doer_party_id=str(party.id))
+    fields = (
+        *_set(
+            _field("merged_into", "Merged into", party_cell(s, party.merged_into_id))
+        ),
+        _field("kind", "Kind", cells["kind"]),
+        _field("trade", "Trade", cells["trade"]),
+        _field("other_names", "Other names", cells["other_names"]),
+        _field("member_of", "Part of", cells["member_of"]),
+        _field("reach_by", "Reach by", cells["reach_by"]),
+        _field("referred_by", "Referred by", cells["referred_by"]),
+        _field("license", "License", cells["license"]),
+        *(
+            (_field("person", "Is one of us", cells["person"]),)
+            if party.kind == "person" or party.person_id
+            else ()
+        ),
+    )
+    # A merged party is kept for its history: it changes no more and takes no work.
+    live = party.merged_into_id is None
     return Record(
         id=party.id,
         kind="parties",
@@ -767,35 +774,15 @@ def party_record(s: Sheet, party: Party, history: int) -> Record:
         ),
         status=None,
         flags=(),
-        # A merged party is kept for its history: it changes no more and takes no work.
-        actions=(
-            Action(key="change", label="Change", target_id=party.id, primary=True),
-            Action(
-                key="add_task",
-                label="Add task",
-                target_id=party.id,
-                defaults={"doer_party_id": str(party.id)},
-            ),
-        )
-        if party.merged_into_id is None
-        else (),
-        fields=_set(
-            _field("merged_into", "Merged into", party_cell(s, party.merged_into_id)),
-            _field("kind", "Kind", _text(PARTY_KINDS[party.kind])),
-            _field("trade", "Trade", _text(party.trade)),
-            _field("other_names", "Other names", _text(", ".join(party.other_names))),
-            _field("member_of", "Part of", party_cell(s, party.member_of_id)),
-            _field("reach_by", "Reach by", party_cell(s, party.reach_by_id)),
-            _field("referred_by", "Referred by", party_cell(s, party.referred_by_id)),
-            _field("license", "License", _text(party.license)),
-            _field("person", "Is one of us", _text(person)),
-        ),
+        actions=(),
+        fields=fields if live else _set(*fields),
         lists=shown(
             *by_project(s, work),
+            RecordList(key="work", title=None, adds=(add,) if live else ()),
             listed("members", "Members", [party_entry(s, p) for p in members]),
         ),
         history_count=history,
-        form=party,
+        title_picker=text_picker("name", "party") if live else None,
         avatar=s.party_avatar(party),
     )
 
@@ -808,6 +795,7 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
         for i in open_work(read.items.values())
         if any(p.id == place.id for p in s.places_of.get(i.id, ()))
     ]
+    cells = place_cells(s, place)
     return Record(
         id=place.id,
         kind="places",
@@ -819,26 +807,23 @@ def place_record(s: Sheet, place: Place, history: int) -> Record:
         ),
         status=None,
         flags=(),
-        actions=(
-            Action(key="change", label="Change", target_id=place.id, primary=True),
-            Action(
-                key="add_place",
-                label="Add place",
-                target_id=place.id,
-                defaults={"part_of_id": str(place.id)},
-            ),
-        ),
-        fields=_set(
-            _field("part_of", "Part of", place_cell(s, place.part_of_id)),
-            _field("other_names", "Other names", _text(", ".join(place.other_names))),
-            _field("area", "Area", _text(place.area_key)),
+        actions=(),
+        fields=(
+            _field("part_of", "Part of", cells["part_of"]),
+            _field("other_names", "Other names", cells["other_names"]),
+            _field("area", "Area", cells["area"]),
         ),
         lists=shown(
-            listed("inside", "Inside it", [place_entry(p) for p in inside]),
+            RecordList(
+                key="inside",
+                title="Inside it",
+                entries=tuple(place_entry(p) for p in inside),
+                adds=(add_place(place.id),),
+            ),
             *by_project(s, here),
         ),
         history_count=history,
-        form=place,
+        title_picker=text_picker("name", "place"),
         avatar=place_avatar(place),
     )
 

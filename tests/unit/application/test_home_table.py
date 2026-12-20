@@ -9,6 +9,7 @@ import pytest
 
 from src.application.use_cases.home.lists import date_buckets
 from src.application.use_cases.home.table import (
+    Add,
     Empty,
     Filter,
     Group,
@@ -52,9 +53,15 @@ COLUMNS = (
 )
 
 
+ADD_JOB = Add(label="Add a job", type="task")
+
+
 def _spec(keep_empty: bool = False) -> ListSpec[Job]:
     def colors(_keys: set[str]) -> list[Group]:
-        return [Group(key=k, label=k.title()) for k in ("red", "blue", "green")]
+        return [
+            Group(key=k, label=k.title(), adds=(ADD_JOB,))
+            for k in ("red", "blue", "green")
+        ]
 
     return ListSpec(
         kind="job",
@@ -78,6 +85,16 @@ def _spec(keep_empty: bool = False) -> ListSpec[Job]:
                 empty=Empty(title="No jobs."),
                 sorts=("order", "due", "late"),
             ),
+            View(
+                key="done",
+                label="Done",
+                holds=lambda j: j.done,
+                sort="order",
+                group="color",
+                columns=COLUMNS,
+                empty=Empty(title="No done jobs."),
+                adds=False,
+            ),
         ),
         sorts=(
             Sort(
@@ -92,6 +109,7 @@ def _spec(keep_empty: bool = False) -> ListSpec[Job]:
                 only_in_views=True,
             ),
         ),
+        adds=(ADD_JOB,),
         group_bys=(
             GroupBy(
                 key="color",
@@ -101,7 +119,7 @@ def _spec(keep_empty: bool = False) -> ListSpec[Job]:
                 keep_empty=keep_empty,
                 hides=("who",),
             ),
-            ungrouped("Jobs", "Add a job"),
+            ungrouped("Jobs", (ADD_JOB,)),
         ),
         filters=(
             Filter(
@@ -134,7 +152,11 @@ def test_a_view_holds_its_records_in_group_order_with_counts() -> None:
     assert _ids(read.rows) == [1, 3, 5, 2]
     assert [r.group_key for r in read.rows] == ["red", "red", "red", "blue"]
     assert read.total == 4
-    assert [(v.key, v.count) for v in read.controls.views] == [("open", 4), ("all", 5)]
+    assert [(v.key, v.count) for v in read.controls.views] == [
+        ("open", 4),
+        ("all", 5),
+        ("done", 1),
+    ]
     assert read.sorted_words is None
 
 
@@ -212,7 +234,27 @@ def test_empty_is_one_line_and_no_matches_when_narrowed() -> None:
     assert searched.q == "zzz"
     assert searched.rows == ()
     nothing = run_list(_spec(), [], ListParams())
-    assert nothing.empty == Empty(title="No open jobs.")
+    assert nothing.empty == Empty(title="No open jobs.", adds=(ADD_JOB,))
+
+
+@pytest.mark.parametrize(
+    ("params", "adds"),
+    [
+        (ListParams(), True),
+        (ListParams(sort="due"), True),
+        (ListParams(view="done"), False),
+        (ListParams(q="the"), False),
+        (ListParams(filters=("color:red",)), False),
+    ],
+)
+def test_a_list_adds_only_where_the_new_record_shows(
+    params: ListParams, adds: bool
+) -> None:
+    read = run_list(_spec(), JOBS, params)
+    assert read.groups
+    assert {bool(g.adds) for g in read.groups} == {adds}
+    empty = run_list(_spec(), [], params).empty
+    assert bool(empty.adds) == adds
 
 
 def test_grouped_marks_the_group_column_and_its_extras() -> None:
@@ -225,11 +267,11 @@ def test_grouped_marks_the_group_column_and_its_extras() -> None:
 def test_no_grouping_is_one_group_with_an_add_row() -> None:
     read = run_list(_spec(), JOBS, ListParams(view="all"))
     [group] = read.groups
-    assert (group.key, group.label, group.count, group.add_label) == (
+    assert (group.key, group.label, group.count, group.adds) == (
         "none",
         "Jobs",
         5,
-        "Add a job",
+        (ADD_JOB,),
     )
     assert [g.label for g in read.controls.group_bys] == ["Color", "None"]
 

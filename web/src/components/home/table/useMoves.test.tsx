@@ -41,7 +41,6 @@ function List({
     read: list.read,
     kind,
     onAction: () => {},
-    onAdd: () => {},
     emptyIcon: null,
   };
   if (phone) return <PhoneList {...shared} />;

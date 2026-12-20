@@ -98,6 +98,11 @@ const SHELL_SCENARIOS: Record<string, BaselineProject[]> = {
   "panel-edit-notes": ["laptop"],
   "panel-details": ["laptop"],
   "page-edit": ["laptop", "wide"],
+  "people-edit": ["laptop"],
+  "tasks-add": ["laptop"],
+  "projects-add-steps": ["laptop"],
+  "panel-add": ["laptop"],
+  "add-dialog": ["laptop"],
   "record-page-project": ["laptop", "wide"],
   "record-page-project-step-open": ["laptop"],
   "record-page-decision": ["laptop"],
@@ -114,6 +119,8 @@ const SHELL_SCENARIOS: Record<string, BaselineProject[]> = {
   "phone-edit-title": ["phone"],
   "phone-record-decision": ["phone"],
   "phone-record-project": ["phone"],
+  "phone-record-party": ["phone"],
+  "phone-add": ["phone"],
 };
 
 /** Each record scenario with its baselines; it loads the export of its name in PascalCase. */

@@ -18,23 +18,32 @@ from uuid import UUID
 from attrs import define, evolve, field
 
 from src.application.use_cases.home.cells import (
+    NO_ONE,
+    NONE,
     PARTY_KINDS,
     Sheet,
     at_cell,
     by_name,
+    choices_of,
     count_cell,
     initials,
     item_cell,
+    menu,
     party_cell,
     person_cell,
+    search_picker,
     some_names,
+    text_picker,
 )
 from src.application.use_cases.home.first_view import count_of, dotted, one_line
 from src.application.use_cases.home.lists import TITLE_MIN, person_groups, who_col
 from src.application.use_cases.home.table import (
     Action,
+    Add,
+    Ask,
     Avatar,
     Cell,
+    Choice,
     Empty,
     Filter,
     Group,
@@ -45,6 +54,8 @@ from src.application.use_cases.home.table import (
     Row,
     Sort,
     View,
+    Write,
+    WriteRoute,
     col,
     folded,
     ungrouped,
@@ -60,8 +71,11 @@ from src.domain.entities.home import (
 )
 from src.domain.home_status import day_text
 
-# The Add row's words for a party of no one kind.
-_ADD_PARTY: Final = "Add person or firm"
+# What parts the other names of a party or a place: a firm's name can hold a comma
+# ("Oak Fencing, Inc.").
+_NAME_BREAK: Final = ";"
+# The label of a party's or a place's name.
+NAME: Final = "Name"
 # Each party kind as a group heading, and the Add row's words for one.
 _KIND_GROUPS: Final[Mapping[PartyKind, tuple[str, str]]] = {
     "person": ("People", "Add person"),
@@ -69,8 +83,21 @@ _KIND_GROUPS: Final[Mapping[PartyKind, tuple[str, str]]] = {
     "agency": ("Agencies", "Add agency"),
     "group": ("Groups", "Add group"),
     "agent": ("Agents", "Add agent"),
-    "other": ("Other", _ADD_PARTY),
+    "other": ("Other", "Add other"),
 }
+
+
+def other_names_cell(names: Iterable[str], route: WriteRoute) -> Cell:
+    """Other names as they are typed, each parted from the next."""
+    text = f"{_NAME_BREAK} ".join(names) or None
+    picker = text_picker("other_names", route, nullable=True, separator=_NAME_BREAK)
+    return Cell(text=text, value=text, picker=picker)
+
+
+def text_cell(text: str | None, field: str, route: WriteRoute) -> Cell:
+    """A text that may be empty, edited as it is."""
+    picker = text_picker(field, route, nullable=True)
+    return Cell(text=text or None, value=text or None, picker=picker)
 
 
 def names_cell(names: Iterable[str]) -> Cell:
@@ -104,11 +131,79 @@ def chain_up[R: (Party, Place)](record: R, up: Mapping[UUID, R]) -> list[R]:
     return found
 
 
+def is_inside[R: (Party, Place)](record: R, above: UUID, up: Mapping[UUID, R]) -> bool:
+    """Whether a record is the one ``above``, or a part of it."""
+    return any(r.id == above for r in chain_up(record, up))
+
+
+def _inside[R: (Party, Place)](record: R, up: Mapping[UUID, R]) -> tuple[UUID, ...]:
+    """The record and what is inside it: what it cannot be part of."""
+    return tuple(r.id for r in up.values() if is_inside(r, record.id, up))
+
+
 def place_cell(s: Sheet, place_id: UUID | None) -> Cell:
     place = s.read.places.get(place_id) if place_id else None
     if place is None:
         return Cell()
     return Cell(text=place.name, value=str(place.id), link=Link("place", place.id))
+
+
+def party_cells(s: Sheet, party: Party) -> dict[str, Cell]:
+    """Each field of a party but its name, by its key, edited where it is read. A merged
+    party is kept for its history, and is not edited."""
+
+    def named(
+        field: str, party_id: UUID | None, none: str, omits: tuple[UUID, ...]
+    ) -> Cell:
+        write = Write(route="party", field=field)
+        picker = search_picker(write, "parties", none, omits)
+        return evolve(party_cell(s, party_id), picker=picker)
+
+    me = (party.id,)
+
+    cells = {
+        "kind": Cell(
+            text=PARTY_KINDS[party.kind],
+            value=party.kind,
+            picker=menu("kind", choices_of(PARTY_KINDS), "party"),
+        ),
+        "trade": text_cell(party.trade, "trade", "party"),
+        "other_names": other_names_cell(party.other_names, "party"),
+        "member_of": named(
+            "member_of_id", party.member_of_id, NONE, _inside(party, s.read.parties)
+        ),
+        "reach_by": named("reach_by_id", party.reach_by_id, NO_ONE, me),
+        "referred_by": named("referred_by_id", party.referred_by_id, NO_ONE, me),
+        "license": text_cell(party.license, "license", "party"),
+        "person": evolve(
+            person_cell(s, party.person_id) if party.person_id else Cell(),
+            picker=menu("person_id", (*s.people_choices, Choice(None, "No")), "party"),
+        ),
+    }
+    if party.merged_into_id is None:
+        return cells
+    return {key: evolve(cell, picker=None) for key, cell in cells.items()}
+
+
+def place_cells(s: Sheet, place: Place) -> dict[str, Cell]:
+    """Each field of a place but its name, by its key, edited where it is read."""
+    part_of = Write(route="place", field="part_of_id")
+    return {
+        "part_of": evolve(
+            place_cell(s, place.part_of_id),
+            picker=search_picker(
+                part_of, "places", NONE, _inside(place, s.read.places)
+            ),
+        ),
+        "other_names": other_names_cell(place.other_names, "place"),
+        "area": text_cell(place.area_key, "area_key", "place"),
+    }
+
+
+def add_place(within: UUID | None = None) -> Add:
+    """An Add of a place, inside another or not."""
+    defaults = {"part_of_id": str(within)} if within else {}
+    return Add(label="Add place", type="place", defaults=defaults, name_label=NAME)
 
 
 # -- People and firms -------------------------------------------------------------
@@ -177,6 +272,7 @@ def party_row(s: Sheet, work: PartyWork, group: str) -> Row:
     asked = waited.asked_on if waited else None
     n = len(work.open_work)
     projects = [p.title for i in work.open_work if (p := s.project(i)) is not None]
+    cells = party_cells(s, party)
     return Row(
         id=party.id,
         type="party",
@@ -188,27 +284,24 @@ def party_row(s: Sheet, work: PartyWork, group: str) -> Row:
                 value=party.name,
                 title=party.name,
                 avatar=s.party_avatar(party),
-                detail=", ".join(party.other_names) or None,
+                detail=cells["other_names"].text,
                 link=Link("party", party.id),
             ),
-            "kind": Cell(text=PARTY_KINDS[party.kind], value=party.kind),
-            "trade": Cell(text=party.trade, value=party.trade),
+            **{c.key: cells[c.key] for c in _PARTY_A if c.key in cells},
             "open_work": count_cell(n),
             "waits": evolve(
                 item_cell(s, waited),
                 detail=f"asked {day_text(asked, s.today)}" if asked else None,
             ),
             "projects": names_cell(projects),
-            "reach_by": party_cell(s, party.reach_by_id),
-            "member_of": party_cell(s, party.member_of_id),
-            "referred_by": party_cell(s, party.referred_by_id),
-            "license": Cell(text=party.license, value=party.license),
         },
         meta=dotted(PARTY_KINDS[party.kind], party.trade),
     )
 
 
 def party_spec(s: Sheet) -> ListSpec[PartyWork]:
+    kinds = Ask(field="kind", label="Kind", choices=choices_of(PARTY_KINDS))
+    adds = (Add(label="Add person or firm", type="party", ask=kinds, name_label=NAME),)
     sorts: tuple[Sort[PartyWork], ...] = (
         Sort("title", "Name", lambda w: w.party.name.casefold()),
         Sort("open_work", "Open work", lambda w: len(w.open_work), "descending"),
@@ -233,6 +326,7 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
             group="none",
             columns=_PARTY_B,
             empty=Empty(title="We wait on no one"),
+            adds=False,
             sorts=(*every, "asked"),
         ),
         View(
@@ -243,6 +337,7 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
             group="kind",
             columns=_PARTY_A,
             empty=Empty(title="No one has open work"),
+            adds=False,
         ),
     )
     return ListSpec(
@@ -255,11 +350,22 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
                 label="Kind",
                 of=lambda w: w.party.kind,
                 groups=lambda _keys: [
-                    Group(key=k, label=label, add_label=add, add_defaults={"kind": k})
+                    Group(
+                        key=k,
+                        label=label,
+                        adds=(
+                            Add(
+                                label=add,
+                                type="party",
+                                defaults={"kind": k},
+                                name_label=NAME,
+                            ),
+                        ),
+                    )
                     for k, (label, add) in _KIND_GROUPS.items()
                 ],
             ),
-            ungrouped("People and firms", _ADD_PARTY),
+            ungrouped("People and firms", adds),
         ),
         filters=(
             Filter(
@@ -278,6 +384,7 @@ def party_spec(s: Sheet) -> ListSpec[PartyWork]:
         ),
         row=lambda w, g: party_row(s, w, g),
         search=lambda w: folded(w.party.name, *w.party.other_names, w.party.trade),
+        adds=adds,
     )
 
 
@@ -315,7 +422,6 @@ _PLACE_COLUMNS: Final = (
     col("other_names", "Other names", "text", 180, 120, 4, hidden=True),
 )
 TOP: Final = "top"
-_ADD_PLACE: Final = "Add place"
 
 
 def place_avatar(place: Place) -> Avatar:
@@ -332,6 +438,7 @@ def place_row(s: Sheet, work: PlaceWork, group: str) -> Row:
         and party.kind != "person"
     ]
     n = len(work.work)
+    cells = place_cells(s, place)
     return Row(
         id=place.id,
         type="place",
@@ -345,13 +452,12 @@ def place_row(s: Sheet, work: PlaceWork, group: str) -> Row:
                 avatar=place_avatar(place),
                 link=Link("place", place.id),
             ),
-            "part_of": place_cell(s, place.part_of_id),
+            **{c.key: cells[c.key] for c in _PLACE_COLUMNS if c.key in cells},
             "firms": names_cell(firms),
             "open_work": count_cell(n),
             "projects": names_cell(
                 p.title for i in work.work if (p := s.project(i)) is not None
             ),
-            "other_names": Cell(text=", ".join(place.other_names) or None),
         },
         meta=count_of(n, "open item", "open items") if n else None,
     )
@@ -359,6 +465,7 @@ def place_row(s: Sheet, work: PlaceWork, group: str) -> Row:
 
 def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
     places = s.read.places
+    adds = (add_place(),)
 
     def parent_key(w: PlaceWork) -> str:
         return str(w.place.part_of_id) if w.place.part_of_id else TOP
@@ -366,14 +473,9 @@ def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
     def part_of_groups(keys: set[str]) -> list[Group]:
         parents = by_name(places[UUID(k)] for k in keys if k != TOP)
         return [
-            Group(key=TOP, label="Not part of another place", add_label=_ADD_PLACE),
+            Group(key=TOP, label="Not part of another place", adds=adds),
             *(
-                Group(
-                    key=str(p.id),
-                    label=p.name,
-                    add_label=_ADD_PLACE,
-                    add_defaults={"part_of_id": str(p.id)},
-                )
+                Group(key=str(p.id), label=p.name, adds=(add_place(p.id),))
                 for p in parents
             ),
         ]
@@ -408,6 +510,7 @@ def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
                 group="part_of",
                 columns=_PLACE_COLUMNS,
                 empty=Empty(title="No place has open work"),
+                adds=False,
             ),
         ),
         sorts=sorts,
@@ -415,7 +518,7 @@ def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
             GroupBy(
                 key="part_of", label="Part of", of=parent_key, groups=part_of_groups
             ),
-            ungrouped("Places", _ADD_PLACE),
+            ungrouped("Places", adds),
         ),
         filters=(
             Filter(key="part_of", label="Part of", values=part_of_option),
@@ -423,6 +526,7 @@ def place_spec(s: Sheet) -> ListSpec[PlaceWork]:
         ),
         row=lambda w, g: place_row(s, w, g),
         search=lambda w: folded(w.place.name, *w.place.other_names),
+        adds=adds,
     )
 
 

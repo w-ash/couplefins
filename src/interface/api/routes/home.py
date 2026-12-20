@@ -43,8 +43,6 @@ from src.interface.api.schemas.home import (
     ItemPlaceRequest,
     MergeItemRequest,
     MoveItemRequest,
-    PartyResponse,
-    PlaceResponse,
     ReorderRequest,
     SetDateRequest,
     UndoResponse,
@@ -99,7 +97,7 @@ async def get_history(record_id: UUID, _user: CurrentUser) -> HistoryResponse:
 
 
 @router.post("/home/items", status_code=201)
-async def create_item(body: CreateItemRequest, user: CurrentUser) -> UUID:
+async def create_item(body: CreateItemRequest, user: CurrentUser) -> WriteResponse:
     command = CreateItemCommand(
         type=body.type,
         title=body.title,
@@ -108,7 +106,8 @@ async def create_item(body: CreateItemRequest, user: CurrentUser) -> UUID:
         fields=_sent(body.fields),
         ctx=_ctx(user, body.why),
     )
-    return (await run_and_broadcast(items.create_item, command)).id
+    item, change = await run_and_broadcast(items.create_item, command)
+    return WriteResponse.of(item.id, change)
 
 
 @router.patch("/home/items/{item_id}")
@@ -242,7 +241,7 @@ async def reopen_decision(
 
 
 @router.post("/home/parties", status_code=201)
-async def create_party(body: CreatePartyRequest, user: CurrentUser) -> PartyResponse:
+async def create_party(body: CreatePartyRequest, user: CurrentUser) -> WriteResponse:
     party = await run_and_broadcast(
         records.create_party,
         _ctx(user, body.why),
@@ -250,38 +249,38 @@ async def create_party(body: CreatePartyRequest, user: CurrentUser) -> PartyResp
         body.kind,
         _sent(body.fields),
     )
-    return PartyResponse.model_validate(party)
+    return WriteResponse.of(party.id, None)
 
 
 @router.patch("/home/parties/{party_id}")
 async def update_party(
     party_id: UUID, body: UpdatePartyRequest, user: CurrentUser
-) -> PartyResponse:
+) -> WriteResponse:
     ctx = _ctx(user, body.why)
-    party = await run_and_broadcast(
+    party, change = await run_and_broadcast(
         records.update_party, ctx, party_id, _sent(body.changes)
     )
-    return PartyResponse.model_validate(party)
+    return WriteResponse.of(party.id, change)
 
 
 @router.post("/home/places", status_code=201)
-async def create_place(body: CreatePlaceRequest, user: CurrentUser) -> PlaceResponse:
+async def create_place(body: CreatePlaceRequest, user: CurrentUser) -> WriteResponse:
     ctx = _ctx(user, body.why)
     place = await run_and_broadcast(
         records.create_place, ctx, body.name, _sent(body.fields)
     )
-    return PlaceResponse.model_validate(place)
+    return WriteResponse.of(place.id, None)
 
 
 @router.patch("/home/places/{place_id}")
 async def update_place(
     place_id: UUID, body: UpdatePlaceRequest, user: CurrentUser
-) -> PlaceResponse:
+) -> WriteResponse:
     ctx = _ctx(user, body.why)
-    place = await run_and_broadcast(
+    place, change = await run_and_broadcast(
         records.update_place, ctx, place_id, _sent(body.changes)
     )
-    return PlaceResponse.model_validate(place)
+    return WriteResponse.of(place.id, change)
 
 
 @router.post("/home/changes/{change_id}/undo")

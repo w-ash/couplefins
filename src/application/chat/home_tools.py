@@ -299,7 +299,7 @@ async def handle_add_item(
     )
 
     async def commit() -> dict[str, object]:
-        item = await execute_use_case(create_item, command)
+        item, _ = await execute_use_case(create_item, command)
         return {"ref": format_ref(item.ref)}
 
     return propose(

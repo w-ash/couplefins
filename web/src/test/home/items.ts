@@ -1,10 +1,11 @@
 /**
- * An item of the invented house as the server's cells and fields word it
- * (`use_cases/home/cells.py` and `record.py`): its stored values, the cell of each field
+ * An item, a party and a place of the invented house as the server's cells and fields word it
+ * (`use_cases/home/cells.py`, `record_lists.py` and `record.py`): its stored values, the cell of each field
  * with the picker that edits it, and a record's fields in order. The fake API edits the
  * values, and the reads word them again.
  */
 import type {
+  AddOut,
   AvatarOut,
   CellKind,
   CellOut,
@@ -13,7 +14,10 @@ import type {
   DateKind,
   FieldOut,
   ItemStatus,
+  ItemType,
+  PartyKind,
   PickerOut,
+  PickersKey,
   Pick as PickKind,
   Priority,
   Tone,
@@ -186,9 +190,13 @@ type Kind = "task" | "decision" | "project";
 // -- Pickers --
 
 const item = (field: string): WriteOut => ({ route: "item", field });
-const menu = (field: string, choices: ChoiceOut[]): PickerOut => ({
+const menu = (
+  field: string,
+  choices: ChoiceOut[],
+  route: WriteOut["route"] = "item",
+): PickerOut => ({
   kind: "choice",
-  write: item(field),
+  write: { route, field },
   choices,
 });
 const choice = (value: string | null, label: string): ChoiceOut => ({
@@ -196,15 +204,30 @@ const choice = (value: string | null, label: string): ChoiceOut => ({
   label,
   tone: null,
 });
-const party = (write: WriteOut, none = true): PickerOut => ({
+const search = (
+  write: WriteOut,
+  pickers_key: PickersKey,
+  none: string | null,
+  omits?: string[],
+): PickerOut => ({
   kind: "search",
-  pickers_key: "parties",
+  pickers_key,
+  omits,
   write,
-  ...(none && { choices: [choice(null, "No one")] }),
+  ...(none && { choices: [choice(null, none)] }),
 });
-export const textPicker = (field: string, nullable = false): PickerOut => ({
+const party = (
+  write: WriteOut,
+  none: string | null = "No one",
+  omits?: string[],
+) => search(write, "parties", none, omits);
+export const textPicker = (
+  field: string,
+  nullable = false,
+  route: WriteOut["route"] = "item",
+): PickerOut => ({
   kind: "text",
-  write: item(field),
+  write: { route, field },
   nullable,
 });
 const datePicker = (
@@ -269,8 +292,11 @@ const lateTone = (v: ItemValues, day: string | null): Partial<CellOut> =>
     ? { tone: "destructive" }
     : {};
 
+export const partyName = (id: string | null | undefined) =>
+  PARTIES.find(([name]) => partyId(name) === id)?.[0];
+
 const partyCell = (id: string | null): CellOut => {
-  const name = PARTIES.find(([n]) => partyId(n) === id)?.[0];
+  const name = partyName(id);
   if (!id || !name) return {};
   return {
     ...words(name, id),
@@ -376,13 +402,7 @@ export function projectCell(title: string, settled = false): CellOut {
   return {
     ...words(title, id),
     link: { kind: "project", id },
-    picker: settled
-      ? null
-      : {
-          kind: "search",
-          pickers_key: "projects",
-          write: { route: "parent" },
-        },
+    picker: settled ? null : search({ route: "parent" }, "projects", null),
   };
 }
 
@@ -404,7 +424,7 @@ export function firmDueCell(v: ItemValues): CellOut {
       },
       next: v.firm_due
         ? null
-        : { label: "Set by", picker: party(SETTER, false) },
+        : { label: "Set by", picker: party(SETTER, null) },
     },
   };
 }
@@ -465,7 +485,15 @@ const waitDayCell = (
 /** Each field's cell kind by its key, as the server words it; any other is text. */
 const FIELD_KINDS: Record<string, CellKind> = {
   ...Object.fromEntries(
-    ["who", "owner", "set_by", "waits", "reach_by"].map((k) => [k, "who"]),
+    [
+      "who",
+      "owner",
+      "set_by",
+      "waits",
+      "member_of",
+      "reach_by",
+      "referred_by",
+    ].map((k) => [k, "who"]),
   ),
   ...Object.fromEntries(
     [
@@ -503,6 +531,205 @@ export const field = (
   more: !cell.text && !cell.progress && (rare || !cell.picker),
 });
 
+// -- Adds --
+
+/**
+ * What an Add makes: an item, which asks for its project where nothing gives its parent,
+ * and then says for `whom` it is.
+ */
+export const addItem = (
+  type: ItemType,
+  defaults: Record<string, string> = {},
+  whom?: string,
+): AddOut => ({
+  label:
+    whom && !defaults.parent_id ? `Add ${type} for ${whom}` : `Add ${type}`,
+  type,
+  name_label: "Title",
+  defaults: {
+    ...((type === "project" || type === "decision") && {
+      owner_person_id: IDS.alice,
+    }),
+    ...(type === "decision" && { pick: "one" }),
+    ...defaults,
+  },
+  ...(type !== "project" &&
+    !defaults.parent_id && {
+      ask: { field: "parent_id", label: "Project", pickers_key: "projects" },
+    }),
+});
+/** What a project's steps add. */
+export const stepAdds = (parent_id: string): AddOut[] => [
+  addItem("task", { parent_id }),
+  addItem("decision", { parent_id }),
+];
+export const addPlace = (part_of_id?: string): AddOut => ({
+  label: "Add place",
+  type: "place",
+  name_label: "Name",
+  defaults: part_of_id ? { part_of_id } : {},
+});
+
+// -- People, firms, and places --
+
+/** A person's or firm's stored values. */
+export interface PartyValues {
+  name: string;
+  kind: PartyKind;
+  trade: string | null;
+  other_names: string[];
+  member_of_id: string | null;
+  reach_by_id: string | null;
+  referred_by_id: string | null;
+  license: string | null;
+  person_id: string | null;
+}
+export interface PlaceValues {
+  name: string;
+  other_names: string[];
+  part_of_id: string | null;
+  area_key: string | null;
+}
+
+/** The house's places, by name, each with the one it is part of. */
+export const PLACES: [name: string, partOf: string | null][] = [
+  ["Attic", "Roof"],
+  ["Back fence", "Yard"],
+  ["Driveway", "Yard"],
+  ["Garage", null],
+  ["Hallways", "Whole house"],
+  ["Kitchen", "Whole house"],
+  ["Primary bedroom closet and the crawl space behind it", "Whole house"],
+  ["Roof", "Whole house"],
+  ["Whole house", null],
+  ["Yard", null],
+];
+const PLACE_IDS: Record<string, string> = {
+  Attic: IDS.attic,
+  Roof: IDS.place,
+  "Whole house": IDS.house,
+};
+export const placeId = (name: string) => PLACE_IDS[name] ?? idOf(6, name);
+
+const PARTY_KINDS: Record<PartyKind, string> = {
+  person: "Person",
+  firm: "Firm",
+  agency: "Agency",
+  group: "Group",
+  agent: "Agent",
+  other: "Other",
+};
+
+/** Words that may be none, edited as they are. */
+const textCell = (
+  route: WriteOut["route"],
+  field: string,
+  text: string | null,
+): CellOut => ({
+  ...(text && words(text)),
+  picker: textPicker(field, true, route),
+});
+const namesCell = (route: WriteOut["route"], names: string[]): CellOut => {
+  const cell = textCell(route, "other_names", names.join("; "));
+  return { ...cell, picker: cell.picker && { ...cell.picker, separator: ";" } };
+};
+
+/** Each field of a party but its name, by its key; `id` is the party's own. */
+export function partyCells(
+  v: PartyValues,
+  id: string,
+): Record<string, CellOut> {
+  const named = (field: string, value: string | null, none: string) => ({
+    ...partyCell(value),
+    picker: party({ route: "party", field }, none, [id]),
+  });
+  return {
+    kind: {
+      ...words(PARTY_KINDS[v.kind], v.kind),
+      picker: menu(
+        "kind",
+        Object.entries(PARTY_KINDS).map(([k, label]) => choice(k, label)),
+        "party",
+      ),
+    },
+    trade: textCell("party", "trade", v.trade),
+    other_names: namesCell("party", v.other_names),
+    member_of: named("member_of_id", v.member_of_id, "None"),
+    reach_by: named("reach_by_id", v.reach_by_id, "No one"),
+    referred_by: named("referred_by_id", v.referred_by_id, "No one"),
+    license: textCell("party", "license", v.license),
+    person: {
+      ...(v.person_id && {
+        ...words(PEOPLE[v.person_id], v.person_id),
+        avatar: avatarOf(PEOPLE[v.person_id]),
+      }),
+      picker: menu(
+        "person_id",
+        [...PERSON_CHOICES, choice(null, "No")],
+        "party",
+      ),
+    },
+  };
+}
+
+/** Each field of a place but its name, by its key; `id` is the place's own. */
+export function placeCells(
+  v: PlaceValues,
+  id: string,
+): Record<string, CellOut> {
+  const isInside = (name: string): boolean => {
+    const above = PLACES.find(([n]) => n === name)?.[1];
+    return placeId(name) === id || (!!above && isInside(above));
+  };
+  const parent = PLACES.find(([name]) => placeId(name) === v.part_of_id)?.[0];
+  return {
+    part_of: {
+      ...(parent &&
+        v.part_of_id && {
+          ...words(parent, v.part_of_id),
+          link: { kind: "place", id: v.part_of_id },
+        }),
+      picker: search(
+        { route: "place", field: "part_of_id" },
+        "places",
+        "None",
+        PLACES.filter(([name]) => isInside(name)).map(([name]) =>
+          placeId(name),
+        ),
+      ),
+    },
+    other_names: namesCell("place", v.other_names),
+    area: textCell("place", "area_key", v.area_key),
+  };
+}
+
+const PARTY_LABELS = {
+  kind: "Kind",
+  trade: "Trade",
+  other_names: "Other names",
+  member_of: "Part of",
+  reach_by: "Reach by",
+  referred_by: "Referred by",
+  license: "License",
+  person: "Is one of us",
+};
+const PLACE_LABELS = {
+  part_of: "Part of",
+  other_names: "Other names",
+  area: "Area",
+};
+const fieldsOf = (
+  labels: Record<string, string>,
+  cells: Record<string, CellOut>,
+) =>
+  Object.entries(labels).map(([key, label]) => field(key, label, cells[key]));
+export const partyFields = (v: PartyValues, id: string) =>
+  fieldsOf(PARTY_LABELS, partyCells(v, id)).filter(
+    (f) => f.key !== "person" || v.kind === "person" || v.person_id,
+  );
+export const placeFields = (v: PlaceValues, id: string) =>
+  fieldsOf(PLACE_LABELS, placeCells(v, id));
+
 /** An item's notes, shown in their own place, set or not. */
 export const notesField = ({ notes }: ItemValues): FieldOut =>
   field("notes", "Notes", {
@@ -531,7 +758,7 @@ function rareFields(v: ItemValues, kind: Kind, computed: Computed): FieldOut[] {
       "Set by",
       {
         ...partyCell(v.firm_due_set_by_party_id),
-        picker: v.firm_due ? party(SETTER, false) : null,
+        picker: v.firm_due ? party(SETTER, null) : null,
       },
       true,
     ),

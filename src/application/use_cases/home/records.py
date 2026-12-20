@@ -27,6 +27,7 @@ from src.application.use_cases._shared.home_writes import (
     with_fields,
 )
 from src.domain.entities.home import (
+    Change,
     Item,
     Party,
     PartyKind,
@@ -85,9 +86,10 @@ async def update_party(
     ctx: WriteContext,
     party_id: UUID,
     changes: Mapping[str, object],
-) -> Party:
+) -> tuple[Party, Change | None]:
     """Change a party's fields; record a change per field changed. A party cannot be a
-    member of itself through the groups it is in."""
+    member of itself through the groups it is in. Return the party and the write's first
+    change, as ``items.update_item`` does."""
     recorder = ChangeRecorder.start(ctx)
     if "id" in changes:
         raise ValidationError("A party's id never changes")
@@ -106,9 +108,9 @@ async def update_party(
     await _check_person(uow, updated)
     saved = await uow.parties.save(updated)
     recorder.record_entity(PARTY, party, saved, saved.id)
-    await recorder.save(uow)
+    first = await recorder.save(uow)
     await uow.commit()
-    return saved
+    return saved, first
 
 
 @define(frozen=True, slots=True)
@@ -247,8 +249,9 @@ async def update_place(
     ctx: WriteContext,
     place_id: UUID,
     changes: Mapping[str, object],
-) -> Place:
-    """Change a place's fields. A place cannot sit inside itself through its parents."""
+) -> tuple[Place, Change | None]:
+    """Change a place's fields. A place cannot sit inside itself through its parents.
+    Return the place and the write's first change, as ``items.update_item`` does."""
     recorder = ChangeRecorder.start(ctx)
     if "id" in changes:
         raise ValidationError("A place's id never changes")
@@ -263,9 +266,9 @@ async def update_place(
     )
     saved = await uow.places.save(updated)
     recorder.record_entity(PLACE, place, saved, saved.id)
-    await recorder.save(uow)
+    first = await recorder.save(uow)
     await uow.commit()
-    return saved
+    return saved, first
 
 
 async def create_phase(

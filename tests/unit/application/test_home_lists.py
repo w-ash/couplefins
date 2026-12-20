@@ -1,6 +1,6 @@
 """The Home lists' words, keys, sorts, and groups, as the list screens draw them."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 from unittest.mock import AsyncMock
@@ -21,10 +21,16 @@ from src.application.use_cases.home.lists import (
     DASH,
     decision_spec,
     project_spec,
+    step_adds,
     task_row,
     task_spec,
 )
-from src.application.use_cases.home.pages import home_pickers, needs_you
+from src.application.use_cases.home.pages import (
+    Scope,
+    home_list,
+    home_pickers,
+    needs_you,
+)
 from src.application.use_cases.home.reads import read_home
 from src.application.use_cases.home.record import item_record, party_record
 from src.application.use_cases.home.record_lists import (
@@ -36,6 +42,8 @@ from src.application.use_cases.home.record_lists import (
 )
 from src.application.use_cases.home.review import Entry, review_spec, undo_cell
 from src.application.use_cases.home.table import (
+    Add,
+    Ask,
     Column,
     Group,
     ListParams,
@@ -125,6 +133,7 @@ def _uow(
     items: Sequence[Item] = ITEMS,
     blockers: Sequence[Blocker] = (),
     phases: Sequence[Phase] = (MOVE_IN, LATER),
+    parties: Sequence[Party] = (SUMMIT,),
 ) -> AsyncMock:
     return make_home_uow(
         [ALICE, BOB],
@@ -142,7 +151,7 @@ def _uow(
         ],
         blockers=blockers,
         phases=list(phases),
-        parties=[SUMMIT],
+        parties=list(parties),
         places=[KITCHEN, SINK],
         item_places=[ItemPlace(id=uuid4(), item_id=WAITING.id, place_id=SINK.id)],
     )
@@ -204,29 +213,171 @@ def test_health_unknown_and_late_date_has_tone_only() -> None:
     assert booked.detail == "booked"
 
 
-async def test_add_labels_are_add_and_type() -> None:
+def _adds(
+    specs: Mapping[str, tuple[ListSpec[Any], Sequence[Any]]], kind: str, group: str
+) -> dict[str, Add | None]:
+    """What each group of a list adds, by the group's label."""
+    read = _read(*specs[kind], group=group)
+    return {g.label: next(iter(g.adds), None) for g in read.groups}
+
+
+async def test_a_group_says_what_it_adds() -> None:
     specs = await _specs(await _sheet())
 
-    def adds(kind: str, group: str, view: str | None = None) -> set[str | None]:
-        spec, records = specs[kind]
-        params = {"group": group} | ({"view": view} if view else {})
-        return {g.add_label for g in _read(spec, records, **params).groups}
+    def labels(kind: str, group: str) -> set[str | None]:
+        return {a and a.label for a in _adds(specs, kind, group).values()}
 
-    assert adds("tasks", "project") == {"Add task"}
-    assert adds("tasks", "who") == {"Add task", None}, "Nobody yet takes no Add"
-    assert adds("tasks", "none") == {"Add task"}
-    assert adds("projects", "priority") == {"Add project"}
-    assert adds("projects", "phase") == {"Add project", None}, "none in a priority"
-    assert adds("projects", "who") == {"Add project"}
-    assert adds("decisions", "project") == adds("decisions", "who") == {"Add decision"}
-    spec, records = specs["parties"]
-    kinds = run_list(spec, records, ListParams()).groups
-    assert [g.add_label for g in kinds] == ["Add firm"]
+    assert labels("tasks", "project") == {"Add task"}
+    assert labels("tasks", "who") == {"Add task for Summit Roofing", None}, (
+        "Nobody yet takes no Add"
+    )
+    assert labels("tasks", "none") == {"Add task"}
+    assert labels("projects", "priority") == {"Add project"}
+    assert labels("projects", "phase") == {"Add project", None}, "none in a priority"
+    assert labels("projects", "who") == {"Add project"}
+    assert labels("decisions", "project") == {"Add decision"}
+    assert labels("decisions", "who") == {
+        "Add decision for Alice",
+        "Add decision for either of us",
+    }
+    kinds = specs["parties"][0].group_bys[0].groups(set())
+    assert [(a.label, a.type, a.defaults) for g in kinds for a in g.adds] == [
+        ("Add person", "party", {"kind": "person"}),
+        ("Add firm", "party", {"kind": "firm"}),
+        ("Add agency", "party", {"kind": "agency"}),
+        ("Add group", "party", {"kind": "group"}),
+        ("Add agent", "party", {"kind": "agent"}),
+        ("Add other", "party", {"kind": "other"}),
+    ]
+    assert labels("places", "part_of") == labels("places", "none") == {"Add place"}
+    inside = _adds(specs, "places", "part_of")["Kitchen"]
+    assert inside is not None
+    assert inside.defaults == {"part_of_id": str(KITCHEN.id)}
+
+
+async def test_a_new_projects_owner_is_the_reader() -> None:
+    specs = await _specs(await _sheet())
+    reader, bob = str(ALICE.id), str(BOB.id)
+    in_phase = _adds(specs, "projects", "phase")["Move-in"]
+    assert in_phase is not None
+    assert in_phase.defaults == {
+        "owner_person_id": reader,
+        "phase_id": str(MOVE_IN.id),
+    }
+    assert in_phase.ask is None
+
+    def by_who(kind: str) -> list[Mapping[str, str | None]]:
+        [by] = [g for g in specs[kind][0].group_bys if g.key == "who"]
+        return [a.defaults for g in by.groups(set()) for a in g.adds]
+
+    assert by_who("projects") == [{"owner_person_id": reader}, {"owner_person_id": bob}]
+    mine = {"owner_person_id": reader, "pick": "one"}
+    assert by_who("decisions") == [
+        {**mine, "decided_by": rule} for rule in (reader, bob, "both", None)
+    ]
+
+
+async def test_an_ungrouped_list_asks_for_the_project() -> None:
+    specs = await _specs(await _sheet())
+    project = Ask(field="parent_id", label="Project", pickers_key="projects")
+    for kind, group in (
+        ("tasks", "none"),
+        ("decisions", "none"),
+        ("tasks", "who"),
+        ("decisions", "who"),
+    ):
+        found = [a for a in _adds(specs, kind, group).values() if a]
+        assert found
+        assert {a.ask for a in found} == {project}, (kind, group)
+    for kind in ("tasks", "decisions"):
+        assert {a and a.ask for a in _adds(specs, kind, "project").values()} == {None}
+        empty = _read(*specs[kind]).empty
+        assert [a.ask for a in empty.adds] == [project]
+    s = await _sheet()
+    steps = _steps(s)
+    under = [LATE]
     assert {
-        g.add_label for g in spec.group_bys[0].groups(set()) if g.key != "firm"
-    } == {"Add person", "Add agency", "Add group", "Add agent", "Add person or firm"}
-    assert adds("parties", "none") == {"Add person or firm"}
-    assert adds("places", "part_of") == adds("places", "none") == {"Add place"}
+        a.ask
+        for group in ("none", "who")
+        for g in _read(steps, under, group=group).groups
+        for a in g.adds
+    } == {None}, "a project's own list adds to the project"
+
+
+async def test_an_ungrouped_party_list_asks_for_the_kind() -> None:
+    specs = await _specs(await _sheet())
+    [add] = _adds(specs, "parties", "none").values()
+    assert add is not None
+    assert (add.label, add.defaults) == ("Add person or firm", {})
+    assert add.ask is not None
+    assert (add.ask.field, add.ask.label) == ("kind", "Kind")
+    assert [c.value for c in add.ask.choices] == [
+        "person",
+        "firm",
+        "agency",
+        "group",
+        "agent",
+        "other",
+    ]
+
+
+async def test_a_phases_projects_group_under_it_alone() -> None:
+    s = await _sheet()
+    read = _read(project_spec(s, MOVE_IN.id), [ROOF])
+    assert [g.label for g in _top(read)] == ["Move-in"]
+    for group in ("phase", "priority", "who", "none"):
+        adds = [
+            a
+            for g in _read(project_spec(s, MOVE_IN.id), [ROOF], group=group).groups
+            for a in g.adds
+        ]
+        assert adds
+        assert {a.defaults["phase_id"] for a in adds} == {str(MOVE_IN.id)}, group
+
+
+async def test_a_closed_project_takes_no_work() -> None:
+    for status in ("done", "dropped", "merged"):
+        into = ROOF.id if status == "merged" else None
+        shed = make_project("Shed", status=status, merged_into_id=into)
+        hung = make_item(title="Hang the gate", parent_id=shed.id, status="open")
+        s = await _sheet((*ITEMS, shed, hung))
+        assert step_adds(s, shed) == ()
+        groups = {
+            g.label: bool(g.adds)
+            for g in _read(task_spec(s, [LATE, hung]), [LATE, hung]).groups
+        }
+        assert groups == {"Roof": True, "Shed": False}
+
+
+async def test_work_a_new_task_would_not_join_adds_nothing() -> None:
+    """A merged party, a closed project, a decision, and a place: a task added to their
+    work would be refused, open under a closed project, or not shown."""
+    old = Party(id=uuid4(), name="Summit", kind="firm", merged_into_id=SUMMIT.id)
+    shed = make_project("Shed", status="done")
+    # Its doer gives the Who grouping a group that would add.
+    swept = make_item(
+        title="Sweep it", parent_id=shed.id, status="done", doer_party_id=SUMMIT.id
+    )
+    uow = _uow((*ITEMS, shed, swept), parties=(SUMMIT, old))
+
+    async def adds(scope: Scope) -> bool:
+        reads = [
+            await home_list(uow, ALICE.id, "tasks", ListParams(group=group), scope)
+            for group in ("project", "who", "none")
+        ]
+        return any(r.empty.adds or any(g.adds for g in r.groups) for r in reads)
+
+    assert await adds(Scope(party=SUMMIT.id))
+    assert await adds(Scope(project=ROOF.id))
+    assert not await adds(Scope(party=old.id))
+    assert not await adds(Scope(project=shed.id))
+    assert not await adds(Scope(decision=COLOUR.id))
+    assert not await adds(Scope(place=SINK.id))
+
+
+async def test_a_narrowed_list_with_no_rows_adds_nothing() -> None:
+    specs = await _specs(await _sheet())
+    assert _read(*specs["tasks"], q="zzz").empty.adds == ()
 
 
 async def test_phase_groups_meta_is_dates_and_no_phase_only_with_rows() -> None:
@@ -279,15 +430,18 @@ async def test_a_finished_phase_shows_only_with_rows() -> None:
     def groups(kind: str, **params: str) -> list[tuple[str, int, str | None]]:
         spec, records = specs[kind]
         read = _read(spec, records, **params)
-        return [(g.label, g.count, g.add_label) for g in _top(read)]
+        return [
+            (g.label, g.count, next(iter(g.adds)).label if g.adds else None)
+            for g in _top(read)
+        ]
 
     shown = [("Move-in", 1, "Add project"), ("Someday", 0, "Add project")]
     assert groups("projects") == shown
     assert groups("projects", view="mine") == shown
     assert groups("projects", view="done", group="phase") == [
-        ("Move-in", 0, "Add project"),
-        ("Later", 1, "Add project"),
-        ("Someday", 0, "Add project"),
+        ("Move-in", 0, None),
+        ("Later", 1, None),
+        ("Someday", 0, None),
     ]
     assert [g[0] for g in groups("tasks", group="phase")] == ["Move-in", "Someday"]
     assert [g[:2] for g in groups("tasks", view="done", group="phase")] == [
@@ -462,7 +616,7 @@ async def test_empty_words_are_one_line_with_the_readers_name() -> None:
 
 def _steps(s: Sheet) -> ListSpec[Item]:
     under = [i for i in s.read.items.values() if i.parent_id == ROOF.id]
-    return task_spec(s, under, steps_of=ROOF)
+    return task_spec(s, under, steps_of=ROOF, within={"parent_id": str(ROOF.id)})
 
 
 def _row(read: ListRead, title: str) -> Row:
@@ -542,7 +696,7 @@ async def test_a_done_projects_primary_action_is_reopen() -> None:
     ] == ["reopen"]
     assert [
         a.key for a in item_record(s, ROOF, "projects", 0).actions if a.primary
-    ] == ["add_step"]
+    ] == [], "its steps are added in their list"
 
 
 async def test_a_done_tasks_mark_reopens_it_and_its_record_sends_no_reopen() -> None:
@@ -1150,6 +1304,7 @@ async def test_grouped_another_way_says_grouped_by() -> None:
     projects, tasks = specs["projects"], specs["tasks"]
     assert _read(*projects).sorted_words is None
     assert _read(*projects, group="priority").sorted_words == "Grouped by Priority"
+    assert _read(*projects, group="none").sorted_words == "Not grouped"
     both = _read(*projects, group="priority", sort="due")
     assert both.sorted_words == "Sorted by Due"
     assert _read(*tasks, view="soon", group="who").sorted_words is None
@@ -1193,7 +1348,7 @@ async def _task(**fields: Any) -> tuple[Sheet, Item]:
 
 async def test_a_row_title_is_not_edited() -> None:
     s = await _sheet()
-    for kind in ("tasks", "projects", "decisions"):
+    for kind in ("tasks", "projects", "decisions", "parties", "places"):
         spec, records = (await _specs(s))[kind]
         rows = _read(spec, records).rows
         assert rows
@@ -1226,6 +1381,18 @@ async def test_each_editable_cell_names_its_write() -> None:
         "due": ("date", "item", "target"),
         "phase": ("choice", "item", "phase_id"),
         "priority": ("choice", "item", "priority"),
+    }
+    assert writes("parties", "Summit Roofing") == {
+        "kind": ("choice", "party", "kind"),
+        "trade": ("text", "party", "trade"),
+        "reach_by": ("search", "party", "reach_by_id"),
+        "member_of": ("search", "party", "member_of_id"),
+        "referred_by": ("search", "party", "referred_by_id"),
+        "license": ("text", "party", "license"),
+    }
+    assert writes("places", "Sink") == {
+        "part_of": ("search", "place", "part_of_id"),
+        "other_names": ("text", "place", "other_names"),
     }
     assert writes("decisions", "Colour") == {
         "status": ("choice", "item", "status"),

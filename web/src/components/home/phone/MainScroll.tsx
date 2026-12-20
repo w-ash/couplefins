@@ -22,6 +22,9 @@ export function MainScroll({ ready }: { ready: boolean }) {
   return phone ? <Place key={key} ready={ready} /> : null;
 }
 
+/** The foot of a phone's page: room for its last row to come clear of the toast. */
+export const MainFoot = () => <div aria-hidden className="h-17 shrink-0" />;
+
 function Place({ ready }: { ready: boolean }) {
   // Once, so a remount of the same entry never undoes the place put back.
   const started = useRef(false);

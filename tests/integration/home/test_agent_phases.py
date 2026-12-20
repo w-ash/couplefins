@@ -84,7 +84,7 @@ class World:
             body["fields"] = {"owner_person_id": owner or self.alice}
         made = await self.client.post("/api/v1/home/items", json=body, auth=self.auth)
         assert made.status_code == 201, made.text
-        self.ids[title] = made.json()
+        self.ids[title] = made.json()["id"]
         found = await self.call("search_items", query=title)
         self.refs[title] = next(i["ref"] for i in found["items"] if i["title"] == title)
 

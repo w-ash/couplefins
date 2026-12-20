@@ -2,6 +2,7 @@ import { ChevronLeft, Maximize2, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import type { RecordResponse } from "@/api/generated/model";
+import { AddDialog } from "@/components/home/AddDialog";
 import { IconButton } from "@/components/IconButton";
 import { useKeepFocusIn } from "@/hooks/useKeepFocus";
 import { W } from "@/lib/home-words";
@@ -117,7 +118,8 @@ export function RecordPanel({
     >
       <div
         ref={scroller}
-        className="min-h-0 flex-1 scroll-pt-20 overflow-y-auto overscroll-contain"
+        // What comes into view is clear of the header and the toast.
+        className="min-h-0 flex-1 scroll-pt-20 scroll-pb-20 overflow-y-auto overscroll-contain"
       >
         <div className="sticky top-0 z-[2] flex items-center gap-2 border-b border-border-muted bg-card px-4 py-2.5">
           {depth > 0 && backTitle && (
@@ -153,16 +155,18 @@ export function RecordPanel({
             onClick={close}
           />
         </div>
-        <div className="px-5 pt-4 pb-7">
-          <PanelContent
-            kind={link.kind}
-            query={query}
-            record={record}
-            titleRef={title}
-            onOpen={open}
-            picked={picked}
-            onPick={setPicked}
-          />
+        <div className="px-5 pt-4 pb-20">
+          <AddDialog at="panel">
+            <PanelContent
+              kind={link.kind}
+              query={query}
+              record={record}
+              titleRef={title}
+              onOpen={open}
+              picked={picked}
+              onPick={setPicked}
+            />
+          </AddDialog>
         </div>
       </div>
     </aside>

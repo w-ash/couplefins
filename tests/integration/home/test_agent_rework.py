@@ -304,7 +304,7 @@ class TestApplyAtOnceReview:
                 auth=w.auth,
             )  # fmt: skip
             assert made.status_code == 201, made.text
-            deck = made.json()
+            deck = made.json()["id"]
             item = next(i for i in (await read_all())["items"] if i["id"] == deck)
             assert (item["status"], item["owner_person_id"]) == ("proposed", None)
             bobs = await agent_token(client, w.auth, w.bob, write=True, name="bobs")

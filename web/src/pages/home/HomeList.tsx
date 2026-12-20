@@ -8,16 +8,11 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { undoChange } from "@/api/generated/home/home";
-import type {
-  ActionOut,
-  GroupOut,
-  LinkOut,
-  RowOut,
-} from "@/api/generated/model";
+import type { ActionOut, LinkOut, RowOut } from "@/api/generated/model";
 import { Dialog } from "@/components/Dialog";
+import { AddDialog } from "@/components/home/AddDialog";
 import { DismissForm, FileForm } from "@/components/home/CaptureForms";
 import { PhoneList } from "@/components/home/phone/PhoneList";
-import { RecordDialog } from "@/components/home/record/RecordDialog";
 import { listPath, recordPath } from "@/components/home/record/record";
 import {
   isWriteAction,
@@ -35,11 +30,7 @@ import {
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useKeepFocusIn } from "@/hooks/useKeepFocus";
 import { undoWords, useUndoableWrite } from "@/hooks/useUndoableWrite";
-import { W } from "@/lib/home-words";
 import { HomeBody, usePanel } from "./HomeBody";
-
-/** What a list's Add makes: an item type, a party or a place. */
-export type AddType = keyof (typeof W)["shell.add_type"];
 
 interface HomeListProps
   extends Pick<HomeTableProps, "emptyIcon" | "labelledBy" | "groupFoot"> {
@@ -52,7 +43,6 @@ interface HomeListProps
   kind: string;
   /** The page's title in lowercase, which names the search box. */
   page: string;
-  adds?: AddType;
   controls?: ToolbarControl[];
   /** The toolbar's line of the read's words. */
   note?: ReactNode;
@@ -61,25 +51,17 @@ interface HomeListProps
   after?: ReactNode;
 }
 
-/** What a dialog opened from the list acts on: an action of a row, or an Add. */
-type Opened = { action: ActionOut; row: RowOut | null };
-
-/** The Add of a list's group (or its empty state) as the action its dialog takes. */
-function addAction(type: AddType, group: GroupOut | null): ActionOut {
-  return {
-    key: type === "place" ? "add_place" : "add_task",
-    label: group?.add_label ?? W["shell.add"],
-    defaults: { ...group?.add_defaults, type },
-  };
-}
+/** A row's action that opens its dialog. */
+type Opened = { action: ActionOut; row: RowOut };
 
 /**
  * A Home list: the toolbar and the table in the page's body, with the record panel
  * beside it; on the phone the list of rows alone. A row opens its record in the panel
  * (on the phone, its page); a run's row opens Agent changes at its group. Its circle
  * and its Yes and No write through the one record write, Undo through the undo route;
- * File, Dismiss and Add open their dialog. When a row's action takes the row away,
- * focus goes to the next row's title, else the previous row's, else the list's heading.
+ * File and Dismiss open their dialog, as an Add that asks does. When a row's action
+ * takes the row away, focus goes to the next row's title, else the previous row's, else
+ * the list's heading.
  */
 export function HomeList({
   list,
@@ -87,7 +69,6 @@ export function HomeList({
   page,
   labelledBy,
   emptyIcon,
-  adds,
   controls,
   note,
   before,
@@ -151,7 +132,7 @@ export function HomeList({
     if (link.kind !== "review") panel.open(link);
     else navigate(listPath("review", {}), { state: { reveal: link.group } });
   };
-  const capture = opened?.row && {
+  const capture = opened && {
     id: opened.action.target_id ?? opened.row.id,
     text: opened.row.cells?.title?.title ?? rowTitle(opened.row),
   };
@@ -165,11 +146,6 @@ export function HomeList({
     changing: list.changing,
     onAction,
     busy,
-    onAdd:
-      adds &&
-      ((group: GroupOut | null, type?: "task") =>
-        setOpened({ action: addAction(type ?? adds, group), row: null })),
-    addType: adds && W["shell.add_type"][adds],
     emptyIcon,
     onLoadMore: list.loadMore,
     loadingMore: list.loadingMore,
@@ -186,22 +162,20 @@ export function HomeList({
       note={note}
     />
   );
-  // The rows and their dialog, in the box whose focus is kept; the panel is outside it.
+  // The rows and their dialogs, in the box whose focus is kept; the panel is outside it.
   const kept = (rows: ReactNode) => (
     <div ref={box} className="contents">
-      {rows}
+      <AddDialog>{rows}</AddDialog>
       <Dialog
         open={opened !== null}
         onClose={close}
         title={opened?.action.label ?? ""}
       >
-        {opened &&
-          (capture && opened.action.key === "file" ? (
+        {capture &&
+          (opened.action.key === "file" ? (
             <FileForm capture={capture} onDone={close} />
-          ) : capture && opened.action.key === "dismiss" ? (
-            <DismissForm capture={capture} onDone={close} />
           ) : (
-            <RecordDialog record={null} action={opened.action} onDone={close} />
+            <DismissForm capture={capture} onDone={close} />
           ))}
       </Dialog>
     </div>

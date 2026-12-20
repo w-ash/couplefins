@@ -5,7 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AvatarOut } from './avatarOut.ts';
-import type { Color } from './color.ts';
 import type { OrderGroupBody } from './orderGroupBody.ts';
 
 /**
@@ -16,7 +15,6 @@ export interface PlacementOut {
   label: string;
   detail: string | null;
   kind: string | null;
-  color: Color | null;
   avatar: AvatarOut | null;
   group: OrderGroupBody;
 }

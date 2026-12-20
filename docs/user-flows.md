@@ -809,7 +809,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 - Given `/work/decisions/:id`, then it leads with the question, its decide-by, who decides, and what we know, then its options as cards headed "Choose one" or "Choose any", each with the work it turns on and the fallback marked (v1.20.0: `/work/decisions/:id` is `/home/decisions/:id`) (v1.20.2: the options are a list, each with its work under it, picked by a radio button or a check box, and "Pick" is one of the decision's fields; the page draws no tree of the options and their work, since the list already shows both)
 - Given a decision, then it shows one date, its decide-by, and the same date on every page: the earliest of its own date, its firm due, and what the work after it needs (component test)
-- Given a decision, then it offers one action at a time: Yes and No while it is Proposed, "Record a choice" while it is open, "Confirm" when the other chose; changing it, adding an option, and reopening it wait in More (v1.20.2: "Record a choice" reads "Choose", and stays off until an option is picked) (v1.20.4: More has no Change: each field changes where it is read)
+- Given a decision, then it offers one action at a time: Yes and No while it is Proposed, "Record a choice" while it is open, "Confirm" when the other chose; changing it, adding an option, and reopening it wait in More (v1.20.2: "Record a choice" reads "Choose", and stays off until an option is picked) (v1.20.4: More has neither Change nor Add option: each field changes where it is read, and an open decision's options end in an "Add option" row)
 - Given I pick an option card (one, or any for a pick-any decision), choose "Record a choice", and write a why, when I record the choice, then the chosen option's work turns on and the other options and their work drop, in one write
 - Given a choice is recorded, then the decision's history shows the chooser and the why
 - Given the choice cannot be recorded without a why, then "Record the choice" stays disabled until one is written
@@ -818,7 +818,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 **US-WORK-5** (v1.17.5): As a partner, I want forms to add and change items, so that a change lands on the page, final at once.
 
-- Given a project page, when I add a task or a decision, or change an item's title, status, owner or doer, waits, target, firm due, lead time, or notes, then the change saves at once; a form is a dialog on a laptop and a bottom sheet on a phone (v1.20.4: a field changes in place, not in a form)
+- Given a project page, when I add a task or a decision, or change an item's title, status, owner or doer, waits, target, firm due, lead time, or notes, then the change saves at once; a form is a dialog on a laptop and a bottom sheet on a phone (v1.20.4: a field changes in place, and a task or a decision is added by its name in the Add row under the steps, not in a form)
 - Given I move a date (a dated field, or a start, finish, booked, or started date with its source), then the form asks why and cannot be saved without one (v1.20.4: the date's own editor asks, and only when it moves or clears a date already set; with no why, nothing is saved)
 - Given a change the rules refuse, such as a firm due without who set it, then the form shows the reason in plain words; a loop through blockers names no refs (loop: component test)
 - Given an item, when I add or end a blocker or a place, then the project page shows it
@@ -958,7 +958,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 - Given Tasks, then every row shows, in the same column on every row: the circle to mark it done, the title, status, who, due, waits on, place, and project (v1.20.2: the project is the group's header while Tasks groups by project, its default; where the pane is narrow, as at 1440 px with the panel open, place and waits on leave the table and the Columns menu marks them "No room")
 - Given a decision, then it is visibly not a task
 - Given a table, then its groups fold, each with a count, and its fixed views show as tabs, each with a count
-- Given a table, then it has search, filter, group by, hidden columns, resized columns, compact or comfortable rows, a sticky header, and an Add row at the foot of each group (v1.20.2: of each group a new row can join)
+- Given a table, then it has search, filter, group by, hidden columns, resized columns, compact or comfortable rows, a sticky header, and an Add row at the foot of each group (v1.20.2: of each group a new row can join) (v1.20.4: the Add row is a field: I type the name and press Enter, and the new row is last in that group)
 - Given a table cell, when I click it, then its row opens in the panel; a related record (the project, the firm, the place, what it waits on) opens from the panel's fields, never from a cell (v1.20.2) (v1.20.4: a click on a cell that can be edited opens its editor; the title and every other cell open the row)
 - Given Home at 1440x900 or 1920x1080, then the page has no centered max width: wider screens show more columns, not wider margins
 - Given Tasks, then it has a By date view
@@ -981,7 +981,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 
 - Given Order, when I drag a row within its group, then it takes that position
 - Given Order, when I drag a project into another priority or phase, or onto its header, then it takes both; during the drag, the priorities of its own phase that have no project show their headers, and "Move to…" reaches an empty one in any other phase; when I drag a step among another project's steps, onto its header on Tasks or Decisions, or onto its row on Projects, then it moves to that project
-- Given a table sorted another way, then dragging is off and the table says "Sorted by … · Back to order"; when I choose Back to order, then dragging works again
+- Given a table sorted another way, then dragging is off and the table says "Sorted by … · Back to order" (v1.20.4: "Not grouped · Back to order" for a list with no groups); when I choose Back to order, then dragging works again
 - Given a row, when I press Alt+Up or Alt+Down, or choose Move up, Move down, or "Move to…" from its grip, then it moves as a drag would; at its group's edge the keys go on into the next group, but not into a folded one, nor out of a project whose steps show on Projects
 - Given any move, then the page offers Undo, and Undo puts the row back
 - Given a move, when I reload, then the order is the same
@@ -997,6 +997,10 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 - Given a record open in the panel, on its page, or on the phone, when I click its title and change it, then it saves there, with Undo; in the table, a click on a title opens the record
 - Given any field Home shows, when I look for how to change it, then there is one editor, in place, and no dialog also edits it
 - Given I move or clear a date, then the picker asks why, and nothing is saved until there is a why; there is no Save button: a day, Enter, or leaving the picker saves once every part is there. A first date asks no why. "Dec 22", "12/22", and YYYY-MM-DD are taken; with no year, it is the next such day, or the last one for Asked and Started; the message names the year when it is not this one
+- Given an Add row, when I type a name and press Enter, then the record is added with its group's values, the field clears at once and keeps focus for the next name, the new row and the field stay in view unless I have scrolled away, and a message says so, with Undo (a new person, firm, or place has none, since nothing is deleted); leaving the row adds nothing and keeps the text, Escape clears it, and the message names a refused name, which comes back as soon as the field has no other
+- Given a project's steps (its page, its rows on Projects, or its record), an open decision's options, or the places inside a place, then each ends in its own Add row; a project's adds a task or a decision, while it is open
+- Given a view a new record would not be in (Done, Waiting on others, With work), or a search or a filter, then the list has no Add row
+- Given an Add that one row cannot make whole, then a small dialog asks for the name and the one thing missing: a task's or a decision's project, or whether it is a person, a firm, or another kind; its title says for whom a task is, Enter goes to the first empty part, and a refusal shows in it
 - Given I select rows, then a bulk bar offers status, who, due, move to project, and "Merge into…"; given I use it, then every selected row changes in one write, and one Undo puts them all back (deferred: no row selection, bulk bar, or merge until the maintainer asks for them)
 - Given the grid, then the keyboard moves through its cells (deferred: Tab and Enter reach every control; arrow keys through the cells wait until the maintainer asks for them)
 
@@ -1007,6 +1011,8 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 - Given an open task, when I tap its circle once, then it is done
 - Given a row, when I tap it, then its record opens full screen
 - Given a list in Order, then each row that can move has a Move button, whose sheet has Move up and Move down, each with where it lands (v1.20.3, with drag; a phone has no drag)
+- Given a field on a phone, when I tap anywhere in its row, then it is edited: a text in place, and a menu, a list, or a date in a sheet (v1.20.4)
+- Given a group on a phone, then its Add row is a field as on a desktop, and a project's steps have one row for a task and one for a decision (v1.20.4)
 - Given any sub-release, then the phone layout ships with the desktop feature it covers, and no desktop feature is cut or limited to suit the phone (the maintainer's ruling of 2026-12-18)
 
 ### Asking Questions (v1.5.x)

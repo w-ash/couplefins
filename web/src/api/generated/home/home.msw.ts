@@ -30,9 +30,7 @@ import type {
   MoveItemRequest,
   NeedsYouResponse,
   PageCountOut,
-  PartyResponse,
   PickersResponse,
-  PlaceResponse,
   RecordResponse,
   ReorderRequest,
   SetDateRequest,
@@ -99,7 +97,7 @@ export const getGetHistoryMockHandler = (overrideResponse?: HistoryResponse | ((
   }, options)
 }
 
-export const getCreateItemMockHandler = (overrideResponse?: string | ((info: Parameters<HttpResponseResolver<PathParams, CreateItemRequest>>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
+export const getCreateItemMockHandler = (overrideResponse?: WriteResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreateItemRequest>>[0]) => Promise<WriteResponse> | WriteResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, CreateItemRequest>('*/api/v1/home/items', async (info: Parameters<HttpResponseResolver<PathParams, CreateItemRequest>>[0]) => {
 
 
@@ -253,7 +251,7 @@ export const getReopenDecisionMockHandler = (overrideResponse?: string | ((info:
   }, options)
 }
 
-export const getCreatePartyMockHandler = (overrideResponse?: PartyResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreatePartyRequest>>[0]) => Promise<PartyResponse> | PartyResponse), options?: RequestHandlerOptions) => {
+export const getCreatePartyMockHandler = (overrideResponse?: WriteResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreatePartyRequest>>[0]) => Promise<WriteResponse> | WriteResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, CreatePartyRequest>('*/api/v1/home/parties', async (info: Parameters<HttpResponseResolver<PathParams, CreatePartyRequest>>[0]) => {
 
 
@@ -265,7 +263,7 @@ export const getCreatePartyMockHandler = (overrideResponse?: PartyResponse | ((i
   }, options)
 }
 
-export const getUpdatePartyMockHandler = (overrideResponse?: PartyResponse | ((info: Parameters<HttpResponseResolver<{ partyId: string }, UpdatePartyRequest>>[0]) => Promise<PartyResponse> | PartyResponse), options?: RequestHandlerOptions) => {
+export const getUpdatePartyMockHandler = (overrideResponse?: WriteResponse | ((info: Parameters<HttpResponseResolver<{ partyId: string }, UpdatePartyRequest>>[0]) => Promise<WriteResponse> | WriteResponse), options?: RequestHandlerOptions) => {
   return http.patch<{ partyId: string }, UpdatePartyRequest>('*/api/v1/home/parties/:partyId', async (info: Parameters<HttpResponseResolver<{ partyId: string }, UpdatePartyRequest>>[0]) => {
 
 
@@ -277,7 +275,7 @@ export const getUpdatePartyMockHandler = (overrideResponse?: PartyResponse | ((i
   }, options)
 }
 
-export const getCreatePlaceMockHandler = (overrideResponse?: PlaceResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreatePlaceRequest>>[0]) => Promise<PlaceResponse> | PlaceResponse), options?: RequestHandlerOptions) => {
+export const getCreatePlaceMockHandler = (overrideResponse?: WriteResponse | ((info: Parameters<HttpResponseResolver<PathParams, CreatePlaceRequest>>[0]) => Promise<WriteResponse> | WriteResponse), options?: RequestHandlerOptions) => {
   return http.post<PathParams, CreatePlaceRequest>('*/api/v1/home/places', async (info: Parameters<HttpResponseResolver<PathParams, CreatePlaceRequest>>[0]) => {
 
 
@@ -289,7 +287,7 @@ export const getCreatePlaceMockHandler = (overrideResponse?: PlaceResponse | ((i
   }, options)
 }
 
-export const getUpdatePlaceMockHandler = (overrideResponse?: PlaceResponse | ((info: Parameters<HttpResponseResolver<{ placeId: string }, UpdatePlaceRequest>>[0]) => Promise<PlaceResponse> | PlaceResponse), options?: RequestHandlerOptions) => {
+export const getUpdatePlaceMockHandler = (overrideResponse?: WriteResponse | ((info: Parameters<HttpResponseResolver<{ placeId: string }, UpdatePlaceRequest>>[0]) => Promise<WriteResponse> | WriteResponse), options?: RequestHandlerOptions) => {
   return http.patch<{ placeId: string }, UpdatePlaceRequest>('*/api/v1/home/places/:placeId', async (info: Parameters<HttpResponseResolver<{ placeId: string }, UpdatePlaceRequest>>[0]) => {
 
 

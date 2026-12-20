@@ -44,9 +44,11 @@ from src.application.use_cases.home.table import (
     LabelledPicker,
     Link,
     Picker,
+    PickersKey,
     Row,
     Tone,
     Write,
+    WriteRoute,
     progress,
 )
 from src.domain.entities.home import (
@@ -133,6 +135,8 @@ NOBODY: Final = "Nobody yet"
 NO_ONE: Final = "No one"
 NO_PHASE: Final = "No phase"
 NO_PRIORITY: Final = "No priority"
+# The choice of no record to be part of, or to fall back to.
+NONE: Final = "None"
 SET_BY: Final = "Set by"
 _SETTER: Final = "firm_due_set_by_party_id"
 # The places a cell names before it counts the rest.
@@ -363,26 +367,39 @@ def item_cell(s: Sheet, item: Item | None, *, after: bool = False) -> Cell:
     )
 
 
-def menu(field: str, choices: Iterable[Choice]) -> Picker:
-    """A picker of an item's field from a short list."""
+def menu(field: str, choices: Iterable[Choice], route: WriteRoute = "item") -> Picker:
+    """A picker of a field from a short list."""
     return Picker(
-        kind="choice", write=Write(route="item", field=field), choices=tuple(choices)
+        kind="choice", write=Write(route=route, field=field), choices=tuple(choices)
     )
 
 
-def party_picker(write: Write, *, none: bool = True) -> Picker:
-    """A picker of a party, or of no one."""
+def search_picker(
+    write: Write, key: PickersKey, none: str | None, omits: tuple[UUID, ...] = ()
+) -> Picker:
+    """A picker from a list to search, less the records it ``omits``; ``none`` words the
+    choice of none, if it has one."""
     return Picker(
         kind="search",
-        pickers_key="parties",
+        pickers_key=key,
+        omits=omits,
         write=write,
-        choices=(Choice(None, NO_ONE),) if none else (),
+        choices=(Choice(None, none),) if none else (),
     )
 
 
-def text_picker(field: str, *, nullable: bool = False) -> Picker:
+def text_picker(
+    field: str,
+    route: WriteRoute = "item",
+    *,
+    nullable: bool = False,
+    separator: str | None = None,
+) -> Picker:
     return Picker(
-        kind="text", write=Write(route="item", field=field), nullable=nullable
+        kind="text",
+        write=Write(route=route, field=field),
+        nullable=nullable,
+        separator=separator,
     )
 
 
@@ -478,7 +495,9 @@ def title_cell(s: Sheet, item: Item, detail: str | None = None) -> Cell:
 def doer_cell(s: Sheet, item: Item) -> Cell:
     """Who does a task: its doer, with the doer's trade; "Nobody yet" without one."""
     party = s.read.parties.get(item.doer_party_id) if item.doer_party_id else None
-    picker = party_picker(Write(route="item", field="doer_party_id"))
+    picker = search_picker(
+        Write(route="item", field="doer_party_id"), "parties", NO_ONE
+    )
     if party is None:
         return Cell(text=NOBODY, tone=_MUTED, picker=picker)
     return evolve(party_cell(s, party.id, party.trade), picker=picker)
@@ -587,7 +606,7 @@ def set_by_cell(s: Sheet, item: Item) -> Cell:
 
 
 def _setter_picker() -> Picker:
-    return party_picker(Write(route="item", field=_SETTER), none=False)
+    return search_picker(Write(route="item", field=_SETTER), "parties", None)
 
 
 def waits_cell(s: Sheet, item: Item, who: UUID | None) -> Cell:
@@ -633,7 +652,10 @@ def waiting_on_cell(s: Sheet, item: Item) -> Cell:
         also={} if waiting else {"asked_on": s.today.isoformat()},
         also_clear={"asked_on": None, "expect_by": None},
     )
-    return evolve(party_cell(s, item.waiting_on_party_id), picker=party_picker(write))
+    return evolve(
+        party_cell(s, item.waiting_on_party_id),
+        picker=search_picker(write, "parties", NO_ONE),
+    )
 
 
 def wait_day_cell(
@@ -689,9 +711,7 @@ def project_cell(s: Sheet, item: Item) -> Cell:
         return cell
     return evolve(
         cell,
-        picker=Picker(
-            kind="search", pickers_key="projects", write=Write(route="parent")
-        ),
+        picker=search_picker(Write(route="parent"), "projects", None),
     )
 
 
@@ -794,7 +814,7 @@ def priority_cell(project: Item) -> Cell:
         value=project.priority,
         picker=menu(
             "priority",
-            (*_choices(PRIORITY_LABELS), Choice(None, NO_PRIORITY)),
+            (*choices_of(PRIORITY_LABELS), Choice(None, NO_PRIORITY)),
         ),
     )
 
@@ -869,7 +889,7 @@ def pick_cell(decision: Item) -> Cell:
     return Cell(
         text=PICK_LABELS[decision.pick] if decision.pick else None,
         value=decision.pick,
-        picker=menu("pick", _choices(PICK_LABELS)),
+        picker=menu("pick", choices_of(PICK_LABELS)),
     )
 
 
@@ -877,7 +897,7 @@ def fallback_cell(decision: Item, options: Sequence[Item]) -> Cell:
     """The option a decision falls back to, among its ``options``. One with a firm due
     always has one."""
     found = next((o for o in options if o.id == decision.fallback_option_id), None)
-    none = () if decision.firm_due else (Choice(None, "None"),)
+    none = () if decision.firm_due else (Choice(None, NONE),)
     return Cell(
         text=found.title if found else None,
         value=str(found.id) if found else None,
@@ -890,5 +910,5 @@ def fallback_cell(decision: Item, options: Sequence[Item]) -> Cell:
     )
 
 
-def _choices[K: str](labels: Mapping[K, str]) -> list[Choice]:
-    return list(starmap(Choice, labels.items()))
+def choices_of[K: str](labels: Mapping[K, str]) -> tuple[Choice, ...]:
+    return tuple(starmap(Choice, labels.items()))

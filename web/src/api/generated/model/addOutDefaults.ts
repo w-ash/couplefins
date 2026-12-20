@@ -5,4 +5,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type GroupOutAddDefaults = {[key: string]: string | null};
+export type AddOutDefaults = {[key: string]: string | null};

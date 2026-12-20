@@ -23,11 +23,11 @@ import {
   test,
 } from "@playwright/test";
 import {
+  addItem,
   expectInPlace,
   login,
   personId,
   phoneRow,
-  post,
   setupCouple,
   signedIn,
   toast,
@@ -52,7 +52,7 @@ test.beforeAll(async ({ browser }) => {
   await setupCouple();
   alice = await login("Alice");
   const aliceId = await personId(alice, "Alice");
-  const project = await post(alice, "/home/items", {
+  const project = await addItem(alice, {
     why: WHY,
     type: "project",
     title: t("Phone project"),
@@ -60,7 +60,7 @@ test.beforeAll(async ({ browser }) => {
   });
   for (let i = 1; i <= TASKS; i++) {
     tasks.push(
-      await post(alice, "/home/items", {
+      await addItem(alice, {
         why: WHY,
         type: "task",
         title: t(`Task ${pad(i)}`),
@@ -147,6 +147,28 @@ test("phone: a rename in place keeps the record still, and Back returns to the l
   ).toBeVisible();
   await expect(phoneRow(page, t("Task 50 renamed"))).toBeVisible();
   expect(await main().evaluate((el) => el.scrollTop)).toBe(before);
+});
+
+test("phone: an Add in its row at the list's foot, then its Undo", async () => {
+  await page.goto("/home/tasks");
+  const add = page
+    .locator("section", {
+      has: page.getByRole("button", { name: /^Phone project/ }),
+    })
+    .getByRole("textbox", { name: "Add task" });
+  await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const added = t("Added on the phone");
+  await add.fill(added);
+  await add.press("Enter");
+  await expect(toast(page, `${added}: added`)).toBeVisible();
+  await expect(phoneRow(page, added)).toBeVisible();
+  await expect(add).toHaveValue("");
+  await toast(page, `${added}: added`)
+    .locator("..")
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(toast(page, `${added}: undone`)).toBeVisible();
+  await expect(phoneRow(page, added)).toHaveCount(0);
 });
 
 test("phone: a change from another session to a row in view shows in place", async () => {

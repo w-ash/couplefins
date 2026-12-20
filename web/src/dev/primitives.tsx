@@ -948,12 +948,8 @@ export function EmptyRetryScenario() {
           icon={<Inbox />}
           heading="No open tasks"
           action={
-            <Button
-              size="compact"
-              icon={<Plus className="size-4" />}
-              aria-label={W["shell.add_name"]("task")}
-            >
-              {W["shell.add"]}
+            <Button size="compact" icon={<Plus className="size-4" />}>
+              Add task
             </Button>
           }
         />

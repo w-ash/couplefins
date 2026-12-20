@@ -42,9 +42,7 @@ import type {
   MoveItemRequest,
   NeedsYouResponse,
   PageCountOut,
-  PartyResponse,
   PickersResponse,
-  PlaceResponse,
   RecordResponse,
   ReorderRequest,
   SetDateRequest,
@@ -339,9 +337,9 @@ export const getCreateItemUrl = () => {
 /**
  * @summary Create Item
  */
-export const createItem = async (createItemRequest: CreateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+export const createItem = async (createItemRequest: CreateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<WriteResponse> => {
 
-  return customFetch<string>(getCreateItemUrl(),
+  return customFetch<WriteResponse>(getCreateItemUrl(),
   {
     ...options,
     method: 'POST',
@@ -1280,9 +1278,9 @@ export const useReopenDecision = <TError = HTTPValidationError,
 /**
  * @summary Create Party
  */
-export const createParty = async (createPartyRequest: CreatePartyRequest, options?: Parameters<typeof customFetch>[1]): Promise<PartyResponse> => {
+export const createParty = async (createPartyRequest: CreatePartyRequest, options?: Parameters<typeof customFetch>[1]): Promise<WriteResponse> => {
 
-  return customFetch<PartyResponse>(getCreatePartyUrl(),
+  return customFetch<WriteResponse>(getCreatePartyUrl(),
   {
     ...options,
     method: 'POST',
@@ -1352,9 +1350,9 @@ export const useCreateParty = <TError = HTTPValidationError,
  * @summary Update Party
  */
 export const updateParty = async (partyId: string,
-    updatePartyRequest: UpdatePartyRequest, options?: Parameters<typeof customFetch>[1]): Promise<PartyResponse> => {
+    updatePartyRequest: UpdatePartyRequest, options?: Parameters<typeof customFetch>[1]): Promise<WriteResponse> => {
 
-  return customFetch<PartyResponse>(getUpdatePartyUrl(partyId),
+  return customFetch<WriteResponse>(getUpdatePartyUrl(partyId),
   {
     ...options,
     method: 'PATCH',
@@ -1423,9 +1421,9 @@ export const useUpdateParty = <TError = HTTPValidationError,
 /**
  * @summary Create Place
  */
-export const createPlace = async (createPlaceRequest: CreatePlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<PlaceResponse> => {
+export const createPlace = async (createPlaceRequest: CreatePlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<WriteResponse> => {
 
-  return customFetch<PlaceResponse>(getCreatePlaceUrl(),
+  return customFetch<WriteResponse>(getCreatePlaceUrl(),
   {
     ...options,
     method: 'POST',
@@ -1495,9 +1493,9 @@ export const useCreatePlace = <TError = HTTPValidationError,
  * @summary Update Place
  */
 export const updatePlace = async (placeId: string,
-    updatePlaceRequest: UpdatePlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<PlaceResponse> => {
+    updatePlaceRequest: UpdatePlaceRequest, options?: Parameters<typeof customFetch>[1]): Promise<WriteResponse> => {
 
-  return customFetch<PlaceResponse>(getUpdatePlaceUrl(placeId),
+  return customFetch<WriteResponse>(getUpdatePlaceUrl(placeId),
   {
     ...options,
     method: 'PATCH',

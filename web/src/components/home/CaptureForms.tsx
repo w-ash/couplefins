@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDismissCapture, useFileCapture } from "@/api/generated/home/home";
-import type { PickerChoiceOut } from "@/api/generated/model";
+import type { ChoiceOut } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import { Select, TextField } from "@/components/form";
 import { useUndoToast } from "@/components/UndoToast";
@@ -27,9 +27,14 @@ function useHandled(
   });
 }
 
-function Choices({ choices }: { choices: PickerChoiceOut[] }) {
+/** One option per choice of a read. */
+export function Choices({
+  choices,
+}: {
+  choices: Pick<ChoiceOut, "value" | "label">[];
+}) {
   return choices.map((c) => (
-    <option key={c.value} value={c.value}>
+    <option key={c.value} value={c.value ?? ""}>
       {c.label}
     </option>
   ));
@@ -84,7 +89,7 @@ export function FileForm({
             value={projectId}
             onChange={setProjectId}
           >
-            <option value="">{W["file.choose"]}</option>
+            <option value="">{W["form.choose"]}</option>
             <Choices choices={pickers.data?.projects ?? []} />
           </Select>
         </>

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ActionOut } from './actionOut.ts';
+import type { AddOut } from './addOut.ts';
 import type { AvatarOut } from './avatarOut.ts';
 import type { CellOut } from './cellOut.ts';
 import type { Color } from './color.ts';
@@ -13,11 +14,9 @@ import type { FieldOut } from './fieldOut.ts';
 import type { FlagOut } from './flagOut.ts';
 import type { LinkedOut } from './linkedOut.ts';
 import type { OptionOut } from './optionOut.ts';
-import type { PartyFormOut } from './partyFormOut.ts';
 import type { PickerChoiceOut } from './pickerChoiceOut.ts';
 import type { PickerOut } from './pickerOut.ts';
 import type { PickOut } from './pickOut.ts';
-import type { PlaceFormOut } from './placeFormOut.ts';
 import type { RecordKind } from './recordKind.ts';
 import type { RecordListOut } from './recordListOut.ts';
 import type { RecordType } from './recordType.ts';
@@ -27,11 +26,10 @@ import type { TreeOut } from './treeOut.ts';
  * One record for its panel or page (``record.Record``): ``done`` and ``toggle``
  * draw an item's mark (``toggle``: the write that toggles its done state, either
  * way, when the reader may), ``avatar`` a party's or a
- * place's, ``color`` a phase's; ``title_picker`` edits an item's title, and
- * ``notes`` is the field of its notes; ``form`` holds the raw values a party's or a place's form edits;
- * ``blockers`` and ``places`` an item's links, with the record ids LinksForm
+ * place's, ``color`` a phase's; ``title_picker`` edits the title, and
+ * ``notes`` is the field of an item's notes; ``blockers`` and ``places`` an item's links, with the record ids LinksForm
  * ends; ``blocker_choices`` the open items it may come after; ``pick`` a decision's
- * open pick, null when none is open.
+ * open pick, null when none is open, and ``option_adds`` what its options add.
  */
 export interface RecordResponse {
   id: string;
@@ -51,11 +49,11 @@ export interface RecordResponse {
   notes: FieldOut | null;
   lists: RecordListOut[];
   history_count: number;
-  form: PartyFormOut | PlaceFormOut | null;
   blockers: LinkedOut[];
   places: LinkedOut[];
   blocker_choices: PickerChoiceOut[];
   pick: PickOut | null;
   options: OptionOut[];
+  option_adds: AddOut[];
   tree: TreeOut | null;
 }

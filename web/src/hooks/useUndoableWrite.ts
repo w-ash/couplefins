@@ -13,6 +13,9 @@ export type Undoable = {
   words?: string;
 };
 
+/** How a write ended: saved, or not, with the error that refused it. */
+export type Sent = { saved: boolean; error?: unknown };
+
 /** An undo's result in words: undone, changed since, or the error thrown on. */
 export async function undoWords(
   undo: () => Promise<{ undone: boolean }>,
@@ -34,7 +37,9 @@ export async function undoWords(
  * Undo, so the toast and the new content show together. Undo does the same through the
  * write's `undo`. A write that begins closes the toast of the one before. A refused write
  * shows the server's words with no Undo. A second run for a key while one is sent for it
- * does nothing; a run for another key is sent. `run` answers whether its write was saved.
+ * does nothing; a run for another key is sent. `run` answers how its write ended, once
+ * what it saved is drawn. `heard` takes a refusal to show in place of the toast, and
+ * answers whether it did.
  * `sending` holds the values being sent or undone, each until its refetch lands.
  */
 export function useUndoableWrite<V>({
@@ -50,19 +55,22 @@ export function useUndoableWrite<V>({
   subject: (v: V) => string;
   /** What the write changes: a record, or one field of it. */
   key: (v: V) => string;
-}): { run: (v: V) => Promise<boolean>; sending: V[] } {
+}): {
+  run: (v: V, heard?: (error: unknown) => boolean) => Promise<Sent>;
+  sending: V[];
+} {
   const begin = useBeginWrite();
   const invalidate = useInvalidate("home");
   const busy = useRef(new Set<string>());
   const [sending, setSending] = useState<V[]>([]);
 
   const run = useCallback(
-    async (v: V) => {
+    async (v: V, heard?: (error: unknown) => boolean) => {
       const id = key(v);
-      if (busy.current.has(id)) return false;
+      if (busy.current.has(id)) return { saved: false };
       busy.current.add(id);
       const toast = begin();
-      let saved = false;
+      const result: Sent = { saved: false };
       /** Runs `work` with `v` among the values being sent. */
       const sent = async <T>(work: () => Promise<T>): Promise<T> => {
         setSending((all) => [...all, v]);
@@ -75,7 +83,7 @@ export function useUndoableWrite<V>({
       await sent(async () => {
         try {
           const { undo, words: said } = await write(v);
-          saved = true;
+          result.saved = true;
           await invalidate();
           if (said) {
             toast(said);
@@ -96,13 +104,18 @@ export function useUndoableWrite<V>({
             about,
           );
         } catch (error) {
+          result.error = error;
           await invalidate();
-          toast(W["toast.refused"](subject(v), errorText(error, "") || null));
+          if (!heard?.(error)) {
+            toast(W["toast.refused"](subject(v), errorText(error, "") || null));
+          }
         } finally {
           busy.current.delete(id);
         }
       });
-      return saved;
+      // The refetch draws a timer after it lands.
+      if (result.saved) await new Promise((done) => window.setTimeout(done));
+      return result;
     },
     [begin, invalidate, key, subject, words, write],
   );

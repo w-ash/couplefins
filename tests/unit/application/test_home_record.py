@@ -2,27 +2,42 @@
 
 from datetime import UTC, date, datetime
 from typing import Any, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import attrs
 
 from src.application.use_cases.home.cells import Sheet
 from src.application.use_cases.home.reads import read_home
-from src.application.use_cases.home.record import Field, Record, item_record
-from src.application.use_cases.home.table import Cell, Picker
-from src.domain.entities.home import Item, ItemType, Party
+from src.application.use_cases.home.record import (
+    Field,
+    Record,
+    item_record,
+    party_record,
+    place_record,
+)
+from src.application.use_cases.home.table import Add, Ask, Cell, Choice, Picker
+from src.domain.entities.home import Item, ItemStatus, ItemType, Party, Place
 from tests.fixtures.factories import ALICE, BOB, make_item, make_project
 from tests.fixtures.mocks import make_home_uow
 
 NOW = datetime(2026, 12, 17, 9, tzinfo=UTC)
 SUMMIT = Party(id=uuid4(), name="Summit Roofing", kind="firm")
 ROOF = make_project(title="Roof")
+KITCHEN = Place(id=uuid4(), name="Kitchen", other_names=("Galley", "Cook room"))
+SINK = Place(id=uuid4(), name="Sink", part_of_id=KITCHEN.id)
+PLACES = [KITCHEN, SINK]
+
+
+async def _sheet(*items: Item, parties: tuple[Party, ...] = (SUMMIT,)) -> Sheet:
+    uow = make_home_uow(
+        [ALICE, BOB], NOW, items=[ROOF, *items], parties=list(parties), places=PLACES
+    )
+    return Sheet(await read_home(uow, NOW), ALICE.id)
 
 
 async def _record(*items: Item) -> Record:
     """The record of the first item, with the others in the home."""
-    uow = make_home_uow([ALICE, BOB], NOW, items=[ROOF, *items], parties=[SUMMIT])
-    return item_record(Sheet(await read_home(uow, NOW), ALICE.id), items[0], "tasks", 0)
+    return item_record(await _sheet(*items), items[0], "tasks", 0)
 
 
 def _fields(record: Record) -> dict[str, Field]:
@@ -196,8 +211,7 @@ async def test_no_action_edits_a_field() -> None:
     project = make_project(title="Porch")
     for item in (_task(), decision, project):
         record = await _record(item)
-        assert not {"change", "dates"} & {a.key for a in record.actions}
-        assert record.form is None
+        assert {a.key for a in record.actions} <= {"choose", "links"}
         assert record.title_picker is not None
         assert record.title_picker.nullable is False
         assert record.notes is not None
@@ -210,3 +224,164 @@ async def test_an_option_has_only_its_answers() -> None:
     )
     option = make_item(type="option", parent_id=decision.id)
     assert (await _record(option, decision)).actions == ()
+
+
+# -- People, firms, and places -------------------------------------------------------
+
+
+async def test_each_party_and_place_field_names_its_write() -> None:
+    firm = Party(
+        id=uuid4(), name="Alice Oak", kind="person", other_names=("Oak, Inc.", "OF")
+    )
+    s = await _sheet(parties=(SUMMIT, firm))
+    party, place = party_record(s, firm, 0), place_record(s, KITCHEN, 0)
+
+    def writes(record: Record) -> dict[str, tuple[str, str, str | None]]:
+        pickers = {f.key: _picker(f.cell) for f in record.fields}
+        assert record.title_picker is not None
+        pickers["title"] = record.title_picker
+        return {k: (p.kind, p.write.route, p.write.field) for k, p in pickers.items()}
+
+    assert writes(party) == {
+        "title": ("text", "party", "name"),
+        "kind": ("choice", "party", "kind"),
+        "trade": ("text", "party", "trade"),
+        "other_names": ("text", "party", "other_names"),
+        "member_of": ("search", "party", "member_of_id"),
+        "reach_by": ("search", "party", "reach_by_id"),
+        "referred_by": ("search", "party", "referred_by_id"),
+        "license": ("text", "party", "license"),
+        "person": ("choice", "party", "person_id"),
+    }
+    assert writes(place) == {
+        "title": ("text", "place", "name"),
+        "part_of": ("search", "place", "part_of_id"),
+        "other_names": ("text", "place", "other_names"),
+        "area": ("text", "place", "area_key"),
+    }
+    assert not any(f.more for f in (*party.fields, *place.fields))
+    names = _fields(party)["other_names"].cell
+    assert (names.text, names.value) == ("Oak, Inc.; OF", "Oak, Inc.; OF")
+    assert _picker(names).separator == ";"
+    assert party.title_picker is not None
+    assert party.title_picker.nullable is False
+
+
+async def test_a_merged_party_is_not_edited() -> None:
+    old = Party(
+        id=uuid4(), name="Summit", kind="firm", trade="Roofs", merged_into_id=SUMMIT.id
+    )
+    record = party_record(await _sheet(parties=(SUMMIT, old)), old, 0)
+    assert [f.key for f in record.fields] == ["merged_into", "kind", "trade"]
+    assert all(f.cell.picker is None for f in record.fields)
+    assert (record.title_picker, record.actions, record.lists) == (None, (), ())
+
+
+async def test_a_partys_work_ends_with_an_add_that_asks_for_the_project() -> None:
+    task = _task(doer_party_id=SUMMIT.id)
+    member = Party(id=uuid4(), name="Ann", kind="person", member_of_id=SUMMIT.id)
+    s = await _sheet(ROOF, task, parties=(SUMMIT, member))
+    record = party_record(s, SUMMIT, 0)
+    assert record.actions == ()
+    assert [(x.key, x.title) for x in record.lists] == [
+        (str(ROOF.id), "Roof"),
+        ("work", None),
+        ("members", "Members"),
+    ]
+    assert record.lists[1].adds == (
+        Add(
+            label="Add task for Summit Roofing",
+            type="task",
+            defaults={"doer_party_id": str(SUMMIT.id)},
+            ask=Ask(field="parent_id", label="Project", pickers_key="projects"),
+        ),
+    )
+
+
+async def test_a_record_is_not_offered_itself_or_what_is_inside_it() -> None:
+    crew = Party(id=uuid4(), name="Crew", kind="group", member_of_id=SUMMIT.id)
+    ann = Party(id=uuid4(), name="Ann", kind="person", member_of_id=crew.id)
+    s = await _sheet(parties=(SUMMIT, crew, ann))
+
+    def omits(record: Record) -> dict[str, set[UUID]]:
+        pickers = {f.key: f.cell.picker for f in record.fields}
+        return {k: set(p.omits) for k, p in pickers.items() if p and p.pickers_key}
+
+    assert omits(party_record(s, SUMMIT, 0)) == {
+        "member_of": {SUMMIT.id, crew.id, ann.id},
+        "reach_by": {SUMMIT.id},
+        "referred_by": {SUMMIT.id},
+    }
+    assert omits(party_record(s, ann, 0))["member_of"] == {ann.id}
+    assert omits(place_record(s, KITCHEN, 0)) == {"part_of": {KITCHEN.id, SINK.id}}
+
+
+async def test_a_new_record_is_asked_for_by_its_label() -> None:
+    s = await _sheet()
+    [inside] = place_record(s, KITCHEN, 0).lists[0].adds
+    steps = item_record(s, ROOF, "projects", 0).lists[0].adds
+    assert inside.name_label == "Name"
+    assert {a.name_label for a in steps} == {"Title"}
+
+
+async def test_a_closed_projects_record_adds_nothing() -> None:
+    done = attrs.evolve(ROOF, status="done")
+    lists = item_record(await _sheet(done), done, "projects", 0).lists
+    assert not any(x.adds for x in lists)
+
+
+async def test_a_project_adds_tasks_and_decisions() -> None:
+    record = item_record(await _sheet(), ROOF, "projects", 0)
+    [steps] = [x for x in record.lists if x.key == "steps"]
+    here = {"parent_id": str(ROOF.id)}
+    mine = {"owner_person_id": str(ALICE.id), "pick": "one"}
+    assert steps.adds == (
+        Add(label="Add task", type="task", defaults=here),
+        Add(label="Add decision", type="decision", defaults={**mine, **here}),
+    )
+
+
+async def test_only_an_open_decision_adds_options() -> None:
+    async def adds(status: ItemStatus) -> list[str]:
+        decision = make_item(
+            type="decision",
+            parent_id=ROOF.id,
+            pick="one",
+            status=status,
+            owner_person_id=ALICE.id,
+        )
+        return [a.label for a in (await _record(decision)).option_adds]
+
+    assert await adds("open") == await adds("proposed") == ["Add option"]
+    assert await adds("decided") == await adds("final") == await adds("dropped") == []
+    assert (await _record(_task())).option_adds == ()
+
+
+async def test_a_place_with_nothing_inside_still_adds() -> None:
+    s = await _sheet()
+    for place in (SINK, KITCHEN):
+        inside = place_record(s, place, 0).lists[0]
+        assert (inside.key, inside.adds) == (
+            "inside",
+            (
+                Add(
+                    label="Add place",
+                    type="place",
+                    defaults={"part_of_id": str(place.id)},
+                    name_label="Name",
+                ),
+            ),
+        )
+
+
+async def test_is_one_of_us_offers_each_person_and_no() -> None:
+    ann = Party(id=uuid4(), name="Ann", kind="person")
+    ours = attrs.evolve(SUMMIT, person_id=ALICE.id)
+    s = await _sheet(parties=(ann, ours))
+    assert "person" not in _fields(party_record(s, SUMMIT, 0)), "a firm is not one"
+    assert "person" in _fields(party_record(s, ours, 0)), "but it can be cleared"
+    assert _picker(_fields(party_record(s, ann, 0))["person"].cell).choices == (
+        Choice(str(ALICE.id), ALICE.name),
+        Choice(str(BOB.id), BOB.name),
+        Choice(None, "No"),
+    )

@@ -173,13 +173,13 @@ async def _project_with_task(
         json={
             "type": "task",
             "title": "Level the base",
-            "parent_id": project.json(),
+            "parent_id": project.json()["id"],
             "why": "plan",
         },
         auth=auth,
     )
     assert task.status_code == 201, task.text
-    return project.json(), task.json()
+    return project.json()["id"], task.json()["id"]
 
 
 async def _ref(client: AsyncClient, auth: Bearer, title: str) -> str:
@@ -774,7 +774,7 @@ async def _web_item(
         auth=auth,
     )
     assert response.status_code == 201, response.text
-    return response.json()
+    return response.json()["id"]
 
 
 class TestStatusMoves:
@@ -1541,7 +1541,7 @@ async def _legacy_proposal(
         expires_at=datetime(2027, 6, 1, tzinfo=UTC),
         expiring_soon=False,
     )
-    item = await execute_use_case(
+    item, _ = await execute_use_case(
         create_item,
         CreateItemCommand(
             type=type_,

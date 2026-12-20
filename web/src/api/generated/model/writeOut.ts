@@ -7,17 +7,19 @@
 import type { DateKind } from './dateKind.ts';
 import type { WriteOutAlso } from './writeOutAlso.ts';
 import type { WriteOutAlsoClear } from './writeOutAlsoClear.ts';
-import type { WriteOutRoute } from './writeOutRoute.ts';
+import type { WriteRoute } from './writeRoute.ts';
 
 /**
  * The write that saves a cell: ``item`` is PATCH /home/items/{id} with ``field``
  * in ``changes``; ``item_date`` is PUT /home/items/{id}/dates/{date_kind};
- * ``parent`` is POST /home/items/{id}/reorder into the step group of the item picked.
+ * ``parent`` is POST /home/items/{id}/reorder into the step group of the item picked;
+ * ``party`` is PATCH /home/parties/{id}, and ``place`` PATCH /home/places/{id}, with
+ * ``field`` in ``changes``.
  * ``also`` are the values to send with a value, ``also_clear`` those to send with
  * none.
  */
 export interface WriteOut {
-  route: WriteOutRoute;
+  route: WriteRoute;
   field?: string | null;
   date_kind?: DateKind | null;
   also?: WriteOutAlso;

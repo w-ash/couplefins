@@ -1,43 +1,26 @@
-import type {
-  ActionOut,
-  ItemType,
-  PickerChoiceOut,
-  RecordResponse,
-} from "@/api/generated/model";
+import type { ActionOut, RecordResponse } from "@/api/generated/model";
 import { ChooseForm, SettleForm } from "@/components/home/DecisionForms";
-import { ItemForm, type Named } from "@/components/home/ItemForm";
 import { LinksForm } from "@/components/home/LinksForm";
-import { PartyForm, PlaceForm } from "@/components/home/RecordForms";
 import { NotLoaded } from "@/components/PageStates";
 import { useHomePickers } from "@/hooks/useHomePickers";
 
-/** The pickers' choices as a form's list. */
-const named = (choices: PickerChoiceOut[]): Named[] =>
-  choices.map((c) => ({ id: c.value, name: c.label }));
-
-/** Keys that add an item; the action's defaults say which. */
-const ADDS = new Set(["add_step", "add_decision", "add_option", "add_task"]);
-
 /**
- * The dialog body an action opens, from the record read: its `form` (a party's or a
- * place's), `blockers`, `blocker_choices`, `places` and `options`, with the choice lists
- * of the pickers read.
- * With no record it serves a list's Add, whose `defaults.type` says what it makes: an
- * item type, `party` or `place`.
+ * The dialog body an action of a record opens: a decision's choice and what settles it,
+ * and the links, from the record read and the pickers' places.
  */
 export function RecordDialog({
   record,
   action,
-  picked = [],
+  picked,
   onDone,
 }: {
-  record: RecordResponse | null;
+  record: RecordResponse;
   action: ActionOut;
-  picked?: string[];
+  picked: string[];
   onDone: () => void;
 }) {
   const pickers = useHomePickers();
-  if (record && action.key === "choose") {
+  if (action.key === "choose") {
     return (
       <ChooseForm
         decision={{ id: record.id }}
@@ -47,7 +30,7 @@ export function RecordDialog({
       />
     );
   }
-  if (record && (action.key === "confirm" || action.key === "reopen_choice")) {
+  if (action.key === "confirm" || action.key === "reopen_choice") {
     return (
       <SettleForm
         decision={{ id: record.id }}
@@ -56,71 +39,24 @@ export function RecordDialog({
       />
     );
   }
-  const form = record?.form ?? null;
   if (!pickers.data) return <NotLoaded inline />;
-  const { parties, people, places } = pickers.data;
-  const defaults = action.defaults ?? {};
-
-  const changing = action.key === "change";
-  const adding = ADDS.has(action.key) || !record;
-  if (
-    action.key === "add_place" ||
-    (adding && defaults.type === "place") ||
-    (changing && form?.form_kind === "place")
-  ) {
-    const place = changing && form?.form_kind === "place" ? form : null;
-    return (
-      <PlaceForm
-        place={place}
-        places={named(places).filter((p) => p.id !== place?.id)}
-        partOfId={defaults.part_of_id}
-        onDone={onDone}
-      />
-    );
-  }
-  if (
-    (adding && defaults.type === "party") ||
-    (changing && form?.form_kind === "party")
-  ) {
-    return (
-      <PartyForm
-        party={form?.form_kind === "party" ? form : null}
-        kind={defaults.kind}
-        parties={named(parties)}
-        persons={named(people)}
-        onDone={onDone}
-      />
-    );
-  }
-  if (record && action.key === "links") {
-    const placeIds = new Set(record.places.map((p) => p.link.id));
-    return (
-      <LinksForm
-        itemId={record.id}
-        blockers={record.blockers.map((b) => ({
-          id: b.record_id,
-          blockerId: b.link.id,
-          title: b.title,
-        }))}
-        places={record.places.map((p) => ({ id: p.link.id, title: p.title }))}
-        blockerChoices={record.blocker_choices.map((c) => ({
-          id: c.value,
-          title: c.label,
-        }))}
-        placeChoices={places
-          .filter((p) => !placeIds.has(p.value))
-          .map((p) => ({ id: p.value, title: p.label }))}
-        onDone={onDone}
-      />
-    );
-  }
+  const placeIds = new Set(record.places.map((p) => p.link.id));
   return (
-    <ItemForm
-      type={(defaults.type as ItemType | null) ?? undefined}
-      parentId={defaults.parent_id ?? null}
-      defaults={defaults}
-      parties={named(parties)}
-      persons={named(people)}
+    <LinksForm
+      itemId={record.id}
+      blockers={record.blockers.map((b) => ({
+        id: b.record_id,
+        blockerId: b.link.id,
+        title: b.title,
+      }))}
+      places={record.places.map((p) => ({ id: p.link.id, title: p.title }))}
+      blockerChoices={record.blocker_choices.map((c) => ({
+        id: c.value,
+        title: c.label,
+      }))}
+      placeChoices={pickers.data.places
+        .filter((p) => !placeIds.has(p.value))
+        .map((p) => ({ id: p.value, title: p.label }))}
       onDone={onDone}
     />
   );

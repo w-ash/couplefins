@@ -6,9 +6,12 @@ import { INSET_FOCUS } from "@/lib/input-styles";
 import { RecordLinkText } from "./RecordLinkText";
 import type { RecordLink } from "./record";
 
-/** A phone row's box: 56 px, its mark, body and trail 12 px apart; its body is the whole height. */
+/**
+ * A phone row's box: 56 px, its mark, body and trail 12 px apart; its body is the whole
+ * height. Brought into view, it is clear of the tabs and the toast.
+ */
 export const TOUCH_ROW =
-  "flex min-h-14 items-center gap-3 border-b border-border-muted bg-card px-4";
+  "flex min-h-14 scroll-mb-[calc(8.25rem+env(safe-area-inset-bottom))] items-center gap-3 border-b border-border-muted bg-card px-4";
 /** A phone row's mark slot: 44 px, pulled 8 px into the row's padding; none without a mark. */
 export const TOUCH_MARK =
   "-ml-2 flex w-11 shrink-0 justify-center empty:hidden";

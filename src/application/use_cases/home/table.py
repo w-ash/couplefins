@@ -11,6 +11,8 @@ no value for it last, then fall into groups in the group-by's order; the page is
 from that order. Counts cover the whole filtered set; rows are built for the page only.
 A view reorders when its own sort is Order and its own grouping is the spec's
 ``order_group``; its rows drag while the request keeps both.
+Adds show only where the new record would: none in a view that cannot hold it, nor
+while a search or a filter is on.
 A column is sortable when its key is a sort's key. Every word comes from the spec.
 """
 
@@ -45,7 +47,9 @@ type CellKind = Literal[
 # The editors a page has: a short menu, a list to search, a date, and text.
 type PickerKind = Literal["choice", "search", "date", "text"]
 # The /home/pickers lists a picker searches.
-type PickersKey = Literal["parties", "projects"]
+type PickersKey = Literal["parties", "places", "projects"]
+# The writes that save a cell (``Write``).
+type WriteRoute = Literal["item", "item_date", "parent", "party", "place"]
 type LinkKind = Literal[
     "task", "project", "decision", "option", "party", "place", "phase", "review"
 ]
@@ -59,6 +63,8 @@ type CellValue = str | int | None
 # What a row, an entry, or a record is: an item's type, another record's kind, or
 # an agent's write (a change) or run of writes.
 type RecordType = ItemType | Literal["party", "place", "phase"]
+# What a person adds on a page.
+type AddType = ItemType | Literal["party", "place"]
 type RowType = RecordType | Literal["capture", "change", "run"]
 # The group colors the web styles: the chart tokens, then these.
 _ColorValues = Literal[
@@ -91,13 +97,7 @@ type ActionKey = Literal[
     "choose",
     "confirm",
     "reopen_choice",
-    "change",
     "links",
-    "add_step",
-    "add_decision",
-    "add_option",
-    "add_task",
-    "add_place",
     "file",
     "dismiss",
     "undo",
@@ -169,7 +169,6 @@ class PickerChoice:
     label: str
     detail: str | None = None
     kind: str | None = None
-    color: Color | None = None
     avatar: Avatar | None = None
 
 
@@ -184,11 +183,13 @@ class Placement(PickerChoice):
 class Write:
     """The write that saves a cell: ``item`` is PATCH /home/items/{id} with ``field``
     in its changes; ``item_date`` is PUT /home/items/{id}/dates/{date_kind};
-    ``parent`` is POST /home/items/{id}/reorder into the steps of the item picked.
+    ``parent`` is POST /home/items/{id}/reorder into the steps of the item picked;
+    ``party`` is PATCH /home/parties/{id}, and ``place`` PATCH /home/places/{id}, with
+    ``field`` in its changes.
     ``also`` are the values sent with a value, and ``also_clear`` those sent with
     none, for fields that are set and cleared together."""
 
-    route: Literal["item", "item_date", "parent"]
+    route: WriteRoute
     also: Mapping[str, str | None] = field(factory=dict[str, str | None])
     also_clear: Mapping[str, str | None] = field(factory=dict[str, str | None])
     field: str | None = None
@@ -198,21 +199,25 @@ class Write:
 @define(frozen=True, slots=True, kw_only=True)
 class Picker:
     """How a cell is edited. ``choices`` come first, then those of the /home/pickers
-    list ``pickers_key`` names; a choice of no value clears the field. ``nullable`` is
-    whether a date or a text may be cleared. ``why_required`` and ``source_required``
+    list ``pickers_key`` names but those in ``omits``, which the record cannot take; a
+    choice of no value clears the field. ``nullable`` is whether a date or a text may be
+    cleared. ``why_required`` and ``source_required``
     say what the write needs beside the value, and ``source`` is the source stored now.
     ``past`` is a date that has passed: a day typed with no year is the last such day,
-    not the next. ``next`` is what a first value asks next, sent in the same write."""
+    not the next. ``separator`` parts the names of a text that is a list of names.
+    ``next`` is what a first value asks next, sent in the same write."""
 
     kind: PickerKind
     write: Write
     choices: tuple[Choice, ...] = ()
     pickers_key: PickersKey | None = None
+    omits: tuple[UUID, ...] = ()
     nullable: bool = False
     why_required: bool = False
     source_required: bool = False
     source: str | None = None
     past: bool = False
+    separator: str | None = None
     next: LabelledPicker | None = None
 
 
@@ -222,6 +227,30 @@ class LabelledPicker:
 
     label: str
     picker: Picker
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class Ask:
+    """What an Add asks beside the name: the ``field`` it sets, its label, and its
+    choices, or the /home/pickers list ``pickers_key`` names."""
+
+    field: str
+    label: str
+    choices: tuple[Choice, ...] = ()
+    pickers_key: PickersKey | None = None
+
+
+@define(frozen=True, slots=True, kw_only=True)
+class Add:
+    """A record a person adds by its name: a new one of ``type`` with the values
+    ``defaults``. ``name_label`` is the name's label. With ``ask``, the page asks for that
+    too."""
+
+    label: str
+    type: AddType
+    defaults: Mapping[str, str | None] = field(factory=dict[str, str | None])
+    ask: Ask | None = None
+    name_label: str = "Title"
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -347,9 +376,8 @@ def col(  # ruff: ignore[too-many-arguments] (a column has these parts)
 @define(frozen=True, slots=True, kw_only=True)
 class Group:
     """A group of rows. ``count`` covers the whole filtered set, and the groups nested
-    under it; ``color`` is a token the web styles; an Add row shows when ``add_label``
-    is set, and starts from ``add_defaults``. ``reorder_group`` is the group a row
-    dropped on it joins."""
+    under it; ``color`` is a token the web styles; ``adds`` is what its Add row
+    adds. ``reorder_group`` is the group a row dropped on it joins."""
 
     key: str
     label: str
@@ -360,21 +388,24 @@ class Group:
     progress: Progress | None = None
     is_now: bool = False
     folded: bool = False
-    add_label: str | None = None
-    add_defaults: Mapping[str, str | None] = field(factory=dict[str, str | None])
+    adds: tuple[Add, ...] = ()
     reorder_group: OrderGroup | None = None
 
 
 @define(frozen=True, slots=True, kw_only=True)
 class Empty:
+    """The words of an empty list, and what it adds."""
+
     title: str
+    adds: tuple[Add, ...] = ()
 
 
 @define(frozen=True, slots=True, kw_only=True)
 class View[T]:
     """A fixed view: the records it holds, its default sort and group, its columns,
     and its empty words. ``sorts`` and ``groups`` name what it offers; None offers
-    every sort and group-by not kept for some views."""
+    every sort and group-by not kept for some views. ``adds`` is whether it holds a
+    record just added."""
 
     key: str
     label: str
@@ -385,6 +416,7 @@ class View[T]:
     empty: Empty
     sorts: tuple[str, ...] | None = None
     groups: tuple[str, ...] | None = None
+    adds: bool = True
 
 
 @define(frozen=True, slots=True)
@@ -434,7 +466,8 @@ class Filter[T]:
 class ListSpec[T]:
     """A kind's list: its views, sorts, group-bys, and filters, how a record becomes a
     row in a group, and its search text (folded). ``order_group`` is the group-by whose
-    groups hold records in their stored order; None for records with none."""
+    groups hold records in their stored order; None for records with none. ``adds`` is
+    what the list adds where no group shows."""
 
     kind: ListKind
     views: tuple[View[T], ...]
@@ -444,6 +477,7 @@ class ListSpec[T]:
     row: Callable[[T, str], Row]
     search: Callable[[T], str]
     order_group: str | None = None
+    adds: tuple[Add, ...] = ()
 
     def view(self, key: str) -> View[T]:
         return _named(self.views, key, "view")
@@ -683,6 +717,20 @@ def _grouped[T](
     return groups, keyed
 
 
+def _sorted_words[T](
+    spec: ListSpec[T], view: View[T], sort: Sort[T], group_by: GroupBy[T]
+) -> str | None:
+    """What the request sorts or groups by when that is not the view's own (a grouping
+    only in a view that reorders), else None."""
+    if sort.key != view.sort:
+        return f"Sorted by {sort.label}"
+    if not spec.reorders(view) or group_by.key == view.group:
+        return None
+    if group_by.key == NO_GROUP:
+        return "Not grouped"
+    return f"Grouped by {group_by.label}"
+
+
 def run_list[T](
     spec: ListSpec[T], records: Sequence[T], params: ListParams
 ) -> ListRead:
@@ -706,13 +754,10 @@ def run_list[T](
         _sorted(list(filter(_keeps(spec, active), found)), sort),
         narrowed=bool(q) or group_by.key in active,
     )
-    page = keyed[start : start + params.limit]
-    end = start + len(page)
-    sorted_words = None
-    if sort.key != view.sort:
-        sorted_words = f"Sorted by {sort.label}"
-    elif spec.reorders(view) and group_by.key != view.group:
-        sorted_words = f"Grouped by {group_by.label}"
+    end = start + params.limit
+    # A new record shows where it is added: in this view, and not narrowed away.
+    adds = view.adds and not q and not active
+    sorted_words = _sorted_words(spec, view, sort, group_by)
     drags = spec.reorders(view) and sorted_words is None
     return ListRead(
         kind=spec.kind,
@@ -728,10 +773,10 @@ def run_list[T](
             )
             for c in view.columns
         ),
-        groups=tuple(groups),
+        groups=tuple(g if adds else evolve(g, adds=()) for g in groups),
         rows=tuple(
             evolve(row, can_drag=drags and row.reorder_group is not None)
-            for row in (spec.row(r, key) for key, r in page)
+            for row in (spec.row(r, key) for key, r in keyed[start:end])
         ),
         total=len(keyed),
         next_cursor=str(end) if end < len(keyed) else None,
@@ -760,17 +805,19 @@ def run_list[T](
         ),
         reorders=spec.reorders(view),
         sorted_words=sorted_words,
-        empty=NO_MATCHES if q or active else view.empty,
+        empty=NO_MATCHES
+        if q or active
+        else evolve(view.empty, adds=spec.adds if adds else ()),
     )
 
 
-def ungrouped[T](label: str, add_label: str | None = None) -> GroupBy[T]:
+def ungrouped[T](label: str, adds: tuple[Add, ...] = ()) -> GroupBy[T]:
     """No grouping: every row in one group named for the view, with one Add row."""
     return GroupBy(
         key=NO_GROUP,
         label="None",
         of=lambda _r: NO_GROUP,
-        groups=lambda _keys: [Group(key=NO_GROUP, label=label, add_label=add_label)],
+        groups=lambda _keys: [Group(key=NO_GROUP, label=label, adds=adds)],
         keep_empty=True,
     )
 

@@ -135,7 +135,7 @@ const projectNamed = (title: string) =>
 /** The control named `name` in the table, as a selector; the phone's list has no steps. */
 const named = (name: string) =>
   `tr [aria-label="${name}"], ul:has(> li[data-row-id])`;
-export const ProjectsExpanded = () => (
+const expanded = (act?: () => unknown) => () => (
   <Shell
     entries={[`${HOME_ROOT}/projects`]}
     ready={[
@@ -148,8 +148,10 @@ export const ProjectsExpanded = () => (
         ["Roof", "Kitchen"].map(projectNamed),
       )
     }
+    act={act}
   />
 );
+export const ProjectsExpanded = expanded();
 export const HomeDecisions = page("decisions");
 export const HomePeople = page("people");
 export const HomePlaces = page("places");
@@ -185,15 +187,20 @@ export const EditDateWhy = editing(async () => {
     .querySelector<HTMLElement>('[role=dialog] [data-day="2026-12-22"] button')
     ?.click();
 });
-/** Types at the end of the field named `name`. */
+/** Types at the end of the first field named `name`. */
 const typeIn = (name: string, words: string) => () => {
-  const field = document.querySelector<HTMLTextAreaElement>(
-    `textarea[aria-label="${name}"]`,
+  const field = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+    `:is(textarea, input)[aria-label="${name}"]`,
   );
   if (!field) return;
   field.focus({ preventScroll: true });
   field.setSelectionRange(field.value.length, field.value.length);
   document.execCommand("insertText", false, words);
+};
+/** The same, with the field then in the middle of the view. */
+const typeInView = (name: string, words: string) => () => {
+  typeIn(name, words)();
+  document.activeElement?.scrollIntoView({ block: "center" });
 };
 const TITLE = "Book a start date";
 const inPanel = (act: () => unknown) => () => (
@@ -209,6 +216,33 @@ export const PanelDetails = inPanel(pressEach("Show details"));
 const ROOF = `${HOME_ROOT}/projects/${IDS.project}`;
 export const PageEdit = () => (
   <Shell entries={[ROOF]} act={pressEach("Change Priority: Roof")} />
+);
+const NEW_TASK = "Order the drip edge";
+/** A firm open in the panel over the list, its trade being typed. */
+export const PeopleEdit = () => (
+  <Shell
+    entries={panelOver(
+      `${HOME_ROOT}/people`,
+      `${HOME_ROOT}/people/${IDS.firm}`,
+    )}
+    ready={OPEN}
+    act={typeIn("Change Trade: Summit Roofing", " and gutters")}
+  />
+);
+export const TasksAdd = editing(typeIn("Add task", NEW_TASK));
+export const ProjectsAddSteps = expanded(
+  typeIn("Add decision", "Which gutters?"),
+);
+export const PanelAdd = () => (
+  <Shell
+    entries={panelOver(`${HOME_ROOT}/projects`, ROOF)}
+    ready={OPEN}
+    act={typeInView("Add task", NEW_TASK)}
+  />
+);
+/** A list in one group asks for the project. */
+export const AddDialog = () => (
+  <Shell entries={[`${TASKS}?group=none`]} act={pressEach("Add task")} />
 );
 export const RecordPageProject = () => <Shell entries={[ROOF]} />;
 export const RecordPageProjectStepOpen = () => (
@@ -291,4 +325,14 @@ export const PhoneRecordProject = () => (
     entries={from("Projects", `projects/${IDS.project}`)}
     ready={["main h1", ROWS]}
   />
+);
+export const PhoneRecordParty = () => (
+  <Shell
+    entries={from("People and firms", `people/${IDS.firm}`)}
+    ready={["main h1"]}
+  />
+);
+/** The first group's Add row, in the middle of the view. */
+export const PhoneAdd = () => (
+  <Shell entries={[TASKS]} act={typeInView("Add task", NEW_TASK)} />
 );

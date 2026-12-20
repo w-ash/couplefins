@@ -153,7 +153,7 @@ async def agent_create_item(
 ) -> Item:
     """Create an item open, at once."""
     _require_agent(command.ctx)
-    return await create_item(
+    item, _ = await create_item(
         uow,
         CreateItemCommand(
             type=command.type,
@@ -163,6 +163,7 @@ async def agent_create_item(
             fields=agent_item_fields(command.ctx, command.type, command.fields),
         ),
     )
+    return item
 
 
 @define(frozen=True, slots=True)
@@ -303,7 +304,7 @@ async def agent_set_party(
             uow, command.ctx, str(name), cast(PartyKind, kind), changes
         )
     else:
-        saved = await update_party(uow, command.ctx, target.id, changes)
+        saved, _ = await update_party(uow, command.ctx, target.id, changes)
     return AgentRecordResult(
         saved, _linked(parties, saved, PARTY_LINKS), target is None
     )
@@ -377,7 +378,7 @@ async def agent_set_place(
             raise ValidationError("A new place needs a name")
         saved = await create_place(uow, command.ctx, str(name), changes)
     else:
-        saved = await update_place(uow, command.ctx, target.id, changes)
+        saved, _ = await update_place(uow, command.ctx, target.id, changes)
     return AgentRecordResult(saved, _linked(places, saved, PLACE_LINKS), target is None)
 
 

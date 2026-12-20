@@ -12,7 +12,7 @@ import { TableToolbar } from "./TableToolbar";
 const projects = listRead("projects");
 
 /** The projects' table at `url`, and each read of a project's steps it asks for. */
-function setup(url = "/home/projects") {
+function setup(url = "/home/projects", read = projects) {
   const asked: string[] = [];
   server.use(
     http.get("/api/v1/home/tasks", ({ request }) => {
@@ -22,22 +22,20 @@ function setup(url = "/home/projects") {
       return HttpResponse.json(listRead("tasks", { scope: { project } }));
     }),
   );
-  const onAdd = vi.fn();
   const view = render(
     <ListProviders url={url}>
-      <TableToolbar read={projects} kind="projects" page="projects" />
+      <TableToolbar read={read} kind="projects" page="projects" />
       <HomeTable
-        read={projects}
+        read={read}
         kind="projects"
         hrefOf={(link) => `/home/${link.kind}/${link.id}`}
         onOpen={() => {}}
         onAction={() => {}}
-        onAdd={onAdd}
         emptyIcon={null}
       />
     </ListProviders>,
   );
-  return { ...view, asked, onAdd, user: userEvent.setup() };
+  return { ...view, asked, user: userEvent.setup() };
 }
 
 const chevron = (title: string) =>
@@ -65,8 +63,8 @@ describe("a project's steps", () => {
     await screen.findByRole("rowheader", { name: FIRST });
   });
 
-  it("are its open ones after its row, then an Add row that adds a task to it", async () => {
-    const { user, onAdd } = setup();
+  it("are its open ones after its row, then an Add row for a task and a decision in it", async () => {
+    const { user } = setup();
     await user.click(chevron("Roof"));
     const step = await screen.findByRole("rowheader", { name: FIRST });
     const roof = screen.getByRole("rowheader", { name: "Roof" });
@@ -74,10 +72,27 @@ describe("a project's steps", () => {
     expect(
       screen.queryByRole("rowheader", { name: "Get three roof quotes" }),
     ).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Add task" }));
-    expect(onAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ add_defaults: { parent_id: IDS.project } }),
-      "task",
+    const row = screen.getByRole("textbox", { name: "Add task" }).closest("tr");
+    expect(row).toHaveAttribute("data-under", IDS.project);
+    // The second starts on the column after the title's.
+    const cells = [...(row as HTMLTableRowElement).cells];
+    const columns = (step.closest("tr") as HTMLTableRowElement).cells.length;
+    expect(cells.map((c) => c.colSpan)).toEqual([1, 1, columns - 2]);
+    expect(
+      within(cells[2]).getByRole("textbox", { name: "Add decision" }),
+    ).toBeVisible();
+  });
+
+  it("keep both Adds where the title is the one column that shows", async () => {
+    const only = listRead("projects");
+    const columns = only.columns.filter((c) =>
+      ["check", "title"].includes(c.kind),
+    );
+    const { user } = setup("/home/projects", { ...only, columns });
+    await user.click(chevron("Roof"));
+    const task = await screen.findByRole("textbox", { name: "Add task" });
+    expect(task.closest("td")).toContainElement(
+      screen.getByRole("textbox", { name: "Add decision" }),
     );
   });
 

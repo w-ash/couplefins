@@ -189,7 +189,7 @@ test.describe("the table", () => {
     expect((await box(page, "tr[data-row-id]")).height).toBe(44);
     const add = page
       .locator("tbody tr")
-      .filter({ hasText: /^Add task$/ })
+      .filter({ has: page.getByRole("textbox", { name: "Add task" }) })
       .first();
     expect((await add.boundingBox())?.height).toBe(36);
   });

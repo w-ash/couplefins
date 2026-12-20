@@ -4,15 +4,15 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { AddOut } from './addOut.ts';
 import type { Color } from './color.ts';
-import type { GroupOutAddDefaults } from './groupOutAddDefaults.ts';
 import type { OrderGroupBody } from './orderGroupBody.ts';
 import type { ProgressOut } from './progressOut.ts';
 
 /**
  * A group of rows: ``count`` covers the whole filtered set (a page of the Agent
- * changes, there); ``parent_key`` nests it under another; an Add row shows with
- * ``add_label`` and starts from ``add_defaults``; ``reorder_group`` is the group a row
+ * changes, there); ``parent_key`` nests it under another; ``adds`` is
+ * what its Add row adds; ``reorder_group`` is the group a row
  * dropped on it joins.
  */
 export interface GroupOut {
@@ -25,7 +25,6 @@ export interface GroupOut {
   progress: ProgressOut | null;
   is_now: boolean;
   folded: boolean;
-  add_label: string | null;
-  add_defaults: GroupOutAddDefaults;
+  adds: AddOut[];
   reorder_group: OrderGroupBody | null;
 }

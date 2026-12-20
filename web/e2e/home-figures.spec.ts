@@ -22,6 +22,7 @@ import {
 } from "@playwright/test";
 import {
   API,
+  addItem,
   cells,
   DESKTOP,
   login,
@@ -68,7 +69,7 @@ interface Seeded {
 async function seed(tag: string): Promise<Seeded> {
   const t = (title: string) => `${title} (${tag})`;
   const item = (data: Record<string, unknown>) =>
-    post(alice, "/home/items", { why: "Seeded for the test", ...data });
+    addItem(alice, { why: "Seeded for the test", ...data });
   const deck = await item({
     type: "project",
     title: t("Build the deck"),

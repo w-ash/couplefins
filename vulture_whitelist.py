@@ -165,6 +165,7 @@ if TYPE_CHECKING:
     from src.application.use_cases.home.record import OptionLine
     from src.application.use_cases.home.table import (
         Action,
+        Add,
         Column,
         Group,
         ListRead,
@@ -175,15 +176,14 @@ if TYPE_CHECKING:
     from src.interface.api.routes.home_reads import _Words
     from src.interface.api.schemas.home_reads import (
         ActionOut,
+        AddOut,
         ColumnOut,
         GroupOut,
         ListResponse,
         OptionOut,
         PageCountOut,
-        PartyFormOut,
         PickerOut,
         PickersResponse,
-        PlaceFormOut,
         RowOut,
         WriteOut,
     )
@@ -197,6 +197,8 @@ if TYPE_CHECKING:
         read.why_required
         read.source_required
         read.next
+    for read in (Add, AddOut):
+        read.name_label
     for read in (Action, ActionOut):
         read.target_id
         read.defaults
@@ -210,16 +212,11 @@ if TYPE_CHECKING:
         read.grouped
     for read in (PageCount, PageCountOut):
         read.attention
-    for read in (Group, GroupOut):
-        read.add_defaults
     for read in (ListRead, ListResponse):
         read.next_cursor
         read.sorted_words
     for read in (Pickers, PickersResponse):
-        read.priorities
         read.placements
     for read in (OptionLine, OptionOut):
         read.work_words
-    for form in (PartyFormOut, PlaceFormOut):
-        form.form_kind
     _Words.regex  # Starlette matches a path part by it

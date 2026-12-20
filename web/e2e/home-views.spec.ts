@@ -22,6 +22,7 @@ import {
   test,
 } from "@playwright/test";
 import {
+  addItem,
   DESKTOP,
   daysFromNow,
   groupHeader,
@@ -92,7 +93,7 @@ async function seed(width: string): Promise<Seeded> {
     id: string;
   };
   const item = (data: Record<string, unknown>) =>
-    post(alice, "/home/items", { ...WHY, ...data });
+    addItem(alice, { ...WHY, ...data });
   const shed = await item({
     type: "project",
     title: t("Build the shed"),

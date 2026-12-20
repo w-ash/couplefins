@@ -11,7 +11,10 @@ import {
   IDS,
   itemFields,
   ownDateCell,
+  type PartyValues,
+  partyCells,
   partyId,
+  placeCells,
   projectCell,
   projectId,
   statusCell,
@@ -87,6 +90,12 @@ function setup(
   };
 }
 
+/** Part of, for the place with this id. */
+const placePartOf = (id: string) =>
+  placeCells(
+    { name: "Roof", other_names: [], part_of_id: null, area_key: null },
+    id,
+  ).part_of;
 const button = (label: string) =>
   screen.getByRole("button", { name: `Change ${label}: ${TASK.title}` });
 const part = (name: string) => screen.getByRole("textbox", { name });
@@ -100,6 +109,62 @@ const day = (date: string) =>
 describe("Editor", () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("offers none of the records its picker leaves out", async () => {
+    const { user } = setup({ "Part of": placePartOf(IDS.place) });
+    await user.click(button("Part of"));
+    expect(
+      await screen.findByRole("option", { name: /^Whole house/ }),
+    ).toBeVisible();
+    expect(screen.queryByRole("option", { name: /^Roof/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /^Attic/ })).toBeNull();
+  });
+
+  it("a party's and a place's write go to their own routes, with names as a list", async () => {
+    const firm: PartyValues = {
+      name: TASK.title,
+      kind: "firm",
+      trade: null,
+      other_names: ["Oak"],
+      member_of_id: null,
+      reach_by_id: null,
+      referred_by_id: null,
+      license: null,
+      person_id: null,
+    };
+    const names = partyCells(firm, IDS.firm).other_names;
+    const { sent, user } = setup({
+      "Other names": names,
+      Area: placeCells(
+        {
+          name: TASK.title,
+          other_names: [],
+          part_of_id: null,
+          area_key: "exterior",
+        },
+        IDS.place,
+      ).area,
+    });
+    const field = (label: string) => part(`Change ${label}: ${TASK.title}`);
+    await user.type(field("Other names"), ", Inc.; OF {Enter}");
+    await waitFor(() => expect(toast()).toHaveTextContent("Other names saved"));
+    await user.clear(field("Area"));
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(toast()).toHaveTextContent("Area cleared"));
+    const why = "Changed on the Home page";
+    expect(sent).toEqual([
+      {
+        method: "PATCH",
+        path: `/parties/${TASK.id}`,
+        body: { changes: { other_names: ["Oak, Inc.", "OF"] }, why },
+      },
+      {
+        method: "PATCH",
+        path: `/places/${TASK.id}`,
+        body: { changes: { area_key: null }, why },
+      },
+    ]);
   });
 
   it("a pick sends the write the cell names", async () => {

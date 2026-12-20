@@ -7,7 +7,8 @@
 
 /**
  * ``id``: the record written. ``change_id``: the change the undo route takes to undo
- * the write; null when the write changed nothing.
+ * the write; null when the write changed nothing, or is one no undo takes back: a party
+ * or a place added, since nothing is deleted.
  */
 export interface WriteResponse {
   id: string;

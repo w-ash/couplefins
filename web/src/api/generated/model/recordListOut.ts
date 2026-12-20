@@ -4,13 +4,18 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { AddOut } from './addOut.ts';
 import type { ListEntryOut } from './listEntryOut.ts';
 import type { MoreOut } from './moreOut.ts';
 
+/**
+ * A list with no title goes on with the one before it.
+ */
 export interface RecordListOut {
   key: string;
-  title: string;
+  title: string | null;
   entries: ListEntryOut[];
   more: MoreOut | null;
   empty: string | null;
+  adds: AddOut[];
 }

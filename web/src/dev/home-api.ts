@@ -7,16 +7,19 @@
  * that, for a refusal, and for slow writes, through `window.fakeHome` (`FakeHome`).
  */
 import type {
+  AddOut,
   GroupOut,
   ItemStatus,
   ListKind,
   ListResponse,
+  RecordListOut,
   RecordResponse,
   ReorderRequest,
   RowOut,
 } from "@/api/generated/model";
 import { useIdentityStore } from "@/lib/identity";
 import {
+  addToHouse,
   countsRead,
   emptyRead,
   type ListOptions,
@@ -25,14 +28,19 @@ import {
   needsRead,
   newHouse,
   PAGE_SIZE,
+  partyOf,
   placementsRead,
+  placeOf,
+  type Values,
   withValues,
 } from "@/test/home/builders";
-import { IDS, type ItemValues, phaseId, projectId } from "@/test/home/items";
+import { IDS, phaseId, projectId } from "@/test/home/items";
 import {
   decisionRecord,
   historyRead,
+  partyRecord,
   pickersRead,
+  placeRecord,
   projectRecord,
   RECORD_BUILDERS,
   TASK,
@@ -54,11 +62,22 @@ export const house: { nothingNeeded: boolean; empty: string | null } = {
   empty: null,
 };
 
-/** The house's order as the moves since the page loaded leave it. */
+/** The house's records as the moves and Adds since the page loaded leave them. */
 let order = newHouse();
 
-/** The values each item was given since the page loaded, by id. */
-const edits = new Map<string, Partial<ItemValues>>();
+/** The values each record was given since the page loaded, by id. */
+const edits = new Map<string, Values>();
+
+/** What was added since the page loaded, with what each is in and the party that does it. */
+let added: {
+  id: string;
+  type: AddOut["type"];
+  name: string;
+  in: string;
+  doer?: unknown;
+}[] = [];
+/** The ids of the records added so far, undone or not. */
+let made = 0;
 
 /** What a test asks of the house, as `window.fakeHome`. */
 export interface FakeHome {
@@ -67,7 +86,7 @@ export interface FakeHome {
   /** Answers each write only after this many milliseconds. */
   slow: (ms: number) => void;
   /** Another person's change, and the live event that tells of it. */
-  change: (id: string, values: Partial<ItemValues>) => void;
+  change: (id: string, values: Values) => void;
   /** The writes sent, each as its method, its path under Home, and its body. */
   writes: { method: string; path: string; body: Record<string, unknown> }[];
 }
@@ -110,8 +129,10 @@ function listAnswer(kind: string, url: URL): ListResponse {
   }
   const options: ListOptions = {
     projects: order.projects,
-    // The decisions are no tasks of the house.
-    tasks: kind === "decisions" ? undefined : order.tasks,
+    tasks: order.tasks,
+    decisions: order.decisions,
+    parties: order.parties,
+    places: order.places,
     view: p.get("view") ?? undefined,
     q: p.get("q"),
     sort: p.get("sort") ?? undefined,
@@ -156,9 +177,18 @@ const ITEM_RECORDS = {
 } as const;
 type ItemKind = keyof typeof ITEM_RECORDS;
 
-/** An item's record built from its row, where the house has no record of it. */
+/** A record built from its row, where the house has no record of it. */
 function recordOfRow(row: RowOut): RecordResponse {
   const cells = row.cells ?? {};
+  const own = { id: row.id, avatar: cells.title?.avatar ?? null };
+  const alone = { ...own, crumbs: [], lists: [] };
+  if (row.type === "party") {
+    const values = partyOf(row, {});
+    const { lists } = partyRecord(own, values);
+    const adds = lists.filter((l) => l.adds.length > 0);
+    return partyRecord({ ...alone, lists: adds }, values);
+  }
+  if (row.type === "place") return placeRecord(alone, placeOf(row, {}));
   const kind = row.type as ItemKind;
   const day = cells.due?.value as string | undefined;
   return ITEM_RECORDS[kind](
@@ -189,8 +219,51 @@ function recordOfRow(row: RowOut): RecordResponse {
   );
 }
 
-/** The record the path names: one set for it, the house's, else one from its row. */
+/** The record the path names, with what was added to it since. */
 function recordAnswer(path: string): Answer | undefined {
+  const answer = storedAnswer(path);
+  if (typeof answer !== "object") return answer;
+  const mine = added.filter((a) => a.in === answer.id);
+  const entries = (of: typeof added) =>
+    of.map(({ id, type, name }) => ({
+      link: { kind: type, id },
+      title: name,
+      type,
+      done: false,
+      status: null,
+      avatar: null,
+    }));
+  // A party's work is a list for each project.
+  const inList = (list: RecordListOut) =>
+    answer.type === "party"
+      ? added.filter((a) => a.doer === answer.id && a.in === list.key)
+      : list.adds.length > 0
+        ? mine
+        : [];
+  return {
+    ...answer,
+    lists: answer.lists.map((list) => ({
+      ...list,
+      entries: [...list.entries, ...entries(inList(list))],
+    })),
+    options: [
+      ...answer.options,
+      ...mine
+        .filter((a) => a.type === "option")
+        .map(({ id, name }) => ({
+          id,
+          title: name,
+          status: {},
+          fallback: false,
+          work_words: null,
+          actions: [],
+        })),
+    ],
+  };
+}
+
+/** The record the path names: one set for it, the house's, else one from its row. */
+function storedAnswer(path: string): Answer | undefined {
   const id = path.split("/").pop() ?? "";
   const set = answers.get(path);
   const task = order.tasks.find((t) => t.id === id);
@@ -228,8 +301,8 @@ function recordAnswer(path: string): Answer | undefined {
   return row && recordOfRow(withValues(row, values ?? {}));
 }
 
-/** Gives an item these values; answers how to take them back. */
-function give(id: string, values: Partial<ItemValues>): () => void {
+/** Gives a record these values; answers how to take them back. */
+function give(id: string, values: Values): () => void {
   const was = edits.get(id);
   const before = order;
   const own = was?.dates ?? (id === IDS.task ? TASK.dates : {});
@@ -257,10 +330,41 @@ function give(id: string, values: Partial<ItemValues>): () => void {
   };
 }
 
+/** Adds the record the body names; answers as the create route does. */
+function add(path: string, body: Record<string, unknown>) {
+  const type =
+    path === "/parties"
+      ? "party"
+      : path === "/places"
+        ? "place"
+        : (body.type as AddOut["type"]);
+  const name = String(body.title ?? body.name);
+  const { fields, parent_id, kind } = body as {
+    fields?: Record<string, unknown>;
+    parent_id?: string;
+    kind?: string;
+  };
+  const wasOrder = order;
+  const wasAdded = added;
+  made += 1;
+  const id = type === "project" ? projectId(name) : `added-${made}`;
+  order = addToHouse(order, type, id, name, { ...fields, parent_id, kind });
+  const within = parent_id ?? (fields?.part_of_id as string | undefined) ?? "";
+  const doer = fields?.doer_party_id;
+  added = [...added, { id, type, name, in: within, doer }];
+  if (type === "party" || type === "place") return { id, change_id: null };
+  const change_id = changed(() => {
+    order = wasOrder;
+    added = wasAdded;
+  });
+  return { id, change_id };
+}
+
 /**
- * A write: an item's values, one of its dates, or its place is kept, and answers a
- * change whose Undo puts it back, unless a test has the house refuse it. Every other
- * change's Undo is undone, and every other write succeeds as is.
+ * A write: a record's values, an item's date or place, or a new record is kept, and
+ * answers a change whose Undo puts it back (none for a new party or place), unless a
+ * test has the house refuse it. Every other change's Undo is undone, and every other
+ * write succeeds as is.
  */
 async function writeAnswer(url: URL, init?: RequestInit): Promise<Response> {
   const path = url.pathname.replace("/api/v1/home", "");
@@ -270,7 +374,12 @@ async function writeAnswer(url: URL, init?: RequestInit): Promise<Response> {
   >;
   fakeHome.writes.push({ method: init?.method ?? "", path, body });
   if (delay) await new Promise((done) => window.setTimeout(done, delay));
-  const sent = [body.value, ...Object.values((body.changes ?? {}) as object)];
+  const sent = [
+    body.value,
+    body.title,
+    body.name,
+    ...Object.values((body.changes ?? {}) as object),
+  ];
   const words = sent.map((v) => refused.get(String(v))).find(Boolean);
   if (words) {
     return json(422, { error: { code: "VALIDATION_ERROR", message: words } });
@@ -280,8 +389,13 @@ async function writeAnswer(url: URL, init?: RequestInit): Promise<Response> {
     undoable.get(undone[1])?.();
     return json(200, { undone: true });
   }
+  if (path === "/items" || path === "/parties" || path === "/places") {
+    return json(201, add(path, body));
+  }
   const [, id, rest, kind] =
-    path.match(/^\/items\/([^/]+)(?:\/(\w+)(?:\/(\w+))?)?$/) ?? [];
+    path.match(
+      /^\/(?:items|parties|places)\/([^/]+)(?:\/(\w+)(?:\/(\w+))?)?$/,
+    ) ?? [];
   if (id && rest === "reorder") {
     const was = order;
     order = moveInHouse(order, id, body as unknown as ReorderRequest);
@@ -298,7 +412,7 @@ async function writeAnswer(url: URL, init?: RequestInit): Promise<Response> {
     return json(200, { id, change_id });
   }
   if (id && !rest && init?.method === "PATCH") {
-    const change_id = changed(give(id, body.changes as Partial<ItemValues>));
+    const change_id = changed(give(id, body.changes as Values));
     return json(200, { id, change_id });
   }
   return json(200, "ok");

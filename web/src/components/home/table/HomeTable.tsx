@@ -70,13 +70,6 @@ export interface HomeTableProps {
   onAction: (row: RowOut, action: ActionOut) => void;
   /** Whether a row's action is being sent; its control shows it pending. */
   busy?: (row: RowOut, action: ActionOut) => boolean;
-  /**
-   * Opens the page's way to add a record, to a group or (null) from the empty state;
-   * `type` when it is not what the page adds: a step of a project's row.
-   */
-  onAdd?: (group: GroupOut | null, type?: "task") => void;
-  /** What the empty state's Add makes, when the page makes one: "task". */
-  addType?: string;
   /** The page's nav icon, for the empty state. */
   emptyIcon: ReactNode;
   /** The id of the page's heading, which names the table. */
@@ -173,8 +166,6 @@ function LoadedTable({
   onOpen,
   onAction,
   busy = NEVER_BUSY,
-  onAdd,
-  addType,
   emptyIcon,
   labelledBy,
   onLoadMore,
@@ -458,13 +449,7 @@ function LoadedTable({
               <tbody>
                 <tr>
                   <td colSpan={colSpan}>
-                    <ListEmpty
-                      read={read}
-                      icon={emptyIcon}
-                      addType={addType}
-                      onAdd={onAdd}
-                      size="compact"
-                    />
+                    <ListEmpty read={read} icon={emptyIcon} size="compact" />
                   </td>
                 </tr>
               </tbody>
@@ -481,7 +466,6 @@ function LoadedTable({
                 onFold={(g, folded) =>
                   layout.setFolded(read.group, [g], folded)
                 }
-                onAdd={onAdd}
                 groupFoot={groupFoot}
                 moves={moves}
                 drag={drag}
@@ -540,7 +524,6 @@ function Groups({
   bodyId,
   isFolded,
   onFold,
-  onAdd,
   groupFoot,
   moves,
   drag: { dragged, taking },
@@ -557,7 +540,6 @@ function Groups({
   bodyId: string;
   isFolded: (group: GroupOut) => boolean;
   onFold: (group: GroupOut, folded: boolean) => void;
-  onAdd?: HomeTableProps["onAdd"];
   groupFoot?: (group: GroupOut) => ReactNode;
   moves: Moves;
   drag: ReturnType<typeof useRowDrag>;
@@ -590,7 +572,6 @@ function Groups({
             density={density}
             rowProps={rowProps}
             dimmed={row.id === dragged?.id}
-            onAdd={onAdd && ((group) => onAdd(group, "task"))}
             moves={moves}
           />
         )}
@@ -613,10 +594,7 @@ function Groups({
     );
   };
   const addRow = (group: GroupOut, adds: boolean) =>
-    adds &&
-    onAdd && (
-      <AddRow group={group} columns={columns} density={density} onAdd={onAdd} />
-    );
+    adds && <AddRow group={group} columns={columns} density={density} />;
 
   return groups.map(({ group, at, rows, adds, kids }) => {
     const folded = isFolded(group);

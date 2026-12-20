@@ -10,5 +10,6 @@ export type PickersKey = typeof PickersKey[keyof typeof PickersKey];
 
 export const PickersKey = {
   parties: 'parties',
+  places: 'places',
   projects: 'projects',
 } as const;

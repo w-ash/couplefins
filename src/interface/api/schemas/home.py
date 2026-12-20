@@ -28,27 +28,6 @@ from src.interface.api.schemas.types import Response
 # --- Reads ---------------------------------------------------------------
 
 
-class PartyResponse(Response):
-    id: UUID
-    name: str
-    kind: PartyKind
-    other_names: list[str]
-    member_of_id: UUID | None
-    reach_by_id: UUID | None
-    trade: str | None
-    license: str | None
-    referred_by_id: UUID | None
-    person_id: UUID | None
-
-
-class PlaceResponse(Response):
-    id: UUID
-    name: str
-    other_names: list[str]
-    part_of_id: UUID | None
-    area_key: str | None
-
-
 class ChangeResponse(ChangeFields):
     settled_by_person_id: UUID | None
     settled_at: datetime | None
@@ -209,10 +188,19 @@ class ChooseRequest(_Why):
     outcome: str | None = None
 
 
-class PartyFields(BaseModel):
+class _OtherNames(BaseModel):
+    other_names: list[str] | None = None
+
+    @field_validator("other_names")
+    @classmethod
+    def _no_names(cls, names: list[str] | None) -> list[str]:
+        """Null other names are none, which a record stores as an empty list."""
+        return names or []
+
+
+class PartyFields(_OtherNames):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     kind: PartyKind | None = None
-    other_names: list[str] | None = None
     member_of_id: UUID | None = None
     reach_by_id: UUID | None = None
     trade: str | None = None
@@ -231,9 +219,8 @@ class UpdatePartyRequest(_Why):
     changes: PartyFields
 
 
-class PlaceFields(BaseModel):
+class PlaceFields(_OtherNames):
     name: str | None = Field(default=None, min_length=1, max_length=200)
-    other_names: list[str] | None = None
     part_of_id: UUID | None = None
     area_key: str | None = None
 
@@ -249,7 +236,8 @@ class UpdatePlaceRequest(_Why):
 
 class WriteResponse(BaseModel):
     """``id``: the record written. ``change_id``: the change the undo route takes to undo
-    the write; null when the write changed nothing."""
+    the write; null when the write changed nothing, or is one no undo takes back: a party
+    or a place added, since nothing is deleted."""
 
     id: UUID
     change_id: UUID | None

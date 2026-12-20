@@ -57,13 +57,30 @@ describe("the fixture's Tasks read, true to the server", () => {
       ).toBe(true);
     }
     const adds = (group: string) => [
-      ...new Set(listRead("tasks", { group }).groups.map((g) => g.add_label)),
+      ...new Set(
+        listRead("tasks", { group }).groups.map((g) =>
+          g.adds.map((a) => a.label.replace(g.label, "…")).join(),
+        ),
+      ),
     ];
     expect(adds("project")).toEqual(["Add task"]);
-    expect(adds("who")).toEqual(["Add task", null]);
+    expect(adds("who")).toEqual(["Add task for …", ""]);
     expect(adds("none")).toEqual(["Add task"]);
     for (const group of ["phase", "status", "waits"]) {
-      expect(adds(group)).toEqual([null]);
+      expect(adds(group)).toEqual([""]);
+    }
+  });
+
+  it("adds nothing where the new row would not show", () => {
+    for (const options of [
+      { view: "soon" },
+      { view: "done" },
+      { q: "roof" },
+      { filters: { who: ["none"] } },
+    ]) {
+      const read = listRead("tasks", options);
+      expect(read.groups.flatMap((g) => g.adds)).toEqual([]);
+      expect(read.empty.adds).toEqual([]);
     }
   });
 
@@ -117,6 +134,7 @@ describe("the fixture's Tasks read, true to the server", () => {
     for (const [options, words] of [
       [{ sort: "due" }, "Sorted by Due"],
       [{ group: "status" }, "Grouped by Status"],
+      [{ group: "none" }, "Not grouped"],
     ] as const) {
       const read = listRead("tasks", options);
       expect(read.sorted_words).toBe(words);

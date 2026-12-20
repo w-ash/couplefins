@@ -45,7 +45,7 @@ async def _setup(client: AsyncClient) -> tuple[CookieAuth, Bearer, str]:
         json={
             "type": "task",
             "title": "Level the base",
-            "parent_id": project.json(),
+            "parent_id": project.json()["id"],
             "why": "plan",
         },
         auth=auth,

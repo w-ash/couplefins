@@ -67,8 +67,19 @@ export function Editor(props: EditorProps) {
       picker={picker}
       label={label}
       value={String(cell.value ?? "")}
-      className={cn(BOX[frame], "max-md:flex max-md:items-center")}
-      fieldClassName={PAD[frame]}
+      oneLine={frame !== "field"}
+      className={cn(
+        BOX[frame],
+        // The row's height is the line's, so the words and the field share one.
+        frame === "table"
+          ? "leading-(--row-line)"
+          : "max-md:flex max-md:items-center",
+      )}
+      // A table's plain words are muted, and stay so as they are typed.
+      fieldClassName={cn(
+        PAD[frame],
+        frame === "table" && "text-muted-foreground",
+      )}
     >
       {children}
     </TextEditor>
@@ -93,7 +104,7 @@ function LayerEditor({
   const phone = useIsMobile();
   const saving = write.saving(record.id, picker);
   const value = cell.value == null ? null : String(cell.value);
-  const { kind, choices = [], pickers_key: list } = picker;
+  const { kind, choices = [], pickers_key: list, omits = [] } = picker;
   /** Escape closed the layer, so its date is neither saved nor spoken of. */
   const cancelled = useRef(false);
   const calendar = useRef<HTMLDivElement>(null);
@@ -159,7 +170,9 @@ function LayerEditor({
               <PickerSearch
                 choices={(pickers) => [
                   ...choices,
-                  ...(list ? pickers[list] : []),
+                  ...(list ? pickers[list] : []).filter(
+                    (c) => !omits.includes(c.value),
+                  ),
                 ]}
                 value={value}
                 onPick={(choice) => {

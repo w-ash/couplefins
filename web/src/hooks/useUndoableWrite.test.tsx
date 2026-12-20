@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -31,7 +32,9 @@ function Writer({
       <button
         type="button"
         aria-busy={sending.includes("Pour the pad")}
-        onClick={() => void run("Pour the pad").then(onEnd)}
+        onClick={() =>
+          void run("Pour the pad").then((sent) => onEnd?.(sent.saved))
+        }
       >
         Done
       </button>
@@ -193,9 +196,10 @@ describe("useUndoableWrite", () => {
       (saved) => answers.push(saved),
     );
     await run();
+    await waitFor(() => expect(answers).toEqual([true]));
     refuse = true;
     await run();
-    expect(answers).toEqual([true, false]);
+    await waitFor(() => expect(answers).toEqual([true, false]));
   });
 
   it("a write that begins closes the toast, and one that ends under a later one shows no Undo", async () => {

@@ -51,13 +51,16 @@ from src.domain.literals import parse_literal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
-async def create_item(uow: UnitOfWorkProtocol, command: CreateItemCommand) -> Item:
-    """Create an item with a new ref; record a change per field set."""
+async def create_item(
+    uow: UnitOfWorkProtocol, command: CreateItemCommand
+) -> tuple[Item, Change | None]:
+    """Create an item with a new ref; record a change per field set. Return the item
+    and the write's first change, as ``update_item`` does."""
     recorder = ChangeRecorder.start(command.ctx)
     saved = await insert_item(uow, recorder, command)
-    await recorder.save(uow)
+    first = await recorder.save(uow)
     await uow.commit()
-    return saved
+    return saved, first
 
 
 async def update_item(

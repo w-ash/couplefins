@@ -20,6 +20,7 @@ import {
 import { useStableOrder } from "@/hooks/useStableOrder";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
+import { useAskAdd } from "../AddDialog";
 import { rowTitle } from "./cells";
 import type { DrawnList } from "./reorder";
 import { type Moves, PAGE_LIST } from "./useMoves";
@@ -92,7 +93,7 @@ function shownGroups(
   );
   const allLoaded = read.next_cursor === null;
   const adds = (group: GroupOut, last: number) =>
-    !!group.add_label && (allLoaded || last < loaded);
+    group.adds.length > 0 && (allLoaded || last < loaded);
 
   return groups
     .filter((g) => !g.parent_key)
@@ -348,21 +349,18 @@ export function SortedLine({
 
 /**
  * An empty list: the read's words and the page's icon, with Clear search, else Clear
- * filters, else the page's Add where it adds.
+ * filters, else what the list adds.
  */
 export function ListEmpty({
   read,
   icon,
-  addType,
-  onAdd,
   size,
 }: {
   read: ListResponse;
   icon: ReactNode;
-  addType?: string;
-  onAdd?: (group: GroupOut | null) => void;
   size?: "default" | "compact";
 }) {
+  const ask = useAskAdd();
   const [, setQ] = useSearchParam("q");
   const [, setFilters] = useSearchParamList("filter");
   const filtered = read.controls.filters.some((f) => f.active.length > 0);
@@ -380,16 +378,22 @@ export function ListEmpty({
           <Button variant="quiet" onClick={() => setFilters([])}>
             {W["filter.clear"]}
           </Button>
-        ) : addType && onAdd ? (
-          <Button
-            size="compact"
-            icon={<Plus aria-hidden className="size-4" />}
-            aria-label={W["shell.add_name"](addType)}
-            onClick={() => onAdd(null)}
-          >
-            {W["shell.add"]}
-          </Button>
-        ) : undefined
+        ) : (
+          read.empty.adds.length > 0 && (
+            <span className="flex flex-wrap justify-center gap-2">
+              {read.empty.adds.map((add) => (
+                <Button
+                  key={add.label}
+                  size="compact"
+                  icon={<Plus aria-hidden className="size-4" />}
+                  onClick={() => ask(add)}
+                >
+                  {add.label}
+                </Button>
+              ))}
+            </span>
+          )
+        )
       }
     />
   );

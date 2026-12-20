@@ -5,11 +5,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type WriteOutRoute = typeof WriteOutRoute[keyof typeof WriteOutRoute];
+export type WriteRoute = typeof WriteRoute[keyof typeof WriteRoute];
 
 
-export const WriteOutRoute = {
+export const WriteRoute = {
   item: 'item',
   item_date: 'item_date',
   parent: 'parent',
+  party: 'party',
+  place: 'place',
 } as const;

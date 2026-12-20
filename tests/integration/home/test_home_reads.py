@@ -118,8 +118,14 @@ async def test_tasks_read_in_rows_and_cells_worded_on_the_server(house: House) -
     [group] = read["groups"]
     assert (group["label"], group["count"], group["color"]) == ("Roof", 3, "chart-0")
     assert group["meta"] == "Move-in · Must · 1 late"
-    assert group["add_label"] == "Add task"
-    assert group["add_defaults"] == {"parent_id": house.ids["Roof"]}
+    assert group["adds"] == [
+        {
+            "label": "Add task",
+            "name_label": "Title",
+            "type": "task",
+            "defaults": {"parent_id": house.ids["Roof"]},
+        }
+    ]
     rows = _rows(read)
     late = rows["Book a start date"]
     assert (_cell(late, "status")["text"], _cell(late, "status")["tone"]) == (
@@ -186,7 +192,7 @@ async def test_filters_views_and_paging(house: House) -> None:
     assert len(rest["rows"]) == 1
     assert rest["next_cursor"] is None
     searched = await home.get("/tasks", q="zzz")
-    assert searched["empty"] == {"title": "No matches"}
+    assert searched["empty"] == {"title": "No matches", "adds": []}
 
 
 async def test_a_projects_steps_come_in_position_order(house: House) -> None:
@@ -242,7 +248,7 @@ async def test_decisions_name_who_decides(house: House) -> None:
     assert _cell(row, "status")["text"] == "To decide"
     decided = await house.home.get("/decisions", view="decided")
     assert decided["rows"] == []
-    assert decided["empty"] == {"title": "No decisions made"}
+    assert decided["empty"]["title"] == "No decisions made"
 
 
 async def test_parties_and_places(house: House) -> None:
@@ -284,7 +290,8 @@ async def test_captures_offer_file_dismiss_and_undo(house: House) -> None:
 async def test_an_empty_kind_says_so(home: HomeApi) -> None:
     read = await home.get("/tasks")
     assert (read["rows"], read["total"]) == ([], 0)
-    assert read["empty"] == {"title": "No open tasks"}
+    assert read["empty"]["title"] == "No open tasks"
+    assert [a["label"] for a in read["empty"]["adds"]] == ["Add task"]
     review = await home.get("/review")
     assert review["rows"] == []
     assert review["total"] is None
@@ -348,14 +355,13 @@ async def test_projects_nest_priorities_under_phases_to_drag_between(
     phase_id = house.ids["Move-in"]
     groups = {(g["key"], g["parent_key"]): g for g in read["groups"]}
     phase = groups[phase_id, None]
-    assert (phase["add_label"], phase["add_defaults"], phase["reorder_group"]) == (
-        "Add project",
-        {"phase_id": phase_id},
-        None,
-    )
+    assert [(a["label"], a["defaults"]["phase_id"]) for a in phase["adds"]] == [
+        ("Add project", phase_id)
+    ]
+    assert phase["reorder_group"] is None
     must = groups[f"{phase_id}/must", phase_id]
     group = {"kind": "project", "phase_id": phase_id, "priority": "must"}
-    assert (must["add_label"], must["reorder_group"]) == (None, group)
+    assert (must["adds"], must["reorder_group"]) == ([], group)
     [row] = read["rows"]
     assert row["group_key"] == f"{phase_id}/must"
     assert (row["can_drag"], row["reorder_group"]) == (True, group)
@@ -372,7 +378,6 @@ async def test_a_tasks_record(house: House) -> None:
     assert record["status"]["text"] == "Waiting"
     chased = next(a for a in record["actions"] if a["key"] == "chased")
     assert chased["defaults"] == {"asked_on": household_date().isoformat()}
-    assert record["form"] is None, "its fields are edited where they are read"
     waits = next(f for f in record["fields"] if f["key"] == "waits")
     assert waits["cell"]["value"] == house.ids["Summit Roofing"]
     [place] = record["places"]
@@ -401,8 +406,7 @@ async def test_a_projects_record_lists_its_steps(house: House) -> None:
 
 async def test_a_partys_and_a_places_record(house: House) -> None:
     party = await house.home.get(f"/parties/{house.ids['Summit Roofing']}")
-    assert party["form"]["form_kind"] == "party"
-    assert party["form"]["trade"] == "Roofing"
+    assert party["title_picker"]["write"]["route"] == "party"
     work = next(x for x in party["lists"] if x["key"] == house.ids["Roof"])
     assert [e["title"] for e in work["entries"]] == [
         "Book a start date",
@@ -410,7 +414,7 @@ async def test_a_partys_and_a_places_record(house: House) -> None:
     ]
     place = await house.home.get(f"/places/{house.ids['Sink']}")
     assert [c["words"] for c in place["crumbs"]] == ["Kitchen"]
-    assert place["form"]["part_of_id"] == house.ids["Kitchen"]
+    assert place["fields"][0]["cell"]["value"] == house.ids["Kitchen"]
     phase = await house.home.get(f"/phases/{house.ids['Move-in']}")
     assert phase["status"]["text"] == "Now"
 
@@ -451,7 +455,6 @@ async def test_needs_you_and_the_counts_agree(house: House) -> None:
 
 async def test_pickers_offer_each_choice(house: House) -> None:
     pickers = await house.home.get("/pickers")
-    assert [p["label"] for p in pickers["people"]] == ["Alice", "Bob"]
     [party] = pickers["parties"]
     assert (party["label"], party["kind"], party["detail"]) == (
         "Summit Roofing",
@@ -460,13 +463,6 @@ async def test_pickers_offer_each_choice(house: House) -> None:
     )
     assert {p["label"] for p in pickers["places"]} == {"Kitchen", "Sink"}
     assert [p["label"] for p in pickers["projects"]] == ["Roof"]
-    assert [p["color"] for p in pickers["phases"]] == ["chart-0"]
-    assert [p["value"] for p in pickers["priorities"]] == [
-        "must",
-        "should",
-        "could",
-        "wont",
-    ]
     items = {p["label"]: p for p in pickers["items"]}
     assert {"White", "Grey"}.isdisjoint(items), "no option"
     assert (items["Roof"]["detail"], items["Colour"]["detail"]) == (None, "Roof")
@@ -615,14 +611,6 @@ async def test_each_read_sends_every_field_its_schema_requires(house: House) -> 
         (f"/phases/{house.ids['Move-in']}", "RecordResponse"),
     ]:
         _check(schemas, schemas[schema], await home.get(path), path)
-
-
-async def test_a_records_form_names_its_kind(house: House) -> None:
-    for path, kind in [
-        (f"/parties/{house.ids['Summit Roofing']}", "party"),
-        (f"/places/{house.ids['Sink']}", "place"),
-    ]:
-        assert (await house.home.get(path))["form"]["form_kind"] == kind
 
 
 async def test_project_rows_come_in_group_order(house: House) -> None:
@@ -1021,7 +1009,7 @@ async def test_needs_you_sends_no_lead_and_short_words(house: House) -> None:
     assert columns["status"]["drop_rank"] is None
     assert columns["project"]["kind"] == "text"
     searched = await home.get("/needs-you", q="zzz")
-    assert searched["empty"] == {"title": "No matches"}
+    assert searched["empty"] == {"title": "No matches", "adds": []}
 
 
 async def test_needs_you_why_says_only_what_other_cells_do_not(house: House) -> None:
@@ -1134,20 +1122,9 @@ async def test_record_has_one_primary_action_per_kind(house: House) -> None:
         "choose",
         "Choose",
     )
-    project = await actions(f"/projects/{house.ids['Roof']}")
-    assert primary(project) == ("add_step", "Add step")
-    assert project["add_decision"]["defaults"] == {
-        "parent_id": house.ids["Roof"],
-        "type": "decision",
-    }
-    assert primary(await actions(f"/parties/{house.ids['Summit Roofing']}")) == (
-        "change",
-        "Change",
-    )
-    assert primary(await actions(f"/places/{house.ids['Sink']}")) == (
-        "change",
-        "Change",
-    )
+    assert set(await actions(f"/projects/{house.ids['Roof']}")) == {"links"}
+    assert await actions(f"/parties/{house.ids['Summit Roofing']}") == {}
+    assert await actions(f"/places/{house.ids['Sink']}") == {}
     chosen = await home.choose(house.ids["Colour"], house.ids["White"])
     assert chosen.status_code == 200, chosen.text
     settled = await actions(f"/decisions/{house.ids['Colour']}")
@@ -1243,7 +1220,10 @@ async def test_project_scope_lists_open_steps_then_folded_done(house: House) -> 
         (roof, "Open", False),
         ("done", "Done", True),
     ]
-    assert read["groups"][0]["add_label"] == "Add task"
+    assert [a["label"] for a in read["groups"][0]["adds"]] == [
+        "Add task",
+        "Add decision",
+    ]
     assert {
         r["cells"]["title"]["text"]: (r["type"], r["group_key"]) for r in read["rows"]
     } == {

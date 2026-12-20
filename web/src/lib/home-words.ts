@@ -14,6 +14,7 @@ export const W = {
   "date.source": "Source",
   "date.source_placeholder": "Email, call, plan",
   "date.why": "Why",
+  "dialog.add": "Add",
   "dialog.dismiss": "Dismiss",
   "dialog.error": "Could not save",
   "dialog.file": "File",
@@ -22,10 +23,11 @@ export const W = {
   "edit.name": (label: string, title: string) => `Change ${label}: ${title}`,
   "edit.no_match": "No matches",
   "file.as": "File as",
-  "file.choose": "Choose",
   "file.existing": "Existing item",
   "file.new_task": "New task",
   "file.project": "Project",
+  /** A list in a dialog with nothing chosen yet. */
+  "form.choose": "Choose",
   "filter.clear": "Clear filters",
   "filter.none": "Nothing to filter",
   "form.title": "Title",
@@ -116,16 +118,6 @@ export const W = {
   "search.key": "/",
   "search.name": (page: string) => `Search ${page}`,
   "search.placeholder": "Search",
-  "shell.add": "Add",
-  "shell.add_name": (type: string) => `Add ${type}`,
-  /** The `{type}` of a list's Add, by what it makes. */
-  "shell.add_type": {
-    task: "task",
-    project: "project",
-    decision: "decision",
-    party: "person or firm",
-    place: "place",
-  },
   "shell.crumb_name": "Breadcrumb",
   "shell.views_name": "Views",
   "sort_again.button": "Sort again",
@@ -141,6 +133,7 @@ export const W = {
   "table.load_more": "Load more",
   "table.resize_name": (label: string) => `Resize ${label}`,
   "table.resize_value": (width: number) => `${width} pixels`,
+  "toast.added": (title: string) => `${title}: added`,
   "toast.changed_since": (subject: string) =>
     `${subject}: changed since, not undone`,
   "toast.chased": (title: string) => `${title}: chased`,
@@ -155,6 +148,8 @@ export const W = {
   "toast.moved": (title: string) => `${title}: moved`,
   /** The new group in words: a phase and priority, or a project. */
   "toast.moved_group": (title: string, group: string) => `${title}: ${group}`,
+  /** A name typed in an Add row that went away with it. */
+  "toast.not_added": (title: string) => `${title}: not added`,
   "toast.refused": (title: string, message: string | null) =>
     `${title}: ${message ?? "not saved"}`,
   "toast.renamed": (title: string) => `${title}: renamed`,

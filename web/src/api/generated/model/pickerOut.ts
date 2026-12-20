@@ -12,11 +12,12 @@ import type { WriteOut } from './writeOut.ts';
 
 /**
  * How a cell is edited, by one editor per ``kind``. ``choices`` come first, then
- * the /home/pickers list ``pickers_key`` names; a choice with a null value clears the
- * field. ``nullable`` is whether a date or a text may be cleared; ``why_required``
+ * the /home/pickers list ``pickers_key`` names but those in ``omits``, which the
+ * record cannot take; a choice with a null value clears the field. ``nullable`` is whether a date or a text may be cleared; ``why_required``
  * and ``source_required`` say what the write needs beside the value, and ``source`` is
  * the source stored now. ``past`` is a date that has passed: a day typed with no year
- * is the last such day. ``next`` is what to ask with the value, sent in the same
+ * is the last such day. ``separator`` parts the names of a text that is a list of
+ * names: the write takes the list. ``next`` is what to ask with the value, sent in the same
  * write.
  */
 export interface PickerOut {
@@ -24,10 +25,12 @@ export interface PickerOut {
   write: WriteOut;
   choices?: ChoiceOut[];
   pickers_key?: PickersKey | null;
+  omits?: string[];
   nullable?: boolean;
   why_required?: boolean;
   source_required?: boolean;
   source?: string | null;
   past?: boolean;
+  separator?: string | null;
   next?: LabelledPickerOut | null;
 }

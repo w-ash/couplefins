@@ -67,6 +67,7 @@ function serve() {
       return HttpResponse.json(
         listRead("tasks", {
           sort: url.searchParams.get("sort") ?? undefined,
+          group: url.searchParams.get("group") ?? undefined,
           view: url.searchParams.get("view") ?? undefined,
         }),
       );
@@ -239,19 +240,12 @@ describe("HomeShell", () => {
 });
 
 describe("row actions and Add", () => {
-  it("an Add row opens the add form with its group's words", async () => {
-    renderAt("/home/tasks");
-    const [add] = await screen.findAllByRole("button", { name: "Add task" });
-    fireEvent.click(add);
+  it("an Add row that asks opens the dialog over the list", async () => {
+    renderAt("/home/tasks?group=none");
+    fireEvent.click(await screen.findByRole("button", { name: "Add task" }));
     const dialog = await screen.findByRole("dialog", { name: "Add task" });
-    expect(await within(dialog).findByLabelText("Title")).toBeInTheDocument();
-  });
-
-  it("a party's Add row starts the form at its group's kind", async () => {
-    renderAt("/home/people");
-    fireEvent.click(await screen.findByRole("button", { name: "Add person" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add person" });
-    expect(await within(dialog).findByLabelText("Kind")).toHaveValue("person");
+    expect(within(dialog).getByLabelText("Title")).toHaveFocus();
+    expect(within(dialog).getByLabelText("Project")).toBeInTheDocument();
   });
 
   it("File on a capture opens its form, with its words", async () => {
@@ -429,7 +423,7 @@ describe("needsList", () => {
     expect(new Set(read.rows.map((r) => r.group_key))).toEqual(
       new Set(read.groups.map((g) => g.key)),
     );
-    expect(read.groups.every((g) => g.add_label === null)).toBe(true);
+    expect(read.groups.every((g) => g.adds.length === 0)).toBe(true);
   });
 });
 

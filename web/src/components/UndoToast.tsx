@@ -1,6 +1,7 @@
 import { Loader2, X } from "lucide-react";
 import {
   createContext,
+  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -63,8 +64,19 @@ export const useUndoToast = (): Show => useToast().show;
 /** Begins a write, whose result the toast will say. */
 export const useBeginWrite = (): Begin => useToast().begin;
 
-/** Runs the Undo of the toast showing, if it has one, as its key does outside a field. */
-export const useRunUndo = () => useToast().undo;
+/**
+ * The toast's key for a text field, which the shell's leaves alone: Cmd+Z or Ctrl+Z runs
+ * the Undo of the toast showing, if it has one. It answers whether `e` is that key.
+ */
+export function useUndoKey() {
+  const { undo } = useToast();
+  return (e: KeyboardEvent) => {
+    if (e.key !== "z" || !(e.metaKey || e.ctrlKey) || e.shiftKey) return false;
+    e.preventDefault();
+    undo();
+    return true;
+  };
+}
 
 // A fine pointer stands for a keyboard; a phone has neither.
 const HAS_KEYS = window.matchMedia("(pointer: fine)").matches;

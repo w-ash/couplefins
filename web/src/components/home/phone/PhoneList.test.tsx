@@ -15,7 +15,6 @@ type Props = Partial<ComponentProps<typeof PhoneList>>;
 function setup(props: Props = {}) {
   const calls = {
     onAction: vi.fn(),
-    onAdd: vi.fn(),
     onRetry: vi.fn(),
     onLoadMore: vi.fn(),
   };
@@ -25,7 +24,6 @@ function setup(props: Props = {}) {
         read={next.read}
         kind="tasks"
         emptyIcon={<ListChecks />}
-        addType="task"
         {...calls}
         {...next}
       />
@@ -92,15 +90,14 @@ describe("PhoneList", () => {
     );
   });
 
-  it("folds a group under the table's fold key, and an Add row adds to its group", async () => {
-    const { onAdd, user } = setup({ read: house });
+  it("folds a group under the table's fold key, with its Add row in it", async () => {
+    const { user } = setup({ read: house });
     const fold = screen.getByRole("button", { name: /^Roof, \d+/ });
     expect(fold).toHaveAttribute("aria-expanded", "true");
     const roof = screen.getByRole("list", { name: "Roof" });
-    await user.click(within(roof).getByRole("button", { name: "Add task" }));
-    expect(onAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ label: "Roof" }),
-    );
+    expect(
+      within(roof).getByRole("textbox", { name: "Add task" }),
+    ).toBeVisible();
     await user.click(fold);
     expect(fold).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("list", { name: "Roof" })).toBeNull();
@@ -126,12 +123,12 @@ describe("PhoneList", () => {
   });
 
   it("shows an empty list's words with its Add", async () => {
-    const { onAdd, user } = setup({ read: emptyRead(house, "No open tasks") });
+    const { user } = setup({ read: emptyRead(house, "No open tasks") });
     expect(
       screen.getByRole("heading", { name: "No open tasks" }),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Add task" }));
-    expect(onAdd).toHaveBeenCalledWith(null);
+    expect(screen.getByRole("dialog", { name: "Add task" })).toBeVisible();
   });
 
   it("keeps a changed row in place, then Sort again takes the server's order", async () => {

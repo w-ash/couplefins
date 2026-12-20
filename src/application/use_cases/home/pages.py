@@ -21,7 +21,6 @@ from attrs import define, evolve
 
 from src.application.use_cases._shared.home_writes import CAPTURE
 from src.application.use_cases.home.cells import (
-    PRIORITY_LABELS,
     Sheet,
     answers,
     ask_parts,
@@ -55,12 +54,12 @@ from src.application.use_cases.home.lists import (
     decision_spec,
     group_key,
     of_type,
-    phase_color,
     phase_name,
     priority_groups,
     priority_name,
     project_spec,
     status_col,
+    takes_work,
     task_spec,
 )
 from src.application.use_cases.home.reads import read_home
@@ -69,7 +68,7 @@ from src.application.use_cases.home.record_lists import (
     Handled,
     capture_spec,
     capture_title_cell,
-    chain_up,
+    is_inside,
     party_spec,
     party_work,
     place_spec,
@@ -111,13 +110,11 @@ from src.application.use_cases.home.undo import (
 )
 from src.application.use_cases.home.undo_records import RecordsNow
 from src.domain.entities.home import (
-    PRIORITIES,
     UNFINISHED_STATUSES,
     Capture,
     Change,
     Item,
     ItemType,
-    Place,
 )
 from src.domain.exceptions import NotFoundError, ValidationError
 from src.domain.home_order import StepGroup
@@ -169,14 +166,12 @@ def _tasks(s: Sheet, scope: Scope) -> list[Item]:
         tasks = [
             t
             for t in tasks
-            if any(_inside(s, p, scope.place) for p in s.places_of.get(t.id, ()))
+            if any(
+                is_inside(p, scope.place, read.places)
+                for p in s.places_of.get(t.id, ())
+            )
         ]
     return s.in_order(tasks)
-
-
-def _inside(s: Sheet, place: Place, within: UUID) -> bool:
-    """Whether a place is ``within``, or inside it."""
-    return any(p.id == within for p in chain_up(place, s.read.places))
 
 
 def _check_scope(kind: ListKind, scope: Scope) -> None:
@@ -209,11 +204,30 @@ def _list(s: Sheet, kind: ListKind, scope: Scope, params: ListParams) -> ListRea
     match kind:
         case "tasks":
             tasks = _tasks(s, scope)
+            project = s.read.items[scope.project] if scope.project else None
+            party = s.read.parties[scope.party] if scope.party else None
+            # A new task is at no place, and is not a decision's first work. A closed
+            # project and a merged party take none.
+            closed = (
+                scope.place
+                or scope.decision
+                or (project and not takes_work(project))
+                or (party and party.merged_into_id)
+            )
+            within = {
+                field: str(record)
+                for field, record in (
+                    ("parent_id", scope.project),
+                    ("doer_party_id", scope.party),
+                )
+                if record
+            }
             spec = task_spec(
                 s,
                 tasks,
                 in_decision=scope.decision is not None,
-                steps_of=s.read.items[scope.project] if scope.project else None,
+                steps_of=project,
+                within=None if closed else within,
             )
             return run_list(spec, tasks, params)
         case "projects":
@@ -224,7 +238,7 @@ def _list(s: Sheet, kind: ListKind, scope: Scope, params: ListParams) -> ListRea
                 for p in of_type(s, "project")
                 if scope.phase is None or p.phase_id == scope.phase
             ]
-            return run_list(project_spec(s), projects, params)
+            return run_list(project_spec(s, scope.phase), projects, params)
         case "decisions":
             decisions = of_type(s, "decision")
             return run_list(decision_spec(s, decisions), decisions, params)
@@ -562,12 +576,9 @@ async def home_summary(uow: UnitOfWorkProtocol, reader: UUID) -> list[Line]:
 
 @define(frozen=True, slots=True, kw_only=True)
 class Pickers:
-    people: tuple[PickerChoice, ...]
     parties: tuple[PickerChoice, ...]
     places: tuple[PickerChoice, ...]
     projects: tuple[PickerChoice, ...]
-    phases: tuple[PickerChoice, ...]
-    priorities: tuple[PickerChoice, ...]
     items: tuple[PickerChoice, ...]
     placements: tuple[Placement, ...]
 
@@ -600,17 +611,13 @@ def _placements(s: Sheet, projects: Sequence[Item]) -> tuple[Placement, ...]:
 
 
 async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
-    """The choices the Home pickers offer: people, parties with their kind, places,
-    open projects, phases, priorities, the open items that are not options, and the
-    groups an item can be moved to. A blocker's choices are its record's."""
+    """The choices the Home pickers offer: parties with their kind, places, open
+    projects, the open items that are not options, and the groups an item can be moved
+    to. A blocker's choices are its record's."""
     s = Sheet(await read_home(uow), reader)
     read = s.read
     projects = [p for p in of_type(s, "project") if p.status in UNFINISHED_STATUSES]
     return Pickers(
-        people=tuple(
-            PickerChoice(value=str(p), label=s.name(p), avatar=s.person_avatar(p))
-            for p in sorted(read.names, key=s.person_rank.__getitem__)
-        ),
         parties=tuple(
             PickerChoice(
                 value=str(p.id),
@@ -632,13 +639,6 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
             for p in by_name(read.places.values())
         ),
         projects=tuple(PickerChoice(value=str(p.id), label=p.title) for p in projects),
-        phases=tuple(
-            PickerChoice(value=str(p.id), label=p.name, color=phase_color(s, p.id))
-            for p in read.phases
-        ),
-        priorities=tuple(
-            PickerChoice(value=p, label=PRIORITY_LABELS[p]) for p in PRIORITIES
-        ),
         items=open_item_choices(s, lambda i: i.type != "option"),
         placements=_placements(s, projects),
     )

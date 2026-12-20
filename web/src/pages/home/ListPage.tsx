@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { ListKind } from "@/api/generated/model";
-import { MainScroll } from "@/components/home/phone/MainScroll";
+import { MainFoot, MainScroll } from "@/components/home/phone/MainScroll";
 import { PhoneSearch } from "@/components/home/phone/PhoneSearch";
 import {
   LIST_PAGES,
@@ -14,16 +14,7 @@ import { useEditSearchParams } from "@/hooks/useSearchParam";
 import { W } from "@/lib/home-words";
 import { HOME, HOME_ROOT } from "@/lib/navigation";
 import { HomeHeader } from "./HomeHeader";
-import { type AddType, HomeList } from "./HomeList";
-
-/** What each list's Add makes. */
-export const LIST_ADDS: Partial<Record<ListKind, AddType>> = {
-  projects: "project",
-  tasks: "task",
-  decisions: "decision",
-  parties: "party",
-  places: "place",
-};
+import { HomeList } from "./HomeList";
 
 /** The menu entry of the Home page at `to`: its title and icon. */
 export function pageRoute(to: string) {
@@ -83,8 +74,8 @@ export function ListPage({ kind }: { kind: ListKind }) {
         page={label.toLowerCase()}
         labelledBy={headingId}
         emptyIcon={<Icon aria-hidden />}
-        adds={LIST_ADDS[kind]}
       />
+      {phone && <MainFoot />}
     </OpenRecord>
   );
 }

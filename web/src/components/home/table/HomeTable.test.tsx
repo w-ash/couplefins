@@ -31,7 +31,6 @@ function Page({ read, ...props }: Props) {
         hrefOf={(link) => `/home/${link.kind}/${link.id}`}
         onOpen={() => {}}
         onAction={() => {}}
-        onAdd={() => {}}
         emptyIcon={<ListChecks />}
         labelledBy="page-title"
         {...props}
@@ -302,13 +301,13 @@ describe("groups", () => {
     const { user, unmount } = setup({ read: house });
     const roof = foldButton("Roof");
     expect(roof).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByRole("button", { name: "Add task" }).length).toBe(6);
+    expect(screen.getAllByRole("textbox", { name: "Add task" }).length).toBe(6);
     await user.click(roof);
     expect(foldButton("Roof")).toHaveAttribute("aria-expanded", "false");
     expect(
       screen.queryByRole("rowheader", { name: "Book a start date" }),
     ).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Add task" }).length).toBe(5);
+    expect(screen.getAllByRole("textbox", { name: "Add task" }).length).toBe(5);
     expect(stored("folds:tasks")).toEqual({
       [`project:${keyOf("Roof")}`]: true,
     });
@@ -343,7 +342,9 @@ describe("groups", () => {
   it("show no Add row under a group that continues on a page not loaded", () => {
     setup({ read: listRead("tasks", { size: 150, pages: 1 }) });
     // The first page holds ten whole groups; the tenth is complete only once page two shows another.
-    expect(screen.getAllByRole("button", { name: "Add task" })).toHaveLength(9);
+    expect(screen.getAllByRole("textbox", { name: "Add task" })).toHaveLength(
+      9,
+    );
   });
 });
 
@@ -541,18 +542,12 @@ describe("the held order", () => {
 });
 
 describe("states", () => {
-  it("say one line when empty, with the page's Add", () => {
-    setup({
-      read: emptyRead(house, "No open tasks"),
-      addType: "task",
-      onAdd: vi.fn(),
-    });
+  it("say one line when empty, with what the list adds", () => {
+    setup({ read: emptyRead(house, "No open tasks") });
     expect(
       screen.getByRole("heading", { name: "No open tasks" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add task" })).toHaveTextContent(
-      "Add",
-    );
+    expect(screen.getByRole("button", { name: "Add task" })).toBeVisible();
     expect(headers()).toContain("Task");
   });
 

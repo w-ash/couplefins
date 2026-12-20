@@ -13,12 +13,9 @@ import type { PlacementOut } from './placementOut.ts';
  * the groups a project or a step can be moved to.
  */
 export interface PickersResponse {
-  people: PickerChoiceOut[];
   parties: PickerChoiceOut[];
   places: PickerChoiceOut[];
   projects: PickerChoiceOut[];
-  phases: PickerChoiceOut[];
-  priorities: PickerChoiceOut[];
   items: PickerChoiceOut[];
   placements: PlacementOut[];
 }

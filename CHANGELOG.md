@@ -19,7 +19,9 @@ Versions before 1.14.0 predate this file. Their scope is recorded per series in
 - A record has "Show details", with its empty fields that few use: a firm due, a start, a lead time. Notes and what open work waits on always show.
 - A date can be typed as "Dec 22" or "12/22", with a year or without one. With none it is the next such day, or the last one for the day a wait was asked or work started.
 - A date you pick or type and then leave without its why, source, or who set it is not saved, and a message says what is missing.
-- Undo for your own change to a date, a person or firm, or a place.
+- People, firms, and places are edited the same way, with two fields no page could change before: who a person or firm is reached by, and who referred them.
+- Add is a field at the foot of its group: type a name, press Enter, and type the next at once, while the first is sent. Leaving it adds nothing and keeps your text, and Escape clears it. A project's steps add a task or a decision, an open decision adds an option, and a place adds a place inside it.
+- Undo for your own change to a date, a person or firm, or a place, and for an item you add.
 
 ### Changed
 
@@ -27,13 +29,23 @@ Versions before 1.14.0 predate this file. Their scope is recorded per series in
 - Moving or clearing a date asks why in the date's own editor. A first date asks no why.
 - "Chased today" is one press. It also clears an expected day that has passed.
 - A task's record shows its finish date once, as Due.
+- A person's, firm's, or place's record shows every field, set or not. Other names are parted by semicolons wherever they show.
+- "Add step" is "Add task". Where a list is not grouped by project, or people not by kind, a small dialog asks for the name and that one thing.
+- The Add row under Other, on People and firms, says "Add other" and adds one of that kind.
+- A list adds only where the new row would show: not in a view such as Done or With work, nor while a search or a filter is on.
+- On a person's or firm's record, "Add task" is a quiet line at the foot of the work, not a button. Where an Add asks for the project, it says for whom it is.
+- "Is one of us" shows for a person, not for a firm or an agency.
+- The line over an ungrouped list reads "Not grouped · Back to order".
+- History says "Part of" and "Reach by", as the fields do.
 - A record's page shows its facts in even columns, so a change to one moves no other.
 - A title or a lead time the server cannot take is refused in plain words.
 - For agents and the sync job: the change log can hold an undone change of a person's to a date, a party, or a place. `docs/ext-api.md` lists this under "Before and after v1.20.4".
 
 ### Removed
 
-- Change and Dates on a project, task, or decision. No dialog edits a field that is edited in place.
+- Change and Dates on a project, task, or decision, Change on a person, firm, or place, and the long Add forms. No dialog edits a field that is edited in place.
+- An Add row on the list of work at a place: a new task is at no place, so it would not show there. A project that is done or dropped has none either.
+- A record from its own choices for Part of, Reach by, and Referred by, and from Part of whatever is inside it.
 
 ## [1.20.3] - 2026-12-20
 

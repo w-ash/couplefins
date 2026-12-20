@@ -5,13 +5,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AvatarOut } from './avatarOut.ts';
-import type { Color } from './color.ts';
 
 export interface PickerChoiceOut {
   value: string;
   label: string;
   detail: string | null;
   kind: string | null;
-  color: Color | null;
   avatar: AvatarOut | null;
 }

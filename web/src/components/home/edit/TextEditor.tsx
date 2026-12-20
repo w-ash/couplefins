@@ -8,7 +8,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { PickerOut } from "@/api/generated/model";
-import { useRunUndo } from "@/components/UndoToast";
+import { useUndoKey } from "@/components/UndoToast";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { type RecordRef, useRecordWrite } from "../record/useRecordWrite";
@@ -49,6 +49,7 @@ export function TextEditor({
   name = W["edit.name"](label, record.title),
   said = () => W["toast.text_saved"](record.title, label),
   multiline = false,
+  oneLine = false,
   className,
   fieldClassName,
   children,
@@ -64,6 +65,8 @@ export function TextEditor({
   /** The toast's words for a text saved. */
   said?: (text: string) => string;
   multiline?: boolean;
+  /** The field keeps to one line, and runs along it as more is typed. */
+  oneLine?: boolean;
   /** The box's type and place. */
   className?: string;
   /** The field's padding, the same as the words'. */
@@ -71,7 +74,7 @@ export function TextEditor({
   children: ReactNode | ((openAt: (place: number) => void) => ReactNode);
 }) {
   const write = useRecordWrite();
-  const undo = useRunUndo();
+  const undoKey = useUndoKey();
   const saving = write.saving(record.id, picker);
   const field = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -120,13 +123,11 @@ export function TextEditor({
     if (leaving && draft.refused === text) return;
     sent.current = true;
     setDraft({ from, text });
-    const saved = await write.save(record, picker, {
+    const { saved } = await write.save(record, picker, {
       value: blank ? null : next,
       from: from || null,
       said: blank ? W["toast.cleared"](record.title, label) : said(next),
     });
-    // The saved text comes with the refetch, a timer after it has landed.
-    if (saved) await new Promise((done) => window.setTimeout(done));
     // Drawn before another save may go, or one left now would send this text again.
     flushSync(() =>
       saved ? settle() : setDraft({ from, text, refused: text }),
@@ -141,10 +142,8 @@ export function TextEditor({
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
     const typed = draft && draft.text !== draft.from;
-    if (e.key === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !typed) {
-      e.preventDefault();
-      undo();
-    } else if (e.key === "Enter" && (!multiline || e.metaKey || e.ctrlKey)) {
+    if (!typed && undoKey(e)) return;
+    if (e.key === "Enter" && (!multiline || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       void save(false);
     } else if (e.key === "Escape" && typed) {
@@ -201,6 +200,7 @@ export function TextEditor({
         className={cn(
           "absolute inset-0 block size-full resize-none bg-transparent text-foreground outline-none",
           multiline ? "overflow-y-auto" : "overflow-hidden",
+          oneLine && "whitespace-nowrap",
           !open && "opacity-0",
           !open && placed && "pointer-events-none",
           open && saving && "opacity-60",

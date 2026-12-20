@@ -1,14 +1,11 @@
-import { ArrowDownUp, ArrowUpDown, Plus } from "lucide-react";
+import { ArrowDownUp, ArrowUpDown } from "lucide-react";
 import { Fragment, type ReactNode, useId, useRef } from "react";
 import type { GroupOut, ListResponse, RowOut } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { ExpandChevron } from "@/components/ExpandChevron";
+import { AddLines } from "@/components/home/AddField";
 import { EntryMark } from "@/components/home/record/RecordBody";
-import {
-  RecordRow,
-  TOUCH_MARK,
-  TOUCH_ROW,
-} from "@/components/home/record/RecordRow";
+import { RecordRow } from "@/components/home/record/RecordRow";
 import {
   type CellActions,
   CellActionsProvider,
@@ -50,8 +47,6 @@ type PhoneListProps = Pick<
   | "changing"
   | "onAction"
   | "busy"
-  | "onAdd"
-  | "addType"
   | "emptyIcon"
   | "onLoadMore"
   | "loadingMore"
@@ -85,8 +80,6 @@ function LoadedList({
   changing = false,
   onAction,
   busy = NEVER_BUSY,
-  onAdd,
-  addType,
   emptyIcon,
   onLoadMore,
   loadingMore = false,
@@ -119,24 +112,7 @@ function LoadedList({
     return <PhoneRow key={r.id} row={r} moves={moves} />;
   };
   const addRow = (group: GroupOut, adds: boolean) =>
-    adds &&
-    onAdd && (
-      <li className={TOUCH_ROW}>
-        <span className={TOUCH_MARK}>
-          <Plus aria-hidden className="size-5 text-muted-foreground" />
-        </span>
-        <button
-          type="button"
-          onClick={() => onAdd(group)}
-          className={cn(
-            "flex min-w-0 flex-1 items-center self-stretch rounded-sm text-left text-base text-muted-foreground",
-            INSET_FOCUS,
-          )}
-        >
-          <span className="truncate">{group.add_label}</span>
-        </button>
-      </li>
-    );
+    adds && <AddLines adds={group.adds} touch />;
 
   return (
     <CellActionsProvider value={actions}>
@@ -144,8 +120,7 @@ function LoadedList({
         ref={listRef}
         aria-busy={changing || undefined}
         className={cn(
-          // A moved row comes into view clear of the tabs and the toast.
-          "transition-opacity duration-150 [&_li]:scroll-mb-32",
+          "transition-opacity duration-150",
           changing && "opacity-60 delay-150",
         )}
       >
@@ -183,12 +158,7 @@ function LoadedList({
         )}
         {order.rows.length === 0 ? (
           <div className="px-4">
-            <ListEmpty
-              read={read}
-              icon={emptyIcon}
-              addType={addType}
-              onAdd={onAdd}
-            />
+            <ListEmpty read={read} icon={emptyIcon} />
           </div>
         ) : (
           order.groups.map(({ group, at, rows, adds, kids }) => {

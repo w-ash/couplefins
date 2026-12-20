@@ -477,7 +477,7 @@ describe("RecordBody", () => {
     ).toBeTruthy();
     swap(partyRecord());
     await screen.findByRole("heading", { level: 2, name: "Summit Roofing" });
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Notes/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Show details" })).toBeNull();
   });
 
@@ -492,45 +492,78 @@ describe("RecordBody", () => {
     expect(dialog).toHaveTextContent("Standing-seam metal");
   });
 
-  it("opens the add form with the action's defaults", async () => {
+  it("adds a task and a decision at the foot of a project's steps", async () => {
+    const add = projectRecord().lists[0].adds[0];
     setup(() => projectRecord());
-    fireEvent.click(screen.getByRole("button", { name: "Add step" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add step" });
+    const steps = screen.getByRole("heading", { name: "Steps" })
+      .parentElement as HTMLElement;
     expect(
-      await within(dialog).findByRole("textbox", { name: "Title" }),
-    ).toHaveValue("");
+      within(steps)
+        .getAllByRole("textbox")
+        .map((el) => el.getAttribute("aria-label")),
+    ).toEqual(["Add task", "Add decision"]);
+    expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
+    const field = within(steps).getByRole("textbox", { name: "Add task" });
+    fireEvent.change(field, { target: { value: "Seal the vents" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(sent).toEqual(["POST /api/v1/home/items"]));
+    expect(add.defaults).toEqual({ parent_id: IDS.project });
   });
 
-  it("opens PartyForm and PlaceForm from the record read's form", async () => {
+  it("adds an option to an open decision, the first one too", () => {
+    setup(() => decisionRecord({ options: [], pick: null }));
+    const options = screen.getByRole("heading", { name: "Options" })
+      .parentElement as HTMLElement;
+    expect(
+      within(options).getByRole("textbox", { name: "Add option" }),
+    ).toBeVisible();
+  });
+
+  it("adds a place inside a place with none", () => {
+    const [inside] = placeRecord().lists;
+    setup(() => placeRecord({ lists: [{ ...inside, entries: [] }] }));
+    const list = screen.getByRole("heading", { name: "Inside it" })
+      .parentElement as HTMLElement;
+    expect(
+      within(list).getByRole("textbox", { name: "Add place" }),
+    ).toBeVisible();
+  });
+
+  it("a party's work ends with one quiet Add, which asks for the project", async () => {
     setup(() => partyRecord());
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    const party = await screen.findByRole("dialog", { name: "Change" });
+    const name = "Add task for Summit Roofing";
+    const add = screen.getByRole("button", { name });
+    expect(add.closest("section")).not.toContainElement(
+      screen.queryByRole("heading", { name: "Kitchen" }),
+    );
+    expect(add.closest("li")).toBeVisible();
+    fireEvent.click(add);
+    const dialog = await screen.findByRole("dialog", { name });
     expect(
-      await within(party).findByRole("textbox", { name: "Name" }),
-    ).toHaveValue("Summit Roofing");
+      within(dialog).getByRole("combobox", { name: "Project" }),
+    ).toBeVisible();
   });
 
-  it("keeps a comma in another name when the party changes", async () => {
-    const record = partyRecord();
-    if (record.form?.form_kind !== "party") throw new Error("not a party");
-    record.form.other_names = ["Ridgeline, Inc.", "Ridge"];
-    setup(() => record);
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    const party = await screen.findByRole("dialog", { name: "Change" });
-    expect(
-      await within(party).findByRole("textbox", { name: /Other names/ }),
-    ).toHaveValue("Ridgeline, Inc.; Ridge");
-    expect(
-      within(party).getByRole("button", { name: "Save changes" }),
-    ).toBeDisabled();
+  it("a project's steps end with a line for each Add", () => {
+    setup(() => projectRecord());
+    const line = (name: string) =>
+      screen.getByRole("textbox", { name }).closest("li");
+    expect(line("Add task")?.nextElementSibling).toBe(line("Add decision"));
   });
 
-  it("opens PlaceForm with the place it is part of", async () => {
-    setup(() => placeRecord());
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    const place = await screen.findByRole("dialog", { name: "Change" });
+  it("edits a party's fields where they are read, and opens no form", () => {
+    setup(() => partyRecord());
     expect(
-      await within(place).findByRole("combobox", { name: "Part of" }),
-    ).toHaveValue(IDS.house);
+      screen.getByRole("textbox", { name: "Rename: Summit Roofing" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("textbox", {
+        name: "Change Other names: Summit Roofing",
+      }),
+    ).toHaveValue("Summit Roofing and Gutters");
+    expect(
+      screen.getByRole("button", { name: "Change Kind: Summit Roofing" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
   });
 });

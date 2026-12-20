@@ -6,8 +6,8 @@
  */
 
 export interface PlaceFields {
-  name?: string | null;
   other_names?: string[] | null;
+  name?: string | null;
   part_of_id?: string | null;
   area_key?: string | null;
 }

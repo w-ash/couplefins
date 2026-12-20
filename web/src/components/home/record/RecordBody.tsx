@@ -37,6 +37,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { homeLinkClass } from "@/lib/input-styles";
+import { AddLines } from "../AddField";
 import { TitleEditor } from "../edit/Editor";
 import { TextEditor } from "../edit/TextEditor";
 import { LONG_TEXT_BOX, LongText } from "./LongText";
@@ -356,21 +357,23 @@ function RecordFields({
   );
 }
 
-/** A labelled part of the body: notes, a list, the options. */
+/** A part of the body, under its label: notes, a list, the options. */
 function Part({
   title,
   className,
   children,
 }: {
-  title: string;
+  title: string | null;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <section className={className}>
-      <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
-        {title}
-      </h3>
+      {title && (
+        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
+          {title}
+        </h3>
+      )}
       {children}
     </section>
   );
@@ -430,17 +433,17 @@ function RecordList({
   const { more } = list;
   return (
     <Part title={list.title} className={className}>
-      {list.entries.length === 0 ? (
-        list.empty && (
-          <p className="px-1.5 py-2 text-sm text-muted-foreground">
-            {list.empty}
-          </p>
-        )
-      ) : (
+      {list.entries.length === 0 && list.empty && (
+        <p className="px-1.5 py-2 text-sm text-muted-foreground">
+          {list.empty}
+        </p>
+      )}
+      {(list.entries.length > 0 || list.adds.length > 0) && (
         <ul className={cn(touch && "-mx-4")}>
           {list.entries.map((entry) => (
             <RecordRow
               key={entry.link.id}
+              rowId={entry.link.id}
               size={touch ? "touch" : "default"}
               link={entry.link}
               mark={
@@ -456,6 +459,7 @@ function RecordList({
               status={entry.status}
             />
           ))}
+          <AddLines adds={list.adds} touch={touch} />
         </ul>
       )}
       {more && (
@@ -585,7 +589,9 @@ function RecordOptions({
   className?: string;
 }) {
   const group = useId();
-  if (record.options.length === 0) return null;
+  if (record.options.length === 0 && record.option_adds.length === 0) {
+    return null;
+  }
   const input = record.pick
     ? record.pick.value === "any"
       ? "checkbox"
@@ -625,6 +631,7 @@ function RecordOptions({
             <WorkRows work={work} parent={option.id} />
           </Fragment>
         ))}
+        <AddLines adds={record.option_adds} touch={frame === "phone"} />
         <WorkRows work={work} parent={record.id} indent={false} />
       </ul>
     </Part>

@@ -4,6 +4,7 @@
  */
 import type {
   ActionOut,
+  AddOut,
   CellKind,
   CellOut,
   Color,
@@ -26,6 +27,8 @@ import type {
   ViewOut,
 } from "@/api/generated/model";
 import {
+  addItem,
+  addPlace,
   avatarOf,
   BARE,
   dayOfWords,
@@ -37,16 +40,23 @@ import {
   type ItemValues,
   idOf,
   ownerCell,
+  type PartyValues,
   PHASES,
+  type PlaceValues,
+  partyCells,
   partyId,
+  partyName,
   phaseCell,
   phaseId,
+  placeCells,
+  placeId,
   priorityCell,
   projectCell,
   projectId,
   recordId,
   STATES,
   statusCell,
+  stepAdds,
   targetCell,
   type Who,
 } from "./items";
@@ -538,7 +548,6 @@ const MORE_PROJECTS = [
 
 // -- Ids, as the server keys groups and filter values --
 
-const placeId = (name: string) => idOf(6, name);
 const numbered = (at: number) => `task-${String(at + 1).padStart(4, "0")}`;
 
 /** The order's groups, as the server sends them. */
@@ -690,7 +699,19 @@ function valuesOf(spec: {
 }
 
 /** The cells of a row that show the item's stored values, as `values` change them. */
-export function withValues(row: RowOut, values: Partial<ItemValues>): RowOut {
+export function withValues(row: RowOut, values: Values): RowOut {
+  if (row.type === "party") {
+    return {
+      ...row,
+      cells: { ...row.cells, ...partyRow(partyOf(row, values)).cells },
+    };
+  }
+  if (row.type === "place") {
+    return {
+      ...row,
+      cells: { ...row.cells, ...placeRow(placeOf(row, values)).cells },
+    };
+  }
   const was = row.cells ?? {};
   const kind = row.type as "task" | "decision" | "project";
   const v: ItemValues = {
@@ -817,8 +838,7 @@ function group(
     progress: null,
     is_now: false,
     folded: false,
-    add_label: null,
-    add_defaults: {},
+    adds: [],
     reorder_group: null,
     ...more,
   };
@@ -862,6 +882,9 @@ export interface ListOptions {
   tasks?: TaskSpec[];
   /** Projects in place of the house's. */
   projects?: ProjectSpec[];
+  decisions?: DecisionSpec[];
+  parties?: PartySpec[];
+  places?: PlaceSpec[];
   /** The record the read is narrowed to, by its id: a project's steps, a party's work. */
   scope?: { project?: string; party?: string; place?: string; phase?: string };
 }
@@ -1018,8 +1041,18 @@ function byProjectOrder<T>(
   return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
+/** How a list says it is grouped another way than its view. */
+const groupedWords = (label: string) =>
+  label === "None" ? "Not grouped" : `Grouped by ${label}`;
+
 /** The groups of a Tasks read under a grouping, in the server's order. */
-function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
+function taskGroups(
+  groupBy: string,
+  specs: TaskSpec[],
+  /** The values that put a new task in the list, or null where it adds none. */
+  within: Record<string, string> | null,
+  adds: AddOut[],
+): GroupOut[] {
   const count = (key: string) =>
     specs.filter((s) => taskGroupKey(groupBy, s) === key).length;
   switch (groupBy) {
@@ -1057,8 +1090,15 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
         (s) => s.who,
         count,
         (name) => ({
-          add_label: "Add task",
-          add_defaults: { doer_party_id: partyId(name) },
+          adds: within
+            ? [
+                addItem(
+                  "task",
+                  { ...within, doer_party_id: partyId(name) },
+                  name,
+                ),
+              ]
+            : [],
         }),
         "Nobody yet",
       );
@@ -1077,11 +1117,7 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
         "Waits on no one",
       );
     case "none":
-      return [
-        group("none", "Tasks", specs.length, {
-          add_label: "Add task",
-        }),
-      ];
+      return [group("none", "Tasks", specs.length, { adds })];
     case "steps": {
       // The project's open steps in an Open group, with its Add row, then Done folded.
       const title = specs[0]?.project ?? "";
@@ -1089,8 +1125,7 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
       return [
         group(key, "Open", count(key), {
           color: projectColor(title),
-          add_label: "Add task",
-          add_defaults: { parent_id: key },
+          adds: stepAdds(key),
           reorder_group: stepGroup(title),
         }),
         ...(count("done")
@@ -1115,8 +1150,7 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
             ]
               .filter(Boolean)
               .join(" · ") || null,
-          add_label: "Add task",
-          add_defaults: { parent_id: key },
+          adds: within ? [addItem("task", { ...within, parent_id: key })] : [],
           reorder_group: stepGroup(title),
         });
       });
@@ -1187,11 +1221,25 @@ function tasksRead(options: ListOptions): ListResponse {
     sort !== view.sort
       ? `Sorted by ${TASK_SORTS.find((s) => s.key === sort)?.label ?? sort}`
       : reorders && groupBy !== view.group
-        ? `Grouped by ${TASK_GROUP_BYS.find((g) => g.key === groupBy)?.label ?? groupBy}`
+        ? groupedWords(
+            TASK_GROUP_BYS.find((g) => g.key === groupBy)?.label ?? groupBy,
+          )
         : null;
 
   const keyOf = (spec: TaskSpec) => taskGroupKey(groupBy, spec);
-  const groups = taskGroups(groupBy, specs);
+  const { project, party, place } = options.scope ?? {};
+  const within = place
+    ? null
+    : {
+        ...(project && { parent_id: project }),
+        ...(party && { doer_party_id: party }),
+      };
+  const adds = project
+    ? stepAdds(project)
+    : within
+      ? [addItem("task", within, partyName(party))]
+      : [];
+  const groups = taskGroups(groupBy, specs, within, adds);
   // Rows go in group order, as the server sends them, each group in the read's sort.
   const order = new Map(groups.map((g, i) => [g.key, i]));
   const all = sortedBy(
@@ -1313,6 +1361,7 @@ function tasksRead(options: ListOptions): ListResponse {
           : steps
             ? "No steps"
             : "No open tasks",
+      adds,
     },
   };
 }
@@ -1547,7 +1596,11 @@ function projectsRead(options: ListOptions): ListResponse {
       meta: metaOf(cells.status, cells.who, cells.due),
     };
   });
-  const groups = Object.entries(PHASES).flatMap(([name, phase]) => {
+  // A phase's page has its group alone.
+  const shown = Object.entries(PHASES).filter(
+    ([name]) => !phase || phaseId(name) === phase,
+  );
+  const groups = shown.flatMap(([name, phase]) => {
     const mine = all.filter((p) => p.phase === name);
     const done = mine.reduce((s, p) => s + (p.progress?.[0] ?? 0), 0);
     const total = mine.reduce((s, p) => s + (p.progress?.[1] ?? 0), 0);
@@ -1556,8 +1609,7 @@ function projectsRead(options: ListOptions): ListResponse {
       meta: phase.dates || null,
       is_now: name === NOW_PHASE,
       progress: total ? progressOf(done, total) : null,
-      add_label: "Add project",
-      add_defaults: { phase_id: phaseId(name) },
+      adds: [addItem("project", { phase_id: phaseId(name) })],
     });
     return [
       head,
@@ -1644,7 +1696,7 @@ function projectsRead(options: ListOptions): ListResponse {
     },
     reorders: true,
     sorted_words: sortedWords,
-    empty: { title: "No open projects" },
+    empty: { title: "No open projects", adds: [addItem("project")] },
   };
 }
 
@@ -1660,7 +1712,6 @@ export function placementsRead(): PlacementOut[] {
     label,
     detail,
     kind: group.kind,
-    color: null,
     avatar: null,
     group,
   });
@@ -1681,10 +1732,13 @@ export function placementsRead(): PlacementOut[] {
   ];
 }
 
-/** The house's projects and tasks in order, each task with the id it keeps as it moves. */
+/** The house's records in order, each task with the id it keeps as it moves. */
 export interface House {
   projects: ProjectSpec[];
   tasks: TaskSpec[];
+  decisions: DecisionSpec[];
+  parties: PartySpec[];
+  places: PlaceSpec[];
 }
 
 export const newHouse = (): House => ({
@@ -1693,7 +1747,61 @@ export const newHouse = (): House => ({
     ...t,
     id: recordId(t.title, numbered(i)),
   })),
+  decisions: HOUSE_DECISIONS,
+  parties: HOUSE_PARTIES,
+  places: HOUSE_PLACES,
 });
+
+/** The house with a record an Add made, last in its group; `id` is the new one's. */
+export function addToHouse(
+  house: House,
+  type: AddOut["type"],
+  id: string,
+  name: string,
+  values: Record<string, unknown>,
+): House {
+  const { parent_id, phase_id, kind, part_of_id, doer_party_id } =
+    values as Record<string, string | null | undefined>;
+  const project =
+    house.projects.find((p) => projectId(p.title) === parent_id)?.title ?? "";
+  if (type === "party") {
+    const party = { ...NO_PARTY, name, kind: kind as PartyValues["kind"] };
+    return { ...house, parties: [...house.parties, { ...party, id }] };
+  }
+  if (type === "place") {
+    const place = { ...NO_PLACE, name, part_of_id: part_of_id ?? null, id };
+    return { ...house, places: [...house.places, place] };
+  }
+  if (type === "project") {
+    const phase =
+      Object.keys(PHASES).find((p) => phaseId(p) === phase_id) ?? "Later";
+    const made: ProjectSpec = {
+      title: name,
+      status: NOT_STARTED,
+      health: UNKNOWN,
+      who: "Alice",
+      priority: null,
+      phase,
+    };
+    return { ...house, projects: [...house.projects, made] };
+  }
+  const made: TaskSpec = { id, title: name, status: READY, who: null, project };
+  if (type === "decision") {
+    const decision: DecisionSpec = {
+      ...made,
+      type,
+      status: ["To decide", "warning"],
+      who: "Either of us",
+    };
+    return {
+      ...house,
+      tasks: [...house.tasks, decision],
+      decisions: [...house.decisions, decision],
+    };
+  }
+  const who = house.parties.find((p) => partyId(p.name) === doer_party_id);
+  return { ...house, tasks: [...house.tasks, { ...made, who: who?.name }] };
+}
 
 /** The house with an item moved to a group, next to one of its items, else last in it. */
 export function moveInHouse(
@@ -1733,7 +1841,11 @@ export function moveInHouse(
 }
 
 /** The open decisions of the invented house, grouped by project. */
-const HOUSE_DECISIONS: (TaskSpec & { waiting?: number })[] = [
+interface DecisionSpec extends TaskSpec {
+  waiting?: number;
+}
+
+const HOUSE_DECISIONS: DecisionSpec[] = [
   {
     type: "decision",
     project: "Kitchen",
@@ -1771,15 +1883,16 @@ const HOUSE_DECISIONS: (TaskSpec & { waiting?: number })[] = [
 
 /** A Decisions read of the invented house. */
 function decisionsRead(options: ListOptions): ListResponse {
-  const base = tasksRead({ ...options, tasks: HOUSE_DECISIONS });
+  const { decisions = HOUSE_DECISIONS } = options;
+  const base = tasksRead({ ...options, tasks: decisions });
   const rows = base.rows.map((row, i) => {
-    const spec = HOUSE_DECISIONS.find(
-      (d) => d.title === row.cells?.title?.text,
-    );
-    const id = recordId(
-      row.cells?.title?.text ?? "",
-      `decision-${String(i + 1).padStart(4, "0")}`,
-    );
+    const spec = decisions.find((d) => d.title === row.cells?.title?.text);
+    const id =
+      spec?.id ??
+      recordId(
+        row.cells?.title?.text ?? "",
+        `decision-${String(i + 1).padStart(4, "0")}`,
+      );
     return {
       ...row,
       id,
@@ -1821,7 +1934,14 @@ function decisionsRead(options: ListOptions): ListResponse {
       ),
     groups: base.groups.map((g) => ({
       ...g,
-      add_label: g.add_label && "Add decision",
+      adds: g.adds.map(({ defaults }) => {
+        const { doer_party_id: who, ...rest } = defaults ?? {};
+        return addItem(
+          "decision",
+          rest as Record<string, string>,
+          who ? g.label : undefined,
+        );
+      }),
     })),
     controls: {
       ...base.controls,
@@ -1843,14 +1963,71 @@ function decisionsRead(options: ListOptions): ListResponse {
         { key: "all", label: "All", count: 11, sort: "order", group: "status" },
       ],
     },
-    empty: { title: "Nothing to decide" },
+    empty: { title: "Nothing to decide", adds: [addItem("decision")] },
   };
 }
 
-/** A list read of the invented house for a Home table. */
+/** The values of any record a write may set. */
+export type Values = Partial<ItemValues> &
+  Partial<PartyValues> &
+  Partial<PlaceValues>;
+
+const cellValue = (row: RowOut, key: string) =>
+  (row.cells?.[key]?.value as string | undefined) ?? null;
+const namesOf = (text: string | null | undefined) => text?.split("; ") ?? [];
+
+/** The values of a party's row, with those given since. */
+export const partyOf = (row: RowOut, values: Values): PartyValues => ({
+  name: row.cells?.title?.text ?? "",
+  kind: cellValue(row, "kind") as PartyValues["kind"],
+  trade: cellValue(row, "trade"),
+  other_names: namesOf(row.cells?.title?.detail),
+  member_of_id: cellValue(row, "member_of"),
+  reach_by_id: cellValue(row, "reach_by"),
+  referred_by_id: cellValue(row, "referred_by"),
+  license: cellValue(row, "license"),
+  person_id:
+    HOUSE_PARTIES.find((p) => partyId(p.name) === row.id)?.person_id ?? null,
+  ...values,
+});
+/** The values of a place's row, with those given since. */
+export const placeOf = (row: RowOut, values: Values): PlaceValues => ({
+  name: row.cells?.title?.text ?? "",
+  other_names: namesOf(cellValue(row, "other_names")),
+  part_of_id: cellValue(row, "part_of"),
+  area_key: null,
+  ...values,
+});
+
+/** The views a new record cannot be in. */
+const NO_ADDS = new Set([
+  "soon",
+  "waiting",
+  "by_date",
+  "done",
+  "decided",
+  "working",
+  "with_work",
+]);
+
+/** A list read of the invented house for a Home table, its Adds where a new row shows. */
 export function listRead(
   kind: ListResponse["kind"],
   options: ListOptions = {},
+): ListResponse {
+  const read = wholeRead(kind, options);
+  const narrowed = read.q || Object.keys(options.filters ?? {}).length > 0;
+  if (!narrowed && !NO_ADDS.has(options.view ?? read.view)) return read;
+  return {
+    ...read,
+    groups: read.groups.map((g) => ({ ...g, adds: [] })),
+    empty: { ...read.empty, adds: [] },
+  };
+}
+
+function wholeRead(
+  kind: ListResponse["kind"],
+  options: ListOptions,
 ): ListResponse {
   switch (kind) {
     case "projects":
@@ -1858,9 +2035,9 @@ export function listRead(
     case "decisions":
       return decisionsRead(options);
     case "parties":
-      return partiesRead();
+      return partiesRead(options);
     case "places":
-      return placesRead();
+      return placesRead(options);
     case "captures":
       return capturesRead();
     case "review":
@@ -1894,7 +2071,7 @@ export function emptyRead(read: ListResponse, title: string): ListResponse {
       ...read.controls,
       views: read.controls.views.map((v) => ({ ...v, count: 0 })),
     },
-    empty: { title },
+    empty: { title, adds: read.empty.adds },
   };
 }
 
@@ -1977,6 +2154,7 @@ function simpleRead(
     sorts: SortOut[];
     grouped: string[];
     empty: string;
+    adds?: AddOut[];
   },
 ): ListResponse {
   const view = parts.views[0];
@@ -1999,97 +2177,144 @@ function simpleRead(
     },
     reorders: false,
     sorted_words: null,
-    empty: { title: parts.empty },
+    empty: { title: parts.empty, adds: parts.adds ?? [] },
   };
 }
 
 const avatar = (who: Who) => ({ avatar: avatarOf(who) });
 
-/** People and firms of the invented house, grouped by kind. */
-function partiesRead(): ListResponse {
-  const firm = (
-    name: string,
-    trade: string | undefined,
-    work: string | undefined,
-    waits: Words | undefined,
-    projects: string | undefined,
-    other?: string,
-  ): Cells => ({
-    title: { text: name, ...avatar(name), ...(other ? { detail: other } : {}) },
-    kind: "Firm",
-    trade,
-    open_work: work,
-    waits,
-    projects,
-  });
-  const rows = [
-    simpleRow("party", partyId("Alice"), "person", {
-      title: { text: "Alice", ...avatar("Alice") },
-      kind: "Person",
-      open_work: "14",
+/** A person or firm of the house, with what the server works out of its open work. */
+interface PartySpec extends PartyValues {
+  id?: string;
+  work?: { open: string; projects: string; waits?: Words };
+}
+interface PlaceSpec extends PlaceValues {
+  id?: string;
+  work?: { open: string; projects: string; firms?: string };
+}
+
+const NO_PARTY: PartyValues = {
+  name: "",
+  kind: "firm",
+  trade: null,
+  other_names: [],
+  member_of_id: null,
+  reach_by_id: null,
+  referred_by_id: null,
+  license: null,
+  person_id: null,
+};
+const NO_PLACE: PlaceValues = {
+  name: "",
+  other_names: [],
+  part_of_id: null,
+  area_key: null,
+};
+
+const HOUSE_PARTIES: PartySpec[] = [
+  {
+    ...NO_PARTY,
+    name: "Alice",
+    kind: "person",
+    person_id: IDS.alice,
+    work: {
+      open: "14",
       projects: "Insurance fixes, Utilities and accounts, Kitchen +4",
-    }),
-    simpleRow("party", partyId("Bob"), "person", {
-      title: { text: "Bob", ...avatar("Bob") },
-      kind: "Person",
-      open_work: "11",
-      projects: "Roof, Move in, Back fence +2",
-    }),
-    simpleRow(
-      "party",
-      partyId("Summit Roofing"),
-      "firm",
-      firm(
-        "Summit Roofing",
-        "Roofing",
-        "5",
-        late("Book a start date"),
-        "Roof, Gutters, Solar",
-        "Summit Roofing and Gutters",
-      ),
-    ),
-    simpleRow(
-      "party",
-      partyId("Pine Street Plumbing"),
-      "firm",
-      firm(
-        "Pine Street Plumbing",
-        "Plumbing",
-        "1",
-        "Fix the drip under the kitchen sink",
-        "Kitchen",
-      ),
-    ),
-    simpleRow(
-      "party",
-      partyId("Fiberline Internet"),
-      "firm",
-      firm(
-        "Fiberline Internet",
-        undefined,
-        "1",
-        "Set up internet",
-        "Utilities and accounts",
-      ),
-    ),
-    simpleRow("party", partyId("City building office"), "agency", {
-      ...firm(
-        "City building office, permits and inspections desk at the county annex",
-        "Permits and inspections",
-        "2",
-        undefined,
-        "Roof, Insurance fixes",
-      ),
-      kind: "Agency",
-    }),
-    simpleRow("party", partyId("Mail reader"), "agent", {
-      title: {
-        text: "Mail reader",
-        avatar: { initials: "M", tone: "agent" },
+    },
+  },
+  {
+    ...NO_PARTY,
+    name: "Bob",
+    kind: "person",
+    person_id: IDS.bob,
+    work: { open: "11", projects: "Roof, Move in, Back fence +2" },
+  },
+  {
+    ...NO_PARTY,
+    name: "Summit Roofing",
+    trade: "Roofing",
+    other_names: ["Summit Roofing and Gutters"],
+    work: {
+      open: "5",
+      waits: late("Book a start date"),
+      projects: "Roof, Gutters, Solar",
+    },
+  },
+  {
+    ...NO_PARTY,
+    name: "Pine Street Plumbing",
+    trade: "Plumbing",
+    work: {
+      open: "1",
+      waits: "Fix the drip under the kitchen sink",
+      projects: "Kitchen",
+    },
+  },
+  {
+    ...NO_PARTY,
+    name: "Fiberline Internet",
+    work: {
+      open: "1",
+      waits: "Set up internet",
+      projects: "Utilities and accounts",
+    },
+  },
+  {
+    ...NO_PARTY,
+    name: "City building office, permits and inspections desk at the county annex",
+    id: partyId("City building office"),
+    kind: "agency",
+    trade: "Permits and inspections",
+    work: { open: "2", projects: "Roof, Insurance fixes" },
+  },
+  {
+    ...NO_PARTY,
+    name: "Mail reader",
+    kind: "agent",
+    trade: "Reads our house email",
+  },
+];
+
+/** A party's row as its values word it. */
+function partyRow({ id, work, ...v }: PartySpec): RowOut {
+  const own = id ?? partyId(v.name);
+  const { other_names, person: _, ...cells } = partyCells(v, own);
+  return simpleRow("party", own, v.kind, {
+    title: {
+      text: v.name,
+      detail: other_names.text,
+      avatar:
+        v.kind === "agent"
+          ? { initials: v.name.charAt(0), tone: "agent" }
+          : avatarOf(v.name),
+    },
+    ...cells,
+    open_work: work?.open,
+    waits: work?.waits,
+    projects: work?.projects,
+  });
+}
+
+/** People and firms of the invented house, grouped by kind. */
+function partiesRead({
+  parties = HOUSE_PARTIES,
+  group: by = "kind",
+}: ListOptions): ListResponse {
+  const alone = by === "none";
+  const rows = parties
+    .map(partyRow)
+    .map((row) => (alone ? { ...row, group_key: "none" } : row));
+  const adds: AddOut[] = [
+    {
+      label: "Add person or firm",
+      type: "party",
+      name_label: "Name",
+      ask: {
+        field: "kind",
+        label: "Kind",
+        choices: partyCells(NO_PARTY, "").kind.picker?.choices ?? [],
       },
-      kind: "Agent",
-      trade: "Reads our house email",
-    }),
+    },
   ];
   const kinds: [string, string, string][] = [
     ["person", "People", "Add person"],
@@ -2135,64 +2360,95 @@ function partiesRead(): ListResponse {
       }),
       column("license", "License", "text", 160, 120, 8, { hidden: true }),
     ],
-    groups: kinds.map(([key, label, add]) =>
-      group(key, label, rows.filter((r) => r.group_key === key).length, {
-        add_label: add,
-        add_defaults: { kind: key },
-      }),
-    ),
+    groups: alone
+      ? [group("none", "People and firms", rows.length, { adds })]
+      : kinds.map(([key, label, add]) =>
+          group(key, label, rows.filter((r) => r.group_key === key).length, {
+            adds: [
+              {
+                label: add,
+                type: "party",
+                name_label: "Name",
+                defaults: { kind: key },
+              },
+            ],
+          }),
+        ),
     rows,
-    group: "kind",
+    group: by,
     group_bys: [
       { key: "kind", label: "Kind" },
       { key: "none", label: "None" },
     ],
     sorts: [asc("title", "Name"), desc("open_work", "Open work")],
-    grouped: ["kind"],
+    grouped: alone ? [] : ["kind"],
     empty: "No people or firms",
+    adds,
+  });
+}
+
+const HOUSE_PLACES: PlaceSpec[] = [
+  {
+    ...NO_PLACE,
+    name: "Garage",
+    work: { open: "1", projects: "Garage workshop" },
+  },
+  {
+    ...NO_PLACE,
+    name: "Whole house",
+    work: { open: "3", projects: "Insurance fixes" },
+  },
+  {
+    ...NO_PLACE,
+    name: "Kitchen",
+    part_of_id: placeId("Whole house"),
+    work: {
+      open: "6",
+      firms:
+        "Northfield Cabinet Co, Ridgeline Carpentry, Brightline Electric, Pine Street Plumbing",
+      projects: "Kitchen",
+    },
+  },
+  { ...NO_PLACE, name: "Hallways", part_of_id: placeId("Whole house") },
+  {
+    ...NO_PLACE,
+    name: "Primary bedroom closet and the crawl space behind it",
+    part_of_id: placeId("Whole house"),
+    work: { open: "1", projects: "Paint the bedrooms" },
+  },
+  {
+    ...NO_PLACE,
+    name: "Back fence",
+    part_of_id: placeId("Yard"),
+    work: { open: "2", firms: "Oak Fence Co", projects: "Back fence" },
+  },
+  {
+    ...NO_PLACE,
+    name: "Driveway",
+    part_of_id: placeId("Yard"),
+    work: { open: "1", projects: "Roof" },
+  },
+];
+
+/** A place's row as its values word it. */
+function placeRow({ id, work, ...v }: PlaceSpec): RowOut {
+  const own = id ?? placeId(v.name);
+  const { area: _, ...cells } = placeCells(v, own);
+  return simpleRow("place", own, v.part_of_id ?? "top", {
+    title: {
+      text: v.name,
+      avatar: { initials: v.name.charAt(0), tone: "place" },
+    },
+    ...cells,
+    firms: work?.firms,
+    open_work: work?.open,
+    projects: work?.projects,
   });
 }
 
 /** The places of the invented house, grouped by the place each is part of. */
-function placesRead(): ListResponse {
-  const place = (
-    name: string,
-    partOf: string,
-    firms?: string,
-    work?: string,
-    projects?: string,
-  ) =>
-    simpleRow("place", placeId(name), partOf ? placeId(partOf) : "top", {
-      title: {
-        text: name,
-        avatar: { initials: name.charAt(0), tone: "place" },
-      },
-      part_of: partOf || undefined,
-      firms,
-      open_work: work,
-      projects,
-    });
-  const rows = [
-    place("Garage", "", undefined, "1", "Garage workshop"),
-    place("Whole house", "", undefined, "3", "Insurance fixes"),
-    place(
-      "Kitchen",
-      "Whole house",
-      "Northfield Cabinet Co, Ridgeline Carpentry, Brightline Electric, Pine Street Plumbing",
-      "6",
-      "Kitchen",
-    ),
-    place("Hallways", "Whole house"),
-    place(
-      "Primary bedroom closet and the crawl space behind it",
-      "Whole house",
-      undefined,
-      "1",
-      "Paint the bedrooms",
-    ),
-    place("Back fence", "Yard", "Oak Fence Co", "2", "Back fence"),
-    place("Driveway", "Yard", undefined, "1", "Roof"),
-  ];
+function placesRead({ places = HOUSE_PLACES }: ListOptions): ListResponse {
+  const rows = places.map(placeRow);
   const parents: [string, string][] = [
     ["top", "Not part of another place"],
     [placeId("Whole house"), "Whole house"],
@@ -2227,8 +2483,7 @@ function placesRead(): ListResponse {
     ],
     groups: parents.map(([key, label]) =>
       group(key, label, rows.filter((r) => r.group_key === key).length, {
-        add_label: "Add place",
-        add_defaults: key === "top" ? {} : { part_of_id: key },
+        adds: [addPlace(key === "top" ? undefined : key)],
       }),
     ),
     rows,
@@ -2240,6 +2495,7 @@ function placesRead(): ListResponse {
     sorts: [asc("title", "Place"), desc("open_work", "Open work")],
     grouped: ["part_of"],
     empty: "No places",
+    adds: [addPlace()],
   });
 }
 
@@ -2602,6 +2858,6 @@ export function needsRead({ empty = false } = {}): NeedsYouResponse {
       column("actions", "", "actions", 112, 112, null),
     ],
     sections: empty ? [] : sections,
-    empty: { title: "Nothing needs Alice now" },
+    empty: { title: "Nothing needs Alice now", adds: [] },
   };
 }

@@ -4,7 +4,9 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { AddOut } from './addOut.ts';
 
 export interface EmptyOut {
   title: string;
+  adds: AddOut[];
 }

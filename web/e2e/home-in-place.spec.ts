@@ -25,6 +25,7 @@ import {
   test,
 } from "@playwright/test";
 import {
+  addItem,
   agentTool,
   DESKTOP,
   daysFromNow,
@@ -85,7 +86,7 @@ async function seed(): Promise<Seeded> {
   const alice = await login("Alice");
   const aliceId = await personId(alice, "Alice");
   const item = (data: Record<string, unknown>) =>
-    post(alice, "/home/items", { ...WHY, ...data });
+    addItem(alice, { ...WHY, ...data });
   const project = (title: string) =>
     item({
       type: "project",
@@ -388,7 +389,8 @@ test.describe("Home writes in place", () => {
     await page.goto("/home/tasks?view=done");
     await expect(homeRow(page, closed(1))).toBeAttached();
     const rows = page.locator("tr[data-row-id]");
-    const target = await fixed(rows.nth(30));
+    // With room below, so the row's leaving cannot pull the view.
+    const target = await fixed(rows.nth(25));
     const held = await above(target);
     const title = (await target.locator("th[scope=row]").textContent()) ?? "";
     await openRow(
@@ -407,21 +409,25 @@ test.describe("Home writes in place", () => {
     });
   });
 
-  test("an Add row's dialog save", async () => {
+  test("an Add in its row, deep in the list", async () => {
     await openDeep("/home/tasks", task(20), task(39));
     const add = page
       .locator("tbody", { has: groupHeader(page, t("Big project")) })
-      .getByRole("button", { name: "Add task" });
+      .getByRole("textbox", { name: "Add task" });
     await lookAt(add);
     const added = t("Task 41");
 
     await add.click();
-    const dialog = page.getByRole("dialog", { name: "Add task" });
-    await dialog.getByLabel("Title").fill(added);
+    await add.fill(added);
     await inPlace("Add", await fixed(homeRow(page, task(39))), "kept", {
-      act: () => save(dialog, "Add the task"),
-      done: () => expect(homeRow(page, added)).toBeVisible(),
+      act: () => add.press("Enter"),
+      done: async () => {
+        await expect(toast(page, `${added}: added`)).toBeVisible();
+        await expect(homeRow(page, added)).toBeVisible();
+        await expect(add).toHaveValue("");
+      },
     });
+    await expect(add).toBeFocused();
   });
 
   test("a status in its cell deep in the list, and its Undo", async () => {

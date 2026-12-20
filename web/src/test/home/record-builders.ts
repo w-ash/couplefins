@@ -18,17 +18,26 @@ import type {
   TreeNodeOut,
 } from "@/api/generated/model";
 import {
+  addItem,
+  addPlace,
   avatarOf,
   BARE,
   field,
+  PLACES as HOUSE_PLACES,
   IDS,
   type ItemValues,
   itemFields,
   notesField,
   PARTIES,
+  type PartyValues,
+  type PlaceValues,
+  partyFields,
   partyId,
+  placeFields,
+  placeId,
   STATES,
   statusCell,
+  stepAdds,
   textPicker,
 } from "./items";
 
@@ -138,7 +147,7 @@ const PLACES: ListEntryOut[] = [
 
 const list = (
   key: string,
-  title: string,
+  title: string | null,
   entries: ListEntryOut[],
   extra: Partial<RecordListOut> = {},
 ): RecordListOut => ({
@@ -147,6 +156,7 @@ const list = (
   entries,
   more: null,
   empty: null,
+  adds: [],
   ...extra,
 });
 
@@ -161,13 +171,11 @@ const choice = (
   label,
   detail,
   kind,
-  color: null,
   avatar,
 });
 
 const base = {
   title_picker: null,
-  form: null,
   done: false,
   toggle: null,
   avatar: null,
@@ -181,6 +189,7 @@ const base = {
   blocker_choices: [],
   pick: null,
   options: [],
+  option_adds: [],
   tree: null,
 };
 
@@ -349,11 +358,6 @@ export function decisionRecord(
     actions: [
       { key: "choose", label: "Choose", primary: true },
       { key: "links", label: "Comes after and places" },
-      {
-        key: "add_option",
-        label: "Add option",
-        defaults: { parent_id: IDS.decision, type: "option" },
-      },
     ],
     fields: itemFields(
       "decision",
@@ -369,6 +373,7 @@ export function decisionRecord(
     history_count: 2,
     pick: { value: "one", label: "One" },
     options: OPTIONS,
+    option_adds: [addItem("option", { parent_id: IDS.decision })],
     tree: {
       nodes: [
         node(
@@ -472,20 +477,7 @@ export function projectRecord(
       STATES[v.status] ?? ["Underway", "primary"],
       true,
     ),
-    actions: [
-      {
-        key: "add_step",
-        label: "Add step",
-        primary: true,
-        defaults: { parent_id: IDS.project, type: "task" },
-      },
-      {
-        key: "add_decision",
-        label: "Add decision",
-        defaults: { parent_id: IDS.project, type: "decision" },
-      },
-      { key: "links", label: "Comes after and places" },
-    ],
+    actions: [{ key: "links", label: "Comes after and places" }],
     fields: itemFields("project", v, {
       progress: { progress: { done: 1, total: 7, percent: 14, words: "1/7" } },
       next: text("Book a start date", { link: link.task }),
@@ -506,6 +498,8 @@ export function projectRecord(
           list: "tasks",
           query: { project: IDS.project },
         },
+        empty: "No steps",
+        adds: stepAdds(IDS.project),
       }),
       list("parties", "People and firms", [
         {
@@ -532,38 +526,41 @@ export function projectRecord(
   };
 }
 
-/** A roofing firm: what it does and what Alice and Bob wait on it for, per project. */
+/** The firm's stored values. */
+const FIRM: PartyValues = {
+  name: "Summit Roofing",
+  kind: "firm",
+  trade: "Roofing",
+  other_names: ["Summit Roofing and Gutters"],
+  member_of_id: null,
+  reach_by_id: IDS.painter,
+  referred_by_id: null,
+  license: "RC-20418",
+  person_id: null,
+};
+
+/**
+ * A roofing firm: what it does and what Alice and Bob wait on it for, per project;
+ * `values` replace its own.
+ */
 export function partyRecord(
   over: Partial<RecordResponse> = {},
+  values: Partial<PartyValues> = {},
 ): RecordResponse {
+  const v = { ...FIRM, ...values };
+  const id = over.id ?? IDS.firm;
   return {
     ...base,
     id: IDS.firm,
     kind: "parties",
     type: "party",
-    title: "Summit Roofing",
+    title: v.name,
+    title_picker: textPicker("name", false, "party"),
     crumbs: [],
     status: null,
     avatar: firm,
-    actions: [
-      { key: "change", label: "Change", primary: true },
-      {
-        key: "add_task",
-        label: "Add task",
-        defaults: { doer_party_id: IDS.firm },
-      },
-    ],
-    fields: [
-      field("kind", "Kind", text("Firm")),
-      field("trade", "Trade", text("Roofer")),
-      field("other_names", "Other names", text("Ridgeline")),
-      field(
-        "reach_by",
-        "Reach by",
-        text("Larkspur Painting", { link: link.painter }),
-      ),
-      field("license", "License", text("RC-20418")),
-    ],
+    actions: [],
+    fields: partyFields(v, id),
     lists: [
       list(IDS.project, "Roof", [
         {
@@ -575,61 +572,60 @@ export function partyRecord(
       list(IDS.kitchen, "Kitchen", [
         entry(8, "Vent the range hood through the roof", STATUS.ready),
       ]),
+      list("work", null, [], {
+        adds: [addItem("task", { doer_party_id: id }, v.name)],
+      }),
     ],
     history_count: 3,
-    form: {
-      form_kind: "party",
-      id: IDS.firm,
-      name: "Summit Roofing",
-      kind: "firm",
-      other_names: ["Ridgeline"],
-      member_of_id: null,
-      reach_by_id: IDS.painter,
-      trade: "Roofer",
-      license: "RC-20418",
-      referred_by_id: null,
-      person_id: null,
-    },
     ...over,
   };
 }
 
-/** A place in the house, with the place inside it and the work there per project. */
+/** The place's stored values. */
+const ROOF: PlaceValues = {
+  name: "Roof",
+  other_names: [],
+  part_of_id: IDS.house,
+  area_key: "exterior",
+};
+
+/**
+ * A place in the house, with the place inside it and the work there per project;
+ * `values` replace its own.
+ */
 export function placeRecord(
   over: Partial<RecordResponse> = {},
+  values: Partial<PlaceValues> = {},
 ): RecordResponse {
+  const v = { ...ROOF, ...values };
   return {
     ...base,
     id: IDS.place,
     kind: "places",
     type: "place",
-    title: "Roof",
-    crumbs: [{ words: "House", link: link.house }],
+    title: v.name,
+    title_picker: textPicker("name", false, "place"),
+    crumbs: [{ words: "Whole house", link: link.house }],
     status: null,
     avatar: { initials: "R", tone: "place" },
-    actions: [
-      { key: "change", label: "Change", primary: true },
-      {
-        key: "add_place",
-        label: "Add place",
-        defaults: { part_of_id: IDS.place },
-      },
-    ],
-    fields: [
-      field("part_of", "Part of", text("House", { link: link.house })),
-      field("area", "Area", text("Exterior")),
-    ],
+    actions: [],
+    fields: placeFields(v, over.id ?? IDS.place),
     lists: [
-      list("inside", "Inside it", [
-        {
-          link: link.attic,
-          title: "Attic",
-          type: "place",
-          done: false,
-          status: null,
-          avatar: { initials: "A", tone: "firm" },
-        },
-      ]),
+      list(
+        "inside",
+        "Inside it",
+        [
+          {
+            link: link.attic,
+            title: "Attic",
+            type: "place",
+            done: false,
+            status: null,
+            avatar: { initials: "A", tone: "place" },
+          },
+        ],
+        { adds: [addPlace(IDS.place)] },
+      ),
       list(IDS.project, "Roof", [
         {
           ...entry(0, "Book a start date", STATUS.late),
@@ -639,14 +635,6 @@ export function placeRecord(
       ]),
     ],
     history_count: 1,
-    form: {
-      form_kind: "place",
-      id: IDS.place,
-      name: "Roof",
-      other_names: [],
-      part_of_id: IDS.house,
-      area_key: "exterior",
-    },
     ...over,
   };
 }
@@ -764,18 +752,13 @@ export function historyRead(): HistoryResponse {
 /** The pickers read, for the dialogs' lists. */
 export function pickersRead(): PickersResponse {
   return {
-    people: [choice(IDS.alice, "Alice"), choice(IDS.bob, "Bob")],
     parties: PARTIES.map(([name, trade]) =>
       choice(partyId(name), name, trade, null, avatarOf(name)),
     ),
-    places: [
-      choice(IDS.attic, "Attic", "Roof"),
-      choice(IDS.house, "House"),
-      choice(IDS.place, "Roof", "House"),
-    ],
+    places: HOUSE_PLACES.map(([name, partOf]) =>
+      choice(placeId(name), name, partOf),
+    ),
     projects: [choice(IDS.kitchen, "Kitchen"), choice(IDS.project, "Roof")],
-    phases: [],
-    priorities: [],
     items: [
       choice(IDS.project, "Roof", null, "project"),
       choice(

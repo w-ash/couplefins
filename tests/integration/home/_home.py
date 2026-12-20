@@ -71,7 +71,7 @@ class HomeApi:
             },
         )
         assert response.status_code == 201, response.text
-        return response.json()
+        return response.json()["id"]
 
     async def party(self, name: str, kind: str = "firm", **fields: object) -> str:
         response = await self.post(

@@ -23,7 +23,6 @@ interface StepsProps {
   rowProps: RowPropsOf;
   /** The project is dragged, and its steps go with it. */
   dimmed: boolean;
-  onAdd?: (group: GroupOut) => void;
   moves: Moves;
 }
 
@@ -79,7 +78,6 @@ function LoadedSteps({
   density,
   rowProps,
   dimmed,
-  onAdd,
   moves,
 }: StepsProps & {
   read: ListResponse;
@@ -108,7 +106,7 @@ function LoadedSteps({
         );
       }),
       adds
-        ? onAdd && (
+        ? [
             <AddRow
               key={group.key}
               under={under}
@@ -116,9 +114,8 @@ function LoadedSteps({
               group={group}
               columns={columns}
               density={density}
-              onAdd={onAdd}
-            />
-          )
+            />,
+          ]
         : read.next_cursor && (
             <StepsLine key={group.key} columns={columns} under={under}>
               <LoadMore

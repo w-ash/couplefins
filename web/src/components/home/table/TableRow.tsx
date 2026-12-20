@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { type MouseEvent, memo } from "react";
 import type { ColumnOut, GroupOut, RowOut } from "@/api/generated/model";
 import { cn } from "@/lib/cn";
-import { INSET_FOCUS } from "@/lib/input-styles";
+import { AddField, addKey } from "../AddField";
 import { ROW_CONTROLS, renderCell, useCellActions } from "./cells";
 import { Grip, GripOff } from "./MoveMenu";
 import type { Density } from "./useTableLayout";
@@ -14,12 +14,27 @@ const LINE =
 /** A cell of words, cut with an ellipsis. */
 const CELL = `overflow-hidden text-ellipsis ${LINE}`;
 
-/** Row heights; the Add button fills its row above the row's 1 px rule. */
-const HEIGHT: Record<Density, { row: string; add: string; addButton: string }> =
-  {
-    compact: { row: "h-9", add: "h-8", addButton: "h-[31px]" },
-    comfortable: { row: "h-11", add: "h-9", addButton: "h-[35px]" },
-  };
+/**
+ * Row heights; a row's line, for a cell whose words fill it, and an Add row's field are
+ * as high as the row above its 1 px rule.
+ */
+const HEIGHT: Record<
+  Density,
+  { row: string; line: string; add: string; addField: string }
+> = {
+  compact: {
+    row: "h-9",
+    line: "[--row-line:35px]",
+    add: "h-8",
+    addField: "h-[31px]",
+  },
+  comfortable: {
+    row: "h-11",
+    line: "[--row-line:43px]",
+    add: "h-9",
+    addField: "h-[35px]",
+  },
+};
 
 /** Every cell's fill, by the row's state; an open row, and one a drop would go in, keep theirs under the pointer. */
 function rowLook(row: RowOut, filled: boolean): string {
@@ -85,6 +100,7 @@ export const TableRow = memo(function TableRow({
       className={cn(
         // Its grip hangs out of it.
         "group/row relative [&>*]:transition-colors [&>*]:duration-150",
+        HEIGHT[density].line,
         rowLook(row, open || taking),
         link && "cursor-pointer",
         dimmed && DIMMED,
@@ -131,9 +147,9 @@ export const TableRow = memo(function TableRow({
 });
 
 /**
- * A group's Add row: its words, at the title's left edge, open the page's way to add
- * one to the group. A table with a lead column shows the Plus in it; under a project,
- * one slot in, dimmed with it.
+ * A group's Add row: the first Add in the title's cell, and the next from its column on,
+ * where the table shows one. A Plus stands in the lead cell, one slot in under a project
+ * and dimmed with it; in a table with no lead column, in the place of the titles' avatars.
  */
 export function AddRow({
   group,
@@ -141,17 +157,18 @@ export function AddRow({
   density,
   under,
   dimmed = false,
-  onAdd,
 }: {
   group: GroupOut;
   columns: ColumnOut[];
   density: Density;
   under?: string;
   dimmed?: boolean;
-  onAdd: (group: GroupOut) => void;
 }) {
   const lead = columns.some(isLead);
   const height = HEIGHT[density].add;
+  const places = columns.length - (lead ? 1 : 0);
+  const last = Math.min(group.adds.length, places) - 1;
+  const plus = <Plus aria-hidden className="size-4 text-muted-foreground" />;
   return (
     <tr
       data-under={under}
@@ -160,26 +177,32 @@ export function AddRow({
       {lead && (
         <td className={cn(CELL, height, leadPad(under))}>
           <span className="flex size-6 items-center justify-center">
-            <Plus aria-hidden className="size-4 text-muted-foreground" />
+            {plus}
           </span>
         </td>
       )}
-      <td
-        colSpan={columns.length - (lead ? 1 : 0)}
-        className={cn(CELL, height, "p-0")}
-      >
-        <button
-          type="button"
-          onClick={() => onAdd(group)}
-          className={cn(
-            "flex w-full min-w-0 items-center px-2 text-left text-sm text-muted-foreground hover:text-foreground",
-            HEIGHT[density].addButton,
-            INSET_FOCUS,
-          )}
+      {group.adds.slice(0, last + 1).map((first, i) => (
+        <td
+          key={addKey(first)}
+          colSpan={i < last ? 1 : places - i}
+          className={cn(CELL, height, "p-0")}
         >
-          <span className="truncate">{group.add_label}</span>
-        </button>
-      </td>
+          <div className="flex items-center">
+            {!lead && (
+              <span className="ml-2 flex w-5.5 shrink-0 justify-center">
+                {plus}
+              </span>
+            )}
+            {(i < last ? [first] : group.adds.slice(i)).map((add) => (
+              <AddField
+                key={addKey(add)}
+                add={add}
+                className={cn("px-2", HEIGHT[density].addField)}
+              />
+            ))}
+          </div>
+        </td>
+      ))}
     </tr>
   );
 }
